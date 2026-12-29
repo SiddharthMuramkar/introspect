@@ -156,7 +156,7 @@ describe('Extension 1: 5 options and optional stacked layout on OptionsControl',
       gridClass(
         <OptionCards options={fiveOptions.slice(0, 3)} value="opt_1" onChange={() => {}} />
       )
-    ).toBe('@2xl:grid-cols-3');
+    ).toBe('@md:grid-cols-2 @2xl:grid-cols-3');
     expect(
       gridClass(
         <OptionCards options={fiveOptions.slice(0, 4)} value="opt_1" onChange={() => {}} />
@@ -173,10 +173,10 @@ describe('Extension 1: 5 options and optional stacked layout on OptionsControl',
       )
     ).toBe('@md:grid-cols-2 @2xl:grid-cols-4');
 
-    // 5 options without stacked -> 3 above 2
+    // 5 options without stacked -> 2-col at @md, 3 above 2 at @2xl
     expect(
       gridClass(<OptionCards options={fiveOptions} value="opt_1" onChange={() => {}} />)
-    ).toBe('@2xl:grid-cols-3');
+    ).toBe('@md:grid-cols-2 @2xl:grid-cols-3');
 
     // stacked: true -> grid-cols-1 (overrides count and oneRow)
     expect(
@@ -227,7 +227,7 @@ describe('Extension 1: 5 options and optional stacked layout on OptionsControl',
       /data-testid="lab-control-five_grid_ctrl"[\s\S]*?<div class="mt-3 grid gap-2 ([^"]+)"/
     );
     expect(stackedMatch?.[1]).toBe('grid-cols-1');
-    expect(fiveGridMatch?.[1]).toBe('@2xl:grid-cols-3');
+    expect(fiveGridMatch?.[1]).toBe('@md:grid-cols-2 @2xl:grid-cols-3');
   });
 });
 

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import {
@@ -6,16 +7,46 @@ import {
 } from '@/lib/assessments/teaching-steps';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { getActiveReleasePair, getPublicLesson } from '@/lib/content/projections';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { doesLessonExistForLearner } from '@/lib/lesson/session-service';
 import { isNeonOutageError } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
 
-export const metadata: Metadata = { title: 'Lesson' };
 export const dynamic = 'force-dynamic';
 
 const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
+
+const loadLessonTitleForMetadata = cache(async (lessonId: string): Promise<string | null> => {
+  try {
+    const pool = await getDbPool();
+    const activePair = await getActiveReleasePair(pool);
+    if (!activePair) return null;
+    const lesson = await getPublicLesson(pool, lessonId, activePair.contentReleaseId);
+    if (!lesson) return null;
+    const displayTitle = formatLearnerTitle(lesson.title, lesson.learnerTitle);
+    return displayTitle || null;
+  } catch (err) {
+    if (isNeonOutageError(err)) {
+      return null;
+    }
+    return null;
+  }
+});
+
+export async function generateMetadata(props: {
+  params: Promise<{ lessonId: string }>;
+}): Promise<Metadata> {
+  const { lessonId } = await props.params;
+  const learner = await getCurrentLearner();
+  if (!learner && !isGuestAllowedLessonId(lessonId)) {
+    return { title: 'Lesson' };
+  }
+  const title = await loadLessonTitleForMetadata(lessonId);
+  return { title: title ?? 'Lesson' };
+}
 
 export default async function LessonPage(props: {
   params: Promise<{ lessonId: string }>;

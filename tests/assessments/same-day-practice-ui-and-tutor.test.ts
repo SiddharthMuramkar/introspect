@@ -109,7 +109,7 @@ function makeBaseResults(overrides: Partial<AttemptResultsDTO> = {}): AttemptRes
 }
 
 describe('Ticket #148 — UI copy, tags, About the exam, ADR-0003, and Tutor scoring rules', () => {
-  it('TopicTestResultsView renders Practice tag after date and before Instant score, exact practice subtitle, and omits Progress update for practice runs only', () => {
+  it('TopicTestResultsView renders Practice tag after date, omits Instant score metadata badge, uses exact practice subtitle, and omits Progress update for practice runs only', () => {
     const practiceHtml = renderToStaticMarkup(
       React.createElement(TopicTestResultsView, {
         results: makeBaseResults({
@@ -122,12 +122,12 @@ describe('Ticket #148 — UI copy, tags, About the exam, ADR-0003, and Tutor sco
     const practiceText = stripHtml(practiceHtml);
 
     expect(practiceHtml).toContain('data-testid="results-practice-badge"');
+    expect(practiceHtml).not.toContain('data-testid="results-deterministic-badge"');
+    expect(practiceText).not.toContain('Instant score');
     const dateIdx = practiceText.indexOf('Submitted ·');
     const practiceIdx = practiceText.indexOf('Practice', dateIdx);
-    const instantIdx = practiceText.indexOf('Instant score', dateIdx);
     expect(dateIdx).toBeGreaterThan(-1);
     expect(practiceIdx).toBeGreaterThan(dateIdx);
-    expect(instantIdx).toBeGreaterThan(practiceIdx);
 
     expect(practiceText).toContain(
       'Your score, and why each option is right or wrong. Lessons and the Tutor are available again.'

@@ -613,8 +613,10 @@ describe('Issue #189 — MockExamsIndexView rendering', () => {
       /href="\/mocks\/mock-exam-2"[^>]*data-testid="mocks-index-primary-cta"[^>]*>Open mock exam 2<\/a>/
     );
     const card2 = extractByTestId(mainHtml, 'mock-index-card-mock-exam-2');
-    expect(card2).toContain('border-accent/40 bg-accent/[0.04]');
+    expect(card2).toContain('data-suggested="true"');
+    expect(card2).toContain('border-line bg-surface');
     const card3 = extractByTestId(mainHtml, 'mock-index-card-mock-exam-3');
+    expect(card3).not.toContain('data-suggested="true"');
     expect(card3).toContain('border-line bg-surface');
 
     // Reassurance note appends plural sentence on the same line
@@ -655,13 +657,19 @@ describe('Issue #189 — MockExamsIndexView rendering', () => {
       /href="\/mocks\/mock-exam-3"[^>]*data-testid="mocks-index-primary-cta"[^>]*>Open mock exam 3<\/a>/
     );
     expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-3')).toContain(
-      'border-accent/40 bg-accent/[0.04]'
+      'data-suggested="true"'
     );
     expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-1')).toContain(
       'border-line bg-surface'
     );
+    expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-1')).not.toContain(
+      'data-suggested="true"'
+    );
     expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-2')).toContain(
       'border-line bg-surface'
+    );
+    expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-2')).not.toContain(
+      'data-suggested="true"'
     );
     expect(stripHtml(extractByTestId(mainHtml, 'mocks-index-nothing-starts-note'))).toBe(
       "Nothing starts until you press Start. Mock exam 3 has 2 scenarios you haven't practiced yet."
@@ -761,7 +769,7 @@ describe('Issue #189 — Shared suggestion agreement across Mock Exams, Course p
       );
       expect(
         extractByTestId(mocksHtml, `mock-index-card-${scenario.expectedFormId}`)
-      ).toContain('border-accent/40 bg-accent/[0.04]');
+      ).toContain('data-suggested="true"');
 
       // 3. About the exam large button (repeats Course page suggestion)
       const overviewHtml = extractMainHtml(

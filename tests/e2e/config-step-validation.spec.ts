@@ -583,14 +583,14 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
       .getAttribute('data-testid');
     expect(firstTabTestId).toBe('config-file-tab-__finished_example__');
 
-    // Learner-only controls hidden; Focus-only legend; neutral default message box
+    // Learner-only controls hidden; no always-on Focus legend; neutral default message box
     await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
     await expect(widget.getByTestId('config-finished-example-company')).toContainText('Linden Goods');
     await expect(widget.getByTestId('config-inspector-editor')).toHaveCount(0);
     await expect(widget.getByTestId('config-inspector-validate-btn')).toHaveCount(0);
     await expect(widget.getByTestId('config-copy-file')).toHaveCount(0);
     await expect(widget.getByTestId('config-reset-file')).toHaveCount(0);
-    await expect(widget.getByTestId('config-editor-legend')).toHaveText('Focus');
+    await expect(widget.getByTestId('config-editor-legend')).toHaveCount(0);
     const msgBox = widget.getByTestId('config-finished-example-message');
     await expect(msgBox).toContainText(
       'This file is finished. Click a line with a cream number to see what happens without it. Then open your own file and repair it.'
@@ -603,7 +603,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     const liveRegion = widget.getByTestId('config-example-live');
     await line3.click();
     await expect(line3).toHaveAttribute('data-selected', 'true');
-    await expect(line3).toHaveAttribute('aria-pressed', 'true');
+    await expect(line3).toHaveAttribute('aria-current', 'true');
     await expect(msgBox).toContainText('PreToolUse');
     await expect(liveRegion).toContainText('Line 3:');
     await expect(liveRegion).toContainText('PreToolUse');

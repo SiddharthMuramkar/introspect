@@ -594,9 +594,14 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
     await page2.goto('/course/overview');
     await expect(page2.locator('.btn-primary')).toContainText('Go on');
 
-    // Stop the round on /course -> immediately reverts & top block height <= without round
+    // Stop the round on /course via two-step confirmation -> reverts & top block height <= without round
     await page2.goto('/course');
     await page2.getByTestId('course-stop-fix-round').click();
+    await expect(page2.getByTestId('course-stop-fix-round-confirm-panel')).toBeVisible();
+    await page2.getByTestId('course-stop-fix-round-confirm').click();
+    await expect(page2.getByTestId('course-stop-fix-round-confirm-panel')).toHaveCount(0, {
+      timeout: 15_000,
+    });
     await expect(page2.getByTestId('course-stop-fix-round')).toHaveCount(0, { timeout: 15_000 });
     await expect(primaryBox).not.toContainText('Fix 4 of 8');
     const heightWithoutRound = (await primaryBox.boundingBox())!.height;

@@ -38,7 +38,7 @@ export function generateMetadata(): Metadata {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0c0f14',
+  themeColor: '#0d0f12',
   colorScheme: 'dark',
 };
 
@@ -50,12 +50,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${hankenGrotesk.variable} ${jetbrainsMono.variable} dark a2ui-dark`}
+      className={`${hankenGrotesk.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-dvh antialiased">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-ui focus:font-semibold focus:text-canvas"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-ui focus:font-semibold focus:text-canvas focus:outline-2 focus:outline-offset-2 focus:outline-accent"
         >
           Skip to main content
         </a>

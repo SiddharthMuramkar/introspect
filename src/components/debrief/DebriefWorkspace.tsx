@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import type { UIMessage } from 'ai';
-import { ExternalLink, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, X } from 'lucide-react';
 import type {
   CitationRecord,
   DataA2uiPayload,
@@ -91,6 +91,10 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
+import {
+  TUTOR_COMPOSER_SHELL_CLASS,
+  TUTOR_COMPOSER_TEXTAREA_CLASS,
+} from '@/components/lesson/lesson-chrome-styles';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import {
   clearComposerDraft,
@@ -226,6 +230,7 @@ export function DebriefWorkspace({
   );
   const [focusedItem, setFocusedItem] = useState<DebriefPreloadedItemDTO | null>(null);
   const [focusedScenario, setFocusedScenario] = useState<DebriefFocusedScenarioDTO | null>(null);
+  const [focusedItemCollapsed, setFocusedItemCollapsed] = useState(false);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [messageSeqs, setMessageSeqs] = useState<Record<string, number>>({});
   const [messageStatuses, setMessageStatuses] = useState<Record<string, StoredMessageStatus>>({});
@@ -424,6 +429,7 @@ export function DebriefWorkspace({
     ) => {
       stateRef.current = { ...stateRef.current, focusItemPosition: itemPosition };
       setFocusItemPosition(itemPosition);
+      setFocusedItemCollapsed(false);
       if (itemPosition === null) {
         setFocusedItem(null);
         setFocusedScenario(null);
@@ -2589,7 +2595,7 @@ export function DebriefWorkspace({
       key={key}
       role="status"
       data-testid="widget-fallback-banner"
-      className="panel border-warn p-4 text-ui"
+      className="panel border-l-2 border-l-warn p-4 text-ui"
     >
       <p className="font-medium text-ink">Extra practice unavailable</p>
       <p className="mt-1 text-ink-muted">
@@ -2661,7 +2667,7 @@ export function DebriefWorkspace({
           });
         }}
         data-testid="debrief-tutor-scroll"
-        className="min-h-0 flex-1 overflow-y-auto"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         <div
           className={`mx-auto flex w-full flex-col gap-4 px-5 py-4 sm:px-7 sm:py-5 ${
@@ -2720,25 +2726,18 @@ export function DebriefWorkspace({
               </ol>
             </nav>
 
-            <p className="text-note text-ink-faint">
-              Go over your mistakes
-              {' · '}
-              <span
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h1 className="font-display text-title text-balance text-ink">
+                {debriefSummary?.formTitle ||
+                  (isMockExamDebrief ? 'Mock exam review' : 'Topic test review')}
+              </h1>
+              <p
                 data-testid="debrief-workspace-ungraded-note"
-                className="text-accent"
+                className="text-note text-ink-muted"
               >
                 {debriefSummary?.ungradedDrillsNote ?? 'Extra practice'}
-              </span>
-            </p>
-            <h1 className="font-display text-title text-balance text-ink">
-              {debriefSummary?.formTitle ||
-                (isMockExamDebrief ? 'Mock exam review' : 'Topic test review')}
-            </h1>
-            <p className="max-w-[62ch] text-ui text-ink-muted">
-              {isMockExamDebrief
-                ? 'Based on the questions, scenarios, and explanations from this attempt, plus official sources. Extra practice here never changes your progress or review suggestions.'
-                : 'Based on the questions and explanations from this attempt, plus official sources. Extra practice here never changes your progress.'}
-            </p>
+              </p>
+            </div>
           </header>
 
           {/* Verified Official Sources Bar */}
@@ -2757,7 +2756,7 @@ export function DebriefWorkspace({
                   data-citation-index={c.index}
                   onClick={(e) => handleOpenCitation(c.index, e.currentTarget)}
                   title={sourceName(c).label}
-                  className="rounded-md border border-line bg-raised px-2.5 py-1 text-note tabular-nums text-ink-muted transition-colors hover:border-accent/50 hover:text-ink"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line-strong bg-raised px-2.5 py-1 text-note tabular-nums text-ink-muted transition-colors hover:bg-raised-hover hover:text-ink sm:min-h-8 sm:min-w-8"
                   aria-label={`Source ${c.index}: ${sourceName(c).label}`}
                 >
                   {c.index}
@@ -2780,7 +2779,7 @@ export function DebriefWorkspace({
                       type="button"
                       disabled={Boolean(assessmentLock) || tutorBusy}
                       onClick={() => handleSendMessage(prompt)}
-                      className="rounded-xl border border-line bg-raised px-3.5 py-2.5 text-left text-ui text-ink transition-colors hover:border-accent/50 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-11 rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-left text-ui text-ink transition-colors hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {prompt}
                     </button>
@@ -2957,7 +2956,7 @@ export function DebriefWorkspace({
                         <div
                           role="alert"
                           data-testid="tutor-turn-error"
-                          className="panel border-bad p-4 text-ui text-bad"
+                          className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
                         >
                           <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
                           <button
@@ -3036,7 +3035,7 @@ export function DebriefWorkspace({
                       <div
                         role="alert"
                         data-testid="tutor-turn-error"
-                        className="panel border-bad p-4 text-ui text-bad"
+                        className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
                       >
                         <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
                         <button
@@ -3072,13 +3071,9 @@ export function DebriefWorkspace({
                 <p
                   role="status"
                   data-testid="tutor-reasoning-status"
-                  className="inline-flex items-center gap-2 text-ui text-ink-muted"
+                  className="text-ui text-ink-muted"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="size-2 shrink-0 animate-pulse rounded-full bg-accent"
-                  />
-                  <span>Tutor is thinking…</span>
+                  Tutor is thinking…
                 </p>
                 {stillWorking && (
                   <p
@@ -3138,7 +3133,7 @@ export function DebriefWorkspace({
               <div
                 role="alert"
                 data-testid="incomplete-reply-banner"
-                className="panel border-warn p-4 text-ui"
+                className="panel border-l-2 border-l-warn p-4 text-ui"
               >
                 <p className="text-ink">
                   {incompleteTurn.status === 'incomplete_length'
@@ -3158,7 +3153,11 @@ export function DebriefWorkspace({
             )}
 
             {turnError && !tutorBusy && (
-              <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
+              <div
+                role="alert"
+                data-testid="tutor-turn-error"
+                className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
+              >
                 {turnError}
               </div>
             )}
@@ -3173,20 +3172,62 @@ export function DebriefWorkspace({
         <div className={`mx-auto w-full space-y-2 ${hasStage ? 'max-w-2xl' : 'max-w-4xl'}`}>
           {focusedItem && (
             <div
-              tabIndex={0}
+              tabIndex={focusedItemCollapsed ? undefined : 0}
               role="region"
               aria-label={`Focused Question ${focusedItem.questionNumber}`}
               data-testid="debrief-focused-item-card"
               data-focus-position={focusedItem.itemPosition}
-              className="max-h-[36vh] overflow-y-auto rounded-xl border border-line bg-surface px-3.5 py-2.5 text-note"
+              className={`rounded-xl border border-line bg-surface px-3.5 ${
+                focusedItemCollapsed
+                  ? 'py-2'
+                  : 'max-h-[min(32vh,16rem)] overflow-y-auto overscroll-contain py-2.5'
+              }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1.5">
-                  <p className="font-medium text-accent tabular-nums">
-                    Focused · Question {focusedItem.questionNumber}
-                    {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''} ·{' '}
-                    {formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}
-                  </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-note font-medium text-ink-muted tabular-nums">
+                  <span className="text-ink">Question {focusedItem.questionNumber}</span>
+                  {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''}
+                  {' · '}
+                  {formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}
+                </p>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-expanded={!focusedItemCollapsed}
+                    aria-controls={focusedItemCollapsed ? undefined : 'debrief-focused-item-details'}
+                    aria-label={
+                      focusedItemCollapsed
+                        ? 'Expand focused question'
+                        : 'Collapse focused question'
+                    }
+                    data-testid="toggle-focused-item-collapse"
+                    onClick={() => setFocusedItemCollapsed((prev) => !prev)}
+                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink sm:min-h-8 sm:min-w-8"
+                  >
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`size-4 transition-transform ${
+                        focusedItemCollapsed ? '' : 'rotate-180'
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Clear focused question"
+                    data-testid="clear-focused-item"
+                    onClick={() => setCardFocus(null)}
+                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink sm:min-h-8 sm:min-w-8"
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              </div>
+
+              {!focusedItemCollapsed && (
+                <div
+                  id="debrief-focused-item-details"
+                  className="mt-2 space-y-2.5 border-t border-line pt-2.5"
+                >
                   <PlainMarkdown
                     text={focusedItem.stemMarkdown}
                     className="space-y-1.5 text-ui text-ink"
@@ -3196,12 +3237,12 @@ export function DebriefWorkspace({
                   {focusedItem.explanationSummary && (
                     <div
                       data-testid="debrief-focused-item-rationale"
-                      className="space-y-1 text-note text-ink-muted"
+                      className="space-y-1"
                     >
-                      <p className="font-medium text-ink-faint">Explanation</p>
+                      <p className="text-note font-medium text-ink-faint">Explanation</p>
                       <PlainMarkdown
                         text={focusedItem.explanationSummary}
-                        className="space-y-1.5 text-note text-ink-muted"
+                        className="space-y-1.5 text-ui text-ink-body"
                       />
                     </div>
                   )}
@@ -3211,16 +3252,24 @@ export function DebriefWorkspace({
                   {focusedScenario && (
                     <details
                       data-testid="debrief-focused-scenario-context"
-                      className="rounded-lg border border-line bg-raised px-2.5 py-1.5"
+                      className="group border-t border-line pt-2"
                     >
-                      <summary className="text-note text-accent">
-                        {formatScenarioHeading(focusedScenario.scenarioNumber, focusedScenario.title)}
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-ui font-medium text-ink select-none [&::-webkit-details-marker]:hidden sm:min-h-8">
+                        <span>
+                          {formatScenarioHeading(
+                            focusedScenario.scenarioNumber,
+                            focusedScenario.title
+                          )}
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                        />
                       </summary>
                       <div
                         role="region"
                         aria-label="Scenario text"
-                        tabIndex={0}
-                        className="mt-1.5 max-h-32 overflow-y-auto text-note text-ink-muted"
+                        className="mt-1.5 text-ui text-ink-body"
                       >
                         <PlainMarkdown
                           text={focusedScenario.bodyMarkdown}
@@ -3238,7 +3287,7 @@ export function DebriefWorkspace({
                     return (
                       <div
                         data-testid="debrief-focused-item-sources"
-                        className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5"
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2 text-note"
                       >
                         <span className="text-ink-faint">Official sources:</span>
                         {verifiedFocusedRefs.map((ref) => (
@@ -3247,26 +3296,17 @@ export function DebriefWorkspace({
                             href={ref.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover break-all"
+                            className="inline-flex min-h-11 items-center gap-1 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover break-words sm:min-h-6"
                           >
                             <span>{ref.label}</span>
-                            <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+                            <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
                           </a>
                         ))}
                       </div>
                     );
                   })()}
                 </div>
-                <button
-                  type="button"
-                  aria-label="Clear focused question"
-                  data-testid="clear-focused-item"
-                  onClick={() => setCardFocus(null)}
-                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-raised hover:text-ink"
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-              </div>
+              )}
             </div>
           )}
 
@@ -3275,7 +3315,7 @@ export function DebriefWorkspace({
               e.preventDefault();
               handleSendMessage();
             }}
-            className="flex w-full items-end gap-2 rounded-3xl border border-[#5e6b84] bg-surface p-1.5 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent"
+            className={`w-full ${TUTOR_COMPOSER_SHELL_CLASS}`}
           >
             <label htmlFor="debrief-tutor-composer" className="sr-only">
               Message the Tutor
@@ -3284,6 +3324,7 @@ export function DebriefWorkspace({
               ref={composerRef}
               id="debrief-tutor-composer"
               rows={1}
+              enterKeyHint="send"
               value={composerInput}
               onChange={(e) => handleComposerChange(e.target.value)}
               onKeyDown={(e) => {
@@ -3294,7 +3335,7 @@ export function DebriefWorkspace({
                 }
               }}
               placeholder="Ask about a question"
-              className="max-h-36 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
+              className={`${TUTOR_COMPOSER_TEXTAREA_CLASS} [field-sizing:content]`}
             />
             {showLiveThinking ? (
               <button
@@ -3305,16 +3346,33 @@ export function DebriefWorkspace({
               >
                 Stop
               </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock) || tutorBusy}
-                className="btn-primary"
-                data-testid="tutor-send-button"
-              >
-                Send
-              </button>
-            )}
+            ) : (() => {
+              const activeStageSurface =
+                stageSurfaces.find((s) => s.surfaceId === activeStageSurfaceId) ??
+                stageSurfaces[0] ??
+                null;
+              const hasActiveInteractiveDrill =
+                Boolean(activeStageSurface) &&
+                activeStageSurface.widgetKind !== 'debrief_summary';
+              const sendReady =
+                Boolean(composerInput.trim()) && Boolean(sessionId) && !assessmentLock && !tutorBusy;
+              return (
+                <button
+                  type="submit"
+                  disabled={!sendReady}
+                  className={
+                    !hasActiveInteractiveDrill
+                      ? 'btn-primary'
+                      : sendReady
+                        ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-ink-muted bg-raised-hover px-5 py-2 text-ui leading-tight font-semibold text-ink transition-colors hover:border-ink hover:bg-raised sm:min-h-10'
+                        : 'btn-secondary'
+                  }
+                  data-testid="tutor-send-button"
+                >
+                  Send
+                </button>
+              );
+            })()}
           </form>
         </div>
       </div>
@@ -3322,61 +3380,64 @@ export function DebriefWorkspace({
   );
 
   // Persistent Stage Panel anchored by server-built DebriefSummary + any remedial Drills
+  const hasMultipleStageTabs = stageSurfaces.length > 1;
   const stageColumn = hasStage ? (
     <section
       aria-label="Summary and practice workspace"
       data-testid="stage-panel"
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas lg:border-l lg:border-line"
     >
-      <div
-        role="tablist"
-        aria-label="Open tabs"
-        data-testid="stage-tab-list"
-        onKeyDown={handleTabListKeyDown}
-        className="flex shrink-0 items-center gap-5 overflow-x-auto border-b border-line bg-surface px-4 sm:px-6"
-      >
-        {stageSurfaces.map((surface) => {
-          const isActive = surface.surfaceId === activeStageSurfaceId;
-          const isDirty = Boolean(dirtyDraftOverlay[surface.surfaceId]);
-          const hasConflict = Boolean(draftConflicts[surface.surfaceId]);
-          return (
-            <button
-              key={surface.surfaceId}
-              type="button"
-              role="tab"
-              id={`stage-tab-${surface.surfaceId}`}
-              aria-selected={isActive}
-              tabIndex={isActive ? 0 : -1}
-              aria-controls={`stage-tabpanel-${surface.surfaceId}`}
-              data-testid={`stage-tab-${surface.surfaceId}`}
-              onClick={() => handleSwitchStageTab(surface.surfaceId)}
-              className="tab inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              <span>{surface.title}</span>
-              {(hasConflict || isDirty) && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className={`size-2 rounded-full ${hasConflict ? 'bg-warn' : 'bg-accent'}`}
-                  />
-                  <span className="sr-only">{hasConflict ? 'Conflict' : 'Unsaved edits'}</span>
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {hasMultipleStageTabs && (
+        <div
+          role="tablist"
+          aria-label="Open tabs"
+          data-testid="stage-tab-list"
+          onKeyDown={handleTabListKeyDown}
+          className="flex shrink-0 items-center gap-5 overflow-x-auto border-b border-line bg-surface px-4 sm:px-6"
+        >
+          {stageSurfaces.map((surface) => {
+            const isActive = surface.surfaceId === activeStageSurfaceId;
+            const isDirty = Boolean(dirtyDraftOverlay[surface.surfaceId]);
+            const hasConflict = Boolean(draftConflicts[surface.surfaceId]);
+            return (
+              <button
+                key={surface.surfaceId}
+                type="button"
+                role="tab"
+                id={`stage-tab-${surface.surfaceId}`}
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                aria-controls={`stage-tabpanel-${surface.surfaceId}`}
+                data-testid={`stage-tab-${surface.surfaceId}`}
+                onClick={() => handleSwitchStageTab(surface.surfaceId)}
+                className="tab inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <span>{surface.title}</span>
+                {(hasConflict || isDirty) && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`size-2 rounded-full ${hasConflict ? 'bg-warn' : 'bg-accent'}`}
+                    />
+                    <span className="sr-only">{hasConflict ? 'Conflict' : 'Unsaved edits'}</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {stageSurfaces.map((surface) => {
-          const isActive = surface.surfaceId === activeStageSurfaceId;
+          const isActive = !hasMultipleStageTabs || surface.surfaceId === activeStageSurfaceId;
           return (
             <div
               key={surface.surfaceId}
               id={`stage-tabpanel-${surface.surfaceId}`}
-              role="tabpanel"
-              aria-labelledby={`stage-tab-${surface.surfaceId}`}
-              aria-hidden={!isActive}
+              role={hasMultipleStageTabs ? 'tabpanel' : undefined}
+              aria-labelledby={hasMultipleStageTabs ? `stage-tab-${surface.surfaceId}` : undefined}
+              hidden={!isActive}
               inert={!isActive}
               data-testid={`stage-tabpanel-${surface.surfaceId}`}
               data-active={isActive ? 'true' : 'false'}
@@ -3390,9 +3451,11 @@ export function DebriefWorkspace({
               onScroll={(e) => {
                 stageScrollTopsRef.current.set(surface.surfaceId, e.currentTarget.scrollTop);
               }}
-              className={`absolute inset-0 overflow-y-auto px-5 py-6 sm:px-6 ${
-                isActive ? 'z-10 opacity-100' : 'pointer-events-none z-0 opacity-0'
-              }`}
+              className={
+                isActive
+                  ? 'min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-6'
+                  : 'hidden'
+              }
             >
               {renderConflictBanner(surface.surfaceId)}
               <DynamicA2uiSurface
@@ -3500,18 +3563,18 @@ export function DebriefWorkspace({
         <main
           id="main-content"
           tabIndex={-1}
-          className="relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         >
           {loading ? (
-            <div className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8">
+            <div className="page py-12">
               <p role="status" className="text-ui text-ink-muted">
                 Opening your review…
               </p>
             </div>
           ) : sessionError ? (
-            <div className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8">
-              <div role="alert" className="panel p-6">
-                <p className="text-ui text-bad">{sessionError}</p>
+            <div className="page py-8">
+              <div role="alert" className="panel border-l-2 border-l-bad p-6">
+                <p className="text-ui text-ink">{sessionError}</p>
                 <div className="action-row mt-4">
                   <button
                     type="button"
@@ -3530,21 +3593,25 @@ export function DebriefWorkspace({
               </div>
             </div>
           ) : !sessionId && assessmentLock ? (
-            <div className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8">
-              <h1 className="font-display text-display text-ink">Paused during your active test</h1>
-              <p className="mt-4 text-lead text-ink-muted">
-                Finish or abandon your active test to go over your mistakes with the Tutor.
-              </p>
-              <div className="action-row mt-8">
-                <Link href={assessmentLock.resumeUrl} className="btn-primary">
-                  Resume active attempt
-                </Link>
-                <Link
-                  href={`/attempts/${encodeURIComponent(attemptId)}/results`}
-                  className="btn-quiet"
-                >
-                  Back to results
-                </Link>
+            <div className="page py-12 sm:py-16">
+              <div className="max-w-[62ch]">
+                <h1 className="font-display text-display text-ink">
+                  Paused during your active test
+                </h1>
+                <p className="mt-4 text-lead text-ink-muted">
+                  Finish or abandon your active test to go over your mistakes with the Tutor.
+                </p>
+                <div className="action-row mt-8">
+                  <Link href={assessmentLock.resumeUrl} className="btn-primary">
+                    Resume active attempt
+                  </Link>
+                  <Link
+                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    className="btn-quiet"
+                  >
+                    Back to results
+                  </Link>
+                </div>
               </div>
             </div>
           ) : !hasStage ? (
@@ -3554,10 +3621,8 @@ export function DebriefWorkspace({
               <div
                 {...paneProps('tutor')}
                 data-testid="workspace-tutor-pane"
-                className={`flex min-h-0 min-w-0 flex-col lg:static lg:z-auto lg:w-[46%] lg:shrink-0 lg:opacity-100 lg:pointer-events-auto ${
-                  mobilePane === 'tutor'
-                    ? 'absolute inset-0 z-10 opacity-100'
-                    : 'pointer-events-none absolute inset-0 z-0 opacity-0 max-lg:invisible'
+                className={`flex min-h-0 min-w-0 flex-col lg:w-[46%] lg:shrink-0 ${
+                  mobilePane === 'tutor' ? 'max-lg:flex-1' : 'max-lg:hidden'
                 }`}
               >
                 {tutorColumn}
@@ -3566,10 +3631,8 @@ export function DebriefWorkspace({
               <div
                 {...paneProps('stage')}
                 data-testid="workspace-stage-pane"
-                className={`flex min-h-0 min-w-0 flex-1 flex-col lg:static lg:z-auto lg:opacity-100 lg:pointer-events-auto ${
-                  mobilePane === 'stage'
-                    ? 'absolute inset-0 z-10 opacity-100'
-                    : 'pointer-events-none absolute inset-0 z-0 opacity-0 max-lg:invisible'
+                className={`flex min-h-0 min-w-0 flex-1 flex-col ${
+                  mobilePane === 'stage' ? '' : 'max-lg:hidden'
                 }`}
               >
                 {stageColumn}

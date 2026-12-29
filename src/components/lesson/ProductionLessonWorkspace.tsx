@@ -11,6 +11,7 @@ import React, {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowDown,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -446,7 +447,10 @@ export interface LessonWorkspaceHeaderProps {
   completedBeats?: number[];
   lessonView: LessonViewMode;
   progressBusy: boolean;
+  hasQuiz?: boolean;
+  quizDisabled?: boolean;
   onGoToStep: (beatIndex: number) => void;
+  onSelectQuiz?: () => void;
 }
 
 export function LessonWorkspaceHeader({
@@ -462,7 +466,10 @@ export function LessonWorkspaceHeader({
   currentBeatIndex,
   lessonView,
   progressBusy,
+  hasQuiz,
+  quizDisabled,
   onGoToStep,
+  onSelectQuiz,
 }: LessonWorkspaceHeaderProps) {
   const showPositionInTopic =
     topicLessonCount !== null &&
@@ -472,7 +479,7 @@ export function LessonWorkspaceHeader({
 
   return (
     <header
-      className="border-b border-line/65 pb-2.5"
+      className="border-b border-line pb-2.5"
       data-release-id={pinnedReleaseId || undefined}
     >
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
@@ -506,7 +513,7 @@ export function LessonWorkspaceHeader({
         )}
 
         {topicTitle && (
-          <span aria-hidden="true" className="hidden text-note text-ink-faint/45 sm:inline">
+          <span aria-hidden="true" className="hidden text-note text-ink-faint sm:inline">
             /
           </span>
         )}
@@ -525,7 +532,10 @@ export function LessonWorkspaceHeader({
           currentBeatIndex={currentBeatIndex}
           lessonView={lessonView}
           disabled={progressBusy}
+          hasQuiz={hasQuiz}
+          quizDisabled={quizDisabled}
           onSelectStep={onGoToStep}
+          onSelectQuiz={onSelectQuiz}
           className="order-2 justify-self-end sm:order-none sm:ml-auto"
         />
       </div>
@@ -555,6 +565,12 @@ export interface LessonPersistentBottomBarProps {
   lessonCompleted?: boolean;
   quizRetakeInProgress?: boolean;
   assessmentLocked?: boolean;
+  /** Demotes the step advance CTA to secondary while an inline Quick Check primary CTA is active. */
+  demotePrimary?: boolean;
+  /** Unseen Tutor messages arriving while the mobile sheet is closed. */
+  tutorUnreadCount?: number;
+  /** True while the Tutor is actively generating a reply. */
+  tutorBusy?: boolean;
   fixStepAction?: LessonFixStepAction | null;
   openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenTutorSheet: () => void;
@@ -580,6 +596,9 @@ export function LessonPersistentBottomBar({
   lessonCompleted = false,
   quizRetakeInProgress = false,
   assessmentLocked = false,
+  demotePrimary = false,
+  tutorUnreadCount = 0,
+  tutorBusy = false,
   fixStepAction = null,
   openTutorSheetBtnRef,
   onOpenTutorSheet,
@@ -610,15 +629,48 @@ export function LessonPersistentBottomBar({
     </p>
   ) : null;
 
+  const mobileTutorAriaLabel = assessmentLocked
+    ? 'Ask the Tutor (paused)'
+    : tutorBusy
+      ? 'Ask the Tutor (replying)'
+      : tutorUnreadCount > 0
+        ? `Ask the Tutor (${tutorUnreadCount} new ${tutorUnreadCount === 1 ? 'message' : 'messages'})`
+        : undefined;
+
+  const mobileTutorBadge = assessmentLocked ? (
+    <span
+      data-testid="tutor-mobile-status-badge"
+      className="text-note font-medium text-warn"
+    >
+      · Paused
+    </span>
+  ) : tutorBusy ? (
+    <span
+      aria-hidden="true"
+      data-testid="tutor-mobile-status-badge"
+      className="inline-block h-2 w-2 shrink-0 rounded-full bg-accent"
+    />
+  ) : tutorUnreadCount > 0 ? (
+    <span
+      aria-hidden="true"
+      data-testid="tutor-mobile-unread-badge"
+      className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-note font-semibold text-canvas tabular-nums"
+    >
+      {tutorUnreadCount > 9 ? '9+' : tutorUnreadCount}
+    </span>
+  ) : null;
+
   const mobileAskTutorButton = (
     <button
       ref={openTutorSheetBtnRef}
       type="button"
       onClick={onOpenTutorSheet}
+      aria-label={mobileTutorAriaLabel}
       data-testid="open-tutor-sheet-button"
-      className={MOBILE_ASK_TUTOR_BUTTON_CLASS}
+      className={`${MOBILE_ASK_TUTOR_BUTTON_CLASS} gap-1.5`}
     >
-      Ask the Tutor
+      <span>Ask the Tutor</span>
+      {mobileTutorBadge}
     </button>
   );
 
@@ -631,7 +683,7 @@ export function LessonPersistentBottomBar({
         <nav
           aria-label="Quiz navigation"
           data-testid="quiz-navigation"
-          className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 py-2 sm:px-7 sm:py-2.5"
         >
           {errorBanner}
           <LessonQuizNavButtons
@@ -656,17 +708,19 @@ export function LessonPersistentBottomBar({
         data-testid="lesson-bottom-bar"
         className={`${bottomBarShellClass} ${progressError || progressSignedOut ? '' : 'lg:hidden'}`}
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 py-2 sm:px-7 sm:py-2.5">
           {errorBanner}
           <div className="flex items-center justify-end lg:hidden">
             <button
               ref={openTutorSheetBtnRef}
               type="button"
               onClick={onOpenTutorSheet}
+              aria-label={mobileTutorAriaLabel}
               data-testid="open-tutor-sheet-button"
-              className={MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS}
+              className={`${MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS} gap-1.5`}
             >
-              Ask the Tutor
+              <span>Ask the Tutor</span>
+              {mobileTutorBadge}
             </button>
           </div>
         </div>
@@ -684,8 +738,9 @@ export function LessonPersistentBottomBar({
     progressBusy,
     assessmentLocked,
   });
-  const primaryStepButtonClassName =
-    'btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5';
+  const primaryStepButtonClassName = demotePrimary
+    ? 'btn-secondary gap-1 !px-3.5 whitespace-nowrap sm:!px-5'
+    : 'btn-primary gap-1 !px-3.5 whitespace-nowrap sm:!px-5';
 
   const handlePrimaryStepAction = () => {
     switch (primaryStepAction.kind) {
@@ -712,7 +767,7 @@ export function LessonPersistentBottomBar({
       <nav
         aria-label="Step navigation"
         data-testid="step-navigation"
-        className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
+        className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 py-2 sm:px-7 sm:py-2.5"
       >
         {errorBanner}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-3">
@@ -721,11 +776,7 @@ export function LessonPersistentBottomBar({
             disabled={backDisabled}
             onClick={() => onGoToStep(currentBeatIndex - 1)}
             data-testid="step-back-button"
-            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-full border px-3 py-2 text-ui leading-tight font-medium transition-colors sm:px-4 ${
-              backDisabled
-                ? 'cursor-not-allowed border-line/80 bg-canvas/55 text-ink-faint'
-                : 'border-[#3b475c] bg-raised text-ink hover:border-ink-faint hover:bg-[#232c3b]'
-            }`}
+            className="btn-secondary gap-1 !px-3 sm:!px-4"
           >
             <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span>Back</span>
@@ -830,7 +881,7 @@ export function LessonStepContent({
           <h2
             ref={stepHeadingRef}
             tabIndex={-1}
-            className="font-display text-display text-balance text-ink outline-none"
+            className="font-display text-display text-balance text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             data-testid="step-title"
           >
             <InlineText text={currentBeat.learner.title} />
@@ -845,10 +896,10 @@ export function LessonStepContent({
           {currentBeat.learner.tryIt && (
             <div
               data-testid="step-try-it"
-              className="mt-4 mb-1 flex items-start gap-2.5 border-l-2 border-accent/70 py-0.5 pl-3.5 text-ui leading-snug text-ink"
+              className="mt-4 mb-1 flex items-start gap-2.5 border-l-2 border-line-strong py-0.5 pl-3.5 text-ui leading-snug text-ink"
             >
               <p className="min-w-0 leading-snug">
-                <span className="font-semibold text-accent">Try it.</span>{' '}
+                <span className="font-semibold text-ink">Try it.</span>{' '}
                 <InlineText text={currentBeat.learner.tryIt} />
               </p>
             </div>
@@ -886,7 +937,7 @@ export function LessonStepContent({
           widgetErrors.length === 0 && (
             <div
               data-testid="step-widget-locked-note"
-              className="rounded-xl border border-line bg-surface/80 px-4 py-3 text-ui text-ink-muted"
+              className="rounded-xl border border-line bg-surface px-4 py-3 text-ui text-ink-muted"
             >
               This step&apos;s interactive activity is paused while your active assessment is in
               progress.
@@ -920,7 +971,7 @@ export function LessonStepContent({
               id="another-way-heading"
               tabIndex={-1}
               data-testid="another-way-heading"
-              className="text-lead font-semibold text-ink outline-none"
+              className="text-lead font-semibold text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Another way to see it
             </h3>
@@ -931,7 +982,7 @@ export function LessonStepContent({
                 tabIndex={-1}
                 data-testid={`lesson-surface-${surface.surfaceId}`}
                 data-surface-id={surface.surfaceId}
-                className="outline-none"
+                className="focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 {renderConflictBanner(surface.surfaceId)}
                 <DynamicA2uiSurface
@@ -1045,9 +1096,13 @@ export function ProductionLessonWorkspace({
   const [runningTurn, setRunningTurn] = useState<TurnSummaryDTO | null>(null);
   const [runningPollTick, setRunningPollTick] = useState(0);
 
-  // Responsive mobile sheet state (< 1024px)
+  // Responsive mobile sheet state (< 1024px) & scroll/unread cues
   const [isDesktop, setIsDesktop] = useState(true);
   const [tutorSheetOpen, setTutorSheetOpen] = useState(false);
+  const [lessonHasMoreBelow, setLessonHasMoreBelow] = useState(false);
+  const [isTutorScrolledUp, setIsTutorScrolledUp] = useState(false);
+  const [hasUnseenTutorBelow, setHasUnseenTutorBelow] = useState(false);
+  const [mobileTutorUnreadCount, setMobileTutorUnreadCount] = useState(0);
 
   // Screen-reader announcement for newly arriving Tutor messages
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -1132,6 +1187,8 @@ export function ProductionLessonWorkspace({
   const savedFocusBeforeSheetRef = useRef<HTMLElement | null>(null);
   const hasHydratedRef = useRef<boolean>(false);
   const lastAnnouncedMessageIdRef = useRef<string | null>(null);
+  const lastSeenMobileAssistantIdRef = useRef<string | null>(null);
+  const prevTutorContentSignatureRef = useRef<string>('');
   const appliedDeepLinkKeyRef = useRef<string | null>(null);
   const linkedStepRequestRef = useRef<Promise<LinkedStepOutcome> | null>(null);
   const lookupModeActiveRef = useRef<boolean>(false);
@@ -1394,6 +1451,19 @@ export function ProductionLessonWorkspace({
     if (tutorScrollRef.current) {
       lastTutorScrollTopRef.current = tutorScrollRef.current.scrollTop;
     }
+    isTutorPinnedToBottomRef.current = true;
+    setIsTutorScrolledUp(false);
+    setHasUnseenTutorBelow(false);
+  }, []);
+
+  const updateLessonScrollCue = useCallback(() => {
+    const pane = lessonScrollRef.current;
+    if (!pane) {
+      setLessonHasMoreBelow(false);
+      return;
+    }
+    const remaining = pane.scrollHeight - pane.scrollTop - pane.clientHeight;
+    setLessonHasMoreBelow(remaining > 20);
   }, []);
 
   const openTutorSheet = useCallback(() => {
@@ -1401,6 +1471,7 @@ export function ProductionLessonWorkspace({
     savedLessonScrollTopRef.current = lessonScrollRef.current?.scrollTop ?? 0;
     savedFocusBeforeSheetRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMobileTutorUnreadCount(0);
     setTutorSheetOpen(true);
     requestAnimationFrame(() => {
       (composerRef.current ?? tutorSheetRef.current)?.focus({ preventScroll: true });
@@ -1535,6 +1606,7 @@ export function ProductionLessonWorkspace({
           .reverse()
           .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
         lastAnnouncedMessageIdRef.current = lastAssistant?.id ?? null;
+        lastSeenMobileAssistantIdRef.current = lastAssistant?.id ?? null;
       }
       setMessages(hydratedMessages);
       setMessageSeqs(data.messageSeqs ?? {});
@@ -1582,21 +1654,40 @@ export function ProductionLessonWorkspace({
   );
 
   // Announce newly committed visible Tutor messages (replies or step openers) politely to screen readers
+  // and update mobile unread badge when the mobile sheet is closed
   useEffect(() => {
     if (!hasHydratedRef.current || visibleMessages.length === 0) return;
     const latestAssistant = [...visibleMessages]
       .reverse()
       .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
-    if (!latestAssistant || latestAssistant.id === lastAnnouncedMessageIdRef.current) return;
-    lastAnnouncedMessageIdRef.current = latestAssistant.id;
-    const text = getMessagePlainText(latestAssistant).trim();
-    if (text) {
-      setLiveAnnouncement((prev) => {
-        const next = `Tutor: ${text}`;
-        return prev === next ? `${next}\u200B` : next;
-      });
+    if (!latestAssistant) return;
+
+    if (latestAssistant.id !== lastAnnouncedMessageIdRef.current) {
+      lastAnnouncedMessageIdRef.current = latestAssistant.id;
+      const text = getMessagePlainText(latestAssistant).trim();
+      if (text) {
+        setLiveAnnouncement((prev) => {
+          const next = `Tutor: ${text}`;
+          return prev === next ? `${next}\u200B` : next;
+        });
+      }
     }
-  }, [visibleMessages]);
+
+    if (isDesktop || tutorSheetOpen) {
+      lastSeenMobileAssistantIdRef.current = latestAssistant.id;
+      setMobileTutorUnreadCount(0);
+    } else if (latestAssistant.id !== lastSeenMobileAssistantIdRef.current) {
+      lastSeenMobileAssistantIdRef.current = latestAssistant.id;
+      setMobileTutorUnreadCount((count) => count + 1);
+    }
+  }, [visibleMessages, isDesktop, tutorSheetOpen]);
+
+  // Clear mobile unread count whenever the Tutor view becomes visible
+  useEffect(() => {
+    if (isDesktop || tutorSheetOpen) {
+      setMobileTutorUnreadCount(0);
+    }
+  }, [isDesktop, tutorSheetOpen]);
 
   const extractAssessmentLockFrom403 = useCallback(
     (body: Record<string, unknown> | null): ActiveAssessmentAttemptSummary | null => {
@@ -2053,8 +2144,18 @@ export function ProductionLessonWorkspace({
 
   // Keep latest Tutor message scrolled into view inside the Tutor pane ONLY while pinned to bottom
   useEffect(() => {
-    if ((isDesktop || tutorSheetOpen) && isTutorPinnedToBottomRef.current) {
-      scrollTutorToBottom();
+    const signature = `${visibleMessages.length}:${lastVisibleMessageId ?? ''}:${streamingAssistantText.length}:${isStreaming ? 1 : 0}`;
+    const hasNewContent =
+      prevTutorContentSignatureRef.current !== '' &&
+      prevTutorContentSignatureRef.current !== signature;
+    prevTutorContentSignatureRef.current = signature;
+
+    if (isDesktop || tutorSheetOpen) {
+      if (isTutorPinnedToBottomRef.current) {
+        scrollTutorToBottom();
+      } else if (hasNewContent) {
+        setHasUnseenTutorBelow(true);
+      }
     }
   }, [
     visibleMessages.length,
@@ -2065,6 +2166,41 @@ export function ProductionLessonWorkspace({
     isDesktop,
     tutorSheetOpen,
     scrollTutorToBottom,
+  ]);
+
+  // Keep the subtle bottom scroll-overflow cue synced with lesson pane content & viewport size
+  useEffect(() => {
+    if (loading || sessionError) {
+      setLessonHasMoreBelow(false);
+      return;
+    }
+    const pane = lessonScrollRef.current;
+    if (!pane) return;
+    updateLessonScrollCue();
+    const contentEl = pane.firstElementChild;
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        updateLessonScrollCue();
+      });
+      observer.observe(pane);
+      if (contentEl) {
+        observer.observe(contentEl);
+      }
+    }
+    window.addEventListener('resize', updateLessonScrollCue);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateLessonScrollCue);
+    };
+  }, [
+    loading,
+    sessionError,
+    lessonView,
+    progress?.currentBeatIndex,
+    quizQuestionIndex,
+    surfaces,
+    updateLessonScrollCue,
   ]);
 
   // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
@@ -2951,6 +3087,8 @@ export function ProductionLessonWorkspace({
 
       // Sending a new message re-engages bottom auto-scroll as today (#147)
       isTutorPinnedToBottomRef.current = true;
+      setIsTutorScrolledUp(false);
+      setHasUnseenTutorBelow(false);
       pendingAutoViewScrollRef.current = {
         logicalTurnId: params.logicalTurnId,
         originBeatIndex: curBeatIdx,
@@ -3439,6 +3577,8 @@ export function ProductionLessonWorkspace({
       if (activeTurnRef.current) return;
       if (!isUserMessageWithinLimit(trimmed)) {
         isTutorPinnedToBottomRef.current = true;
+        setIsTutorScrolledUp(false);
+        setHasUnseenTutorBelow(false);
         setTurnSignedOut(false);
         setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
         return;
@@ -4730,6 +4870,24 @@ export function ProductionLessonWorkspace({
     );
   };
 
+  const hasUngradedStepCheck = useMemo(() => {
+    if (lessonView !== 'step' || Boolean(assessmentLock)) return false;
+    return stepSurfaces.some((surface) => {
+      if (surface.widgetKind !== 'concept_check') return false;
+      const state =
+        surface.state && typeof surface.state === 'object' && !Array.isArray(surface.state)
+          ? (surface.state as Record<string, unknown>)
+          : null;
+      const rawGrading = state?.grading ?? state?.result ?? state?.lastResult;
+      return !(
+        rawGrading &&
+        typeof rawGrading === 'object' &&
+        typeof (rawGrading as Record<string, unknown>).submissionId === 'string' &&
+        typeof (rawGrading as Record<string, unknown>).isCorrect === 'boolean'
+      );
+    });
+  }, [lessonView, assessmentLock, stepSurfaces]);
+
   const sheetCoversLesson = !isDesktop && tutorSheetOpen;
 
   // LEFT COLUMN: scrolling Lesson content + persistent bottom navigation bar
@@ -4738,104 +4896,117 @@ export function ProductionLessonWorkspace({
       inert={sheetCoversLesson}
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <div
-        ref={lessonScrollRef}
-        tabIndex={-1}
-        data-testid="lesson-teaching-pane"
-        onScroll={() => {
-          if (!programmaticLessonScrollRef.current) {
-            lessonManualScrollSeqRef.current += 1;
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          ref={lessonScrollRef}
+          tabIndex={-1}
+          data-testid="lesson-teaching-pane"
+          onScroll={() => {
+            if (!programmaticLessonScrollRef.current) {
+              lessonManualScrollSeqRef.current += 1;
+              if (pendingAutoViewScrollRef.current) {
+                pendingAutoViewScrollRef.current.cancelled = true;
+              }
+            }
+            updateLessonScrollCue();
+          }}
+          onWheel={() => {
             if (pendingAutoViewScrollRef.current) {
               pendingAutoViewScrollRef.current.cancelled = true;
             }
-          }
-        }}
-        onWheel={() => {
-          if (pendingAutoViewScrollRef.current) {
-            pendingAutoViewScrollRef.current.cancelled = true;
-          }
-          if (pendingManualViewScrollRef.current) {
-            pendingManualViewScrollRef.current = null;
-          }
-        }}
-        onTouchMove={() => {
-          if (pendingAutoViewScrollRef.current) {
-            pendingAutoViewScrollRef.current.cancelled = true;
-          }
-          if (pendingManualViewScrollRef.current) {
-            pendingManualViewScrollRef.current = null;
-          }
-        }}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none focus:outline-none focus-visible:outline-none"
-      >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-8 sm:px-7 sm:pt-3 sm:pb-8">
-          <LessonWorkspaceHeader
-            topicId={topicId}
-            topicTitle={topicTitle}
-            lessonPositionInTopic={lessonPositionInTopic}
-            topicLessonCount={topicLessonCount}
-            displayLessonTitle={displayLessonTitle}
-            isGuest={guestMode}
-            pinnedReleaseId={pinnedReleaseId}
-            beats={beats}
-            totalBeats={totalBeats}
-            currentBeatIndex={currentBeatIndex}
-            lessonView={lessonView}
-            progressBusy={progressBusy}
-            onGoToStep={(idx) => void handleGoToStepOutsideBar(idx)}
-          />
-
-          {lessonView === 'quiz' && quizQuestions.length > 0 ? (
-            <LessonQuizPanel
-              quizQuestions={quizQuestions}
-              questionIndex={quizQuestionIndex}
-              surfaces={surfaces}
-              retakeEpoch={quizRetakeEpoch}
-              busy={progressBusy}
-              widgetErrors={widgetErrors}
-              faultedSurfaceIds={faultedSurfaceIds}
-              headingRef={quizHeadingRef}
-              questionProgressRef={quizProgressRef}
-              onSelectQuestion={handleSelectQuizQuestion}
-              onGoToStep={(beatIndex) => void handleGoToStepOutsideBar(beatIndex)}
-              onRetryLoad={() => void fetchSession(true)}
-              onContinueInChat={handleContinueInChat}
-              renderConflictBanner={renderConflictBanner}
-            />
-          ) : lessonView === 'complete' ? (
-            <LessonEndScreen
-              quizQuestions={quizQuestions}
-              surfaces={surfaces}
-              totalBeats={totalBeats}
-              nextStep={nextStep}
-              busy={progressBusy}
+            if (pendingManualViewScrollRef.current) {
+              pendingManualViewScrollRef.current = null;
+            }
+          }}
+          onTouchMove={() => {
+            if (pendingAutoViewScrollRef.current) {
+              pendingAutoViewScrollRef.current.cancelled = true;
+            }
+            if (pendingManualViewScrollRef.current) {
+              pendingManualViewScrollRef.current = null;
+            }
+          }}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-14 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+        >
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-14 sm:px-7 sm:pt-3 sm:pb-16">
+            <LessonWorkspaceHeader
+              topicId={topicId}
+              topicTitle={topicTitle}
+              lessonPositionInTopic={lessonPositionInTopic}
+              topicLessonCount={topicLessonCount}
+              displayLessonTitle={displayLessonTitle}
               isGuest={guestMode}
-              headingRef={endHeadingRef}
-              onGoToStep={(beatIndex) => void handleGoToStepOutsideBar(beatIndex)}
-              onRetakeQuiz={handleRetakeQuiz}
+              pinnedReleaseId={pinnedReleaseId}
+              beats={beats}
+              totalBeats={totalBeats}
+              currentBeatIndex={currentBeatIndex}
+              lessonView={lessonView}
+              progressBusy={progressBusy}
+              hasQuiz={quizQuestions.length > 0}
+              quizDisabled={Boolean(assessmentLock)}
+              onGoToStep={(idx) => void handleGoToStepOutsideBar(idx)}
+              onSelectQuiz={quizQuestions.length > 0 ? handleStartQuiz : undefined}
             />
-          ) : (
-            <LessonStepContent
-              currentBeat={currentBeat}
-              citations={citations}
-              stepSurfaces={stepSurfaces}
-              extraSurfaces={extraSurfaces}
-              widgetErrors={widgetErrors}
-              faultedSurfaceIds={faultedSurfaceIds}
-              namedStepSources={namedStepSources}
-              foldedSources={foldedStepSources}
-              stepKey={stepSourcesKey}
-              draftSyncNotice={draftSyncNotice}
-              assessmentLocked={Boolean(assessmentLock)}
-              stepHeadingRef={stepHeadingRef}
-              onOpenCitation={handleOpenCitation}
-              onRetryLoad={() => void fetchSession(true)}
-              onContinueInChat={handleContinueInChat}
-              onExtraSurfaceReady={handleExtraSurfaceReady}
-              renderConflictBanner={renderConflictBanner}
-            />
-          )}
+
+            {lessonView === 'quiz' && quizQuestions.length > 0 ? (
+              <LessonQuizPanel
+                quizQuestions={quizQuestions}
+                questionIndex={quizQuestionIndex}
+                surfaces={surfaces}
+                retakeEpoch={quizRetakeEpoch}
+                busy={progressBusy}
+                widgetErrors={widgetErrors}
+                faultedSurfaceIds={faultedSurfaceIds}
+                headingRef={quizHeadingRef}
+                questionProgressRef={quizProgressRef}
+                onSelectQuestion={handleSelectQuizQuestion}
+                onGoToStep={(beatIndex) => void handleGoToStepOutsideBar(beatIndex)}
+                onRetryLoad={() => void fetchSession(true)}
+                onContinueInChat={handleContinueInChat}
+                renderConflictBanner={renderConflictBanner}
+              />
+            ) : lessonView === 'complete' ? (
+              <LessonEndScreen
+                quizQuestions={quizQuestions}
+                surfaces={surfaces}
+                totalBeats={totalBeats}
+                nextStep={nextStep}
+                busy={progressBusy}
+                isGuest={guestMode}
+                headingRef={endHeadingRef}
+                onGoToStep={(beatIndex) => void handleGoToStepOutsideBar(beatIndex)}
+                onRetakeQuiz={handleRetakeQuiz}
+              />
+            ) : (
+              <LessonStepContent
+                currentBeat={currentBeat}
+                citations={citations}
+                stepSurfaces={stepSurfaces}
+                extraSurfaces={extraSurfaces}
+                widgetErrors={widgetErrors}
+                faultedSurfaceIds={faultedSurfaceIds}
+                namedStepSources={namedStepSources}
+                foldedSources={foldedStepSources}
+                stepKey={stepSourcesKey}
+                draftSyncNotice={draftSyncNotice}
+                assessmentLocked={Boolean(assessmentLock)}
+                stepHeadingRef={stepHeadingRef}
+                onOpenCitation={handleOpenCitation}
+                onRetryLoad={() => void fetchSession(true)}
+                onContinueInChat={handleContinueInChat}
+                onExtraSurfaceReady={handleExtraSurfaceReady}
+                renderConflictBanner={renderConflictBanner}
+              />
+            )}
+          </div>
         </div>
+        {lessonHasMoreBelow && (
+          <div
+            aria-hidden="true"
+            data-testid="lesson-scroll-cue"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-canvas via-canvas/75 to-transparent"
+          />
+        )}
       </div>
 
       {/* Persistent bottom navigation bar (takes its own height; never covers scrolling Lesson text) */}
@@ -4854,6 +5025,9 @@ export function ProductionLessonWorkspace({
         lessonCompleted={progress?.status === 'completed'}
         quizRetakeInProgress={Boolean(progress?.quizRetakeInProgress)}
         assessmentLocked={Boolean(assessmentLock)}
+        demotePrimary={hasUngradedStepCheck}
+        tutorUnreadCount={mobileTutorUnreadCount}
+        tutorBusy={tutorBusy}
         fixStepAction={fixStepAction}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
         onOpenTutorSheet={openTutorSheet}
@@ -4908,26 +5082,111 @@ export function ProductionLessonWorkspace({
     ]
   );
 
-  // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
-  const hasLearnerMessages = orderedTranscript.some(
-    (item) => item.kind !== 'message' || item.message.role === 'user'
+  const renderUserBubble = (text: string) => (
+    <div
+      data-testid="message-user"
+      data-message-kind="user"
+      className="flex justify-end"
+    >
+      <span className="sr-only">You said</span>
+      <p className="max-w-[85%] rounded-2xl border border-line-strong bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+        {text}
+      </p>
+    </div>
   );
-  const tutorInner = (
+
+  const renderNewViewLink = (view: DataNewViewPayload) => (
+    <p className="mt-1 text-ui">
+      <a
+        href={`#lesson-surface-${view.surfaceId}`}
+        data-testid="tutor-go-to-new-view"
+        data-surface-id={view.surfaceId}
+        onClick={(e) => {
+          e.preventDefault();
+          handleGoToNewView(view);
+        }}
+        className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+      >
+        Go to the new view
+      </a>
+    </p>
+  );
+
+  const renderStoppedEarly = (canTryAgain: boolean, onTryAgain: () => void) => (
+    <div className="flex flex-col items-start gap-2">
+      <p
+        role="status"
+        data-testid="tutor-status-notice"
+        className="text-note text-ink-faint"
+      >
+        Stopped before the reply began.
+      </p>
+      {canTryAgain && !tutorBusy && (
+        <button
+          type="button"
+          disabled={Boolean(assessmentLock) || tutorBusy}
+          onClick={onTryAgain}
+          className="btn-secondary"
+          data-testid="tutor-try-again-button"
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
+
+  const renderInterruptedError = (canTryAgain: boolean, onTryAgain: () => void) =>
+    canTryAgain && !tutorBusy ? (
+      <div
+        role="alert"
+        data-testid="tutor-turn-error"
+        className="panel border-bad p-4 text-ui text-bad"
+      >
+        <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
+        <button
+          type="button"
+          disabled={Boolean(assessmentLock) || tutorBusy}
+          onClick={onTryAgain}
+          className="btn-secondary mt-3"
+          data-testid="tutor-try-again-button"
+        >
+          Try again
+        </button>
+      </div>
+    ) : null;
+
+  const renderGuestUpgradeActions = (testIds?: { signUp?: string; signIn?: string }) => (
+    <div className="flex flex-wrap items-center gap-3">
+      <Link
+        href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+        onClick={handlePrepareSignIn}
+        data-testid={testIds?.signUp}
+        className="btn-primary"
+      >
+        Create a free account
+      </Link>
+      <Link
+        href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+        onClick={handlePrepareSignIn}
+        data-testid={testIds?.signIn}
+        className="btn-quiet"
+      >
+        Sign in
+      </Link>
+    </div>
+  );
+
+  // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
+  const shouldRenderTutor = !loading && !sessionError && (isDesktop || tutorSheetOpen);
+  const tutorInner = shouldRenderTutor ? (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span
-            aria-hidden="true"
-            data-testid="tutor-status-dot"
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              assessmentLock ? 'bg-warn' : 'bg-ok'
-            }`}
-          />
           <h2 className="text-body font-semibold text-ink">Tutor</h2>
           {assessmentLock && (
             <span
               data-testid="tutor-paused-badge"
-              className="tag border-warn/40 bg-warn/10 text-warn"
+              className="tag text-warn"
             >
               Paused
             </span>
@@ -4935,7 +5194,7 @@ export function ProductionLessonWorkspace({
           {guestMode && (
             <span
               data-testid="guest-tutor-remaining"
-              className="tag border-accent/30 bg-surface text-ink-muted"
+              className="tag tabular-nums"
             >
               {Math.max(0, guestMessageLimit - guestMessagesUsed)} of {guestMessageLimit} free left
             </span>
@@ -4943,7 +5202,7 @@ export function ProductionLessonWorkspace({
           {!guestMode && fewLeftText && (
             <span
               data-testid="tutor-messages-left"
-              className="tag border-accent/30 bg-surface text-ink-muted"
+              className="tag tabular-nums"
             >
               {fewLeftText}
             </span>
@@ -4961,174 +5220,249 @@ export function ProductionLessonWorkspace({
         )}
       </div>
 
-      {!isDesktop && tutorSheetOpen && assessmentLock && (
-        <AssessmentLockBanner
-          lock={assessmentLock}
-          checking={checkingLock}
-          onCheckAgain={() => void checkAssessmentLockStatus()}
-        />
-      )}
-
-      {!isDesktop && tutorSheetOpen && degradationNotice && (
-        <DegradationNotice
-          mode={degradationNotice.mode}
-          message={degradationNotice.message}
-          retryAfterSeconds={degradationNotice.retryAfterSeconds}
-          limit={degradationNotice.limit}
-          onDismiss={() => setDegradationNotice(null)}
-        />
-      )}
-
       {/* Chat Transcript */}
-      <div
-        ref={tutorScrollRef}
-        data-testid="tutor-scroll-container"
-        style={{ overflowAnchor: 'none' }}
-        onScroll={(e) => {
-          const container = e.currentTarget;
-          const prevScrollTop = lastTutorScrollTopRef.current;
-          const nextScrollTop = container.scrollTop;
-          lastTutorScrollTopRef.current = nextScrollTop;
-          const nearEnd = measureTutorScrolledNearEnd(container, chatEndRef.current);
-          isTutorPinnedToBottomRef.current = computeNextTutorPinnedState({
-            wasPinned: isTutorPinnedToBottomRef.current,
-            prevScrollTop,
-            scrollTop: nextScrollTop,
-            nearEnd,
-          });
-        }}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-      >
-        <div aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-4">
-          {(() => {
-            let lastStepBeatId: string | null = null;
-            let renderedCount = 0;
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          ref={tutorScrollRef}
+          data-testid="tutor-scroll-container"
+          style={{ overflowAnchor: 'none' }}
+          onScroll={(e) => {
+            const container = e.currentTarget;
+            const prevScrollTop = lastTutorScrollTopRef.current;
+            const nextScrollTop = container.scrollTop;
+            lastTutorScrollTopRef.current = nextScrollTop;
+            const nearEnd = measureTutorScrolledNearEnd(container, chatEndRef.current);
+            const nextPinned = computeNextTutorPinnedState({
+              wasPinned: isTutorPinnedToBottomRef.current,
+              prevScrollTop,
+              scrollTop: nextScrollTop,
+              nearEnd,
+            });
+            isTutorPinnedToBottomRef.current = nextPinned;
+            setIsTutorScrolledUp(!nextPinned && !nearEnd);
+            if (nextPinned || nearEnd) {
+              setHasUnseenTutorBelow(false);
+            }
+          }}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+        >
+          <div
+            role="region"
+            aria-label="Tutor conversation"
+            className="flex min-w-0 flex-col gap-4"
+          >
+            {(() => {
+              let lastStepBeatId: string | null = null;
+              let renderedCount = 0;
 
-            return orderedTranscript.map((item) => {
-              if (item.kind === 'message') {
-                const msg = item.message;
-                const isUser = msg.role === 'user';
-                const text = getMessagePlainText(msg);
-                if (!text) return null;
+              return orderedTranscript.map((item) => {
+                if (item.kind === 'message') {
+                  const msg = item.message;
+                  const isUser = msg.role === 'user';
+                  const text = getMessagePlainText(msg);
+                  if (!text) return null;
 
-                const opener = msg.role === 'assistant' && isOpenerMessage(msg);
-                const openerBeatId = opener ? extractStepOpenerBeatId(msg) : null;
-                const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
-                let hiddenPriorStepBeforeFirst = false;
-                if (renderedCount === 0 && openerBeatId && matchedBeat && matchedBeat.index === 0) {
-                  for (const rawMsg of messages) {
-                    if (rawMsg.id === msg.id) break;
-                    if (rawMsg.role === 'assistant' && isOpenerMessage(rawMsg)) {
-                      const rawBeatId = extractStepOpenerBeatId(rawMsg);
-                      if (rawBeatId && rawBeatId !== openerBeatId) {
-                        hiddenPriorStepBeforeFirst = true;
-                        break;
+                  const opener = msg.role === 'assistant' && isOpenerMessage(msg);
+                  const openerBeatId = opener ? extractStepOpenerBeatId(msg) : null;
+                  const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
+                  let hiddenPriorStepBeforeFirst = false;
+                  if (renderedCount === 0 && openerBeatId && matchedBeat && matchedBeat.index === 0) {
+                    for (const rawMsg of messages) {
+                      if (rawMsg.id === msg.id) break;
+                      if (rawMsg.role === 'assistant' && isOpenerMessage(rawMsg)) {
+                        const rawBeatId = extractStepOpenerBeatId(rawMsg);
+                        if (rawBeatId && rawBeatId !== openerBeatId) {
+                          hiddenPriorStepBeforeFirst = true;
+                          break;
+                        }
                       }
                     }
                   }
-                }
-                const showStepDivider = Boolean(
-                  openerBeatId &&
-                    matchedBeat &&
-                    openerBeatId !== lastStepBeatId &&
-                    (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst)
-                );
+                  const showStepDivider = Boolean(
+                    openerBeatId &&
+                      matchedBeat &&
+                      openerBeatId !== lastStepBeatId &&
+                      (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst)
+                  );
 
-                if (openerBeatId) {
-                  lastStepBeatId = openerBeatId;
-                } else {
+                  if (openerBeatId) {
+                    lastStepBeatId = openerBeatId;
+                  } else {
+                    lastStepBeatId = null;
+                  }
+                  renderedCount += 1;
+
+                  const newView = !isUser && !opener ? extractMessageNewView(msg) : null;
+
+                  return (
+                    <React.Fragment key={msg.id}>
+                      {showStepDivider && matchedBeat && (
+                        <div
+                          data-testid="tutor-step-divider"
+                          className="flex items-center gap-2.5 py-0.5"
+                        >
+                          <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                          <span className="max-w-[78%] truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-faint tabular-nums">
+                            Step {matchedBeat.index + 1}
+                            {matchedBeat.title ? (
+                              <>
+                                {' '}
+                                · <InlineText text={matchedBeat.title} />
+                              </>
+                            ) : null}
+                          </span>
+                          <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                        </div>
+                      )}
+
+                      {isUser ? (
+                        renderUserBubble(text)
+                      ) : opener ? (
+                        <div
+                          data-testid="message-assistant"
+                          data-message-kind="opener"
+                          className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3.5"
+                        >
+                          <span className="sr-only">Tutor said</span>
+                          <CitationText
+                            text={text}
+                            citations={citations}
+                            onOpenCitation={handleOpenCitation}
+                            compact
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          data-testid="message-assistant"
+                          data-message-kind="reply"
+                          className="flex min-w-0 flex-col gap-1"
+                        >
+                          <span className="sr-only">Tutor said</span>
+                          <CitationText
+                            text={text}
+                            citations={citations}
+                            onOpenCitation={handleOpenCitation}
+                            compact
+                          />
+                          {newView && renderNewViewLink(newView)}
+                          {item.status === 'stopped' && (
+                            <p
+                              role="status"
+                              data-testid="tutor-status-notice"
+                              className="text-note text-ink-faint"
+                            >
+                              Stopped
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                }
+
+                if (item.kind === 'live') {
                   lastStepBeatId = null;
+                  renderedCount += 1;
+                  const userText = item.userMessage ? getMessagePlainText(item.userMessage) : '';
+                  return (
+                    <React.Fragment key={`live_${item.logicalTurnId}`}>
+                      {userText && renderUserBubble(userText)}
+                      {item.assistantText && (
+                        <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
+                          <span className="sr-only">Tutor said</span>
+                          <CitationText
+                            text={item.assistantText}
+                            citations={citations}
+                            onOpenCitation={handleOpenCitation}
+                            compact
+                          />
+                          {item.newView && renderNewViewLink(item.newView)}
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
                 }
+
+                if (item.kind === 'running') {
+                  lastStepBeatId = null;
+                  renderedCount += 1;
+                  const userText = item.turn.userMessage
+                    ? getMessagePlainText(item.turn.userMessage)
+                    : '';
+                  const partialText = item.turn.partialAssistantText ?? '';
+                  return (
+                    <React.Fragment key={`running_${item.turn.id}`}>
+                      {userText && renderUserBubble(userText)}
+                      {partialText && (
+                        <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
+                          <span className="sr-only">Tutor said</span>
+                          <CitationText
+                            text={partialText}
+                            citations={citations}
+                            onOpenCitation={handleOpenCitation}
+                            compact
+                          />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                }
+
+                if (item.kind === 'unfinished') {
+                  lastStepBeatId = null;
+                  renderedCount += 1;
+                  const userText = item.turn.userMessage
+                    ? getMessagePlainText(item.turn.userMessage)
+                    : '';
+                  const partialText = item.turn.partialAssistantText ?? '';
+                  const isStoppedEarly = item.turn.status === 'stopped';
+                  return (
+                    <React.Fragment key={`unfinished_${item.turn.id}`}>
+                      {userText && renderUserBubble(userText)}
+                      {partialText && (
+                        <div
+                          data-testid="message-assistant"
+                          data-message-kind="reply"
+                          className="flex min-w-0 flex-col gap-1"
+                        >
+                          <span className="sr-only">Tutor said</span>
+                          <CitationText
+                            text={partialText}
+                            citations={citations}
+                            onOpenCitation={handleOpenCitation}
+                            compact
+                          />
+                        </div>
+                      )}
+                      {isStoppedEarly
+                        ? renderStoppedEarly(item.canTryAgain, () => handleTryAgainTurn(item.turn))
+                        : renderInterruptedError(item.canTryAgain, () => handleTryAgainTurn(item.turn))}
+                    </React.Fragment>
+                  );
+                }
+
+                // item.kind === 'local_interrupted'
+                lastStepBeatId = null;
                 renderedCount += 1;
-
+                const localUserText = getMessagePlainText(item.local.userMessage);
+                const localPartialText = item.local.partialAssistantText;
                 return (
-                  <React.Fragment key={msg.id}>
-                    {showStepDivider && matchedBeat && (
-                      <div
-                        data-testid="tutor-step-divider"
-                        className="flex items-center gap-2.5 py-0.5"
-                      >
-                        <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                        <span className="max-w-[78%] truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-faint tabular-nums">
-                          Step {matchedBeat.index + 1}
-                          {matchedBeat.title ? (
-                            <>
-                              {' '}
-                              · <InlineText text={matchedBeat.title} />
-                            </>
-                          ) : null}
-                        </span>
-                        <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                      </div>
-                    )}
-
-                    {isUser ? (
-                      <div
-                        data-testid="message-user"
-                        data-message-kind="user"
-                        className="flex justify-end"
-                      >
-                        <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                          {text}
-                        </p>
-                      </div>
-                    ) : opener ? (
-                      <div
-                        data-testid="message-assistant"
-                        data-message-kind="opener"
-                        className="min-w-0 rounded-xl bg-surface px-4 py-3.5"
-                      >
-                        <span className="sr-only">Tutor said</span>
-                        {hasLearnerMessages && (
-                          <p aria-hidden="true" className="mb-1.5 text-note font-semibold text-accent/90">
-                            Tutor
-                          </p>
-                        )}
-                        <CitationText
-                          text={text}
-                          citations={citations}
-                          onOpenCitation={handleOpenCitation}
-                          compact
-                        />
-                      </div>
-                    ) : (
+                  <React.Fragment key={`local_${item.local.logicalTurnId}`}>
+                    {localUserText && renderUserBubble(localUserText)}
+                    {localPartialText && (
                       <div
                         data-testid="message-assistant"
                         data-message-kind="reply"
                         className="flex min-w-0 flex-col gap-1"
                       >
                         <span className="sr-only">Tutor said</span>
-                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                          Tutor
-                        </p>
                         <CitationText
-                          text={text}
+                          text={localPartialText}
                           citations={citations}
                           onOpenCitation={handleOpenCitation}
                           compact
                         />
-                        {(() => {
-                          const newView = extractMessageNewView(msg);
-                          if (!newView) return null;
-                          return (
-                            <p className="mt-1 text-ui">
-                              <a
-                                href={`#lesson-surface-${newView.surfaceId}`}
-                                data-testid="tutor-go-to-new-view"
-                                data-surface-id={newView.surfaceId}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  handleGoToNewView(newView);
-                                }}
-                                className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
-                              >
-                                Go to the new view
-                              </a>
-                            </p>
-                          );
-                        })()}
-                        {item.status === 'stopped' && (
+                        {item.local.kind === 'stopped_partial' && (
                           <p
                             role="status"
                             data-testid="tutor-status-notice"
@@ -5139,367 +5473,105 @@ export function ProductionLessonWorkspace({
                         )}
                       </div>
                     )}
+                    {item.local.kind === 'stopped_early'
+                      ? renderStoppedEarly(item.canTryAgain, () => handleTryAgainLocal(item.local))
+                      : item.local.kind === 'interrupted'
+                        ? renderInterruptedError(item.canTryAgain, () => handleTryAgainLocal(item.local))
+                        : null}
                   </React.Fragment>
                 );
-              }
+              });
+            })()}
 
-              if (item.kind === 'live') {
-                lastStepBeatId = null;
-                renderedCount += 1;
-                const userText = item.userMessage ? getMessagePlainText(item.userMessage) : '';
-                return (
-                  <React.Fragment key={`live_${item.logicalTurnId}`}>
-                    {userText && (
-                      <div
-                        data-testid="message-user"
-                        data-message-kind="user"
-                        className="flex justify-end"
-                      >
-                        <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                          {userText}
-                        </p>
-                      </div>
-                    )}
-                    {item.assistantText && (
-                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
-                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                          Tutor
-                        </p>
-                        <CitationText
-                          text={item.assistantText}
-                          citations={citations}
-                          onOpenCitation={handleOpenCitation}
-                          compact
-                        />
-                        {item.newView && (
-                          <p className="mt-1 text-ui">
-                            <a
-                              href={`#lesson-surface-${item.newView.surfaceId}`}
-                              data-testid="tutor-go-to-new-view"
-                              data-surface-id={item.newView.surfaceId}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleGoToNewView(item.newView!);
-                              }}
-                              className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
-                            >
-                              Go to the new view
-                            </a>
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </React.Fragment>
-                );
-              }
-
-              if (item.kind === 'running') {
-                lastStepBeatId = null;
-                renderedCount += 1;
-                const userText = item.turn.userMessage
-                  ? getMessagePlainText(item.turn.userMessage)
-                  : '';
-                const partialText = item.turn.partialAssistantText ?? '';
-                return (
-                  <React.Fragment key={`running_${item.turn.id}`}>
-                    {userText && (
-                      <div
-                        data-testid="message-user"
-                        data-message-kind="user"
-                        className="flex justify-end"
-                      >
-                        <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                          {userText}
-                        </p>
-                      </div>
-                    )}
-                    {partialText && (
-                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
-                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                          Tutor
-                        </p>
-                        <CitationText
-                          text={partialText}
-                          citations={citations}
-                          onOpenCitation={handleOpenCitation}
-                          compact
-                        />
-                      </div>
-                    )}
-                  </React.Fragment>
-                );
-              }
-
-              if (item.kind === 'unfinished') {
-                lastStepBeatId = null;
-                renderedCount += 1;
-                const userText = item.turn.userMessage
-                  ? getMessagePlainText(item.turn.userMessage)
-                  : '';
-                const partialText = item.turn.partialAssistantText ?? '';
-                const isStoppedEarly = item.turn.status === 'stopped';
-                return (
-                  <React.Fragment key={`unfinished_${item.turn.id}`}>
-                    {userText && (
-                      <div
-                        data-testid="message-user"
-                        data-message-kind="user"
-                        className="flex justify-end"
-                      >
-                        <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                          {userText}
-                        </p>
-                      </div>
-                    )}
-                    {partialText && (
-                      <div
-                        data-testid="message-assistant"
-                        data-message-kind="reply"
-                        className="flex min-w-0 flex-col gap-1"
-                      >
-                        <span className="sr-only">Tutor said</span>
-                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                          Tutor
-                        </p>
-                        <CitationText
-                          text={partialText}
-                          citations={citations}
-                          onOpenCitation={handleOpenCitation}
-                          compact
-                        />
-                      </div>
-                    )}
-                    {isStoppedEarly ? (
-                      <div className="flex flex-col items-start gap-2">
-                        <p
-                          role="status"
-                          data-testid="tutor-status-notice"
-                          className="text-note text-ink-faint"
-                        >
-                          Stopped before the reply began.
-                        </p>
-                        {item.canTryAgain && !tutorBusy && (
-                          <button
-                            type="button"
-                            disabled={Boolean(assessmentLock) || tutorBusy}
-                            onClick={() => handleTryAgainTurn(item.turn)}
-                            className="btn-secondary"
-                            data-testid="tutor-try-again-button"
-                          >
-                            Try again
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      item.canTryAgain &&
-                      !tutorBusy && (
-                        <div
-                          role="alert"
-                          data-testid="tutor-turn-error"
-                          className="panel border-bad p-4 text-ui text-bad"
-                        >
-                          <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
-                          <button
-                            type="button"
-                            disabled={Boolean(assessmentLock) || tutorBusy}
-                            onClick={() => handleTryAgainTurn(item.turn)}
-                            className="btn-secondary mt-3"
-                            data-testid="tutor-try-again-button"
-                          >
-                            Try again
-                          </button>
-                        </div>
-                      )
-                    )}
-                  </React.Fragment>
-                );
-              }
-
-              // item.kind === 'local_interrupted'
-              lastStepBeatId = null;
-              renderedCount += 1;
-              const localUserText = getMessagePlainText(item.local.userMessage);
-              const localPartialText = item.local.partialAssistantText;
-              return (
-                <React.Fragment key={`local_${item.local.logicalTurnId}`}>
-                  {localUserText && (
-                    <div
-                      data-testid="message-user"
-                      data-message-kind="user"
-                      className="flex justify-end"
-                    >
-                      <span className="sr-only">You said</span>
-                      <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                        {localUserText}
-                      </p>
-                    </div>
-                  )}
-                  {localPartialText && (
-                    <div
-                      data-testid="message-assistant"
-                      data-message-kind="reply"
-                      className="flex min-w-0 flex-col gap-1"
-                    >
-                      <span className="sr-only">Tutor said</span>
-                      <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                        Tutor
-                      </p>
-                      <CitationText
-                        text={localPartialText}
-                        citations={citations}
-                        onOpenCitation={handleOpenCitation}
-                        compact
-                      />
-                      {item.local.kind === 'stopped_partial' && (
-                        <p
-                          role="status"
-                          data-testid="tutor-status-notice"
-                          className="text-note text-ink-faint"
-                        >
-                          Stopped
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {item.local.kind === 'stopped_early' ? (
-                    <div className="flex flex-col items-start gap-2">
-                      <p
-                        role="status"
-                        data-testid="tutor-status-notice"
-                        className="text-note text-ink-faint"
-                      >
-                        Stopped before the reply began.
-                      </p>
-                      {item.canTryAgain && !tutorBusy && (
-                        <button
-                          type="button"
-                          disabled={Boolean(assessmentLock) || tutorBusy}
-                          onClick={() => handleTryAgainLocal(item.local)}
-                          className="btn-secondary"
-                          data-testid="tutor-try-again-button"
-                        >
-                          Try again
-                        </button>
-                      )}
-                    </div>
-                  ) : item.local.kind === 'interrupted' ? (
-                    item.canTryAgain &&
-                    !tutorBusy && (
-                      <div
-                        role="alert"
-                        data-testid="tutor-turn-error"
-                        className="panel border-bad p-4 text-ui text-bad"
-                      >
-                        <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
-                        <button
-                          type="button"
-                          disabled={Boolean(assessmentLock) || tutorBusy}
-                          onClick={() => handleTryAgainLocal(item.local)}
-                          className="btn-secondary mt-3"
-                          data-testid="tutor-try-again-button"
-                        >
-                          Try again
-                        </button>
-                      </div>
-                    )
-                  ) : null}
-                </React.Fragment>
-              );
-            });
-          })()}
-
-          {tutorBusy && (
-            <div className="flex flex-col gap-1.5">
-              <p
-                role="status"
-                data-testid="tutor-reasoning-status"
-                className="text-ui text-ink-muted"
-              >
-                Tutor is thinking…
-              </p>
-              {stillWorking && (
+            {tutorBusy && (
+              <div className="flex flex-col gap-1.5">
                 <p
                   role="status"
-                  data-testid="tutor-still-working"
-                  className="text-note text-warn"
+                  data-testid="tutor-reasoning-status"
+                  className="text-ui text-ink-muted"
                 >
-                  Still working on a grounded reply… You can stop anytime.
+                  Tutor is thinking…
                 </p>
-              )}
-            </div>
-          )}
+                {stillWorking && (
+                  <p
+                    role="status"
+                    data-testid="tutor-still-working"
+                    className="text-note text-warn"
+                  >
+                    Still working on a grounded reply… You can stop anytime.
+                  </p>
+                )}
+              </div>
+            )}
 
-          {statusNotice && !tutorBusy && (
-            <p
-              role="status"
-              data-testid="tutor-status-notice"
-              className="text-note text-ink-faint"
-            >
-              {statusNotice}
-            </p>
-          )}
-
-          {incompleteTurn && !tutorBusy && (
-            <div
-              role="alert"
-              data-testid="incomplete-reply-banner"
-              className="panel border-warn p-4 text-ui"
-            >
-              <p className="text-ink">
-                {incompleteTurn.status === 'incomplete_length'
-                  ? 'The Tutor reply hit its length limit before finishing. Your message is saved safely.'
-                  : 'The Tutor returned an empty reply. Your message is saved safely.'}
-              </p>
-              <button
-                type="button"
-                disabled={Boolean(assessmentLock) || tutorBusy}
-                onClick={handleRetryIncomplete}
-                className="btn-secondary mt-3"
-                data-testid="retry-reply-button"
+            {statusNotice && !tutorBusy && (
+              <p
+                role="status"
+                data-testid="tutor-status-notice"
+                className="text-note text-ink-faint"
               >
-                Retry reply
-              </button>
-            </div>
-          )}
+                {statusNotice}
+              </p>
+            )}
 
-          {(turnSignedOut || turnError) && !tutorBusy && (
-            <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
-              {turnSignedOut ? (
-                <SignedOutInlineMessage
-                  signInHref={currentSignInHref}
-                  onPrepareSignIn={handlePrepareSignIn}
-                />
-              ) : turnError?.includes('GUEST_MESSAGE_LIMIT_REACHED') ? (
-                <div className="space-y-3 text-ink">
-                  <p>{GUEST_MESSAGE_LIMIT_COPY}</p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link
-                      href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
-                      onClick={handlePrepareSignIn}
-                      className="btn-primary"
-                    >
-                      Create a free account
-                    </Link>
-                    <Link
-                      href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
-                      onClick={handlePrepareSignIn}
-                      className="btn-quiet"
-                    >
-                      Sign in
-                    </Link>
+            {incompleteTurn && !tutorBusy && (
+              <div
+                role="alert"
+                data-testid="incomplete-reply-banner"
+                className="panel border-warn p-4 text-ui"
+              >
+                <p className="text-ink">
+                  {incompleteTurn.status === 'incomplete_length'
+                    ? 'The Tutor reply hit its length limit before finishing. Your message is saved safely.'
+                    : 'The Tutor returned an empty reply. Your message is saved safely.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={Boolean(assessmentLock) || tutorBusy}
+                  onClick={handleRetryIncomplete}
+                  className="btn-secondary mt-3"
+                  data-testid="retry-reply-button"
+                >
+                  Retry reply
+                </button>
+              </div>
+            )}
+
+            {(turnSignedOut || turnError) && !tutorBusy && (
+              <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
+                {turnSignedOut ? (
+                  <SignedOutInlineMessage
+                    signInHref={currentSignInHref}
+                    onPrepareSignIn={handlePrepareSignIn}
+                  />
+                ) : turnError?.includes('GUEST_MESSAGE_LIMIT_REACHED') ? (
+                  <div className="space-y-3 text-ink">
+                    <p>{GUEST_MESSAGE_LIMIT_COPY}</p>
+                    {renderGuestUpgradeActions()}
                   </div>
-                </div>
-              ) : (
-                turnError
-              )}
-            </div>
-          )}
+                ) : (
+                  turnError
+                )}
+              </div>
+            )}
 
-          <div ref={chatEndRef} />
+            <div ref={chatEndRef} />
+          </div>
         </div>
+
+        {isTutorScrolledUp && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-4">
+            <button
+              type="button"
+              data-testid="tutor-jump-to-bottom"
+              onClick={scrollTutorToBottom}
+              className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-raised px-3.5 py-2 text-note font-medium text-ink shadow-lg transition-colors hover:border-ink-muted hover:bg-raised-hover sm:min-h-9 sm:py-1.5"
+            >
+              <ArrowDown aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+              <span>{hasUnseenTutorBelow ? 'New messages' : 'Jump to bottom'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Per-Step Suggested Questions + "Show me another way" + Composer (or Guest Free-Account Prompt after 5 messages) */}
@@ -5520,23 +5592,11 @@ export function ProductionLessonWorkspace({
               Sign in or create a free account to keep asking the Tutor and save your progress. You
               can still finish this lesson, its activities, and the quiz right here.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
-                onClick={handlePrepareSignIn}
-                data-testid="guest-tutor-signup-link"
-                className="btn-primary"
-              >
-                Create a free account
-              </Link>
-              <Link
-                href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
-                onClick={handlePrepareSignIn}
-                data-testid="guest-tutor-signin-link"
-                className="btn-quiet"
-              >
-                Sign in
-              </Link>
+            <div className="pt-1">
+              {renderGuestUpgradeActions({
+                signUp: 'guest-tutor-signup-link',
+                signIn: 'guest-tutor-signin-link',
+              })}
             </div>
           </div>
         ) : (
@@ -5568,6 +5628,7 @@ export function ProductionLessonWorkspace({
                   ref={composerRef}
                   id="lesson-tutor-composer"
                   rows={1}
+                  enterKeyHint="send"
                   value={composerInput}
                   onChange={(e) => handleComposerChange(e.target.value)}
                   onKeyDown={(e) => {
@@ -5582,7 +5643,7 @@ export function ProductionLessonWorkspace({
                       ? 'Tutor paused until your active test ends'
                       : 'Ask about this step'
                   }
-                  className={TUTOR_COMPOSER_TEXTAREA_CLASS}
+                  className={`${TUTOR_COMPOSER_TEXTAREA_CLASS} [field-sizing:content]`}
                 />
                 {tutorBusy ? (
                   <button
@@ -5599,7 +5660,7 @@ export function ProductionLessonWorkspace({
                     disabled={!canSendTutorMessage}
                     className={
                       canSendTutorMessage
-                        ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-accent px-5 py-2 text-ui leading-tight font-semibold text-canvas transition-colors hover:bg-accent-hover sm:min-h-10'
+                        ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-ink-muted bg-raised-hover px-5 py-2 text-ui leading-tight font-semibold text-ink transition-colors hover:border-ink hover:bg-raised sm:min-h-10'
                         : 'btn-secondary'
                     }
                     data-testid="tutor-send-button"
@@ -5613,7 +5674,7 @@ export function ProductionLessonWorkspace({
         )}
       </div>
     </div>
-  );
+  ) : null;
 
   return (
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
@@ -5622,7 +5683,7 @@ export function ProductionLessonWorkspace({
           {guestMode ? (
             <header
               data-testid="guest-lesson-header"
-              className="sticky top-0 z-30 h-12 border-b border-line bg-canvas/95 backdrop-blur-sm sm:h-[3.25rem]"
+              className="h-12 border-b border-line bg-canvas sm:h-[3.25rem]"
             >
               <div className="page flex h-full items-center gap-3 sm:gap-6">
                 <Logo />
@@ -5639,7 +5700,7 @@ export function ProductionLessonWorkspace({
                     href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
                     onClick={handlePrepareSignIn}
                     data-testid="guest-header-signup-link"
-                    className="btn-secondary !min-h-9 px-3 text-note whitespace-nowrap sm:!min-h-9 sm:px-4 sm:text-ui"
+                    className="btn-secondary px-3 text-note whitespace-nowrap sm:min-h-9 sm:px-4 sm:text-ui"
                   >
                     Create a free account
                   </Link>
@@ -5651,7 +5712,7 @@ export function ProductionLessonWorkspace({
           )}
         </div>
 
-        {assessmentLock && (isDesktop || !tutorSheetOpen) && (
+        {assessmentLock && (
           <AssessmentLockBanner
             lock={assessmentLock}
             checking={checkingLock}
@@ -5659,7 +5720,7 @@ export function ProductionLessonWorkspace({
           />
         )}
 
-        {degradationNotice && (isDesktop || !tutorSheetOpen) && (
+        {degradationNotice && (
           <DegradationNotice
             mode={degradationNotice.mode}
             message={degradationNotice.message}
@@ -5699,7 +5760,7 @@ export function ProductionLessonWorkspace({
           tabIndex={-1}
           onFocus={(e) => {
             // "Skip to main content" targets #main-content; move focus to the scrollable Lesson pane
-            // without any outline so Page Down / Space / arrow keys / End work immediately (#151).
+            // so Page Down / Space / arrow keys / End work immediately (#151).
             if (e.target === e.currentTarget && lessonScrollRef.current && !sheetCoversLesson) {
               lessonScrollRef.current.focus({ preventScroll: true });
             }
@@ -5767,7 +5828,7 @@ export function ProductionLessonWorkspace({
                       closeTutorSheet();
                     }
                   }}
-                  className="fixed inset-0 z-50 flex flex-col justify-end bg-canvas/75"
+                  className="absolute inset-0 z-50 flex flex-col justify-end bg-canvas/75"
                 >
                   <div
                     ref={tutorSheetRef}
@@ -5776,7 +5837,7 @@ export function ProductionLessonWorkspace({
                     aria-modal="true"
                     aria-label="Tutor"
                     data-testid="tutor-sheet"
-                    className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface-pane"
+                    className="flex h-[92%] max-h-full w-full flex-col overflow-hidden overscroll-contain rounded-t-2xl border-t border-line bg-surface-pane"
                   >
                     {tutorInner}
                   </div>

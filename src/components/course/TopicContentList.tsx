@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { BookOpen, Check, CheckCircle2, ClipboardCheck, FlaskConical, Play } from 'lucide-react';
+import { BookOpen, Check, CheckCircle2, ClipboardCheck, FlaskConical } from 'lucide-react';
 import type { LessonCompletionStatus } from '@/lib/course/home-service';
 import { buildTopicContentSequence } from '@/lib/course/topic-order';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface TopicContentLessonItem {
   lessonId: string;
@@ -37,12 +38,6 @@ export interface TopicContentListProps {
   density?: 'compact' | 'comfortable';
 }
 
-function getTestScoreClass(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
 function formatLessonListTitle(title: string, isLab: boolean): string {
   if (!isLab || !/^Lab:\s*/i.test(title)) return title;
   const stripped = title.replace(/^Lab:\s*/i, '').trim();
@@ -74,14 +69,20 @@ export function TopicContentList({
 
   const rowSpacingClass =
     density === 'comfortable'
-      ? 'min-h-11 py-2 sm:py-2'
-      : 'min-h-10 py-1 leading-snug sm:min-h-0 sm:py-1.5';
+      ? 'min-h-11 py-2'
+      : 'min-h-11 py-1 leading-snug sm:min-h-0 sm:py-1.5';
 
-  const rowHorizontalClass = isCompact ? 'gap-2 px-2 sm:gap-2.5 sm:px-2.5' : 'gap-2.5 px-2.5';
-  const titleInnerGapClass = isCompact ? 'gap-1.5 sm:gap-2' : 'gap-2';
+  const rowHorizontalClass = isCompact ? 'px-2 sm:px-2.5' : 'px-2.5';
+  const rowLayoutClass = isCompact
+    ? 'flex items-center justify-between gap-2 sm:gap-2.5'
+    : 'flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5';
+  const rowMetaClass = isCompact
+    ? 'inline-flex shrink-0 items-center gap-2'
+    : 'inline-flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-5 sm:pl-0';
+  const titleInnerGapClass = isCompact ? 'gap-2' : 'gap-2';
   const firstTestDividerClass = isCompact
-    ? 'mt-1 border-t border-dashed border-line/80 pt-1 sm:mt-1.5 sm:pt-1.5'
-    : 'mt-1.5 border-t border-dashed border-line/80 pt-1.5';
+    ? 'mt-1 border-t border-dashed border-line pt-1 sm:mt-1.5 sm:pt-1.5'
+    : 'mt-1.5 border-t border-dashed border-line pt-1.5';
 
   const listLabel = topicTitle ? `${topicTitle} lessons and topic tests` : 'Lessons and topic tests';
   const sequence = buildTopicContentSequence(lessons, topicTests);
@@ -102,6 +103,7 @@ export function TopicContentList({
           const isInProgress = lesson.status === 'in_progress';
           const isCompleted = lesson.status === 'completed';
           const isLab = Boolean(lesson.isLab);
+          const hasReviewFlag = isCompleted && Boolean(lesson.quizNeedsReview);
           const hasStatus = isNext || isInProgress || isCompleted;
           const displayTitle = formatLessonListTitle(lesson.title, isLab);
 
@@ -115,7 +117,7 @@ export function TopicContentList({
                 href={href}
                 data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
                 aria-current={isNext ? 'step' : undefined}
-                className={`group/row flex items-center justify-between ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+                className={`group/row ${rowLayoutClass} ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
                   isNext
                     ? 'border-l-2 border-accent bg-raised text-ink font-medium'
                     : 'text-ink-muted hover:bg-raised hover:text-ink'
@@ -126,19 +128,14 @@ export function TopicContentList({
                     <FlaskConical
                       aria-hidden="true"
                       className={`mt-[3px] size-3.5 shrink-0 ${
-                        isNext ? 'text-role-tool' : 'text-role-tool/85'
+                        isNext ? 'text-ink' : isCompleted ? 'text-ok' : 'text-ink-muted'
                       }`}
-                    />
-                  ) : isNext ? (
-                    <Play
-                      aria-hidden="true"
-                      className="mt-[3px] size-3.5 shrink-0 fill-accent/25 text-accent"
                     />
                   ) : (
                     <BookOpen
                       aria-hidden="true"
                       className={`mt-[3px] size-3.5 shrink-0 ${
-                        isCompleted ? 'text-ok/85' : 'text-ink-faint'
+                        isNext ? 'text-ink' : isCompleted ? 'text-ok' : 'text-ink-faint'
                       }`}
                     />
                   )}
@@ -149,9 +146,13 @@ export function TopicContentList({
                 {(isLab || hasStatus) && (
                   <>
                     {' '}
-                    <span className="inline-flex shrink-0 items-center gap-2">
+                    <span className={rowMetaClass}>
                       {isLab && (
-                        <span className="inline-flex shrink-0 items-center rounded border border-role-tool/35 bg-role-tool/12 px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-role-tool">
+                        <span
+                          className={`inline-flex shrink-0 items-center rounded border border-line px-1.5 py-0.5 text-note font-medium leading-tight text-ink-muted ${
+                            isNext ? 'bg-surface' : 'bg-raised'
+                          }`}
+                        >
                           Lab
                         </span>
                       )}
@@ -161,7 +162,7 @@ export function TopicContentList({
                           className="inline-flex shrink-0 items-center gap-1.5 text-note"
                         >
                           {isNext && <span className="font-medium text-accent">Next</span>}
-                          {isNext && isInProgress && (
+                          {isNext && (isInProgress || hasReviewFlag) && (
                             <>
                               {' '}
                               <span aria-hidden="true" className="text-ink-faint">
@@ -170,7 +171,7 @@ export function TopicContentList({
                             </>
                           )}
                           {isInProgress && <span className="font-medium text-warn">In progress</span>}
-                          {isCompleted && lesson.quizNeedsReview && (
+                          {hasReviewFlag && (
                             <span
                               data-testid={`lesson-review-flag-${lesson.lessonId}`}
                               className="font-medium text-warn"
@@ -224,21 +225,25 @@ export function TopicContentList({
               href={href}
               data-testid={`${testLinkTestIdPrefix}${test.formId}`}
               aria-current={isHighlighted ? 'step' : undefined}
-              className={`group/row flex items-center justify-between ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
-                isHighlighted
-                  ? 'border-l-2 border-accent bg-raised text-ink font-medium'
-                  : 'text-ink-muted hover:bg-raised hover:text-ink'
+              className={`group/row ${rowLayoutClass} ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+                isActive
+                  ? 'border-l-2 border-warn bg-raised text-ink font-medium'
+                  : isNext
+                    ? 'border-l-2 border-accent bg-raised text-ink font-medium'
+                    : 'text-ink-muted hover:bg-raised hover:text-ink'
               }`}
             >
               <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
                 <ClipboardCheck
                   aria-hidden="true"
                   className={`mt-[3px] size-3.5 shrink-0 ${
-                    isHighlighted
-                      ? 'text-accent'
-                      : isCompleted
-                        ? 'text-ok/85'
-                        : 'text-ink-faint'
+                    isActive
+                      ? 'text-warn'
+                      : isNext
+                        ? 'text-ink'
+                        : isCompleted
+                          ? 'text-ok'
+                          : 'text-ink-faint'
                   }`}
                 />
                 <span className="min-w-0 break-words group-hover/row:underline underline-offset-4">
@@ -248,7 +253,7 @@ export function TopicContentList({
               {(hasQuestionCount || hasStatus) && (
                 <>
                   {' '}
-                  <span className="inline-flex shrink-0 items-center gap-2">
+                  <span className={rowMetaClass}>
                     {hasQuestionCount && (
                       <span className="shrink-0 text-note text-ink-faint tabular-nums">
                         {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'}
@@ -271,7 +276,7 @@ export function TopicContentList({
                         )}
                         {!isActive && hasScore && (
                           <span
-                            className={`inline-flex items-center font-medium tabular-nums ${getTestScoreClass(
+                            className={`inline-flex items-center font-medium tabular-nums ${getScoreTextClass(
                               test.latestAccuracyPct!
                             )}`}
                           >

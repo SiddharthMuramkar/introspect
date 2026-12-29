@@ -493,7 +493,7 @@ type TokenizedBlockNode =
 
 function tokenizeUntrustedInline(text: string): InlineToken[] {
   return tokenizeInline(text, {
-    quoteMode: 'prose',
+    quoteMode: 'multiword_prose',
     linkMode: 'neutralize',
     citations: true,
   });
@@ -618,7 +618,7 @@ function CitationTextImpl({
         }
         if (block.kind === 'blockquote') {
           return (
-            <blockquote key={key}>
+            <blockquote key={key} className="whitespace-pre-line">
               {renderInlineTokens(block.tokens, verifiedCitationsByIndex, onOpenCitation, key)}
             </blockquote>
           );
@@ -665,7 +665,13 @@ function CitationTextImpl({
         }
         if (block.kind === 'table') {
           return (
-            <div key={key} className="prose-table-wrap">
+            <div
+              key={key}
+              role="region"
+              aria-label="Data table"
+              tabIndex={0}
+              className="prose-table-wrap"
+            >
               <table>
                 <thead>
                   <tr>

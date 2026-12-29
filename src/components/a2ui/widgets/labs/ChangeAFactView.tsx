@@ -19,6 +19,7 @@ import {
   NextQuestionButton,
   PlainLine,
   ResetButton,
+  plainLabText,
 } from './LabFrame';
 import { useLab } from './use-lab';
 
@@ -33,7 +34,7 @@ function bestAnswerPhrase(screen: ChangeAFactScreen): string | null {
   const index = screen.answers.findIndex((answer) => answer.id === screen.bestAnswerId);
   if (index < 0) return null;
   const letter = String.fromCharCode(65 + index);
-  return `Best answer now: ${letter}, ${screen.answers[index].text}`;
+  return `Best answer now: ${letter}, ${plainLabText(screen.answers[index].text)}`;
 }
 
 /** The "change_a_fact" form on screen (#164). Built from `useLab`, `LabFrame`, `boxes` and `controls`. */
@@ -69,13 +70,13 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
           return {
             reveal: [goalRef.current, caseRef.current],
             focus: firstFocusableInput(caseRef.current),
-            announce: `Started again. ${nextScreen.task}`,
+            announce: `Started again. ${plainLabText(nextScreen.task)}`,
           };
 
         case 'click_sentence': {
           const reply = nextScreen.reply;
           const announce = reply
-            ? [replyPrefix(reply.tone), reply.text].filter(Boolean).join(' ')
+            ? [replyPrefix(reply.tone), plainLabText(reply.text)].filter(Boolean).join(' ')
             : undefined;
           return {
             reveal: nextScreen.solved
@@ -98,9 +99,9 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
               ? ['Fact reset.', best].filter(Boolean).join(' ')
               : [
                   replyPrefix(nextScreen.reply.tone),
-                  nextScreen.reply.text,
+                  plainLabText(nextScreen.reply.text),
                   best,
-                  enteredFree ? nextScreen.task : null,
+                  enteredFree ? plainLabText(nextScreen.task) : null,
                 ]
                   .filter(Boolean)
                   .join(' ');
@@ -126,9 +127,9 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
           const reply = nextScreen.reply;
           const announce = [
             reply ? replyPrefix(reply.tone) : null,
-            reply?.text ?? null,
+            reply ? plainLabText(reply.text) : null,
             bestAnswerPhrase(nextScreen),
-            enteredFree ? nextScreen.task : null,
+            enteredFree ? plainLabText(nextScreen.task) : null,
           ]
             .filter(Boolean)
             .join(' ');
@@ -161,7 +162,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
               nextScreen.phase === 'trick'
                 ? firstFocusableInput(answersRef.current)
                 : firstFocusableInput(caseRef.current),
-            announce: nextScreen.task,
+            announce: plainLabText(nextScreen.task),
           };
       }
     },
@@ -181,19 +182,34 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
   const facts = screen.facts;
   const factsDisabled =
     lab.busy || screen.phase === 'trick' || (screen.phase === 'switch' && screen.solved);
+  const answersDisabled = lab.busy || screen.phase !== 'trick' || screen.solved;
   const answerLetterById = new Map(
     screen.answers.map((answer, i) => [answer.id, String.fromCharCode(65 + i)])
   );
   const hasInteracted =
     screen.phase !== 'find' || screen.clickedSentenceId !== null || screen.reply !== null;
+  const answersHint =
+    screen.phase === 'find'
+      ? 'Read only during this step'
+      : screen.phase === 'switch' || screen.phase === 'free'
+        ? 'Updates as facts change'
+        : null;
 
   return (
-    <LabFrame lab={lab} testId="what-if-lab-widget" panel>
+    <LabFrame lab={lab} testId="what-if-lab-widget">
       <div ref={goalRef}>
         <GoalLine text={screen.task} />
       </div>
 
-      <div ref={caseRef} className="flex min-w-0 flex-col gap-2.5">
+      <div ref={caseRef} className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-note font-medium text-ink-muted">
+            {facts === null ? 'Case' : 'Facts'}
+          </p>
+          {facts !== null && factsDisabled && screen.phase === 'trick' && (
+            <p className="text-note text-ink-faint">Locked for this question</p>
+          )}
+        </div>
         {facts === null ? (
           <ActionCards
             label="Case sentences"
@@ -225,7 +241,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
               <ActionCards
                 key={sentence.id}
                 columns
-                label={`Fact: ${fact.start} or ${fact.other}`}
+                label={`Fact: ${plainLabText(fact.start)}`}
                 cards={[
                   {
                     id: `${sentence.id}-start`,
@@ -269,7 +285,13 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
           <ResultBox tone="neutral" line={screen.reply.text} boxRef={replyRef} />
         ))}
 
-      <div ref={answersRef}>
+      <div ref={answersRef} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-note font-medium text-ink-muted">Answers</p>
+          {answersDisabled && answersHint && (
+            <p className="text-note text-ink-faint">{answersHint}</p>
+          )}
+        </div>
         <ActionCards
           label="Answers"
           cards={screen.answers.map((answer, i): ActionCard => {
@@ -286,7 +308,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
               checked: screen.pickedAnswerId === answer.id,
               result: isBest ? 'right' : isWrongPick ? 'wrong' : undefined,
               tag: isBest ? 'Best answer now' : isWrongPick ? 'Your selection' : undefined,
-              disabled: lab.busy || screen.phase !== 'trick' || screen.solved,
+              disabled: answersDisabled,
             };
           })}
           onChoose={(cardId, event) =>
@@ -296,20 +318,23 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
       </div>
 
       {screen.summary && screen.summary.length > 0 && (
-        <ul
-          data-testid="lab-summary"
-          className="flex min-w-0 flex-col gap-1 text-ui break-words text-ink-muted"
-        >
-          {screen.summary.map((item) => {
-            const letter = answerLetterById.get(item.answerId);
-            return (
-              <li key={item.answerId}>
-                {letter && <span className="font-medium text-ink">{letter}: </span>}
-                <InlineText text={item.fits} />
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-2 border-t border-line pt-3">
+          <p className="text-note font-medium text-ink-muted">When each answer fits</p>
+          <ul
+            data-testid="lab-summary"
+            className="flex min-w-0 flex-col gap-1 text-ui break-words text-ink-muted"
+          >
+            {screen.summary.map((item) => {
+              const letter = answerLetterById.get(item.answerId);
+              return (
+                <li key={item.answerId}>
+                  {letter && <span className="font-medium text-ink">{letter}: </span>}
+                  <InlineText text={item.fits} />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       <div className="action-row">

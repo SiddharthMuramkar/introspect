@@ -1,41 +1,62 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { AuthFormState } from '@/lib/auth/form-state';
 
 export const ALERT_ID = 'auth-alert';
 
-/** Always mounted so that screen readers announce a message when it arrives. */
+/** Always mounted (never display:none) so screen readers reliably announce updates. */
 export function Alert({
   message,
   tone = 'error',
+  id,
+  ref,
+  tabIndex,
 }: {
   message?: string | null;
   tone?: 'error' | 'success';
+  id?: string;
+  ref?: Ref<HTMLDivElement>;
+  tabIndex?: number;
 }) {
   const isSuccess = tone === 'success';
+  const resolvedId = id ?? (isSuccess ? undefined : ALERT_ID);
   return (
     <div
-      id={isSuccess ? undefined : ALERT_ID}
+      ref={ref}
+      id={resolvedId}
       role={isSuccess ? 'status' : 'alert'}
-      className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-ui empty:hidden ${
-        isSuccess
-          ? 'border-ok/40 bg-ok/[0.08] text-ok'
-          : 'border-bad/40 bg-bad/[0.08] text-bad'
-      }`}
+      aria-atomic="true"
+      tabIndex={message ? tabIndex : undefined}
+      className={
+        message
+          ? `rounded-lg border-y border-r border-line border-l-2 bg-surface px-3.5 py-2.5 text-ui text-ink ${
+              isSuccess ? 'border-l-ok' : 'border-l-bad'
+            }`
+          : 'sr-only'
+      }
     >
       {message ? (
-        <>
+        <div className="flex items-start gap-2.5">
           {isSuccess ? (
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok" />
           ) : (
-            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bad" />
           )}
           <span>{message}</span>
-        </>
+        </div>
       ) : null}
     </div>
+  );
+}
+
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} data-testid={id} className="text-note text-bad">
+      {message}
+    </p>
   );
 }
 
@@ -49,22 +70,33 @@ export function invalidProps(state: AuthFormState, ...codes: string[]) {
     : ({ 'aria-invalid': false } as const);
 }
 
-export function EmailField(props: React.ComponentProps<'input'>) {
+export function EmailField({
+  error,
+  errorId,
+  ...props
+}: React.ComponentProps<'input'> & {
+  error?: string;
+  errorId?: string;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor="email" className="text-ui font-medium">
+      <label htmlFor="email" className="text-ui font-medium text-ink">
         Email
       </label>
       <input
         id="email"
         name="email"
         type="email"
+        inputMode="email"
         autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
         spellCheck={false}
         required
-        className="field w-full"
+        className="field min-h-11 w-full"
         {...props}
       />
+      {errorId && <FieldError id={errorId} message={error} />}
     </div>
   );
 }
@@ -74,47 +106,55 @@ export function PasswordField({
   autoComplete,
   action,
   hint,
+  error,
+  errorId,
   ...props
 }: React.ComponentProps<'input'> & {
   label: string;
   autoComplete: 'current-password' | 'new-password';
   action?: React.ReactNode;
   hint?: string;
+  error?: string;
+  errorId?: string;
 }) {
   const [visible, setVisible] = useState(false);
-  const hintId = hint ? `${autoComplete}-hint` : undefined;
+  const fieldId = props.id ?? autoComplete;
+  const hintId = hint ? `${fieldId}-hint` : undefined;
   const describedBy = [props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-4">
-        <label htmlFor={autoComplete} className="text-ui font-medium">
+      <div className="flex items-center justify-between gap-4">
+        <label htmlFor={fieldId} className="text-ui font-medium text-ink">
           {label}
         </label>
         {action}
       </div>
       <div className="relative">
         <input
-          id={autoComplete}
           name="password"
           type={visible ? 'text' : 'password'}
           autoComplete={autoComplete}
-          autoCapitalize="off"
+          autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
           required
-          className="field w-full pr-16"
+          className="field min-h-11 w-full pr-16"
           {...props}
+          id={fieldId}
           aria-describedby={describedBy}
         />
         <button
           type="button"
-          aria-controls={autoComplete}
+          aria-controls={fieldId}
+          aria-pressed={visible}
           aria-label={visible ? 'Hide password' : 'Show password'}
           onClick={() => setVisible((value) => !value)}
-          className="absolute inset-y-0 right-0 rounded-r-lg px-3 text-note font-medium text-ink-muted transition-colors hover:text-ink"
+          className="absolute inset-y-0 right-0 inline-flex min-w-11 items-center justify-center rounded-r-lg px-3 text-note font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-2px]"
         >
           {visible ? 'Hide' : 'Show'}
         </button>
       </div>
+      {errorId && <FieldError id={errorId} message={error} />}
       {hint && (
         <p id={hintId} className="text-note text-ink-faint">
           {hint}
@@ -136,7 +176,7 @@ export function SubmitButton({
   busy: string;
 }) {
   return (
-    <button type="submit" className="btn-primary w-full" disabled={pending || disabled}>
+    <button type="submit" className="btn-primary min-h-11 w-full" disabled={pending || disabled}>
       {pending ? busy : children}
     </button>
   );

@@ -712,22 +712,19 @@ describe('Ticket #172 — ConfigInspector UI, accessibility, and zero-regression
     expect(htmlOnExample).toContain('data-testid="config-finished-example-company"');
     expect(htmlOnExample).toContain(SAMPLE_FINISHED_EXAMPLE_YAML.company_line);
 
-    // 3. Code box header shows path + language + ONLY Focus legend (no Error/Warning/Copy/Reset)
+    // 3. Code box header shows path + language without always-on Focus/Error/Warning legend (no Copy/Reset)
     expect(htmlOnExample).toContain('~/.claude.json');
     expect(htmlOnExample).toContain('>JSON<');
-    const legendStart = htmlOnExample.indexOf('data-testid="config-editor-legend"');
-    const legendEnd = htmlOnExample.indexOf('</div>', legendStart);
-    const legendHtml = htmlOnExample.slice(legendStart, legendEnd);
-    expect(legendHtml).toContain('Focus');
-    expect(legendHtml).not.toContain('Error');
-    expect(legendHtml).not.toContain('Warning');
+    expect(htmlOnExample).not.toContain('data-testid="config-editor-legend"');
 
-    // Read-only code box (no textarea editor), annotated lines are buttons with cream numbers, non-annotated lines are divs
+    // Read-only code box (no textarea editor), annotated lines are buttons with accent numbers, aria-describedby instructions, and sr-only line prefix; non-annotated lines are divs
     expect(htmlOnExample).not.toContain('data-testid="config-inspector-editor"');
     expect(htmlOnExample).toContain('data-testid="config-finished-example-code"');
     expect(htmlOnExample).toMatch(
-      /<button[^>]*aria-pressed="false"[^>]*aria-label="Line 2, click to see what happens without it"[^>]*data-testid="config-finished-example-line-2"/
+      /<button[^>]*aria-describedby="[^"]+"[^>]*data-testid="config-finished-example-line-2"/
     );
+    expect(htmlOnExample).toContain('<span class="sr-only">Line 2: </span>');
+    expect(htmlOnExample).not.toContain('aria-pressed=');
     expect(htmlOnExample).toMatch(/<div[^>]*data-testid="config-finished-example-line-1"/);
     expect(htmlOnExample).not.toMatch(/<button[^>]*data-testid="config-finished-example-line-1"/);
 
@@ -747,7 +744,7 @@ describe('Ticket #172 — ConfigInspector UI, accessibility, and zero-regression
     expect(htmlOnExample).not.toContain('data-testid="config-inspector-diff-toggle"');
     expect(htmlOnExample).not.toContain('data-testid="config-inspector-diagnostics"');
 
-    // 6. Clicking an annotated line highlights it in Focus cream, replaces message box, and populates aria-live="polite"
+    // 6. Clicking an annotated line highlights it in accent focus, replaces message box, marks aria-current="true", and populates aria-live="polite"
     const normalized = parseFinishedExample(compiled.state.finishedExample)!;
     const selectedHtml = renderToStaticMarkup(
       React.createElement(FinishedExamplePanel, {
@@ -757,7 +754,7 @@ describe('Ticket #172 — ConfigInspector UI, accessibility, and zero-regression
       })
     );
     expect(selectedHtml).toMatch(
-      /<button[^>]*aria-pressed="true"[^>]*data-testid="config-finished-example-line-2"[^>]*data-selected="true"/
+      /<button[^>]*aria-current="true"[^>]*data-testid="config-finished-example-line-2"[^>]*data-selected="true"/
     );
     expect(selectedHtml).toContain('bg-accent/15');
     expect(selectedHtml).toContain('bg-accent/[0.09]');

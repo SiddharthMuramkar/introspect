@@ -1,15 +1,23 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
+import { VisitorHeader } from '@/components/chrome/VisitorHeader';
+import { getCurrentLearner } from '@/lib/auth/session';
 
-export default function LessonNotFoundPage() {
+export const metadata: Metadata = { title: 'Lesson not found' };
+
+export default async function LessonNotFoundPage() {
+  const learner = await getCurrentLearner().catch(() => null);
+
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
-      <TopNav learnerEmail={null} />
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+      {learner ? <TopNav learnerEmail={learner.email} /> : <VisitorHeader />}
       <main
         id="main-content"
         tabIndex={-1}
         data-testid="lesson-not-found"
-        className="page py-14 sm:py-20 focus:outline-none"
+        className="page flex-1 py-14 sm:py-20"
       >
         <p className="text-note text-ink-faint">Lesson unavailable</p>
         <h1 className="mt-3 font-display text-display text-balance text-ink">
@@ -20,11 +28,12 @@ export default function LessonNotFoundPage() {
           lesson.
         </p>
         <div className="action-row mt-8">
-          <Link href="/course" className="btn-primary btn-lg">
+          <Link href="/course" className="btn-primary">
             Back to course
           </Link>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -530,19 +530,23 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await widget.getByTestId('lab-option-both').click();
     await expect(runBtn).toBeEnabled();
 
+    const limitError = limitGroup.getByTestId('lab-number-error');
     for (const invalid of ['', '0', '51', '2.5']) {
       await limitInput.fill(invalid);
+      if (invalid === '') {
+        // Empty input suppresses mid-keystroke error while focused and validates on blur
+        await limitInput.blur();
+      }
       await expect(limitInput).toHaveAttribute('aria-invalid', 'true');
-      await expect(limitGroup.locator('[role="alert"]')).toHaveText(
-        'Enter a whole number from 1 to 50.'
-      );
+      await expect(limitError).toHaveAttribute('role', 'status');
+      await expect(limitError).toHaveText('Enter a whole number from 1 to 50.');
       await expect(runBtn).toBeDisabled();
     }
 
     for (const valid of ['4', '10', '3']) {
       await limitInput.fill(valid);
       await expect(limitInput).not.toHaveAttribute('aria-invalid', 'true');
-      await expect(limitGroup.locator('[role="alert"]')).toHaveCount(0);
+      await expect(limitError).toHaveText('');
       await expect(runBtn).toBeEnabled();
     }
 
@@ -631,9 +635,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(goal).not.toHaveAttribute('data-reached', 'true');
     await expect(result).toHaveAttribute('data-tone', 'neutral');
     await expect(result).toHaveText('Run again');
-    await expect(limitGroup.locator('[role="alert"]')).toHaveText(
-      'Enter a whole number from 1 to 50.'
-    );
+    await expect(limitError).toHaveText('Enter a whole number from 1 to 50.');
     await expect(runBtn).toBeDisabled();
     await expect(rowStock).toHaveAttribute('data-right', 'true');
     await expect(rowStuck).toHaveAttribute('data-right', 'true');
@@ -1007,7 +1009,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4', { timeout: 20_000 });
     step4 = page.getByTestId(STEP4_SURFACE_TESTID).getByTestId('what-if-lab-widget');
     await expect(step4.getByRole('textbox', { name: 'Limit on rounds' })).toHaveValue('51');
-    await expect(step4.getByTestId('lab-control-limit').locator('[role="alert"]')).toHaveText(
+    await expect(step4.getByTestId('lab-control-limit').getByTestId('lab-number-error')).toHaveText(
       'Enter a whole number from 1 to 50.'
     );
     await expect(step4.getByTestId('lab-result')).toHaveAttribute('data-tone', 'neutral');

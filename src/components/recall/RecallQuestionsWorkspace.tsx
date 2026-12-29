@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import type { UIMessage } from 'ai';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   CitationRecord,
   LessonQuizQuestionMetaDTO,
@@ -53,8 +54,8 @@ import {
 } from '@/components/lesson/lesson-chrome-styles';
 import {
   LessonEndScreen,
-  LessonQuizNavButtons,
   LessonQuizPanel,
+  computeLessonQuizProgress,
 } from '@/components/lesson/LessonQuizPanel';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
@@ -196,6 +197,9 @@ export function RecallQuestionsWorkspace({
     sheetEl?.focus({ preventScroll: true });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (document.getElementById(SOURCE_CARD_ID)?.matches(':popover-open')) {
+          return;
+        }
         e.preventDefault();
         setTutorSheetOpen(false);
         openTutorSheetBtnRef.current?.focus({ preventScroll: true });
@@ -208,6 +212,13 @@ export function RecallQuestionsWorkspace({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tutorSheetOpen, isDesktop]);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [composerInput]);
 
   useEffect(() => {
     if (!isTutorPinnedToBottomRef.current) return;
@@ -744,6 +755,8 @@ export function RecallQuestionsWorkspace({
   const sheetCoversContent = !isDesktop && tutorSheetOpen;
   const canSendTutorMessage = Boolean(composerInput.trim() && sessionId && !tutorBusy);
   const bottomBarShellClass = LESSON_BOTTOM_BAR_SHELL_CLASS;
+  const { safeIndex, currentGrading, firstUnansweredIndex, allGraded, isLastQuestion } =
+    computeLessonQuizProgress(quizQuestions, questionIndex, surfaces);
 
   const errorBanner = navSignedOut ? (
     <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
@@ -771,16 +784,11 @@ export function RecallQuestionsWorkspace({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span
-            aria-hidden="true"
-            data-testid="tutor-status-dot"
-            className="h-2 w-2 shrink-0 rounded-full bg-ok"
-          />
           <h2 className="text-body font-semibold text-ink">Tutor</h2>
           {fewLeftText && (
             <span
               data-testid="tutor-messages-left"
-              className="tag border-accent/30 bg-surface text-ink-muted"
+              className="tag text-ink-muted"
             >
               {fewLeftText}
             </span>
@@ -827,7 +835,20 @@ export function RecallQuestionsWorkspace({
         }}
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
-        <div aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-4">
+        <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-4">
+          {orderedTranscript.length === 0 && !tutorBusy && (
+            <div
+              data-testid="recall-tutor-empty-state"
+              className="panel p-4 text-ui text-ink-muted"
+            >
+              <p className="font-medium text-ink">Need a hint?</p>
+              <p className="mt-1">
+                Ask about the current question or why an option works — without giving away the
+                answer before you pick.
+              </p>
+            </div>
+          )}
+
           {orderedTranscript.map((item) => {
             if (item.kind === 'message') {
               const msg = item.message;
@@ -842,7 +863,7 @@ export function RecallQuestionsWorkspace({
                   className="flex justify-end"
                 >
                   <span className="sr-only">You said</span>
-                  <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                  <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                     {text}
                   </p>
                 </div>
@@ -854,9 +875,6 @@ export function RecallQuestionsWorkspace({
                   className="flex min-w-0 flex-col gap-1"
                 >
                   <span className="sr-only">Tutor said</span>
-                  <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                    Tutor
-                  </p>
                   <CitationText
                     text={text}
                     citations={citations}
@@ -883,7 +901,7 @@ export function RecallQuestionsWorkspace({
                       className="flex justify-end"
                     >
                       <span className="sr-only">You said</span>
-                      <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                         {userText}
                       </p>
                     </div>
@@ -893,9 +911,7 @@ export function RecallQuestionsWorkspace({
                       data-testid="message-assistant-streaming"
                       className="flex min-w-0 flex-col gap-1"
                     >
-                      <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                        Tutor
-                      </p>
+                      <span className="sr-only">Tutor said</span>
                       <CitationText
                         text={item.assistantText}
                         citations={citations}
@@ -919,7 +935,7 @@ export function RecallQuestionsWorkspace({
                       className="flex justify-end"
                     >
                       <span className="sr-only">You said</span>
-                      <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                         {userText}
                       </p>
                     </div>
@@ -930,9 +946,7 @@ export function RecallQuestionsWorkspace({
                       data-message-kind="reply"
                       className="flex min-w-0 flex-col gap-1"
                     >
-                      <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                        Tutor
-                      </p>
+                      <span className="sr-only">Tutor said</span>
                       <CitationText
                         text={item.local.partialAssistantText}
                         citations={citations}
@@ -945,7 +959,7 @@ export function RecallQuestionsWorkspace({
                     <div
                       role="alert"
                       data-testid="tutor-turn-error"
-                      className="panel border-bad p-4 text-ui text-bad"
+                      className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
                     >
                       <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
                       <button
@@ -983,7 +997,11 @@ export function RecallQuestionsWorkspace({
           )}
 
           {(turnSignedOut || turnError) && !tutorBusy && (
-            <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
+            <div
+              role="alert"
+              data-testid="tutor-turn-error"
+              className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
+            >
               {turnSignedOut ? (
                 <SignedOutInlineMessage signInHref="/sign-in?returnTo=%2Fquestions" />
               ) : (
@@ -993,7 +1011,7 @@ export function RecallQuestionsWorkspace({
           )}
 
           <div ref={chatEndRef} />
-        </div>
+        </section>
       </div>
 
       <div
@@ -1014,6 +1032,7 @@ export function RecallQuestionsWorkspace({
               ref={composerRef}
               id="recall-tutor-composer"
               rows={1}
+              enterKeyHint="send"
               value={composerInput}
               onChange={(e) => setComposerInput(e.target.value)}
               onKeyDown={(e) => {
@@ -1024,7 +1043,7 @@ export function RecallQuestionsWorkspace({
                 }
               }}
               placeholder="Ask about this question"
-              className={TUTOR_COMPOSER_TEXTAREA_CLASS}
+              className={`${TUTOR_COMPOSER_TEXTAREA_CLASS} [field-sizing:content]`}
             />
             {tutorBusy ? (
               <button
@@ -1041,7 +1060,7 @@ export function RecallQuestionsWorkspace({
                 disabled={!canSendTutorMessage}
                 className={
                   canSendTutorMessage
-                    ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-accent px-5 py-2 text-ui leading-tight font-semibold text-canvas transition-colors hover:bg-accent-hover sm:min-h-10'
+                    ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-ink-muted bg-raised-hover px-5 py-2 text-ui leading-tight font-semibold text-ink transition-colors hover:border-ink hover:bg-raised sm:min-h-10'
                     : 'btn-secondary'
                 }
                 data-testid="tutor-send-button"
@@ -1098,7 +1117,7 @@ export function RecallQuestionsWorkspace({
               lessonScrollRef.current.focus({ preventScroll: true });
             }
           }}
-          className="relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         >
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
             <div
@@ -1109,56 +1128,58 @@ export function RecallQuestionsWorkspace({
                 ref={lessonScrollRef}
                 tabIndex={-1}
                 data-testid="lesson-teaching-pane"
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none focus:outline-none focus-visible:outline-none"
+                className="min-h-0 min-w-0 flex-1 overflow-y-auto"
               >
-                <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-8 sm:px-7 sm:pt-3 sm:pb-8">
-                  <header className="border-b border-line/65 pb-2.5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <h1
-                        data-testid="questions-header-title"
-                        className="min-w-0 text-ui leading-snug font-medium text-ink-muted"
-                      >
-                        Questions from earlier lessons
-                      </h1>
-                    </div>
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 pb-8 sm:px-7 sm:pt-5 sm:pb-8">
+                  <header className="border-b border-line pb-3">
+                    <h1
+                      data-testid="questions-header-title"
+                      className="min-w-0 font-display text-display text-balance text-ink"
+                    >
+                      Questions from earlier lessons
+                    </h1>
                   </header>
 
                   {completed ? (
-                    <LessonEndScreen
-                      mode="recall"
-                      recallMetaByQuestionIndex={recallMetaByQuestionIndex}
-                      quizQuestions={quizQuestions}
-                      surfaces={surfaces}
-                      nextStep={{
-                        kind: 'course_home',
-                        href: '/course',
-                        label: 'Back to course',
-                        title: 'Course',
-                      }}
-                      busy={navBusy}
-                      headingRef={endHeadingRef}
-                      onGoToStep={() => {}}
-                      onRetakeQuiz={() => {}}
-                    />
+                    <div className="min-w-0 [&_[data-testid=lesson-quiz-score]]:text-title">
+                      <LessonEndScreen
+                        mode="recall"
+                        recallMetaByQuestionIndex={recallMetaByQuestionIndex}
+                        quizQuestions={quizQuestions}
+                        surfaces={surfaces}
+                        nextStep={{
+                          kind: 'course_home',
+                          href: '/course',
+                          label: 'Back to course',
+                          title: 'Course',
+                        }}
+                        busy={navBusy}
+                        headingRef={endHeadingRef}
+                        onGoToStep={() => {}}
+                        onRetakeQuiz={() => {}}
+                      />
+                    </div>
                   ) : (
-                    <LessonQuizPanel
-                      mode="recall"
-                      recallMetaByQuestionIndex={recallMetaByQuestionIndex}
-                      quizQuestions={quizQuestions}
-                      questionIndex={questionIndex}
-                      surfaces={surfaces}
-                      retakeEpoch={0}
-                      busy={navBusy}
-                      widgetErrors={widgetErrors}
-                      faultedSurfaceIds={{}}
-                      headingRef={quizHeadingRef}
-                      questionProgressRef={quizProgressRef}
-                      onSelectQuestion={(idx) => void handleSelectQuestion(idx)}
-                      onGoToStep={() => {}}
-                      onRetryLoad={() => void refreshRecallSession()}
-                      onContinueInChat={handleContinueInChat}
-                      renderConflictBanner={() => null}
-                    />
+                    <div className="min-w-0 [&_[data-testid=quiz-heading]]:sr-only">
+                      <LessonQuizPanel
+                        mode="recall"
+                        recallMetaByQuestionIndex={recallMetaByQuestionIndex}
+                        quizQuestions={quizQuestions}
+                        questionIndex={questionIndex}
+                        surfaces={surfaces}
+                        retakeEpoch={0}
+                        busy={navBusy}
+                        widgetErrors={widgetErrors}
+                        faultedSurfaceIds={{}}
+                        headingRef={quizHeadingRef}
+                        questionProgressRef={quizProgressRef}
+                        onSelectQuestion={(idx) => void handleSelectQuestion(idx)}
+                        onGoToStep={() => {}}
+                        onRetryLoad={() => void refreshRecallSession()}
+                        onContinueInChat={handleContinueInChat}
+                        renderConflictBanner={() => null}
+                      />
+                    </div>
                   )}
                 </div>
               </div>
@@ -1191,18 +1212,73 @@ export function RecallQuestionsWorkspace({
                     className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
                   >
                     {errorBanner}
-                    <LessonQuizNavButtons
-                      mode="recall"
-                      quizQuestions={quizQuestions}
-                      questionIndex={questionIndex}
-                      surfaces={surfaces}
-                      totalBeats={0}
-                      busy={navBusy}
-                      onSelectQuestion={(idx) => void handleSelectQuestion(idx)}
-                      onGoToStep={() => {}}
-                      onFinishQuiz={() => void handleFinishQuiz()}
-                      mobileSlot={mobileAskTutorButton}
-                    />
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      {safeIndex > 0 ? (
+                        <button
+                          type="button"
+                          disabled={navBusy}
+                          onClick={() => void handleSelectQuestion(safeIndex - 1)}
+                          data-testid="quiz-prev-button"
+                          className="btn-secondary gap-1.5"
+                        >
+                          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+                          <span>Previous question</span>
+                        </button>
+                      ) : (
+                        <Link
+                          href="/course"
+                          data-testid="quiz-back-to-course-link"
+                          className="btn-secondary gap-1.5"
+                        >
+                          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+                          <span>Back to course</span>
+                        </Link>
+                      )}
+
+                      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+                        {mobileAskTutorButton}
+
+                        {currentGrading &&
+                          (!isLastQuestion ? (
+                            <button
+                              type="button"
+                              disabled={navBusy}
+                              onClick={() => void handleSelectQuestion(safeIndex + 1)}
+                              data-testid="quiz-next-button"
+                              className="btn-primary gap-1.5"
+                            >
+                              <span>Next question</span>
+                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+                            </button>
+                          ) : allGraded ? (
+                            <button
+                              type="button"
+                              disabled={navBusy}
+                              onClick={() => void handleFinishQuiz()}
+                              data-testid="quiz-finish-button"
+                              className="btn-primary gap-1.5"
+                            >
+                              <span>Finish recall</span>
+                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={navBusy}
+                              onClick={() =>
+                                void handleSelectQuestion(
+                                  firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0
+                                )
+                              }
+                              data-testid="quiz-next-button"
+                              className="btn-primary gap-1.5"
+                            >
+                              <span>Answer remaining question</span>
+                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+                            </button>
+                          ))}
+                      </div>
+                    </div>
                   </nav>
                 </div>
               )}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { AUTH_MESSAGES } from '@/lib/auth/form-state';
 import { ResetPasswordForm } from '../_components/AuthForms';
 import { first, requireCanonicalHost, type SearchParams } from '../_components/guard';
@@ -18,13 +19,17 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
     token ? `/reset-password?token=${encodeURIComponent(token)}` : '/reset-password'
   );
 
-  return (
-    <>
-      <Heading title="Choose a new password">{token ? null : AUTH_MESSAGES.invalid_token}</Heading>
-      {token && <ResetPasswordForm token={token} />}
-      <FooterLink href={token ? '/sign-in' : '/forgot-password'}>
-        {token ? 'Back to sign in' : 'Request a new link'}
-      </FooterLink>
-    </>
-  );
+  if (!token) {
+    return (
+      <>
+        <Heading title="Reset link expired">{AUTH_MESSAGES.invalid_token}</Heading>
+        <Link href="/forgot-password" className="btn-primary min-h-11 w-full">
+          Request a new link
+        </Link>
+        <FooterLink href="/sign-in">Back to sign in</FooterLink>
+      </>
+    );
+  }
+
+  return <ResetPasswordForm token={token} />;
 }

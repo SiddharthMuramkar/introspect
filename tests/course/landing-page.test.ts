@@ -135,7 +135,7 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     expect(html).toContain('aria-label="Introclaude home"');
     expect(html).toContain('href="/course/overview"');
     expect(html).toContain('href="/sign-in"');
-    expect(html).not.toContain('id="account-menu"');
+    expect(html).not.toContain('data-testid="account-menu"');
     expect(text).not.toContain('Sign out');
     expect(text).not.toContain('Create a free account');
     expect(html).not.toContain('href="/sign-up"');
@@ -238,7 +238,7 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     );
     const text = stripHtml(html);
 
-    expect(html).toContain('id="account-menu"');
+    expect(html).toContain('data-testid="account-menu"');
     expect(text).toContain('architect@partner.example');
     expect(text).toContain('Sign out');
     expect(html).not.toContain('href="/sign-in"');
@@ -355,7 +355,7 @@ describe('Issue #86 — Zero database reads for visitors on src/app/page.tsx', (
 
     const signedInEl = await HomePage();
     const signedInHtml = renderToStaticMarkup(signedInEl);
-    expect(signedInHtml).toContain('id="account-menu"');
+    expect(signedInHtml).toContain('data-testid="account-menu"');
     expect(signedInHtml).toContain('member@partner.example');
     expect(signedInHtml).toContain('href="/course"');
     expect(stripHtml(signedInHtml)).toContain('Go to Course');

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Award, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
@@ -21,6 +21,7 @@ import {
   type MasteryBand,
 } from '@/lib/mastery/types';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
+import { getMasteryTextClass, getScoreTagClass } from '@/lib/ui/score-bands';
 
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
@@ -33,18 +34,9 @@ export interface ExamDomainRowStatus {
   className: string;
 }
 
-function getMasteryTextClass(band: MasteryBand): string {
-  switch (band) {
-    case 'mastered':
-      return 'text-ok';
-    case 'developing':
-      return 'text-accent';
-    case 'needs_review':
-      return 'text-bad';
-    case 'not_started':
-    default:
-      return 'text-ink-faint';
-  }
+function getCourseMasteryTextClass(band: MasteryBand): string {
+  if (band === 'not_started') return 'text-ink-faint';
+  return getMasteryTextClass(band === 'mastered' ? 'strong' : band);
 }
 
 function getDomainReviewFlagCount(domain: CourseHomeExamDomainDTO): number {
@@ -76,7 +68,7 @@ export function getExamDomainRowStatus(domain: CourseHomeExamDomainDTO): ExamDom
     return {
       kind: 'mastery',
       label: MASTERY_BAND_LABELS[domain.mastery.band] ?? domain.mastery.bandLabel,
-      className: getMasteryTextClass(domain.mastery.band),
+      className: getCourseMasteryTextClass(domain.mastery.band),
     };
   }
 
@@ -202,10 +194,25 @@ function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): strin
   }
 }
 
-function getMockScorePillClass(pct: number): string {
-  if (pct >= 80) return 'border-ok/35 bg-ok/12 text-ok';
-  if (pct >= 65) return 'border-accent/35 bg-accent/12 text-accent';
-  return 'border-bad/35 bg-bad/12 text-bad';
+const COUNT_WORDS: Readonly<Record<number, string>> = {
+  1: 'One',
+  2: 'Two',
+  3: 'Three',
+  4: 'Four',
+  5: 'Five',
+  6: 'Six',
+  7: 'Seven',
+  8: 'Eight',
+  9: 'Nine',
+  10: 'Ten',
+};
+
+function formatMockExamsLead(count: number): string {
+  if (count === 1) {
+    return "One full-length practice exam, for when you've done the lessons";
+  }
+  const word = COUNT_WORDS[count] ?? String(count);
+  return `${word} full-length practice exams, for when you've done the lessons`;
 }
 
 const STUDY_LOOP_STEPS = [
@@ -323,26 +330,11 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     })),
   }));
 
-  const areaCount = examDomains.length;
-  const topicCount = examDomains.reduce((sum, d) => sum + d.topics.length, 0);
-  const lessonCount = totals.publishedLessons;
-  const testCount = examDomains.reduce(
-    (sum, d) => sum + d.topics.reduce((tSum, t) => tSum + t.topicTests.length, 0),
-    0
-  );
   const mockCount = mockExams.length;
 
-  const courseStatsParts = [
-    areaCount > 0 ? (areaCount === 1 ? '1 exam area' : `${areaCount} exam areas`) : null,
-    topicCount > 0 ? (topicCount === 1 ? '1 topic' : `${topicCount} topics`) : null,
-    lessonCount > 0 ? (lessonCount === 1 ? '1 lesson' : `${lessonCount} lessons`) : null,
-    testCount > 0 ? (testCount === 1 ? '1 topic test' : `${testCount} topic tests`) : null,
-    mockCount > 0 ? (mockCount === 1 ? '1 mock exam' : `${mockCount} mock exams`) : null,
-  ].filter((part): part is string => part !== null);
-
   const displayMocks =
-    mockExams.length > 0
-      ? [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder).slice(0, 4)
+    mockCount > 0
+      ? [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder)
       : [];
 
   const startedMockChips = displayMocks.filter((mock) => {
@@ -353,6 +345,22 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     );
   });
 
+  const sampleMock = displayMocks[0];
+  const mockQuestionCount =
+    sampleMock && Number.isFinite(sampleMock.itemCount) && sampleMock.itemCount > 0
+      ? sampleMock.itemCount
+      : 60;
+  const mockMinutes =
+    sampleMock && Number.isFinite(sampleMock.timeLimitSeconds) && sampleMock.timeLimitSeconds > 0
+      ? Math.round(sampleMock.timeLimitSeconds / 60)
+      : 120;
+
+  const showOnboardingSidebar =
+    primaryAction.isBrandNewLearner &&
+    totals.completedLessons === 0 &&
+    totals.inProgressLessons === 0 &&
+    startedMockChips.length === 0;
+
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
@@ -362,19 +370,22 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
           data-priority-kind={primaryAction.kind}
-          className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10"
+          className={
+            showOnboardingSidebar
+              ? 'grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10'
+              : 'max-w-3xl'
+          }
         >
           <div className="flex min-w-0 flex-col justify-between">
             <div>
-              <div className="flex items-center gap-2.5">
-                <span aria-hidden="true" className="h-px w-4 shrink-0 bg-accent/65" />
-                <p
-                  data-testid="course-home-primary-label"
-                  className="text-note font-medium tracking-[0.02em] text-accent"
-                >
-                  {heroLabel}
-                </p>
-              </div>
+              <p
+                data-testid="course-home-primary-label"
+                className={`text-note font-medium tracking-[0.02em] ${
+                  primaryAction.kind === 'resume_attempt' ? 'text-warn' : 'text-ink-muted'
+                }`}
+              >
+                {heroLabel}
+              </p>
               <h1
                 id="course-home-headline"
                 className="mt-2 font-display text-display text-balance break-words text-ink sm:mt-2.5"
@@ -445,43 +456,31 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
             </div>
           </div>
 
-          <div
-            data-testid="course-home-overview-card"
-            className="flex flex-col gap-2.5 border-t border-line/80 pt-3 sm:gap-3.5 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line/80 lg:pt-0.5 lg:pl-8"
-          >
-            <div>
-              <p className="text-note font-semibold text-ink">What&apos;s in this course</p>
-              {courseStatsParts.length > 0 && (
-                <ul
-                  aria-label="Course contents"
-                  className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-note leading-snug text-ink-faint tabular-nums sm:mt-1.5"
-                >
-                  {courseStatsParts.map((part) => (
-                    <li key={part} className="whitespace-nowrap">
-                      {part}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {showOnboardingSidebar && (
+            <div
+              data-testid="course-home-overview-card"
+              className="flex flex-col gap-3 border-t border-line pt-3.5 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line lg:pt-0.5 lg:pl-8"
+            >
+              <p className="text-note font-semibold text-ink">How this course works</p>
 
-            <ol className="space-y-1 border-t border-line/70 pt-2.5 sm:space-y-2 sm:pt-3.5">
-              {STUDY_LOOP_STEPS.map((step) => (
-                <li
-                  key={step.number}
-                  className="flex items-baseline gap-2.5 text-note text-ink-muted"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="w-5 shrink-0 text-note font-medium text-accent tabular-nums"
+              <ol className="space-y-2">
+                {STUDY_LOOP_STEPS.map((step) => (
+                  <li
+                    key={step.number}
+                    className="flex items-baseline gap-2.5 text-note text-ink-muted"
                   >
-                    0{step.number}
-                  </span>
-                  <span className="leading-snug">{step.text}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
+                    <span
+                      aria-hidden="true"
+                      className="w-5 shrink-0 text-note font-medium text-ink-faint tabular-nums"
+                    >
+                      0{step.number}
+                    </span>
+                    <span className="leading-snug">{step.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </section>
 
         <CourseCurriculumNavigator
@@ -493,84 +492,68 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           activeAttemptFormId={activeTopicTestFormId}
         />
 
-        <section
-          aria-label="Mock exams"
-          data-testid="mock-exams-summary"
-          className="mt-4 sm:mt-7"
-        >
-          <Link
-            href="/mocks"
-            data-testid="course-home-all-mocks-link"
-            className={`group flex rounded-xl border border-line bg-surface/40 px-3.5 py-3 transition-colors hover:border-ink-faint/40 hover:bg-surface/80 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4 ${
-              startedMockChips.length > 0
-                ? 'flex-col gap-2.5'
-                : 'items-center justify-between gap-3'
-            }`}
+        {mockCount > 0 && (
+          <section
+            aria-label="Mock exams"
+            data-testid="mock-exams-summary"
+            className="mt-4 sm:mt-7"
           >
-            <span className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-3.5">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-raised/70 text-accent transition-colors group-hover:border-accent/35 sm:size-10"
-              >
-                <Award className="size-4 sm:size-5" />
-              </span>
+            <Link
+              href="/mocks"
+              data-testid="course-home-all-mocks-link"
+              className={`group flex rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors hover:border-line-strong hover:bg-raised sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4 ${
+                startedMockChips.length > 0
+                  ? 'flex-col gap-2.5'
+                  : 'items-center justify-between gap-3'
+              }`}
+            >
               <span className="min-w-0">
                 <span className="block text-body font-semibold leading-snug text-ink">
                   Mock exams
                 </span>
                 <span className="mt-0.5 block text-note leading-snug text-ink-muted sm:leading-normal">
-                  Four full-length practice exams, for when you&apos;ve done the lessons
+                  {formatMockExamsLead(mockCount)}
                 </span>
                 <span className="mt-0.5 block text-note leading-snug text-ink-faint tabular-nums sm:leading-normal">
-                  4 exams · 60 questions · 120 min
+                  {mockQuestionCount} questions · {mockMinutes} min
                 </span>
               </span>
-            </span>
 
-            <span
-              className={`flex shrink-0 flex-wrap items-center gap-2 sm:justify-end sm:pl-0 ${
-                startedMockChips.length > 0 ? 'pl-[48px]' : ''
-              }`}
-            >
-              {startedMockChips.length > 0 ? (
-                <span className="flex flex-wrap items-center gap-1.5">
-                  {startedMockChips.map((mock, idx) => {
-                    const num = mock.displayOrder || idx + 1;
-                    const firstScore = mock.firstAttemptScore?.overallAccuracyPct;
-                    if (mock.isActiveAttempt) {
+              <span className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                {startedMockChips.length > 0 ? (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    {startedMockChips.map((mock, idx) => {
+                      const num = mock.displayOrder || idx + 1;
+                      const firstScore = mock.firstAttemptScore?.overallAccuracyPct;
+                      if (mock.isActiveAttempt) {
+                        return (
+                          <span key={mock.formId} className="tag text-warn">
+                            <span className="sr-only">Mock exam </span>
+                            {num} · In progress
+                          </span>
+                        );
+                      }
                       return (
-                        <span
-                          key={mock.formId}
-                          className="inline-flex items-center rounded-md border border-warn/35 bg-warn/12 px-2 py-0.5 text-note font-medium text-warn tabular-nums"
-                        >
-                          {num} · In progress
+                        <span key={mock.formId} className={getScoreTagClass(firstScore!)}>
+                          <span className="sr-only">Mock exam </span>
+                          {num} · {formatAccuracyPct(firstScore)}
                         </span>
                       );
-                    }
-                    return (
-                      <span
-                        key={mock.formId}
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-note font-medium tabular-nums ${getMockScorePillClass(
-                          firstScore!
-                        )}`}
-                      >
-                        {num} · {formatAccuracyPct(firstScore)}
-                      </span>
-                    );
-                  })}
-                </span>
-              ) : (
-                <span className="hidden text-note font-medium text-ink-muted transition-colors group-hover:text-ink sm:inline">
-                  Open mock exams
-                </span>
-              )}
-              <ChevronRight
-                aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
-              />
-            </span>
-          </Link>
-        </section>
+                    })}
+                  </span>
+                ) : (
+                  <span className="hidden text-note font-medium text-ink-muted transition-colors group-hover:text-ink sm:inline">
+                    Open mock exams
+                  </span>
+                )}
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+                />
+              </span>
+            </Link>
+          </section>
+        )}
       </main>
       <SiteFooter />
     </div>

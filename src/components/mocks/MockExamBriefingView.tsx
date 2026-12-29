@@ -27,18 +27,13 @@ import {
   isSameFormActiveAttempt,
 } from '@/lib/mocks/format-remaining';
 import type { MockExamBriefingDTO } from '@/lib/mocks/types';
+import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface MockExamBriefingViewProps {
   initialBriefing: MockExamBriefingDTO;
 }
 
-function getAccuracyColor(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function formatTimestamp(iso: string | null): string {
+function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
   if (!iso) return '—';
   try {
     const date = new Date(iso);
@@ -49,7 +44,7 @@ function formatTimestamp(iso: string | null): string {
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-      timeZone: 'UTC',
+      ...(useLocalTimeZone ? {} : { timeZone: 'UTC' }),
       timeZoneName: 'short',
     }).format(date);
   } catch {
@@ -102,7 +97,11 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   const [startBusy, setStartBusy] = useState(false);
   const [checkingStartOutcome, setCheckingStartOutcome] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [useLocalTimeZone, setUseLocalTimeZone] = useState(false);
 
+  const abandonTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const abandonCancelRef = useRef<HTMLButtonElement | null>(null);
+  const abandonWasOpenRef = useRef(false);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startRecoveryAbortRef = useRef<AbortController | null>(null);
@@ -115,6 +114,30 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   checkingStartOutcomeRef.current = checkingStartOutcome;
   const expiryRefreshAttemptsRef = useRef(0);
   const lastExpiryRefreshAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setUseLocalTimeZone(true);
+  }, []);
+
+  useEffect(() => {
+    if (abandonConfirmOpen) {
+      abandonWasOpenRef.current = true;
+      abandonCancelRef.current?.focus();
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !abandonBusy) {
+          e.preventDefault();
+          setAbandonConfirmOpen(false);
+        }
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
+    }
+
+    if (abandonWasOpenRef.current) {
+      abandonWasOpenRef.current = false;
+      abandonTriggerRef.current?.focus();
+    }
+  }, [abandonBusy, abandonConfirmOpen]);
 
   useEffect(() => {
     setBriefing(initialBriefing);
@@ -584,13 +607,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         data-testid="mock-briefing-hero"
         className="mt-6 max-w-3xl"
       >
-        <div className="flex flex-wrap items-center gap-2.5 text-note tabular-nums">
-          <span className="text-accent">
-            Timed mock exam · {initialBriefing.questionCount} questions ·{' '}
-            {initialBriefing.scenarioCount}{' '}
-            {initialBriefing.scenarioCount === 1 ? 'scenario' : 'scenarios'} ·{' '}
-            {initialBriefing.timeLimitMinutes} min
-          </span>
+        <div className="flex flex-wrap items-center gap-2.5 text-note">
+          <span className="text-ink-muted">Timed mock exam</span>
           {isPracticeRetake ? (
             <span
               data-testid="mock-practice-badge"
@@ -601,7 +619,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           ) : (
             <span
               data-testid="mock-first-attempt-badge"
-              className="tag border-accent/40 bg-accent/10 text-accent"
+              className="tag"
             >
               First attempt
             </span>
@@ -632,16 +650,16 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <dd className="mt-1 text-body font-medium text-ink tabular-nums">
               {initialBriefing.timeLimitMinutes} min strict
             </dd>
-            <p className="mt-0.5 text-note text-ink-faint">
+            <dd className="mt-0.5 text-note text-ink-faint">
               No pause · Auto-submits when time runs out
-            </p>
+            </dd>
           </div>
           <div>
             <dt className="text-note text-ink-faint">Scoring</dt>
             <dd className="mt-1 text-body font-medium text-ink">
               {isPracticeRetake ? 'Practice retake' : 'First attempt'}
             </dd>
-            <p className="mt-0.5 text-note text-ink-faint">Separate from topic tests</p>
+            <dd className="mt-0.5 text-note text-ink-faint">Separate from topic tests</dd>
           </div>
           <div className="sm:col-span-3 border-t border-line pt-4">
             <dt className="sr-only">Exam rules</dt>
@@ -659,12 +677,12 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             className="panel mt-6 p-5"
           >
             <h2 className="text-ui font-medium text-ink">
-              This sitting is labeled <span className="text-accent">Practice</span>
+              This sitting is labeled <strong className="font-semibold text-ink">Practice</strong>
             </h2>
             <p className="mt-1.5 text-ui text-ink-muted">
               Your saved first-attempt score is{' '}
               <span
-                className={`font-semibold tabular-nums ${getAccuracyColor(
+                className={`font-semibold tabular-nums ${getScoreTextClass(
                   briefing.firstAttemptScore.overallAccuracyPct
                 )}`}
               >
@@ -701,7 +719,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           <div
             role="alert"
             data-testid="mock-briefing-error"
-            className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
+            className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
           >
             {errorMessage}
           </div>
@@ -721,7 +739,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           <section
             aria-label={isThisTestRunning ? 'Running mock exam' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
-            className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
+            className="panel mt-8 border-l-2 border-l-warn p-6"
           >
             {isThisTestRunning ? (
               <h2 className="text-title text-ink tabular-nums">
@@ -750,6 +768,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               </Link>
               {!abandonConfirmOpen && (
                 <button
+                  ref={abandonTriggerRef}
                   type="button"
                   onClick={() => setAbandonConfirmOpen(true)}
                   data-testid="gate-abandon-trigger"
@@ -775,11 +794,12 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                     disabled={abandonBusy}
                     onClick={() => void handleConfirmAbandonActive()}
                     data-testid="gate-abandon-confirm"
-                    className="btn-secondary border border-bad/50 text-bad"
+                    className="btn-secondary text-bad"
                   >
                     {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
                   </button>
                   <button
+                    ref={abandonCancelRef}
                     type="button"
                     disabled={abandonBusy}
                     onClick={() => setAbandonConfirmOpen(false)}
@@ -799,7 +819,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           <section
             aria-label="Active Tutor reply gate"
             data-testid="tutor-active-gate"
-            className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
+            className="panel mt-8 border-l-2 border-l-warn p-6"
           >
             <h2 className="text-title text-ink">
               A Tutor reply is currently in progress
@@ -812,7 +832,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
             {waitingForTutor ? (
               <div data-testid="gate-waiting-panel" className="mt-5 space-y-4">
-                <p role="status" className="text-ui text-accent">
+                <p role="status" className="text-ui text-ink-body">
                   Waiting for your Tutor reply to finish… When it completes, a manual Start now
                   button will appear (the 120-minute clock will never auto-start).
                 </p>
@@ -869,7 +889,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           <section
             aria-label="Ready to start"
             data-testid="gate-ready-panel"
-            className="panel mt-8 border-ok/45 bg-ok/[0.04] p-6"
+            className="panel mt-8 border-l-2 border-l-ok p-6"
           >
             <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
@@ -923,11 +943,11 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <div className="mt-7">
               <details
                 data-testid="mock-readiness-warning"
-                className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+                className="group panel transition-colors hover:border-line-strong"
               >
                 <summary
                   data-testid="mock-readiness-summary"
-                  className="flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 sm:px-5 text-ui sm:text-body font-medium text-ink select-none list-none transition-colors hover:bg-raised/60 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
+                  className="flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 sm:px-5 text-ui sm:text-body font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
                 >
                   <span>
                     Readiness note: {briefing.readinessGaps.length}{' '}
@@ -938,7 +958,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                     className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
                   />
                 </summary>
-                <div className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5">
+                <div className="border-t border-line px-4 pt-3.5 pb-5 sm:px-5">
                   <p className="text-ui text-ink-muted">
                     You still have exam areas below 80% or open review suggestions. Save fresh mock
                     exams for when you are ready, or start anyway if you prefer to test now.
@@ -1000,7 +1020,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                   <div className="flex flex-wrap items-center gap-2.5">
                     {item.accuracyPct !== null && item.correctCount !== null ? (
                       <span
-                        className={`text-body font-semibold tabular-nums ${getAccuracyColor(
+                        className={`text-body font-semibold tabular-nums ${getScoreTextClass(
                           item.accuracyPct
                         )}`}
                       >
@@ -1012,23 +1032,19 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                         {item.answeredCount}/{item.questionCount} answered
                       </span>
                     )}
-                    <span
-                      className={`tag ${
-                        item.attemptKind === 'first_attempt'
-                          ? 'border-accent/40 bg-accent/10 text-accent'
-                          : ''
-                      }`}
-                    >
+                    <span className="tag">
                       {item.attemptKind === 'first_attempt' ? 'First attempt' : 'Practice'}
                     </span>
                     {item.autoSubmittedOnExpiry && (
-                      <span className="tag border-warn/45 bg-warn/10 text-warn">
+                      <span className="tag text-warn">
                         Auto-submitted at time limit
                       </span>
                     )}
                   </div>
                   <p className="mt-1 text-note text-ink-faint">
-                    {formatTimestamp(item.submittedAt || item.startedAt)}
+                    <time dateTime={item.submittedAt || item.startedAt || undefined}>
+                      {formatTimestamp(item.submittedAt || item.startedAt, useLocalTimeZone)}
+                    </time>
                   </p>
                 </div>
                 <Link href={item.resultsUrl} className="btn-quiet shrink-0">

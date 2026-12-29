@@ -231,7 +231,8 @@ describe('LessonStepMenu open popover list', () => {
     expect(item1).not.toContain('`stop_reason`');
     expect(item1).toMatch(/<svg\b[^>]*aria-hidden="true"[^>]*>/);
     expect(item1).toContain('>Current<');
-    expect(item1).toContain('border-accent/60');
+    expect(item1).toContain('border-line-strong');
+    expect(item1).toContain('text-accent');
     expect(item1).toContain('bg-surface');
 
     // Step 2 (non-current, falls back to beat.title)

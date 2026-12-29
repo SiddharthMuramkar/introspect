@@ -14,7 +14,7 @@ import {
   type LiveScreenshotMismatch,
 } from '../src/lib/look-lock/allowed-changes';
 import {
-  checkDesignTokensAgainstBase,
+  checkDesignTokensForPr,
   extractStaticDesignSnapshot,
   type DesignTokenSnapshot,
   type RuntimeDesignSnapshot,
@@ -321,6 +321,26 @@ async function main() {
   });
 
   // 3. Part 5: Allowed changes gate (on PRs with --base-ref) + live identity check (always)
+  const prHeadRef = process.env.LOOK_LOCK_PR_HEAD_SHA?.trim() || 'HEAD';
+  const prFirstCommitAt = opts.baseRef
+    ? resolvePrFirstCommitIso(repoRoot, opts.baseRef, prHeadRef)
+    : null;
+  const ownerRepo = resolveGitHubOwnerRepo(repoRoot);
+  const ghToken = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim() || '';
+  const fetchIssueHistory = async (issueNumber: number) => {
+    if (!ownerRepo || !ghToken) {
+      throw new Error(
+        `GITHUB_TOKEN and GITHUB_REPOSITORY are required to verify issue #${issueNumber} on pull requests.`
+      );
+    }
+    return fetchGitHubIssueRevisionHistory({
+      owner: ownerRepo.owner,
+      repo: ownerRepo.repo,
+      issueNumber,
+      token: ghToken,
+    });
+  };
+
   if (opts.baseRef) {
     const baseAllowedChangesText = readGitRefFileUtf8(
       repoRoot,
@@ -331,10 +351,6 @@ async function main() {
     const headAllowedChangesText = fs.existsSync(headAllowedPath)
       ? fs.readFileSync(headAllowedPath, 'utf8')
       : null;
-    const prHeadRef = process.env.LOOK_LOCK_PR_HEAD_SHA?.trim() || 'HEAD';
-    const prFirstCommitAt = resolvePrFirstCommitIso(repoRoot, opts.baseRef, prHeadRef);
-    const ownerRepo = resolveGitHubOwnerRepo(repoRoot);
-    const ghToken = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim() || '';
 
     const allowedResult = await evaluateAllowedChanges({
       baseReferenceHashes,
@@ -343,19 +359,7 @@ async function main() {
       headAllowedChangesText,
       liveMismatches,
       prFirstCommitAt,
-      fetchIssueHistory: async (issueNumber) => {
-        if (!ownerRepo || !ghToken) {
-          throw new Error(
-            `GITHUB_TOKEN and GITHUB_REPOSITORY are required to verify issue #${issueNumber} on pull requests.`
-          );
-        }
-        return fetchGitHubIssueRevisionHistory({
-          owner: ownerRepo.owner,
-          repo: ownerRepo.repo,
-          issueNumber,
-          token: ghToken,
-        });
-      },
+      fetchIssueHistory,
     });
 
     if (allowedResult.skippedInitialBaseline) {
@@ -376,11 +380,13 @@ async function main() {
     }
   }
 
-  // 4. Part 6: Design token & layout lock (reads from baseRef on PRs!)
-  const tokenResult = checkDesignTokensAgainstBase({
+  // 4. Part 6: Design token & layout lock (reads from baseRef on PRs, with pre-commit issue-verified migration support)
+  const tokenResult = await checkDesignTokensForPr({
     repoRoot,
     baseRef: opts.baseRef,
     currentRuntime: runtimeDesign,
+    prFirstCommitAt,
+    fetchIssueHistory: opts.baseRef ? fetchIssueHistory : undefined,
   });
   if (tokenResult.ok) {
     console.log(`Part 6: ${tokenResult.message}`);

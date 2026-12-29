@@ -24,7 +24,15 @@ import {
   SettingsControls,
   firstFocusableInput,
 } from './controls';
-import { ASK_ABOUT_RESULT, AskAboutButton, GoalLine, LabActions, LabFrame } from './LabFrame';
+import {
+  ASK_ABOUT_RESULT,
+  AskAboutButton,
+  GoalLine,
+  LabActions,
+  LabFrame,
+  SmallLine,
+  plainLabText,
+} from './LabFrame';
 import { useLab } from './use-lab';
 
 interface LastChangedControl {
@@ -53,9 +61,9 @@ function buildRunAnnouncement(run: NonNullable<GuessAndRunScreen['run']>): strin
   const parts: string[] = [];
   if (run.goalReached) parts.push('Goal reached.');
   const line = formatResultLine(run);
-  if (line) parts.push(line);
+  if (line) parts.push(plainLabText(line));
   const why = formatResultWhy(run);
-  if (why) parts.push(why);
+  if (why) parts.push(plainLabText(why));
   const changedCount = Object.values(run.rows).filter((row) => row.changed).length;
   if (changedCount > 0) {
     parts.push(`${changedCount} ${changedCount === 1 ? 'row' : 'rows'} changed.`);
@@ -159,34 +167,43 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
 
   return (
     <LabFrame lab={lab} testId="what-if-lab-widget">
-      <div className="space-y-3">
-        <GoalLine text={screen.goal} reached={goalReached} />
-        <div ref={controlsRef}>
-          <ControlsPanel>
-            <SettingsControls
-              controls={screen.controls}
-              settings={draft.settings}
+      <GoalLine text={screen.goal} reached={goalReached} />
+      <div ref={controlsRef}>
+        <ControlsPanel>
+          <SettingsControls
+            controls={screen.controls}
+            settings={draft.settings}
+            disabled={lab.busy}
+            onChange={handleSettingChange}
+          />
+          <ControlGroup
+            label={screen.guess.label}
+            hint={screen.run !== null ? '(optional)' : undefined}
+            testId="lab-control-guess"
+          >
+            <OptionCards
+              options={screen.guess.options}
+              value={draft.guess}
               disabled={lab.busy}
-              onChange={handleSettingChange}
+              onChange={(guess) => lab.setDraft({ guess })}
             />
-            <ControlGroup label={screen.guess.label} testId="lab-control-guess">
-              <OptionCards
-                options={screen.guess.options}
-                value={draft.guess}
-                disabled={lab.busy}
-                onChange={(guess) => lab.setDraft({ guess })}
-              />
-            </ControlGroup>
-          </ControlsPanel>
+          </ControlGroup>
+        </ControlsPanel>
+      </div>
+      <div className="space-y-3">
+        <div className="space-y-2">
+          <LabActions
+            lab={lab}
+            label="Run"
+            busyLabel="Running…"
+            actionType="run"
+            canAct={canRunGuessAndRun(screen, draft)}
+            actionRef={runBtnRef}
+          />
+          {screen.run === null && draft.guess === null && (
+            <SmallLine testId="lab-run-hint">Pick a prediction above to enable Run.</SmallLine>
+          )}
         </div>
-        <LabActions
-          lab={lab}
-          label="Run"
-          busyLabel="Running…"
-          actionType="run"
-          canAct={canRunGuessAndRun(screen, draft)}
-          actionRef={runBtnRef}
-        />
         {screen.run &&
           (outOfDate ? (
             <ResultBox
@@ -206,6 +223,7 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
           ))}
         <ResultRows
           boxRef={rowsRef}
+          stale={outOfDate}
           rows={screen.rows.map((row) => ({
             id: row.id,
             title: row.title,

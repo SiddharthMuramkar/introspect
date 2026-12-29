@@ -1,54 +1,66 @@
 @import "tailwindcss";
 
 /*
- * Introspect visual system
+ * Introspect visual system — Editorial Obsidian
  *
- * Near-black canvas, one cream accent, one sans family. Hierarchy comes from
- * size and weight. The monospace face is for real code only.
+ * Calm obsidian canvas, flat porcelain primary action, quiet steel-blue
+ * interactive accent, one sans family. Hierarchy comes from size and weight.
+ * The monospace face is for real code only.
  *
  * Build new UI with these tokens only:
- *   colour  canvas, surface, raised, line, ink, ink-muted, ink-faint, accent
+ *   colour  canvas, surface, surface-pane, raised, raised-hover, line, line-strong,
+ *           ink, ink-body, ink-muted, ink-faint, accent, accent-hover
  *   status  ok, warn, bad (never decoration)
+ *   roles   role-user, role-agent, role-policy, role-tool, role-hook, role-human
+ *           (equal-luminance muted palette globally; name a role once per box)
  *   type    text-display (one per screen, font-display), text-title, text-lead, text-body, text-ui, text-note
  *   numbers tabular-nums, never font-mono
  *   layout  .page (same width as the nav), .action-row (one button and its quiet links)
  *   actions .btn-primary (one per view), .btn-secondary, .btn-quiet
  *   parts   .panel (never one inside another), .tag, .choice, .field, .tab, .code-block
- *   lesson  .lesson-page softens the role and code colours. Name a role once per box, in its colour.
- *           Filled cream is for the one next action. ok, warn and bad are for outcomes.
  */
 @theme {
   --font-sans: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #0c0f14;
-  --color-surface: #131822;
-  --color-surface-pane: #0f131b;
-  --color-raised: #1a202b;
-  --color-line: #252d3b;
-  --color-ink: #f4f5f7;
-  --color-ink-body: #d8dee9;
-  --color-ink-muted: #b8c0cc;
-  --color-ink-faint: #8a94a6;
-  --color-accent: #fce0b1;
-  --color-accent-hover: #fff0d8;
-  --color-ok: #34d399;
-  --color-warn: #f0a43b;
-  --color-bad: #fb7185;
+  /* De-blued obsidian neutral surface ramp */
+  --color-canvas: #0d0f12;
+  --color-surface: #14171c;
+  --color-surface-pane: #111419;
+  --color-raised: #1c2028;
+  --color-raised-hover: #242934;
+  --color-line: #272d38;
+  --color-line-strong: #636c7c;
+  --color-selection: #26354a;
 
-  /* Semantic entity & widget role colors (dark-obsidian harmonized, WCAG AA >= 6:1) */
-  --color-role-user: #38bdf8;
-  --color-role-agent: #a78bfa;
-  --color-role-policy: #fbbf24;
-  --color-role-tool: #2dd4bf;
-  --color-role-hook: #fb923c;
-  --color-role-human: #f472b6;
+  /* Calm high-contrast inks (zero pure-#ffffff glare) */
+  --color-ink: #eef0f4;
+  --color-ink-body: #cfd5df;
+  --color-ink-muted: #9fa8b8;
+  --color-ink-faint: #8892a3;
 
-  /* Micro-typography emphasis tokens */
-  --color-code-ink: #7dd3fc;
-  --color-code-bg: #151e2c;
-  --color-code-line: #283a54;
+  /* Quiet steel-blue interactive accent (links, active tab indicator, focus ring) */
+  --color-accent: #8cb4e8;
+  --color-accent-hover: #a7c8f2;
+
+  /* Calibrated semantic status tokens (never decoration) */
+  --color-ok: #4cc99b;
+  --color-warn: #dfa952;
+  --color-bad: #e87a8c;
+
+  /* Unified equal-luminance (L≈0.79) muted entity & diagram role palette globally */
+  --color-role-user: #83c4e7;
+  --color-role-agent: #bdaff3;
+  --color-role-policy: #d8b66e;
+  --color-role-tool: #7eccbe;
+  --color-role-hook: #eaab7e;
+  --color-role-human: #ee9fc4;
+
+  /* Neutral slate-silver inline code tokens (distinct from role-user) */
+  --color-code-ink: #c8d6e5;
+  --color-code-bg: #191e26;
+  --color-code-line: #2c3442;
 
   /* Anything a learner has to read is at least text-ui. text-note is for status and captions. */
   --text-display: clamp(1.625rem, 1.25rem + 1.2vw, 2.05rem);
@@ -69,25 +81,40 @@
   --text-note--line-height: 1.5;
 }
 
-@layer base {
-  :root,
-  .a2ui-dark {
-    color-scheme: dark;
-    scrollbar-color: #5c6779 transparent;
+/*
+ * A2UI & CCAF custom-property token bridge.
+ * Kept unlayered so runtime basic-catalog styles injected by @a2ui/web_core
+ * cannot override host surface tokens.
+ */
+:root,
+.a2ui-dark {
+  --a2ui-color-background: var(--color-canvas);
+  --a2ui-color-on-background: var(--color-ink);
+  --a2ui-color-surface: var(--color-surface);
+  --a2ui-color-on-surface: var(--color-ink);
+  --a2ui-color-primary: var(--color-accent);
+  --a2ui-color-primary-hover: var(--color-accent-hover);
+  --a2ui-color-on-primary: var(--color-canvas);
+  --a2ui-color-secondary: var(--color-raised);
+  --a2ui-color-on-secondary: var(--color-ink);
+  --a2ui-color-border: var(--color-line);
+  --a2ui-color-input: var(--color-canvas);
+  --a2ui-color-on-input: var(--color-ink);
+  --a2ui-border-radius: 0.5rem;
 
-    --a2ui-color-background: var(--color-canvas);
-    --a2ui-color-on-background: var(--color-ink);
-    --a2ui-color-surface: var(--color-surface);
-    --a2ui-color-on-surface: var(--color-ink);
-    --a2ui-color-primary: var(--color-accent);
-    --a2ui-color-primary-hover: var(--color-accent-hover);
-    --a2ui-color-on-primary: var(--color-canvas);
-    --a2ui-color-secondary: var(--color-line);
-    --a2ui-color-on-secondary: var(--color-ink);
-    --a2ui-color-border: var(--color-line);
-    --a2ui-color-input: var(--color-canvas);
-    --a2ui-color-on-input: var(--color-ink);
-    --a2ui-border-radius: 0.5rem;
+  /* Two-tier CCAF surface bridge mapped onto A2UI host tokens */
+  --ccaf-surface-bg: var(--a2ui-color-surface);
+  --ccaf-surface-border: var(--a2ui-color-border);
+  --ccaf-surface-text: var(--a2ui-color-on-surface);
+  --ccaf-accent: var(--a2ui-color-primary);
+  --ccaf-radius: var(--a2ui-border-radius);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-gutter: stable;
   }
 
   html,
@@ -97,7 +124,8 @@
   }
 
   ::selection {
-    background-color: rgb(252 224 177 / 0.28);
+    background-color: var(--color-selection);
+    color: var(--color-ink);
   }
 
   :focus-visible {
@@ -160,37 +188,41 @@
     justify-content: center;
     min-height: 2.75rem;
     padding: 0.5rem 1.25rem;
+    border: 1px solid transparent;
     border-radius: 999px;
     font-size: var(--text-ui);
     font-weight: 600;
     line-height: 1.25;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 
     @media (width >= 40rem) {
       min-height: 2.5rem;
     }
   }
 
+  /* Flat porcelain primary CTA — high contrast, zero glow, distinct from interactive accent. */
   .btn-primary {
-    background-color: var(--color-accent);
+    background-color: var(--color-ink);
     color: var(--color-canvas);
   }
 
   .btn-primary:hover {
-    background-color: var(--color-accent-hover);
+    background-color: color-mix(in oklab, var(--color-ink) 88%, var(--color-accent));
   }
 
   .btn-secondary {
-    background-color: var(--color-line);
+    border-color: var(--color-line-strong);
+    background-color: var(--color-raised);
     color: var(--color-ink);
   }
 
   .btn-secondary:hover {
-    background-color: #2b3342;
+    background-color: var(--color-raised-hover);
   }
 
   .btn-primary:disabled,
   .btn-secondary:disabled {
-    border: 1px solid var(--color-line);
+    border-color: var(--color-line);
     background-color: var(--color-raised);
     color: var(--color-ink-faint);
     cursor: not-allowed;
@@ -199,7 +231,7 @@
   .btn-lg {
     min-height: 3.25rem;
     padding-inline: 1.75rem;
-    font-size: 1.0625rem;
+    font-size: var(--text-body);
   }
 
   .btn-quiet {
@@ -228,38 +260,36 @@
     cursor: not-allowed;
   }
 
-  /* The header is fixed at the top of the lesson, so the menu can sit at a fixed offset under it. */
+  /* Floating popover menus (shared visual foundation). */
+  .lesson-menu,
+  .account-menu {
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+    box-shadow: 0 12px 32px color-mix(in oklab, black 55%, transparent);
+  }
+
   .lesson-menu {
     inset: 3.75rem 0.75rem auto auto;
     width: 16rem;
-    margin: 0;
-    padding: 0.375rem;
-    border: 1px solid var(--color-line);
-    border-radius: 0.75rem;
-    background-color: var(--color-surface);
-    color: var(--color-ink);
-    font-size: var(--text-ui);
-    line-height: var(--text-ui--line-height);
-    box-shadow:
-      0 12px 32px rgb(0 0 0 / 0.55),
-      0 0 0 1px rgb(255 255 255 / 0.04);
   }
 
-  /* Under the site header, lined up with the right edge of .page. */
+  /* Under the site header, aligned with .page's inner right edge across all breakpoints. */
   .account-menu {
     inset: 3.75rem max(1.25rem, calc(50% - 30rem)) auto auto;
     width: 15rem;
-    margin: 0;
-    padding: 0.375rem;
-    border: 1px solid var(--color-line);
-    border-radius: 0.75rem;
-    background-color: var(--color-surface);
-    color: var(--color-ink);
-    font-size: var(--text-ui);
-    line-height: var(--text-ui--line-height);
-    box-shadow:
-      0 12px 32px rgb(0 0 0 / 0.55),
-      0 0 0 1px rgb(255 255 255 / 0.04);
+
+    @media (width >= 40rem) {
+      inset: 3.75rem max(2rem, calc(50% - 30rem)) auto auto;
+    }
   }
 
   .lesson-menu-item {
@@ -283,7 +313,7 @@
     cursor: not-allowed;
   }
 
-  /* Tutor markdown */
+  /* Tutor & lesson markdown */
   .prose-tutor {
     min-width: 0;
     max-width: min(74ch, 100%);
@@ -308,19 +338,28 @@
 
   .prose-tutor p {
     margin-block: 0.65em;
-  }
-
-  .prose-tutor-compact p {
-    margin-block: 0.65em;
+    text-wrap: pretty;
   }
 
   .prose-tutor :is(h1, h2, h3, h4) {
-    margin-top: 1.5em;
+    margin-top: 1.4em;
     margin-bottom: 0.4em;
     color: var(--color-ink);
-    font-size: 1.125rem;
     font-weight: 600;
     line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .prose-tutor :is(h1, h2) {
+    font-size: var(--text-title);
+  }
+
+  .prose-tutor h3 {
+    font-size: var(--text-lead);
+  }
+
+  .prose-tutor h4 {
+    font-size: var(--text-body);
   }
 
   .prose-tutor :is(ul, ol) {
@@ -345,7 +384,7 @@
   }
 
   .prose-tutor li::marker {
-    color: rgb(252 224 177 / 0.75);
+    color: var(--color-ink-faint);
   }
 
   .prose-tutor .prose-table-wrap {
@@ -395,22 +434,16 @@
   }
 
   .prose-tutor strong,
-  [data-testid$="-widget"] strong,
-  [data-testid="concept-check-card"] strong,
-  [data-testid="step-try-it"] strong {
-    color: #ffffff;
+  .a2ui-surface strong {
+    color: var(--color-ink);
     font-weight: 600;
   }
 
+  /* Restrained inline quotation emphasis — crisp ink, zero yellow highlight pill. */
   .prose-quote {
     display: inline;
-    color: var(--color-accent);
-    font-weight: 600;
-    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
-    padding: 0.08em 0.32em;
-    border-radius: 0.3rem;
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
+    color: var(--color-ink);
+    font-weight: 500;
   }
 
   .prose-code,
@@ -431,33 +464,11 @@
   .prose-quote .prose-code,
   .prose-quote code {
     padding: 0.04em 0.34em;
-    border-color: color-mix(in srgb, var(--color-code-line) 75%, transparent);
+    border-color: color-mix(in oklab, var(--color-code-line) 75%, transparent);
     border-radius: 0.25rem;
     font-size: 0.84em;
     margin-inline: 0.1em;
     vertical-align: baseline;
-  }
-
-  /*
-   * The lesson keeps the role colours at about 60% of their strength and one brightness, so they
-   * tell boxes apart without competing with the text. Every value is at least 8:1 on surface.
-   */
-  .lesson-page {
-    --color-role-user: #83c4e7;
-    --color-role-agent: #bdaff3;
-    --color-role-policy: #d8b66e;
-    --color-role-tool: #7eccbe;
-    --color-role-hook: #eaab7e;
-    --color-role-human: #ee9fc4;
-    --color-code-ink: #9fcfe8;
-    --color-code-bg: #161d29;
-    --color-code-line: transparent;
-  }
-
-  .lesson-page .prose-quote {
-    padding: 0;
-    background: none;
-    font-weight: 500;
   }
 
   .prose-tutor pre {
@@ -481,7 +492,7 @@
     background-color: transparent;
     color: var(--color-ink);
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: var(--text-ui);
     font-weight: 400;
 
     @media (width < 40rem) {
@@ -493,9 +504,9 @@
   .prose-tutor blockquote {
     margin-block: 0.85em;
     padding: 0.625rem 1rem;
-    border-left: 2px solid rgb(252 224 177 / 0.45);
+    border-left: 2px solid var(--color-line-strong);
     border-radius: 0 0.5rem 0.5rem 0;
-    background-color: rgb(19 24 34 / 0.7);
+    background-color: var(--color-surface);
     color: var(--color-ink-muted);
   }
 
@@ -511,13 +522,19 @@
     text-underline-offset: 0.2em;
   }
 
+  .prose-tutor a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  /* Meets WCAG 2.2 SC 2.5.8 (24x24px minimum target size) without distorting inline flow. */
   .citation-pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.25rem;
-    margin-inline: 0.125rem;
-    padding: 0.1875rem 0.25rem;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    margin-inline: 0.1875rem;
+    padding: 0.1875rem 0.375rem;
     border-radius: 0.375rem;
     background-color: var(--color-raised);
     color: var(--color-accent);
@@ -529,7 +546,8 @@
   }
 
   .citation-pill:hover {
-    background-color: var(--color-line);
+    background-color: var(--color-raised-hover);
+    color: var(--color-accent-hover);
   }
 
   /*
@@ -538,19 +556,30 @@
    */
   .source-card {
     inset: auto 1rem 1rem;
-    width: min(26rem, 100% - 2rem);
+    width: min(26rem, calc(100vw - 2rem));
     max-width: none;
     margin: 0 auto;
     padding: 1rem 1.125rem;
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-line-strong);
     border-radius: 0.75rem;
     background-color: var(--color-raised);
     color: var(--color-ink);
     font-size: var(--text-ui);
     line-height: var(--text-ui--line-height);
-    box-shadow:
-      0 12px 32px rgb(0 0 0 / 0.55),
-      0 0 0 1px rgb(255 255 255 / 0.04);
+    overscroll-behavior: contain;
+    opacity: 0;
+    box-shadow: 0 12px 32px color-mix(in oklab, black 55%, transparent);
+    transition: opacity 120ms ease, display 120ms allow-discrete, overlay 120ms allow-discrete;
+  }
+
+  .source-card:popover-open {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .source-card:popover-open {
+      opacity: 0;
+    }
   }
 
   @media (width >= 40rem) {
@@ -560,6 +589,7 @@
         margin: 0.5rem 0;
         position-area: block-end span-inline-end;
         position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        position-visibility: anchors-visible;
       }
     }
   }
@@ -579,7 +609,7 @@
   }
 
   .tab:is([aria-selected="true"], [aria-pressed="true"]) {
-    border-color: var(--color-accent);
+    border-bottom-color: var(--color-accent);
     color: var(--color-ink);
   }
 
@@ -599,15 +629,16 @@
     border: 1px solid var(--color-line);
     border-radius: 0.625rem;
     cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
   }
 
   .choice:hover {
-    border-color: var(--color-ink-faint);
+    border-color: var(--color-line-strong);
   }
 
   .choice:has(:checked) {
     border-color: var(--color-accent);
-    background-color: rgb(252 224 177 / 0.07);
+    background-color: color-mix(in oklab, var(--color-accent) 9%, var(--color-surface));
   }
 
   .choice:has(:focus-visible) {
@@ -619,30 +650,30 @@
     cursor: default;
   }
 
-  .choice:has(:disabled):not(:has(:checked)):not([data-result="missed"], [data-result="tried"], [data-result="right"], [data-result="wrong"]) {
+  .choice:has(:disabled):not(:has(:checked)):not([data-result]) {
     border-color: var(--color-line);
     background-color: transparent;
   }
 
   .choice[data-result="right"] {
     border-color: var(--color-ok);
-    background-color: rgb(52 211 153 / 0.09);
+    background-color: color-mix(in oklab, var(--color-ok) 8%, transparent);
   }
 
   .choice[data-result="wrong"] {
     border-color: var(--color-bad);
-    background-color: rgb(251 113 133 / 0.09);
+    background-color: color-mix(in oklab, var(--color-bad) 8%, transparent);
   }
 
   .choice[data-result="tried"] {
-    border-color: rgb(251 113 133 / 0.45);
-    background-color: rgb(251 113 133 / 0.05);
+    border-color: color-mix(in oklab, var(--color-bad) 55%, transparent);
+    background-color: color-mix(in oklab, var(--color-bad) 5%, transparent);
   }
 
   .choice[data-result="missed"] {
-    border-color: rgb(52 211 153 / 0.65);
+    border-color: color-mix(in oklab, var(--color-ok) 65%, transparent);
     border-style: dashed;
-    background-color: rgb(52 211 153 / 0.05);
+    background-color: color-mix(in oklab, var(--color-ok) 5%, transparent);
   }
 
   :is(input[type="checkbox"], input[type="radio"]) {
@@ -653,6 +684,16 @@
     cursor: inherit;
   }
 
+  .choice[data-result="right"] :is(input[type="checkbox"], input[type="radio"]),
+  .choice[data-result="missed"] :is(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--color-ok);
+  }
+
+  .choice[data-result="wrong"] :is(input[type="checkbox"], input[type="radio"]),
+  .choice[data-result="tried"] :is(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--color-bad);
+  }
+
   .choice :is(input[type="checkbox"], input[type="radio"]) {
     margin-top: 0.125rem;
     outline: none;
@@ -660,14 +701,18 @@
 
   /* 1rem keeps iOS from zooming in when the field takes focus. */
   .field {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid #626e82;
+    border: 1px solid var(--color-line-strong);
     border-radius: 0.5rem;
     background-color: var(--color-canvas);
     color: var(--color-ink);
-    font-size: 1rem;
+    font-size: var(--text-body);
     line-height: 1.5;
+
+    @media (width >= 40rem) {
+      min-height: 2.5rem;
+    }
   }
 
   .field::placeholder {
@@ -675,25 +720,22 @@
   }
 
   .field:hover {
-    border-color: var(--color-ink-faint);
+    border-color: var(--color-ink-muted);
   }
 
   .field[aria-invalid="true"] {
     border-color: var(--color-bad);
-    box-shadow: 0 0 0 1px rgb(251 113 133 / 0.35);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-bad) 35%, transparent);
   }
 
-  /* Browsers paint their own background on saved logins. The inset shadow covers it, and the
-     ring marks the field as filled in without relying on colour alone. */
+  /* Browsers paint their own background on saved logins; large inset shadow covers tall fields too. */
   .field:is(:autofill, :-webkit-autofill) {
-    box-shadow:
-      inset 0 0 0 2px var(--color-ink-faint),
-      inset 0 0 0 100px var(--color-raised);
+    box-shadow: inset 0 0 0 1000px var(--color-raised);
     -webkit-text-fill-color: var(--color-ink);
     caret-color: var(--color-ink);
   }
 
-  /* Diagnostics */
+  /* Side dialog drawer */
   .side-panel {
     inset: 0 0 0 auto;
     width: min(38rem, 100%);
@@ -713,9 +755,32 @@
   }
 
   .side-panel::backdrop {
-    overflow: hidden;
-    overscroll-behavior: contain;
-    background-color: rgb(4 6 10 / 0.65);
+    background-color: color-mix(in oklab, var(--color-canvas) 65%, transparent);
+  }
+}
+
+@media (forced-colors: active) {
+  .btn-primary,
+  .btn-secondary,
+  .citation-pill,
+  .choice,
+  .panel,
+  .field,
+  .tag {
+    border: 1px solid ButtonBorder;
+  }
+
+  .choice:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+
+  .tab:is([aria-selected="true"], [aria-pressed="true"]) {
+    border-bottom-color: Highlight;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
 
@@ -723,7 +788,9 @@
   *,
   ::before,
   ::after {
-    animation: none !important;
-    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

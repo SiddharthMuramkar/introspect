@@ -1,9 +1,12 @@
 import Link from 'next/link';
 
+export const AUTH_LINK_CLASS =
+  'inline-flex min-h-11 items-center text-ink-body underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink sm:min-h-6';
+
 export function Heading({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2 text-center">
-      <h1 className="text-title">{title}</h1>
+      <h1 className="text-title text-balance text-ink">{title}</h1>
       {children && <p className="text-ui text-ink-muted">{children}</p>}
     </div>
   );
@@ -41,7 +44,7 @@ function GoogleMark() {
 /** A plain anchor: the route redirects away, so it must not be prefetched. */
 export function GoogleButton({ returnTo }: { returnTo: string }) {
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <div className="flex items-center gap-3 text-note text-ink-faint">
         <span aria-hidden="true" className="h-px flex-1 bg-line" />
         or
@@ -49,12 +52,12 @@ export function GoogleButton({ returnTo }: { returnTo: string }) {
       </div>
       <a
         href={`/sign-in/google?returnTo=${encodeURIComponent(returnTo)}`}
-        className="btn-secondary w-full gap-2.5 transition-colors"
+        className="btn-secondary min-h-11 w-full gap-2.5 border-line-strong transition-colors"
       >
         <GoogleMark />
         <span>Continue with Google</span>
       </a>
-    </>
+    </div>
   );
 }
 
@@ -70,10 +73,7 @@ export function FooterLink({
   return (
     <p className="text-center text-ui text-ink-muted">
       {prompt && `${prompt} `}
-      <Link
-        href={href}
-        className="text-ink underline underline-offset-4 transition-colors hover:text-accent"
-      >
+      <Link href={href} className={`${AUTH_LINK_CLASS} -my-2 sm:my-0`}>
         {children}
       </Link>
     </p>

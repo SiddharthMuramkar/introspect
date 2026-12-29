@@ -351,10 +351,12 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     await qcOptions.nth(0).click();
     await qcSubmit.click();
 
-    await expect(qc.locator('[role="alert"]').last()).toContainText(
+    const checkingAgain = qc.getByTestId('concept-check-checking-again');
+    await expect(checkingAgain).toHaveAttribute('role', 'status');
+    await expect(checkingAgain).toContainText(
       "We don't know yet if your answer arrived. Checking again."
     );
-    await expect(qc.locator('[role="alert"]').last()).not.toContainText('Details');
+    await expect(checkingAgain).not.toContainText('Details');
     // Pick MUST stay locked while checking again
     await expect(qcOptions.nth(1)).toBeDisabled();
 
@@ -372,7 +374,7 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     rpcMode = 'drop_reply';
     await qcSubmit.click();
 
-    await expect(qc.locator('[role="alert"]').last()).toContainText(
+    await expect(checkingAgain).toContainText(
       "We don't know yet if your answer arrived. Checking again."
     );
     await expect(qcOptions.nth(0)).toBeDisabled();

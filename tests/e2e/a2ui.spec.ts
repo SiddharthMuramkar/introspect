@@ -492,7 +492,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await page.getByRole('button', { name: 'Account' }).click();
     await Promise.all([
       page.waitForURL((url) => url.pathname === '/'),
-      page.locator('#account-menu').getByRole('button', { name: 'Sign out' }).click(),
+      page.getByTestId('account-menu').getByRole('button', { name: 'Sign out' }).click(),
     ]);
 
     const remainingDrafts = await page.evaluate(() => {

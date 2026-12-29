@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { DebriefWorkspace } from '@/components/debrief/DebriefWorkspace';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
@@ -55,29 +56,32 @@ export default async function AttemptDebriefPage(props: {
       const abandoned = await getAttemptForLearner(learner.learnerId, attemptId);
       const returnUrl = abandoned?.returnUrl ?? '/course';
       return (
-        <div className="min-h-dvh bg-canvas text-ink">
+        <div className="flex min-h-dvh flex-col bg-canvas text-ink">
           <TopNav learnerEmail={learner.email} />
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-3xl px-5 py-12 outline-none sm:px-8 sm:py-16"
+            className="page flex-1 py-12 sm:py-16"
           >
-            <p className="text-note text-ink-faint">Abandoned attempt</p>
-            <h1 className="mt-3 font-display text-display text-ink">No review available</h1>
-            <p className="mt-4 text-lead text-ink-muted">
-              Abandoned attempts do not produce results, answers, or a Tutor review.
-            </p>
-            <div className="action-row mt-8">
-              <Link href={returnUrl} className="btn-primary">
-                {abandoned?.formKind === 'mock_exam'
-                  ? 'Back to mock exams'
-                  : 'Back to topic test'}
-              </Link>
-              <Link href="/course" className="btn-quiet">
-                Course
-              </Link>
+            <div className="max-w-[62ch]">
+              <p className="text-note text-ink-faint">Abandoned attempt</p>
+              <h1 className="mt-3 font-display text-display text-ink">No review available</h1>
+              <p className="mt-4 text-lead text-ink-muted">
+                Abandoned attempts do not produce results, answers, or a Tutor review.
+              </p>
+              <div className="action-row mt-8">
+                <Link href={returnUrl} className="btn-primary">
+                  {abandoned?.formKind === 'mock_exam'
+                    ? 'Back to mock exams'
+                    : 'Back to topic test'}
+                </Link>
+                <Link href="/course" className="btn-quiet">
+                  Course
+                </Link>
+              </div>
             </div>
           </main>
+          <SiteFooter />
         </div>
       );
     }

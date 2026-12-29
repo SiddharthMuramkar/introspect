@@ -16,22 +16,11 @@ import {
   formatMockIndexReassuranceNote,
 } from '@/lib/mocks/scenarios';
 import type { MockExamIndexDTO } from '@/lib/mocks/types';
+import { getScoreBarClass, getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface MockExamsIndexViewProps {
   data: MockExamIndexDTO;
   learnerEmail: string | null;
-}
-
-function getAccuracyColor(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function getAccuracyBarClass(pct: number): string {
-  if (pct >= 80) return 'bg-ok';
-  if (pct >= 65) return 'bg-accent';
-  return 'bg-bad';
 }
 
 export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewProps) {
@@ -155,16 +144,13 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                   <li
                     key={mock.formId}
                     data-testid={`mock-index-card-${mock.formId}`}
-                    className={`rounded-xl border transition-colors ${
-                      isNext
-                        ? 'border-accent/40 bg-accent/[0.04]'
-                        : 'border-line bg-surface'
-                    }`}
+                    data-suggested={isNext ? 'true' : undefined}
+                    className="rounded-xl border border-line bg-surface transition-colors"
                   >
                     <Link
                       href={mock.href}
                       aria-label={`Open ${plainTitle.toLowerCase()}`}
-                      className="group block rounded-xl px-4 py-3.5 transition-colors hover:bg-raised/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="group block rounded-xl px-4 py-3.5 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                         <span className="text-body font-medium text-ink transition-colors group-hover:text-accent group-hover:underline underline-offset-4">
@@ -194,13 +180,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                 <li
                   key={mock.formId}
                   data-testid={`mock-index-card-${mock.formId}`}
-                  className={`rounded-xl border px-4 py-3.5 transition-colors ${
-                    isActiveCard
-                      ? 'border-warn/45 bg-warn/[0.04]'
-                      : isNext
-                        ? 'border-accent/40 bg-accent/[0.04]'
-                        : 'border-line bg-surface'
-                  }`}
+                  className="rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -214,7 +194,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                         <>
                           <span
                             data-testid={`mock-index-in-progress-${mock.formId}`}
-                            className="tag border-warn/45 bg-warn/10 text-warn"
+                            className="tag text-warn"
                           >
                             In progress
                           </span>
@@ -232,7 +212,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                         <span className="inline-flex items-baseline gap-1.5">
                           <span
                             data-testid={`mock-index-first-score-${mock.formId}`}
-                            className={`text-ui font-semibold tabular-nums ${getAccuracyColor(
+                            className={`text-ui font-semibold tabular-nums ${getScoreTextClass(
                               mock.firstAttempt.overallAccuracyPct
                             )}`}
                           >
@@ -268,7 +248,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                           href={resumeHref}
                           data-testid={`mock-index-open-${mock.formId}`}
                           aria-label={`Resume ${plainTitle.toLowerCase()}`}
-                          className="btn-quiet text-warn hover:text-warn"
+                          className="btn-quiet"
                         >
                           Resume
                         </Link>
@@ -297,9 +277,9 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                   {mock.firstAttempt && mock.firstAttempt.domainBreakdown.length > 0 && (
                     <details
                       data-testid={`mock-index-area-scores-${mock.formId}`}
-                      className="group mt-2.5 border-t border-line/70 pt-2"
+                      className="group mt-2.5 border-t border-line pt-1"
                     >
-                      <summary className="flex items-center justify-between gap-2 py-1 text-note text-ink-faint select-none list-none hover:text-ink sm:py-0.5 [&::-webkit-details-marker]:hidden">
+                      <summary className="flex min-h-11 items-center justify-between gap-2 rounded-md py-2 text-note text-ink-muted select-none list-none hover:text-ink sm:min-h-8 sm:py-1 [&::-webkit-details-marker]:hidden">
                         <span>Scores by exam area</span>
                         <ChevronDown
                           aria-hidden="true"
@@ -320,7 +300,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                                   {d.title}
                                 </span>
                                 <span
-                                  className={`shrink-0 font-semibold ${getAccuracyColor(
+                                  className={`shrink-0 font-semibold ${getScoreTextClass(
                                     d.accuracyPct
                                   )}`}
                                 >
@@ -335,7 +315,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                                 className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-raised"
                               >
                                 <div
-                                  className={`h-full rounded-full ${getAccuracyBarClass(
+                                  className={`h-full rounded-full ${getScoreBarClass(
                                     d.accuracyPct
                                   )}`}
                                   style={{ width: `${pctWidth}%` }}
@@ -357,12 +337,12 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           <section aria-label="What to review" className="mt-8 max-w-3xl">
             <details
               data-testid="mocks-index-open-flags"
-              className="group panel border-warn/45 bg-warn/[0.04] px-5 py-3.5"
+              className="group panel"
             >
-              <summary className="flex items-center justify-between gap-3 py-1 text-ui font-medium text-ink select-none list-none [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-5 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex items-center gap-2.5">
                   <span>What to review</span>
-                  <span className="tag border-warn/45 bg-warn/10 text-warn tabular-nums">
+                  <span className="tag text-warn tabular-nums">
                     {openReviewFlags.length}
                   </span>
                 </span>
@@ -371,7 +351,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                   className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
                 />
               </summary>
-              <ul className="mt-3 divide-y divide-line border-t border-line">
+              <ul className="divide-y divide-line border-t border-line px-5 pb-1">
                 {openReviewFlags.map((flag) => (
                   <li
                     key={flag.taskStatementId}
@@ -389,7 +369,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
-                      <span className={`font-semibold ${getAccuracyColor(flag.lastAccuracyPct)}`}>
+                      <span className={`font-semibold ${getScoreTextClass(flag.lastAccuracyPct)}`}>
                         {flag.lastCorrect} of {flag.lastTotal} right (
                         {formatAccuracyPct(flag.lastAccuracyPct)})
                       </span>

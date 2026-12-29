@@ -11,6 +11,7 @@ import {
 import { getDomainTheme } from '@/lib/course/domain-theme';
 import { formatExamDomainWeight } from '@/lib/course/learner-copy';
 import type { MasteryBand } from '@/lib/mastery/types';
+import { getMasteryTagClass, getMasteryTextClass } from '@/lib/ui/score-bands';
 
 export interface CurriculumDomainRowStatus {
   kind: 'review_suggested' | 'mastery' | 'lesson_progress' | 'lesson_count' | 'coming_soon';
@@ -53,41 +54,30 @@ export interface CourseCurriculumNavigatorProps {
   activeAttemptFormId?: string | null;
 }
 
-function getMasteryTextClass(band: Exclude<MasteryBand, 'not_started'> | null): string {
-  switch (band) {
-    case 'mastered':
-      return 'text-ok';
-    case 'developing':
-      return 'text-accent';
-    case 'needs_review':
-      return 'text-bad';
-    default:
-      return 'text-ink-faint';
-  }
+function normalizeMasteryBandKey(
+  band: Exclude<MasteryBand, 'not_started'> | null
+): 'strong' | 'developing' | 'needs_review' | null {
+  if (!band) return null;
+  return band === 'mastered' ? 'strong' : band;
 }
 
-function getStatusPillClass(
+function getTopicMasteryClass(band: Exclude<MasteryBand, 'not_started'> | null): string {
+  const key = normalizeMasteryBandKey(band);
+  return key ? getMasteryTextClass(key) : 'text-ink-faint';
+}
+
+function getDomainStatusClass(
   status: CurriculumDomainRowStatus,
   band: Exclude<MasteryBand, 'not_started'> | null
 ): string {
   if (status.kind === 'review_suggested') {
-    return 'rounded-md border border-warn/30 bg-warn/10 px-2 py-0.5 text-warn';
+    return 'tag text-warn';
   }
   if (status.kind === 'mastery') {
-    if (band === 'mastered') {
-      return 'rounded-md border border-ok/30 bg-ok/10 px-2 py-0.5 text-ok';
-    }
-    if (band === 'developing') {
-      return 'rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-accent';
-    }
-    if (band === 'needs_review') {
-      return 'rounded-md border border-bad/30 bg-bad/10 px-2 py-0.5 text-bad';
-    }
+    const key = normalizeMasteryBandKey(band);
+    return key ? getMasteryTagClass(key) : 'tag text-ink-muted';
   }
-  if (status.kind === 'lesson_progress') {
-    return 'text-ink-muted';
-  }
-  return 'text-ink-faint';
+  return status.className || (status.kind === 'lesson_progress' ? 'text-ink-muted' : 'text-ink-faint');
 }
 
 function formatTopicCountsLine(lessonCount: number, testCount: number): string {
@@ -135,18 +125,22 @@ export function CourseCurriculumNavigator({
   const allOpen =
     examDomains.length > 0 && examDomains.every((domain) => openDomainIds.has(domain.domainId));
 
-  function toggleDomain(domainId: string) {
-    const isCurrentlyOpen = openDomainIds.has(domainId);
+  function syncDomainOpen(domainId: string, nextOpen: boolean) {
+    const currentlyOpen = openDomainIds.has(domainId);
+    if (currentlyOpen === nextOpen) return;
+
     setOpenDomainIds((prev) => {
+      if (prev.has(domainId) === nextOpen) return prev;
       const next = new Set(prev);
-      if (next.has(domainId)) {
-        next.delete(domainId);
-      } else {
+      if (nextOpen) {
         next.add(domainId);
+      } else {
+        next.delete(domainId);
       }
       return next;
     });
-    if (!isCurrentlyOpen) {
+
+    if (nextOpen) {
       setFocusedDomainId(domainId);
     } else if (focusedDomainId === domainId) {
       const nextFocused =
@@ -200,7 +194,7 @@ export function CourseCurriculumNavigator({
     <section
       aria-labelledby="exam-domains-heading"
       data-testid="exam-domains-section"
-      className="mt-5 border-t border-line/80 pt-4 sm:mt-9 sm:pt-7"
+      className="mt-5 border-t border-line pt-4 sm:mt-9 sm:pt-7"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -220,9 +214,10 @@ export function CourseCurriculumNavigator({
         {examDomains.length > 1 && (
           <button
             type="button"
+            aria-expanded={allOpen}
             onClick={toggleAllDomains}
             data-testid="course-toggle-all-domains"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-line/80 bg-surface/40 px-2.5 py-1 text-note font-medium text-ink-muted transition-colors hover:border-ink-faint/40 hover:bg-raised/60 hover:text-ink sm:min-h-0"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-note font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink sm:min-h-9"
           >
             {allOpen ? (
               <>
@@ -248,10 +243,12 @@ export function CourseCurriculumNavigator({
           aria-valuemax={totalLessons}
           aria-valuetext={courseProgressLabel ?? undefined}
           data-testid="course-progress-bar"
-          className="mt-3 h-1 w-full overflow-hidden rounded-full bg-line/70"
+          className="mt-3 h-1 w-full overflow-hidden rounded-full bg-raised"
         >
           <div
-            className="h-full rounded-full bg-accent transition-[width]"
+            className={`h-full rounded-full transition-[width] ${
+              progressPct >= 100 ? 'bg-ok' : 'bg-ink-muted'
+            }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -259,42 +256,37 @@ export function CourseCurriculumNavigator({
 
       {examDomains.length > 0 && (
         <div
-          className="mt-2.5 overflow-hidden rounded-xl border border-line bg-surface/40 sm:mt-5"
+          className="mt-3 overflow-hidden rounded-xl border border-line bg-surface sm:mt-5"
           data-testid="course-weight-jump-strip"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-line/70 px-3.5 py-1.5 sm:px-5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-3.5 py-2 sm:px-5 sm:py-2.5">
             <p className="text-note font-medium text-ink-muted">Exam weight</p>
             <p className="text-note text-ink-faint">Jump to an area</p>
           </div>
 
-          {/* Mobile (< sm): unified proportional bar + hairline-divided jump strip inside the same frame */}
+          {/* Mobile (< sm): calm proportional bar + hairline-divided jump strip */}
           <div className="sm:hidden">
-            <div
-              aria-hidden="true"
-              className="flex h-1.5 w-full gap-px bg-line/40"
-            >
-              {examDomains.map((domain, index) => {
-                const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
+            <div aria-hidden="true" className="flex h-1 w-full gap-px bg-canvas">
+              {examDomains.map((domain) => {
                 const isFocused = focusedDomainId === domain.domainId;
                 const widthPct = (Math.max(0, domain.weightPercent) / totalWeight) * 100;
-                const segmentOpacity =
-                  focusedDomainId === null
-                    ? 'opacity-65'
-                    : isFocused
-                      ? 'opacity-95'
-                      : 'opacity-35';
+                const segmentClass = isFocused
+                  ? 'bg-accent'
+                  : focusedDomainId === null
+                    ? 'bg-line-strong'
+                    : 'bg-line';
                 return (
                   <div
                     key={domain.domainId}
-                    className={`h-full transition-opacity ${meta.barBg} ${segmentOpacity}`}
+                    className={`h-full transition-colors ${segmentClass}`}
                     style={{ width: `${widthPct}%` }}
                   />
                 );
               })}
             </div>
 
-            <div className="min-w-0 w-full overflow-x-auto">
-              <div className="flex w-max min-w-full divide-x divide-line/65">
+            <div className="w-full min-w-0 overflow-x-auto">
+              <div className="flex w-max min-w-full divide-x divide-line">
                 {examDomains.map((domain, index) => {
                   const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
                   const isFocused = focusedDomainId === domain.domainId;
@@ -303,13 +295,14 @@ export function CourseCurriculumNavigator({
                     <button
                       key={domain.domainId}
                       type="button"
+                      aria-pressed={isFocused}
+                      aria-label={`${domain.plainLine} — ${formatExamDomainWeight(domain.weightPercent)}`}
                       onClick={() => jumpToDomain(domain.domainId)}
-                      title={domain.plainLine}
                       data-testid={`exam-domain-jump-mobile-${domain.domainId}`}
                       className={`inline-flex min-h-11 shrink-0 items-center gap-2 px-3.5 py-2 text-note whitespace-nowrap tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
                         isFocused
-                          ? 'bg-raised/70 text-ink'
-                          : 'bg-transparent text-ink-muted hover:bg-raised/40 hover:text-ink'
+                          ? 'bg-raised text-ink'
+                          : 'bg-surface text-ink-muted hover:bg-raised hover:text-ink'
                       }`}
                     >
                       <span
@@ -329,39 +322,38 @@ export function CourseCurriculumNavigator({
             </div>
           </div>
 
-          {/* Desktop (sm+): proportional ribbon flush above hairline-divided area columns */}
+          {/* Desktop (sm+): proportional hairline-divided area columns */}
           <div
-            className="hidden divide-x divide-line/65 sm:grid"
+            className="hidden divide-x divide-line sm:grid"
             style={{ gridTemplateColumns: proportionalColumns }}
           >
             {examDomains.map((domain, index) => {
               const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
               const isFocused = focusedDomainId === domain.domainId;
-              const barOpacity =
-                focusedDomainId === null
-                  ? 'opacity-65 group-hover/area:opacity-95'
-                  : isFocused
-                    ? 'opacity-95'
-                    : 'opacity-35 group-hover/area:opacity-75';
 
               return (
                 <button
                   key={domain.domainId}
                   type="button"
+                  aria-pressed={isFocused}
+                  aria-label={`${domain.plainLine} — ${formatExamDomainWeight(domain.weightPercent)}`}
                   onClick={() => jumpToDomain(domain.domainId)}
-                  title={domain.plainLine}
                   data-testid={`exam-domain-jump-${domain.domainId}`}
                   className={`group/area flex min-w-0 flex-col text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
                     isFocused
-                      ? 'bg-raised/65'
-                      : 'bg-transparent hover:bg-raised/40'
+                      ? 'bg-raised'
+                      : 'bg-surface hover:bg-raised'
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`block h-1.5 w-full shrink-0 transition-opacity ${meta.barBg} ${barOpacity}`}
+                    className={`block h-1 w-full shrink-0 transition-colors ${
+                      isFocused
+                        ? 'bg-accent'
+                        : 'bg-line group-hover/area:bg-line-strong'
+                    }`}
                   />
-                  <span className="flex w-full flex-1 flex-col justify-between px-3 py-3 sm:px-3.5 sm:py-3.5 lg:px-4 lg:py-4">
+                  <span className="flex w-full flex-1 flex-col justify-between px-2.5 py-2.5 md:px-3.5 md:py-3 lg:px-4 lg:py-3.5">
                     <span className="flex w-full items-baseline justify-between gap-1.5">
                       <span
                         className={`text-ui font-semibold tracking-tight tabular-nums transition-colors lg:text-body ${
@@ -424,31 +416,34 @@ export function CourseCurriculumNavigator({
               key={domain.domainId}
               id={`exam-domain-card-${domain.domainId}`}
               open={isOpen}
+              onToggle={(e) => syncDomainOpen(domain.domainId, e.currentTarget.open)}
               data-testid={`exam-domain-${domain.domainId}`}
               data-mastery-band={domain.masteryBand ?? 'not_started'}
               data-review-flag-count={domain.reviewFlagCount}
-              className={`group relative scroll-mt-20 overflow-hidden rounded-xl border transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[2px] ${meta.railBg} ${
+              className={`group scroll-mt-20 rounded-xl border bg-surface transition-colors ${
                 isOpen
-                  ? 'border-ink-faint/35 bg-surface/85 before:opacity-100'
-                  : 'border-line bg-surface/40 before:opacity-45 hover:border-ink-faint/35 hover:bg-surface/65 hover:before:opacity-80'
+                  ? 'border-line-strong'
+                  : 'border-line hover:border-line-strong'
               }`}
             >
               <summary
                 id={`exam-domain-summary-${domain.domainId}`}
                 data-testid={`exam-domain-summary-${domain.domainId}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  toggleDomain(domain.domainId);
-                }}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-xl py-2 pr-3 pl-3.5 select-none list-none transition-colors hover:bg-raised/45 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3.5 py-2 select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
               >
-                <span className="flex min-w-0 items-start gap-2 sm:gap-3.5">
-                  <span
-                    className={`mt-[3px] w-4 shrink-0 text-note font-medium tabular-nums sm:w-6 ${
-                      isOpen ? 'text-ink-muted' : 'text-ink-faint'
-                    }`}
-                  >
-                    {meta.number}
+                <span className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
+                  <span className="mt-[3px] flex shrink-0 items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 shrink-0 rounded-full ${meta.dotBg}`}
+                    />
+                    <span
+                      className={`w-5 text-note font-medium tabular-nums ${
+                        isOpen ? 'text-ink-muted' : 'text-ink-faint'
+                      }`}
+                    >
+                      {meta.number}
+                    </span>
                   </span>
 
                   <span className="min-w-0">
@@ -466,7 +461,7 @@ export function CourseCurriculumNavigator({
                         {domain.title}
                       </span>
                     )}
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-note leading-tight text-ink-faint tabular-nums sm:mt-1 sm:leading-snug">
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-note leading-tight text-ink-faint tabular-nums sm:leading-snug">
                       <span>{formatExamDomainWeight(domain.weightPercent)}</span>
                       {topicCountLabel && (
                         <>
@@ -477,10 +472,31 @@ export function CourseCurriculumNavigator({
                       {isNonUrgentStatus && (
                         <span className="inline-flex items-center gap-2 sm:hidden">
                           <span aria-hidden="true">·</span>
-                          <span>{status.label}</span>
+                          <span
+                            className={
+                              status.kind === 'lesson_progress'
+                                ? 'font-medium text-ink-muted'
+                                : undefined
+                            }
+                          >
+                            {status.label}
+                          </span>
                         </span>
                       )}
                     </span>
+                    {domain.completedLessons > 0 && domain.totalLessons > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 block h-1 w-24 overflow-hidden rounded-full bg-raised sm:hidden"
+                      >
+                        <span
+                          className={`block h-full rounded-full ${
+                            domainCompletedPct >= 100 ? 'bg-ok' : 'bg-ink-muted'
+                          }`}
+                          style={{ width: `${domainCompletedPct}%` }}
+                        />
+                      </span>
+                    )}
                   </span>
                 </span>
 
@@ -488,10 +504,12 @@ export function CourseCurriculumNavigator({
                   {domain.completedLessons > 0 && domain.totalLessons > 0 && (
                     <span
                       aria-hidden="true"
-                      className="hidden h-1 w-14 overflow-hidden rounded-full bg-line/80 sm:inline-block"
+                      className="hidden h-1 w-14 overflow-hidden rounded-full bg-raised sm:inline-block"
                     >
                       <span
-                        className={`block h-full rounded-full ${meta.barBg}`}
+                        className={`block h-full rounded-full ${
+                          domainCompletedPct >= 100 ? 'bg-ok' : 'bg-ink-muted'
+                        }`}
                         style={{ width: `${domainCompletedPct}%` }}
                       />
                     </span>
@@ -502,7 +520,7 @@ export function CourseCurriculumNavigator({
                     data-mastery-band={domain.masteryBand ?? 'not_started'}
                     className={`${
                       isNonUrgentStatus ? 'hidden sm:inline-flex' : 'inline-flex'
-                    } items-center text-note font-medium tabular-nums ${getStatusPillClass(
+                    } items-center text-note font-medium tabular-nums ${getDomainStatusClass(
                       status,
                       domain.masteryBand
                     )}`}
@@ -517,7 +535,7 @@ export function CourseCurriculumNavigator({
               </summary>
 
               {domain.hasPublishedContent ? (
-                <div className="grid grid-cols-1 gap-1.5 border-t border-line/70 p-2 sm:gap-3 sm:p-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 border-t border-line px-3.5 py-2.5 sm:px-5 sm:py-4 md:grid-cols-2 md:gap-x-8 md:gap-y-5">
                   {domain.topics.map((topic) => {
                     const topicCounts = formatTopicCountsLine(
                       topic.lessons.length,
@@ -528,14 +546,14 @@ export function CourseCurriculumNavigator({
                       <div
                         key={topic.topicId}
                         data-testid={`course-topic-${topic.topicId}`}
-                        className="flex flex-col rounded-lg border border-line/70 bg-canvas/65 p-2 sm:p-3.5"
+                        className="flex min-w-0 flex-col border-t border-line pt-2.5 first:border-t-0 first:pt-0 sm:pt-3 md:border-t-0 md:pt-0"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <h3 className="min-w-0 text-ui font-semibold leading-snug text-ink">
                             <Link
                               href={topic.href}
                               data-testid={`topic-link-${topic.topicId}`}
-                              className="group/topic inline-flex min-h-9 items-center gap-1.5 py-0.5 transition-colors hover:text-accent sm:min-h-0"
+                              className="group/topic inline-flex min-h-10 items-center gap-1.5 py-0.5 transition-colors hover:text-accent sm:min-h-0 sm:py-0.5"
                             >
                               <span className="group-hover/topic:underline underline-offset-4">
                                 {topic.title}
@@ -561,7 +579,7 @@ export function CourseCurriculumNavigator({
                                 <span
                                   data-testid={`topic-mastery-${topic.topicId}`}
                                   data-mastery-band={topic.masteryBand ?? 'not_started'}
-                                  className={`font-medium ${getMasteryTextClass(
+                                  className={`font-medium ${getTopicMasteryClass(
                                     topic.masteryBand
                                   )}`}
                                 >
@@ -593,7 +611,7 @@ export function CourseCurriculumNavigator({
                   })}
                 </div>
               ) : (
-                <div className="border-t border-line/70 px-5 py-4">
+                <div className="border-t border-line px-5 py-4">
                   <p className="text-note text-ink-faint">
                     Topics for this area are not yet available.
                   </p>

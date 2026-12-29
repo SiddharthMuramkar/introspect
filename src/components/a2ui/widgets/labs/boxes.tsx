@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode, type Ref } from 'react';
-import { Check, CheckCircle2, CircleDot, Code2, X, XCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Check, CheckCircle2, CircleDot, X, XCircle } from 'lucide-react';
 import { highlightCodeLine, InlineText, type HighlightLanguage } from '../shared';
 
 /** Boxes of the lab forms: code, reply, result and feedback, in the style of today's widgets. */
@@ -46,6 +46,7 @@ function CodeBox({
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const newestRef = useRef<HTMLDivElement | null>(null);
+  const [isScrollable, setIsScrollable] = useState(false);
   let lineCount = 0;
   const numbered = parts.map((part) => {
     const lines = part.code === '' ? [] : part.code.split('\n');
@@ -66,6 +67,19 @@ function CodeBox({
 
   useEffect(() => {
     const body = bodyRef.current;
+    if (!body) return;
+    const updateScrollable = () => {
+      setIsScrollable(body.scrollHeight > body.clientHeight + 1);
+    };
+    updateScrollable();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateScrollable);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [contentKey]);
+
+  useEffect(() => {
+    const body = bodyRef.current;
     const newest = newestRef.current;
     if (!followNewest || !body || !newest) return;
     const maxScrollTop = Math.max(0, body.scrollHeight - body.clientHeight);
@@ -74,7 +88,8 @@ function CodeBox({
       return;
     }
     const bodyTop = body.getBoundingClientRect().top;
-    const rawTarget = body.scrollTop + (newest.getBoundingClientRect().top - bodyTop);
+    const targetEl = newest.querySelector<HTMLElement>('[data-code-row]') ?? newest;
+    const rawTarget = body.scrollTop + (targetEl.getBoundingClientRect().top - bodyTop);
     const desired = Math.max(0, Math.min(maxScrollTop, rawTarget));
     const rows = body.querySelectorAll<HTMLElement>('[data-code-row]');
     let snapped = Math.round(desired);
@@ -100,11 +115,8 @@ function CodeBox({
       data-testid={testId}
       className="overflow-hidden rounded-xl border border-line bg-canvas"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2 text-note">
-        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-          <Code2 className="size-3.5 shrink-0 text-role-user" aria-hidden="true" />
-          {label}
-        </span>
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2 text-note">
+        <span className="font-medium text-ink">{label}</span>
         {headerRight ?? (
           <span className="text-note text-ink-faint tabular-nums">
             {lineCount} {lineCount === 1 ? 'line' : 'lines'}
@@ -116,21 +128,27 @@ function CodeBox({
           ref={bodyRef}
           role="region"
           data-code-block="true"
-          tabIndex={0}
+          tabIndex={isScrollable ? 0 : undefined}
           aria-label={label}
-          className="max-h-[336px] overflow-x-auto overflow-y-auto font-mono text-note leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          className="max-h-[336px] overflow-y-auto overscroll-contain font-mono text-note leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           {numbered.map(({ part, lines, firstNumber }, idx) => (
             <div
               key={part.id}
               ref={idx === followIdx ? newestRef : undefined}
               data-testid={`lab-part-${part.id}`}
-              className={!followNewest && idx > 0 && part.name !== undefined ? 'mt-2' : undefined}
+              className={
+                idx > 0 && part.name !== undefined
+                  ? followNewest
+                    ? 'pt-2'
+                    : 'mt-2'
+                  : undefined
+              }
             >
               {part.name !== undefined && (
                 <div data-code-row="true" className="flex min-w-0 px-3 font-sans text-ink-muted">
                   <span aria-hidden="true" className="mr-4 w-7 shrink-0" />
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
                     <span className="font-medium">
                       <InlineText text={part.name} />
                     </span>
@@ -142,6 +160,37 @@ function CodeBox({
               )}
               {lines.map((line, lineIdx) => {
                 const indent = /^ +/.exec(line)?.[0].length ?? 0;
+                const hasInlineActions =
+                  lineIdx === 0 && part.name === undefined && Boolean(part.actions);
+                const codeStyle =
+                  indent > 0
+                    ? { paddingLeft: `${indent}ch`, textIndent: `-${indent}ch` }
+                    : undefined;
+                if (hasInlineActions) {
+                  return (
+                    <div
+                      key={lineIdx}
+                      data-code-row="true"
+                      className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-3 @md:flex @md:items-start @md:gap-x-0"
+                    >
+                      <div className="col-span-2 mb-1 flex items-center justify-end font-sans @md:order-3 @md:mb-0 @md:ml-3 @md:shrink-0">
+                        {part.actions}
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className="w-7 shrink-0 select-none text-right text-ink-faint tabular-nums @md:order-1 @md:mr-4"
+                      >
+                        {firstNumber + lineIdx}
+                      </span>
+                      <code
+                        style={codeStyle}
+                        className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink @md:order-2 @md:flex-1"
+                      >
+                        {highlightCodeLine(line, part.language ?? 'json')}
+                      </code>
+                    </div>
+                  );
+                }
                 return (
                   <div key={lineIdx} data-code-row="true" className="flex min-w-0 px-3">
                     <span
@@ -151,18 +200,11 @@ function CodeBox({
                       {firstNumber + lineIdx}
                     </span>
                     <code
-                      style={
-                        indent > 0
-                          ? { paddingLeft: `${indent}ch`, textIndent: `-${indent}ch` }
-                          : undefined
-                      }
+                      style={codeStyle}
                       className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink"
                     >
                       {highlightCodeLine(line, part.language ?? 'json')}
                     </code>
-                    {lineIdx === 0 && part.name === undefined && part.actions && (
-                      <span className="ml-3 shrink-0">{part.actions}</span>
-                    )}
                   </div>
                 );
               })}
@@ -235,11 +277,7 @@ export function ClaudeRepliesBox({
       testId="lab-claude-replies"
       boxRef={boxRef}
       parts={splitReplyParts(code, headers)}
-      headerRight={
-        <span className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted">
-          Example reply
-        </span>
-      }
+      headerRight={<span className="tag shrink-0">Example reply</span>}
     />
   );
 }
@@ -256,13 +294,58 @@ export function ApiErrorBox({
 }) {
   return (
     <FeedbackBox tone="wrong" title="The API refuses" boxRef={boxRef}>
-      <code className="block font-mono text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
+      <code className="block rounded-md border border-code-line bg-code-bg px-2.5 py-1.5 font-mono text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-code-ink">
         {code}
       </code>
-      <span className="mt-1 block">
-        <InlineText text={why} />
-      </span>
+      {why && (
+        <span className="mt-2 block">
+          <InlineText text={why} />
+        </span>
+      )}
     </FeedbackBox>
+  );
+}
+
+function StatusCallout({
+  tone,
+  testId,
+  prominentTitle,
+  title,
+  children,
+  boxRef,
+  lineRef,
+}: {
+  tone: 'right' | 'wrong' | 'neutral';
+  testId: 'lab-feedback' | 'lab-result';
+  prominentTitle: boolean;
+  title: ReactNode;
+  children?: ReactNode;
+  boxRef?: Ref<HTMLDivElement>;
+  lineRef?: Ref<HTMLParagraphElement>;
+}) {
+  const { rail, icon, Icon } = {
+    right: { rail: 'border-l-ok', icon: 'text-ok', Icon: CheckCircle2 },
+    wrong: { rail: 'border-l-bad', icon: 'text-bad', Icon: XCircle },
+    neutral: { rail: 'border-l-line-strong', icon: 'text-ink-muted', Icon: CircleDot },
+  }[tone];
+  return (
+    <div
+      ref={boxRef}
+      data-testid={testId}
+      data-tone={tone}
+      className={`flex items-start gap-3 rounded-lg border border-line border-l-2 bg-surface px-4 py-3 text-ui ${rail}`}
+    >
+      <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${icon}`} />
+      <div className="min-w-0 max-w-[68ch] flex-1 break-words">
+        <p
+          ref={lineRef}
+          className={`${prominentTitle ? 'text-body font-semibold' : 'font-medium'} ${icon}`}
+        >
+          {title}
+        </p>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -278,26 +361,16 @@ export function FeedbackBox({
   children: ReactNode;
   boxRef?: Ref<HTMLDivElement>;
 }) {
-  const right = tone === 'right';
-  const Icon = right ? CheckCircle2 : XCircle;
   return (
-    <div
-      ref={boxRef}
-      data-testid="lab-feedback"
-      data-tone={tone}
-      className={`flex items-start gap-3 rounded-lg border px-4 py-3 ${
-        right ? 'border-ok/40 bg-ok/[0.08]' : 'border-bad/40 bg-bad/[0.08]'
-      }`}
+    <StatusCallout
+      tone={tone}
+      testId="lab-feedback"
+      prominentTitle
+      title={title}
+      boxRef={boxRef}
     >
-      <Icon
-        aria-hidden="true"
-        className={`mt-0.5 size-5 shrink-0 ${right ? 'text-ok' : 'text-bad'}`}
-      />
-      <div className="min-w-0 flex-1">
-        <p className={`text-body font-semibold ${right ? 'text-ok' : 'text-bad'}`}>{title}</p>
-        <div className="mt-1 max-w-[68ch] text-ui break-words text-ink-muted">{children}</div>
-      </div>
-    </div>
+      <div className="mt-1 text-ui text-ink-muted">{children}</div>
+    </StatusCallout>
   );
 }
 
@@ -319,33 +392,21 @@ export function ResultBox({
   /** The line alone, for the scroll after "Run". */
   lineRef?: Ref<HTMLParagraphElement>;
 }) {
-  const { box, icon, Icon } = {
-    right: { box: 'border-ok/40 bg-ok/[0.08]', icon: 'text-ok', Icon: CheckCircle2 },
-    wrong: { box: 'border-bad/45 bg-bad/[0.09]', icon: 'text-bad', Icon: XCircle },
-    neutral: { box: 'border-line bg-canvas/70', icon: 'text-ink-muted', Icon: CircleDot },
-  }[tone];
   return (
-    <div
-      ref={boxRef}
-      data-testid="lab-result"
-      data-tone={tone}
-      className={`flex flex-wrap items-start gap-3 rounded-lg border px-4 py-3 text-ui ${box}`}
+    <StatusCallout
+      tone={tone}
+      testId="lab-result"
+      prominentTitle={tone !== 'neutral' && Boolean(why)}
+      title={<InlineText text={line} />}
+      boxRef={boxRef}
+      lineRef={lineRef}
     >
-      <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${icon}`} />
-      <div className="min-w-0 flex-1 break-words">
-        <p
-          ref={lineRef}
-          className={`${tone !== 'neutral' && why ? 'text-body font-semibold' : 'font-medium'} ${icon}`}
-        >
-          <InlineText text={line} />
+      {why && (
+        <p className="mt-1 text-ink-muted">
+          <InlineText text={why} />
         </p>
-        {why && (
-          <p className="mt-1 text-ink-muted">
-            <InlineText text={why} />
-          </p>
-        )}
-      </div>
-    </div>
+      )}
+    </StatusCallout>
   );
 }
 
@@ -365,21 +426,44 @@ export interface ResultRow {
 export function ResultRows({
   rows,
   compact,
+  stale = false,
   boxRef,
 }: {
   rows: readonly ResultRow[];
   compact?: boolean;
+  /** Dims outcomes from a previous run when settings changed (`outOfDate`). */
+  stale?: boolean;
   boxRef?: Ref<HTMLOListElement>;
 }) {
   const oneLine = compact ?? (rows.length > 4 && rows.every((row) => !row.detail));
   return (
-    <ol ref={boxRef} data-testid="lab-rows" className="panel divide-y divide-line overflow-hidden">
+    <ol
+      ref={boxRef}
+      data-testid="lab-rows"
+      data-stale={stale ? 'true' : undefined}
+      className="panel divide-y divide-line overflow-hidden"
+    >
       {rows.map(({ id, title, detail, outcome }) => {
-        const look = !outcome
+        const isStaleOutcome = Boolean(outcome && stale);
+        const rail = !outcome
           ? ''
-          : outcome.right
-            ? ' border-l-[3px] border-l-ok'
-            : ' border-l-[3px] border-l-bad bg-bad/[0.04]';
+          : isStaleOutcome
+            ? ' border-l-[3px] border-l-line-strong'
+            : outcome.right
+              ? ' border-l-[3px] border-l-ok'
+              : ' border-l-[3px] border-l-bad';
+        const titleColor = isStaleOutcome ? 'text-ink-muted' : 'text-ink';
+        const bodyColor = isStaleOutcome ? 'text-ink-faint' : 'text-ink-muted';
+        const iconColor = !outcome
+          ? ''
+          : isStaleOutcome
+            ? 'text-ink-faint'
+            : outcome.right
+              ? 'text-ok'
+              : 'text-bad';
+        const changedBadge = outcome?.changed ? (
+          <span className={`tag @md:ml-auto${isStaleOutcome ? ' opacity-60' : ''}`}>Changed</span>
+        ) : null;
         return (
           <li
             key={id}
@@ -387,7 +471,7 @@ export function ResultRows({
             data-right={outcome ? String(outcome.right) : undefined}
             className={`relative flex gap-3 px-4 text-ui sm:px-5 ${
               oneLine ? 'items-center py-2' : 'py-3'
-            }${look}`}
+            }${rail}`}
           >
             {outcome && (
               <span
@@ -395,53 +479,51 @@ export function ResultRows({
                 className={`${oneLine ? '' : 'mt-0.5 '}grid size-5 shrink-0 place-items-center`}
               >
                 {outcome.right ? (
-                  <Check className="size-5 text-ok" />
+                  <Check className={`size-5 ${iconColor}`} />
                 ) : (
-                  <X className="size-5 text-bad" />
+                  <X className={`size-5 ${iconColor}`} />
                 )}
               </span>
             )}
             {oneLine ? (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span className="font-medium text-ink">
+                <span className={`font-medium ${titleColor}`}>
                   {outcome && (
-                    <span className="sr-only">{outcome.right ? 'Right: ' : 'Wrong: '}</span>
+                    <span className="sr-only">
+                      {isStaleOutcome ? 'Previous run: ' : ''}
+                      {outcome.right ? 'Right: ' : 'Wrong: '}
+                    </span>
                   )}
                   <InlineText text={title} />
                 </span>
                 {outcome && (
-                  <span className="min-w-0 text-ink-muted wrap-anywhere">
+                  <span className={`min-w-0 wrap-anywhere ${bodyColor}`}>
                     <InlineText text={outcome.text} />
                   </span>
                 )}
-                {outcome?.changed && (
-                  <span className="inline-flex items-center rounded-full border border-line bg-raised px-2 py-0.5 text-note font-medium text-ink-muted @md:ml-auto">
-                    Changed
-                  </span>
-                )}
+                {changedBadge}
               </div>
             ) : (
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span className="font-medium text-ink">
+                  <span className={`font-medium ${titleColor}`}>
                     {outcome && (
-                      <span className="sr-only">{outcome.right ? 'Right: ' : 'Wrong: '}</span>
+                      <span className="sr-only">
+                        {isStaleOutcome ? 'Previous run: ' : ''}
+                        {outcome.right ? 'Right: ' : 'Wrong: '}
+                      </span>
                     )}
                     <InlineText text={title} />
                   </span>
-                  {outcome?.changed && (
-                    <span className="inline-flex items-center rounded-full border border-line bg-raised px-2 py-0.5 text-note font-medium text-ink-muted @md:ml-auto">
-                      Changed
-                    </span>
-                  )}
+                  {changedBadge}
                 </div>
                 {detail && (
-                  <p className="mt-1 text-ink-muted wrap-anywhere">
+                  <p className={`mt-1 wrap-anywhere ${bodyColor}`}>
                     <InlineText text={detail} />
                   </p>
                 )}
                 {outcome && (
-                  <p className="mt-1 text-ink-muted wrap-anywhere">
+                  <p className={`mt-1 wrap-anywhere ${bodyColor}`}>
                     <InlineText text={outcome.text} />
                   </p>
                 )}
@@ -462,17 +544,15 @@ export function LabTag({
   tone: 'right' | 'wrong' | 'plain';
   children: ReactNode;
 }) {
-  const look = {
-    right: 'border-ok/40 bg-ok/15 font-semibold text-ok',
-    wrong: 'border-bad/40 bg-bad/15 font-semibold text-bad',
-    plain: 'border-line bg-raised font-medium text-ink-muted',
+  const toneClass = {
+    right: 'font-semibold text-ok',
+    wrong: 'font-semibold text-bad',
+    plain: 'text-ink-muted',
   }[tone];
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-sans text-note leading-none ${look}`}
-    >
-      {tone === 'right' && <CheckCircle2 aria-hidden="true" className="size-3.5" />}
-      {tone === 'wrong' && <XCircle aria-hidden="true" className="size-3.5" />}
+    <span className={`tag gap-1 font-sans ${toneClass}`}>
+      {tone === 'right' && <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />}
+      {tone === 'wrong' && <XCircle aria-hidden="true" className="size-3.5 shrink-0" />}
       {children}
     </span>
   );
@@ -488,22 +568,44 @@ export function SizeLine({
   limit: number;
   boxRef?: Ref<HTMLDivElement>;
 }) {
-  const text = `About ${tokens.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} tokens`;
+  const safeLimit = limit > 0 ? limit : 1;
+  const clampedTokens = Math.max(0, Math.min(tokens, safeLimit));
+  const ratio = tokens / safeLimit;
+  const isOverLimit = limit > 0 && tokens > limit;
+  const isHigh = !isOverLimit && ratio >= 0.8;
+  const fillClass = isOverLimit ? 'bg-bad' : isHigh ? 'bg-warn' : 'bg-ink-muted';
+  const percent = Math.max(0, Math.min(100, ratio * 100));
+  const baseText = `About ${tokens.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} tokens`;
+  const valueText = isOverLimit ? `${baseText} (over limit)` : baseText;
   return (
-    <div ref={boxRef} data-testid="lab-size-line" className="space-y-1.5">
-      <p className="text-note text-ink-muted tabular-nums">{text}</p>
+    <div
+      ref={boxRef}
+      data-testid="lab-size-line"
+      data-over-limit={isOverLimit ? 'true' : undefined}
+      className="space-y-1.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          className={`text-note tabular-nums ${
+            isOverLimit ? 'font-medium text-bad' : 'text-ink-muted'
+          }`}
+        >
+          {baseText}
+        </p>
+        {isOverLimit && <span className="tag font-semibold text-bad">Over limit</span>}
+      </div>
       <div
         role="progressbar"
         aria-label="Size of the request"
         aria-valuemin={0}
-        aria-valuemax={limit}
-        aria-valuenow={tokens}
-        aria-valuetext={text}
+        aria-valuemax={safeLimit}
+        aria-valuenow={clampedTokens}
+        aria-valuetext={valueText}
         className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
       >
         <div
-          className="h-full rounded-full bg-role-tool transition-all"
-          style={{ width: `${Math.min(100, (tokens / limit) * 100)}%` }}
+          className={`h-full rounded-full transition-all ${fillClass}`}
+          style={{ width: `${percent}%` }}
         />
       </div>
     </div>

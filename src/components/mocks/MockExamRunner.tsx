@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -340,7 +341,7 @@ function MockExamTimerImpl({
   return (
     <div className="flex items-center gap-1.5">
       {effectiveTimerHidden ? (
-        <span data-testid="mock-timer-hidden-indicator" className="tag bg-surface py-1">
+        <span data-testid="mock-timer-hidden-indicator" className="tag rounded-lg bg-surface py-1">
           Timer hidden
         </span>
       ) : (
@@ -349,7 +350,7 @@ function MockExamTimerImpl({
           aria-live="off"
           data-testid="mock-timer-display"
           data-timer-state={timerState}
-          className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
         >
           <Clock aria-hidden="true" className="size-3.5 shrink-0" />
           {showPlaceholderClock ? (
@@ -379,7 +380,7 @@ function MockExamTimerImpl({
             setTimerHidden((prev) => !prev);
           }
         }}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-line px-2.5 py-1 text-note font-medium text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-50"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border border-line-strong px-2.5 py-1 text-note font-medium text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-50"
       >
         {effectiveTimerHidden ? (
           <>
@@ -502,8 +503,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const [abandonBusy, setAbandonBusy] = useState<boolean>(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
 
+  const menuId = useId();
+  const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState<number>(56);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuPanelRef = useRef<HTMLDivElement | null>(null);
   const abandonDialogRef = useRef<HTMLDivElement | null>(null);
   const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const scenarioTabRef = useRef<HTMLButtonElement | null>(null);
@@ -1960,6 +1965,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   );
 
   const handleRunnerClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
+      return;
+    }
     if (!reviewSwapGuardRef.current.isGuarded()) {
       reviewClickSpotRef.current = null;
       return;
@@ -2312,13 +2320,57 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     saveCurrentScenarioScroll,
   ]);
 
-  // Close overflow popover on Escape / outside click
+  // Measure sticky header dynamically so desktop #mock-scenario-pane never overlaps alert banners
+  useEffect(() => {
+    const el = stickyHeaderRef.current;
+    if (!el) return;
+    const update = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setStickyHeaderHeight(h);
+    };
+    update();
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  // Manage focus, arrow-key navigation, Escape, and outside click for overflow menu
   useEffect(() => {
     if (!menuOpen) return;
+    const getMenuItems = () =>
+      Array.from(
+        menuPanelRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not(:disabled)'
+        ) ?? []
+      );
+    const itemsList = getMenuItems();
+    itemsList[0]?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setMenuOpen(false);
         menuTriggerRef.current?.focus();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        const enabled = getMenuItems();
+        if (enabled.length === 0) return;
+        e.preventDefault();
+        const activeIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
+        let nextIdx = 0;
+        if (e.key === 'ArrowDown') {
+          nextIdx = activeIdx >= 0 ? (activeIdx + 1) % enabled.length : 0;
+        } else if (e.key === 'ArrowUp') {
+          nextIdx = activeIdx >= 0 ? (activeIdx - 1 + enabled.length) % enabled.length : enabled.length - 1;
+        } else if (e.key === 'End') {
+          nextIdx = enabled.length - 1;
+        }
+        enabled[nextIdx]?.focus();
       }
     };
     const onPointerDown = (e: MouseEvent) => {
@@ -2775,10 +2827,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return formatBlockedSubmitBody(blankNumbers, earlierNumbers);
   }, [pendingAnswerPositions, responses]);
 
-  const showOfflineYellowSubBar =
-    !isTestEnded && (sessionExpired || visualSaveStatus === 'offline');
+  const showSaveIssueSubBar =
+    !isTestEnded &&
+    !sessionExpired &&
+    (visualSaveStatus === 'offline' || visualSaveStatus === 'failed');
   const showHeaderStatus =
-    !showOfflineYellowSubBar && !(expiredLock && expiredUnsavedBannerText !== null);
+    !showSaveIssueSubBar &&
+    !(sessionExpired && !isTestEnded) &&
+    !(expiredLock && expiredUnsavedBannerText !== null);
 
   const isInteractionDisabled = isTestEnded || isVerifying;
   const submitButtonLabel =
@@ -2791,6 +2847,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     <div
       data-testid="mock-exam-runner"
       onClickCapture={handleRunnerClickCapture}
+      style={{ '--runner-sticky-h': `${stickyHeaderHeight}px` } as React.CSSProperties}
       className="min-h-dvh bg-canvas text-ink"
     >
       <div
@@ -2813,14 +2870,17 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       </div>
       <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
         {/* Single sticky header container prevents header/sub-bar growth from overlapping mobile tabs */}
-        <div className="sticky top-0 z-30 bg-canvas">
+        <div ref={stickyHeaderRef} className="sticky top-0 z-30 bg-canvas">
           {/* Distraction-free Mock Runner Bar — strictly ZERO TopNav or Course links */}
           <header className="min-h-14 border-b border-line bg-canvas py-1.5">
             <div className="mx-auto flex min-h-11 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
               <div className="min-w-0">
-                <h1 className="truncate text-ui font-medium text-ink">{title}</h1>
+                <p className="truncate text-ui font-medium text-ink">{title}</p>
                 <p className="truncate text-note text-ink-faint tabular-nums">
-                  Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length} ·
+                  <span className="lg:hidden">
+                    Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}{' '}
+                    ·{' '}
+                  </span>
                   Without the Tutor
                 </p>
               </div>
@@ -2835,28 +2895,18 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   onExpired={handleTimerExpired}
                 />
 
-                {showHeaderStatus &&
-                  (!isTestEnded && visualSaveStatus === 'failed' ? (
-                    <button
-                      type="button"
-                      onClick={() => void retryAllPendingNow({ force: true })}
-                      data-testid="save-status"
-                      className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
-                    >
-                      Not saved yet. Trying again.
-                    </button>
-                  ) : (
-                    <span
-                      data-testid="save-status"
-                      className={`text-note ${
-                        !isTestEnded && visualSaveStatus === 'saving'
-                          ? 'text-ink-muted'
-                          : 'text-ok'
-                      }`}
-                    >
-                      {!isTestEnded && visualSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
-                    </span>
-                  ))}
+                {showHeaderStatus && (
+                  <span
+                    data-testid="save-status"
+                    className={`text-note ${
+                      !isTestEnded && visualSaveStatus === 'saving'
+                        ? 'text-ink-muted'
+                        : 'text-ink-faint'
+                    }`}
+                  >
+                    {!isTestEnded && visualSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
+                  </span>
+                )}
 
                 <div
                   ref={menuContainerRef}
@@ -2865,7 +2915,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     if (
                       menuOpen &&
                       e.relatedTarget instanceof Node &&
-                      !menuContainerRef.current?.contains(e.target as Node)
+                      !menuContainerRef.current?.contains(e.relatedTarget)
                     ) {
                       setMenuOpen(false);
                     }
@@ -2875,7 +2925,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     ref={menuTriggerRef}
                     type="button"
                     aria-label="Attempt options"
+                    aria-haspopup="menu"
                     aria-expanded={menuOpen}
+                    aria-controls={menuOpen ? menuId : undefined}
                     data-testid="runner-menu-trigger"
                     onClick={() => setMenuOpen((v) => !v)}
                     className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
@@ -2884,12 +2936,20 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </button>
 
                   {menuOpen && (
-                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink">
+                    <div
+                      ref={menuPanelRef}
+                      id={menuId}
+                      role="menu"
+                      aria-label="Attempt options"
+                      className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-line-strong bg-raised p-1.5 text-ui text-ink shadow-xl"
+                    >
                       <button
                         type="button"
+                        role="menuitem"
                         disabled={isTestEnded || reviewLoading}
                         data-testid="menu-review-submit"
                         onClick={() => {
+                          setMenuOpen(false);
                           void requestOpenReviewScreen();
                         }}
                         className="lesson-menu-item disabled:opacity-50"
@@ -2898,10 +2958,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                       </button>
                       <button
                         type="button"
+                        role="menuitem"
                         disabled={isTestEnded}
                         data-testid="runner-abandon-trigger"
                         onClick={() => {
                           setMenuOpen(false);
+                          reviewClickSpotRef.current = null;
                           setAbandonDialogOpen(true);
                         }}
                         className="lesson-menu-item text-bad disabled:opacity-50"
@@ -2915,11 +2977,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             </div>
           </header>
 
-          {/* Full-width yellow sub-bar when offline with answers waiting or signed out */}
-          {showOfflineYellowSubBar && (
+          {/* Full-width status sub-bar when offline or save failed (never stacked with 401 banner) */}
+          {showSaveIssueSubBar && (
             <div
-              data-testid="mock-offline-bar"
-              className="border-b border-warn bg-raised px-4 py-2 text-center"
+              data-testid={
+                visualSaveStatus === 'offline' ? 'mock-offline-bar' : 'mock-save-status-bar'
+              }
+              className="border-b border-line bg-raised px-4 py-2 text-center"
             >
               <button
                 type="button"
@@ -2928,23 +2992,26 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 data-testid="save-status"
                 className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4 sm:min-h-0"
               >
-                {sessionExpired
-                  ? 'Sign in required — answers saved locally · Retry'
-                  : formatOfflineWaitingStatus(pendingAnswerPositions.length)}
+                {visualSaveStatus === 'offline'
+                  ? formatOfflineWaitingStatus(pendingAnswerPositions.length)
+                  : 'Not saved yet. Trying again.'}
               </button>
             </div>
           )}
 
-          {/* Session Expired Banner on 401 */}
+          {/* Sole Session Expired Banner on 401 */}
           {sessionExpired && !isTestEnded && (
             <div
               role="alert"
               data-testid="session-expired-banner"
-              className="border-b border-warn bg-raised px-4 py-2.5 text-ui text-ink"
+              className="border-b border-line bg-raised px-4 py-2.5 text-ui text-ink"
             >
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2">
                 <p className="text-warn">
-                  Your session expired. Your answers are saved in this browser.
+                  <span data-testid="save-status" className="font-semibold">
+                    Sign in required
+                  </span>{' '}
+                  — Your session expired. Your answers are saved in this browser.
                 </p>
                 <Link href={signInAttemptHref} className="btn-quiet text-accent">
                   Sign in to save your answers
@@ -2958,7 +3025,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <div
               role="alert"
               data-testid="ended-elsewhere-banner"
-              className="border-b border-bad bg-raised px-4 py-3 text-ui text-bad"
+              className="border-b border-line bg-raised px-4 py-3 text-ui text-bad"
             >
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
                 <p>
@@ -2985,7 +3052,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <div
               role="alert"
               data-testid="mock-expiry-lock-banner"
-              className="border-b border-bad bg-raised px-4 py-3 text-ui text-bad"
+              className="border-b border-line bg-raised px-4 py-3 text-ui text-bad"
             >
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
                 <p>
@@ -3078,7 +3145,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             tabIndex={-1}
             className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:py-6 focus:outline-none"
           >
-            {/* Scenario Brief Pane — Desktop col-span-5 with independent scroll; Mobile Scenario tab with scroll preservation */}
+            {/* Scenario Brief Pane — Desktop col-span-5 with dynamic sticky offset & scroll; Mobile Scenario tab with scroll preservation */}
             <section
               ref={scenarioPaneRef}
               id="mock-scenario-pane"
@@ -3094,14 +3161,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 if (!isDesktopSplit && mobileTab !== 'scenario') return;
                 scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
               }}
-              className={`panel max-h-[calc(100dvh-9rem)] overflow-y-auto p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto ${
+              className={`panel max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
                 mobileTab === 'scenario' ? 'block' : 'hidden'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
                 <span
                   data-testid="mock-scenario-header-label"
-                  className="text-note font-semibold text-accent"
+                  className="text-note font-medium text-ink-muted"
                 >
                   Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}
                   {currentScenarioShortName ? ` · ${currentScenarioShortName}` : ''}
@@ -3119,7 +3186,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
               {currentScenarioGroup?.bodyMarkdown && (
                 <div className="mt-4 text-body text-ink-body">
-                  <PlainMarkdown text={currentScenarioGroup.bodyMarkdown} allowLinks={false} />
+                  <PlainMarkdown
+                    text={currentScenarioGroup.bodyMarkdown}
+                    allowLinks={false}
+                    headingBaseLevel={3}
+                  />
                 </div>
               )}
 
@@ -3131,12 +3202,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     if (!rendered) return null;
                     return (
                       <div key={idx} className="space-y-1.5">
-                        <p className="text-note font-medium text-accent">
+                        <p className="text-note font-medium text-ink-muted">
                           {rendered.title}
                         </p>
                         {rendered.kind === 'markdown' ? (
-                          <div className="rounded-xl border border-line bg-canvas/70 px-4 py-3.5 text-ui text-ink-body">
-                            <PlainMarkdown text={rendered.content} allowLinks={false} />
+                          <div className="rounded-xl border border-line bg-canvas px-4 py-3.5 text-ui text-ink-body">
+                            <PlainMarkdown
+                              text={rendered.content}
+                              allowLinks={false}
+                              headingBaseLevel={3}
+                            />
                           </div>
                         ) : (
                           <pre tabIndex={0} className="code-block">
@@ -3151,13 +3226,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             </section>
 
             {/* Question + A-D + Scenario-Grouped Navigator Pane — Desktop col-span-7; Mobile Question tab */}
-            <section
-              ref={questionPaneRef}
+            <div
+              ref={(node) => {
+                questionPaneRef.current = node;
+              }}
               id="mock-question-pane"
               role={isDesktopSplit ? undefined : 'tabpanel'}
-              aria-labelledby={
-                isDesktopSplit ? 'question-heading' : 'mock-mobile-tab-question'
-              }
+              aria-labelledby={isDesktopSplit ? undefined : 'mock-mobile-tab-question'}
               data-testid="mock-question-pane"
               onScroll={(e) => {
                 questionScrollRef.current = e.currentTarget.scrollTop;
@@ -3174,19 +3249,19 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-note text-accent tabular-nums">
+                    <p className="text-note text-ink-faint tabular-nums">
                       Scenario {currentScenarioGroup?.scenarioNumber ?? 1} · Item{' '}
                       {withinScenarioIndex + 1} of {currentScenarioGroup?.items.length ?? 15}
                     </p>
-                    <h2
+                    <h1
                       ref={questionHeadingRef}
                       id="question-heading"
                       tabIndex={-1}
                       data-testid="question-counter"
-                      className="mt-1 font-display text-title text-ink tabular-nums outline-none focus:outline-none focus-visible:outline-none"
+                      className="mt-1 rounded-sm font-display text-title text-ink tabular-nums focus:outline-none"
                     >
                       Question {currentItem.itemPosition + 1} of {totalQuestions}
-                    </h2>
+                    </h1>
                   </div>
 
                   <button
@@ -3199,8 +3274,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     }
                     className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
                       currentResponse.flagged
-                        ? 'border-warn/60 bg-warn/10 text-warn'
-                        : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
+                        ? 'border-warn bg-raised text-warn'
+                        : 'border-line-strong text-ink-muted hover:bg-raised hover:text-ink'
                     }`}
                   >
                     <Flag aria-hidden="true" className="size-4" />
@@ -3209,8 +3284,22 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 </div>
 
                 <div data-testid="question-stem" className="mt-5 text-body text-ink">
-                  <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
+                  <PlainMarkdown
+                    text={currentItem.stemMarkdown}
+                    allowLinks={false}
+                    headingBaseLevel={2}
+                  />
                 </div>
+
+                {isVerifying && !isTestEnded && (
+                  <p
+                    role="status"
+                    data-testid="verifying-status"
+                    className="mt-4 text-note text-ink-muted"
+                  >
+                    Checking your latest saved answers…
+                  </p>
+                )}
 
                 <fieldset className="mt-6 disabled:opacity-50" disabled={isInteractionDisabled}>
                   <legend className="sr-only">
@@ -3239,11 +3328,19 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                               })
                             }
                           />
-                          <span className="text-ui font-semibold text-accent">
+                          <span
+                            className={`text-ui font-semibold ${
+                              isSelected ? 'text-ink' : 'text-ink-muted'
+                            }`}
+                          >
                             {opt.displayLetter}.
                           </span>
                           <div className="min-w-0 flex-1 text-ui text-ink">
-                            <PlainMarkdown text={opt.textMarkdown} allowLinks={false} />
+                            <PlainMarkdown
+                              text={opt.textMarkdown}
+                              allowLinks={false}
+                              headingBaseLevel={3}
+                            />
                           </div>
                         </label>
                       );
@@ -3277,6 +3374,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   <button
                     type="button"
                     disabled={isTestEnded || reviewLoading}
+                    aria-busy={reviewLoading || undefined}
                     data-testid="review-submit-button"
                     onClick={(e) => void requestOpenReviewScreen(e)}
                     className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
@@ -3292,9 +3390,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 data-testid="question-navigator"
                 className="panel mt-5 p-4 sm:p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line">
                   <div
-                    className="flex flex-wrap items-center gap-4"
+                    className="-mb-px flex flex-wrap items-center gap-4"
                     role="group"
                     aria-label="Filter questions"
                   >
@@ -3327,7 +3425,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     </button>
                   </div>
 
-                  <span className="text-note text-ink-faint tabular-nums">
+                  <span className="py-2 text-note text-ink-faint tabular-nums">
                     {answeredCount}/{totalQuestions} answered
                   </span>
                 </div>
@@ -3373,25 +3471,25 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                                   aria-label={itemAriaLabel}
                                   aria-current={isCurrent ? 'step' : undefined}
                                   onClick={() => jumpToQuestion(item.itemPosition)}
-                                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
+                                  className={`inline-flex min-h-11 w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
                                     isCurrent
-                                      ? isFlagged
-                                        ? 'border-accent bg-warn/[0.08] text-accent'
-                                        : 'border-accent bg-raised text-accent'
+                                      ? 'border-accent bg-raised text-ink ring-1 ring-accent'
                                       : isFlagged
                                         ? isAnswered
-                                          ? 'border-warn/60 bg-warn/[0.08] text-ink hover:border-warn'
-                                          : 'border-dashed border-warn/60 bg-warn/[0.08] text-ink-muted hover:border-warn hover:text-ink'
+                                          ? 'border-warn bg-raised text-ink hover:border-ink-muted'
+                                          : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
                                         : isAnswered
-                                          ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
-                                          : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
+                                          ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
+                                          : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
                                   }`}
                                 >
                                   <span>{item.itemPosition + 1}</span>
                                   {isAnswered && (
                                     <span
                                       aria-hidden="true"
-                                      className="size-1.5 rounded-full bg-ok"
+                                      className={`size-1.5 rounded-full ${
+                                        isCurrent ? 'bg-ink' : 'bg-ink-muted'
+                                      }`}
                                     />
                                   )}
                                   {isFlagged && (
@@ -3406,8 +3504,31 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     })}
                   </div>
                 )}
+
+                <div
+                  aria-hidden="true"
+                  data-testid="question-navigator-legend"
+                  className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3 text-note text-ink-faint"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-1.5 rounded-full bg-ink-muted" />
+                    Answered
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-xs border border-dashed border-line-strong bg-canvas" />
+                    Unanswered
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Flag className="size-3 text-warn" />
+                    Flagged
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-xs border border-accent bg-raised" />
+                    Current
+                  </span>
+                </div>
               </section>
-            </section>
+            </div>
           </main>
         )}
 
@@ -3421,16 +3542,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <section
               aria-labelledby="review-heading"
               data-testid="review-before-submit"
-              className="max-w-3xl"
+              className="mx-auto max-w-3xl"
             >
-              <h2
+              <h1
                 ref={reviewHeadingRef}
                 id="review-heading"
                 tabIndex={-1}
-                className="font-display text-display text-ink outline-none focus:outline-none focus-visible:outline-none"
+                className="rounded-sm font-display text-display text-ink focus:outline-none"
               >
                 Review before submitting
-              </h2>
+              </h1>
               <p className="mt-3 text-lead text-ink-muted">
                 Check your progress across all four Scenarios before submitting. Blank questions are
                 graded incorrect.
@@ -3441,7 +3562,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   <dt className="text-note text-ink-faint">Answered</dt>
                   <dd
                     data-testid="review-answered-count"
-                    className="mt-1 text-lead font-medium text-ok tabular-nums"
+                    className="mt-1 text-lead font-medium text-ink tabular-nums"
                   >
                     {answeredCount}
                   </dd>
@@ -3479,11 +3600,21 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {group.items.map((item) => {
                         const resp = responses[item.itemPosition];
+                        const chosenOption = resp?.selectedOptionId
+                          ? item.options.find((o) => o.optionId === resp.selectedOptionId)
+                          : null;
                         const isAnswered = Boolean(resp?.selectedOptionId);
                         const isFlagged = Boolean(resp?.flagged);
+                        const isPendingLocal = pendingAnswerPositions.includes(item.itemPosition);
                         const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
-                          isAnswered ? 'answered' : 'unanswered'
-                        }${isFlagged ? ', flagged' : ''}`;
+                          chosenOption
+                            ? `answered, selected ${chosenOption.displayLetter}`
+                            : isAnswered
+                              ? 'answered'
+                              : 'unanswered'
+                        }${isFlagged ? ', flagged' : ''}${
+                          isPendingLocal ? ', not saved yet' : ''
+                        }`;
                         return (
                           <button
                             key={item.itemPosition}
@@ -3492,25 +3623,35 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                             data-testid={`review-jump-${item.itemPosition}`}
                             aria-label={itemAriaLabel}
                             onClick={() => jumpToQuestion(item.itemPosition)}
-                            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
-                              isFlagged
-                                ? isAnswered
-                                  ? 'border-warn/60 bg-warn/[0.08] text-ink hover:border-warn'
-                                  : 'border-dashed border-warn/60 bg-warn/[0.08] text-warn hover:border-warn'
-                                : isAnswered
-                                  ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
-                                  : 'border-dashed border-warn bg-canvas text-warn hover:bg-raised'
+                            className={`inline-flex min-h-11 w-[4.5rem] items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
+                              isPendingLocal
+                                ? 'border-bad bg-raised text-ink hover:border-ink-muted'
+                                : isFlagged
+                                  ? isAnswered
+                                    ? 'border-warn bg-raised text-ink hover:border-ink-muted'
+                                    : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
+                                  : isAnswered
+                                    ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
+                                    : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
                             }`}
                           >
                             <span>{item.itemPosition + 1}</span>
-                            {isAnswered && (
+                            {chosenOption ? (
+                              <span className="text-ink-muted">{chosenOption.displayLetter}</span>
+                            ) : isAnswered ? (
                               <span
                                 aria-hidden="true"
-                                className="size-1.5 rounded-full bg-ok"
+                                className="size-1.5 rounded-full bg-ink-muted"
                               />
-                            )}
+                            ) : null}
                             {isFlagged && (
                               <Flag aria-hidden="true" className="size-3 text-warn" />
+                            )}
+                            {isPendingLocal && (
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-bad"
+                              />
                             )}
                           </button>
                         );
@@ -3520,17 +3661,40 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 ))}
               </div>
 
+              <div
+                aria-hidden="true"
+                data-testid="review-grid-legend"
+                className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-note text-ink-faint"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block size-3 rounded-xs border border-line-strong bg-raised" />
+                  Answered (letter shown)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block size-3 rounded-xs border border-dashed border-line-strong bg-canvas" />
+                  Unanswered
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Flag className="size-3 text-warn" />
+                  Flagged
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-bad" />
+                  Not saved yet
+                </span>
+              </div>
+
               <div ref={submitFeedbackRef} className="scroll-mb-8">
                 {/* Pre-Submit Blocked Guard — right above Submit button */}
                 {showBlockedSubmitBox && hasPendingAnswers && blockedSubmitCopy && !isTestEnded && (
                   <div
                     role="alert"
                     data-testid="pre-submit-flush-guard"
-                    className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
+                    className="panel mt-6 border-l-2 border-l-warn p-5"
                   >
-                    <h3 className="text-body font-medium text-ink">
+                    <h2 className="text-body font-medium text-ink">
                       Some answers are saved on this device only
-                    </h3>
+                    </h2>
                     <p className="mt-1.5 text-ui text-ink-muted">{blockedSubmitCopy}</p>
                     <div className="action-row mt-4">
                       <button
@@ -3559,7 +3723,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   <div
                     role="alert"
                     data-testid="submit-error"
-                    className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
+                    className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
                   >
                     {submitError}
                   </div>
@@ -3584,7 +3748,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     disabled={submitBusy || isTestEnded}
                     data-testid="back-to-questions-button"
                     onClick={() => closeReviewToQuestion()}
-                    className="btn-quiet"
+                    className="btn-secondary"
                   >
                     Back to questions
                   </button>
@@ -3605,7 +3769,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           data-testid="runner-abandon-dialog"
           className="fixed inset-0 z-50 grid place-items-center bg-canvas/85 p-4"
         >
-          <div className="panel w-full max-w-md border-warn/50 bg-surface p-6">
+          <div className="panel w-full max-w-md border-line-strong bg-surface p-6">
             <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
               Abandon this mock exam?
             </h2>
@@ -3624,7 +3788,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 disabled={abandonBusy || isTestEnded}
                 data-testid="runner-abandon-confirm"
                 onClick={() => void handleConfirmAbandon()}
-                className="btn-secondary border border-bad/50 text-bad"
+                className="btn-secondary text-bad"
               >
                 {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
               </button>

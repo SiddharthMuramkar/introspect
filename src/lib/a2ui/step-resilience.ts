@@ -204,6 +204,8 @@ export function scrollElementIntoViewIfNeeded(
   }
 }
 
+const pointerFocusCleanupMap = new WeakMap<HTMLElement, () => void>();
+
 /**
  * Moves focus to `el` after an activity button press:
  * - Scrolls only when `el` is outside the visible viewport/scroll container (unless `scroll: 'never'`).
@@ -224,13 +226,16 @@ export function focusElementAfterAction(
   if (scrollMode === 'if-needed') {
     scrollElementIntoViewIfNeeded(el, options?.block ?? 'nearest');
   }
+  pointerFocusCleanupMap.get(el)?.();
   if (options?.fromPointer) {
     el.dataset.pointerFocus = 'true';
     const clear = () => {
       delete el.dataset.pointerFocus;
       el.removeEventListener('blur', clear);
       window.removeEventListener('keydown', clear, true);
+      pointerFocusCleanupMap.delete(el);
     };
+    pointerFocusCleanupMap.set(el, clear);
     el.addEventListener('blur', clear, { once: true });
     window.addEventListener('keydown', clear, { once: true, capture: true });
   } else {

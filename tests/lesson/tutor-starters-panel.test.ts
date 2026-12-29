@@ -175,24 +175,24 @@ describe('TutorStartersPanel rendering', () => {
     // No toggle button before the learner asks on this step
     expect(html).not.toContain('data-testid="tutor-starters-toggle"');
 
-    // Preserves #102 starter styling (no boxed surface/border or loud accent fill)
+    // Preserves #102 starter styling (no boxed surface/border or loud accent fill) with 44px mobile touch target
     const starter0Match = html.match(/<button[^>]*data-testid="tutor-starter-0"[^>]*>/);
     expect(starter0Match).not.toBeNull();
     expect(starter0Match![0]).toContain(
-      'group -mx-2 flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50'
+      'group -mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10'
     );
 
-    // Full-width "Show me another way" with #102 exact classes and Layers icon
+    // Full-width "Show me another way" with neutral Editorial Obsidian classes and muted Layers icon
     const showAnotherBtnMatch = html.match(
       /<button[^>]*data-testid="show-another-way-button"[^>]*>[\s\S]*?<\/button>/
     );
     expect(showAnotherBtnMatch).not.toBeNull();
     expect(showAnotherBtnMatch![0]).toContain(
-      'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50'
+      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-ink-muted hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10'
     );
     expect(stripHtml(showAnotherBtnMatch![0])).toBe('Show me another way');
     expect(showAnotherBtnMatch![0]).toContain('lucide-layers');
-    expect(showAnotherBtnMatch![0]).toContain('text-accent/90');
+    expect(showAnotherBtnMatch![0]).toContain('text-ink-muted');
   });
 
   it('respects disabled and showAnotherWayDisabled independently', () => {
@@ -245,21 +245,20 @@ describe('TutorStartersPanel rendering', () => {
     expect(html).not.toContain('data-testid="tutor-starter-0"');
     expect(html).not.toContain('Try asking');
 
-    // Toggle button has accessible disclosure attributes and full label
+    // Toggle button has accessible disclosure attributes (omitting aria-controls while collapsed to avoid dangling IDREF)
     const toggleMatch = html.match(
       /<button[^>]*data-testid="tutor-starters-toggle"[^>]*>[\s\S]*?<\/button>/
     );
     expect(toggleMatch).not.toBeNull();
     expect(stripHtml(toggleMatch![0])).toBe('Suggested questions');
     expect(toggleMatch![0]).toContain('aria-expanded="false"');
-    const ariaControls = toggleMatch![0].match(/aria-controls="([^"]+)"/)?.[1];
-    expect(ariaControls).toBeTruthy();
+    expect(toggleMatch![0]).not.toMatch(/aria-controls=/);
     expect(toggleMatch![0]).toContain('lucide-chevron-down');
     expect(toggleMatch![0]).not.toContain('rotate-180');
     expect(toggleMatch![0]).toContain('whitespace-nowrap');
     expect(toggleMatch![0]).toContain('sm:min-h-9');
     expect(toggleMatch![0]).toContain('min-h-11');
-    expect(toggleMatch![0]).toContain('px-2');
+    expect(toggleMatch![0]).toContain('px-2.5');
     expect(toggleMatch![0]).toContain('py-1.5');
     expect(toggleMatch![0]).toContain('text-note');
     expect(toggleMatch![0]).not.toContain('truncate');
@@ -271,11 +270,11 @@ describe('TutorStartersPanel rendering', () => {
     expect(showAnotherMatch).not.toBeNull();
     expect(stripHtml(showAnotherMatch![0])).toBe('Show me another way');
     expect(showAnotherMatch![0]).toContain('lucide-layers');
-    expect(showAnotherMatch![0]).toContain('text-accent/90');
+    expect(showAnotherMatch![0]).toContain('text-ink-muted');
     expect(showAnotherMatch![0]).toContain('whitespace-nowrap');
     expect(showAnotherMatch![0]).toContain('sm:min-h-9');
     expect(showAnotherMatch![0]).toContain('min-h-11');
-    expect(showAnotherMatch![0]).toContain('px-2');
+    expect(showAnotherMatch![0]).toContain('px-2.5');
     expect(showAnotherMatch![0]).toContain('py-1.5');
     expect(showAnotherMatch![0]).toContain('text-note');
     expect(showAnotherMatch![0]).not.toContain('truncate');

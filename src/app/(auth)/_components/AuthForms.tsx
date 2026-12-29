@@ -1,15 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import { IDLE_AUTH_STATE, type AuthFormState } from '@/lib/auth/form-state';
 import {
   requestPasswordResetAction,
@@ -18,10 +10,11 @@ import {
   signUpAction,
   verifyEmailAction,
 } from '../actions';
-import { Alert, EmailField, invalidProps, PasswordField, SubmitButton } from './fields';
+import { Alert, EmailField, FieldError, invalidProps, PasswordField, SubmitButton } from './fields';
+import { FooterLink, Heading } from './parts';
 
 const FORM = 'flex flex-col gap-4';
-const LINK = 'text-ink underline underline-offset-4 hover:text-accent';
+const STACK = 'flex flex-col gap-6';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateEmail(raw: string): string | null {
@@ -62,35 +55,125 @@ function fieldValidationProps(
   return invalidProps(state, ...serverCodes);
 }
 
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} data-testid={id} className="text-note text-bad">
-      {message}
-    </p>
-  );
+/**
+ * Shared server-error dismissal, post-submit alert/status focus management, and
+ * polite client-validation announcement (for already-focused inputs and multi-field errors).
+ */
+function useAuthFormFeedback(state: AuthFormState) {
+  const [dismissedState, setDismissedState] = useState<AuthFormState | null>(null);
+  const [clientAnnouncement, setClientAnnouncement] = useState('');
+  const alertRef = useRef<HTMLDivElement | null>(null);
+  const statusRef = useRef<HTMLDivElement | null>(null);
+  const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+
+  useEffect(() => {
+    if (state.status === 'error') {
+      alertRef.current?.focus();
+    } else if (state.status === 'sent') {
+      statusRef.current?.focus();
+    }
+  }, [state]);
+
+  useEffect(() => {
+    return () => {
+      if (announceTimerRef.current !== null) {
+        clearTimeout(announceTimerRef.current);
+      }
+    };
+  }, []);
+
+  function dismissServerError() {
+    if (dismissedState !== state && state.status !== 'idle') {
+      setDismissedState(state);
+    }
+  }
+
+  function clearAnnouncement() {
+    if (announceTimerRef.current !== null) {
+      clearTimeout(announceTimerRef.current);
+      announceTimerRef.current = null;
+    }
+    setClientAnnouncement('');
+  }
+
+  function reportClientErrors(target: HTMLInputElement | null, errors: Array<string | null>) {
+    const messages = errors.filter((msg): msg is string => Boolean(msg));
+    const alreadyFocused = typeof document !== 'undefined' && document.activeElement === target;
+    target?.focus();
+
+    if (alreadyFocused || messages.length > 1) {
+      const text =
+        messages.length > 1
+          ? `Check ${messages.length} fields: ${messages.join(' ')}`
+          : (messages[0] ?? '');
+      if (announceTimerRef.current !== null) {
+        clearTimeout(announceTimerRef.current);
+      }
+      // Clear first so repeating the same validation failure re-triggers screen readers.
+      setClientAnnouncement('');
+      announceTimerRef.current = setTimeout(() => {
+        setClientAnnouncement(text);
+        announceTimerRef.current = null;
+      }, 50);
+    } else {
+      clearAnnouncement();
+    }
+  }
+
+  return {
+    activeServerState,
+    alertRef,
+    statusRef,
+    clientAnnouncement,
+    dismissServerError,
+    clearAnnouncement,
+    reportClientErrors,
+  };
 }
 
-function focusField(form: HTMLFormElement, ref: HTMLInputElement | null, fieldId: string): void {
-  const target = ref ?? form.querySelector<HTMLInputElement>(`#${fieldId}`);
-  target?.focus();
+function ClientValidationAnnouncer({ message }: { message: string }) {
+  return (
+    <div aria-live="polite" aria-atomic="true" className="sr-only">
+      {message}
+    </div>
+  );
 }
 
 export function SignInForm({ returnTo, notice }: { returnTo: string; notice: string | null }) {
   const [state, action, pending] = useActionState(signInAction, IDLE_AUTH_STATE);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
-  const [dismissedState, setDismissedState] = useState<AuthFormState | null>(null);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+  const {
+    activeServerState,
+    alertRef,
+    clientAnnouncement,
+    dismissServerError,
+    clearAnnouncement,
+    reportClientErrors,
+  } = useAuthFormFeedback(state);
+
   const alertMessage =
     activeServerState.status === 'error'
       ? activeServerState.message
       : noticeDismissed
         ? null
         : notice;
+
+  function handleFieldChange(field: 'email' | 'password') {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+    dismissServerError();
+    if (!noticeDismissed && notice) {
+      setNoticeDismissed(true);
+    }
+    clearAnnouncement();
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);
@@ -99,75 +182,69 @@ export function SignInForm({ returnTo, notice }: { returnTo: string; notice: str
 
     if (emailError || passwordError) {
       event.preventDefault();
-      setDismissedState(state);
+      dismissServerError();
       setNoticeDismissed(true);
       setFieldErrors({
         ...(emailError ? { email: emailError } : {}),
         ...(passwordError ? { password: passwordError } : {}),
       });
-      if (emailError) {
-        focusField(event.currentTarget, emailRef.current, 'email');
-      } else {
-        focusField(event.currentTarget, passwordRef.current, 'current-password');
-      }
+      reportClientErrors(emailError ? emailRef.current : passwordRef.current, [
+        emailError,
+        passwordError,
+      ]);
       return;
     }
 
     setFieldErrors({});
     setNoticeDismissed(true);
+    clearAnnouncement();
   }
 
   return (
     <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
       <input type="hidden" name="returnTo" value={returnTo} />
-      <Alert message={alertMessage} />
-      <div className="flex flex-col gap-1.5">
-        <EmailField
-          ref={emailRef}
-          defaultValue={state.email}
-          onChange={() => {
-            if (fieldErrors.email) {
-              setFieldErrors((prev) => ({ ...prev, email: undefined }));
-            }
-          }}
-          {...fieldValidationProps(
-            activeServerState,
-            fieldErrors.email,
-            'email-error',
-            'invalid_credentials',
-            'invalid_input'
-          )}
-        />
-        <FieldError id="email-error" message={fieldErrors.email} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <PasswordField
-          ref={passwordRef}
-          label="Password"
-          autoComplete="current-password"
-          onChange={() => {
-            if (fieldErrors.password) {
-              setFieldErrors((prev) => ({ ...prev, password: undefined }));
-            }
-          }}
-          action={
-            <Link
-              href="/forgot-password"
-              className="inline-flex min-h-10 items-center text-note text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline sm:min-h-0"
-            >
-              Forgot password?
-            </Link>
-          }
-          {...fieldValidationProps(
-            activeServerState,
-            fieldErrors.password,
-            'current-password-error',
-            'invalid_credentials',
-            'invalid_input'
-          )}
-        />
-        <FieldError id="current-password-error" message={fieldErrors.password} />
-      </div>
+      <Alert ref={alertRef} tabIndex={-1} message={alertMessage} />
+      <ClientValidationAnnouncer message={clientAnnouncement} />
+      <EmailField
+        ref={emailRef}
+        autoComplete="email"
+        defaultValue={state.email}
+        enterKeyHint="next"
+        error={fieldErrors.email}
+        errorId="email-error"
+        onChange={() => handleFieldChange('email')}
+        {...fieldValidationProps(
+          activeServerState,
+          fieldErrors.email,
+          'email-error',
+          'invalid_credentials',
+          'invalid_input'
+        )}
+      />
+      <PasswordField
+        ref={passwordRef}
+        label="Password"
+        autoComplete="current-password"
+        enterKeyHint="done"
+        error={fieldErrors.password}
+        errorId="current-password-error"
+        onChange={() => handleFieldChange('password')}
+        action={
+          <Link
+            href="/forgot-password"
+            className="inline-flex min-h-11 items-center -my-1.5 text-note text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline sm:my-0 sm:min-h-6"
+          >
+            Forgot password?
+          </Link>
+        }
+        {...fieldValidationProps(
+          activeServerState,
+          fieldErrors.password,
+          'current-password-error',
+          'invalid_credentials',
+          'invalid_input'
+        )}
+      />
       <SubmitButton pending={pending} busy="Signing in…">
         Sign in
       </SubmitButton>
@@ -178,11 +255,25 @@ export function SignInForm({ returnTo, notice }: { returnTo: string; notice: str
 export function SignUpForm({ returnTo }: { returnTo: string }) {
   const [state, action, pending] = useActionState(signUpAction, IDLE_AUTH_STATE);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
-  const [dismissedState, setDismissedState] = useState<AuthFormState | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+  const {
+    activeServerState,
+    alertRef,
+    clientAnnouncement,
+    dismissServerError,
+    clearAnnouncement,
+    reportClientErrors,
+  } = useAuthFormFeedback(state);
+
+  function handleFieldChange(field: 'email' | 'password') {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+    dismissServerError();
+    clearAnnouncement();
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);
@@ -191,60 +282,58 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
 
     if (emailError || passwordError) {
       event.preventDefault();
-      setDismissedState(state);
+      dismissServerError();
       setFieldErrors({
         ...(emailError ? { email: emailError } : {}),
         ...(passwordError ? { password: passwordError } : {}),
       });
-      if (emailError) {
-        focusField(event.currentTarget, emailRef.current, 'email');
-      } else {
-        focusField(event.currentTarget, passwordRef.current, 'new-password');
-      }
+      reportClientErrors(emailError ? emailRef.current : passwordRef.current, [
+        emailError,
+        passwordError,
+      ]);
       return;
     }
 
     setFieldErrors({});
+    clearAnnouncement();
   }
 
   return (
     <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
       <input type="hidden" name="returnTo" value={returnTo} />
-      <Alert message={activeServerState.status === 'error' ? activeServerState.message : null} />
-      <div className="flex flex-col gap-1.5">
-        <EmailField
-          ref={emailRef}
-          defaultValue={state.email}
-          onChange={() => {
-            if (fieldErrors.email) {
-              setFieldErrors((prev) => ({ ...prev, email: undefined }));
-            }
-          }}
-          {...fieldValidationProps(activeServerState, fieldErrors.email, 'email-error', 'invalid_input')}
-        />
-        <FieldError id="email-error" message={fieldErrors.email} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <PasswordField
-          ref={passwordRef}
-          label="Password"
-          autoComplete="new-password"
-          hint="At least 8 characters — avoid common words or your email."
-          onChange={() => {
-            if (fieldErrors.password) {
-              setFieldErrors((prev) => ({ ...prev, password: undefined }));
-            }
-          }}
-          {...fieldValidationProps(
-            activeServerState,
-            fieldErrors.password,
-            'new-password-error',
-            'weak_password',
-            'invalid_input'
-          )}
-        />
-        <FieldError id="new-password-error" message={fieldErrors.password} />
-      </div>
+      <Alert
+        ref={alertRef}
+        tabIndex={-1}
+        message={activeServerState.status === 'error' ? activeServerState.message : null}
+      />
+      <ClientValidationAnnouncer message={clientAnnouncement} />
+      <EmailField
+        ref={emailRef}
+        autoComplete="email"
+        defaultValue={state.email}
+        enterKeyHint="next"
+        error={fieldErrors.email}
+        errorId="email-error"
+        onChange={() => handleFieldChange('email')}
+        {...fieldValidationProps(activeServerState, fieldErrors.email, 'email-error', 'invalid_input')}
+      />
+      <PasswordField
+        ref={passwordRef}
+        label="Password"
+        autoComplete="new-password"
+        enterKeyHint="done"
+        hint="At least 8 characters — avoid common words or your email."
+        error={fieldErrors.password}
+        errorId="new-password-error"
+        onChange={() => handleFieldChange('password')}
+        {...fieldValidationProps(
+          activeServerState,
+          fieldErrors.password,
+          'new-password-error',
+          'weak_password',
+          'invalid_input'
+        )}
+      />
       <SubmitButton pending={pending} busy="Creating account…">
         Create account
       </SubmitButton>
@@ -252,13 +341,28 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
   );
 }
 
-export function VerifyEmailForm() {
+export function VerifyEmailForm({
+  email,
+  returnTo = '/course',
+}: {
+  email?: string;
+  returnTo?: string;
+} = {}) {
   const [state, action, pending] = useActionState(verifyEmailAction, IDLE_AUTH_STATE);
   const [codeError, setCodeError] = useState<string | undefined>(undefined);
-  const [dismissedState, setDismissedState] = useState<AuthFormState | null>(null);
   const codeRef = useRef<HTMLInputElement | null>(null);
 
-  const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+  const {
+    activeServerState,
+    alertRef,
+    clientAnnouncement,
+    dismissServerError,
+    clearAnnouncement,
+    reportClientErrors,
+  } = useAuthFormFeedback(state);
+
+  const isExpired = activeServerState.code === 'verification_expired';
+  const signInHref = `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);
@@ -266,59 +370,99 @@ export function VerifyEmailForm() {
 
     if (error) {
       event.preventDefault();
-      setDismissedState(state);
+      dismissServerError();
       setCodeError(error);
-      focusField(event.currentTarget, codeRef.current, 'code');
+      reportClientErrors(codeRef.current, [error]);
       return;
     }
 
     setCodeError(undefined);
+    clearAnnouncement();
   }
 
   return (
-    <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
-      <Alert message={activeServerState.status === 'error' ? activeServerState.message : null} />
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="code" className="text-ui font-medium">
-          Code
-        </label>
-        <input
-          ref={codeRef}
-          id="code"
-          name="code"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          placeholder="6-digit code"
-          required
-          className="field w-full tabular-nums tracking-[0.2em]"
-          onChange={() => {
-            if (codeError) setCodeError(undefined);
-          }}
-          {...fieldValidationProps(
-            activeServerState,
-            codeError,
-            'code-error',
-            'invalid_code',
-            'invalid_input'
-          )}
+    <div className={STACK}>
+      <Heading title={isExpired ? 'Verification code expired' : 'Verify your email'}>
+        {isExpired
+          ? 'Sign in again to get a new code.'
+          : `Enter the code we sent to ${email || 'your email'}.`}
+      </Heading>
+      <div className={FORM}>
+        <Alert
+          ref={alertRef}
+          tabIndex={-1}
+          message={activeServerState.status === 'error' ? activeServerState.message : null}
         />
-        <FieldError id="code-error" message={codeError} />
+        {isExpired ? (
+          <Link href={signInHref} className="btn-primary min-h-11 w-full">
+            Sign in again
+          </Link>
+        ) : (
+          <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
+            <ClientValidationAnnouncer message={clientAnnouncement} />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="code" className="text-ui font-medium text-ink">
+                Code
+              </label>
+              <input
+                ref={codeRef}
+                id="code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                placeholder="6-digit code"
+                required
+                className="field min-h-11 w-full tabular-nums tracking-[0.2em] placeholder:tracking-normal"
+                onChange={() => {
+                  if (codeError) setCodeError(undefined);
+                  dismissServerError();
+                  clearAnnouncement();
+                }}
+                {...fieldValidationProps(
+                  activeServerState,
+                  codeError,
+                  'code-error',
+                  'invalid_code',
+                  'invalid_input'
+                )}
+              />
+              <FieldError id="code-error" message={codeError} />
+            </div>
+            <SubmitButton pending={pending} busy="Checking…">
+              Verify email
+            </SubmitButton>
+          </form>
+        )}
       </div>
-      <SubmitButton pending={pending} busy="Checking…">
-        Verify email
-      </SubmitButton>
-    </form>
+      {!isExpired && (
+        <FooterLink prompt="No code?" href={signInHref}>
+          Sign in again
+        </FooterLink>
+      )}
+    </div>
   );
 }
 
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(requestPasswordResetAction, IDLE_AUTH_STATE);
   const [emailError, setEmailError] = useState<string | undefined>(undefined);
-  const [dismissedState, setDismissedState] = useState<AuthFormState | null>(null);
   const emailRef = useRef<HTMLInputElement | null>(null);
 
-  const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+  const {
+    activeServerState,
+    alertRef,
+    statusRef,
+    clientAnnouncement,
+    dismissServerError,
+    clearAnnouncement,
+    reportClientErrors,
+  } = useAuthFormFeedback(state);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);
@@ -326,33 +470,44 @@ export function ForgotPasswordForm() {
 
     if (error) {
       event.preventDefault();
-      setDismissedState(state);
+      dismissServerError();
       setEmailError(error);
-      focusField(event.currentTarget, emailRef.current, 'email');
+      reportClientErrors(emailRef.current, [error]);
       return;
     }
 
     setEmailError(undefined);
+    clearAnnouncement();
   }
 
   return (
     <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
-      <Alert message={activeServerState.status === 'error' ? activeServerState.message : null} />
       <Alert
+        ref={alertRef}
+        tabIndex={-1}
+        message={activeServerState.status === 'error' ? activeServerState.message : null}
+      />
+      <Alert
+        ref={statusRef}
+        tabIndex={-1}
         tone="success"
         message={activeServerState.status === 'sent' ? activeServerState.message : null}
       />
-      <div className="flex flex-col gap-1.5">
-        <EmailField
-          ref={emailRef}
-          defaultValue={state.email}
-          onChange={() => {
-            if (emailError) setEmailError(undefined);
-          }}
-          {...fieldValidationProps(activeServerState, emailError, 'email-error', 'invalid_input')}
-        />
-        <FieldError id="email-error" message={emailError} />
-      </div>
+      <ClientValidationAnnouncer message={clientAnnouncement} />
+      <EmailField
+        ref={emailRef}
+        defaultValue={state.email}
+        autoComplete="email"
+        enterKeyHint="send"
+        error={emailError}
+        errorId="email-error"
+        onChange={() => {
+          if (emailError) setEmailError(undefined);
+          dismissServerError();
+          clearAnnouncement();
+        }}
+        {...fieldValidationProps(activeServerState, emailError, 'email-error', 'invalid_input')}
+      />
       <SubmitButton pending={pending} busy="Sending…">
         Send reset link
       </SubmitButton>
@@ -360,24 +515,23 @@ export function ForgotPasswordForm() {
   );
 }
 
-const subscribeNothing = () => () => {};
-
 export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(resetPasswordAction, IDLE_AUTH_STATE);
   const [passwordError, setPasswordError] = useState<string | undefined>(undefined);
-  const [dismissedState, setDismissedState] = useState<AuthFormState | null>(null);
-  // With `no-referrer`, a native submit before hydration sends `Origin: null` and is refused.
-  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  const statusRef = useRef<HTMLDivElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+  const {
+    activeServerState,
+    alertRef,
+    statusRef,
+    clientAnnouncement,
+    dismissServerError,
+    clearAnnouncement,
+    reportClientErrors,
+  } = useAuthFormFeedback(state);
 
-  useEffect(() => {
-    if (state.status === 'sent') {
-      statusRef.current?.focus();
-    }
-  }, [state.status]);
+  const isSent = state.status === 'sent';
+  const isInvalidToken = activeServerState.code === 'invalid_token';
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);
@@ -388,46 +542,61 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
     if (error) {
       event.preventDefault();
-      setDismissedState(state);
+      dismissServerError();
       setPasswordError(error);
-      focusField(event.currentTarget, passwordRef.current, 'new-password');
+      reportClientErrors(passwordRef.current, [error]);
       return;
     }
 
     setPasswordError(undefined);
+    clearAnnouncement();
   }
 
+  const headingTitle = isSent
+    ? 'Password updated'
+    : isInvalidToken
+      ? 'Reset link expired'
+      : 'Choose a new password';
+
   return (
-    <div className={FORM}>
-      <div
-        ref={statusRef}
-        role="status"
-        tabIndex={-1}
-        className="flex items-start gap-2.5 rounded-lg border border-ok/40 bg-ok/[0.08] px-3.5 py-2.5 text-ui text-ok outline-none empty:hidden"
-      >
-        {state.status === 'sent' && state.message ? (
-          <>
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>{state.message}</span>
-          </>
-        ) : null}
-      </div>
-      {state.status === 'sent' ? (
-        <Link href="/sign-in" className="btn-primary w-full">
-          Sign in
-        </Link>
-      ) : (
-        <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
-          <input type="hidden" name="token" value={token} />
-          <Alert message={activeServerState.status === 'error' ? activeServerState.message : null} />
-          <div className="flex flex-col gap-1.5">
+    <div className={STACK}>
+      <Heading title={headingTitle} />
+      <div className={FORM}>
+        <Alert
+          ref={statusRef}
+          tone="success"
+          tabIndex={-1}
+          message={isSent ? state.message : null}
+        />
+        <Alert
+          ref={alertRef}
+          tabIndex={-1}
+          message={activeServerState.status === 'error' ? activeServerState.message : null}
+        />
+        {isSent ? (
+          <Link href="/sign-in" className="btn-primary min-h-11 w-full">
+            Sign in
+          </Link>
+        ) : isInvalidToken ? (
+          <Link href="/forgot-password" className="btn-primary min-h-11 w-full">
+            Request a new link
+          </Link>
+        ) : (
+          <form action={action} onSubmit={handleSubmit} noValidate className={FORM}>
+            <input type="hidden" name="token" value={token} />
+            <ClientValidationAnnouncer message={clientAnnouncement} />
             <PasswordField
               ref={passwordRef}
               label="New password"
               autoComplete="new-password"
+              enterKeyHint="done"
               hint="At least 8 characters — avoid common words or your email."
+              error={passwordError}
+              errorId="new-password-error"
               onChange={() => {
                 if (passwordError) setPasswordError(undefined);
+                dismissServerError();
+                clearAnnouncement();
               }}
               {...fieldValidationProps(
                 activeServerState,
@@ -437,20 +606,13 @@ export function ResetPasswordForm({ token }: { token: string }) {
                 'invalid_input'
               )}
             />
-            <FieldError id="new-password-error" message={passwordError} />
-          </div>
-          <SubmitButton pending={pending} disabled={!hydrated} busy="Saving…">
-            Set new password
-          </SubmitButton>
-          {activeServerState.code === 'invalid_token' && (
-            <p className="text-ui">
-              <Link href="/forgot-password" className={LINK}>
-                Request a new link
-              </Link>
-            </p>
-          )}
-        </form>
-      )}
+            <SubmitButton pending={pending} busy="Saving…">
+              Set new password
+            </SubmitButton>
+          </form>
+        )}
+      </div>
+      {!isSent && <FooterLink href="/sign-in">Back to sign in</FooterLink>}
     </div>
   );
 }

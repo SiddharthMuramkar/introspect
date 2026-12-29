@@ -134,7 +134,7 @@ describe('Issue #165 Slice 4 — LessonPersistentBottomBar Fix Round navigation'
     expect(html).not.toContain('data-testid="take-quiz-button"');
     expect(html).toContain('data-testid="step-back-button"');
     expect(html).toContain(
-      'btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5'
+      'btn-primary gap-1 !px-3.5 whitespace-nowrap sm:!px-5'
     );
   });
 

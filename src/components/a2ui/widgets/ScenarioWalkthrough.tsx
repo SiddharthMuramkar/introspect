@@ -156,6 +156,92 @@ const RISK_ICONS: Record<ScenarioRiskLevel, typeof ShieldCheck> = {
   high: ShieldAlert,
 };
 
+function ScenarioTradeoffNote({
+  text,
+  testId,
+}: {
+  text: string;
+  testId?: string;
+}) {
+  return (
+    <p
+      data-testid={testId}
+      className="border-l-2 border-line-strong pl-3 text-note break-words text-ink-muted"
+    >
+      <span className="inline-flex items-center gap-1 font-semibold text-ink">
+        <Scale className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+        Trade-off:
+      </span>{' '}
+      <InlineText text={text} />
+    </p>
+  );
+}
+
+function ScenarioYourChoiceBadge({ testId }: { testId?: string }) {
+  return (
+    <span
+      data-testid={testId}
+      className="inline-flex items-center gap-1 rounded border border-line-strong bg-raised px-1.5 py-0.5 text-note leading-none font-medium text-ink"
+    >
+      <CheckCircle2 className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+      Your choice
+    </span>
+  );
+}
+
+function ScenarioFallbackOutcomeBody({
+  choiceLabel,
+  consequence,
+  tradeoffNote,
+  riskLevel,
+  variant,
+  yourChoiceBadgeTestId,
+  riskBadgeTestId,
+  tradeoffTestId,
+}: {
+  choiceLabel: string;
+  consequence: string;
+  tradeoffNote?: string;
+  riskLevel?: ScenarioRiskLevel;
+  variant: 'featured' | 'timeline';
+  yourChoiceBadgeTestId?: string;
+  riskBadgeTestId?: string;
+  tradeoffTestId?: string;
+}) {
+  const riskMeta = riskLevel ? RISK_META[riskLevel] : null;
+  const RiskIcon = riskLevel ? RISK_ICONS[riskLevel] : null;
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p
+            className={`${
+              variant === 'timeline' ? 'text-body' : 'text-ui'
+            } leading-snug font-semibold break-words text-ink`}
+          >
+            <InlineText text={choiceLabel} />
+          </p>
+          <ScenarioYourChoiceBadge testId={yourChoiceBadgeTestId} />
+        </div>
+        {variant === 'featured' && riskMeta && RiskIcon && (
+          <span
+            data-testid={riskBadgeTestId}
+            data-risk-level={riskLevel}
+            className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
+          >
+            <RiskIcon className="size-3.5" aria-hidden="true" />
+            {riskMeta.label}
+          </span>
+        )}
+      </div>
+      <p className={`${variant === 'featured' ? 'text-ui ' : ''}break-words text-ink`}>
+        <InlineText text={consequence} />
+      </p>
+      {tradeoffNote && <ScenarioTradeoffNote text={tradeoffNote} testId={tradeoffTestId} />}
+    </>
+  );
+}
+
 function ScenarioOptionOutcomeCard({
   outcome,
   variant,
@@ -176,13 +262,11 @@ function ScenarioOptionOutcomeCard({
   const oRiskMeta = outcome.riskLevel ? RISK_META[outcome.riskLevel] : null;
   const ORiskIcon = outcome.riskLevel ? RISK_ICONS[outcome.riskLevel] : null;
   const showSummary = Boolean(outcome.summary) && outcome.summary !== outcome.consequence;
-  const containerClass = `min-w-0 space-y-2 rounded-lg border p-3 text-ui ${
-    outcome.isSelected
-      ? variant === 'featured'
-        ? 'border-accent/55 border-l-2 border-l-accent bg-surface'
-        : 'border-accent/55 border-l-2 border-l-accent bg-accent/[0.06]'
-      : 'border-line bg-canvas/70'
-  }`;
+  const containerClass = asListItem
+    ? `min-w-0 space-y-2 py-3 text-ui first:pt-0 last:pb-0 ${
+        outcome.isSelected ? 'border-l-2 border-l-accent pl-3' : ''
+      }`
+    : 'min-w-0 space-y-2 text-ui';
 
   const content = (
     <>
@@ -190,10 +274,10 @@ function ScenarioOptionOutcomeCard({
         <div className="flex min-w-0 flex-1 items-start gap-2">
           <span
             aria-hidden="true"
-            className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded border text-[0.75rem] font-semibold ${
+            className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded border text-note font-semibold ${
               outcome.isSelected
-                ? 'border-accent/60 bg-accent/20 text-accent'
-                : 'border-line bg-raised text-ink-faint'
+                ? 'border-line-strong bg-raised text-ink'
+                : 'border-line bg-raised text-ink-muted'
             }`}
           >
             {outcome.displayLetter}
@@ -208,13 +292,7 @@ function ScenarioOptionOutcomeCard({
               <InlineText text={outcome.label} />
             </p>
             {outcome.isSelected && (
-              <span
-                data-testid={yourChoiceBadgeTestId}
-                className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
-              >
-                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                Your choice
-              </span>
+              <ScenarioYourChoiceBadge testId={yourChoiceBadgeTestId} />
             )}
           </div>
         </div>
@@ -240,32 +318,9 @@ function ScenarioOptionOutcomeCard({
         <InlineText text={outcome.consequence} />
       </p>
 
-      {outcome.tradeoffNote &&
-        (variant === 'featured' ? (
-          <div
-            data-testid={tradeoffTestId}
-            className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-1.5 text-note break-words text-ink-muted"
-          >
-            <span className="inline-flex items-center gap-1 font-semibold text-warn">
-              <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-              Trade-off:
-            </span>{' '}
-            <InlineText text={outcome.tradeoffNote} />
-          </div>
-        ) : (
-          <div
-            data-testid={tradeoffTestId}
-            className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
-          >
-            <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
-              <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-              Trade-off
-            </p>
-            <p className="mt-1">
-              <InlineText text={outcome.tradeoffNote} />
-            </p>
-          </div>
-        ))}
+      {outcome.tradeoffNote && (
+        <ScenarioTradeoffNote text={outcome.tradeoffNote} testId={tradeoffTestId} />
+      )}
     </>
   );
 
@@ -337,7 +392,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     stageId: string;
     scrollSeq: number;
   } | null>(null);
-  const [openTimelineRowKey, setOpenTimelineRowKey] = useState<string | null>(null);
 
   const cachedSessionIdRef = useRef<string>('');
   const submittingRef = useRef(false);
@@ -352,6 +406,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const pendingScrollSeqRef = useRef<number | null>(null);
   const scrollSeqCounterRef = useRef(0);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+  const detailsRefs = useRef<Map<string, HTMLDetailsElement>>(new Map());
   const pendingRowAnchorRef = useRef<{
     rowKey: string;
     beforeTop: number;
@@ -371,6 +426,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     ambiguous: boolean;
   } | null>(null);
 
+  const closeAllTimelineDetails = useCallback(() => {
+    for (const detailsEl of detailsRefs.current.values()) {
+      detailsEl.open = false;
+    }
+  }, []);
+
   useEffect(() => {
     if (typeof swState?.sessionId === 'string' && swState.sessionId) {
       cachedSessionIdRef.current = swState.sessionId;
@@ -382,11 +443,11 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     if (prevBeatIdRef.current !== currentBeatId) {
       prevBeatIdRef.current = currentBeatId;
       setJustCommitted(null);
-      setOpenTimelineRowKey(null);
+      closeAllTimelineDetails();
       pendingScrollSeqRef.current = null;
       pendingRowAnchorRef.current = null;
     }
-  }, [currentBeatId]);
+  }, [currentBeatId, closeAllTimelineDetails]);
 
   const legacyStages = useMemo<WalkthroughStageView[]>(() => {
     if (!Array.isArray(swState?.stages)) return [];
@@ -717,7 +778,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           pendingCommitRef.current = null;
           setLastCommittedKey(null);
           setJustCommitted(null);
-          setOpenTimelineRowKey(null);
+          closeAllTimelineDetails();
           pendingScrollSeqRef.current = null;
           pendingResetFocusRef.current = {
             fromPointer,
@@ -784,7 +845,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       pendingCommitRef.current = null;
       setLastCommittedKey(null);
       setJustCommitted(null);
-      setOpenTimelineRowKey(null);
+      closeAllTimelineDetails();
       pendingScrollSeqRef.current = null;
       pendingResetFocusRef.current = {
         fromPointer,
@@ -876,10 +937,9 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       ? `Decision ${decisionNumber} of ${history.length + remainingRange.max}`
       : `Decision ${decisionNumber} of ${history.length + remainingRange.min}–${history.length + remainingRange.max}`;
 
-  const totalDots = Math.min(
-    8,
-    completed ? Math.max(1, history.length) : Math.max(1, history.length + remainingRange.max)
-  );
+  const totalDots = completed
+    ? Math.max(1, history.length)
+    : Math.max(1, history.length + remainingRange.max);
 
   const riskTally = useMemo(() => {
     let low = 0;
@@ -940,7 +1000,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       committedHereRef.current = false;
       pendingScrollSeqRef.current = null;
       setJustCommitted(null);
-      setOpenTimelineRowKey(null);
+      closeAllTimelineDetails();
       setStatusAnnouncement('Scenario walkthrough reset.');
       return;
     }
@@ -972,7 +1032,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         committedHereRef.current = false;
         const nextSeq = ++scrollSeqCounterRef.current;
         pendingScrollSeqRef.current = nextSeq;
-        setOpenTimelineRowKey(null);
+        closeAllTimelineDetails();
         setJustCommitted({
           beatId: currentBeatId,
           historyIndex: history.length - 1,
@@ -981,7 +1041,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         });
       }
     }
-  }, [history, completed, riskTally, currentBeatId]);
+  }, [history, completed, riskTally, currentBeatId, closeAllTimelineDetails]);
 
   // After a choice (including the last choice), scroll the top of the outcome box into view and focus it (#142, #151).
   useIsomorphicLayoutEffect(() => {
@@ -1009,57 +1069,64 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     focusElementAfterAction(firstRadio, { fromPointer: req.fromPointer });
   }, [submitting, completed, currentStage, history.length]);
 
-  // Keep the clicked timeline row anchored in view when closing an earlier row above it.
-  const handleToggleTimelineRow = useCallback(
-    (rowKey: string, liEl: HTMLLIElement | null) => {
-      setOpenTimelineRowKey((prev) => {
-        if (prev === rowKey) {
-          pendingRowAnchorRef.current = null;
-          return null;
+  // Record the clicked timeline row's top position before native <details> toggling so closing an earlier row above it keeps this row anchored in view.
+  const handleTimelineSummaryClick = useCallback((rowKey: string) => {
+    const detailsEl = detailsRefs.current.get(rowKey);
+    const liEl = rowRefs.current.get(rowKey);
+    if (!detailsEl || detailsEl.open || !liEl || typeof window === 'undefined') {
+      pendingRowAnchorRef.current = null;
+      return;
+    }
+    pendingRowAnchorRef.current = {
+      rowKey,
+      beforeTop: liEl.getBoundingClientRect().top,
+      container: findVerticalScrollContainer(liEl),
+    };
+  }, []);
+
+  // React to native <details name="..."> toggles (with fallback for engines lacking details[name] exclusivity) and restore scroll anchoring.
+  const handleTimelineDetailsToggle = useCallback(
+    (rowKey: string, detailsEl: HTMLDetailsElement) => {
+      if (!detailsEl.open) return;
+      if (
+        typeof HTMLDetailsElement !== 'undefined' &&
+        !Object.hasOwn(HTMLDetailsElement.prototype, 'name')
+      ) {
+        for (const [otherKey, otherDetails] of detailsRefs.current.entries()) {
+          if (otherKey !== rowKey && otherDetails.open) {
+            otherDetails.open = false;
+          }
         }
-        if (liEl && typeof window !== 'undefined') {
-          pendingRowAnchorRef.current = {
-            rowKey,
-            beforeTop: liEl.getBoundingClientRect().top,
-            container: findVerticalScrollContainer(liEl),
-          };
+      }
+      const anchor = pendingRowAnchorRef.current;
+      if (!anchor || anchor.rowKey !== rowKey) return;
+      pendingRowAnchorRef.current = null;
+      const liEl = rowRefs.current.get(rowKey);
+      if (!liEl || typeof window === 'undefined') return;
+
+      const afterTop = liEl.getBoundingClientRect().top;
+      const delta = afterTop - anchor.beforeTop;
+      if (Math.abs(delta) > 0.5) {
+        if (anchor.container) {
+          anchor.container.scrollTop += delta;
         } else {
-          pendingRowAnchorRef.current = null;
+          window.scrollBy(0, delta);
         }
-        return rowKey;
-      });
+      }
+
+      const finalRect = liEl.getBoundingClientRect();
+      const bounds = anchor.container
+        ? anchor.container.getBoundingClientRect()
+        : { top: 0, bottom: window.innerHeight };
+      if (finalRect.top < bounds.top || finalRect.top > bounds.bottom - 48) {
+        liEl.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+      }
     },
     []
   );
 
-  useIsomorphicLayoutEffect(() => {
-    const anchor = pendingRowAnchorRef.current;
-    if (!anchor || anchor.rowKey !== openTimelineRowKey) return;
-    pendingRowAnchorRef.current = null;
-    const liEl = rowRefs.current.get(anchor.rowKey);
-    if (!liEl) return;
-
-    const afterTop = liEl.getBoundingClientRect().top;
-    const delta = afterTop - anchor.beforeTop;
-    if (Math.abs(delta) > 0.5) {
-      if (anchor.container) {
-        anchor.container.scrollTop += delta;
-      } else {
-        window.scrollBy(0, delta);
-      }
-    }
-
-    // Ensure the clicked row header remains inside the visible container/viewport bounds.
-    const finalRect = liEl.getBoundingClientRect();
-    const bounds = anchor.container
-      ? anchor.container.getBoundingClientRect()
-      : { top: 0, bottom: window.innerHeight };
-    if (finalRect.top < bounds.top || finalRect.top > bounds.bottom - 48) {
-      liEl.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
-    }
-  }, [openTimelineRowKey]);
-
   const CompletionHeadingTag = hideHeader ? 'h3' : 'h4';
+  const headingId = `${surfaceId}-heading`;
 
   const progressCluster = (
     <div className="flex flex-wrap items-center gap-2.5">
@@ -1075,7 +1142,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 ? 'bg-warn'
                 : 'bg-ok'
             : isActive
-              ? 'bg-accent'
+              ? 'bg-ink'
               : 'bg-line';
           return (
             <span
@@ -1099,12 +1166,14 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
   return (
     <div
+      role="region"
+      aria-label={hideHeader ? 'Scenario walkthrough' : undefined}
+      aria-labelledby={!hideHeader ? headingId : undefined}
       className="min-w-0 space-y-5"
       data-testid="scenario-walkthrough-widget"
       data-surface-id={surfaceId}
       data-current-stage-id={currentStageId}
       data-completed={completed ? 'true' : 'false'}
-      {...(hideHeader ? { role: 'region', 'aria-label': 'Scenario walkthrough' } : {})}
     >
       {/* 1. Progress dots (and header when shown outside a Lesson Step) */}
       {hideHeader ? (
@@ -1112,7 +1181,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 max-w-[68ch] break-words">
-            <h3 className="text-lead leading-snug font-medium text-ink">
+            <h3 id={headingId} className="text-lead leading-snug font-medium text-ink">
               <InlineText text={title} />
             </h3>
             {subtitle && (
@@ -1140,16 +1209,14 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
       {/* 2. Outcome box (only when an outcome comes first) */}
       {featuredOutcome && featuredOutcomeLabel && (() => {
-        const riskMeta = featuredOutcome.riskLevel ? RISK_META[featuredOutcome.riskLevel] : null;
-        const RiskIcon = featuredOutcome.riskLevel ? RISK_ICONS[featuredOutcome.riskLevel] : null;
-        const borderTone =
+        const railTone =
           featuredOutcome.riskLevel === 'high'
-            ? 'border-bad/40 bg-bad/[0.06]'
+            ? 'border-l-bad'
             : featuredOutcome.riskLevel === 'medium'
-              ? 'border-warn/40 bg-warn/[0.06]'
+              ? 'border-l-warn'
               : featuredOutcome.riskLevel === 'low'
-                ? 'border-ok/40 bg-ok/[0.06]'
-                : 'border-accent/35 bg-surface';
+                ? 'border-l-ok'
+                : 'border-l-line-strong';
         const featuredOutcomes = featuredOutcome.choiceOutcomes ?? [];
         const selectedOutcome = featuredOutcomes.find((o) => o.isSelected) ?? null;
         const otherOutcomes = featuredOutcomes.filter((o) => !o.isSelected);
@@ -1160,12 +1227,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             tabIndex={-1}
             aria-label={featuredOutcomeLabel}
             data-testid="scenario-latest-outcome"
-            className={`min-w-0 scroll-mt-4 space-y-3 rounded-xl border p-4 text-ui outline-none focus:outline-none focus-visible:outline-none ${borderTone}`}
+            className={`panel min-w-0 scroll-mt-4 space-y-3 border-l-[3px] p-4 text-ui focus:outline-none ${railTone}`}
           >
             <div className="min-w-0 space-y-0.5">
               <p
                 data-testid="scenario-outcome-label"
-                className="text-note font-semibold tracking-wide text-accent uppercase"
+                className="text-note font-semibold tracking-wide text-ink-muted uppercase"
               >
                 {featuredOutcomeLabel}
               </p>
@@ -1185,57 +1252,26 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 tradeoffTestId="scenario-latest-tradeoff-note"
               />
             ) : (
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-ui leading-snug font-semibold break-words text-ink">
-                      <InlineText text={featuredOutcome.choiceLabel} />
-                    </p>
-                    <span
-                      data-testid="scenario-latest-your-choice-badge"
-                      className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
-                    >
-                      <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                      Your choice
-                    </span>
-                  </div>
-                  {riskMeta && RiskIcon && (
-                    <span
-                      data-testid="scenario-latest-risk-badge"
-                      data-risk-level={featuredOutcome.riskLevel}
-                      className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
-                    >
-                      <RiskIcon className="size-3.5" aria-hidden="true" />
-                      {riskMeta.label}
-                    </span>
-                  )}
-                </div>
-                <p className="text-ui break-words text-ink">
-                  <InlineText text={featuredOutcome.consequence} />
-                </p>
-                {featuredOutcome.tradeoffNote && (
-                  <div
-                    data-testid="scenario-latest-tradeoff-note"
-                    className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-1.5 text-note break-words text-ink-muted"
-                  >
-                    <span className="inline-flex items-center gap-1 font-semibold text-warn">
-                      <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-                      Trade-off:
-                    </span>{' '}
-                    <InlineText text={featuredOutcome.tradeoffNote} />
-                  </div>
-                )}
-              </>
+              <ScenarioFallbackOutcomeBody
+                choiceLabel={featuredOutcome.choiceLabel}
+                consequence={featuredOutcome.consequence}
+                tradeoffNote={featuredOutcome.tradeoffNote}
+                riskLevel={featuredOutcome.riskLevel}
+                variant="featured"
+                yourChoiceBadgeTestId="scenario-latest-your-choice-badge"
+                riskBadgeTestId="scenario-latest-risk-badge"
+                tradeoffTestId="scenario-latest-tradeoff-note"
+              />
             )}
 
             <details
               key={`others-${featuredOutcome.stageId}-${featuredOutcome.submissionId ?? presentation.featuredOutcomeIndex}`}
               data-testid="scenario-latest-other-options"
-              className="group mt-2.5 border-t border-line/70 pt-2"
+              className="group mt-2.5 border-t border-line pt-2"
             >
               <summary
                 data-testid="scenario-latest-other-options-toggle"
-                className="flex cursor-pointer items-center justify-between gap-2 rounded py-1 text-note text-ink-faint select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:py-0.5 [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded py-2 text-note text-ink-muted select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-8 sm:py-1 [&::-webkit-details-marker]:hidden"
               >
                 <span>What the other options lead to</span>
                 <ChevronDown
@@ -1243,22 +1279,22 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   className="size-3.5 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
                 />
               </summary>
-              <div className="mt-2.5 space-y-2.5">
+              <div className="mt-2.5 space-y-3">
                 {featuredOutcome.contextNote && (
-                  <div
+                  <p
                     data-testid="scenario-latest-context"
-                    className="rounded-r-md border-l-2 border-role-user/50 bg-role-user/[0.05] px-3 py-1.5 text-note break-words text-ink-muted"
+                    className="border-l-2 border-line-strong pl-3 text-note break-words text-ink-muted"
                   >
-                    <span className="font-semibold text-role-user">Situation:</span>{' '}
+                    <span className="font-semibold text-ink">Situation:</span>{' '}
                     <InlineText text={featuredOutcome.contextNote} />
-                  </div>
+                  </p>
                 )}
 
                 {otherOutcomes.length > 0 && (
                   <ul
                     data-testid="scenario-latest-outcomes-list"
                     aria-label={`Other option outcomes for ${featuredOutcome.stageTitle}`}
-                    className="min-w-0 space-y-2.5"
+                    className="min-w-0 divide-y divide-line"
                   >
                     {otherOutcomes.map((outcome) => (
                       <ScenarioOptionOutcomeCard
@@ -1277,7 +1313,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                     aria-disabled={callbacks.isTutorStreaming || undefined}
                     onClick={(e) => handleDiscussTradeoffs(featuredOutcome, e)}
                     data-testid="scenario-latest-ask-tutor"
-                    className={`btn-quiet inline-flex items-center gap-1.5 text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                    className={`btn-quiet inline-flex items-center gap-1.5 text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                   >
                     <MessageSquare className="size-3.5" aria-hidden="true" />
                     Ask Tutor about this decision
@@ -1298,12 +1334,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
           <div className="space-y-2.5">
-            <p className="text-note font-semibold text-accent">
+            <p className="text-note font-semibold text-ink-muted">
               <InlineText text={currentStage.title} />
             </p>
             {currentStage.contextNote && (
-              <div className="border-l-2 border-role-user/60 py-0.5 pl-3.5">
-                <p className="text-note font-semibold text-role-user">
+              <div className="border-l-2 border-line-strong py-0.5 pl-3.5">
+                <p className="text-note font-semibold text-ink">
                   Situation
                 </p>
                 <p className="mt-1 text-note break-words text-ink-muted">
@@ -1316,11 +1352,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             </p>
           </div>
 
-          <div
-            role="radiogroup"
-            aria-label={`Choices for ${currentStage.title}`}
-            className="grid gap-2.5"
-          >
+          <fieldset disabled={submitting} className="grid gap-2.5">
+            <legend className="sr-only">Choices for {currentStage.title}</legend>
             {currentStage.choices.map((choice, cIdx) => {
               const isSelected = selectedChoiceId === choice.choiceId;
               const letter = String.fromCharCode(65 + cIdx);
@@ -1329,23 +1362,22 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   key={choice.choiceId}
                   data-testid={`scenario-choice-${choice.choiceId}`}
                   data-display-letter={letter}
-                  className={`choice min-w-0 transition-colors ${
-                    isSelected ? '' : 'hover:border-accent/45'
-                  }`}
+                  className="choice min-w-0"
                 >
                   <input
                     type="radio"
                     name={`${surfaceId}-${currentStage.stageId}`}
                     value={choice.choiceId}
                     checked={isSelected}
+                    disabled={submitting}
                     onChange={() => handleSelectChoice(choice.choiceId)}
                   />
                   <span
                     aria-hidden="true"
                     className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold transition-colors ${
                       isSelected
-                        ? 'border-accent/60 bg-accent/20 text-accent'
-                        : 'border-line bg-raised text-ink-faint'
+                        ? 'border-line-strong bg-raised text-ink'
+                        : 'border-line bg-raised text-ink-muted'
                     }`}
                   >
                     {letter}
@@ -1359,7 +1391,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 </label>
               );
             })}
-          </div>
+          </fieldset>
 
           <div className="action-row pt-1">
             <button
@@ -1403,32 +1435,29 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         <section
           aria-label="Scenario walkthrough complete"
           data-testid="scenario-completed-banner"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-ok/40 bg-ok/[0.07] p-5"
+          className="panel flex flex-wrap items-center justify-between gap-4 border-l-[3px] border-l-ok p-5"
         >
           <div className="flex min-w-0 items-start gap-3">
             <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden="true" />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <CompletionHeadingTag
-                  tabIndex={-1}
-                  className="rounded-sm text-ui font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
+                <CompletionHeadingTag className="text-ui font-semibold text-ink">
                   Scenario walkthrough complete
                 </CompletionHeadingTag>
                 {riskTally.total > 0 && (
                   <span className="inline-flex flex-wrap items-center gap-1.5 text-note tabular-nums">
                     {riskTally.low > 0 && (
-                      <span className={`rounded border px-1.5 py-0.5 text-[0.75rem] font-medium ${RISK_META.low.badgeClass}`}>
+                      <span className={`rounded border px-1.5 py-0.5 text-note font-medium ${RISK_META.low.badgeClass}`}>
                         {riskTally.low} low-risk
                       </span>
                     )}
                     {riskTally.medium > 0 && (
-                      <span className={`rounded border px-1.5 py-0.5 text-[0.75rem] font-medium ${RISK_META.medium.badgeClass}`}>
+                      <span className={`rounded border px-1.5 py-0.5 text-note font-medium ${RISK_META.medium.badgeClass}`}>
                         {riskTally.medium} moderate-risk
                       </span>
                     )}
                     {riskTally.high > 0 && (
-                      <span className={`rounded border px-1.5 py-0.5 text-[0.75rem] font-medium ${RISK_META.high.badgeClass}`}>
+                      <span className={`rounded border px-1.5 py-0.5 text-note font-medium ${RISK_META.high.badgeClass}`}>
                         {riskTally.high} high-risk
                       </span>
                     )}
@@ -1475,28 +1504,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       {/* 4. Every other made decision as one closed row each (hidden completely when 0 rows) */}
       {timelineIndices.length > 0 && (
         <section aria-label="Decision timeline" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-note font-medium text-ink-faint">Committed decision timeline</p>
-            <div
-              role="group"
-              data-testid="scenario-risk-legend"
-              aria-label="Risk level legend"
-              className="flex flex-wrap items-center gap-3 text-note text-ink-faint"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-ok" />
-                {RISK_META.low.label}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
-                {RISK_META.medium.label}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-2 rounded-full bg-bad" />
-                {RISK_META.high.label}
-              </span>
-            </div>
-          </div>
+          <p className="text-note font-medium text-ink-faint">Committed decision timeline</p>
           <ol
             data-testid="scenario-decision-history"
             className={`relative space-y-3 pl-7 ${
@@ -1510,7 +1518,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               const riskMeta = entry.riskLevel ? RISK_META[entry.riskLevel] : null;
               const RiskIcon = entry.riskLevel ? RISK_ICONS[entry.riskLevel] : null;
               const rowKey = `${entry.stageId}-${entry.choiceId}-${origIdx}`;
-              const isRowOpen = openTimelineRowKey === rowKey;
               return (
                 <li
                   key={rowKey}
@@ -1523,25 +1530,29 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute top-4 -left-7 flex size-6 items-center justify-center rounded-full text-[0.75rem] font-semibold tabular-nums ring-4 ring-canvas ${
-                      riskMeta ? riskMeta.className : 'bg-accent text-canvas'
+                    className={`absolute top-4 -left-7 z-10 flex size-6 items-center justify-center rounded-full text-note font-semibold tabular-nums ${
+                      riskMeta
+                        ? riskMeta.className
+                        : 'border border-line-strong bg-raised text-ink'
                     }`}
                   >
                     {origIdx + 1}
                   </span>
 
                   <details
-                    open={isRowOpen}
+                    ref={(node) => {
+                      if (node) detailsRefs.current.set(rowKey, node);
+                      else detailsRefs.current.delete(rowKey);
+                    }}
+                    name={`${surfaceId}-timeline`}
+                    onToggle={(e) => handleTimelineDetailsToggle(rowKey, e.currentTarget)}
                     data-testid={`scenario-history-details-${origIdx}`}
-                    className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+                    className="group panel transition-colors hover:border-line-strong"
                   >
                     <summary
                       data-testid={`scenario-history-toggle-${origIdx}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleToggleTimelineRow(rowKey, rowRefs.current.get(rowKey) ?? null);
-                      }}
-                      className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-xl px-4 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised/60 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 [&::-webkit-details-marker]:hidden"
+                      onClick={() => handleTimelineSummaryClick(rowKey)}
+                      className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-[inherit] px-4 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 [&::-webkit-details-marker]:hidden"
                     >
                       <span className="min-w-0 flex-1 space-y-0.5">
                         <span className="flex flex-wrap items-center justify-between gap-2">
@@ -1572,22 +1583,22 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       />
                     </summary>
 
-                    <div className="min-w-0 space-y-2.5 border-t border-line/70 px-4 pt-3.5 pb-4 text-ui sm:px-5">
+                    <div className="min-w-0 space-y-3 border-t border-line px-4 pt-3.5 pb-4 text-ui sm:px-5">
                       {entry.contextNote && (
-                        <div
+                        <p
                           data-testid={`scenario-history-context-${origIdx}`}
-                          className="rounded-r-md border-l-2 border-role-user/50 bg-role-user/[0.05] px-3 py-1.5 text-note break-words text-ink-muted"
+                          className="border-l-2 border-line-strong pl-3 text-note break-words text-ink-muted"
                         >
-                          <span className="font-semibold text-role-user">Situation:</span>{' '}
+                          <span className="font-semibold text-ink">Situation:</span>{' '}
                           <InlineText text={entry.contextNote} />
-                        </div>
+                        </p>
                       )}
 
                       {entry.choiceOutcomes && entry.choiceOutcomes.length > 0 ? (
                         <ul
                           data-testid={`scenario-outcomes-list-${origIdx}`}
                           aria-label={`Timeline decision ${origIdx + 1}: all option outcomes for ${entry.stageTitle}`}
-                          className="min-w-0 space-y-2.5"
+                          className="min-w-0 divide-y divide-line"
                         >
                           {entry.choiceOutcomes.map((outcome) => (
                             <ScenarioOptionOutcomeCard
@@ -1610,41 +1621,15 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                           ))}
                         </ul>
                       ) : (
-                        <>
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <p className="text-body leading-snug font-semibold break-words text-ink">
-                                <InlineText text={entry.choiceLabel} />
-                              </p>
-                              <span
-                                data-testid={`scenario-your-choice-badge-${origIdx}`}
-                                className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
-                              >
-                                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                                Your choice
-                              </span>
-                            </div>
-                          </div>
-
-                          <p className="break-words text-ink">
-                            <InlineText text={entry.consequence} />
-                          </p>
-
-                          {entry.tradeoffNote && (
-                            <div
-                              data-testid={`scenario-tradeoff-note-${origIdx}`}
-                              className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
-                            >
-                              <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
-                                <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-                                Trade-off
-                              </p>
-                              <p className="mt-1">
-                                <InlineText text={entry.tradeoffNote} />
-                              </p>
-                            </div>
-                          )}
-                        </>
+                        <ScenarioFallbackOutcomeBody
+                          choiceLabel={entry.choiceLabel}
+                          consequence={entry.consequence}
+                          tradeoffNote={entry.tradeoffNote}
+                          riskLevel={entry.riskLevel}
+                          variant="timeline"
+                          yourChoiceBadgeTestId={`scenario-your-choice-badge-${origIdx}`}
+                          tradeoffTestId={`scenario-tradeoff-note-${origIdx}`}
+                        />
                       )}
 
                       <div className="pt-0.5">
@@ -1653,7 +1638,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                           aria-disabled={callbacks.isTutorStreaming || undefined}
                           onClick={(e) => handleDiscussTradeoffs(entry, e)}
                           data-testid={`scenario-history-ask-tutor-${origIdx}`}
-                          className={`btn-quiet inline-flex items-center gap-1.5 text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                          className={`btn-quiet inline-flex items-center gap-1.5 text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                         >
                           <MessageSquare className="size-3.5" aria-hidden="true" />
                           Ask Tutor about this decision

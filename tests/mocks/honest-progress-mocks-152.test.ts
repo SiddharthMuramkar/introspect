@@ -178,9 +178,9 @@ describe('Issue #152 Parts 5, 7 & 8 — Mock results pass-mark note, Mock start 
     expect(startBtnIdx).toBeGreaterThan(policyEndIdx);
     expect(readinessIdx).toBeGreaterThan(startBtnIdx);
 
-    // Closed <details> row in About-the-exam row style (`group panel overflow-hidden`, no `open` attribute)
+    // Closed <details> row in About-the-exam row style (`group panel`, no `open` attribute)
     expect(htmlPlural).toMatch(
-      /<details[^>]*class="[^"]*group panel overflow-hidden[^"]*"[^>]*data-testid="mock-readiness-warning"|<details[^>]*data-testid="mock-readiness-warning"[^>]*class="[^"]*group panel overflow-hidden[^"]*"/
+      /<details[^>]*class="[^"]*group panel[^"]*"[^>]*data-testid="mock-readiness-warning"|<details[^>]*data-testid="mock-readiness-warning"[^>]*class="[^"]*group panel[^"]*"/
     );
     const detailsTag = htmlPlural.match(/<details[^>]*data-testid="mock-readiness-warning"[^>]*>/)?.[0] ?? '';
     expect(detailsTag).not.toMatch(/\bopen(?:=|\s|>)/i);

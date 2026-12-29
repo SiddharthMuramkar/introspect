@@ -12,6 +12,18 @@ export interface ActiveMockCountdownProps {
 const MAX_EXPIRY_REFRESH_ATTEMPTS = 5;
 const EXPIRY_REFRESH_RETRY_INTERVAL_MS = 2_000;
 
+/**
+ * Deterministic initial seconds derived purely from `expiresMs - serverNowMs` so
+ * SSR and initial client hydration always match without reading `Date.now()` in render.
+ */
+export function computeInitialCountdownSeconds(
+  expiresMs: number,
+  serverNowMs: number
+): number {
+  if (!Number.isFinite(expiresMs) || !Number.isFinite(serverNowMs)) return 0;
+  return Math.max(0, Math.ceil((expiresMs - serverNowMs) / 1000));
+}
+
 export function computeCountdownRemainingSeconds(
   expiresMs: number,
   offsetMs: number,
@@ -73,11 +85,27 @@ export function formatCountdownLeft(totalSeconds: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')} left`;
 }
 
+function getMilestoneAnnouncement(prevSeconds: number, nextSeconds: number): string | null {
+  if (nextSeconds === 0 && prevSeconds > 0) {
+    return 'Time is up. Updating exam status.';
+  }
+  if (prevSeconds > 60 && nextSeconds <= 60 && nextSeconds > 0) {
+    return '1 minute left';
+  }
+  if (prevSeconds > 300 && nextSeconds <= 300 && nextSeconds > 60) {
+    return '5 minutes left';
+  }
+  if (prevSeconds > 900 && nextSeconds <= 900 && nextSeconds > 300) {
+    return '15 minutes left';
+  }
+  return null;
+}
+
 /**
  * Live remaining-time line rendered under the Course hero headline when a timed Mock Exam
- * is `in_progress`. Re-syncs against `serverNow` whenever the prop updates and refreshes
- * Course Home with bounded retries once `0:00 left` is reached so server lazy expiry
- * reliably transitions Course Home out of the active-attempt state.
+ * is `in_progress`. Re-syncs against `serverNow` whenever the prop updates, announces key
+ * time milestones to assistive technologies, and offers a manual refresh fallback if bounded
+ * server expiry retries are exhausted.
  */
 export function ActiveMockCountdown({
   expiresAt,
@@ -86,39 +114,60 @@ export function ActiveMockCountdown({
 }: ActiveMockCountdownProps) {
   const router = useRouter();
   const expiresMs = Date.parse(expiresAt);
-  const initialOffsetRef = useRef<number>(
-    Number.isFinite(Date.parse(serverNow)) ? Date.parse(serverNow) - Date.now() : 0
-  );
+  const parsedServerNow = Date.parse(serverNow);
+  const initialSeconds = computeInitialCountdownSeconds(expiresMs, parsedServerNow);
+
+  const initialOffsetRef = useRef<number | null>(null);
   const expiryRefreshCountRef = useRef<number>(0);
   const lastExpiryRefreshAtRef = useRef<number | null>(null);
-  const onExpiredRef = useRef<(() => void) | undefined>(onExpired);
-  onExpiredRef.current = onExpired;
+  const prevSecondsRef = useRef<number>(initialSeconds);
+  const announcedZeroRef = useRef<boolean>(false);
+  const onExpiredRef = useRef<(() => void) | undefined>(undefined);
 
-  const computeRemaining = useCallback((): number => {
-    return computeCountdownRemainingSeconds(expiresMs, initialOffsetRef.current, Date.now());
-  }, [expiresMs]);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(initialSeconds);
+  const [retriesExhausted, setRetriesExhausted] = useState<boolean>(false);
+  const [announcement, setAnnouncement] = useState<string>('');
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(computeRemaining);
-
-  // Re-sync clock offset whenever serverNow updates from router.refresh()
   useEffect(() => {
-    const parsedServerNow = Date.parse(serverNow);
-    if (Number.isFinite(parsedServerNow)) {
-      initialOffsetRef.current = parsedServerNow - Date.now();
-    }
-    const next = computeRemaining();
+    onExpiredRef.current = onExpired;
+  }, [onExpired]);
+
+  // Initialize and re-sync clock offset whenever serverNow updates from router.refresh()
+  useEffect(() => {
+    const offsetMs = Number.isFinite(parsedServerNow) ? parsedServerNow - Date.now() : 0;
+    initialOffsetRef.current = offsetMs;
+    const next = computeCountdownRemainingSeconds(expiresMs, offsetMs, Date.now());
+    prevSecondsRef.current = next;
     setRemainingSeconds(next);
     if (next > 0) {
       expiryRefreshCountRef.current = 0;
       lastExpiryRefreshAtRef.current = null;
+      announcedZeroRef.current = false;
+      setRetriesExhausted(false);
     }
-  }, [serverNow, computeRemaining]);
+  }, [expiresMs, parsedServerNow]);
 
   useEffect(() => {
     const tick = () => {
       const nowMs = Date.now();
-      const next = computeCountdownRemainingSeconds(expiresMs, initialOffsetRef.current, nowMs);
+      const offsetMs =
+        initialOffsetRef.current ??
+        (Number.isFinite(parsedServerNow) ? parsedServerNow - nowMs : 0);
+      initialOffsetRef.current = offsetMs;
+
+      const next = computeCountdownRemainingSeconds(expiresMs, offsetMs, nowMs);
+      const prev = prevSecondsRef.current;
+      prevSecondsRef.current = next;
       setRemainingSeconds(next);
+
+      const milestone = getMilestoneAnnouncement(prev, next);
+      if (milestone) {
+        if (next === 0) announcedZeroRef.current = true;
+        setAnnouncement(milestone);
+      } else if (next === 0 && !announcedZeroRef.current) {
+        announcedZeroRef.current = true;
+        setAnnouncement('Time is up. Updating exam status.');
+      }
 
       const action = nextExpiryRefreshAction({
         remainingSeconds: next,
@@ -132,28 +181,59 @@ export function ActiveMockCountdown({
       if (action.shouldRefresh) {
         onExpiredRef.current?.();
         router.refresh();
+      } else if (
+        next === 0 &&
+        expiryRefreshCountRef.current >= MAX_EXPIRY_REFRESH_ATTEMPTS &&
+        lastExpiryRefreshAtRef.current !== null &&
+        nowMs - lastExpiryRefreshAtRef.current >= EXPIRY_REFRESH_RETRY_INTERVAL_MS
+      ) {
+        setRetriesExhausted(true);
+        setAnnouncement('Time is up. Refresh the page to see your results.');
       }
     };
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [expiresMs, router]);
+  }, [expiresMs, parsedServerNow, router]);
+
+  const handleManualRefresh = useCallback(() => {
+    expiryRefreshCountRef.current = 0;
+    lastExpiryRefreshAtRef.current = null;
+    setRetriesExhausted(false);
+    setAnnouncement('Updating exam status.');
+    onExpiredRef.current?.();
+    router.refresh();
+  }, [router]);
 
   const urgencyClass =
     remainingSeconds <= 300
-      ? 'text-bad'
+      ? 'font-semibold text-bad'
       : remainingSeconds <= 900
-        ? 'text-warn'
+        ? 'font-medium text-warn'
         : 'text-ink-muted';
 
   return (
-    <span
-      data-testid="course-home-active-mock-timer"
-      role="timer"
-      aria-live="off"
-      className={`tabular-nums ${urgencyClass}`}
-    >
-      {formatCountdownLeft(remainingSeconds)}
+    <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums ${urgencyClass}`}>
+      <span
+        data-testid="course-home-active-mock-timer"
+        role="timer"
+        aria-live="off"
+      >
+        {retriesExhausted ? 'Time is up.' : formatCountdownLeft(remainingSeconds)}
+      </span>
+      {retriesExhausted && (
+        <button
+          type="button"
+          onClick={handleManualRefresh}
+          data-testid="course-home-active-mock-refresh"
+          className="text-note font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+        >
+          Refresh status
+        </button>
+      )}
+      <span role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
     </span>
   );
 }

@@ -7,7 +7,14 @@ import { buildSizeRequest, cleanSizeDraft } from '@/lib/labs/request-lab/size/ev
 import type { SizeAction, SizeDraft, SizeScreen } from '@/lib/labs/request-lab/size/types';
 import type { LabSettings } from '@/lib/labs/shared/settings';
 import { findVerticalScrollContainer } from '@/lib/tutor/scroll-helpers';
-import { ApiErrorBox, ClaudeRepliesBox, ProgramSendsBox, SizeLine, type CodePart } from './boxes';
+import {
+  ApiErrorBox,
+  ClaudeRepliesBox,
+  ProgramSendsBox,
+  ResultBox,
+  SizeLine,
+  type CodePart,
+} from './boxes';
 import { ControlsPanel, SettingsControls, firstFocusableInput } from './controls';
 import {
   ASK_ABOUT_API_ERROR,
@@ -17,6 +24,7 @@ import {
   LabActions,
   LabFrame,
   PlainLine,
+  plainLabText,
 } from './LabFrame';
 import { useLab } from './use-lab';
 
@@ -54,8 +62,8 @@ export function SizeView({ context }: { context: ComponentContext }) {
           : '';
       const announce = reply
         ? reply.error === true
-          ? `${sizePrefix}The API refuses. ${reply.why}`
-          : `${sizePrefix}Claude replies. ${reply.why}`
+          ? `${sizePrefix}The API refuses. ${plainLabText(reply.why)}`
+          : `${sizePrefix}Claude replies. ${plainLabText(reply.why)}`
         : undefined;
       return {
         reveal: () => {
@@ -99,6 +107,7 @@ export function SizeView({ context }: { context: ComponentContext }) {
   }));
 
   const handleControlChange = (patch: LabSettings) => {
+    const hadActiveReply = screen.reply !== null && !draft.changed;
     const draftPatch: Partial<SizeDraft> = screen.reply
       ? { settings: patch, changed: true }
       : { settings: patch };
@@ -110,28 +119,31 @@ export function SizeView({ context }: { context: ComponentContext }) {
       )
     );
     lab.setDraft(draftPatch);
+    const clearedNote = hadActiveReply ? ' Reply cleared.' : '';
     if (screen.limitTokens !== undefined) {
       const nextRequest = buildSizeRequest(screen, nextDraft);
-      lab.announce(`${formatSizeText(nextRequest.totalTokens, screen.limitTokens)}.`);
+      lab.announce(
+        `${formatSizeText(nextRequest.totalTokens, screen.limitTokens)}.${clearedNote}`
+      );
     } else {
-      lab.announce('Request updated.');
+      lab.announce(`Request updated.${clearedNote}`);
     }
   };
 
   return (
     <LabFrame lab={lab} testId="request-lab-widget">
       <GoalLine text={screen.goal} />
+      <div ref={controlsRef} className="min-w-0">
+        <ControlsPanel>
+          <SettingsControls
+            controls={screen.controls}
+            settings={draft.settings}
+            disabled={lab.busy}
+            onChange={handleControlChange}
+          />
+        </ControlsPanel>
+      </div>
       <div className="space-y-3">
-        <div ref={controlsRef} className="min-w-0">
-          <ControlsPanel>
-            <SettingsControls
-              controls={screen.controls}
-              settings={draft.settings}
-              disabled={lab.busy}
-              onChange={handleControlChange}
-            />
-          </ControlsPanel>
-        </div>
         {screen.limitTokens !== undefined && (
           <SizeLine boxRef={sizeLineRef} tokens={request.totalTokens} limit={screen.limitTokens} />
         )}
@@ -145,7 +157,7 @@ export function SizeView({ context }: { context: ComponentContext }) {
           actionRef={sendBtnRef}
         />
       </div>
-      {activeReply && (
+      {activeReply ? (
         <div className="space-y-3">
           {activeReply.error === true ? (
             <>
@@ -167,6 +179,14 @@ export function SizeView({ context }: { context: ComponentContext }) {
             </>
           )}
         </div>
+      ) : (
+        draft.changed &&
+        screen.reply !== null && (
+          <ResultBox
+            tone="neutral"
+            line="Settings changed. Send again to see the new reply."
+          />
+        )
       )}
     </LabFrame>
   );

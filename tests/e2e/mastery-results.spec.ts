@@ -126,8 +126,8 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     await expect(page.getByTestId('attempt-results-view')).toBeVisible();
     await assertCleanLayoutAndNoOverflow(page);
 
-    // Overall %, correct/total, answered/blank, elapsed time, and Instant score badge
-    await expect(page.getByTestId('results-deterministic-badge')).toContainText('Instant score');
+    // Overall %, correct/total, answered/blank, elapsed time (no internal Instant score metadata badge)
+    await expect(page.getByTestId('results-deterministic-badge')).toHaveCount(0);
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('33.3%');
     await expect(page.getByTestId('results-correct-summary')).toHaveText('2 / 6 correct');
     await expect(page.getByTestId('results-answered-summary')).toHaveText('4 / 6');

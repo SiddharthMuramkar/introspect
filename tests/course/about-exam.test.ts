@@ -206,7 +206,7 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
 
     // Header: VisitorHeader, no TopNav / Sign out
     expect(html).toContain('href="/sign-in"');
-    expect(html).not.toContain('id="account-menu"');
+    expect(html).not.toContain('data-testid="account-menu"');
     expect(text).not.toContain('Sign out');
     expect(text).not.toContain('Mock exams');
     expect(text).not.toContain('Create a free account');
@@ -380,7 +380,7 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     );
     const text = stripHtml(html);
 
-    expect(html).toContain('id="account-menu"');
+    expect(html).toContain('data-testid="account-menu"');
     expect(text).toContain('architect@partner.example');
     expect(text).toContain('Sign out');
     expect(html).not.toContain('href="/sign-in"');
@@ -414,7 +414,7 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     );
     const text = stripHtml(html);
 
-    expect(html).toContain('id="account-menu"');
+    expect(html).toContain('data-testid="account-menu"');
     expect(html).not.toContain('href="/sign-in"');
     expect(html).toContain('href="/course"');
     expect(text).toContain('Go to course');
@@ -539,7 +539,7 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     expect(mockedCourseHome.getCourseHomeForLearner).toHaveBeenCalledWith(fakePool, 'lrn_42', {
       calendarCtx: null,
     });
-    expect(html).toContain('id="account-menu"');
+    expect(html).toContain('data-testid="account-menu"');
     expect(text).toContain('dev@partner.example');
     expect(html).toContain('href="/lessons/topic-1-2-lesson-1"');
     expect(html).toMatch(/data-testid="overview-primary-cta"[^>]*>Continue lesson<\/a>/);

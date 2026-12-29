@@ -386,8 +386,14 @@ test.describe('Issue #189 — Named Mock Exam Scenarios, New-for-You Markers & S
     await expect(page.getByTestId('mocks-index-nothing-starts-note')).toHaveText(
       "Nothing starts until you press Start. Mock exam 2 has 2 scenarios you haven't practiced yet."
     );
-    await expect(page.getByTestId('mock-index-card-mock-exam-2')).toHaveClass(/border-accent/);
-    await expect(page.getByTestId('mock-index-card-mock-exam-3')).not.toHaveClass(/border-accent/);
+    await expect(page.getByTestId('mock-index-card-mock-exam-2')).toHaveAttribute(
+      'data-suggested',
+      'true'
+    );
+    await expect(page.getByTestId('mock-index-card-mock-exam-3')).not.toHaveAttribute(
+      'data-suggested',
+      'true'
+    );
 
     await assertPlainGreyScenarioLine(
       page.getByTestId('mock-index-scenarios-mock-exam-1'),
@@ -472,9 +478,18 @@ test.describe('Issue #189 — Named Mock Exam Scenarios, New-for-You Markers & S
       'href',
       '/mocks/mock-exam-3'
     );
-    await expect(page.getByTestId('mock-index-card-mock-exam-3')).toHaveClass(/border-accent/);
-    await expect(page.getByTestId('mock-index-card-mock-exam-1')).not.toHaveClass(/border-accent/);
-    await expect(page.getByTestId('mock-index-card-mock-exam-2')).not.toHaveClass(/border-accent/);
+    await expect(page.getByTestId('mock-index-card-mock-exam-3')).toHaveAttribute(
+      'data-suggested',
+      'true'
+    );
+    await expect(page.getByTestId('mock-index-card-mock-exam-1')).not.toHaveAttribute(
+      'data-suggested',
+      'true'
+    );
+    await expect(page.getByTestId('mock-index-card-mock-exam-2')).not.toHaveAttribute(
+      'data-suggested',
+      'true'
+    );
     await expect(page.getByTestId('mocks-index-nothing-starts-note')).toHaveText(
       "Nothing starts until you press Start. Mock exam 3 has 2 scenarios you haven't practiced yet."
     );

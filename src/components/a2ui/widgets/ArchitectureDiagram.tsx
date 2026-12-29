@@ -1,9 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowRight,
   BookOpen,
@@ -45,11 +44,8 @@ type DiagramRoleKey = WidgetRoleKey | 'mcp_host' | 'mcp_client' | 'mcp_resource'
 interface DiagramRoleVisual {
   key: DiagramRoleKey;
   label: string;
-  badgeClass: string;
   className: string;
-  dotClass: string;
   textClass: string;
-  railClass: string;
   icon: typeof User;
 }
 
@@ -90,93 +86,83 @@ const ROLE_NAMES: Record<string, string> = {
 
 const DIAGRAM_ROLE_VISUAL: Record<DiagramRoleKey, DiagramRoleVisual> = {
   user: {
-    ...WIDGET_ROLE_META.user,
-    railClass: 'before:bg-role-user',
+    key: 'user',
+    label: WIDGET_ROLE_META.user.label,
+    className: WIDGET_ROLE_META.user.className,
+    textClass: WIDGET_ROLE_META.user.textClass,
     icon: User,
   },
   agent: {
-    ...WIDGET_ROLE_META.agent,
-    railClass: 'before:bg-role-agent',
+    key: 'agent',
+    label: WIDGET_ROLE_META.agent.label,
+    className: WIDGET_ROLE_META.agent.className,
+    textClass: WIDGET_ROLE_META.agent.textClass,
     icon: Cpu,
   },
   policy: {
-    ...WIDGET_ROLE_META.policy,
-    railClass: 'before:bg-role-policy',
+    key: 'policy',
+    label: WIDGET_ROLE_META.policy.label,
+    className: WIDGET_ROLE_META.policy.className,
+    textClass: WIDGET_ROLE_META.policy.textClass,
     icon: ShieldCheck,
   },
   tool: {
-    ...WIDGET_ROLE_META.tool,
-    railClass: 'before:bg-role-tool',
+    key: 'tool',
+    label: WIDGET_ROLE_META.tool.label,
+    className: WIDGET_ROLE_META.tool.className,
+    textClass: WIDGET_ROLE_META.tool.textClass,
     icon: Wrench,
   },
   hook: {
-    ...WIDGET_ROLE_META.hook,
-    railClass: 'before:bg-role-hook',
+    key: 'hook',
+    label: WIDGET_ROLE_META.hook.label,
+    className: WIDGET_ROLE_META.hook.className,
+    textClass: WIDGET_ROLE_META.hook.textClass,
     icon: Webhook,
   },
   human: {
-    ...WIDGET_ROLE_META.human,
-    railClass: 'before:bg-role-human',
+    key: 'human',
+    label: WIDGET_ROLE_META.human.label,
+    className: WIDGET_ROLE_META.human.className,
+    textClass: WIDGET_ROLE_META.human.textClass,
     icon: UserCheck,
   },
   mcp_host: {
     key: 'mcp_host',
     label: 'Host',
-    badgeClass: WIDGET_ROLE_META.agent.badgeClass,
     className: WIDGET_ROLE_META.agent.className,
-    dotClass: WIDGET_ROLE_META.agent.dotClass,
     textClass: WIDGET_ROLE_META.agent.textClass,
-    railClass: 'before:bg-role-agent',
     icon: Cpu,
   },
   mcp_client: {
     key: 'mcp_client',
     label: 'Client',
-    badgeClass: WIDGET_ROLE_META.user.badgeClass,
     className: WIDGET_ROLE_META.user.className,
-    dotClass: WIDGET_ROLE_META.user.dotClass,
     textClass: WIDGET_ROLE_META.user.textClass,
-    railClass: 'before:bg-role-user',
     icon: Plug,
   },
   mcp_resource: {
     key: 'mcp_resource',
     label: 'Resource',
-    badgeClass: WIDGET_ROLE_META.policy.badgeClass,
     className: WIDGET_ROLE_META.policy.className,
-    dotClass: WIDGET_ROLE_META.policy.dotClass,
     textClass: WIDGET_ROLE_META.policy.textClass,
-    railClass: 'before:bg-role-policy',
     icon: BookOpen,
   },
   mcp_prompt: {
     key: 'mcp_prompt',
     label: 'Prompt',
-    badgeClass: WIDGET_ROLE_META.human.badgeClass,
     className: WIDGET_ROLE_META.human.className,
-    dotClass: WIDGET_ROLE_META.human.dotClass,
     textClass: WIDGET_ROLE_META.human.textClass,
-    railClass: 'before:bg-role-human',
     icon: FileText,
   },
 };
 
-const ERROR_CUE_REGEX = /\bstatus\s*=\s*['"]?error['"]?|\b(?:failed|outage|503|403|timeout)\b/i;
-
 const OUTCOMES: Record<string, { word: string; said: RegExp; className: string }> = {
   allow: { word: 'Allowed', said: /allow/i, className: 'text-ok' },
   deny: { word: 'Denied', said: /den(y|ied|ies)|block/i, className: 'text-bad' },
-  normalize: { word: 'Normalized', said: /normaliz/i, className: 'text-role-tool' },
+  normalize: { word: 'Normalized', said: /normaliz/i, className: 'text-ink-muted' },
   escalate: { word: 'Escalated', said: /escalat/i, className: 'text-warn' },
 };
-
-function hasErrorCue(text: string): boolean {
-  return Boolean(text && ERROR_CUE_REGEX.test(text));
-}
-
-function isErrorDataEdge(edge: Pick<FlowEdge, 'kind' | 'label'>): boolean {
-  return edge.kind.trim().toLowerCase() === 'data' && hasErrorCue(edge.label);
-}
 
 function getBaseNodeRoleKey(node: Pick<FlowNode, 'rawRole' | 'role' | 'roleKey'>): WidgetRoleKey {
   if (node.roleKey) return node.roleKey;
@@ -320,35 +306,22 @@ function singleRowConnectorBreakpoints(maxCols: number): {
   return { fullRowClass: 'hidden @xl:block', tabletWrapClass: 'hidden @md:flex @xl:hidden' };
 }
 
-function getForwardEdgePillStyle(
-  kind: string,
-  label = ''
-): { pillClass: string; iconClass: string; isError: boolean } {
+function getForwardEdgePillStyle(kind: string): {
+  pillClass: string;
+  iconClass: string;
+} {
   const normalized = kind.trim().toLowerCase();
-  if (
-    normalized === 'allow' ||
-    normalized === 'deny' ||
-    normalized === 'escalate' ||
-    normalized === 'normalize'
-  ) {
+  if (normalized === 'allow' || normalized === 'deny' || normalized === 'escalate') {
     const meta = getEdgeKindMeta(normalized);
     return {
-      pillClass: `border-transparent hover:border-line ${meta.className}`,
+      pillClass: `border-line bg-surface hover:border-line-strong hover:bg-raised ${meta.className}`,
       iconClass: meta.className,
-      isError: normalized === 'deny',
-    };
-  }
-  if (hasErrorCue(label)) {
-    return {
-      pillClass: 'border-transparent text-bad hover:border-bad/60',
-      iconClass: 'text-bad',
-      isError: true,
     };
   }
   return {
-    pillClass: 'border-transparent text-ink-muted hover:border-line hover:text-ink',
+    pillClass:
+      'border-line bg-surface text-ink-muted hover:border-line-strong hover:bg-raised hover:text-ink',
     iconClass: 'text-ink-muted',
-    isError: false,
   };
 }
 
@@ -359,62 +332,48 @@ function getBackEdgeStyle(kind: string): {
   const normalized = kind.trim().toLowerCase();
   if (normalized === 'deny') {
     return {
-      surfaceClass: 'border-bad/50 text-bad hover:border-bad',
+      surfaceClass: 'border-bad bg-surface text-bad hover:bg-raised',
       accentClass: 'text-bad',
     };
   }
   if (normalized === 'escalate') {
     return {
-      surfaceClass: 'border-warn/50 text-warn hover:border-warn',
+      surfaceClass: 'border-warn bg-surface text-warn hover:bg-raised',
       accentClass: 'text-warn',
     };
   }
   return {
-    surfaceClass: 'border-accent/45 text-accent hover:border-accent',
-    accentClass: 'text-accent',
+    surfaceClass:
+      'border-line-strong bg-surface text-ink-muted hover:border-ink-muted hover:bg-raised hover:text-ink',
+    accentClass: 'text-ink-muted',
   };
 }
 
-function getSequenceMessageSurfaceClass(
-  kind: string,
-  label = ''
-): {
+function getSequenceMessageSurfaceClass(kind: string): {
   surfaceClass: string;
   arrowClass: string;
 } {
   const normalized = kind.trim().toLowerCase();
   if (normalized === 'allow') {
     return {
-      surfaceClass: 'border-line bg-canvas/40 hover:border-ok/60',
+      surfaceClass: 'border-line bg-surface hover:border-line-strong hover:bg-raised',
       arrowClass: 'text-ok',
     };
   }
   if (normalized === 'deny') {
     return {
-      surfaceClass: 'border-line bg-canvas/40 hover:border-bad/60',
+      surfaceClass: 'border-line bg-surface hover:border-line-strong hover:bg-raised',
       arrowClass: 'text-bad',
     };
   }
   if (normalized === 'escalate') {
     return {
-      surfaceClass: 'border-line bg-canvas/40 hover:border-warn/60',
+      surfaceClass: 'border-line bg-surface hover:border-line-strong hover:bg-raised',
       arrowClass: 'text-warn',
     };
   }
-  if (normalized === 'normalize') {
-    return {
-      surfaceClass: 'border-line bg-canvas/40 hover:border-role-tool/60',
-      arrowClass: 'text-role-tool',
-    };
-  }
-  if (hasErrorCue(label)) {
-    return {
-      surfaceClass: 'border-bad/55 bg-bad/[0.08] hover:border-bad/80',
-      arrowClass: 'text-bad',
-    };
-  }
   return {
-    surfaceClass: 'border-line bg-canvas/40 hover:border-ink-faint/70',
+    surfaceClass: 'border-line bg-surface hover:border-line-strong hover:bg-raised',
     arrowClass: 'text-ink-faint',
   };
 }
@@ -522,7 +481,7 @@ function EdgeLabel({ edge }: { edge: FlowEdge }) {
   const outcome = OUTCOMES[edge.kind];
   if (!outcome) {
     return edge.label ? (
-      <span className={hasErrorCue(edge.label) ? 'text-bad' : 'text-ink-body'}>
+      <span className="text-ink-body">
         <InlineText text={edge.label} />
       </span>
     ) : null;
@@ -671,10 +630,12 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
     [diagState?.activeTraceEdgeIds]
   );
 
+  const headingId = useId();
+  const inspectorId = useId();
   const [clickedElementId, setClickedElementId] = useState<string | null>(null);
   const [selectionClickSeq, setSelectionClickSeq] = useState(0);
   const [inspectorAnnouncement, setInspectorAnnouncement] = useState('');
-  const inspectorRef = useRef<HTMLDivElement | null>(null);
+  const inspectorRef = useRef<HTMLElement | null>(null);
 
   const handleSelectElement = useCallback((elementId: string) => {
     setClickedElementId(elementId);
@@ -844,23 +805,32 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
 
   const selectedNodeVisual = selectedNode ? getNodeVisual(selectedNode) : null;
   const SelectedNodeRoleIcon = selectedNodeVisual ? selectedNodeVisual.icon : null;
-  const selectedNodeHasError = selectedNode ? hasErrorCue(selectedNode.label) : false;
+  const selectedMessageKindLower = selectedMessage
+    ? selectedMessage.kind.trim().toLowerCase()
+    : '';
   const selectedMessageKindMeta = selectedMessage
-    ? getEdgeKindMeta(selectedMessage.kind)
+    ? getEdgeKindMeta(selectedMessageKindLower)
     : null;
-  const selectedMessageIsErrorData = selectedMessage ? isErrorDataEdge(selectedMessage) : false;
+  const selectedMessageKindClass =
+    selectedMessageKindLower === 'normalize'
+      ? 'text-ink-muted'
+      : (selectedMessageKindMeta?.className ?? 'text-ink-muted');
 
   return (
     <div
+      role="region"
+      aria-label={hideHeader ? regionLabel : undefined}
+      aria-labelledby={hideHeader ? undefined : headingId}
       className="@container min-w-0"
       data-testid="architecture-diagram-widget"
       data-layout={layout}
-      {...(hideHeader ? { role: 'region', 'aria-label': regionLabel } : {})}
     >
       <div className="min-w-0 space-y-3">
         {!hideHeader && (
         <div className="min-w-0 space-y-1">
-          <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
+          <h3 id={headingId} className="text-lead leading-snug font-medium break-words text-ink">
+            {title}
+          </h3>
           {subtitle && (
             <p className="max-w-[68ch] text-ui break-words text-ink-muted">
               <InlineText text={subtitle} />
@@ -874,15 +844,14 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       {/* Sequence layout: participants wrap at top, steps read top-to-bottom as one connected flow */}
       {layout === 'sequence' && participants.length > 0 && (
         <div
-          className="panel min-w-0 p-3 sm:p-3.5"
+          className="panel min-w-0 border-[color:var(--ccaf-surface-border)] bg-[var(--ccaf-surface-bg)] p-3 sm:p-3.5"
           data-testid="architecture-sequence-view"
           data-flow-direction="top-to-bottom"
         >
-          <div className="mb-3 grid grid-cols-2 gap-2 border-b border-line/80 pb-3 @md:flex @md:flex-wrap">
+          <div className="mb-3 grid grid-cols-2 gap-2 border-b border-line pb-3 @md:flex @md:flex-wrap">
             {participants.map((p) => {
               const isTraceActive = activeTraceNodeIds.has(p.id);
               const isSelected = selectedElementId === p.id;
-              const isErrorNode = hasErrorCue(p.label);
               const roleStyle = getNodeVisual(p);
               const RoleIcon = roleStyle.icon;
               const conciseRole = formatConciseRoleBadge(p.role);
@@ -891,43 +860,33 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                 <button
                   key={p.id}
                   type="button"
-                  aria-pressed={isSelected}
+                  aria-current={isSelected ? 'true' : undefined}
+                  aria-controls={isSelected ? inspectorId : undefined}
                   data-testid={`arch-node-${p.id}`}
                   data-selected={isSelected ? 'true' : 'false'}
                   data-trace-active={isTraceActive ? 'true' : 'false'}
-                  data-error-state={isErrorNode ? 'true' : undefined}
                   onClick={() => handleSelectElement(p.id)}
-                  className={`relative min-w-0 overflow-hidden rounded-lg border px-2.5 py-2 text-left text-ui transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] @md:flex-1 @md:basis-32 ${
-                    isErrorNode ? 'before:bg-bad' : roleStyle.railClass
-                  } ${
+                  className={`min-h-11 min-w-0 rounded-lg border px-2.5 py-2 text-left text-ui transition-colors @md:flex-1 @md:basis-32 ${
                     isSelected
                       ? 'border-accent bg-raised'
-                      : isErrorNode
-                        ? `border-bad/55 bg-bad/[0.07] hover:border-bad/80${isTraceActive ? ' ring-1 ring-role-agent/75' : ''}`
-                        : isTraceActive
-                          ? 'border-role-agent/70 bg-raised'
-                          : `border-line ${roleStyle.className} hover:border-ink-faint/70`
+                      : isTraceActive
+                        ? 'border-line-strong bg-raised'
+                        : `border-line ${roleStyle.className} hover:border-line-strong`
                   }`}
                 >
-                  {(conciseRole || isTraceActive || isErrorNode) && (
+                  {(conciseRole || isTraceActive) && (
                     <span className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
-                      <span className="flex flex-wrap items-center gap-1">
-                        {conciseRole && (
-                          <span
-                            className={`shrink-0 text-xs leading-tight font-medium whitespace-nowrap ${roleStyle.textClass}`}
-                          >
-                            {conciseRole}
-                          </span>
-                        )}
-                        {isErrorNode && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-bad/55 bg-bad/[0.12] px-1.5 py-0.5 text-xs leading-none font-medium whitespace-nowrap text-bad">
-                            <AlertTriangle aria-hidden="true" className="size-2.5 shrink-0" />
-                            Error
-                          </span>
-                        )}
-                      </span>
+                      {conciseRole ? (
+                        <span
+                          className={`shrink-0 text-note leading-tight font-medium whitespace-nowrap ${roleStyle.textClass}`}
+                        >
+                          {conciseRole}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       {isTraceActive && (
-                        <span className="shrink-0 text-xs leading-tight font-medium whitespace-nowrap text-accent">
+                        <span className="tag shrink-0 whitespace-nowrap text-ink">
                           Tutor focus
                         </span>
                       )}
@@ -936,7 +895,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                   <span className="flex items-start gap-1.5">
                     <RoleIcon
                       aria-hidden="true"
-                      className={`mt-0.5 size-3.5 shrink-0 ${isErrorNode ? 'text-bad' : roleStyle.textClass}`}
+                      className="mt-0.5 size-3.5 shrink-0 text-ink-faint"
                     />
                     <span className="min-w-0 flex-1 leading-snug font-medium break-words text-ink">
                       <InlineText text={p.label} />
@@ -951,50 +910,46 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
             {sequenceMessages.map((msg, idx) => {
               const fromNode = nodeById.get(msg.from);
               const toNode = nodeById.get(msg.to);
-              const fromRoleStyle = fromNode ? getNodeVisual(fromNode) : null;
-              const toRoleStyle = toNode ? getNodeVisual(toNode) : null;
               const fromIdx = participantIndexById.get(msg.from) ?? -1;
               const toIdx = participantIndexById.get(msg.to) ?? -1;
               const isBackEdge = fromIdx >= 0 && toIdx >= 0 && toIdx <= fromIdx;
               const isTraceActive = activeTraceEdgeIds.has(msg.id);
               const isSelected = selectedElementId === msg.id;
               const kindLower = msg.kind.trim().toLowerCase();
-              const isErrData = isErrorDataEdge(msg);
-              const edgeMeta = getEdgeKindMeta(kindLower);
               const backStyle = getBackEdgeStyle(kindLower);
-              const seqSurface = getSequenceMessageSurfaceClass(kindLower, msg.label);
+              const seqSurface = getSequenceMessageSurfaceClass(kindLower);
 
               return (
                 <li key={msg.id} className="min-w-0">
                   {idx > 0 && (
                     <div className="flex justify-start pl-4" aria-hidden="true">
-                      <span className="block h-2.5 w-px bg-ink-faint/40" />
+                      <span className="block h-2.5 w-px bg-line-strong" />
                     </div>
                   )}
                   <button
                     type="button"
-                    aria-pressed={isSelected}
+                    aria-current={isSelected ? 'true' : undefined}
+                    aria-controls={isSelected ? inspectorId : undefined}
                     data-testid={`arch-message-${msg.id}`}
                     data-edge-direction={isBackEdge ? 'back' : 'forward'}
                     data-selected={isSelected ? 'true' : 'false'}
                     data-trace-active={isTraceActive ? 'true' : 'false'}
-                    data-error-state={isErrData ? 'true' : undefined}
                     onClick={() => handleSelectElement(msg.id)}
-                    className={`flex w-full min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-ui transition-colors sm:px-3 ${
+                    className={`flex min-h-11 w-full min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-ui transition-colors sm:px-3 ${
                       isBackEdge
                         ? isSelected
-                          ? 'border-dashed border-accent bg-raised'
+                          ? 'border-dashed border-accent bg-raised text-ink'
                           : isTraceActive
-                            ? `border-dashed ${backStyle.surfaceClass} ring-1 ring-role-agent/75`
+                            ? 'border-dashed border-ink-muted bg-raised text-ink'
                             : `border-dashed ${backStyle.surfaceClass}`
                         : isSelected
                           ? 'border-accent bg-raised'
                           : isTraceActive
-                            ? `${seqSurface.surfaceClass} ring-1 ring-role-agent/75`
+                            ? 'border-line-strong bg-raised'
                             : seqSurface.surfaceClass
                     }`}
                   >
-                    <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs text-ink-faint tabular-nums">
+                    <span className="mt-0.5 flex shrink-0 items-center gap-1 text-note text-ink-faint tabular-nums">
                       {isBackEdge ? (
                         <Undo2
                           aria-hidden="true"
@@ -1011,12 +966,6 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                     <span className="min-w-0 flex-1 space-y-1 break-words">
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug">
                         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-                          {fromRoleStyle && (
-                            <span
-                              aria-hidden="true"
-                              className={`size-1.5 shrink-0 rounded-full ${fromRoleStyle.dotClass}`}
-                            />
-                          )}
                           <InlineText text={fromNode?.label ?? msg.from} />
                         </span>
                         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
@@ -1026,34 +975,15 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                               isBackEdge ? backStyle.accentClass : seqSurface.arrowClass
                             }`}
                           />
-                          {toRoleStyle && (
-                            <span
-                              aria-hidden="true"
-                              className={`size-1.5 shrink-0 rounded-full ${toRoleStyle.dotClass}`}
-                            />
-                          )}
                           <InlineText text={toNode?.label ?? msg.to} />
                         </span>
-                        {kindLower !== 'data' && (
-                          <span
-                            className={`text-xs leading-tight font-semibold whitespace-nowrap ${edgeMeta.className}`}
-                          >
-                            {edgeMeta.label}
-                          </span>
-                        )}
-                        {isErrData && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-bad/55 bg-bad/[0.12] px-1.5 py-0.5 text-xs leading-none font-medium whitespace-nowrap text-bad">
-                            <AlertTriangle aria-hidden="true" className="size-2.5 shrink-0" />
-                            Error
-                          </span>
-                        )}
                         {isBackEdge && (
-                          <span className="text-xs whitespace-nowrap text-ink-faint">
+                          <span className="text-note whitespace-nowrap text-ink-faint">
                             (returns earlier)
                           </span>
                         )}
                       </span>
-                      <span className="block text-xs leading-snug">
+                      <span className="block text-note leading-snug">
                         <EdgeLabel edge={msg} />
                       </span>
                     </span>
@@ -1068,7 +998,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       {/* Flow diagram (all dag_lr & dag_tb): reads top-to-bottom as one connected flow */}
       {layout !== 'sequence' && dagLayers.length > 0 && (
         <div
-          className="panel min-w-0 p-3 sm:p-3.5"
+          className="panel min-w-0 border-[color:var(--ccaf-surface-border)] bg-[var(--ccaf-surface-bg)] p-3 sm:p-3.5"
           data-testid="architecture-flow-view"
           data-flow-direction="top-to-bottom"
         >
@@ -1088,7 +1018,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                   : null;
 
               const inlineEdgeStyle = inlineSingleConnector
-                ? getForwardEdgePillStyle(inlineSingleConnector.kind, inlineSingleConnector.label)
+                ? getForwardEdgePillStyle(inlineSingleConnector.kind)
                 : null;
 
               const prevLayer = dagLayers[layerIdx - 1];
@@ -1163,45 +1093,55 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                       data-connector-kind="hub-continuation"
                       className="my-2 flex items-center gap-2.5"
                     >
-                      <span className="h-px min-w-4 flex-1 border-t border-dashed border-line/80" />
+                      <span className="h-px min-w-4 flex-1 border-t border-dashed border-line" />
                       {singleContinuationHub && (
-                        <span className="min-w-0 text-center text-xs leading-tight font-medium break-words text-ink-faint">
+                        <span className="min-w-0 text-center text-note leading-tight font-medium break-words text-ink-faint">
                           {returnedToHubFromCurrentLayer ? 'After return to ' : 'Continued from '}
                           <InlineText text={singleContinuationHub.label} />
                         </span>
                       )}
-                      <span className="h-px min-w-4 flex-1 border-t border-dashed border-line/80" />
+                      <span className="h-px min-w-4 flex-1 border-t border-dashed border-line" />
                     </div>
                   );
                 } else if (inlineSingleConnector && inlineEdgeStyle) {
-                  const inlineErr = isErrorDataEdge(inlineSingleConnector);
+                  const inlineSelected = selectedElementId === inlineSingleConnector.id;
+                  const inlineTraceActive = activeTraceEdgeIds.has(inlineSingleConnector.id);
+                  const inlineFromLabel =
+                    nodeById.get(inlineSingleConnector.from)?.label ?? inlineSingleConnector.from;
+                  const inlineToLabel =
+                    nodeById.get(inlineSingleConnector.to)?.label ?? inlineSingleConnector.to;
+                  const hasVisibleInlineText = Boolean(
+                    inlineSingleConnector.label || OUTCOMES[inlineSingleConnector.kind]
+                  );
                   interLayerConnector = (
                     <div className="flex flex-col items-center" data-connector-kind="inline-single">
-                      <span aria-hidden="true" className="block h-1.5 w-px bg-ink-faint/45" />
+                      <span aria-hidden="true" className="block h-1.5 w-px bg-line-strong" />
                       <button
                         type="button"
-                        aria-pressed={selectedElementId === inlineSingleConnector.id}
+                        aria-current={inlineSelected ? 'true' : undefined}
+                        aria-controls={inlineSelected ? inspectorId : undefined}
                         data-testid={`arch-edge-${inlineSingleConnector.id}`}
                         data-edge-direction="forward"
-                        data-trace-active={
-                          activeTraceEdgeIds.has(inlineSingleConnector.id) ? 'true' : 'false'
-                        }
-                        data-error-state={inlineErr ? 'true' : undefined}
+                        data-trace-active={inlineTraceActive ? 'true' : 'false'}
                         onClick={() => handleSelectElement(inlineSingleConnector.id)}
-                        className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-center text-xs leading-snug font-medium transition-colors ${
-                          selectedElementId === inlineSingleConnector.id
+                        className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3 py-2 text-center text-note leading-snug font-medium transition-colors sm:min-h-7 sm:py-1 ${
+                          inlineSelected
                             ? 'border-accent bg-raised text-ink'
-                            : activeTraceEdgeIds.has(inlineSingleConnector.id)
-                              ? `${inlineEdgeStyle.pillClass} ring-1 ring-role-agent/75`
+                            : inlineTraceActive
+                              ? 'border-line-strong bg-raised text-ink'
                               : inlineEdgeStyle.pillClass
                         }`}
                       >
                         <span className="min-w-0 break-words">
+                          <span className="sr-only">
+                            From {inlineFromLabel} to {inlineToLabel}
+                            {hasVisibleInlineText ? ': ' : ''}
+                          </span>
                           <EdgeLabel edge={inlineSingleConnector} />
                         </span>
                       </button>
                       <div aria-hidden="true" className="flex flex-col items-center">
-                        <span className="block h-1.5 w-px bg-ink-faint/45" />
+                        <span className="block h-1.5 w-px bg-line-strong" />
                         <ArrowDown className={`-mt-1 size-3.5 ${inlineEdgeStyle.iconClass}`} />
                       </div>
                     </div>
@@ -1243,7 +1183,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                 <span
                                   key={`pcol-${colIdx}`}
                                   style={{ left: formatCssOffset(pt.pct, pt.gapRem) }}
-                                  className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-ink-faint/45"
+                                  className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-line-strong"
                                 />
                               );
                             })}
@@ -1251,11 +1191,11 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                         </div>
                         {tabletWrapClass && (
                           <div className={`${tabletWrapClass} justify-center`}>
-                            <span className="block h-2.5 w-px bg-ink-faint/45" />
+                            <span className="block h-2.5 w-px bg-line-strong" />
                           </div>
                         )}
                         <div className="flex justify-start pl-[1px] @md:hidden">
-                          <span className="block h-2 w-0.5 bg-line/70" />
+                          <span className="block h-2 w-0.5 bg-line" />
                         </div>
                       </div>
                     );
@@ -1298,7 +1238,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                               <span
                                 key={`src-stem-${activeSourceCols[idx]}`}
                                 style={{ left: formatCssOffset(pt.pct, pt.gapRem) }}
-                                className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-ink-faint/45"
+                                className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-line-strong"
                               />
                             ))}
                           </div>
@@ -1312,7 +1252,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                     maxPt.gapRem - minPt.gapRem
                                   ),
                                 }}
-                                className="absolute top-0 h-px bg-ink-faint/45"
+                                className="absolute top-0 h-px bg-line-strong"
                               />
                             </div>
                           )}
@@ -1321,7 +1261,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                               <span
                                 key={`dst-stem-${activeTargetCols[idx]}`}
                                 style={{ left: formatCssOffset(pt.pct, pt.gapRem) }}
-                                className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-ink-faint/45"
+                                className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-line-strong"
                               />
                             ))}
                           </div>
@@ -1334,7 +1274,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
 
                         {tabletWrapClass && (
                           <div className={`${tabletWrapClass} flex-col items-center`}>
-                            <span className="block h-2 w-px bg-ink-faint/45" />
+                            <span className="block h-2 w-px bg-line-strong" />
                             {nextLayer.length === 1 && (
                               <ArrowDown className="-mt-1 size-3.5 text-ink-muted" />
                             )}
@@ -1343,11 +1283,11 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
 
                         {nextLayer.length > 1 ? (
                           <div className="flex justify-start pl-[1px] @md:hidden">
-                            <span className="block h-2 w-0.5 bg-line/70" />
+                            <span className="block h-2 w-0.5 bg-line" />
                           </div>
                         ) : (
                           <div className="flex flex-col items-center @md:hidden">
-                            <span className="block h-2 w-px bg-ink-faint/45" />
+                            <span className="block h-2 w-px bg-line-strong" />
                             <ArrowDown className="-mt-1 size-3.5 text-ink-muted" />
                           </div>
                         )}
@@ -1361,7 +1301,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                       data-connector-kind="direct"
                       className="flex flex-col items-center"
                     >
-                      <span className="block h-2 w-px bg-ink-faint/45" />
+                      <span className="block h-2 w-px bg-line-strong" />
                       <ArrowDown className="-mt-1 size-3.5 text-ink-muted" />
                     </div>
                   );
@@ -1374,9 +1314,9 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                   {isMultiColumnLayer && (
                     <div
                       data-testid={`arch-parallel-group-header-${layerIdx}`}
-                      className="mb-1.5 flex items-center gap-1.5 text-xs leading-snug font-medium text-ink-faint @md:hidden"
+                      className="mb-1.5 flex items-center gap-1.5 text-note leading-snug font-medium text-ink-faint @md:hidden"
                     >
-                      <GitBranch aria-hidden="true" className="size-3 shrink-0 text-accent/75" />
+                      <GitBranch aria-hidden="true" className="size-3.5 shrink-0 text-ink-faint" />
                       <span className="min-w-0 break-words">
                         {singleLayerParent ? (
                           <>
@@ -1393,7 +1333,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                   <div
                     className={`${layerGridClass(layer.length)} ${
                       isMultiColumnLayer
-                        ? 'border-l-2 border-line/70 pl-3 @md:border-l-0 @md:pl-0'
+                        ? 'border-l-2 border-line pl-3 @md:border-l-0 @md:pl-0'
                         : ''
                     }`}
                   >
@@ -1401,7 +1341,6 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                       const isTraceActive = activeTraceNodeIds.has(node.id);
                       const isSelected = selectedElementId === node.id;
                       const isLoopEntry = loopEntryNodeIds.has(node.id);
-                      const isErrorNode = hasErrorCue(node.label);
                       const roleStyle = getNodeVisual(node);
                       const RoleIcon = roleStyle.icon;
                       const conciseRole = formatConciseRoleBadge(node.role);
@@ -1420,7 +1359,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                           {isMultiColumnLayer && (
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none absolute -left-3 h-[2px] w-3 bg-line/70 @md:hidden ${
+                              className={`pointer-events-none absolute -left-3 h-[2px] w-3 bg-line @md:hidden ${
                                 incomingForward.length > 0 ? 'top-[0.6875rem]' : 'top-4'
                               }`}
                             />
@@ -1443,8 +1382,10 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                 const fromLabel = nodeById.get(edge.from)?.label ?? edge.from;
                                 const edgeSelected = selectedElementId === edge.id;
                                 const edgeTraceActive = activeTraceEdgeIds.has(edge.id);
-                                const edgeErrData = isErrorDataEdge(edge);
-                                const edgeStyle = getForwardEdgePillStyle(edge.kind, edge.label);
+                                const edgeStyle = getForwardEdgePillStyle(edge.kind);
+                                const hasVisibleEdgeText = Boolean(
+                                  edge.label || OUTCOMES[edge.kind]
+                                );
                                 return (
                                   <div
                                     key={edge.id}
@@ -1456,17 +1397,17 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                   >
                                     <button
                                       type="button"
-                                      aria-pressed={edgeSelected}
+                                      aria-current={edgeSelected ? 'true' : undefined}
+                                      aria-controls={edgeSelected ? inspectorId : undefined}
                                       data-testid={`arch-edge-${edge.id}`}
                                       data-edge-direction="forward"
                                       data-trace-active={edgeTraceActive ? 'true' : 'false'}
-                                      data-error-state={edgeErrData ? 'true' : undefined}
                                       onClick={() => handleSelectElement(edge.id)}
-                                      className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-left text-xs leading-snug font-medium transition-colors ${
+                                      className={`inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border px-3 py-2 text-left text-note leading-snug font-medium transition-colors sm:min-h-7 sm:py-1 ${
                                         edgeSelected
                                           ? 'border-accent bg-raised text-ink'
                                           : edgeTraceActive
-                                            ? `${edgeStyle.pillClass} ring-1 ring-role-agent/75`
+                                            ? 'border-line-strong bg-raised text-ink'
                                             : edgeStyle.pillClass
                                       }`}
                                     >
@@ -1477,13 +1418,16 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                         }`}
                                       />
                                       <span className="min-w-0 break-words @md:text-center">
-                                        {(isMultiSource || isSkip) && (
-                                          <span
-                                            className={
-                                              edgeStyle.isError ? 'text-bad/80' : 'text-ink-faint'
-                                            }
-                                          >
-                                            From <InlineText text={fromLabel} />:{' '}
+                                        {isMultiSource || isSkip ? (
+                                          <span className="text-ink-faint">
+                                            From <InlineText text={fromLabel} />
+                                            <span className="sr-only"> to {node.label}</span>
+                                            {': '}
+                                          </span>
+                                        ) : (
+                                          <span className="sr-only">
+                                            From {fromLabel} to {node.label}
+                                            {hasVisibleEdgeText ? ': ' : ''}
                                           </span>
                                         )}
                                         <EdgeLabel edge={edge} />
@@ -1504,22 +1448,20 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                           {/* Selectable Diagram Box (zero per-box "Ask Tutor" button) */}
                           <button
                             type="button"
-                            aria-pressed={isSelected}
+                            aria-current={isSelected ? 'true' : undefined}
+                            aria-controls={isSelected ? inspectorId : undefined}
                             data-testid={`arch-node-${node.id}`}
                             data-selected={isSelected ? 'true' : 'false'}
                             data-trace-active={isTraceActive ? 'true' : 'false'}
-                            data-error-state={isErrorNode ? 'true' : undefined}
                             onClick={() => handleSelectElement(node.id)}
-                            className={`relative w-full min-w-0 overflow-hidden rounded-lg border px-3 py-2 text-left text-ui transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${
-                              isErrorNode ? 'before:bg-bad' : roleStyle.railClass
-                            } ${isMultiColumnLayer && !layerHasBackEdges ? 'flex-1' : ''} ${
+                            className={`min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 text-left text-ui transition-colors sm:min-h-0 ${
+                              isMultiColumnLayer && !layerHasBackEdges ? 'flex-1' : ''
+                            } ${
                               isSelected
                                 ? 'border-accent bg-raised'
-                                : isErrorNode
-                                  ? `border-bad/55 bg-bad/[0.07] hover:border-bad/80${isTraceActive ? ' ring-1 ring-role-agent/75' : ''}`
-                                  : isTraceActive
-                                    ? 'border-role-agent/70 bg-raised'
-                                    : `border-line ${roleStyle.className} hover:border-ink-faint/70`
+                                : isTraceActive
+                                  ? 'border-line-strong bg-raised'
+                                  : `border-line ${roleStyle.className} hover:border-line-strong`
                             }`}
                           >
                             <div
@@ -1536,44 +1478,33 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                               >
                                 <RoleIcon
                                   aria-hidden="true"
-                                  className={`mt-0.5 size-4 shrink-0 ${
-                                    isErrorNode ? 'text-bad' : roleStyle.textClass
-                                  }`}
+                                  className="mt-0.5 size-4 shrink-0 text-ink-faint"
                                 />
                                 <span className="min-w-0 leading-snug font-medium break-words text-ink">
                                   <InlineText text={node.label} />
                                 </span>
                               </span>
-                              {(conciseRole || isTraceActive || isLoopEntry || isErrorNode) && (
+                              {(conciseRole || isTraceActive || isLoopEntry) && (
                                 <span
                                   className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 ${
                                     isMultiColumnLayer ? '@md:order-1 @md:w-full' : ''
                                   }`}
                                 >
                                   {isLoopEntry && (
-                                    <span
-                                      title="Loop entry point"
-                                      className="inline-flex shrink-0 items-center gap-1 text-xs leading-tight font-medium whitespace-nowrap text-accent"
-                                    >
-                                      <Repeat aria-hidden="true" className="size-2.5 shrink-0" />
+                                    <span className="inline-flex shrink-0 items-center gap-1 text-note leading-tight font-medium whitespace-nowrap text-ink-muted">
+                                      <Repeat aria-hidden="true" className="size-3 shrink-0" />
                                       Loop entry
                                     </span>
                                   )}
                                   {conciseRole && (
                                     <span
-                                      className={`shrink-0 text-xs leading-tight font-medium whitespace-nowrap ${roleStyle.textClass}`}
+                                      className={`shrink-0 text-note leading-tight font-medium whitespace-nowrap ${roleStyle.textClass}`}
                                     >
                                       {conciseRole}
                                     </span>
                                   )}
-                                  {isErrorNode && (
-                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-bad/55 bg-bad/[0.12] px-1.5 py-0.5 text-xs leading-none font-medium whitespace-nowrap text-bad">
-                                      <AlertTriangle aria-hidden="true" className="size-2.5 shrink-0" />
-                                      Error
-                                    </span>
-                                  )}
                                   {isTraceActive && (
-                                    <span className="shrink-0 text-xs leading-tight font-medium whitespace-nowrap text-accent">
+                                    <span className="tag shrink-0 whitespace-nowrap text-ink">
                                       Tutor focus
                                     </span>
                                   )}
@@ -1594,16 +1525,17 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                   <button
                                     key={edge.id}
                                     type="button"
-                                    aria-pressed={edgeSelected}
+                                    aria-current={edgeSelected ? 'true' : undefined}
+                                    aria-controls={edgeSelected ? inspectorId : undefined}
                                     data-testid={`arch-edge-${edge.id}`}
                                     data-edge-direction="back"
                                     data-trace-active={edgeTraceActive ? 'true' : 'false'}
                                     onClick={() => handleSelectElement(edge.id)}
-                                    className={`flex w-full min-w-0 items-start gap-2 rounded-md border border-dashed px-2.5 py-1.5 text-left text-xs leading-snug transition-colors ${
+                                    className={`flex min-h-11 w-full min-w-0 items-start gap-2 rounded-md border border-dashed px-3 py-2 text-left text-note leading-snug transition-colors sm:min-h-8 sm:py-1.5 ${
                                       edgeSelected
-                                        ? 'border-accent bg-raised '
+                                        ? 'border-accent bg-raised text-ink'
                                         : edgeTraceActive
-                                          ? `${backStyle.surfaceClass} ring-1 ring-role-agent/75`
+                                          ? 'border-ink-muted bg-raised text-ink'
                                           : backStyle.surfaceClass
                                     }`}
                                   >
@@ -1649,36 +1581,28 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
         </p>
       )}
       {(selectedNode || selectedMessage) && (
-        <div
+        <section
+          id={inspectorId}
           ref={inspectorRef}
+          aria-label={selectedNode ? 'Selected element details' : 'Selected step details'}
           data-testid="architecture-inspector"
-          className="panel min-w-0 p-3 text-ui sm:px-4 sm:py-3 @md:flex @md:items-center @md:justify-between @md:gap-4"
+          className="panel min-w-0 border-[color:var(--ccaf-surface-border)] bg-[var(--ccaf-surface-bg)] p-3 text-ui sm:px-4 sm:py-3 @md:flex @md:items-center @md:justify-between @md:gap-4"
         >
           {selectedNode && selectedNodeVisual && SelectedNodeRoleIcon ? (
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-medium text-ink-faint">Selected</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-note font-medium text-ink-faint">Selected</span>
                 {selectedNode.role && (
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs leading-tight font-medium ${selectedNodeVisual.textClass}`}
-                  >
+                  <span className="inline-flex items-center gap-1 text-note leading-tight font-medium">
                     <SelectedNodeRoleIcon
                       aria-hidden="true"
-                      className={`size-3 shrink-0 ${selectedNodeVisual.textClass}`}
+                      className="size-3.5 shrink-0 text-ink-faint"
                     />
-                    {selectedNode.role}
-                  </span>
-                )}
-                {selectedNodeHasError && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-bad/55 bg-bad/[0.12] px-1.5 py-0.5 text-xs leading-none font-medium text-bad">
-                    <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
-                    Error
+                    <span className={selectedNodeVisual.textClass}>{selectedNode.role}</span>
                   </span>
                 )}
                 {activeTraceNodeIds.has(selectedNode.id) && (
-                  <span className="text-xs leading-tight font-medium text-accent">
-                    Tutor focus
-                  </span>
+                  <span className="tag text-ink">Tutor focus</span>
                 )}
               </div>
               <p className="leading-snug font-semibold break-words text-ink">
@@ -1692,20 +1616,15 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
             </div>
           ) : selectedMessage && selectedMessageKindMeta ? (
             <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-medium text-ink-faint">Selected step</span>
-                {selectedMessage.kind.trim().toLowerCase() !== 'data' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-note font-medium text-ink-faint">Selected step</span>
+                {selectedMessageKindLower !== 'data' && (
                   <span
-                    className={`text-xs leading-tight font-semibold ${selectedMessageKindMeta.className}`}
+                    className={`text-note leading-tight font-semibold ${selectedMessageKindClass}`}
                   >
                     {selectedMessageKindMeta.label}
                   </span>
-                ) : selectedMessageIsErrorData ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-bad/55 bg-bad/[0.12] px-1.5 py-0.5 text-xs leading-none font-medium text-bad">
-                    <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
-                    Error
-                  </span>
-                ) : null}
+                )}
               </div>
               <p className="leading-snug font-semibold break-words text-ink">
                 <InlineText
@@ -1731,13 +1650,13 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
               aria-disabled={callbacks.isTutorStreaming || undefined}
               onClick={(e) => askTutorAboutSelected(e)}
               data-testid="architecture-ask-about-selected"
-              className={`btn-secondary !min-h-10 inline-flex items-center gap-2 whitespace-nowrap ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
+              className={`btn-secondary inline-flex items-center gap-2 whitespace-nowrap ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare aria-hidden="true" className="size-4" />
               Ask about this
             </button>
           </div>
-        </div>
+        </section>
       )}
 
         <Sources indices={diagState?.citations} />

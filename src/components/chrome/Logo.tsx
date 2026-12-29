@@ -14,19 +14,31 @@ export function LogoMark({ className = 'size-7' }: { className?: string }) {
         className="fill-raised stroke-line"
       />
       <path
-        className="fill-accent"
+        className="fill-ink"
         d="M16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM10.5 13.5H18v9.5h4v4H10v-4h4v-5.5h-3.5Z"
       />
     </svg>
   );
 }
 
-/** Mark and name, linked to the home page. The name drops out on very narrow screens. */
-export function Logo() {
+/** Mark and name, linked to the home page. The name drops out on narrow mobile navbars. */
+export function Logo({ alwaysShowWordmark = false }: { alwaysShowWordmark?: boolean }) {
   return (
-    <Link href="/" aria-label={`${PRODUCT_NAME} home`} className="flex shrink-0 items-center gap-2.5">
+    <Link
+      href="/"
+      aria-label={`${PRODUCT_NAME} home`}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-md py-1.5 ${
+        alwaysShowWordmark
+          ? ''
+          : 'max-[27rem]:-ml-2 max-[27rem]:min-w-11 max-[27rem]:justify-center'
+      }`}
+    >
       <LogoMark />
-      <span className="text-body font-semibold tracking-[-0.015em] text-accent max-[22.5rem]:hidden">
+      <span
+        className={`text-body font-semibold tracking-[-0.015em] text-ink ${
+          alwaysShowWordmark ? '' : 'max-[27rem]:hidden'
+        }`}
+      >
         {PRODUCT_NAME}
       </span>
     </Link>

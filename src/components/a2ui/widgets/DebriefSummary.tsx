@@ -6,6 +6,7 @@ import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { ArrowUpRight, BookOpen, Check, Flag, Minus, X } from 'lucide-react';
 import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
 import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import type {
   DebriefMockScenarioOverviewDTO,
   DebriefMockSummaryDTO,
@@ -25,6 +26,12 @@ import {
   type MasteryDeltaEntryDTO,
   type MasterySummaryDTO,
 } from '@/lib/mastery/types';
+import {
+  getMasteryTextClass,
+  getScoreBarClass,
+  getScoreTagClass,
+  getScoreTextClass,
+} from '@/lib/ui/score-bands';
 import {
   InlineText,
   isRecord,
@@ -47,46 +54,12 @@ function formatElapsedShort(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function getAccuracyClass(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function getAccuracyBarClass(pct: number): string {
-  if (pct >= 80) return 'bg-ok';
-  if (pct >= 65) return 'bg-accent';
-  return 'bg-bad';
-}
-
-function getAccuracySurfaceClass(pct: number): string {
-  if (pct >= 80) return 'border-ok/35 bg-ok/[0.06]';
-  if (pct >= 65) return 'border-accent/40 bg-accent/[0.06]';
-  return 'border-bad/40 border-l-2 border-l-bad bg-surface';
-}
-
-function getBelowThresholdTagClass(pct: number): string {
-  return pct < 65
-    ? 'border-bad/45 bg-bad/[0.08] text-bad'
-    : 'border-accent/40 bg-accent/[0.08] text-accent';
-}
-
 function clampPct(pct: number): number {
   return Math.max(0, Math.min(100, pct));
 }
 
-function getBandClass(band: MasteryBand): string {
-  switch (band) {
-    case 'mastered':
-      return 'text-ok';
-    case 'developing':
-      return 'text-accent';
-    case 'needs_review':
-      return 'text-bad';
-    case 'not_started':
-    default:
-      return 'text-ink-muted';
-  }
+function bandTextClass(band: MasteryBand): string {
+  return getMasteryTextClass(band === 'mastered' ? 'strong' : band);
 }
 
 function formatMasterySnap(snap: MasterySummaryDTO): string {
@@ -108,20 +81,20 @@ function DeltaRow({
   return (
     <div
       data-testid={testId}
-      className="flex flex-col gap-1 rounded-lg border border-line bg-raised px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+      className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
     >
       <div className="min-w-0">
         <p className="text-note text-ink-faint">{label}</p>
         <p className="text-ui font-medium text-ink break-words">{entry.title}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-note tabular-nums">
-        <span className={getBandClass(entry.before.band)}>
+        <span className={bandTextClass(entry.before.band)}>
           {formatMasterySnap(entry.before)}
         </span>
         <span aria-hidden="true" className="text-ink-faint">
           →
         </span>
-        <span className={`font-semibold ${getBandClass(entry.after.band)}`}>
+        <span className={`font-semibold ${bandTextClass(entry.after.band)}`}>
           {formatMasterySnap(entry.after)}
         </span>
       </div>
@@ -193,6 +166,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const mockTriageRendersScoreLegend = Boolean(
     mockSummary && mockSummary.domainBreakdown.length > 0
   );
+  const isTutorStreaming = Boolean(callbacks.isTutorStreaming);
 
   const priorityChips = allChips.filter((c) => !c.isCorrect || c.flagged);
   const baseDisplayChips = priorityChips.length > 0 ? priorityChips : allChips;
@@ -203,10 +177,12 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const showingAllForPerfect = priorityChips.length === 0 && allChips.length > 0;
 
   const handleJumpToItem = (chip: DebriefSummaryItemChipDTO) => {
+    if (isTutorStreaming) return;
     const scenarioPrefix = chip.scenarioNumber ? ` in Scenario ${chip.scenarioNumber}` : '';
+    const objectiveLabel = formatExamObjectiveLabel(chip.primaryTaskStatementId);
     const prompt = !chip.isCorrect
-      ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Exam objective ${chip.primaryTaskStatementId}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
-      : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (Exam objective ${chip.primaryTaskStatementId}) to double-check my reasoning and try extra practice if helpful.`;
+      ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${objectiveLabel}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
+      : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${objectiveLabel}) to double-check my reasoning and try extra practice if helpful.`;
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, {
@@ -226,6 +202,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   };
 
   const handleAskScenarioMisses = (scenario: DebriefMockScenarioOverviewDTO) => {
+    if (isTutorStreaming) return;
     const cleanTitle = stripScenarioPrefix(scenario.title);
     const titleSuffix =
       cleanTitle && !/^Scenario\s+\d+$/i.test(cleanTitle) ? ` (${cleanTitle})` : '';
@@ -246,66 +223,49 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
       data-surface-id={surfaceId}
       className="panel min-w-0 space-y-6 p-4 sm:p-6"
     >
-      {/* Header & Server-Built Provenance */}
-      <header className="space-y-2 border-b border-line pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-note">
-          <span
-            data-testid="debrief-summary-server-built"
-            className="text-accent"
-          >
+      {/* Compact Header (avoids duplicating full Tutor-pane hero across split view) */}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+        <div className="min-w-0">
+          <span data-testid="debrief-summary-server-built" className="sr-only">
             Go over your mistakes
           </span>
-          <span
-            data-testid="debrief-ungraded-drills-note"
-            className="tag"
+          <h2
+            data-testid="debrief-summary-title"
+            className="text-body font-semibold text-ink break-words"
           >
-            {ungradedDrillsNote}
-          </span>
+            {formTitle}
+          </h2>
         </div>
-
-        <h2
-          data-testid="debrief-summary-title"
-          className="text-lead font-medium text-ink break-words"
-        >
-          {formTitle}
-        </h2>
-
-        <p className="text-note text-ink-faint">
-          {mockSummary
-            ? 'Built from your submitted mock exam. Extra practice here is ungraded and never changes your progress or clears review suggestions.'
-            : 'Built from your submitted attempt. Extra practice here is ungraded and never changes your progress.'}
-        </p>
+        <span data-testid="debrief-ungraded-drills-note" className="tag">
+          {ungradedDrillsNote}
+        </span>
       </header>
 
       {/* Overall Score Grid */}
       {overallScore && (
         <dl
           data-testid="debrief-summary-score"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3"
         >
-          <div
-            className={`rounded-lg border p-3.5 ${getAccuracySurfaceClass(
-              overallScore.accuracyPct
-            )}`}
-          >
+          <div>
             <dt className="text-note text-ink-faint">Score</dt>
             <dd
               data-testid="debrief-summary-accuracy"
-              className={`mt-1 text-lead font-semibold tabular-nums ${getAccuracyClass(
+              className={`mt-1 text-lead font-semibold tabular-nums ${getScoreTextClass(
                 overallScore.accuracyPct
               )}`}
             >
               {formatAccuracyPct(overallScore.accuracyPct)}
             </dd>
-            <p
+            <dd
               data-testid="debrief-summary-correct-count"
               className="mt-0.5 text-note text-ink-muted tabular-nums"
             >
               {overallScore.correctCount} / {overallScore.totalItems} correct
-            </p>
+            </dd>
           </div>
 
-          <div className="rounded-lg border border-line bg-raised p-3.5">
+          <div>
             <dt className="text-note text-ink-faint">Elapsed time</dt>
             <dd
               data-testid="debrief-summary-elapsed"
@@ -313,22 +273,22 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             >
               {formatElapsedShort(overallScore.elapsedSeconds)}
             </dd>
-            <p className="mt-0.5 text-note text-ink-faint">Submitted sitting</p>
+            <dd className="mt-0.5 text-note text-ink-faint">Submitted sitting</dd>
           </div>
 
-          <div className="col-span-2 rounded-lg border border-line bg-raised p-3.5 sm:col-span-1">
+          <div className="col-span-2 border-t border-line pt-3 sm:col-span-1 sm:border-t-0 sm:pt-0">
             <dt className="text-note text-ink-faint">Review focus</dt>
             <dd className="mt-1 text-ui font-medium text-ink tabular-nums">
               {overallScore.isPerfectScore
                 ? '100% · Perfect'
                 : `${overallScore.missedCount} missed`}
             </dd>
-            <p className="mt-0.5 text-note text-ink-faint tabular-nums">
+            <dd className="mt-0.5 text-note text-ink-faint tabular-nums">
               {overallScore.flaggedCount} flagged
               {overallScore.unansweredCount > 0
                 ? ` · ${overallScore.unansweredCount} blank`
                 : ''}
-            </p>
+            </dd>
           </div>
         </dl>
       )}
@@ -340,6 +300,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           allChips={allChips}
           onJumpToItem={handleJumpToItem}
           onAskScenarioMisses={handleAskScenarioMisses}
+          isTutorStreaming={isTutorStreaming}
         />
       )}
 
@@ -348,10 +309,10 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         <section
           aria-label="Progress update"
           data-testid="debrief-summary-mastery-delta"
-          className="space-y-2.5"
+          className="space-y-2 border-t border-line pt-4"
         >
           <h3 className="text-ui font-medium text-ink">Progress update (from topic test)</h3>
-          <div className="space-y-2">
+          <div className="divide-y divide-line border-y border-line">
             {masteryDelta.topic && (
               <DeltaRow
                 label="Topic progress"
@@ -383,6 +344,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             </h3>
             {!mockTriageRendersScoreLegend && (
               <div
+                role="region"
                 aria-label="Score band legend"
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-ink-faint tabular-nums"
               >
@@ -391,7 +353,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                   <span>≥ 80% Target</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />
                   <span>65–79% Almost there</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -403,7 +365,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           </div>
 
           {topicBreakdown.length > 0 && (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line border-y border-line">
               {topicBreakdown.map((row) => {
                 const isHighlighted = highlightedTopicId === row.topicId;
                 return (
@@ -412,10 +374,8 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     data-testid={`debrief-topic-breakdown-${row.topicId}`}
                     data-below-threshold={row.belowThreshold ? 'true' : 'false'}
                     data-highlighted={isHighlighted ? 'true' : 'false'}
-                    className={`rounded-lg border px-3.5 py-2.5 ${
-                      isHighlighted
-                        ? 'border-role-agent/60 bg-role-agent/[0.08]'
-                        : getAccuracySurfaceClass(row.accuracyPct)
+                    className={`py-3 ${
+                      isHighlighted ? 'border-l-2 border-l-accent pl-3' : ''
                     }`}
                   >
                     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
@@ -426,21 +386,21 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                         {isHighlighted && (
                           <span
                             data-testid={`debrief-topic-highlighted-badge-${row.topicId}`}
-                            className="tag border-role-agent/50 bg-role-agent/[0.12] text-role-agent"
+                            className="tag text-accent"
                           >
                             Tutor focus
                           </span>
                         )}
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
-                        <span className="text-ink">
+                        <span className="text-ink-muted">
                           {row.correct}/{row.total}
                         </span>
-                        <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                        <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold && (
-                          <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                          <span className={getScoreTagClass(row.accuracyPct)}>
                             Below 80%
                           </span>
                         )}
@@ -451,7 +411,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
                     >
                       <div
-                        className={`h-full rounded-full ${getAccuracyBarClass(row.accuracyPct)}`}
+                        className={`h-full rounded-full ${getScoreBarClass(row.accuracyPct)}`}
                         style={{ width: `${clampPct(row.accuracyPct)}%` }}
                       />
                     </div>
@@ -462,32 +422,30 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           )}
 
           {taskStatementBreakdown.length > 0 && (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line border-y border-line">
               {taskStatementBreakdown.map((row) => (
                 <li
                   key={row.taskStatementId}
                   data-testid={`debrief-ts-breakdown-${row.taskStatementId}`}
                   data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                  className={`rounded-lg border px-3.5 py-2.5 ${getAccuracySurfaceClass(
-                    row.accuracyPct
-                  )}`}
+                  className="py-3"
                 >
                   <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
-                      <span className="text-note font-medium text-accent tabular-nums">
-                        Exam objective {row.taskStatementId}
+                      <span className="text-note font-medium text-ink-muted tabular-nums">
+                        {formatExamObjectiveLabel(row.taskStatementId)}
                       </span>{' '}
                       <span className="text-ui text-ink break-words">{row.title}</span>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
-                      <span className="text-ink">
+                      <span className="text-ink-muted">
                         {row.correct}/{row.total}
                       </span>
-                      <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                      <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
                         {formatAccuracyPct(row.accuracyPct)}
                       </span>
                       {row.belowThreshold && (
-                        <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                        <span className={getScoreTagClass(row.accuracyPct)}>
                           Below 80%
                         </span>
                       )}
@@ -498,7 +456,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
                   >
                     <div
-                      className={`h-full rounded-full ${getAccuracyBarClass(row.accuracyPct)}`}
+                      className={`h-full rounded-full ${getScoreBarClass(row.accuracyPct)}`}
                       style={{ width: `${clampPct(row.accuracyPct)}%` }}
                     />
                   </div>
@@ -533,16 +491,16 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             <div
               role="group"
               aria-label="Filter questions by scenario"
-              className="flex flex-wrap gap-1.5"
+              className="flex flex-wrap gap-2"
             >
               <button
                 type="button"
                 aria-pressed={selectedScenarioFilter === 'all'}
                 onClick={() => setSelectedScenarioFilter('all')}
-                className={`rounded-full border px-2.5 py-1 text-note tabular-nums transition-colors ${
+                className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-9 sm:py-1.5 ${
                   selectedScenarioFilter === 'all'
-                    ? 'border-accent bg-raised text-accent'
-                    : 'border-line bg-canvas text-ink-muted hover:text-ink'
+                    ? 'border-accent bg-raised text-ink'
+                    : 'border-line-strong bg-canvas text-ink-muted hover:bg-raised hover:text-ink'
                 }`}
               >
                 All ({baseDisplayChips.length})
@@ -556,10 +514,10 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedScenarioFilter(sc.scenarioId)}
-                    className={`rounded-full border px-2.5 py-1 text-note tabular-nums transition-colors ${
+                    className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-9 sm:py-1.5 ${
                       active
-                        ? 'border-accent bg-raised text-accent'
-                        : 'border-line bg-canvas text-ink-muted hover:text-ink'
+                        ? 'border-accent bg-raised text-ink'
+                        : 'border-line-strong bg-canvas text-ink-muted hover:bg-raised hover:text-ink'
                     }`}
                   >
                     S{sc.scenarioNumber} ({count})
@@ -571,6 +529,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
 
           {/* Quick-Jump Item Chip Legend */}
           <div
+            role="region"
             aria-label="Question status legend"
             className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-note text-ink-muted"
           >
@@ -599,19 +558,21 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               {displayChips.map((chip) => {
-                const statusTone = chip.isCorrect
-                  ? 'border-ok/35 bg-ok/[0.09] text-ok hover:border-ok/60'
+                const statusSrLabel = chip.isCorrect
+                  ? 'Correct'
                   : chip.isUnanswered
-                    ? 'border-warn/45 bg-warn/[0.08] text-ink hover:border-accent'
-                    : 'border-bad/45 bg-bad/[0.08] text-ink hover:border-accent';
+                    ? 'Unanswered'
+                    : 'Missed';
+                const objectiveLabel = formatExamObjectiveLabel(chip.primaryTaskStatementId);
 
                 return (
                   <button
                     key={chip.itemPosition}
                     type="button"
+                    disabled={isTutorStreaming}
                     data-testid={`debrief-chip-item-${chip.itemPosition}`}
                     onClick={() => handleJumpToItem(chip)}
-                    className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-note transition-colors ${statusTone}`}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-left text-note text-ink transition-colors hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
                   >
                     {chip.isCorrect ? (
                       <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok" />
@@ -620,14 +581,16 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     ) : (
                       <X aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
                     )}
+                    <span className="sr-only">{statusSrLabel}</span>
                     <span className="font-semibold tabular-nums">
                       Q{chip.questionNumber}
                     </span>
                     {chip.scenarioNumber ? (
                       <span className="tabular-nums text-ink-faint">S{chip.scenarioNumber}</span>
                     ) : null}
-                    <span className="tabular-nums text-ink-faint">
-                      Exam objective {chip.primaryTaskStatementId}
+                    <span className="tabular-nums text-ink-faint" title={objectiveLabel}>
+                      <span className="sr-only">{objectiveLabel}</span>
+                      <span aria-hidden="true">{chip.primaryTaskStatementId}</span>
                     </span>
                     <span className="tabular-nums text-ink-muted">
                       {chip.isCorrect
@@ -636,6 +599,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     </span>
                     {chip.flagged && (
                       <Flag
+                        role="img"
                         aria-label="Flagged"
                         className="size-3 shrink-0 text-warn"
                       />
@@ -653,7 +617,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         <section
           aria-label="Lesson steps to review"
           data-testid="debrief-recommended-steps"
-          className="space-y-3 border-t border-line pt-4"
+          className="space-y-2.5 border-t border-line pt-4"
         >
           <div>
             <h3 className="text-ui font-medium text-ink">Steps to review</h3>
@@ -663,19 +627,21 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             </p>
           </div>
 
-          <ul className="space-y-2">
+          <ul className="divide-y divide-line border-y border-line">
             {recommendedSteps.map((step) => (
               <li key={`${step.lessonId}::${step.beatId}`}>
                 <Link
                   href={step.href}
                   data-testid={`debrief-recommended-step-${step.lessonId}-${step.beatId}`}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-accent/35 bg-raised px-3.5 py-3 text-ui transition-colors hover:border-accent"
+                  className="group flex min-h-11 items-start justify-between gap-3 py-3 text-ui transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <BookOpen aria-hidden="true" className="size-4 shrink-0 text-accent" />
-                      <span className="text-note font-medium text-accent">Review this:</span>
-                      <span className="font-medium text-ink break-words">{step.stepTitle}</span>
+                      <BookOpen aria-hidden="true" className="size-4 shrink-0 text-ink-faint" />
+                      <span className="text-note font-medium text-ink-muted">Review this:</span>
+                      <span className="font-medium text-accent underline-offset-4 group-hover:text-accent-hover group-hover:underline break-words">
+                        {step.stepTitle}
+                      </span>
                     </div>
                     <p className="mt-1 text-note text-ink-muted">
                       {step.lessonTitle} · Step {step.stepNumber}
@@ -684,7 +650,10 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                         : ''}
                     </p>
                   </div>
-                  <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-ink-faint transition-colors group-hover:text-accent"
+                  />
                 </Link>
               </li>
             ))}
@@ -697,7 +666,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         <section
           aria-label="Recommended lessons"
           data-testid="debrief-recommended-lessons"
-          className="space-y-3 border-t border-line pt-4"
+          className="space-y-2.5 border-t border-line pt-4"
         >
           <div>
             <h3 className="text-ui font-medium text-ink">Recommended lessons</h3>
@@ -706,29 +675,30 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             </p>
           </div>
 
-          <ul className="space-y-2">
+          <ul className="divide-y divide-line border-y border-line">
             {recommendedLessons.map((lesson) => (
               <li key={lesson.lessonId}>
                 <Link
                   href={lesson.href}
                   data-testid={`debrief-recommended-lesson-${lesson.lessonId}`}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-line bg-raised px-3.5 py-3 text-ui transition-colors hover:border-ink-faint"
+                  className="group flex min-h-11 items-start justify-between gap-3 py-3 text-ui transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <BookOpen aria-hidden="true" className="size-4 shrink-0 text-accent" />
-                      <span className="font-medium text-ink break-words">{lesson.title}</span>
-                      {lesson.isLab && (
-                        <span className="tag bg-surface">
-                          Lab
-                        </span>
-                      )}
+                      <BookOpen aria-hidden="true" className="size-4 shrink-0 text-ink-faint" />
+                      <span className="font-medium text-accent underline-offset-4 group-hover:text-accent-hover group-hover:underline break-words">
+                        {lesson.title}
+                      </span>
+                      {lesson.isLab && <span className="tag">Lab</span>}
                     </div>
                     <p className="mt-1 text-note text-ink-muted">
                       <InlineText text={lesson.reason} />
                     </p>
                   </div>
-                  <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-ink-faint transition-colors group-hover:text-accent"
+                  />
                 </Link>
               </li>
             ))}

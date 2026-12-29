@@ -710,16 +710,26 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     // E. Static design-token guard: outside-token counts never increase above baseline
     const baselineTokens = JSON.parse(
       await fs.readFile(path.resolve(process.cwd(), 'tests/visual/design-tokens.baseline.json'), 'utf8')
-    ) as { outsideTokenTextSizes: Record<string, number>; outsideTokenColors: Record<string, number> };
+    ) as {
+      themeTokens?: Record<string, string>;
+      outsideTokenTextSizes: Record<string, number>;
+      outsideTokenColors: Record<string, number>;
+    };
     const currentStatic = extractStaticDesignSnapshot(process.cwd());
+    const baseCanvasHex = baselineTokens.themeTokens?.['--color-canvas']?.toLowerCase();
+    const currentCanvasHex = currentStatic.themeTokens['--color-canvas']?.toLowerCase();
     for (const [k, count] of Object.entries(currentStatic.outsideTokenTextSizes)) {
       expect(count, `Outside-token text size ${k} exceeded baseline`).toBeLessThanOrEqual(
         baselineTokens.outsideTokenTextSizes[k] ?? 0
       );
     }
     for (const [k, count] of Object.entries(currentStatic.outsideTokenColors)) {
+      const migratedCanvasBudget =
+        baseCanvasHex && currentCanvasHex && k.toLowerCase() === currentCanvasHex
+          ? baselineTokens.outsideTokenColors[baseCanvasHex]
+          : undefined;
       expect(count, `Outside-token color ${k} exceeded baseline`).toBeLessThanOrEqual(
-        baselineTokens.outsideTokenColors[k] ?? 0
+        baselineTokens.outsideTokenColors[k] ?? migratedCanvasBudget ?? 0
       );
     }
   });

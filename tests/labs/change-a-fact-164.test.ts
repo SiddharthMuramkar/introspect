@@ -828,10 +828,10 @@ describe('What-if Lab: change_a_fact form (#164)', () => {
   it('renders ChangeAFactView cleanly across open, wrong, solved, trick, free, and post-reset states', () => {
     const player = playSample();
 
-    // 1. Open state: panel frame, no nested panel, no Ask about this, Next disabled, Best answer now on A
+    // 1. Open state: no outer .panel wrapper (eliminating nested panels), no Ask about this, Next disabled, Best answer now on A
     const openHtml = renderViewHtml(player.screen);
     expect(openHtml).toMatch(/data-testid="what-if-lab-widget"/);
-    expect(openHtml.match(/\bpanel\b/g)).toHaveLength(1);
+    expect(openHtml.match(/\bpanel\b/g)).toBeNull();
     expect(openHtml).not.toMatch(/What-if Lab|Request Lab/);
     expect(openHtml).toContain('Click the sentence that decides.');
     expect(openHtml).toContain('data-testid="lab-card-stock"');
