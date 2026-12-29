@@ -105,6 +105,12 @@ export interface MockPracticeSummaryDTO {
   resultsUrl: string;
 }
 
+export interface MockExamScenarioSummaryDTO {
+  scenarioId: string;
+  archetype: string;
+  displayOrder: number;
+}
+
 export interface MockExamSummaryDTO {
   formId: string;
   stableFormId: string;
@@ -115,6 +121,7 @@ export interface MockExamSummaryDTO {
   timeLimitMinutes: number;
   scenarioCount: number;
   itemCount: number;
+  scenarios?: MockExamScenarioSummaryDTO[];
   isPublished: boolean;
   isColdBaselineForm: boolean;
   href: string;
@@ -132,6 +139,7 @@ export interface MockExamIndexDTO {
   allDomainsMastered: boolean;
   readinessGaps: MockReadinessGapDTO[];
   openReviewFlags: OpenReviewFlagDTO[];
+  practicedScenarioArchetypes?: string[];
   mocks: MockExamSummaryDTO[];
 }
 

@@ -3,8 +3,9 @@ import type { Pool, PoolClient } from 'pg';
 import { isPoolInstance, type DbQueryable } from '@/lib/content/projections';
 import { lockLearnerRow, resolveAuthoritativeTxNow } from '@/lib/db/learner-lock';
 import { withPoolTransaction } from '@/lib/db/pool';
+import { analyzeMockExamScenarios } from '@/lib/mocks/scenarios';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
-import type { MockResultMetadataDTO } from '@/lib/mocks/types';
+import type { MockExamScenarioSummaryDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
   getAttemptResultsForLearner,
   loadReleaseLessonTeachingCatalog,
@@ -794,9 +795,33 @@ export async function getSuggestedNextMockForLearner(
   }
 
   const queryForms = () =>
-    db.query<{ form_id: string; stable_form_id: string; display_order: number }>(
-      `SELECT af.form_id, af.stable_form_id, af.display_order
+    db.query<{
+      form_id: string;
+      stable_form_id: string;
+      display_order: number;
+      scenarios_json: unknown;
+    }>(
+      `SELECT
+         af.form_id,
+         af.stable_form_id,
+         af.display_order,
+         COALESCE(sc_agg.scenarios_json, '[]'::json) AS scenarios_json
          FROM assessment_forms af
+         LEFT JOIN (
+           SELECT
+             form_id,
+             json_agg(
+               json_build_object(
+                 'scenarioId', scenario_id,
+                 'archetype', archetype,
+                 'displayOrder', display_order
+               )
+               ORDER BY display_order ASC, scenario_id ASC
+             ) AS scenarios_json
+           FROM scenarios
+          WHERE content_release_id = $1
+          GROUP BY form_id
+         ) sc_agg ON sc_agg.form_id = af.form_id
         WHERE af.content_release_id = $1
           AND af.form_kind = 'mock_exam'
           AND EXISTS (
@@ -810,11 +835,14 @@ export async function getSuggestedNextMockForLearner(
     );
 
   const queryTaken = () =>
-    db.query<{ stable_form_id: string }>(
-      `SELECT stable_form_id
+    db.query<{
+      stable_form_id: string;
+      attempt_kind: string;
+      scenario_breakdown_json: unknown;
+    }>(
+      `SELECT stable_form_id, attempt_kind, scenario_breakdown_json
          FROM mock_results
-        WHERE learner_id = $1
-          AND attempt_kind = 'first_attempt'`,
+        WHERE learner_id = $1`,
       [learnerId]
     );
 
@@ -822,17 +850,60 @@ export async function getSuggestedNextMockForLearner(
     ? await Promise.all([queryForms(), queryTaken()])
     : [await queryForms(), await queryTaken()];
 
-  const takenStableIds = new Set(takenRes.rows.map((r) => r.stable_form_id));
-  const nextMock = formsRes.rows.find((row) => !takenStableIds.has(row.stable_form_id));
+  const takenStableIds = new Set(
+    takenRes.rows
+      .filter((r) => r.attempt_kind === 'first_attempt')
+      .map((r) => r.stable_form_id)
+  );
+  const practicedArchetypes: string[] = [];
+  for (const row of takenRes.rows) {
+    if (!Array.isArray(row.scenario_breakdown_json)) continue;
+    for (const entry of row.scenario_breakdown_json) {
+      if (entry && typeof entry === 'object') {
+        const arch = (entry as Record<string, unknown>).archetype;
+        if (typeof arch === 'string') {
+          practicedArchetypes.push(arch);
+        }
+      }
+    }
+  }
 
+  const analysis = analyzeMockExamScenarios({
+    mocks: formsRes.rows.map((row) => {
+      const scenarios: MockExamScenarioSummaryDTO[] = Array.isArray(row.scenarios_json)
+        ? row.scenarios_json
+            .filter(
+              (entry): entry is Record<string, unknown> =>
+                Boolean(entry) && typeof entry === 'object'
+            )
+            .map((entry) => ({
+              scenarioId: String(entry.scenarioId ?? ''),
+              archetype: String(entry.archetype ?? ''),
+              displayOrder: Number(entry.displayOrder ?? 0),
+            }))
+            .filter((s) => s.scenarioId && s.archetype)
+        : [];
+      return {
+        formId: row.form_id,
+        stableFormId: row.stable_form_id,
+        displayOrder: Number(row.display_order),
+        isSubmitted: takenStableIds.has(row.stable_form_id),
+        scenarios,
+      };
+    }),
+    practicedScenarioArchetypes: practicedArchetypes,
+    hasSubmittedAnyMock: takenRes.rows.length > 0,
+  });
+
+  const nextMock = analysis.suggestedMock;
   if (!nextMock) {
     return { kind: 'course', label: 'Back to course', href: '/course' };
   }
 
   return {
     kind: 'mock_exam',
-    label: `Open mock exam ${Number(nextMock.display_order)}`,
-    href: `/mocks/${encodeURIComponent(nextMock.form_id)}`,
+    label: `Open mock exam ${nextMock.displayOrder}`,
+    href: `/mocks/${encodeURIComponent(nextMock.formId)}`,
   };
 }
 

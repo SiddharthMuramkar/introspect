@@ -9,6 +9,7 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { readAttemptExpiredUnsavedAnswers } from '@/lib/assessments/offline-buffer';
 import { computeResultsExpiredUnsavedDiff } from '@/lib/assessments/offline-save';
+import { getScenarioShortName } from '@/lib/assessments/scenario-labels';
 import {
   buildItemTeachingStepPlan,
   type ItemTeachingStepPlan,
@@ -148,7 +149,7 @@ function getDomainStatusMeta(pct: number): { label: string; badgeClass: string }
 interface MockQuestionReviewCardProps {
   item: ResultsItemDTO;
   scenarioId: string | null;
-  scenarioNumber: number | null;
+  scenarioLabel: string | null;
   debriefUrl: string;
   teachingStepPlan?: ItemTeachingStepPlan;
   renderItemActions?: (item: ResultsItemDTO) => React.ReactNode;
@@ -160,7 +161,7 @@ interface MockQuestionReviewCardProps {
 function MockQuestionReviewCardImpl({
   item,
   scenarioId,
-  scenarioNumber,
+  scenarioLabel,
   debriefUrl,
   teachingStepPlan,
   renderItemActions,
@@ -212,10 +213,10 @@ function MockQuestionReviewCardImpl({
               <span className="font-semibold text-ink tabular-nums">
                 Question {item.itemPosition + 1}
               </span>
-              {scenarioNumber !== null && (
+              {scenarioLabel && (
                 <>
                   <span className="text-ink-faint">·</span>
-                  <span className="text-ink-muted">Scenario {scenarioNumber}</span>
+                  <span className="text-ink-muted">{scenarioLabel}</span>
                 </>
               )}
               <span className="text-ink-faint">·</span>
@@ -259,10 +260,10 @@ function MockQuestionReviewCardImpl({
             <span className="font-semibold text-ink tabular-nums">
               Question {item.itemPosition + 1}
             </span>
-            {scenarioNumber !== null && (
+            {scenarioLabel && (
               <>
                 <span className="text-ink-faint">·</span>
-                <span className="text-ink-muted">Scenario {scenarioNumber}</span>
+                <span className="text-ink-muted">{scenarioLabel}</span>
               </>
             )}
             <span className="text-ink-faint">·</span>
@@ -626,9 +627,17 @@ export function MockExamResultsView({
   }, [results.attemptId, debriefActionSlot, initialHasExistingDebrief]);
 
   const scenarioLabelById = useMemo(() => {
-    const map = new Map<string, { number: number; title: string }>();
+    const map = new Map<string, { number: number; title: string; shortName: string }>();
     mockMeta.scenarios.forEach((sc, idx) => {
-      map.set(sc.scenarioId, { number: idx + 1, title: sc.title });
+      map.set(sc.scenarioId, {
+        number: idx + 1,
+        title: sc.title,
+        shortName: getScenarioShortName({
+          archetype: sc.archetype,
+          title: sc.title,
+          scenarioNumber: idx + 1,
+        }),
+      });
     });
     return map;
   }, [mockMeta.scenarios]);
@@ -1418,6 +1427,13 @@ export function MockExamResultsView({
               {mockMeta.scenarios.map((sc, idx) => {
                 const score = scenarioScoreById.get(sc.scenarioId);
                 const isSelected = selectedScenarioId === sc.scenarioId;
+                const shortName =
+                  scenarioLabelById.get(sc.scenarioId)?.shortName ??
+                  getScenarioShortName({
+                    archetype: sc.archetype,
+                    title: sc.title,
+                    scenarioNumber: idx + 1,
+                  });
                 return (
                   <button
                     key={sc.scenarioId}
@@ -1431,7 +1447,7 @@ export function MockExamResultsView({
                         : 'border-line bg-surface text-ink-muted hover:text-ink'
                     }`}
                   >
-                    Scenario {idx + 1}
+                    {shortName}
                     {score ? ` (${score.correct}/${score.total})` : ''}
                   </button>
                 );
@@ -1549,7 +1565,7 @@ export function MockExamResultsView({
                       key={item.itemPosition}
                       item={item}
                       scenarioId={scenarioId}
-                      scenarioNumber={scenarioInfo?.number ?? null}
+                      scenarioLabel={scenarioInfo?.shortName ?? null}
                       debriefUrl={results.debriefUrl}
                       teachingStepPlan={itemTeachingStepPlan.get(item.itemPosition)}
                       renderItemActions={renderItemActions}
