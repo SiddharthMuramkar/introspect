@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/course',
@@ -53,7 +56,8 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import { LessonEndScreen } from '@/components/lesson/LessonQuizPanel';
-import { getPublicLesson } from '@/lib/content/projections';
+import { getPublicLesson, type GuideDifferenceDTO } from '@/lib/content/projections';
+import { GuideDifferencesDocumentSchema } from '@/lib/content/schemas';
 import {
   getCourseHomeForLearner,
   getTopicDetailForLearner,
@@ -493,6 +497,34 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
   });
 
   it('About the exam (/course/overview) keeps exam objectives & weights, uses plain words, and shows "CCAR-F v1.2" at most once', () => {
+    const loadGuideDiffDtos = (relPath: string): GuideDifferenceDTO[] => {
+      const raw = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      const parsed = GuideDifferencesDocumentSchema.parse(parseYaml(raw));
+      return parsed.differences.map((entry, idx) => ({
+        diffId: entry.id,
+        domainId: (entry.domain_id.replace(/^domain-/, 'd') as GuideDifferenceDTO['domainId']),
+        examObjective: entry.exam_objective,
+        situation: entry.situation,
+        examGuideSays: entry.exam_guide_says,
+        todaySays: entry.today_says,
+        lessonId: entry.lesson_id,
+        lessonTitle: entry.lesson_title,
+        beatId: entry.beat_id,
+        stepNumber: entry.step_number,
+        docTitle: entry.doc_title,
+        docUrl: entry.doc_url,
+        docSlug: entry.doc_slug,
+        checkedDate: entry.checked_date,
+        displayOrder: idx,
+      }));
+    };
+
+    const realGuideDifferences = loadGuideDiffDtos('content/guide-differences.yaml');
+    const lookLockGuideDifferences = loadGuideDiffDtos(
+      'content/fixtures/look-lock/guide-differences.yaml'
+    );
+    expect(realGuideDifferences.length).toBeGreaterThanOrEqual(20);
+
     const html = renderToStaticMarkup(
       React.createElement(CourseOverviewView, {
         learnerEmail: 'learner@example.com',
@@ -522,6 +554,26 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
             displayOrder: 0,
           },
         ],
+        guideDifferences: realGuideDifferences,
+      })
+    );
+
+    const lookLockHtml = renderToStaticMarkup(
+      React.createElement(CourseOverviewView, {
+        learnerEmail: 'learner@example.com',
+        primaryAction: {
+          href: '/lessons/topic-1-1-lesson-1',
+          ctaLabel: 'Continue lesson',
+        },
+        domainObjectives: {
+          d1: [
+            {
+              taskStatementId: '1.1',
+              title: 'Design and implement agentic loops for autonomous task execution',
+            },
+          ],
+        },
+        guideDifferences: lookLockGuideDifferences,
       })
     );
 
@@ -546,6 +598,9 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
 
     assertNoCourseHome('About the exam', html);
     assertPlainLearnerText('About the exam', html, { allowOverviewExamWordsRow: true });
+    assertPlainLearnerText('About the exam (look-lock fixture guide differences)', lookLockHtml, {
+      allowOverviewExamWordsRow: true,
+    });
   });
 
   it('Topic Detail renders the compact 7-part layout with plain words, zero author summary/objective descriptions, zero "0 / 8" or "Not started", and exact Anthropic objective titles', () => {

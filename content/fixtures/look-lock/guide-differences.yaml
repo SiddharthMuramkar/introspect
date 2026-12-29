@@ -40,7 +40,7 @@ differences:
     domain_id: d3
     exam_objective: "3.1"
     situation: "Relying on a PreToolUse hook callback when it throws an error"
-    exam_guide_says: "A hook is a deterministic rule that blocks a disallowed tool call every time."
+    exam_guide_says: "A hook is a code rule that blocks a disallowed tool call every time."
     today_says: "An Agent SDK hook callback that throws lets the tool call continue unless onFailure is set to block."
     lesson_id: topic-3-1-lesson-1
     lesson_title: "Fix a project hook file"

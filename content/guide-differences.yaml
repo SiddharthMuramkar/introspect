@@ -76,7 +76,7 @@ differences:
     domain_id: domain-1
     exam_objective: "1.4"
     situation: "Enforcing a mandatory rule with an Agent SDK hook"
-    exam_guide_says: "A hook is a deterministic guarantee, while a prompt instruction is not."
+    exam_guide_says: "A hook is a code guarantee that runs every time, while a prompt instruction is not."
     today_says: "An Agent SDK hook callback that throws lets the tool call continue unless onFailure is set to block."
     lesson_id: topic-1-3-lesson-1
     lesson_title: "Make a rule the agent can't skip"
