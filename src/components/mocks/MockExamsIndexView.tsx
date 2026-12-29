@@ -10,6 +10,11 @@ import {
 } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { formatRemainingTime } from '@/lib/mocks/format-remaining';
+import {
+  analyzeMockExamScenarios,
+  formatMockExamScenarioLine,
+  formatMockIndexReassuranceNote,
+} from '@/lib/mocks/scenarios';
 import type { MockExamIndexDTO } from '@/lib/mocks/types';
 
 export interface MockExamsIndexViewProps {
@@ -32,9 +37,21 @@ function getAccuracyBarClass(pct: number): string {
 export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewProps) {
   const { mocks, activeAttempt, openReviewFlags } = data;
 
-  const firstUntakenMock = mocks.find((m) => m.firstAttempt === null) ?? null;
-  const nextUntakenMock = firstUntakenMock ?? mocks[0] ?? null;
-  const highlightedNextMockId = !activeAttempt ? (firstUntakenMock?.formId ?? null) : null;
+  const scenarioAnalysis = analyzeMockExamScenarios({
+    mocks: mocks.map((m) => ({
+      formId: m.formId,
+      stableFormId: m.stableFormId,
+      displayOrder: m.displayOrder,
+      isSubmitted: m.firstAttempt !== null,
+      scenarios: m.scenarios,
+      mock: m,
+    })),
+    practicedScenarioArchetypes: data.practicedScenarioArchetypes,
+  });
+
+  const suggestedMock = scenarioAnalysis.suggestedMock?.mock ?? null;
+  const nextUntakenMock = suggestedMock ?? mocks[0] ?? null;
+  const highlightedNextMockId = !activeAttempt ? (suggestedMock?.formId ?? null) : null;
   const nextMockTitle = nextUntakenMock
     ? formatMockExamName({
         displayOrder: nextUntakenMock.displayOrder,
@@ -43,6 +60,12 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
         rawTitle: nextUntakenMock.title,
       })
     : 'Mock exam 1';
+
+  const reassuranceNote = formatMockIndexReassuranceNote({
+    suggestedMockTitle: suggestedMock ? nextMockTitle : null,
+    suggestedNewScenarioCount: scenarioAnalysis.suggestedNewScenarioCount,
+    hasSubmittedAnyMock: scenarioAnalysis.hasSubmittedAnyMock,
+  });
 
   const primaryCta = activeAttempt
     ? {
@@ -93,7 +116,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                 data-testid="mocks-index-nothing-starts-note"
                 className="mt-2.5 text-note text-ink-faint"
               >
-                Nothing starts until you press Start.
+                {reassuranceNote}
               </p>
             )}
           </div>
@@ -119,6 +142,9 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
               const isActiveCard = cardActiveAttempt !== null;
               const isNext = !isActiveCard && highlightedNextMockId === mock.formId;
               const isSingleLinkRow = !taken && !isActiveCard;
+              const scenarioLine = formatMockExamScenarioLine(
+                scenarioAnalysis.scenariosByFormId.get(mock.formId) ?? []
+              );
               const resumeHref = cardActiveAttempt
                 ? cardActiveAttempt.resumeUrl ||
                   `/attempts/${encodeURIComponent(cardActiveAttempt.attemptId)}`
@@ -138,17 +164,27 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                     <Link
                       href={mock.href}
                       aria-label={`Open ${plainTitle.toLowerCase()}`}
-                      className="group flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-xl px-4 py-3.5 transition-colors hover:bg-raised/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="group block rounded-xl px-4 py-3.5 transition-colors hover:bg-raised/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      <span className="text-body font-medium text-ink transition-colors group-hover:text-accent group-hover:underline underline-offset-4">
-                        {plainTitle}
+                      <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+                        <span className="text-body font-medium text-ink transition-colors group-hover:text-accent group-hover:underline underline-offset-4">
+                          {plainTitle}
+                        </span>
+                        <span
+                          data-testid={`mock-index-open-${mock.formId}`}
+                          className="btn-quiet shrink-0"
+                        >
+                          Open
+                        </span>
                       </span>
-                      <span
-                        data-testid={`mock-index-open-${mock.formId}`}
-                        className="btn-quiet shrink-0"
-                      >
-                        Open
-                      </span>
+                      {scenarioLine && (
+                        <span
+                          data-testid={`mock-index-scenarios-${mock.formId}`}
+                          className="mt-1 block text-note text-ink-faint"
+                        >
+                          {scenarioLine}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -248,6 +284,15 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       )}
                     </div>
                   </div>
+
+                  {scenarioLine && (
+                    <p
+                      data-testid={`mock-index-scenarios-${mock.formId}`}
+                      className="mt-1 text-note text-ink-faint"
+                    >
+                      {scenarioLine}
+                    </p>
+                  )}
 
                   {mock.firstAttempt && mock.firstAttempt.domainBreakdown.length > 0 && (
                     <details

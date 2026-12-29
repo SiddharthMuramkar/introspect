@@ -255,6 +255,11 @@ export interface CourseOutlineDTO {
     description: string;
     scenarioCount: number;
     itemCount: number;
+    scenarios?: Array<{
+      scenarioId: string;
+      archetype: ScenarioArchetype;
+      displayOrder: number;
+    }>;
   }>;
 }
 
@@ -535,6 +540,7 @@ export async function getCourseOutline(
       description: string;
       item_count: number;
       scenario_count: number;
+      scenarios_json: unknown;
     }>(
       `SELECT
          af.form_id,
@@ -550,7 +556,8 @@ export async function getCourseOutline(
          af.display_order,
          af.description,
          COALESCE(fi_counts.item_count, 0) AS item_count,
-         COALESCE(sc_counts.scenario_count, 0) AS scenario_count
+         COALESCE(sc_counts.scenario_count, 0) AS scenario_count,
+         COALESCE(sc_counts.scenarios_json, '[]'::json) AS scenarios_json
        FROM assessment_forms af
        LEFT JOIN (
          SELECT form_id, count(*)::int AS item_count
@@ -559,7 +566,17 @@ export async function getCourseOutline(
           GROUP BY form_id
        ) fi_counts ON fi_counts.form_id = af.form_id
        LEFT JOIN (
-         SELECT form_id, count(*)::int AS scenario_count
+         SELECT
+           form_id,
+           count(*)::int AS scenario_count,
+           json_agg(
+             json_build_object(
+               'scenarioId', scenario_id,
+               'archetype', archetype,
+               'displayOrder', display_order
+             )
+             ORDER BY display_order ASC, scenario_id ASC
+           ) AS scenarios_json
            FROM scenarios
           WHERE content_release_id = $1
           GROUP BY form_id
@@ -655,6 +672,29 @@ export async function getCourseOutline(
       });
       topicTestsByTopic.set(form.topic_id, list);
     } else if (form.form_kind === 'mock_exam') {
+      const parsedScenarios: Array<{
+        scenarioId: string;
+        archetype: ScenarioArchetype;
+        displayOrder: number;
+      }> = [];
+      if (Array.isArray(form.scenarios_json)) {
+        for (const entry of form.scenarios_json) {
+          if (!entry || typeof entry !== 'object') continue;
+          const obj = entry as Record<string, unknown>;
+          const scenarioId = typeof obj.scenarioId === 'string' ? obj.scenarioId : '';
+          const archetype = typeof obj.archetype === 'string' ? obj.archetype : '';
+          const displayOrder = Number(obj.displayOrder);
+          if (!scenarioId || !archetype || !Number.isFinite(displayOrder)) continue;
+          parsedScenarios.push({
+            scenarioId,
+            archetype: archetype as ScenarioArchetype,
+            displayOrder,
+          });
+        }
+        parsedScenarios.sort(
+          (a, b) => a.displayOrder - b.displayOrder || a.scenarioId.localeCompare(b.scenarioId)
+        );
+      }
       mockExams.push({
         formId: form.form_id,
         stableFormId: form.stable_form_id,
@@ -665,6 +705,7 @@ export async function getCourseOutline(
         description: form.description,
         scenarioCount: Number(form.scenario_count),
         itemCount: Number(form.item_count),
+        scenarios: parsedScenarios,
       });
     }
   }

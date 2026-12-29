@@ -39,9 +39,11 @@ import {
 } from '@/lib/recall/calendar';
 import { getCourseHomeRecallSummary } from '@/lib/recall/service';
 import type { RecallCourseHomeSummaryDTO } from '@/lib/recall/types';
+import { analyzeMockExamScenarios } from '@/lib/mocks/scenarios';
 import { getLearnerMockResultsByForm } from '@/lib/mocks/service';
 import type {
   MockDomainBreakdownRowDTO,
+  MockExamScenarioSummaryDTO,
   MockFirstAttemptSummaryDTO,
   OpenReviewFlagDTO,
 } from '@/lib/mocks/types';
@@ -196,6 +198,7 @@ export interface CourseHomeMockExamDTO {
   timeLimitSeconds: number;
   scenarioCount: number;
   itemCount: number;
+  scenarios?: MockExamScenarioSummaryDTO[];
   displayOrder: number;
   description: string;
   isPublished: boolean;
@@ -364,6 +367,7 @@ export interface ResolvePrimaryActionInput {
   completedTopicTestFormIds?: ReadonlySet<string>;
   openReviewFlags?: readonly OpenReviewFlagDTO[];
   hasAnyMockResults?: boolean;
+  practicedScenarioArchetypes?: readonly string[];
 }
 
 interface RawLearnerLessonProgressRow {
@@ -954,6 +958,7 @@ function resolveFallbackCourseHomePrimaryAction(
     completedTopicTestFormIds = new Set<string>(),
     openReviewFlags = [],
     hasAnyMockResults: explicitHasAnyMockResults,
+    practicedScenarioArchetypes,
   } = input;
 
   const orderedMocks = [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder);
@@ -1302,10 +1307,24 @@ function resolveFallbackCourseHomePrimaryAction(
     orderedMocks.length >= CANONICAL_MOCK_EXAMS.length &&
     untouchedMocks.length === 0;
 
+  const mockScenarioAnalysis = analyzeMockExamScenarios({
+    mocks: orderedMocks.map((m) => ({
+      formId: m.formId,
+      stableFormId: m.stableFormId,
+      displayOrder: m.displayOrder,
+      isSubmitted: m.firstAttemptScore !== null,
+      scenarios: m.scenarios,
+      mock: m,
+    })),
+    practicedScenarioArchetypes,
+    hasSubmittedAnyMock: hasAnyMockResults,
+  });
+
   const buildMockExamAction = (): CourseHomePrimaryActionDTO => {
-    // Priority 6: Next untouched Mock Exam (1..4)
-    if (untouchedMocks.length > 0) {
-      const nextMock = untouchedMocks[0];
+    // Priority 6: Next untouched Mock Exam (1..4), preferring the unsubmitted mock
+    // with the most unpracticed scenarios (tie-broken by first in order, Issue #189).
+    const nextMock = mockScenarioAnalysis.suggestedMock?.mock ?? untouchedMocks[0] ?? null;
+    if (nextMock) {
       const nextMockTitle = formatMockExamName({
         displayOrder: nextMock.displayOrder,
         stableFormId: nextMock.stableFormId,
@@ -1819,6 +1838,7 @@ function buildMockExamSummaries(
     timeLimitSeconds: number;
     scenarioCount: number;
     itemCount: number;
+    scenarios?: MockExamScenarioSummaryDTO[];
     displayOrder: number;
     description: string;
     isPublished: boolean;
@@ -1863,6 +1883,7 @@ function buildMockExamSummaries(
           timeLimitSeconds: m.timeLimitSeconds,
           scenarioCount: m.scenarioCount,
           itemCount: m.itemCount,
+          scenarios: m.scenarios ?? [],
           displayOrder: m.displayOrder,
           description: m.description,
           isPublished: true,
@@ -1889,6 +1910,7 @@ function buildMockExamSummaries(
         timeLimitSeconds: match.timeLimitSeconds,
         scenarioCount: match.scenarioCount,
         itemCount: match.itemCount,
+        scenarios: match.scenarios ?? [],
         displayOrder: canonical.displayOrder,
         description: match.description,
         isPublished: match.itemCount > 0,
@@ -1902,6 +1924,7 @@ function buildMockExamSummaries(
       timeLimitSeconds: canonical.timeLimitSeconds,
       scenarioCount: canonical.scenarioCount,
       itemCount: canonical.itemCount,
+      scenarios: [],
       displayOrder: canonical.displayOrder,
       description: canonical.description,
       isPublished: false,
@@ -2119,6 +2142,7 @@ export async function getCourseHomeForLearner(
     completedTopicTestFormIds,
     openReviewFlags,
     hasAnyMockResults: mockResultsSummary.hasAnyMockResult,
+    practicedScenarioArchetypes: mockResultsSummary.practicedScenarioArchetypes,
   });
 
   const publishedTopics = examDomains.reduce((sum, d) => sum + d.topics.length, 0);

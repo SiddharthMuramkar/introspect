@@ -44,6 +44,7 @@ import {
 } from '@/lib/assessments/offline-save';
 import {
   formatScenarioHeading,
+  resolveScenarioShortNameOrNull,
   stripScenarioPrefix,
 } from '@/lib/assessments/scenario-labels';
 import type {
@@ -775,7 +776,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           scenarioId: scId,
           scenarioNumber: groups.length + 1,
           title: `Scenario ${groups.length + 1}`,
-          archetype: 'A1',
+          archetype: '',
           bodyMarkdown: '',
           artifacts: [],
           items: scItems,
@@ -788,7 +789,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         scenarioId: 'general',
         scenarioNumber: groups.length + 1,
         title: 'General Items',
-        archetype: 'A1',
+        archetype: '',
         bodyMarkdown: '',
         artifacts: [],
         items: ungrouped,
@@ -810,6 +811,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   }, [currentItem, scenarioGroups]);
 
   const currentScenarioId = currentScenarioGroup?.scenarioId ?? 'general';
+  const currentScenarioShortName = currentScenarioGroup
+    ? resolveScenarioShortNameOrNull({
+        archetype: currentScenarioGroup.archetype,
+        title: currentScenarioGroup.title,
+      })
+    : null;
   const withinScenarioIndex = useMemo(() => {
     if (!currentScenarioGroup || !currentItem) return 0;
     const idx = currentScenarioGroup.items.findIndex(
@@ -3092,8 +3099,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                <span className="text-note font-semibold text-accent">
+                <span
+                  data-testid="mock-scenario-header-label"
+                  className="text-note font-semibold text-accent"
+                >
                   Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}
+                  {currentScenarioShortName ? ` · ${currentScenarioShortName}` : ''}
                 </span>
               </div>
 
