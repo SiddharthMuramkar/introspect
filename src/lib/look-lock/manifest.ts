@@ -147,8 +147,9 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'test-results-fail',
   'test-results-round-done',
 
-  // Mock Exam (19)
+  // Mock Exam (20)
   'mocks',
+  'mocks-new-scenarios',
   'mock-start',
   'mock-start-readiness',
   'mock-start-readiness-open',
