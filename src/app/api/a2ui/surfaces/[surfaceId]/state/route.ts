@@ -15,7 +15,9 @@ import {
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
 import { patchProductionSurfaceWithRevision } from '@/lib/a2ui/surface-store';
+import { getServerClock } from '@/lib/testing/adapters';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 
 export const dynamic = 'force-dynamic';
@@ -175,6 +177,23 @@ export async function PATCH(
         surface: patchRes.currentSurface,
       };
       return NextResponse.json(conflictBody, { status: 409 });
+    }
+
+    if (
+      prodSession.sessionKind === 'lesson' &&
+      prodSession.lessonId &&
+      !learner.isGuest
+    ) {
+      const pool = await getDbPool();
+      await pool.query(
+        `UPDATE lesson_progress
+            SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                updated_at = CASE WHEN status = 'not_started' THEN $3 ELSE updated_at END,
+                last_worked_at = $3
+          WHERE learner_id = $1
+            AND lesson_id = $2`,
+        [learner.learnerId, prodSession.lessonId, getServerClock().now()]
+      );
     }
 
     const okBody: SurfaceStatePatchResponse = {

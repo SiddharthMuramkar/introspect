@@ -42,4 +42,7 @@ mock_exams:
   - mock-exams/mock-exam-2/manifest.yaml
   - mock-exams/mock-exam-3/manifest.yaml
   - mock-exams/mock-exam-4/manifest.yaml
+guide_differences: guide-differences.yaml
+exam_words: exam-words.yaml
+question_differences: question-differences.yaml
 approvals: approvals.yaml

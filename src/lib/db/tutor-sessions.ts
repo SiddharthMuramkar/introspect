@@ -491,6 +491,7 @@ export async function createOrGetPinnedLessonSession(params: {
   pinnedCorpusNamespace: string;
   totalBeats: number;
   fromQuestions?: boolean;
+  fromLookup?: boolean;
 }): Promise<{ session: TutorSessionRow; isNew: boolean; progress: LessonProgressDTO }> {
   const now = getServerClock().now();
   const safeTotalBeats = Math.max(1, params.totalBeats);
@@ -544,8 +545,8 @@ export async function createOrGetPinnedLessonSession(params: {
       session = mapTutorSessionRow(existingRes.rows[0]);
     }
 
-    const skipWorkBump = Boolean(params.fromQuestions);
-    // Initialize lesson_progress to in_progress (unless opened from /questions) and bump
+    const skipWorkBump = Boolean(params.fromQuestions || params.fromLookup);
+    // Initialize lesson_progress to in_progress (unless opened from /questions or lookup) and bump
     // last_worked_at on normal lesson opens in this single upsert (0 extra queries).
     const progRes = await client.query<RawLessonProgressRow>(
       `INSERT INTO lesson_progress (

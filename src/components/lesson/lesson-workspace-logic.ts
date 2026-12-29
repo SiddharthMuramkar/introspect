@@ -78,6 +78,7 @@ export async function requestLessonSession(
     ensureBeatId?: string | null;
     ensureBeatIndex?: number | null;
     fromQuestions?: boolean;
+    fromLookup?: boolean;
     timeoutMs?: number;
   }
 ): Promise<{ status: number; body: unknown }> {
@@ -87,7 +88,9 @@ export async function requestLessonSession(
   } else if (typeof options?.ensureBeatIndex === 'number' && Number.isInteger(options.ensureBeatIndex)) {
     qs.set('beatIndex', String(options.ensureBeatIndex));
   }
-  if (options?.fromQuestions) {
+  if (options?.fromLookup) {
+    qs.set('from', 'lookup');
+  } else if (options?.fromQuestions) {
     qs.set('from', 'questions');
   }
   const signal =

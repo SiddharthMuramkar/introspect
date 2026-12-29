@@ -124,9 +124,9 @@ teaching_beats:
       explain: |
         In Step 1, you ran tools by hand; now your harness needs a stopping rule.
 
-        Every reply carries two parts: `content`, a list of **blocks** (JSON items like text or `tool_use` requests), and `stop_reason`, an API status tag. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write per reply. Several `stop_reason` values exist, including `tool_use` (tools requested), `end_turn` (reply finished), and `max_tokens` (output cap hit).
+        Every reply carries `content`, a list of **blocks** (JSON items like text or `tool_use`), and `stop_reason`, an API status tag. A **token** is a piece of text, often part of a word; `max_tokens` caps reply length. The exam guide names two `stop_reason` values: `tool_use` (tools requested) and `end_turn` (reply finished). Today there are nine, including `max_tokens` (cap hit), `pause_turn`, `refusal`, and `model_context_window_exceeded`.
 
-        Different rules check different parts of a reply, enforced in code every time (the exam says *deterministic*). For long jobs, ask for smaller parts; if a cut-off reply won't finish, stop with a clear error.
+        Different rules check different parts of a reply in code every time (the exam says *deterministic*). For long jobs, ask for smaller parts; if a cut-off reply won't finish, stop with a clear error.
       try_it: "Check the settings and four replies below. Pick your guess for how many go right. Click **Run**. Test other settings until all four go right."
       opener: "Guess how many replies the starting settings handle, then click **Run**. After testing a few rules, which reply surprised you?"
       starters:

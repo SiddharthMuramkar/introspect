@@ -443,6 +443,8 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   activePair: ActiveReleasePairDTO;
   learnerId: string;
   pool: Awaited<ReturnType<typeof getDbPool>>;
+  ensureBeatId?: string | null;
+  ensureBeatIndex?: number | null;
 }): Promise<LoadedTutorSessionContext | null> {
   const { session, activePair, learnerId, pool } = params;
   const lessonId = session.lessonId;
@@ -764,6 +766,26 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     }
   }
 
+  const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
+    ensureBeatId: params.ensureBeatId,
+    ensureBeatIndex: params.ensureBeatIndex,
+    currentBeat,
+    beats: effectiveBeats,
+    session: finalSession,
+    learnerId,
+    lessonId: effectiveLesson.lessonId,
+    existingSurfaces: finalSurfaces,
+    citations,
+    lessonTaskStatementIds,
+    pool,
+  });
+  finalSurfaces = ensuredRequested.surfaces;
+  for (const err of ensuredRequested.widgetErrors) {
+    if (!widgetErrors.some((w) => w.assetId === err.assetId)) {
+      widgetErrors.push(err);
+    }
+  }
+
   if (finalSession.lessonView === 'quiz' && quizAssetIds.length > 0) {
     const openedQuiz = await ensureQuizSurfacesOpened({
       sessionId: finalSession.id,
@@ -819,6 +841,8 @@ interface StartOrResumeLessonSessionParams {
   ensureBeatIndex?: number | null;
   /** When true (opened from `/questions` refresher link), do not mark Lesson worked on today. */
   fromQuestions?: boolean;
+  /** When true (opened from About the exam lookup link), do not alter Lesson status, beat, or last_worked_at. */
+  fromLookup?: boolean;
 }
 
 async function maybeEnsureRequestedBeatWidgets(params: {
@@ -969,6 +993,8 @@ async function loadLessonSession(
           activePair: resolvedActivePair,
           learnerId: params.learnerId,
           pool,
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1101,6 +1127,8 @@ async function loadLessonSession(
           activePair: resolvedActivePair,
           learnerId: params.learnerId,
           pool,
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1192,7 +1220,12 @@ async function loadLessonSession(
           totalBeats: beats.length,
           existingProgress,
         });
-        if (!forTutorTurn && !params.fromQuestions && progress.status === 'not_started') {
+        if (
+          !forTutorTurn &&
+          !params.fromQuestions &&
+          !params.fromLookup &&
+          progress.status === 'not_started'
+        ) {
           const startedAt = getServerClock().now();
           await pool.query(
             `UPDATE lesson_progress
@@ -1368,6 +1401,7 @@ async function loadLessonSession(
         pinnedCorpusNamespace: activePair.pineconeNamespace,
         totalBeats: beats.length,
         fromQuestions: params.fromQuestions,
+        fromLookup: params.fromLookup,
       });
       session = created.session;
 
@@ -1390,6 +1424,8 @@ async function loadLessonSession(
           activePair,
           learnerId: params.learnerId,
           pool,
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };

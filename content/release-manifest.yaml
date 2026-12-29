@@ -311,4 +311,7 @@ mock_exams:
 - private:mock-exams/mock-2/manifest.yaml
 - private:mock-exams/mock-3/manifest.yaml
 - private:mock-exams/mock-4/manifest.yaml
+guide_differences: guide-differences.yaml
+exam_words: exam-words.yaml
+question_differences: private:guide-differences/question-differences.yaml
 approvals: private:approvals/approvals.yaml

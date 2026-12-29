@@ -128,6 +128,7 @@ Internal engineering labels and shorthand never appear in learner-facing text:
 Technical terms that appear on the exam (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`) never appear bare in learner-facing interface copy or Lesson text.
 
 - **Allowed once per Lesson with a plain explanation:** A **Lesson** may introduce an exam word at most once, strictly next to a plain-English explanation—for example: `"enforced in code, every time (the exam says *deterministic*)"`.
-- **Disallowed:** Using an exam word alone without a plain explanation, using the same exam word more than once in a **Lesson**, or using it anywhere in UI chrome outside Lesson prose.
+- **Exception — `"Exam words"` row on About the exam:** The closed `"Exam words"` row on **About the exam** (`/course/overview`) lists exam terms alphabetically so Learners can look them up and jump to the Step that teaches each one. Each term stands directly next to a plain sentence of at most 25 words, so exam words are permitted inside that row.
+- **Disallowed:** Using an exam word alone without a plain explanation, using the same exam word more than once in a **Lesson**, or using it anywhere in UI chrome outside Lesson prose and the `"Exam words"` row on **About the exam**.
 
 > **Exam blueprint identifier exception:** The official exam blueprint code `(CCAR-F v1.2)` is distinct from software and widget version numbers and may appear at most once on the Landing page and at most once on the **About the exam** page.

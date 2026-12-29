@@ -163,13 +163,25 @@ const inflightInitialSessionFetches = new Map<string, Promise<SessionFetchOutcom
 function fetchLessonSessionOnce(
   lessonId: string,
   isGuest: boolean,
-  fromQuestions?: boolean
+  options?: {
+    fromQuestions?: boolean;
+    fromLookup?: boolean;
+    ensureBeatId?: string | null;
+    ensureBeatIndex?: number | null;
+  }
 ): Promise<SessionFetchOutcome> {
-  const key = fromQuestions ? `${lessonId}::fq` : lessonId;
+  const key = options?.fromLookup
+    ? `${lessonId}::lookup::${options.ensureBeatId ?? options.ensureBeatIndex ?? ''}`
+    : options?.fromQuestions
+      ? `${lessonId}::fq`
+      : lessonId;
   const existing = inflightInitialSessionFetches.get(key);
   if (existing) return existing;
   const promise = requestLessonSession(lessonId, isGuest ? 'POST' : 'GET', {
-    fromQuestions,
+    fromQuestions: options?.fromQuestions,
+    fromLookup: options?.fromLookup,
+    ensureBeatId: options?.ensureBeatId,
+    ensureBeatIndex: options?.ensureBeatIndex,
   }).finally(() => {
     inflightInitialSessionFetches.delete(key);
   });
@@ -947,6 +959,7 @@ export interface ProductionLessonWorkspaceProps {
   initialView?: 'quiz' | 'complete' | null;
   initialQuizQuestionNumber?: number | null;
   initialFromQuestions?: boolean;
+  initialFromLookup?: boolean;
 }
 
 export function ProductionLessonWorkspace({
@@ -959,6 +972,7 @@ export function ProductionLessonWorkspace({
   initialView = null,
   initialQuizQuestionNumber = null,
   initialFromQuestions = false,
+  initialFromLookup = false,
 }: ProductionLessonWorkspaceProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -1103,6 +1117,7 @@ export function ProductionLessonWorkspace({
   const lastAnnouncedMessageIdRef = useRef<string | null>(null);
   const appliedDeepLinkKeyRef = useRef<string | null>(null);
   const linkedStepRequestRef = useRef<Promise<LinkedStepOutcome> | null>(null);
+  const lookupModeActiveRef = useRef<boolean>(false);
 
   // Double-click guards (500ms) & delayed visual busy indicator (>300ms) (#151)
   const bottomBarGuardRef = useRef(createDoubleClickGuard());
@@ -1591,6 +1606,27 @@ export function ProductionLessonWorkspace({
     if (next) window.history.replaceState(window.history.state, '', next);
   }, [lessonId]);
 
+  // Exits transient lookup mode (#187/#188) on the Learner's first real interaction so normal
+  // progress persistence resumes cleanly without touching anything while just reading a lookup.
+  const exitLookupMode = useCallback(
+    (options: { commitCurrentBeat: boolean }) => {
+      if (!lookupModeActiveRef.current) return;
+      lookupModeActiveRef.current = false;
+      removeLinkedStepFromAddress();
+      if (!options.commitCurrentBeat) return;
+      const { sessionId: sid, assessmentLock: curLock, progress: curProgress } = stateRef.current;
+      if (!sid || curLock) return;
+      const targetIdx = curProgress?.currentBeatIndex ?? 0;
+      void requestLinkedStep(sid, targetIdx).then((outcome) => {
+        if (outcome.kind === 'moved' && outcome.body.progress) {
+          serverBeatIndexRef.current = outcome.body.progress.currentBeatIndex;
+          setProgress(outcome.body.progress);
+        }
+      });
+    },
+    [removeLinkedStepFromAddress]
+  );
+
   /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
   const fetchSession = useCallback(
     async (
@@ -1618,7 +1654,15 @@ export function ProductionLessonWorkspace({
               ensureBeatIndex: options?.ensureBeatIndex,
               timeoutMs: options?.timeoutMs,
             })
-          : await fetchLessonSessionOnce(lessonId, isGuest, initialFromQuestions);
+          : await fetchLessonSessionOnce(lessonId, isGuest, {
+              fromQuestions: initialFromQuestions,
+              fromLookup: initialFromLookup,
+              ensureBeatId: initialFromLookup ? initialBeatId : null,
+              ensureBeatIndex:
+                initialFromLookup && typeof initialStepNumber === 'number'
+                  ? Math.max(0, initialStepNumber - 1)
+                  : null,
+            });
         if (epoch !== navigationEpochRef.current) return 'superseded';
         if (status === 401) {
           const returnTo = `/lessons/${encodeURIComponent(lessonId)}${window.location.search}`;
@@ -1709,7 +1753,30 @@ export function ProductionLessonWorkspace({
             removeLinkedStepFromAddress();
           }
 
-          if (targetBeatIndex !== null) {
+          if (initialFromLookup && !silent && appliedDeepLinkKeyRef.current !== deepLinkKey) {
+            appliedDeepLinkKeyRef.current = deepLinkKey;
+            lookupModeActiveRef.current = true;
+            setProgressError(null);
+            if (targetBeatIndex !== null) {
+              setLessonView('step');
+              setProgress((prev) =>
+                prev
+                  ? { ...prev, currentBeatIndex: targetBeatIndex }
+                  : {
+                      learnerId: sessionData.learnerId,
+                      lessonId,
+                      status: 'not_started',
+                      currentBeatIndex: targetBeatIndex,
+                      totalBeats: Math.max(1, (sessionData.beats ?? []).length),
+                      completedBeats: [],
+                      completedAt: null,
+                      updatedAt: new Date().toISOString(),
+                    }
+              );
+              pendingHeadingFocusRef.current = true;
+              setFocusRequestSeq((n) => n + 1);
+            }
+          } else if (targetBeatIndex !== null) {
             const alreadyOnTarget =
               (sessionData.lessonView ?? 'step') === 'step' &&
               (sessionData.progress?.currentBeatIndex ?? 0) === targetBeatIndex;
@@ -1817,6 +1884,7 @@ export function ProductionLessonWorkspace({
       initialView,
       initialQuizQuestionNumber,
       initialFromQuestions,
+      initialFromLookup,
       hydrateFromSession,
       applyServerSurfaces,
       extractAssessmentLockFrom403,
@@ -2379,6 +2447,7 @@ export function ProductionLessonWorkspace({
 
   const handleDraftChange = useCallback(
     (surfaceId: string, draftPatch: Record<string, unknown>) => {
+      exitLookupMode({ commitCurrentBeat: true });
       const { sessionId: sid, learnerId: lid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       const target = curSurfaces.find((s) => s.surfaceId === surfaceId);
@@ -2416,7 +2485,7 @@ export function ProductionLessonWorkspace({
         scheduleDraftSave(surfaceId);
       }
     },
-    [replaceDraftOverlay, scheduleDraftSave]
+    [exitLookupMode, replaceDraftOverlay, scheduleDraftSave]
   );
 
   const handleResolveConflictKeepLocal = useCallback(
@@ -2503,6 +2572,9 @@ export function ProductionLessonWorkspace({
       const { sessionId: sid, pinnedReleaseId: releaseId, surfaces: curSurfaces } =
         stateRef.current;
       if (!sid) throw new LessonActionError('no_answer');
+      if (!options?.skipSurfaceCommit) {
+        exitLookupMode({ commitCurrentBeat: true });
+      }
 
       const { surfaceId } = req;
       const authoredSha =
@@ -2614,6 +2686,7 @@ export function ProductionLessonWorkspace({
       handlePrepareSignIn,
       isNewestSurface,
       scheduleDraftSave,
+      exitLookupMode,
     ]
   );
 
@@ -3346,6 +3419,7 @@ export function ProductionLessonWorkspace({
         setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
         return;
       }
+      exitLookupMode({ commitCurrentBeat: true });
       stopGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
@@ -3356,7 +3430,7 @@ export function ProductionLessonWorkspace({
         widgetEvent: extra?.widgetEvent,
       });
     },
-    [executeTutorTurn]
+    [executeTutorTurn, exitLookupMode]
   );
 
   const handleSelectStarter = useCallback(
@@ -3670,6 +3744,7 @@ export function ProductionLessonWorkspace({
         return;
       }
       if (!sessionId) return;
+      exitLookupMode({ commitCurrentBeat: false });
       beginBottomBarBusy(!options?.skipArmCooldown);
       setProgressError(null);
       setProgressSignedOut(false);
@@ -3790,6 +3865,7 @@ export function ProductionLessonWorkspace({
       applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
       applyNavigation,
+      exitLookupMode,
     ]
   );
 
@@ -3962,6 +4038,7 @@ export function ProductionLessonWorkspace({
         pendingAutoViewScrollRef.current.cancelled = true;
       }
       pendingManualViewScrollRef.current = null;
+      exitLookupMode({ commitCurrentBeat: false });
       beginBottomBarBusy(!options?.skipArmCooldown);
       setProgressError(null);
       setProgressSignedOut(false);
@@ -4063,6 +4140,7 @@ export function ProductionLessonWorkspace({
       extractAssessmentLockFrom403,
       applyNavigation,
       clearDraft,
+      exitLookupMode,
     ]
   );
 

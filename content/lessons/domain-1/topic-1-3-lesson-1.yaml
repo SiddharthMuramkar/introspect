@@ -73,9 +73,7 @@ teaching_beats:
       explain: |
         A registrar's agent must run `check_domain_owner` before `transfer_domain`. Putting that in the **system prompt** (instructions sent with every request) usually works, but in a long chat with a pushy caller, a step can still be skipped.
 
-        A rule in code runs every time (the exam says *deterministic*). One way is a **hook**: your code running at a set moment in the loop.
-
-        A `PreToolUse` hook runs right before a tool and can block it, acting as a **prerequisite gate** until the check passes—a caller's word doesn't count. If a hook function crashes, the call isn't blocked unless its `onFailure` setting is `"block"`.
+        The exam guide says a rule in code—such as a **hook** running at a set moment in the loop—runs every time (the exam says *deterministic*). A `PreToolUse` hook runs right before a tool and acts as a **prerequisite gate** until the check passes—a caller's word doesn't count. Today an Agent SDK hook callback that throws lets the call go on unless its `onFailure` setting is `"block"`.
       try_it: "Read the four rules in the question below. Pick the two that belong in code, then click Check answer."
       opener: "Take Harborline's four rules one at a time. What would happen if Claude forgot this one in a single chat out of a thousand?"
       starters:

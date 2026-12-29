@@ -39,6 +39,7 @@ import type {
   AttemptResultsDTO,
   AttemptStatus,
   DisplayLetter,
+  ResultsGuideDifferenceDTO,
   ResultsItemDTO,
   ResultsOptionDTO,
   ResultsTeachingStepDTO,
@@ -178,6 +179,79 @@ export async function loadTeachingStepResolver(
       // the cached loadReleaseLessonTeachingCatalog directly.
       includeDomainWeight: false,
     });
+}
+
+/**
+ * Loads server-only `item_guide_differences` + `guide_differences` for graded Results items.
+ * Prefers the attempt's `pinnedReleaseId` and falls back to `targetReleaseId` (the active release)
+ * so older finalized attempts from before #187 shipped also display the two guide-vs-today lines.
+ * Strictly called ONLY inside finalized Results reads — never exposed on attempts, public forms,
+ * or Debrief views.
+ */
+async function loadItemGuideDifferencesForResults(
+  db: DbQueryable,
+  params: {
+    pinnedReleaseId: string;
+    targetReleaseId: string | null | undefined;
+    itemIds: readonly string[];
+  }
+): Promise<Map<string, ResultsGuideDifferenceDTO>> {
+  const uniqueItemIds = [...new Set(params.itemIds.filter((id) => id.trim().length > 0))];
+  const result = new Map<string, ResultsGuideDifferenceDTO>();
+  if (uniqueItemIds.length === 0) return result;
+
+  const releaseIds =
+    params.targetReleaseId && params.targetReleaseId !== params.pinnedReleaseId
+      ? [params.pinnedReleaseId, params.targetReleaseId]
+      : [params.pinnedReleaseId];
+
+  try {
+    const res = await db.query<{
+      content_release_id: string;
+      item_id: string;
+      exam_guide_says: string;
+      today_says: string;
+    }>(
+      `SELECT
+         igd.content_release_id,
+         igd.item_id,
+         gd.exam_guide_says,
+         gd.today_says
+       FROM item_guide_differences igd
+       JOIN guide_differences gd
+         ON gd.content_release_id = igd.content_release_id
+        AND gd.diff_id = igd.diff_id
+      WHERE igd.content_release_id = ANY($1::text[])
+        AND igd.item_id = ANY($2::text[])`,
+      [releaseIds, uniqueItemIds]
+    );
+
+    // First pass: exact pinned release matches win
+    for (const row of res.rows) {
+      if (row.content_release_id === params.pinnedReleaseId) {
+        result.set(row.item_id, {
+          examGuideSays: row.exam_guide_says,
+          todaySays: row.today_says,
+        });
+      }
+    }
+    // Second pass: fall back to active release for older attempts predating #187
+    for (const row of res.rows) {
+      if (!result.has(row.item_id)) {
+        result.set(row.item_id, {
+          examGuideSays: row.exam_guide_says,
+          todaySays: row.today_says,
+        });
+      }
+    }
+  } catch (err) {
+    if ((err as { code?: string }).code === '42P01') {
+      return result;
+    }
+    throw err;
+  }
+
+  return result;
 }
 
 export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
@@ -1525,11 +1599,19 @@ export async function getAttemptResultsForLearner(
   }
 
   // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
-  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
-    pinnedReleaseId: attempt.pinned_content_release_id,
-    targetReleaseId: itemsRes.rows[0]?.target_release_id,
-    rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
-  });
+  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
+  const [resolveTeachingSteps, guideDiffByItemId] = await Promise.all([
+    loadTeachingStepResolver(db, {
+      pinnedReleaseId: attempt.pinned_content_release_id,
+      targetReleaseId,
+      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
+    }),
+    loadItemGuideDifferencesForResults(db, {
+      pinnedReleaseId: attempt.pinned_content_release_id,
+      targetReleaseId,
+      itemIds: itemsRes.rows.map((row) => row.item_id),
+    }),
+  ]);
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -1539,6 +1621,7 @@ export async function getAttemptResultsForLearner(
     const verifiedSources = rawSources.filter(
       (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
     );
+    const guideDifference = guideDiffByItemId.get(row.item_id);
 
     return {
       itemPosition: Number(row.item_position),
@@ -1560,6 +1643,7 @@ export async function getAttemptResultsForLearner(
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
       teachingSteps: resolveTeachingSteps(row.raw_teaching_steps_json),
+      ...(guideDifference ? { guideDifference } : {}),
     };
   });
 

@@ -42,11 +42,14 @@
         "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md",
         "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md",
         "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls.md",
+        "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool.md",
         "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md",
         "https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md",
+        "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting.md",
         "https://platform.claude.com/docs/en/build-with-claude/batch-processing.md",
         "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations.md",
         "https://platform.claude.com/docs/en/build-with-claude/compaction.md",
+        "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks.md",
         "https://platform.claude.com/docs/en/build-with-claude/citations.md",
         "https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md"
       ]
@@ -160,6 +163,13 @@
       "canonicalUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls",
       "sourcePortal": "platform_docs",
       "sha256": "c1e24e322e27efd494abcaa173c9b3071a71844c8da84335044d52fab1efbada"
+    },
+    {
+      "docSlug": "platform/tool-search-tool",
+      "sourceUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool",
+      "sourcePortal": "platform_docs",
+      "sha256": "4db356de93554a23f5f3a54294774165b06d68d818bb7f0e751e6628b68f015f"
     },
     {
       "docSlug": "claude-code/mcp",
@@ -295,6 +305,13 @@
       "sha256": "ad415fb4f5b846ff14706ff609037a2e4f29fca4af071799c53343416a829120"
     },
     {
+      "docSlug": "platform/structured-outputs-troubleshooting",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting",
+      "sourcePortal": "platform_docs",
+      "sha256": "8277359e6785411d19561978c33f0c88db83bb53cb34bc8de850d4bb12281704"
+    },
+    {
       "docSlug": "platform/chain-prompts",
       "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts.md",
       "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts",
@@ -321,6 +338,13 @@
       "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/compaction",
       "sourcePortal": "platform_docs",
       "sha256": "d39e32abdef2a8e3faa8f63c648a9ac4007e203ff9e0cc3d30581ddbe9c57a40"
+    },
+    {
+      "docSlug": "platform/preserved-thinking-prefix-checks",
+      "sourceUrl": "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks.md",
+      "canonicalUrl": "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks",
+      "sourcePortal": "platform_docs",
+      "sha256": "e82c72ba9256682682307cacb5fbc439f8a40b45611bed1628031aec5ba05378"
     },
     {
       "docSlug": "claude-code/context-window",

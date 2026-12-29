@@ -46,7 +46,7 @@ import {
   upsertProductionSurface,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
-import { loadLessonFacts } from '@/lib/content/lesson-facts';
+import { loadLessonFacts, loadLessonGuideDifferences } from '@/lib/content/lesson-facts';
 import {
   getActiveReleasePair,
   type ActiveReleasePairDTO,
@@ -1503,6 +1503,7 @@ async function runProductionTutorTurnRegistered(
   const [
     turnSources,
     lessonFacts,
+    lessonGuideDifferences,
     questionOnScreen,
     releaseSimulatorAssets,
     openQuestionsOnPage,
@@ -1527,6 +1528,12 @@ async function runProductionTutorTurnRegistered(
     }),
     lessonLoadedContext
       ? loadLessonFacts({
+          activeRelease: activePair,
+          lessonId: lessonLoadedContext.lesson.lessonId,
+        })
+      : [],
+    lessonLoadedContext
+      ? loadLessonGuideDifferences({
           activeRelease: activePair,
           lessonId: lessonLoadedContext.lesson.lessonId,
         })
@@ -1692,6 +1699,7 @@ async function runProductionTutorTurnRegistered(
       beats: lessonLoadedContext.beats,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
       facts: lessonFacts,
+      guideDifferences: lessonGuideDifferences,
     };
     const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
       ...systemPromptParams,
