@@ -222,13 +222,14 @@ function lessonNeedsPreload(session: TutorSessionRow): boolean {
 export async function ensureTutorSessionPreloaded(
   session: TutorSessionRow,
   lesson: PublicLessonDTO,
-  corpusVersionHint?: string | null
+  corpusVersionHint?: string | null,
+  options?: { preserveUpdatedAt?: boolean }
 ): Promise<number | undefined> {
   if (!lessonNeedsPreload(session)) return undefined;
 
   const sourceRefs = mapPublicSourceRefsToPinecone(lesson);
   if (sourceRefs.length === 0) {
-    await markTutorSessionPreloaded(session.id, CURRENT_LESSON_PRELOAD_VERSION);
+    await markTutorSessionPreloaded(session.id, CURRENT_LESSON_PRELOAD_VERSION, options);
     return 0;
   }
 
@@ -247,6 +248,7 @@ export async function ensureTutorSessionPreloaded(
       chunks: preloadRes.chunks,
       defaultCorpusVersion: corpusVersionHint || session.pinnedCorpusNamespace,
       targetPreloadVersion: CURRENT_LESSON_PRELOAD_VERSION,
+      preserveUpdatedAt: options?.preserveUpdatedAt,
     });
     return preloadRes.pineconeMs;
   } catch (err) {
@@ -1041,11 +1043,13 @@ async function loadLessonSession(
               lessonTaskStatementIds,
               pool,
             }),
-            ensureInitialStepOpenerMessage({
-              sessionId: session.id,
-              beat: currentBeat,
-              existingMessages: messages,
-            }),
+            params.fromLookup
+              ? Promise.resolve(messages)
+              : ensureInitialStepOpenerMessage({
+                  sessionId: session.id,
+                  beat: currentBeat,
+                  existingMessages: messages,
+                }),
           ]);
       const nextStep = fetchedLesson.nextStep ?? null;
 
@@ -1119,6 +1123,7 @@ async function loadLessonSession(
       ]);
       activePair = resolvedActivePair;
       if (
+        !params.fromLookup &&
         shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
       ) {
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
@@ -1145,7 +1150,9 @@ async function loadLessonSession(
     if (deferPreload) {
       preloadPending = true;
     } else {
-      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson, undefined, {
+        preserveUpdatedAt: Boolean(params.fromLookup),
+      });
     }
   } else {
     const targetLessonId = params.lessonId?.trim();
@@ -1190,6 +1197,7 @@ async function loadLessonSession(
 
         if (
           !forTutorTurn &&
+          !params.fromLookup &&
           shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
         ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
@@ -1263,11 +1271,13 @@ async function loadLessonSession(
                 lessonTaskStatementIds,
                 pool,
               }),
-              ensureInitialStepOpenerMessage({
-                sessionId: session.id,
-                beat: currentBeat,
-                existingMessages: messages,
-              }),
+              params.fromLookup
+                ? Promise.resolve(messages)
+                : ensureInitialStepOpenerMessage({
+                    sessionId: session.id,
+                    beat: currentBeat,
+                    existingMessages: messages,
+                  }),
             ]);
         const nextStep = fetchedLesson.nextStep ?? null;
 
@@ -1341,6 +1351,7 @@ async function loadLessonSession(
         ]);
         activePair = resolvedActivePair;
         if (
+          !params.fromLookup &&
           shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
         ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
@@ -1369,7 +1380,9 @@ async function loadLessonSession(
       if (deferPreload) {
         preloadPending = true;
       } else {
-        preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+        preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson, undefined, {
+          preserveUpdatedAt: Boolean(params.fromLookup),
+        });
       }
     } else {
       // 2. Create a new session pinned to Neon's active (content_release_id, pinecone_namespace)
@@ -1411,6 +1424,7 @@ async function loadLessonSession(
         forTutorTurn || created.isNew ? null : await getRunningTurnForSession(session.id);
       if (
         !forTutorTurn &&
+        !params.fromLookup &&
         shouldAttemptReleaseMigration(session, activePair, created.progress, runningTurn)
       ) {
         const oldLesson = await getPublicLesson(
@@ -1444,7 +1458,8 @@ async function loadLessonSession(
         preloadPineconeMs = await ensureTutorSessionPreloaded(
           session,
           lesson,
-          activePair.corpusVersion
+          activePair.corpusVersion,
+          { preserveUpdatedAt: Boolean(params.fromLookup) }
         );
       }
     }
@@ -1512,11 +1527,13 @@ async function loadLessonSession(
           lessonTaskStatementIds,
           pool,
         }),
-        ensureInitialStepOpenerMessage({
-          sessionId: session.id,
-          beat: currentBeat,
-          existingMessages: messages,
-        }),
+        params.fromLookup
+          ? Promise.resolve(messages)
+          : ensureInitialStepOpenerMessage({
+              sessionId: session.id,
+              beat: currentBeat,
+              existingMessages: messages,
+            }),
       ]);
   const nextStep = lesson.nextStep ?? null;
 

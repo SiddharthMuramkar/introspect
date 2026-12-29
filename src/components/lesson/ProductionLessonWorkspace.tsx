@@ -1667,6 +1667,8 @@ export function ProductionLessonWorkspace({
       try {
         const { status, body } = silent
           ? await requestLessonSession(lessonId, 'GET', {
+              fromQuestions: initialFromQuestions,
+              fromLookup: lookupModeActiveRef.current,
               ensureBeatId: options?.ensureBeatId,
               ensureBeatIndex: options?.ensureBeatIndex,
               timeoutMs: options?.timeoutMs,
@@ -1798,11 +1800,13 @@ export function ProductionLessonWorkspace({
               (sessionData.lessonView ?? 'step') === 'step' &&
               (sessionData.progress?.currentBeatIndex ?? 0) === targetBeatIndex;
             let outcome: LinkedStepOutcome | null = null;
-            if (!alreadyOnTarget) {
+            if (!alreadyOnTarget || !stateRef.current.assessmentLock) {
               if (stateRef.current.assessmentLock) {
                 outcome = { kind: 'locked', body: {} };
               } else {
-                // Both StrictMode mounts wait for the same request
+                // Both StrictMode mounts wait for the same request.
+                // Also record non-lookup explicit ?beat=/?step= visits when alreadyOnTarget
+                // so #190 Priority 6 (< 80% Topic Test review step) clears after a retake.
                 linkedStepRequestRef.current ??= requestLinkedStep(
                   sessionData.sessionId,
                   targetBeatIndex,

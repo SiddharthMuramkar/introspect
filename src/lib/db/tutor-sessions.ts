@@ -498,13 +498,17 @@ export async function createOrGetPinnedLessonSession(params: {
 
   return withTransaction(async (client) => {
     const newId = `tsess_${crypto.randomUUID().replace(/-/g, '')}`;
+    // Read-only lookup opens (#188) must not look like a fresh Step visit in
+    // Course Home's #190 Priority 6 check (`tutor_sessions.updated_at > testCompletedAt`),
+    // so seed a brand-new lookup session with epoch-0 `updated_at` until the Learner interacts.
+    const initialUpdatedAt = params.fromLookup ? new Date(0) : now;
     const insertRes = await client.query<RawTutorSessionRow>(
       `INSERT INTO tutor_sessions (
          id, learner_id, session_kind, lesson_id, attempt_id,
          pinned_content_release_id, pinned_corpus_namespace,
          current_beat_index, compaction_version, created_at, updated_at
        )
-       VALUES ($1, $2, 'lesson', $3, NULL, $4, $5, 0, 0, $6, $6)
+       VALUES ($1, $2, 'lesson', $3, NULL, $4, $5, 0, 0, $6, $7)
        ON CONFLICT (learner_id, lesson_id) WHERE session_kind = 'lesson'
        DO NOTHING
        RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
@@ -519,6 +523,7 @@ export async function createOrGetPinnedLessonSession(params: {
         params.pinnedContentReleaseId,
         params.pinnedCorpusNamespace,
         now,
+        initialUpdatedAt,
       ]
     );
 
@@ -590,15 +595,16 @@ export async function createOrGetPinnedLessonSession(params: {
 
 export async function markTutorSessionPreloaded(
   sessionId: string,
-  preloadVersion?: number
+  preloadVersion?: number,
+  options?: { preserveUpdatedAt?: boolean }
 ): Promise<void> {
   const now = getServerClock().now();
+  const updatedAtClause = options?.preserveUpdatedAt ? '' : ',\n            updated_at = $2';
   if (preloadVersion !== undefined) {
     await dbQuery(
       `UPDATE tutor_sessions
           SET preloaded_at = COALESCE(preloaded_at, $2),
-              preload_version = GREATEST(preload_version, $3),
-              updated_at = $2
+              preload_version = GREATEST(preload_version, $3)${updatedAtClause}
         WHERE id = $1`,
       [sessionId, now, preloadVersion]
     );
@@ -606,8 +612,7 @@ export async function markTutorSessionPreloaded(
   }
   await dbQuery(
     `UPDATE tutor_sessions
-        SET preloaded_at = COALESCE(preloaded_at, $2),
-            updated_at = $2
+        SET preloaded_at = COALESCE(preloaded_at, $2)${updatedAtClause}
       WHERE id = $1`,
     [sessionId, now]
   );
@@ -953,6 +958,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     targetPreloadVersion?: number;
     forceRefresh?: boolean;
     skipLock?: boolean;
+    preserveUpdatedAt?: boolean;
   }
 ): Promise<RefreshTutorPreloadCitationsResult> {
   const now = getServerClock().now();
@@ -1094,8 +1100,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   await client.query(
     `UPDATE tutor_sessions
         SET preloaded_at = ${params.forceRefresh ? '$2' : 'COALESCE(preloaded_at, $2)'},
-            preload_version = GREATEST(preload_version, $3),
-            updated_at = $2
+            preload_version = GREATEST(preload_version, $3)${params.preserveUpdatedAt ? '' : ',\n            updated_at = $2'}
       WHERE id = $1`,
     [params.sessionId, now, targetVersion]
   );
@@ -1112,6 +1117,7 @@ export async function refreshTutorSessionPreloadCitations(params: {
   chunks: ReadonlyArray<RetrievedChunk>;
   defaultCorpusVersion: string;
   targetPreloadVersion?: number;
+  preserveUpdatedAt?: boolean;
 }): Promise<RefreshTutorPreloadCitationsResult> {
   return withTransaction((client) =>
     refreshTutorSessionPreloadCitationsInTx(client, params)

@@ -152,6 +152,11 @@ describe('Spec 5 (#187 & #188) — Content Loader, QA Checks, and Deduplication'
     expect(loaded.examWords?.length ?? 0).toBeGreaterThanOrEqual(90);
     expect(Object.keys(loaded.questionDifferences ?? {})).toHaveLength(0);
 
+    const taskToolWord = loaded.examWords?.find((w) => w.id === 'task-tool');
+    expect(taskToolWord?.plain_sentence).toContain('Agent');
+    const forkSessionWord = loaded.examWords?.find((w) => w.id === 'fork-session');
+    expect(forkSessionWord?.plain_sentence).not.toMatch(/\bwith this option\b/i);
+
     const qaIssues = runGuideDifferencesAndExamWordsQaCheck(loaded);
     const qaBlockers = qaIssues.filter((i) => i.severity === 'blocker');
     expect(qaBlockers).toEqual([]);
@@ -841,10 +846,25 @@ describe('Spec 5 (#187 & #188) — Real Postgres End-to-End Verification', () =>
       expect(lpAfterNotStarted.rows[0].current_beat_index).toBe(0);
       expect(lpAfterNotStarted.rows[0].last_worked_at).toBeNull();
     }
+    const tsAfterNotStarted = (
+      await pool.query<{ updated_at: Date }>(
+        `SELECT updated_at FROM tutor_sessions WHERE id = $1`,
+        [lookupNotStartedBody.sessionId]
+      )
+    ).rows[0];
+    expect(tsAfterNotStarted.updated_at.getTime()).toBe(0);
+    const msgsAfterNotStarted = (
+      await pool.query<{ cnt: string }>(
+        `SELECT COUNT(*) AS cnt FROM messages WHERE session_id = $1`,
+        [lookupNotStartedBody.sessionId]
+      )
+    ).rows[0];
+    expect(Number(msgsAfterNotStarted.cnt)).toBe(0);
+
     const homeAfterNotStarted = await getCourseHomeForLearner(pool, learner.id);
     expect(homeAfterNotStarted.primaryAction).toEqual(homeBeforeNotStarted.primaryAction);
 
-    // 2. Learner interacts (clicks Step navigation) -> transitions cleanly to in_progress!
+    // 2. Learner interacts (clicks Step navigation) -> transitions cleanly to in_progress and bumps updated_at!
     const navRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -857,6 +877,45 @@ describe('Spec 5 (#187 & #188) — Real Postgres End-to-End Verification', () =>
       })
     );
     expect(navRes.status).toBe(200);
+    const tsAfterSameBeatNav = (
+      await pool.query<{ updated_at: Date }>(
+        `SELECT updated_at FROM tutor_sessions WHERE id = $1`,
+        [lookupNotStartedBody.sessionId]
+      )
+    ).rows[0];
+    expect(tsAfterSameBeatNav.updated_at.getTime()).toBeGreaterThan(0);
+
+    // Re-visiting the exact same beat via go_to_beat (e.g. clicking #190 Priority 6 Review Step
+    // when already parked on that beat after a <80% Topic Test retake) bumps updated_at cleanly.
+    await pool.query(
+      `UPDATE tutor_sessions SET updated_at = NOW() - INTERVAL '1 hour' WHERE id = $1`,
+      [lookupNotStartedBody.sessionId]
+    );
+    const olderUpdatedAt = (
+      await pool.query<{ updated_at: Date }>(
+        `SELECT updated_at FROM tutor_sessions WHERE id = $1`,
+        [lookupNotStartedBody.sessionId]
+      )
+    ).rows[0].updated_at.getTime();
+    const sameBeatRetryRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: lookupNotStartedBody.sessionId,
+          action: 'go_to_beat',
+          beatIndex: 0,
+        }),
+      })
+    );
+    expect(sameBeatRetryRes.status).toBe(200);
+    const bumpedUpdatedAt = (
+      await pool.query<{ updated_at: Date }>(
+        `SELECT updated_at FROM tutor_sessions WHERE id = $1`,
+        [lookupNotStartedBody.sessionId]
+      )
+    ).rows[0].updated_at.getTime();
+    expect(bumpedUpdatedAt).toBeGreaterThan(olderUpdatedAt);
     const lpInProgressBefore = (
       await pool.query<{
         status: string;

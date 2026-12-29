@@ -316,7 +316,7 @@ entries:
   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting
 - id: fork-session
   word: Fork (session)
-  plain_sentence: Branching a saved session into a new one with this option to test another approach without changing the original conversation.
+  plain_sentence: Branching a saved session into a new conversation to test another approach without changing the original.
   web_dev_comparison: Like cutting a new git branch from a commit to compare an alternative design safely.
   lesson_id: topic-1-4-lesson-2
   lesson_title: Resume, fork or restart a session
@@ -737,7 +737,7 @@ entries:
   doc_url: https://code.claude.com/docs/en/cli-reference
 - id: task-tool
   word: Task tool
-  plain_sentence: The tool the exam guide uses to start a subagent; today it goes by the newer tool name and is enabled automatically.
+  plain_sentence: The tool the exam guide uses to start a subagent; today it's called Agent and is enabled automatically.
   lesson_id: topic-1-2-lesson-2
   lesson_title: Give each subagent exactly what it needs
   beat_id: beat_2_agent_definition_contract
