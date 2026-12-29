@@ -251,7 +251,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 128 canonical screenshots and runtime design geometry', async ({
+  test('captures all 129 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1284,7 +1284,7 @@ test.describe('Look-lock visual capture suite', () => {
     await captureViewportPage(page, captureDir, viewportId, 'debrief-cited');
 
     // =========================================================================
-    // 7. Mock Exam (5) — fullPage: true
+    // 7. Mock Exam (6) — fullPage: true
     // =========================================================================
     await signInVisualLearner(page, {
       workosUserId: `visual_mock_${viewportId}`,
@@ -1331,6 +1331,18 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
     await expect(page.getByTestId('mock-exam-results-view')).toBeVisible({ timeout: 15_000 });
     await captureFullPage(page, captureDir, viewportId, 'mock-results');
+
+    // `mocks-new-scenarios` (#189): Mock Exam 1 submitted, two scenarios still new
+    await page.goto('/mocks');
+    await expect(page.getByTestId('mock-exams-index-view')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('mocks-index-primary-cta')).toHaveText('Open mock exam 2');
+    await expect(page.getByTestId('mocks-index-nothing-starts-note')).toHaveText(
+      "Nothing starts until you press Start. Mock exam 2 has 2 scenarios you haven't practiced yet."
+    );
+    await expect(page.getByTestId('mock-index-scenarios-mock-exam-2')).toHaveText(
+      'Customer support · Code generation · Claude Code in CI (new for you) · Data extraction (new for you)'
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mocks-new-scenarios');
 
     // =========================================================================
     // 7b. Ticket #149 new states (3): `test-start-running`, `mock-start-running`, `mock-question-waiting`
@@ -2562,7 +2574,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 128 canonical screenshots exist for this viewport
+    // Verify all 129 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);
