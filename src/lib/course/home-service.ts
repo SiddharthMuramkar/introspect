@@ -1,3 +1,4 @@
+import type { UIMessage } from 'ai';
 import {
   formatFixProgressLabel,
   getActiveFixRoundForLearner,
@@ -22,6 +23,7 @@ import {
   getActiveAssessmentAttempt,
   resolveAuthoritativeTxNow,
 } from '@/lib/db/learner-lock';
+import { extractStepOpenerBeatId } from '@/lib/lesson/visible-tutor-messages';
 import {
   computeLearnerMastery,
   createNotStartedMastery,
@@ -149,6 +151,7 @@ export interface CourseHomeTopicTestSummaryDTO {
   completed?: boolean;
   latestAccuracyPct?: number | null;
   mostMissedStep?: ResultsTeachingStepDTO | null;
+  mostMissedStepOpenedAfterTest?: boolean;
 }
 
 export interface CourseHomeTopicSummaryDTO {
@@ -418,6 +421,13 @@ function resolveLessonQuizReviewMeta(
   return { quizNeedsReview: true, href };
 }
 
+interface Below80TopicTestStepCandidate {
+  formId: string;
+  stableFormId: string | null;
+  step: ResultsTeachingStepDTO;
+  testCompletedAtMs: number;
+}
+
 async function summarizeSubmittedTopicTests(
   db: DbQueryable,
   rows: ReadonlyArray<{
@@ -426,6 +436,7 @@ async function summarizeSubmittedTopicTests(
     form_id: string;
     stable_form_id: string | null;
     accuracy_pct: string | number | null;
+    completed_at?: Date | string | null;
   }>,
   activeReleaseId: string | null | undefined,
   outline: CourseOutlineDTO | null
@@ -433,15 +444,18 @@ async function summarizeSubmittedTopicTests(
   completedTopicTestFormIds: Set<string>;
   latestTopicTestAccuracyByFormId: Map<string, number | null>;
   mostMissedStepByFormId: Map<string, ResultsTeachingStepDTO | null>;
+  below80ReviewCandidates: Below80TopicTestStepCandidate[];
 }> {
   const completedTopicTestFormIds = new Set<string>();
   const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
   const mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
+  const below80ReviewCandidates: Below80TopicTestStepCandidate[] = [];
   const below80Attempts: Array<{
     attemptId: string;
     pinnedContentReleaseId: string;
     formId: string;
     stableFormId: string | null;
+    completedAtMs: number | null;
   }> = [];
 
   for (const row of rows) {
@@ -453,18 +467,28 @@ async function summarizeSubmittedTopicTests(
       row.accuracy_pct !== null && Number.isFinite(Number(row.accuracy_pct))
         ? Number(row.accuracy_pct)
         : null;
+    const isLatestForForm =
+      !latestTopicTestAccuracyByFormId.has(row.form_id) &&
+      (!row.stable_form_id || !latestTopicTestAccuracyByFormId.has(row.stable_form_id));
     if (!latestTopicTestAccuracyByFormId.has(row.form_id)) {
       latestTopicTestAccuracyByFormId.set(row.form_id, parsedPct);
     }
     if (row.stable_form_id && !latestTopicTestAccuracyByFormId.has(row.stable_form_id)) {
       latestTopicTestAccuracyByFormId.set(row.stable_form_id, parsedPct);
     }
-    if (parsedPct !== null && parsedPct < 80 && row.attempt_id && row.pinned_content_release_id) {
+    if (
+      isLatestForForm &&
+      parsedPct !== null &&
+      parsedPct < 80 &&
+      row.attempt_id &&
+      row.pinned_content_release_id
+    ) {
       below80Attempts.push({
         attemptId: row.attempt_id,
         pinnedContentReleaseId: row.pinned_content_release_id,
         formId: row.form_id,
         stableFormId: row.stable_form_id,
+        completedAtMs: toEpochMs(row.completed_at),
       });
     }
   }
@@ -485,6 +509,14 @@ async function summarizeSubmittedTopicTests(
         if (att.stableFormId && !mostMissedStepByFormId.has(att.stableFormId)) {
           mostMissedStepByFormId.set(att.stableFormId, step);
         }
+        if (att.completedAtMs !== null) {
+          below80ReviewCandidates.push({
+            formId: att.formId,
+            stableFormId: att.stableFormId,
+            step,
+            testCompletedAtMs: att.completedAtMs,
+          });
+        }
       }
     }
   }
@@ -493,12 +525,101 @@ async function summarizeSubmittedTopicTests(
     completedTopicTestFormIds,
     latestTopicTestAccuracyByFormId,
     mostMissedStepByFormId,
+    below80ReviewCandidates,
   };
 }
 
 function toIsoString(value: Date | string | null | undefined): string | null {
   if (!value) return null;
   return value instanceof Date ? value.toISOString() : String(value);
+}
+
+function toEpochMs(value: Date | string | null | undefined): number | null {
+  if (!value) return null;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function compareIsoTimestampsDesc(
+  a: string | null | undefined,
+  b: string | null | undefined
+): number {
+  const msA = toEpochMs(a);
+  const msB = toEpochMs(b);
+  if (msA !== null && msB !== null && msA !== msB) {
+    return msB - msA;
+  }
+  return (b ?? '').localeCompare(a ?? '');
+}
+
+/**
+ * Checks whether a Topic's displayed score is below 80% for Course Home Priority 6 (#190).
+ * Topic mastery bands themselves (`needs_review < 65%`, `developing 65%-79%`, `mastered >= 80%`)
+ * remain unchanged; only the Course page review-step suggestion threshold is `< 80%`.
+ */
+function isTopicScoreBelow80(mastery: MasterySummaryDTO | undefined): boolean {
+  if (!mastery || mastery.band === 'not_started' || mastery.band === 'mastered') {
+    return false;
+  }
+  if (typeof mastery.accuracyPct === 'number' && Number.isFinite(mastery.accuracyPct)) {
+    return mastery.accuracyPct < 80;
+  }
+  if (mastery.coveredSlots > 0) {
+    return mastery.correctSlots * 100 < 80 * mastery.coveredSlots;
+  }
+  return mastery.band === 'needs_review';
+}
+
+function resolveTopicReviewState(
+  topic: CourseHomeTopicSummaryDTO,
+  isTopicTestTaken: (test: {
+    formId: string;
+    stableFormId: string;
+    completed?: boolean;
+  }) => boolean
+): { eligible: boolean; reviewStep: ResultsTeachingStepDTO | null } {
+  if (!isTopicScoreBelow80(topic.mastery)) {
+    return { eligible: false, reviewStep: null };
+  }
+
+  const accuracyPct = topic.mastery?.accuracyPct;
+  const hasFiniteAccuracy = typeof accuracyPct === 'number' && Number.isFinite(accuracyPct);
+
+  const scoredTests = topic.topicTests
+    .filter(
+      (tt) =>
+        isTopicTestTaken(tt) &&
+        typeof tt.latestAccuracyPct === 'number' &&
+        Number.isFinite(tt.latestAccuracyPct)
+    )
+    .sort((a, b) => {
+      const accA = a.latestAccuracyPct!;
+      const accB = b.latestAccuracyPct!;
+      if (accA !== accB) return accA - accB;
+      return compareTopicTestsForDisplay(a, b);
+    });
+
+  const below80Tests = scoredTests.filter((tt) => tt.latestAccuracyPct! < 80);
+  if (below80Tests.length > 0) {
+    const unreviewedTest = below80Tests.find((tt) => !tt.mostMissedStepOpenedAfterTest);
+    if (!unreviewedTest) {
+      return { eligible: false, reviewStep: null };
+    }
+    return {
+      eligible: true,
+      reviewStep: hasFiniteAccuracy ? (unreviewedTest.mostMissedStep ?? null) : null,
+    };
+  }
+
+  const takenTests = topic.topicTests.filter((tt) => isTopicTestTaken(tt));
+  if (
+    takenTests.length > 0 &&
+    takenTests.every((tt) => tt.mostMissedStepOpenedAfterTest === true)
+  ) {
+    return { eligible: false, reviewStep: null };
+  }
+
+  return { eligible: true, reviewStep: null };
 }
 
 function formatCountdownText(totalSeconds: number): string {
@@ -899,24 +1020,32 @@ function applyRecallQuestions(
 }
 
 /**
- * Pure priority resolver for the single Course Home primary action.
+ * Pure 11-entry priority resolver for the single Course Home top-block action (#190).
  *
- * Order (ADR-0003, Issue #112, Issue #165, Issue #184). Each step applies only when the ones above don't:
- * 1. active assessment attempt;
- * 2. open Fix Round (#165);
- * 3. unfinished Lesson worked on today (#184);
- * 4. questions from earlier lessons (#184);
- * 5. older unfinished Lesson, Topics/review suggestions, due Topic Test, Mock Exams, next Lesson, etc.
+ * Exact order (shows the first entry that applies, and nothing else):
+ * 1. a running test (`resume_attempt`)
+ * 2. a round of fixes (#165, `fix_round`)
+ * 3. an unfinished Lesson the Learner worked on today (`continue_lesson`)
+ * 4. questions from earlier, unless skipped or completed today (#184, `recall_questions`)
+ * 5. an older unfinished Lesson (`continue_lesson`)
+ * 6. the Step to review after a Topic Test below 80% (#152, `review_topic`),
+ *    until that Step is opened after the test or the Topic's score reaches 80%
+ * 7. a review suggestion from a Mock Exam (`review_suggestion`)
+ * 8. a suggested Topic Test (`take_topic_test` / `all_lessons_completed`)
+ * 9. the next Lesson (`start_lesson` / `next_lesson`)
+ * 10. the next Mock Exam, chosen as in #189 (`take_mock_exam`)
+ * 11. the weakest Topic after all four Mock Exams (`post_mocks_polish`)
+ *
+ * When all five Exam Domains are Mastered, 10 and 11 come before 9 (`1..8 -> 10 -> 11 -> 9`).
  */
 export function resolveCourseHomePrimaryAction(
   input: ResolvePrimaryActionInput
 ): CourseHomePrimaryActionDTO {
   const fallbackPrimaryAction = resolveFallbackCourseHomePrimaryAction(input);
+
+  // 1. Running test (`resume_attempt`)
   if (fallbackPrimaryAction.kind === 'resume_attempt') {
     return fallbackPrimaryAction;
-  }
-  if (input.activeFixRound) {
-    return applyActiveFixRound(fallbackPrimaryAction, input.activeFixRound);
   }
 
   const effectiveTodayLocalDate =
@@ -925,25 +1054,36 @@ export function resolveCourseHomePrimaryAction(
       ? resolveLocalCalendarDate(new Date(), input.calendarCtx)
       : null);
 
-  if (effectiveTodayLocalDate) {
-    const workedToday = input.inProgressLessonsByRecency
-      .filter(
-        (entry) =>
-          Boolean(entry.lastWorkedAt) &&
-          resolveLocalCalendarDate(entry.lastWorkedAt!, input.calendarCtx) ===
-            effectiveTodayLocalDate
-      )
-      .sort((a, b) => {
-        const wCmp = (b.lastWorkedAt ?? '').localeCompare(a.lastWorkedAt ?? '');
-        if (wCmp !== 0) return wCmp;
-        return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
-      })[0];
+  const workedToday = effectiveTodayLocalDate
+    ? input.inProgressLessonsByRecency
+        .filter(
+          (entry) =>
+            Boolean(entry.lastWorkedAt) &&
+            resolveLocalCalendarDate(entry.lastWorkedAt!, input.calendarCtx) ===
+              effectiveTodayLocalDate
+        )
+        .sort((a, b) => {
+          const wCmp = compareIsoTimestampsDesc(a.lastWorkedAt, b.lastWorkedAt);
+          if (wCmp !== 0) return wCmp;
+          return compareIsoTimestampsDesc(a.updatedAt, b.updatedAt);
+        })[0] ?? null
+    : null;
 
-    if (workedToday) {
-      return buildContinueLessonPrimaryAction(workedToday, input.examDomains);
-    }
+  // 2. Round of fixes (#165)
+  if (input.activeFixRound) {
+    const underlying = workedToday
+      ? buildContinueLessonPrimaryAction(workedToday, input.examDomains)
+      : fallbackPrimaryAction;
+    return applyActiveFixRound(underlying, input.activeFixRound);
   }
 
+  // 3. Unfinished Lesson the Learner worked on today
+  if (workedToday) {
+    return buildContinueLessonPrimaryAction(workedToday, input.examDomains);
+  }
+
+  // 4. Questions from earlier, unless skipped or completed today (#184)
+  // 5..11. Fallback priority table resolved by `resolveFallbackCourseHomePrimaryAction`
   return applyRecallQuestions(fallbackPrimaryAction, input.recallSummary);
 }
 
@@ -1064,16 +1204,22 @@ function resolveFallbackCourseHomePrimaryAction(
     return null;
   };
 
-  // Priority 2 (#33, #152): Needs Review Topics — lowest accuracy first, then Exam Domain order,
-  // then Topic display order within the Domain.
-  const needsReviewTopics = examDomains
+  // Priority 6 (#152, #190): Step to review after a Topic Test below 80% — stays until
+  // the Learner has opened that Step after the test or the Topic's score reaches 80%.
+  // With several Topics, the lowest score comes first, then Exam Domain order, then Topic order.
+  const reviewTopics = examDomains
     .flatMap((domain) =>
-      domain.topics
-        .filter((topic) => topic.mastery?.band === 'needs_review')
-        .map((topic) => ({
-          domainDisplayOrder: domain.displayOrder,
-          topic,
-        }))
+      domain.topics.flatMap((topic) => {
+        const reviewState = resolveTopicReviewState(topic, isTopicTestTaken);
+        if (!reviewState.eligible) return [];
+        return [
+          {
+            domainDisplayOrder: domain.displayOrder,
+            topic,
+            reviewStep: reviewState.reviewStep,
+          },
+        ];
+      })
     )
     .sort((a, b) => {
       const mA = a.topic.mastery;
@@ -1095,8 +1241,8 @@ function resolveFallbackCourseHomePrimaryAction(
       return a.topic.topicId.localeCompare(b.topic.topicId);
     });
 
-  if (needsReviewTopics.length > 0) {
-    const top = needsReviewTopics[0].topic;
+  if (reviewTopics.length > 0) {
+    const { topic: top, reviewStep } = reviewTopics[0];
     const topicTitle = sanitizeHumanTitle(top.title, 'Topic', {
       forbiddenIds: [top.topicId],
     });
@@ -1105,27 +1251,6 @@ function resolveFallbackCourseHomePrimaryAction(
     const description = hasFiniteAccuracy
       ? `You got ${formatAccuracyPct(accuracyPct)} on the topic test`
       : 'Review this topic before moving on';
-
-    let reviewStep: ResultsTeachingStepDTO | null = null;
-    if (hasFiniteAccuracy && top.topicTests.length > 0) {
-      const scoredTests = top.topicTests
-        .filter(
-          (tt) =>
-            isTopicTestTaken(tt) &&
-            typeof tt.latestAccuracyPct === 'number' &&
-            Number.isFinite(tt.latestAccuracyPct)
-        )
-        .sort((a, b) => {
-          const accA = a.latestAccuracyPct!;
-          const accB = b.latestAccuracyPct!;
-          if (accA !== accB) return accA - accB;
-          return compareTopicTestsForDisplay(a, b);
-        });
-      const decidingTest = scoredTests[0];
-      if (decidingTest && decidingTest.latestAccuracyPct! < 80) {
-        reviewStep = decidingTest.mostMissedStep ?? null;
-      }
-    }
 
     const listNextStep = hasFiniteAccuracy ? findNextCurriculumListStep() : null;
 
@@ -1665,6 +1790,155 @@ async function loadMostMissedStepByAttemptId(
   return result;
 }
 
+async function loadOpenedReviewStepsAfterTests(
+  db: DbQueryable,
+  learnerId: string,
+  candidates: readonly Below80TopicTestStepCandidate[]
+): Promise<Set<string>> {
+  const openedFormIds = new Set<string>();
+  if (candidates.length === 0) return openedFormIds;
+
+  const lessonIds = [...new Set(candidates.map((c) => c.step.lessonId))];
+  const minTestCompletedAtMs = candidates.reduce(
+    (min, c) => Math.min(min, c.testCompletedAtMs),
+    Number.POSITIVE_INFINITY
+  );
+  if (!Number.isFinite(minTestCompletedAtMs)) return openedFormIds;
+  const windowStart = new Date(minTestCompletedAtMs - 1000);
+  const canParallelize = isPoolInstance(db);
+
+  const queryStepOpeners = () =>
+    db.query<{
+      lesson_id: string;
+      message_text: string;
+      created_at: Date | string;
+    }>(
+      `SELECT ts.lesson_id, m.message_text, m.created_at
+         FROM messages m
+         JOIN tutor_sessions ts ON ts.id = m.session_id
+        WHERE ts.learner_id = $1
+          AND ts.session_kind = 'lesson'
+          AND ts.lesson_id = ANY($2::text[])
+          AND m.role = 'assistant'
+          AND m.turn_id IS NULL
+          AND m.created_at >= $3`,
+      [learnerId, lessonIds, windowStart]
+    );
+
+  const queryLessonSessions = () =>
+    db.query<{
+      lesson_id: string;
+      lesson_view: string;
+      current_beat_index: number | string;
+      updated_at: Date | string;
+    }>(
+      `SELECT lesson_id, lesson_view, current_beat_index, updated_at
+         FROM tutor_sessions
+        WHERE learner_id = $1
+          AND session_kind = 'lesson'
+          AND lesson_id = ANY($2::text[])
+          AND updated_at >= $3`,
+      [learnerId, lessonIds, windowStart]
+    );
+
+  const queryFixRounds = () =>
+    db.query<{ steps_json: unknown }>(
+      `SELECT steps_json
+         FROM fix_rounds
+        WHERE learner_id = $1
+          AND updated_at >= $2`,
+      [learnerId, windowStart]
+    );
+
+  const [openersRes, sessionsRes, fixRoundsRes] = canParallelize
+    ? await Promise.all([queryStepOpeners(), queryLessonSessions(), queryFixRounds()])
+    : [await queryStepOpeners(), await queryLessonSessions(), await queryFixRounds()];
+
+  const latestOpenedMsByBeatKey = new Map<string, number>();
+  const recordBeatOpened = (lessonId: string, beatId: string, ms: number | null) => {
+    if (!lessonId || !beatId || ms === null) return;
+    const key = `${lessonId}::${beatId}`;
+    const prev = latestOpenedMsByBeatKey.get(key);
+    if (prev === undefined || ms > prev) {
+      latestOpenedMsByBeatKey.set(key, ms);
+    }
+  };
+
+  for (const row of openersRes.rows) {
+    const ms = toEpochMs(row.created_at);
+    if (ms === null || !row.message_text) continue;
+    try {
+      const parsed = JSON.parse(row.message_text) as UIMessage;
+      const beatId = extractStepOpenerBeatId(parsed);
+      if (beatId) {
+        recordBeatOpened(row.lesson_id, beatId, ms);
+      }
+    } catch {
+      // Ignore malformed transcript rows
+    }
+  }
+
+  for (const row of fixRoundsRes.rows) {
+    const rawSteps =
+      typeof row.steps_json === 'string'
+        ? (() => {
+            try {
+              return JSON.parse(row.steps_json) as unknown;
+            } catch {
+              return null;
+            }
+          })()
+        : row.steps_json;
+    if (!Array.isArray(rawSteps)) continue;
+    for (const entry of rawSteps) {
+      if (!entry || typeof entry !== 'object') continue;
+      const rec = entry as {
+        lessonId?: unknown;
+        beatId?: unknown;
+        reviewedAt?: unknown;
+      };
+      if (
+        typeof rec.lessonId === 'string' &&
+        typeof rec.beatId === 'string' &&
+        typeof rec.reviewedAt === 'string'
+      ) {
+        recordBeatOpened(rec.lessonId, rec.beatId, toEpochMs(rec.reviewedAt));
+      }
+    }
+  }
+
+  const latestSessionStepMsByIndexKey = new Map<string, number>();
+  for (const row of sessionsRes.rows) {
+    if (row.lesson_view !== 'step') continue;
+    const ms = toEpochMs(row.updated_at);
+    const beatIndex = Number(row.current_beat_index);
+    if (ms === null || !Number.isInteger(beatIndex) || beatIndex < 0) continue;
+    const key = `${row.lesson_id}::idx:${beatIndex}`;
+    const prev = latestSessionStepMsByIndexKey.get(key);
+    if (prev === undefined || ms > prev) {
+      latestSessionStepMsByIndexKey.set(key, ms);
+    }
+  }
+
+  for (const candidate of candidates) {
+    const beatKey = `${candidate.step.lessonId}::${candidate.step.beatId}`;
+    const indexKey = `${candidate.step.lessonId}::idx:${candidate.step.beatIndex}`;
+    const beatMs = latestOpenedMsByBeatKey.get(beatKey);
+    const indexMs = latestSessionStepMsByIndexKey.get(indexKey);
+    const openedAfter =
+      (beatMs !== undefined && beatMs > candidate.testCompletedAtMs) ||
+      (indexMs !== undefined && indexMs > candidate.testCompletedAtMs);
+    if (openedAfter) {
+      openedFormIds.add(candidate.formId);
+      if (candidate.stableFormId) {
+        openedFormIds.add(candidate.stableFormId);
+      }
+    }
+  }
+
+  return openedFormIds;
+}
+
 function buildMergedExamDomains(
   outline: CourseOutlineDTO | null,
   progressByLessonId: ReadonlyMap<string, RawLearnerLessonProgressRow>,
@@ -1672,7 +1946,8 @@ function buildMergedExamDomains(
   openReviewFlags: readonly OpenReviewFlagDTO[],
   completedTopicTestFormIds: ReadonlySet<string>,
   latestTopicTestAccuracyByFormId: ReadonlyMap<string, number | null>,
-  mostMissedStepByFormId: ReadonlyMap<string, ResultsTeachingStepDTO | null>
+  mostMissedStepByFormId: ReadonlyMap<string, ResultsTeachingStepDTO | null>,
+  openedReviewStepFormIds: ReadonlySet<string> = new Set<string>()
 ): CourseHomeExamDomainDTO[] {
   const liveDomainsById = new Map(
     (outline?.examDomains ?? []).map((domain) => [domain.domainId, domain])
@@ -1730,6 +2005,9 @@ function buildMergedExamDomains(
           mostMissedStepByFormId.get(tt.formId) ??
           mostMissedStepByFormId.get(tt.stableFormId) ??
           null;
+        const mostMissedStepOpenedAfterTest =
+          openedReviewStepFormIds.has(tt.formId) ||
+          openedReviewStepFormIds.has(tt.stableFormId);
         return {
           formId: tt.formId,
           stableFormId: tt.stableFormId,
@@ -1748,6 +2026,7 @@ function buildMergedExamDomains(
           completed: isCompleted,
           latestAccuracyPct,
           ...(mostMissedStep ? { mostMissedStep } : {}),
+          ...(mostMissedStepOpenedAfterTest ? { mostMissedStepOpenedAfterTest: true } : {}),
         };
       });
 
@@ -1986,13 +2265,15 @@ export async function getCourseHomeForLearner(
           form_id: string;
           stable_form_id: string | null;
           accuracy_pct: string | null;
+          completed_at: Date | string | null;
         }>(
           `SELECT DISTINCT ON (COALESCE(af.stable_form_id, a.form_id))
                   a.id AS attempt_id,
                   a.pinned_content_release_id,
                   a.form_id,
                   af.stable_form_id,
-                  ao.accuracy_pct::text AS accuracy_pct
+                  ao.accuracy_pct::text AS accuracy_pct,
+                  COALESCE(a.submitted_at, ao.graded_at) AS completed_at
              FROM attempts a
              LEFT JOIN assessment_forms af
                ON af.content_release_id = a.pinned_content_release_id
@@ -2059,6 +2340,7 @@ export async function getCourseHomeForLearner(
   let completedTopicTestFormIds: ReadonlySet<string>;
   let latestTopicTestAccuracyByFormId = new Map<string, number | null>();
   let mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
+  let openedReviewStepFormIds = new Set<string>();
   if (options?.completedTopicTestFormIds) {
     completedTopicTestFormIds = options.completedTopicTestFormIds;
   } else {
@@ -2071,6 +2353,11 @@ export async function getCourseHomeForLearner(
     completedTopicTestFormIds = summary.completedTopicTestFormIds;
     latestTopicTestAccuracyByFormId = summary.latestTopicTestAccuracyByFormId;
     mostMissedStepByFormId = summary.mostMissedStepByFormId;
+    openedReviewStepFormIds = await loadOpenedReviewStepsAfterTests(
+      db,
+      learnerId,
+      summary.below80ReviewCandidates
+    );
   }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
@@ -2085,7 +2372,8 @@ export async function getCourseHomeForLearner(
     openReviewFlags,
     completedTopicTestFormIds,
     latestTopicTestAccuracyByFormId,
-    mostMissedStepByFormId
+    mostMissedStepByFormId,
+    openedReviewStepFormIds
   );
   const mockExams = buildMockExamSummaries(
     outline,

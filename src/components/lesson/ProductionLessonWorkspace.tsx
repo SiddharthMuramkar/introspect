@@ -144,6 +144,7 @@ import {
   requestLessonSession,
   requestLinkedStep,
   resolveDraftPatch409,
+  resolveStepPrimaryButtonAction,
   selectNewestSurfaces,
   type DraftBase,
   type LinkedStepOutcome,
@@ -662,9 +663,34 @@ export function LessonPersistentBottomBar({
   }
 
   const backDisabled = progressBusy || currentBeatIndex <= 0;
-  const activeFixStepAction = lessonView === 'step' ? fixStepAction : null;
+  const primaryStepAction = resolveStepPrimaryButtonAction({
+    lessonView,
+    currentBeatIndex,
+    totalBeats,
+    fixStepAction,
+    hasFinishedQuiz: showSeeQuizResult,
+    progressBusy,
+    assessmentLocked,
+  });
   const primaryStepButtonClassName =
     'btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5';
+
+  const handlePrimaryStepAction = () => {
+    switch (primaryStepAction.kind) {
+      case 'fix_round':
+        fixStepAction?.onAdvance();
+        break;
+      case 'see_quiz_result':
+        onCompleteLesson();
+        break;
+      case 'next_step':
+        onAdvanceStep(currentBeatIndex);
+        break;
+      case 'take_quiz':
+        onStartQuiz();
+        break;
+    }
+  };
 
   return (
     <div
@@ -696,51 +722,42 @@ export function LessonPersistentBottomBar({
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-3">
             {mobileAskTutorButton}
 
-            {activeFixStepAction ? (
-              <button
-                type="button"
-                disabled={progressBusy || activeFixStepAction.busy || assessmentLocked}
-                onClick={activeFixStepAction.onAdvance}
-                data-testid="step-next-fix-button"
-                data-fix-last={activeFixStepAction.isLastFix ? 'true' : 'false'}
-                className={primaryStepButtonClassName}
-              >
-                <span>{activeFixStepAction.label}</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </button>
-            ) : currentBeatIndex < totalBeats - 1 ? (
-              <button
-                type="button"
-                disabled={progressBusy}
-                onClick={() => onAdvanceStep(currentBeatIndex)}
-                data-testid="step-next-button"
-                className={primaryStepButtonClassName}
-              >
-                <span>Next step</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={progressBusy || assessmentLocked}
-                title={
-                  assessmentLocked
-                    ? 'Finish your active assessment to take the quiz'
-                    : undefined
-                }
-                aria-describedby={assessmentLocked ? 'take-quiz-lock-helper' : undefined}
-                onClick={showSeeQuizResult ? onCompleteLesson : onStartQuiz}
-                data-testid="take-quiz-button"
-                data-quiz-action={showSeeQuizResult ? 'see-result' : 'take-quiz'}
-                className={primaryStepButtonClassName}
-              >
-                <span>{showSeeQuizResult ? 'See your quiz result' : 'Take the quiz'}</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={primaryStepAction.disabled}
+              title={
+                primaryStepAction.showAssessmentLockHelper
+                  ? 'Finish your active assessment to take the quiz'
+                  : undefined
+              }
+              aria-describedby={
+                primaryStepAction.showAssessmentLockHelper
+                  ? 'take-quiz-lock-helper'
+                  : undefined
+              }
+              onClick={handlePrimaryStepAction}
+              data-testid={primaryStepAction.testId}
+              data-fix-last={
+                primaryStepAction.kind === 'fix_round'
+                  ? primaryStepAction.isLastFix
+                    ? 'true'
+                    : 'false'
+                  : undefined
+              }
+              data-quiz-action={
+                primaryStepAction.kind === 'see_quiz_result' ||
+                primaryStepAction.kind === 'take_quiz'
+                  ? primaryStepAction.quizAction
+                  : undefined
+              }
+              className={primaryStepButtonClassName}
+            >
+              <span>{primaryStepAction.label}</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+            </button>
           </div>
         </div>
-        {assessmentLocked && currentBeatIndex >= totalBeats - 1 && !activeFixStepAction && (
+        {primaryStepAction.showAssessmentLockHelper && (
           <p
             id="take-quiz-lock-helper"
             data-testid="take-quiz-lock-helper"
