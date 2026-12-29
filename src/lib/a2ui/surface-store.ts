@@ -1828,22 +1828,7 @@ export async function clearConfigInspectorValidationInTx(
   let updatedCount = 0;
   for (const row of res.rows) {
     const snapshot = safeParseObject(row.public_snapshot_json);
-    const cs =
-      snapshot.createSurface &&
-      typeof snapshot.createSurface === 'object' &&
-      !Array.isArray(snapshot.createSurface)
-        ? (snapshot.createSurface as Record<string, unknown>)
-        : null;
-    const dm =
-      cs?.dataModel && typeof cs.dataModel === 'object' && !Array.isArray(cs.dataModel)
-        ? (cs.dataModel as Record<string, unknown>)
-        : null;
-    const cfgState =
-      dm?.configInspector &&
-      typeof dm.configInspector === 'object' &&
-      !Array.isArray(dm.configInspector)
-        ? (dm.configInspector as Record<string, unknown>)
-        : {};
+    const cfgState = extractSurfaceState(snapshot);
     const firstBeatIndex =
       row.asset_id && params.firstBeatIndexByAssetId
         ? params.firstBeatIndexByAssetId[row.asset_id]

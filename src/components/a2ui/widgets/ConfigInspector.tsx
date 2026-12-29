@@ -1654,18 +1654,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     isCheckAgain ? '' : (effectiveValidationSummary ?? '')
   );
 
-  const stepSwitchStateRef = useRef({
-    finishedExample,
-    activeTabId,
-    hasAnyEditedFile,
-    tabs,
-    persistedLastLearnerTabId:
-      typeof cfgState?.lastLearnerTabId === 'string' ? cfgState.lastLearnerTabId : null,
-    firstBeatId: callbacks.firstBeatIdBySurfaceId?.[surfaceId],
-    beatOrder: callbacks.beatOrder,
-    selectTab: handleSelectTab,
-  });
-  stepSwitchStateRef.current = {
+  const nextStepSwitchState = {
     finishedExample,
     activeTabId,
     hasAnyEditedFile,
@@ -1676,6 +1665,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     beatOrder: callbacks.beatOrder,
     selectTab: handleSelectTab,
   };
+  const stepSwitchStateRef = useRef(nextStepSwitchState);
+  stepSwitchStateRef.current = nextStepSwitchState;
 
   // Reset transient local UI state when switching Steps (and switch off Finished example on later Steps / after edits)
   useEffect(() => {

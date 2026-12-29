@@ -208,14 +208,3 @@ export function createCcafServerCatalog() {
 }
 
 export { isValidUax31Identifier };
-export {
-  FINISHED_EXAMPLE_ASK_TUTOR_PROMPT,
-  FINISHED_EXAMPLE_DEFAULT_MESSAGE,
-  FINISHED_EXAMPLE_TAB_ID,
-  countFinishedExampleWords,
-  splitFinishedExampleLines,
-  type ConfigInspectorFinishedExampleAnnotation,
-  type ConfigInspectorFinishedExampleInput,
-  type ConfigInspectorFinishedExampleState,
-  type FinishedExampleLanguage,
-} from './finished-example';

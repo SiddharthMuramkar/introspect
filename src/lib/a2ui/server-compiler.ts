@@ -269,7 +269,6 @@ const LEARNER_DRAFT_ALLOWLIST = new Set([
   'activeTab',
   'activeFile',
   'activeFileId',
-  'lastLearnerTabId',
   'userInput',
   'selectedEventId',
   'labDraft',

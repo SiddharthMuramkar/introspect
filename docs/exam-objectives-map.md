@@ -1,13 +1,13 @@
-# CCA-F v1.2 — 30 Exam Objectives Coverage Map
+# CCA-F v1.2 — 30 Task Statements Coverage Map
 
 > **Security & Privacy Contract:** This document is safe for the public repository (`docs/exam-objectives-map.md`). For all graded assessments stored in the private `introspect-content` repository, it records **test/exam IDs and item IDs only** — never question wording, scenarios, options, answer keys, rationales, or private tested facts.
 
 ## Snapshot & Inventory
 
 - **Syllabus:** `ccar-f-v1.2` — Claude Certified Architect – Foundations (CCAR-F v1.2) (`content/syllabus.yaml`)
-- **Public content branch revision:** `35eda1c2` (`spec4-139`, release `ccar-f-v1.2-rc1`)
+- **Public content branch:** `spec4-139` (release `ccar-f-v1.2-rc1`, Spec 4 `#139` final content)
 - **Private graded content revision:** `db719ae6` (`origin/feat/introspect-v2-content-rc`, read-only)
-- **Curriculum inventory:** **5 Exam Domains**, **30 Task Statements** (including v1.2 additions `3.1`, `3.6`, `5.1`), **19 Topics**, **38 Lessons**, **152 Teaching Steps**, **237 Widget Assets** (121 Step-mounted widgets + 2 Tutor on-demand `simulation_lab` assets + 114 ungraded Lesson Quiz `concept_check` assets)
+- **Course inventory:** **5 Exam Domains**, **30 Task Statements** (including v1.2 additions `3.1`, `3.6`, `5.1`), **19 Topics**, **38 Lessons**, **152 Teaching beats** (_Learner label_: Step), **237 Widget Assets** (121 beat-mounted widgets + 2 Tutor on-demand `simulation_lab` assets + 114 ungraded Lesson Quiz `concept_check` assets)
 - **Active graded assessment inventory:** **162 Topic Test items** across **22 Topic Tests** + **240 Mock Exam items** across **4 Mock Exams** (**402 active graded items total**, `0` retired)
 
 ### Domain Weight Alignment (Mock Exams vs. Exam Guide v1.2)
@@ -21,15 +21,15 @@
 | `d5` | Context Management & Reliability | 15% | 6 | 6 | 24 | 36 | 15.0% |
 | **Total** | **All 5 Exam Domains** | **100%** | **30** | **38** | **162** | **240** | **100.0%** |
 
-## 30-Objective Coverage Summary
+## 30-Task-Statement Coverage Summary
 
 **Legend:**
-- **Steps:** Teaching Steps whose Step-mounted Interactive Widget (`teaching_beats[].asset_ids`) is tagged with that objective.
-- **Step Widgets (Hands-on):** Unique Step-mounted Interactive Widgets tagged with that objective, plus count of hands-on lab/inspector kinds (`what_if_lab`, `request_lab`, `simulation_lab`, `config_inspector`) in parentheses. Tutor on-demand `another_way_simulators` assets are noted with `+N sim` where applicable.
-- **Quizzes:** Ungraded Lesson Quiz `concept_check` assets (`quiz_asset_ids`) tagged with that objective.
+- **Beats:** Teaching beats (_Learner label_: Step) whose beat-mounted Interactive Widget (`teaching_beats[].asset_ids`) is tagged with that Task Statement.
+- **Beat Widgets (Hands-on):** Unique beat-mounted Interactive Widgets tagged with that Task Statement, plus count of hands-on lab/inspector kinds (`what_if_lab`, `request_lab`, `simulation_lab`, `config_inspector`) in parentheses. Tutor on-demand `another_way_simulators` assets are noted with `+N sim` where applicable.
+- **Quizzes:** Ungraded Lesson Quiz `concept_check` assets (`quiz_asset_ids`) tagged with that Task Statement.
 - **TT (Pri / Sec)** and **Mock (Pri / Sec):** Active Topic Test and Mock Exam items tagged as primary vs. secondary.
 
-| Obj | Title | v1.2 | Lessons | Steps | Step Widgets (Hands-on) | Quizzes | TT (Pri / Sec) | Mock (Pri / Sec) | Total Primary | Status / Notes |
+| TS | Title | v1.2 | Lessons | Beats | Beat Widgets (Hands-on) | Quizzes | TT (Pri / Sec) | Mock (Pri / Sec) | Total Primary | Status / Notes |
 | --- | --- | :---: | ---: | ---: | :---: | ---: | :---: | :---: | ---: | --- |
 | `1.1` | Design and implement agentic loops for autonomous task execution | — | 2 | 8 | 8 (7) | 6 | 8 / 0 | 11 / 0 | 19 | Complete |
 | `1.2` | Orchestrate multi-agent systems with coordinator-subagent patterns | — | 3 | 11 | 7 (1) | 7 | 7 / 10 | 9 / 12 | 16 | Complete |
@@ -41,7 +41,7 @@
 | `2.1` | Design effective tool interfaces with clear descriptions and boundaries | — | 2 | 6 | 5 (5) | 3 | 4 / 6 | 8 / 5 | 12 | Complete |
 | `2.2` | Implement structured error responses for MCP tools | — | 1 | 4 | 4 (4) | 3 | 6 / 2 | 10 / 6 | 16 | Complete |
 | `2.3` | Distribute tools appropriately across agents and configure tool choice | — | 1 | 4 | 4 (2) | 3 | 4 / 3 | 10 / 12 | 14 | Complete |
-| `2.4` | Integrate MCP servers into Claude Code and agent workflows | — | 2 | 8 | 5 (1) | 6 | 8 / 0 | 9 / 0 | 17 | Complete (`2.3.1` Step 4 updated) |
+| `2.4` | Integrate MCP servers into Claude Code and agent workflows | — | 2 | 8 | 5 (1) | 6 | 8 / 0 | 9 / 0 | 17 | Complete (`2.3.1` beat 4 updated) |
 | `2.5` | Select and apply built-in tools effectively | — | 1 | 4 | 3 (2) | 3 | 6 / 0 | 7 / 5 | 13 | Complete |
 | `3.1` | Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization | v1.2 | 3 | 12 | 10 (6) | 8 | 9 / 4 | 9 / 8 | 18 | Complete |
 | `3.2` | Create and configure custom slash commands and skills | — | 2 | 8 | 6 (3) | 4 | 8 / 0 | 8 / 0 | 16 | Complete |
@@ -58,7 +58,7 @@
 | `5.1` | Manage conversation context to preserve critical information across long interactions | v1.2 | 2 | 7 | 7 (7) | 5 | 5 / 4 | 11 / 21 | 16 | Complete |
 | `5.2` | Design effective escalation and ambiguity resolution patterns | — | 1 | 4 | 2 (1) | 3 | 4 / 1 | 6 / 7 | 10 | 2 unique widgets |
 | `5.3` | Implement error propagation strategies across multi-agent systems | — | 1 | 4 | 3 (1) | 3 | 4 / 1 | 5 / 5 | 9 | Complete |
-| `5.4` | Manage context effectively in large codebase exploration | — | 2 | 3 | 3 (3) | 1 | 3 / 1 | 5 / 2 | 8 | Leanest (3 Steps, 1 Quiz) |
+| `5.4` | Manage context effectively in large codebase exploration | — | 2 | 3 | 3 (3) | 1 | 3 / 1 | 5 / 2 | 8 | Leanest (3 beats, 1 Quiz) |
 | `5.5` | Design human review workflows and confidence calibration | — | 1 | 4 | 3 (1) | 3 | 4 / 0 | 4 / 1 | 8 | Complete |
 | `5.6` | Preserve information provenance and handle uncertainty in multi-source synthesis | — | 1 | 4 | 3 (1) | 3 | 4 / 0 | 5 / 6 | 9 | Complete |
 
@@ -66,38 +66,38 @@
 
 ### 1. Hard Coverage Requirements (Pass / Fail)
 
-- **Every objective taught in >= 1 Teaching Step:** **PASS (30/30)** — range `3` to `12` Steps per objective across all 38 Lessons (152 Steps total).
-- **Every objective has >= 1 Interactive Widget:** **PASS (30/30)** — range `2` to `10` unique Step-mounted Interactive Widgets per objective, plus `1` to `8` ungraded Lesson Quiz `concept_check` widgets.
-- **Every objective has >= 1 graded Topic Test and Mock Exam item:** **PASS (30/30)** — range `3`–`9` primary active Topic Test items and `4`–`11` primary active Mock Exam items per objective (`8`–`19` total primary graded items per objective).
-- **Graded item `teaching_steps` link integrity:** **PASS (402/402)** — every active Topic Test (`162`) and Mock Exam (`240`) item links to 1–2 existing Lesson Steps whose Lesson covers its `primary_task_statement_id` (`139/152` Steps directly linked).
-- **Syllabus sub-skills audit (`content/syllabus.yaml`):** **PASS (30/30)** — every sub-skill named in all 30 Task Statement descriptions in `syllabus.yaml` is taught in learner-visible Step explanations (`learner.explain`) and/or Step widgets across the 38 Lessons (with plain-English phrasing alongside official Exam Guide terminology and `checked_facts` reconciling Exam Guide v1.2 vs. current Claude docs where behavior evolved).
+- **Every Task Statement taught in >= 1 Teaching beat:** **PASS (30/30)** — range `3` to `12` Teaching beats per Task Statement across all 38 Lessons (152 Teaching beats total).
+- **Every Task Statement has >= 1 Interactive Widget:** **PASS (30/30)** — range `2` to `10` unique beat-mounted Interactive Widgets per Task Statement, plus `1` to `8` ungraded Lesson Quiz `concept_check` widgets.
+- **Every Task Statement has >= 1 graded Topic Test and Mock Exam item:** **PASS (30/30)** — range `3`–`9` primary active Topic Test items and `4`–`11` primary active Mock Exam items per Task Statement (`8`–`19` total primary graded items per Task Statement).
+- **Graded item `teaching_steps` link integrity:** **PASS (402/402)** — every active Topic Test (`162`) and Mock Exam (`240`) item links to 1–2 existing Teaching beats whose Lesson covers its `primary_task_statement_id` (`139/152` Teaching beats directly linked).
+- **Syllabus scope audit (`content/syllabus.yaml`):** **PASS (30/30)** — every skill named in all 30 Task Statement descriptions in `syllabus.yaml` is taught in learner-visible Teaching beat explanations (`learner.explain`) and/or beat-mounted widgets across the 38 Lessons (with plain-English phrasing alongside official Exam Guide terminology and `checked_facts` reconciling Exam Guide v1.2 vs. current Claude docs where behavior evolved).
 
-### 2. Thin Sub-Topics & Follow-Up Issue Candidates (Non-Blocking)
+### 2. Thin Task Statements & Follow-Up Issue Candidates (Non-Blocking)
 
-1. **Graded-item vs. Lesson Step thin-coverage finding (resolved during `#183`):**
-   - **Objective `2.4`** (`item_mk3_s3_02_v3`, `mock-exam-3`): The audit flagged that disabling unused project-scoped `.mcp.json` servers via settings was thin when Lesson `2.3.1` Step 4 (`beat_4_existing_vs_custom_servers`) covered only interactive `/mcp` toggling. **Resolved:** Lesson `2.3.1` Step 4 now teaches both interactive `/mcp` toggling and declarative `disabledMcpjsonServers` in `.claude/settings.json`.
-2. **Objectives without a hands-on lab/inspector widget (`what_if_lab`, `request_lab`, `simulation_lab`, or `config_inspector`) on their Steps (5 objectives):**
-   - **`1.6`** (`1.4.1`), **`3.4`** (`3.3.1`), **`3.5`** (`3.3.2`), **`4.1`** (`4.1.1`), and **`4.2`** (`4.1.2`) each currently pair 1 `scenario_walkthrough` + 2 `concept_check` Step widgets (`0` hands-on lab/inspector widgets). All five pass the >= 1 interactive widget check via decision walkthroughs and concept checks, but are prime candidates if we expand Spec-3-style `what_if_lab` / `request_lab` coverage.
-   - Additionally, **`5.2`** (`5.2.1`) has only **2** unique Step widgets across its 4 Steps (`asset_d5_t2_l1_handover_lab` on Step 1; `asset_d5_t2_l1_escalation_walkthrough` reused on Steps 2–4).
-3. **Leanest objective by Lesson Step and Quiz footprint (`5.4`):**
-   - **`5.4`** has **3** directly tagged Teaching Steps (`5.1.2` Steps 3–4 and `5.2.2` Step 3's cross-tagged crash-recovery lab; `5.1.2` Step 4 also cross-references `1.4.2` Step 4 for crash-recovery state-export manifests) and **1** Lesson Quiz check (`asset_d5_t1_l2_quiz_3`), with `3` primary Topic Test items and `5` primary Mock Exam items. All syllabus sub-skills (`scratchpad` files, subagent discovery isolation, crash-recovery state-export manifests, `/compact`) are covered, though `5.4` has the smallest dedicated practice footprint.
-4. **Cross-objective asset-tagging metadata hygiene (3 active items + 1 Lesson tag):**
-   - Three active Mock Exam items link a secondary-objective Beat alongside a primary-objective Beat inside the same multi-objective Lesson (all pass `runTeachingStepCheck` because Lesson-level `task_statement_ids` includes both): `item_mk1_s2_03_v2` (primary `1.2`, secondary `1.3` -> `1.2.2 Step 2` widget tagged `1.3` only + `1.2.1 Step 2`), `item_mk2_s2_15_v2` and `item_mk3_s3_14_v3` (both primary `5.4`, secondary `5.1` -> `5.1.2 Step 2` widget tagged `5.1` only + `5.1.2 Step 4`).
+1. **Graded-item vs. Teaching beat thin-coverage finding (resolved during `#183`):**
+   - **Task Statement `2.4`** (`item_mk3_s3_02_v3`, `mock-exam-3`): The `#183` audit flagged a thin coverage link to Lesson `2.3.1` Teaching beat 4 (`beat_4_existing_vs_custom_servers`). **Resolved:** Lesson `2.3.1` Teaching beat 4 was expanded in Spec 4 so the full Task Statement `2.4` scope is taught in place (ID-only record; no private item wording or tested facts recorded here).
+2. **Task Statements without a hands-on lab/inspector widget (`what_if_lab`, `request_lab`, `simulation_lab`, or `config_inspector`) on their Teaching beats (5 Task Statements):**
+   - **`1.6`** (`1.4.1`), **`3.4`** (`3.3.1`), **`3.5`** (`3.3.2`), **`4.1`** (`4.1.1`), and **`4.2`** (`4.1.2`) each currently pair 1 `scenario_walkthrough` + 2 `concept_check` beat widgets (`0` hands-on lab/inspector widgets). All five pass the >= 1 interactive widget check via decision walkthroughs and concept checks, but are prime candidates if we expand Spec-3-style `what_if_lab` / `request_lab` coverage.
+   - Additionally, **`5.2`** (`5.2.1`) has only **2** unique beat widgets across its 4 Teaching beats (`asset_d5_t2_l1_handover_lab` on beat 1; `asset_d5_t2_l1_escalation_walkthrough` reused on beats 2–4).
+3. **Leanest Task Statement by Teaching beat and Quiz footprint (`5.4`):**
+   - **`5.4`** has **3** directly tagged Teaching beats (`5.1.2` beats 3–4 and `5.2.2` beat 3's cross-tagged crash-recovery lab; `5.1.2` beat 4 also cross-references `1.4.2` beat 4 for crash-recovery state-export manifests) and **1** Lesson Quiz check (`asset_d5_t1_l2_quiz_3`), with `3` primary Topic Test items and `5` primary Mock Exam items. All syllabus sub-skills (`scratchpad` files, subagent discovery isolation, crash-recovery state-export manifests, `/compact`) are covered, though `5.4` has the smallest dedicated practice footprint.
+4. **Cross-Task-Statement asset-tagging metadata hygiene (3 active items + 1 Lesson tag):**
+   - Three active Mock Exam items link a secondary Task Statement beat alongside a primary Task Statement beat inside the same multi-Task-Statement Lesson (all pass `runTeachingStepCheck` because Lesson-level `task_statement_ids` includes both): `item_mk1_s2_03_v2` (primary `1.2`, secondary `1.3` -> `1.2.2 Step 2` widget tagged `1.3` only + `1.2.1 Step 2`), `item_mk2_s2_15_v2` and `item_mk3_s3_14_v3` (both primary `5.4`, secondary `5.1` -> `5.1.2 Step 2` widget tagged `5.1` only + `5.1.2 Step 4`).
    - Lesson `1.4.1` (`topic-1-4-lesson-1`) declares `task_statement_ids: ["1.6", "1.4"]`, while all four of its Beat widgets and all three Quiz assets are tagged `["1.6"]` only.
 
 ---
 
 ## Domain 1: Agentic Architecture & Orchestration (27%)
 
-### Objective 1.1: Design and implement agentic loops for autonomous task execution
+### Task Statement 1.1: Design and implement agentic loops for autonomous task execution
 
 - **Topics:** `topic-1-1` (Agentic Loop Mechanics & Model-Driven Control)
 - **Exam Guide Scope (`syllabus.yaml`):** Manage the iterative model-tool execution lifecycle by inspecting API stop_reason values (tool_use, end_turn, max_tokens), returning tool results cleanly, and enforcing safe termination boundaries without brittle heuristic parsing.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `8` unique Step Widget(s) (`7` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `11` primary / `0` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `8` unique Beat Widget(s) (`7` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `11` primary / `0` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.1.1 Step 1** (`topic-1-1-lesson-1`) | `beat_1_loop_structure` | The Model-Driven While Loop | An agent is a loop | `asset_d1_t1_l1_visit_request` (`request_lab`) |
 | **1.1.1 Step 2** (`topic-1-1-lesson-1`) | `beat_2_stop_reason_branching` | Branching Strictly on stop_reason | Deciding when the loop ends | `asset_d1_t1_l1_stop_rule_lab` (`what_if_lab`) |
@@ -142,15 +142,15 @@ _None_
 
 ---
 
-### Objective 1.2: Orchestrate multi-agent systems with coordinator-subagent patterns
+### Task Statement 1.2: Orchestrate multi-agent systems with coordinator-subagent patterns
 
 - **Topics:** `topic-1-2` (Multi-Agent Orchestration & Subagent Spawning)
 - **Exam Guide Scope (`syllabus.yaml`):** Structure hub-and-spoke coordinator architectures that decompose goals across focused subagents with scoped responsibilities, bounded permissions, and structured result synthesis.
-- **Coverage Counts:** `3` Lesson(s) · `11` Teaching Step(s) · `7` unique Step Widget(s) (`1` hands-on lab/inspector) · `7` Lesson Quiz check(s) · Topic Tests: `7` primary / `10` secondary · Mock Exams: `9` primary / `12` secondary
+- **Coverage Counts:** `3` Lesson(s) · `11` Teaching beat(s) · `7` unique Beat Widget(s) (`1` hands-on lab/inspector) · `7` Lesson Quiz check(s) · Topic Tests: `7` primary / `10` secondary · Mock Exams: `9` primary / `12` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.2.1 Step 1** (`topic-1-2-lesson-1`) | `beat_1_hub_and_spoke` | Hub-and-Spoke Coordination vs. Peer Mesh Sprawl | Who talks to whom in a team of agents | `asset_d1_t2_l1_topology_arch` (`concept_check`) |
 | **1.2.1 Step 2** (`topic-1-2-lesson-1`) | `beat_2_role_boundaries` | Full-Coverage, Non-Overlapping Role Decomposition | Divide a broad question | `asset_d1_t2_l1_delegation_walkthrough` (`scenario_walkthrough`) |
@@ -205,19 +205,19 @@ _None_
 
 #### Coverage Notes & Flags
 
-- Cross-objective link hygiene: `item_mk1_s2_03_v2` (primary `1.2`, secondary `1.3`) lists `1.2.2 Step 2` (`beat_2_agent_definition_contract`, whose widget asset is tagged `1.3` only while Lesson `1.2.2` covers `1.3` & `1.2`) alongside `1.2.1 Step 2` (`1.2`).
+- Cross-Task-Statement link hygiene: `item_mk1_s2_03_v2` (primary `1.2`, secondary `1.3`) lists `1.2.2 Step 2` (`beat_2_agent_definition_contract`, whose widget asset is tagged `1.3` only while Lesson `1.2.2` covers `1.3` & `1.2`) alongside `1.2.1 Step 2` (`1.2`).
 
 ---
 
-### Objective 1.3: Configure subagent invocation, context passing, and spawning
+### Task Statement 1.3: Configure subagent invocation, context passing, and spawning
 
 - **Topics:** `topic-1-2` (Multi-Agent Orchestration & Subagent Spawning)
 - **Exam Guide Scope (`syllabus.yaml`):** Configure explicit AgentDefinition declarations, pass curated context payloads across isolated subagent boundaries without assuming implicit conversation inheritance, and invoke independent subagents concurrently.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `6` unique Step Widget(s) (`1` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `7` primary / `2` secondary · Mock Exams: `8` primary / `2` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `6` unique Beat Widget(s) (`1` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `7` primary / `2` secondary · Mock Exams: `8` primary / `2` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.2.2 Step 1** (`topic-1-2-lesson-2`) | `beat_1_context_isolation` | Subagent Context Isolation & Complete Task Briefs | What a new subagent knows | `asset_d1_t2_l2_spawning_walkthrough` (`scenario_walkthrough`) *(shared: 1.3, 1.2)* |
 | **1.2.2 Step 2** (`topic-1-2-lesson-2`) | `beat_2_agent_definition_contract` | Authoring Programmatic AgentDefinition Contracts & Coordinator Wiring | Wire up AgentDefinition and the Task tool | `asset_d1_t2_l2_isolation_check` (`concept_check`) |
@@ -263,15 +263,15 @@ _None_
 
 ---
 
-### Objective 1.4: Implement multi-step workflows with enforcement and handoff patterns
+### Task Statement 1.4: Implement multi-step workflows with enforcement and handoff patterns
 
 - **Topics:** `topic-1-3` (Workflow Enforcement, SDK Hooks & Handoffs)
 - **Exam Guide Scope (`syllabus.yaml`):** Enforce mandatory prerequisite steps programmatically rather than relying on prompt instructions alone, and build complete structured handoff packets when escalating to human operators.
-- **Coverage Counts:** `3` Lesson(s) · `10` Teaching Step(s) · `7` unique Step Widget(s) (`3` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `5` Lesson Quiz check(s) · Topic Tests: `4` primary / `6` secondary · Mock Exams: `9` primary / `16` secondary
+- **Coverage Counts:** `3` Lesson(s) · `10` Teaching beat(s) · `7` unique Beat Widget(s) (`3` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `5` Lesson Quiz check(s) · Topic Tests: `4` primary / `6` secondary · Mock Exams: `9` primary / `16` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.3.1 Step 1** (`topic-1-3-lesson-1`) | `beat_1_deterministic_vs_probabilistic` | Why Prompt Instructions Cannot Guarantee Prerequisites | When a step must never be skipped | `asset_d1_t3_l1_gate_arch` (`concept_check`) |
 | **1.3.1 Step 2** (`topic-1-3-lesson-1`) | `beat_2_session_scoped_state` | Per-Session Isolation Under Concurrency | One hook, many chats | `asset_d1_t3_l1_handoff_walkthrough` (`scenario_walkthrough`) |
@@ -327,15 +327,15 @@ _None_
 
 ---
 
-### Objective 1.5: Apply Agent SDK hooks for tool call interception and data normalization
+### Task Statement 1.5: Apply Agent SDK hooks for tool call interception and data normalization
 
 - **Topics:** `topic-1-3` (Workflow Enforcement, SDK Hooks & Handoffs)
 - **Exam Guide Scope (`syllabus.yaml`):** Configure PreToolUse and PostToolUse hooks to deterministically block policy violations, enforce runtime compliance boundaries, and normalize heterogeneous tool outputs before the model reasons over them.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `6` unique Step Widget(s) (`4` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `4` Lesson Quiz check(s) · Topic Tests: `4` primary / `3` secondary · Mock Exams: `11` primary / `12` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `6` unique Beat Widget(s) (`4` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `4` Lesson Quiz check(s) · Topic Tests: `4` primary / `3` secondary · Mock Exams: `11` primary / `12` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.3.2 Step 1** (`topic-1-3-lesson-2`) | `beat_1_hook_events_and_matchers` | Selecting Exact Case-Sensitive Lifecycle Hook Events | Choose when a hook runs, and for which tool | `asset_d1_t3_l2_hooks_config` (`config_inspector`) *(shared: 1.5, 1.4)* |
 | **1.3.2 Step 2** (`topic-1-3-lesson-2`) | `beat_2_pretooluse_deny_and_reason` | Blocking via Exit Code 2 or JSON Deny, and Rewriting Inputs via updatedInput | Block a call, or change it | `asset_d1_t3_l2_hooks_config` (`config_inspector`) *(shared: 1.5, 1.4)* |
@@ -382,15 +382,15 @@ _None_
 
 ---
 
-### Objective 1.6: Design task decomposition strategies for complex workflows
+### Task Statement 1.6: Design task decomposition strategies for complex workflows
 
 - **Topics:** `topic-1-4` (Task Decomposition, Session Resume & Forking)
 - **Exam Guide Scope (`syllabus.yaml`):** Select appropriately between prompt chaining (per-file local analysis passes plus a separate cross-file integration pass to avoid attention dilution) and dynamic adaptive decomposition (mapping structure, identifying high-impact areas, and adapting a prioritized plan) based on task predictability and verification needs.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `1` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `1` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.4.1 Step 1** (`topic-1-4-lesson-1`) | `beat_1_predictability_spectrum` | Starting With the Simplest Effective Pattern | How much structure does a job need? | `asset_d1_t4_l1_simplicity_check` (`concept_check`) |
 | **1.4.1 Step 2** (`topic-1-4-lesson-1`) | `beat_2_prompt_chaining_gates` | Deterministic Prompt Chaining With Code Gates | Break a job into separate calls | `asset_d1_t4_l1_decomp_walkthrough` (`scenario_walkthrough`) |
@@ -430,15 +430,15 @@ _None_
 
 ---
 
-### Objective 1.7: Manage session state, resumption, and forking
+### Task Statement 1.7: Manage session state, resumption, and forking
 
 - **Topics:** `topic-1-4` (Task Decomposition, Session Resume & Forking)
 - **Exam Guide Scope (`syllabus.yaml`):** Resume named Claude Code sessions (--resume <session-name>) and Claude Agent SDK sessions by ID, fork independent exploration branches safely with fork_session without corrupting primary transcripts, inform resumed sessions about file changes, and start fresh with structured summaries when prior tool state is stale.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `4` unique Step Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `0` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `4` unique Beat Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `0` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.4.2 Step 1** (`topic-1-4-lesson-2`) | `beat_1_session_id_persistence` | Capturing session_id & Linear Resumption | Pick up where you left off | `asset_d1_t4_l2_session_arch` (`scenario_walkthrough`) |
 | **1.4.2 Step 2** (`topic-1-4-lesson-2`) | `beat_2_resume_vs_fresh_summary` | Resume, Refresh, Fork, or Start Fresh | Come back to an older session | `asset_d1_t4_l2_session_check` (`concept_check`) |
@@ -477,15 +477,15 @@ _None_
 
 ## Domain 2: Tool Design & MCP Integration (18%)
 
-### Objective 2.1: Design effective tool interfaces with clear descriptions and boundaries
+### Task Statement 2.1: Design effective tool interfaces with clear descriptions and boundaries
 
 - **Topics:** `topic-2-1` (Tool Interfaces, Descriptions & Scoped Distribution)
 - **Exam Guide Scope (`syllabus.yaml`):** Write unambiguous tool names, boundary-clarifying descriptions, and strict JSON Schema parameter definitions so models select the intended tool reliably and avoid overlapping or vague interfaces.
-- **Coverage Counts:** `2` Lesson(s) · `6` Teaching Step(s) · `5` unique Step Widget(s) (`5` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `6` secondary · Mock Exams: `8` primary / `5` secondary
+- **Coverage Counts:** `2` Lesson(s) · `6` Teaching beat(s) · `5` unique Beat Widget(s) (`5` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `6` secondary · Mock Exams: `8` primary / `5` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **2.1.1 Step 1** *(Lab)* (`topic-2-1-lesson-1`) | `beat_1_boundary_descriptions` | Tool Descriptions as Primary Selection Signals | Descriptions tell Claude which tool to pick | `asset_d2_t1_l1_description_inspector` (`config_inspector`) |
 | **2.1.1 Step 2** *(Lab)* (`topic-2-1-lesson-1`) | `beat_2_strict_input_schema` | Anthropic input_schema & Strict Parameter Contracts | Use input_schema so Claude sends valid data | `asset_d2_t1_l1_tool_schema_inspector` (`config_inspector`) |
@@ -530,15 +530,15 @@ _None_
 
 ---
 
-### Objective 2.2: Implement structured error responses for MCP tools
+### Task Statement 2.2: Implement structured error responses for MCP tools
 
 - **Topics:** `topic-2-2` (Structured MCP Error Responses)
 - **Exam Guide Scope (`syllabus.yaml`):** Return actionable structured error payloads using MCP isError flags, categorize transient vs non-retryable failures, and distinguish valid empty query results from execution errors.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `4` unique Step Widget(s) (`4` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `2` secondary · Mock Exams: `10` primary / `6` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `4` unique Beat Widget(s) (`4` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `2` secondary · Mock Exams: `10` primary / `6` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **2.2.1 Step 1** (`topic-2-2-lesson-1`) | `beat_1_protocol_vs_tool_errors` | MCP Tool Execution Errors (`isError: true`) vs Protocol Errors | Separate tool failures from protocol errors | `asset_d2_t2_l1_visible_failure_lab` (`what_if_lab`) |
 | **2.2.1 Step 2** (`topic-2-2-lesson-1`) | `beat_2_structured_error_taxonomy` | Error Categories and `isRetryable` Metadata | Tell Claude why it failed and whether to retry | `asset_d2_t2_l1_error_fields_lab` (`what_if_lab`) |
@@ -578,15 +578,15 @@ _None_
 
 ---
 
-### Objective 2.3: Distribute tools appropriately across agents and configure tool choice
+### Task Statement 2.3: Distribute tools appropriately across agents and configure tool choice
 
 - **Topics:** `topic-2-1` (Tool Interfaces, Descriptions & Scoped Distribution)
 - **Exam Guide Scope (`syllabus.yaml`):** Assign minimal role-scoped tool sets per agent to prevent tool confusion and excess privilege, and configure tool_choice modes (auto, any, tool) to enforce structured invocation order when required.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `4` unique Step Widget(s) (`2` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `3` secondary · Mock Exams: `10` primary / `12` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `4` unique Beat Widget(s) (`2` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `3` secondary · Mock Exams: `10` primary / `12` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **2.1.2 Step 1** *(Lab)* (`topic-2-1-lesson-2`) | `beat_1_scoped_tool_budgets` | Minimal Role-Scoped Tool Sets per Agent | Give each agent a small, role-focused tool list | `asset_d2_t1_l2_scoped_tools_check` (`concept_check`) |
 | **2.1.2 Step 2** *(Lab)* (`topic-2-1-lesson-2`) | `beat_2_tool_choice_modes` | Comparing tool_choice: auto, any, tool, and none | Control when Claude calls tools with tool_choice | `asset_d2_t1_l2_tool_choice_lab` (`what_if_lab`) *(shared: 2.3, 2.1)* |
@@ -628,15 +628,15 @@ _None_
 
 ---
 
-### Objective 2.4: Integrate MCP servers into Claude Code and agent workflows
+### Task Statement 2.4: Integrate MCP servers into Claude Code and agent workflows
 
 - **Topics:** `topic-2-3` (MCP Server Integration, Scoping & Resources)
 - **Exam Guide Scope (`syllabus.yaml`):** Configure project-scoped (.mcp.json) and user-scoped (~/.claude.json) MCP servers with safe environment variable expansion, and choose appropriately between read-only MCP Resources and executable MCP Tools.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `5` unique Step Widget(s) (`1` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `9` primary / `0` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `5` unique Beat Widget(s) (`1` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `9` primary / `0` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **2.3.1 Step 1** *(Lab)* (`topic-2-3-lesson-1`) | `beat_1_project_vs_user_scoping` | Project `.mcp.json` vs User `~/.claude.json` Scoping | Choose .mcp.json or ~/.claude.json by scope | `asset_d2_t3_l1_concept_check` (`concept_check`) |
 | **2.3.1 Step 2** *(Lab)* (`topic-2-3-lesson-1`) | `beat_2_env_var_expansion` | Safe Credential Expansion with `${ENV_VAR}` and `${ENV_VAR:-default}` | Keep secrets out of .mcp.json with ${VAR} | `asset_d2_t3_l1_mcp_config_inspector` (`config_inspector`) |
@@ -678,19 +678,19 @@ _None_
 
 #### Coverage Notes & Flags
 
-- Resolved during `#183`: `item_mk3_s3_02_v3` (`mock-exam-3`) originally flagged declarative settings-based disabling of unused `.mcp.json` servers as thin; Lesson `2.3.1` Step 4 now explicitly covers `disabledMcpjsonServers` in `.claude/settings.json` alongside `/mcp`.
+- Resolved during `#183`: `item_mk3_s3_02_v3` (`mock-exam-3`) originally flagged thin coverage on Lesson `2.3.1` Teaching beat 4 (`beat_4_existing_vs_custom_servers`); Lesson `2.3.1` Teaching beat 4 was updated in Spec 4 to cover the full Task Statement `2.4` scope.
 
 ---
 
-### Objective 2.5: Select and apply built-in tools effectively
+### Task Statement 2.5: Select and apply built-in tools effectively
 
 - **Topics:** `topic-2-4` (Built-In Tools & Incremental Codebase Navigation)
 - **Exam Guide Scope (`syllabus.yaml`):** Use Claude Code built-in tools (Glob, Grep, Read, Edit, Write, Bash) for incremental, low-noise codebase navigation, wrapper-module export tracing, targeted Edit modifications, and full-file Read + Write fallback when Edit lacks a unique anchor.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`2` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `0` secondary · Mock Exams: `7` primary / `5` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`2` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `0` secondary · Mock Exams: `7` primary / `5` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **2.4.1 Step 1** (`topic-2-4-lesson-1`) | `beat_1_glob_vs_grep` | `Glob` for File Path Patterns vs `Grep` for Content Search | Use Glob for file names, Grep for file contents | `asset_d2_t4_l1_nav_walkthrough` (`scenario_walkthrough`) |
 | **2.4.1 Step 2** (`topic-2-4-lesson-1`) | `beat_2_incremental_read` | Incremental `Read` with Targeted Slices Over Whole-Repo Dumps | Read small line ranges, not whole giant files | `asset_d2_t4_l1_follow_name_lab` (`what_if_lab`) |
@@ -730,15 +730,15 @@ _None_
 
 ## Domain 3: Claude Code Configuration & Workflows (20%)
 
-### Objective 3.1: Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization *(v1.2 addition)*
+### Task Statement 3.1: Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization *(v1.2 addition)*
 
 - **Topics:** `topic-3-1` (CLAUDE.md, Path Rules & Enforced Config)
 - **Exam Guide Scope (`syllabus.yaml`):** Organize user, project, and directory-level CLAUDE.md files with @import modularity, and enforce mandatory team guardrails deterministically through settings.json allow/ask/deny permission precedence and command hooks (exit code 2).
-- **Coverage Counts:** `3` Lesson(s) · `12` Teaching Step(s) · `10` unique Step Widget(s) (`6` hands-on lab/inspector) · `8` Lesson Quiz check(s) · Topic Tests: `9` primary / `4` secondary · Mock Exams: `9` primary / `8` secondary
+- **Coverage Counts:** `3` Lesson(s) · `12` Teaching beat(s) · `10` unique Beat Widget(s) (`6` hands-on lab/inspector) · `8` Lesson Quiz check(s) · Topic Tests: `9` primary / `4` secondary · Mock Exams: `9` primary / `8` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **3.1.1 Step 1** (`topic-3-1-lesson-1`) | `beat_1_memory_scopes` | User, Project, Local & Subdirectory Memory Scopes | Put each note in the right file | `asset_d3_t1_l1_claude_md_check` (`concept_check`) |
 | **3.1.1 Step 2** (`topic-3-1-lesson-1`) | `beat_2_loading_and_specificity` | Startup Loading, Lazy Subdirectories & /memory Inspection | When each CLAUDE.md loads | `asset_d3_t1_l1_notes_loaded_lab` (`what_if_lab`) |
@@ -795,15 +795,15 @@ _None_
 
 ---
 
-### Objective 3.2: Create and configure custom slash commands and skills
+### Task Statement 3.2: Create and configure custom slash commands and skills
 
 - **Topics:** `topic-3-2` (Custom Slash Commands & Agent Skills)
 - **Exam Guide Scope (`syllabus.yaml`):** Author reusable project and personal slash commands and modular SKILL.md Agent Skills using YAML frontmatter, context: fork isolation, allowed-tools scoping, and argument-hint prompts.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `6` unique Step Widget(s) (`3` hands-on lab/inspector) · `4` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `8` primary / `0` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `6` unique Beat Widget(s) (`3` hands-on lab/inspector) · `4` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `8` primary / `0` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **3.2.1 Step 1** (`topic-3-2-lesson-1`) | `beat_1_commands_vs_skills` | Slash Commands vs. Modular SKILL.md Agent Skills | Slash commands and skills | `asset_d3_t2_l1_skill_fork_diagram` (`scenario_walkthrough`) |
 | **3.2.1 Step 2** (`topic-3-2-lesson-1`) | `beat_2_project_vs_personal_scope` | Project vs. Personal Sharing Scope | Where team and personal skills live | `asset_d3_t2_l1_team_menu_lab` (`what_if_lab`) |
@@ -846,15 +846,15 @@ _None_
 
 ---
 
-### Objective 3.3: Apply path-specific rules for conditional convention loading
+### Task Statement 3.3: Apply path-specific rules for conditional convention loading
 
 - **Topics:** `topic-3-1` (CLAUDE.md, Path Rules & Enforced Config)
 - **Exam Guide Scope (`syllabus.yaml`):** Define modular .claude/rules/ markdown files with YAML glob frontmatter so domain-specific standards load automatically only when editing matching paths.
-- **Coverage Counts:** `2` Lesson(s) · `7` Teaching Step(s) · `6` unique Step Widget(s) (`4` hands-on lab/inspector) · `5` Lesson Quiz check(s) · Topic Tests: `5` primary / `3` secondary · Mock Exams: `8` primary / `2` secondary
+- **Coverage Counts:** `2` Lesson(s) · `7` Teaching beat(s) · `6` unique Beat Widget(s) (`4` hands-on lab/inspector) · `5` Lesson Quiz check(s) · Topic Tests: `5` primary / `3` secondary · Mock Exams: `8` primary / `2` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **3.1.2 Step 1** (`topic-3-1-lesson-2`) | `beat_1_conditional_context` | Conditional Context Loading with .claude/rules/ | Load rules only when files match | `asset_d3_t1_l2_split_file_lab` (`what_if_lab`) |
 | **3.1.2 Step 2** (`topic-3-1-lesson-2`) | `beat_2_yaml_paths_frontmatter` | Exact YAML Frontmatter Syntax (`paths:` vs. `globs:`) | Write valid rule frontmatter | `asset_d3_t1_l2_header_match_lab` (`what_if_lab`) |
@@ -899,15 +899,15 @@ _None_
 
 ---
 
-### Objective 3.4: Determine when to use Plan Mode versus direct execution
+### Task Statement 3.4: Determine when to use Plan Mode versus direct execution
 
 - **Topics:** `topic-3-3` (Plan Mode, Direct Execution & Iterative Refinement)
 - **Exam Guide Scope (`syllabus.yaml`):** Choose Plan Mode (blocking file-tool edits until approval) for architectural exploration, ambiguous multi-file changes, and risk assessment before committing edits, delegate verbose discovery to the Explore subagent to preserve main context, and use direct execution for narrow, well-specified tasks.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `1` secondary · Mock Exams: `7` primary / `3` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `1` secondary · Mock Exams: `7` primary / `3` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **3.3.1 Step 1** (`topic-3-3-lesson-1`) | `beat_1_plan_mode_readonly_boundary` | Plan-Before-Edit Boundary in Plan Mode | What Plan Mode does | `asset_d3_t3_l1_plan_mode_walkthrough` (`scenario_walkthrough`) |
 | **3.3.1 Step 2** (`topic-3-3-lesson-1`) | `beat_2_when_to_plan` | High-Signal Triggers for Plan Mode & Explore Subagent | When to plan and when to delegate search | `asset_d3_t3_l1_plan_mode_check` (`concept_check`) |
@@ -948,15 +948,15 @@ _None_
 
 ---
 
-### Objective 3.5: Apply iterative refinement techniques for progressive improvement
+### Task Statement 3.5: Apply iterative refinement techniques for progressive improvement
 
 - **Topics:** `topic-3-3` (Plan Mode, Direct Execution & Iterative Refinement)
 - **Exam Guide Scope (`syllabus.yaml`):** Guide Claude Code efficiently through concrete input/output examples, test-driven iteration, the interview pattern before implementing in unfamiliar domains, batching interacting issues in one message versus fixing independent issues sequentially, and timely course-correction when assumptions drift.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `2` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `2` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **3.3.2 Step 1** (`topic-3-3-lesson-2`) | `beat_1_concrete_io_examples` | Concrete I/O Examples & the Interview Pattern | Settle the details before coding | `asset_d3_t3_l2_refinement_walkthrough` (`scenario_walkthrough`) |
 | **3.3.2 Step 2** (`topic-3-3-lesson-2`) | `beat_2_test_driven_loops` | Test-First Verification Loops | Work from tests | `asset_d3_t3_l2_tdd_loop_check` (`concept_check`) |
@@ -996,15 +996,15 @@ _None_
 
 ---
 
-### Objective 3.6: Integrate Claude Code into CI/CD pipelines and automated code review *(v1.2 addition)*
+### Task Statement 3.6: Integrate Claude Code into CI/CD pipelines and automated code review *(v1.2 addition)*
 
 - **Topics:** `topic-3-4` (Claude Code in CI/CD & Automated Review)
 - **Exam Guide Scope (`syllabus.yaml`):** Run Claude Code headlessly in CI (-p, --output-format json, --json-schema, --max-turns, --max-budget-usd, --system-prompt/--append-system-prompt, explicit tool permissions) and configure repository CLAUDE.md and REVIEW.md guidelines with independent fresh-context PR reviewers.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `5` unique Step Widget(s) (`2` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `8` primary / `8` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `5` unique Beat Widget(s) (`2` hands-on lab/inspector) · `6` Lesson Quiz check(s) · Topic Tests: `8` primary / `0` secondary · Mock Exams: `8` primary / `8` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **3.4.1 Step 1** (`topic-3-4-lesson-1`) | `beat_1_headless_print_mode` | Non-Interactive Execution with `claude -p` | Run Claude without a terminal | `asset_d3_t4_l1_ci_pipeline_diagram` (`scenario_walkthrough`) |
 | **3.4.1 Step 2** (`topic-3-4-lesson-1`) | `beat_2_structured_json_schema` | Deterministic CI Parsing via `--output-format json` & `--json-schema` | Let a script read the result | `asset_d3_t4_l1_ci_pipeline_diagram` (`scenario_walkthrough`) |
@@ -1051,15 +1051,15 @@ _None_
 
 ## Domain 4: Prompt Engineering & Structured Output (20%)
 
-### Objective 4.1: Design prompts with explicit criteria to improve precision and reduce false positives
+### Task Statement 4.1: Design prompts with explicit criteria to improve precision and reduce false positives
 
 - **Topics:** `topic-4-1` (Explicit Criteria & Few-Shot Prompting)
 - **Exam Guide Scope (`syllabus.yaml`):** Specify concrete decision rubrics, categorical severity definitions, explicit exclusions, and XML tag boundaries so models evaluate evidence consistently, and temporarily disable high false-positive categories while refining their criteria to protect developer trust.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `5` secondary · Mock Exams: `8` primary / `9` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `5` secondary · Mock Exams: `8` primary / `9` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **4.1.1 Step 1** (`topic-4-1-lesson-1`) | `beat_1_explicit_rubrics` | Concrete Rubrics & Tie-Breaking Rules Over Vague Adjectives | Spell out what counts as a problem | `asset_d4_t1_l1_criteria_walkthrough` (`scenario_walkthrough`) |
 | **4.1.1 Step 2** (`topic-4-1-lesson-1`) | `beat_2_exclusions_false_positives` | Explicit Exclusions & Evidence Requirements | Keep nitpicks and guesses out of the report | `asset_d4_t1_l1_exclusions_check` (`concept_check`) |
@@ -1103,15 +1103,15 @@ _None_
 
 ---
 
-### Objective 4.2: Apply few-shot prompting to improve output consistency and quality
+### Task Statement 4.2: Apply few-shot prompting to improve output consistency and quality
 
 - **Topics:** `topic-4-1` (Explicit Criteria & Few-Shot Prompting)
 - **Exam Guide Scope (`syllabus.yaml`):** Curate targeted, realistic few-shot examples demonstrating tricky boundary cases, abstention behavior, and exact formatting to stabilize model classification and extraction quality.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `1` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`0` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `8` primary / `1` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **4.1.2 Step 1** (`topic-4-1-lesson-2`) | `beat_1_boundary_examples` | Curating Borderline Cases Over Trivial Happy Paths | Show Claude the gray areas | `asset_d4_t1_l2_fewshot_walkthrough` (`scenario_walkthrough`) |
 | **4.1.2 Step 2** (`topic-4-1-lesson-2`) | `beat_2_abstention_examples` | Modeling Abstention & Non-Finding Outputs | Show Claude when to say nothing, and where to look | `asset_d4_t1_l2_fewshot_check` (`concept_check`) |
@@ -1151,15 +1151,15 @@ _None_
 
 ---
 
-### Objective 4.3: Enforce structured output using tool use and JSON schemas
+### Task Statement 4.3: Enforce structured output using tool use and JSON schemas
 
 - **Topics:** `topic-4-2` (Structured Output Schemas & Validation-Retry)
 - **Exam Guide Scope (`syllabus.yaml`):** Constrain model responses to strict JSON Schemas and typed tool inputs, modeling nullable or unknown fields explicitly so the model reports missing data instead of fabricating values.
-- **Coverage Counts:** `2` Lesson(s) · `7` Teaching Step(s) · `6` unique Step Widget(s) (`5` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `5` Lesson Quiz check(s) · Topic Tests: `7` primary / `8` secondary · Mock Exams: `8` primary / `14` secondary
+- **Coverage Counts:** `2` Lesson(s) · `7` Teaching beat(s) · `6` unique Beat Widget(s) (`5` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `5` Lesson Quiz check(s) · Topic Tests: `7` primary / `8` secondary · Mock Exams: `8` primary / `14` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **4.2.1 Step 1** (`topic-4-2-lesson-1`) | `beat_1_schema_vs_prose_json` | Schema Enforcement vs. Prose JSON Instructions | Enforce the JSON shape, don't just ask | `asset_d4_t2_l1_json_request` (`request_lab`) |
 | **4.2.1 Step 2** (`topic-4-2-lesson-1`) | `beat_2_nullable_and_unknown_fields` | Preventing Fabrication with Nullable & Escape-Hatch Fields | Leave room for missing or unusual facts | `asset_d4_t2_l1_schema_check` (`concept_check`) |
@@ -1210,15 +1210,15 @@ _None_
 
 ---
 
-### Objective 4.4: Implement validation, retry, and feedback loops for extraction quality
+### Task Statement 4.4: Implement validation, retry, and feedback loops for extraction quality
 
 - **Topics:** `topic-4-2` (Structured Output Schemas & Validation-Retry)
 - **Exam Guide Scope (`syllabus.yaml`):** Build bounded deterministic validation-and-retry pipelines that distinguish syntactic schema errors from semantic rule violations and supply specific diagnostic feedback without unbounded retries.
-- **Coverage Counts:** `2` Lesson(s) · `8` Teaching Step(s) · `6` unique Step Widget(s) (`3` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `5` Lesson Quiz check(s) · Topic Tests: `7` primary / `2` secondary · Mock Exams: `8` primary / `4` secondary
+- **Coverage Counts:** `2` Lesson(s) · `8` Teaching beat(s) · `6` unique Beat Widget(s) (`3` hands-on lab/inspector, plus `1` Tutor on-demand simulator) · `5` Lesson Quiz check(s) · Topic Tests: `7` primary / `2` secondary · Mock Exams: `8` primary / `4` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **4.2.2 Step 1** (`topic-4-2-lesson-2`) | `beat_1_two_layer_validation` | Syntactic Schema Checks Plus Semantic Invariants | Run two checks before saving data | `asset_d4_t2_l2_retry_diagram` (`scenario_walkthrough`) |
 | **4.2.2 Step 2** (`topic-4-2-lesson-2`) | `beat_2_diagnostic_error_feedback` | Targeted Diagnostic Feedback Over Blind Retries | Tell Claude exactly what failed | `asset_d4_t2_l2_retry_check` (`concept_check`) |
@@ -1266,15 +1266,15 @@ _None_
 
 ---
 
-### Objective 4.5: Design efficient batch processing strategies
+### Task Statement 4.5: Design efficient batch processing strategies
 
 - **Topics:** `topic-4-3` (Message Batches API & SLA Tradeoffs)
 - **Exam Guide Scope (`syllabus.yaml`):** Identify latency-tolerant workloads suited for asynchronous 24-hour Message Batches processing (50% cost savings, no multi-turn tool calling) versus blocking flows, size submission frequency to SLA budgets, correlate results via custom_id, and resubmit only failed rows selectively.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `4` unique Step Widget(s) (`3` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `0` secondary · Mock Exams: `8` primary / `0` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `4` unique Beat Widget(s) (`3` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `0` secondary · Mock Exams: `8` primary / `0` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **4.3.1 Step 1** (`topic-4-3-lesson-1`) | `beat_1_sla_workload_matching` | 24-Hour Processing Window, Synchronous Boundaries & Two-Batch Code Lookups | Match the API to your deadline | `asset_d4_t3_l1_garden_club_lab` (`what_if_lab`) |
 | **4.3.1 Step 2** (`topic-4-3-lesson-1`) | `beat_2_custom_id_correlation` | Exact Record Correlation via custom_id | Tag every row with a custom_id | `asset_d4_t3_l1_batches_diagram` (`scenario_walkthrough`) |
@@ -1311,15 +1311,15 @@ _None_
 
 ---
 
-### Objective 4.6: Design multi-instance and multi-pass review architectures
+### Task Statement 4.6: Design multi-instance and multi-pass review architectures
 
 - **Topics:** `topic-4-4` (Multi-Instance & Multi-Pass Review)
 - **Exam Guide Scope (`syllabus.yaml`):** Separate generation from verification using fresh-context independent reviewer instances (overcoming retained-context bias that self-review prompts and same-session extended thinking cannot eliminate), layer per-file and cross-file integration passes, and run verification passes with confidence reporting for calibrated review routing.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `1` secondary · Mock Exams: `8` primary / `3` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `6` primary / `1` secondary · Mock Exams: `8` primary / `3` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **4.4.1 Step 1** (`topic-4-4-lesson-1`) | `beat_1_self_review_bias` | Why Same-Session Self-Review Questions Its Own Decisions Less | Why self-review misses your own bugs | `asset_d4_t4_l1_multipass_walkthrough` (`scenario_walkthrough`) |
 | **4.4.1 Step 2** (`topic-4-4-lesson-1`) | `beat_2_fresh_context_reviewer` | Independent Fresh-Context Reviewer Instances | Start the reviewer with a clean slate | `asset_d4_t4_l1_shop_move_request` (`request_lab`) |
@@ -1358,15 +1358,15 @@ _None_
 
 ## Domain 5: Context Management & Reliability (15%)
 
-### Objective 5.1: Manage conversation context to preserve critical information across long interactions *(v1.2 addition)*
+### Task Statement 5.1: Manage conversation context to preserve critical information across long interactions *(v1.2 addition)*
 
 - **Topics:** `topic-5-1` (Context Budgets, Sliding Windows & Exploration)
 - **Exam Guide Scope (`syllabus.yaml`):** Preserve critical information across long conversations by pinning transactional facts (IDs, amounts, dates, statuses) in a persistent case-facts block outside summarized history, trimming verbose tool outputs, managing sliding windows and tool-definition overhead, and ordering aggregated inputs against lost-in-the-middle effects.
-- **Coverage Counts:** `2` Lesson(s) · `7` Teaching Step(s) · `7` unique Step Widget(s) (`7` hands-on lab/inspector) · `5` Lesson Quiz check(s) · Topic Tests: `5` primary / `4` secondary · Mock Exams: `11` primary / `21` secondary
+- **Coverage Counts:** `2` Lesson(s) · `7` Teaching beat(s) · `7` unique Beat Widget(s) (`7` hands-on lab/inspector) · `5` Lesson Quiz check(s) · Topic Tests: `5` primary / `4` secondary · Mock Exams: `11` primary / `21` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **5.1.1 Step 1** (`topic-5-1-lesson-1`) | `beat_1_tool_definition_overhead` | Context Window Accounting & Tool-Definition Overhead | Every tool definition uses up working space | `asset_d5_t1_l1_tools_request` (`request_lab`) |
 | **5.1.1 Step 2** (`topic-5-1-lesson-1`) | `beat_2_progressive_disclosure` | Progressive Disclosure & On-Demand Reference Loading | Choosing what loads at startup | `asset_d5_t1_l1_guides_request` (`request_lab`) |
@@ -1415,15 +1415,15 @@ _None_
 
 ---
 
-### Objective 5.2: Design effective escalation and ambiguity resolution patterns
+### Task Statement 5.2: Design effective escalation and ambiguity resolution patterns
 
 - **Topics:** `topic-5-2` (Escalation, Ambiguity & Error Propagation)
 - **Exam Guide Scope (`syllabus.yaml`):** Define explicit deterministic escalation triggers for policy exceptions, high-risk actions, or irreconcilable user ambiguity, and route approval gates through canUseTool or structured handoffs rather than guessing.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `2` unique Step Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `1` secondary · Mock Exams: `6` primary / `7` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `2` unique Beat Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `1` secondary · Mock Exams: `6` primary / `7` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **5.2.1 Step 1** (`topic-5-2-lesson-1`) | `beat_1_deterministic_escalation_triggers` | Explicit Policy Triggers vs. Sentiment-Based Escalation | When written rules require a person | `asset_d5_t2_l1_handover_lab` (`what_if_lab`) |
 | **5.2.1 Step 2** (`topic-5-2-lesson-1`) | `beat_2_resolving_ambiguity` | Clarifying Ambiguous User Intent Without Guessing | When a request could mean several things | `asset_d5_t2_l1_escalation_walkthrough` (`scenario_walkthrough`) |
@@ -1465,15 +1465,15 @@ _None_
 
 ---
 
-### Objective 5.3: Implement error propagation strategies across multi-agent systems
+### Task Statement 5.3: Implement error propagation strategies across multi-agent systems
 
 - **Topics:** `topic-5-2` (Escalation, Ambiguity & Error Propagation)
 - **Exam Guide Scope (`syllabus.yaml`):** Propagate structured subagent failures back to coordinators while preserving partial successes, distinguishing hard failures from empty coverage, and reporting incomplete coverage transparently in final outputs.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `1` secondary · Mock Exams: `5` primary / `5` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `1` secondary · Mock Exams: `5` primary / `5` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **5.2.2 Step 1** (`topic-5-2-lesson-2`) | `beat_1_typed_failure_envelopes` | Structured Subagent Error Envelopes vs. Silent Masking | What a failing subagent should send back | `asset_d5_t2_l2_error_propagation_arch` (`scenario_walkthrough`) |
 | **5.2.2 Step 2** (`topic-5-2-lesson-2`) | `beat_2_empty_vs_error` | Distinguishing Legitimate Empty Results from Execution Errors | Empty results and broken checks are not the same | `asset_d5_t2_l2_error_propagation_arch` (`scenario_walkthrough`) |
@@ -1511,15 +1511,15 @@ _None_
 
 ---
 
-### Objective 5.4: Manage context effectively in large codebase exploration
+### Task Statement 5.4: Manage context effectively in large codebase exploration
 
 - **Topics:** `topic-5-1` (Context Budgets, Sliding Windows & Exploration)
 - **Exam Guide Scope (`syllabus.yaml`):** Manage context across large codebase explorations using scratchpad files for verified findings, subagent delegation to isolate verbose discovery, structured state-export manifests for crash recovery, and /compact when exploration context fills.
-- **Coverage Counts:** `2` Lesson(s) · `3` Teaching Step(s) · `3` unique Step Widget(s) (`3` hands-on lab/inspector) · `1` Lesson Quiz check(s) · Topic Tests: `3` primary / `1` secondary · Mock Exams: `5` primary / `2` secondary
+- **Coverage Counts:** `2` Lesson(s) · `3` Teaching beat(s) · `3` unique Beat Widget(s) (`3` hands-on lab/inspector) · `1` Lesson Quiz check(s) · Topic Tests: `3` primary / `1` secondary · Mock Exams: `5` primary / `2` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **5.1.2 Step 3** *(Lab)* (`topic-5-1-lesson-2`) | `beat_3_prompt_only_and_prefix_safety` | Prompt-Only Compaction & Immutable Audit History | What compaction should leave alone | `asset_d5_t1_l2_compaction_sim` (`simulation_lab`) *(shared: 5.4, 5.1)* |
 | **5.1.2 Step 4** *(Lab)* (`topic-5-1-lesson-2`) | `beat_4_exploration_scratchpads` | Managing Context in Large Codebase Exploration | Keep a large codebase investigation clean | `asset_d5_t1_l2_notes_request` (`request_lab`) |
@@ -1556,19 +1556,19 @@ _None_
 #### Coverage Notes & Flags
 
 - Leanest objective by Step/Quiz count (non-blocking): 3 Steps with `5.4`-tagged widget assets (`5.1.2` Steps 3–4 plus `5.2.2` Step 3's cross-tagged crash-recovery lab) and 1 Lesson Quiz check (`asset_d5_t1_l2_quiz_3`). `5.1.2` Step 4 also cross-references `1.4.2` Step 4 (`beat_4_crash_and_stale_state_recovery`, tagged `1.7`) for crash-recovery state-export manifests.
-- Cross-objective link hygiene: `item_mk2_s2_15_v2` and `item_mk3_s3_14_v3` (both primary `5.4`, secondary `5.1`) list `5.1.2 Step 2` (`beat_2_fact_preserving_summaries`, whose widget asset is tagged `5.1` only while Lesson `5.1.2` covers `5.4` & `5.1`) alongside `5.1.2 Step 4` (`5.4`).
+- Cross-Task-Statement link hygiene: `item_mk2_s2_15_v2` and `item_mk3_s3_14_v3` (both primary `5.4`, secondary `5.1`) list `5.1.2 Step 2` (`beat_2_fact_preserving_summaries`, whose widget asset is tagged `5.1` only while Lesson `5.1.2` covers `5.4` & `5.1`) alongside `5.1.2 Step 4` (`5.4`).
 
 ---
 
-### Objective 5.5: Design human review workflows and confidence calibration
+### Task Statement 5.5: Design human review workflows and confidence calibration
 
 - **Topics:** `topic-5-3` (Confidence Calibration & Information Provenance)
 - **Exam Guide Scope (`syllabus.yaml`):** Avoid raw uncalibrated self-reported confidence gates; output field-level confidence scores calibrated against labeled validation sets, validate accuracy by document type and field segment, route low calibrated confidence or ambiguous/contradictory extractions to human review, and run stratified random sampling of high-confidence extractions.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `4` primary / `1` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `4` primary / `1` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **5.3.1 Step 1** (`topic-5-3-lesson-1`) | `beat_1_uncalibrated_confidence_trap` | Calibrating Field-Level Confidence vs. Raw Self-Reported Gates | Test confidence scores against real answers | `asset_d5_t3_l1_review_limits_lab` (`what_if_lab`) |
 | **5.3.1 Step 2** (`topic-5-3-lesson-1`) | `beat_2_per_field_and_category_metrics` | Per-Field & Per-Category Accuracy Tracking | What one overall average can hide | `asset_d5_t3_l1_calibration_walkthrough` (`scenario_walkthrough`) |
@@ -1604,15 +1604,15 @@ _None_
 
 ---
 
-### Objective 5.6: Preserve information provenance and handle uncertainty in multi-source synthesis
+### Task Statement 5.6: Preserve information provenance and handle uncertainty in multi-source synthesis
 
 - **Topics:** `topic-5-3` (Confidence Calibration & Information Provenance)
 - **Exam Guide Scope (`syllabus.yaml`):** Maintain claim-level source attribution and temporal metadata across synthesis steps, and surface conflicting authoritative sources explicitly rather than silently averaging or flattening contradictions.
-- **Coverage Counts:** `1` Lesson(s) · `4` Teaching Step(s) · `3` unique Step Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `5` primary / `6` secondary
+- **Coverage Counts:** `1` Lesson(s) · `4` Teaching beat(s) · `3` unique Beat Widget(s) (`1` hands-on lab/inspector) · `3` Lesson Quiz check(s) · Topic Tests: `4` primary / `0` secondary · Mock Exams: `5` primary / `6` secondary
 
-#### Teaching Steps
+#### Teaching Beats
 
-| Lesson & Step | `beat_id` | Beat Title | Learner Step Title | Step Widget (`widget_kind`) |
+| Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **5.3.2 Step 1** (`topic-5-3-lesson-2`) | `beat_1_claim_level_attribution` | Claim-Level Source Attribution vs. Unlinked Bibliographies | Where did this claim come from? | `asset_d5_t3_l2_provenance_walkthrough` (`scenario_walkthrough`) |
 | **5.3.2 Step 2** (`topic-5-3-lesson-2`) | `beat_2_temporal_metadata` | Tracking Publication Dates, Effective Periods & Supersession | When sources carry different dates | `asset_d5_t3_l2_provenance_walkthrough` (`scenario_walkthrough`) |
