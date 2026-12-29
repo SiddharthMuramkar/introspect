@@ -38,7 +38,7 @@ server_only:
     - opt_t3113b_p9m2
   per_option_rationales:
     opt_t3113a_d4c8: "`CLAUDE.md` is advisory guidance rather than a hard runtime lock, so reformatting or emphasizing prose cannot guarantee Claude never runs `pnpm run seed`."
-    opt_t3113b_p9m2: "`permissions.deny` in committed `.claude/settings.json` lets the Claude Code runtime block matching calls deterministically with zero exceptions, and git shares it with every teammate."
+    opt_t3113b_p9m2: "`permissions.deny` in committed `.claude/settings.json` lets the Claude Code runtime block matching calls in code with zero exceptions, and git shares it with every teammate."
     opt_t3113c_h3v6: "`permissions.ask` only pauses for user confirmation rather than blocking the command outright, so it falls short of a zero-exception ban."
     opt_t3113d_r7q5: "`~/.claude/settings.json` applies only on one developer's machine rather than being committed to git, so teammates who clone the repo still lack the deny rule."
   explanation_summary: >-

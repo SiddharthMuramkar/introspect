@@ -38,11 +38,11 @@ server_only:
   correct_option_ids:
     - opt_t1311b_c6m2
   per_option_rationales:
-    opt_t1311a_b8k4: "A deterministic `PreToolUse` gate is for mandatory rules where one miss causes real harm; hard-blocking harmless code examples slows down urgent outage debugging."
+    opt_t1311a_b8k4: "A guaranteed `PreToolUse` gate is for mandatory rules where one miss causes real harm; hard-blocking harmless code examples slows down urgent outage debugging."
     opt_t1311b_c6m2: "Because skipping the overview causes zero harm and engineers value direct answers under pressure, conversational ordering belongs in the system prompt where Claude can adapt."
     opt_t1311c_d2n9: "`canUseTool` is for high-impact actions needing human judgment; pausing routine documentation lookups for maintainer approval creates needless friction."
     opt_t1311d_f5p7: "`PostToolUse` hooks run after a tool executes to normalize or annotate results rather than steering harmless conversational ordering."
-  explanation_summary: "The deciding fact is that skipping the brief API overview causes zero security, policy, or data harm and flexibility helps during outages. Reserve deterministic `PreToolUse` gates for mandatory high-impact prerequisites, and keep harmless conversational ordering preferences in the system prompt so Claude can adapt."
+  explanation_summary: "The deciding fact is that skipping the brief API overview causes zero security, policy, or data harm and flexibility helps during outages. Reserve guaranteed `PreToolUse` gates for mandatory high-impact prerequisites, and keep harmless conversational ordering preferences in the system prompt so Claude can adapt."
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

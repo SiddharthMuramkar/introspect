@@ -43,7 +43,7 @@ server_only:
     opt_t3412a_h2k6: "Line 1 already passes both `--output-format json` and `--json-schema \"$SCHEMA\"`, and `audit.json` already contains the populated `.structured_output` object."
     opt_t3412b_z7p3: "Line 2 already checks `jq -e '.is_error == false'` and exits on error envelopes; in this failing run, `is_error` was `false`."
     opt_t3412c_m8w5: "Line 3 already verifies `.structured_output != null` with no `// 0` default, and `.structured_output` was present with `exposed_routes: 2`."
-    opt_t3412d_b4q9: "Line 4 greps raw JSON for the word `BLOCK`, which never appears in `{\"exposed_routes\": 2}`; reading `.structured_output.exposed_routes` with `jq` makes the gate deterministic."
+    opt_t3412d_b4q9: "Line 4 greps raw JSON for the word `BLOCK`, which never appears in `{\"exposed_routes\": 2}`; reading `.structured_output.exposed_routes` with `jq` makes the gate exact."
   explanation_summary: >-
     Lines 1–3 already request schema-validated JSON, confirm `is_error` is `false`, and check
     that `.structured_output` exists. The defect is Line 4 grepping for `"BLOCK"` instead of

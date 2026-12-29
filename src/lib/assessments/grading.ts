@@ -181,79 +181,6 @@ export async function loadTeachingStepResolver(
     });
 }
 
-/**
- * Loads server-only `item_guide_differences` + `guide_differences` for graded Results items.
- * Prefers the attempt's `pinnedReleaseId` and falls back to `targetReleaseId` (the active release)
- * so older finalized attempts from before #187 shipped also display the two guide-vs-today lines.
- * Strictly called ONLY inside finalized Results reads — never exposed on attempts, public forms,
- * or Debrief views.
- */
-async function loadItemGuideDifferencesForResults(
-  db: DbQueryable,
-  params: {
-    pinnedReleaseId: string;
-    targetReleaseId: string | null | undefined;
-    itemIds: readonly string[];
-  }
-): Promise<Map<string, ResultsGuideDifferenceDTO>> {
-  const uniqueItemIds = [...new Set(params.itemIds.filter((id) => id.trim().length > 0))];
-  const result = new Map<string, ResultsGuideDifferenceDTO>();
-  if (uniqueItemIds.length === 0) return result;
-
-  const releaseIds =
-    params.targetReleaseId && params.targetReleaseId !== params.pinnedReleaseId
-      ? [params.pinnedReleaseId, params.targetReleaseId]
-      : [params.pinnedReleaseId];
-
-  try {
-    const res = await db.query<{
-      content_release_id: string;
-      item_id: string;
-      exam_guide_says: string;
-      today_says: string;
-    }>(
-      `SELECT
-         igd.content_release_id,
-         igd.item_id,
-         gd.exam_guide_says,
-         gd.today_says
-       FROM item_guide_differences igd
-       JOIN guide_differences gd
-         ON gd.content_release_id = igd.content_release_id
-        AND gd.diff_id = igd.diff_id
-      WHERE igd.content_release_id = ANY($1::text[])
-        AND igd.item_id = ANY($2::text[])`,
-      [releaseIds, uniqueItemIds]
-    );
-
-    // First pass: exact pinned release matches win
-    for (const row of res.rows) {
-      if (row.content_release_id === params.pinnedReleaseId) {
-        result.set(row.item_id, {
-          examGuideSays: row.exam_guide_says,
-          todaySays: row.today_says,
-        });
-      }
-    }
-    // Second pass: fall back to active release for older attempts predating #187
-    for (const row of res.rows) {
-      if (!result.has(row.item_id)) {
-        result.set(row.item_id, {
-          examGuideSays: row.exam_guide_says,
-          todaySays: row.today_says,
-        });
-      }
-    }
-  } catch (err) {
-    if ((err as { code?: string }).code === '42P01') {
-      return result;
-    }
-    throw err;
-  }
-
-  return result;
-}
-
 export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
 
 /**
@@ -1369,8 +1296,8 @@ export async function getAttemptResultsForLearner(
       [targetAttemptId, learnerId]
     );
 
-  const queryOutcomeItems = (targetAttemptId: string) =>
-    db.query<{
+  const queryOutcomeItems = async (targetAttemptId: string) => {
+    type OutcomeItemRow = {
       item_position: number;
       item_id: string;
       item_revision_id: string;
@@ -1392,42 +1319,104 @@ export async function getAttemptResultsForLearner(
       // migration 0018 yet: deploys don't run migrations, publishing a release does.
       raw_teaching_steps_json: unknown;
       target_release_id: string | null;
-    }>(
-      `SELECT
-         aoi.item_position,
-         aoi.item_id,
-         aoi.item_revision_id,
-         aoi.slot_id,
-         aoi.domain_id,
-         aoi.topic_id,
-         aoi.primary_task_statement_id,
-         aoi.selected_option_id,
-         aoi.selected_display_letter,
-         aoi.correct_option_id,
-         aoi.correct_display_letter,
-         aoi.is_correct,
-         aoi.flagged,
-         aoi.pinned_stem_markdown,
-         aoi.pinned_options_json,
-         aoi.pinned_explanation_summary,
-         aoi.pinned_grading_source_refs_json,
-         COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
-         COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id
-       FROM attempt_outcome_items aoi
-       JOIN attempts a
-         ON a.id = aoi.attempt_id
-        AND a.learner_id = aoi.learner_id
-        AND a.status IN ('submitted', 'expired')
-       LEFT JOIN items i
-         ON i.content_release_id = a.pinned_content_release_id
-        AND i.item_id = aoi.item_id
-       LEFT JOIN active_release ar
-         ON ar.singleton_id = 1
-      WHERE aoi.attempt_id = $1
-        AND aoi.learner_id = $2
-      ORDER BY aoi.item_position ASC`,
-      [targetAttemptId, learnerId]
-    );
+      guide_diff_exam_guide_says: string | null;
+      guide_diff_today_says: string | null;
+    };
+
+    try {
+      return await db.query<OutcomeItemRow>(
+        `SELECT
+           aoi.item_position,
+           aoi.item_id,
+           aoi.item_revision_id,
+           aoi.slot_id,
+           aoi.domain_id,
+           aoi.topic_id,
+           aoi.primary_task_statement_id,
+           aoi.selected_option_id,
+           aoi.selected_display_letter,
+           aoi.correct_option_id,
+           aoi.correct_display_letter,
+           aoi.is_correct,
+           aoi.flagged,
+           aoi.pinned_stem_markdown,
+           aoi.pinned_options_json,
+           aoi.pinned_explanation_summary,
+           aoi.pinned_grading_source_refs_json,
+           COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+           COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
+           COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
+         FROM attempt_outcome_items aoi
+         JOIN attempts a
+           ON a.id = aoi.attempt_id
+          AND a.learner_id = aoi.learner_id
+          AND a.status IN ('submitted', 'expired')
+         LEFT JOIN items i
+           ON i.content_release_id = a.pinned_content_release_id
+          AND i.item_id = aoi.item_id
+         LEFT JOIN active_release ar
+           ON ar.singleton_id = 1
+         LEFT JOIN item_guide_differences igd_pinned
+           ON igd_pinned.content_release_id = a.pinned_content_release_id
+          AND igd_pinned.item_id = aoi.item_id
+         LEFT JOIN guide_differences gd_pinned
+           ON gd_pinned.content_release_id = igd_pinned.content_release_id
+          AND gd_pinned.diff_id = igd_pinned.diff_id
+         LEFT JOIN item_guide_differences igd_active
+           ON igd_active.content_release_id = ar.content_release_id
+          AND igd_active.item_id = aoi.item_id
+          AND igd_pinned.diff_id IS NULL
+         LEFT JOIN guide_differences gd_active
+           ON gd_active.content_release_id = igd_active.content_release_id
+          AND gd_active.diff_id = igd_active.diff_id
+        WHERE aoi.attempt_id = $1
+          AND aoi.learner_id = $2
+        ORDER BY aoi.item_position ASC`,
+        [targetAttemptId, learnerId]
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code !== '42P01') throw err;
+      return db.query<OutcomeItemRow>(
+        `SELECT
+           aoi.item_position,
+           aoi.item_id,
+           aoi.item_revision_id,
+           aoi.slot_id,
+           aoi.domain_id,
+           aoi.topic_id,
+           aoi.primary_task_statement_id,
+           aoi.selected_option_id,
+           aoi.selected_display_letter,
+           aoi.correct_option_id,
+           aoi.correct_display_letter,
+           aoi.is_correct,
+           aoi.flagged,
+           aoi.pinned_stem_markdown,
+           aoi.pinned_options_json,
+           aoi.pinned_explanation_summary,
+           aoi.pinned_grading_source_refs_json,
+           COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+           COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           NULL::text AS guide_diff_exam_guide_says,
+           NULL::text AS guide_diff_today_says
+         FROM attempt_outcome_items aoi
+         JOIN attempts a
+           ON a.id = aoi.attempt_id
+          AND a.learner_id = aoi.learner_id
+          AND a.status IN ('submitted', 'expired')
+         LEFT JOIN items i
+           ON i.content_release_id = a.pinned_content_release_id
+          AND i.item_id = aoi.item_id
+         LEFT JOIN active_release ar
+           ON ar.singleton_id = 1
+        WHERE aoi.attempt_id = $1
+          AND aoi.learner_id = $2
+        ORDER BY aoi.item_position ASC`,
+        [targetAttemptId, learnerId]
+      );
+    }
+  };
 
   // Run attempt metadata, outcome, and outcome items in a single parallel round trip.
   // Both outcome queries strictly filter by (attempt_id, learner_id), and results are
@@ -1600,18 +1589,11 @@ export async function getAttemptResultsForLearner(
 
   // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
   const targetReleaseId = itemsRes.rows[0]?.target_release_id;
-  const [resolveTeachingSteps, guideDiffByItemId] = await Promise.all([
-    loadTeachingStepResolver(db, {
-      pinnedReleaseId: attempt.pinned_content_release_id,
-      targetReleaseId,
-      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
-    }),
-    loadItemGuideDifferencesForResults(db, {
-      pinnedReleaseId: attempt.pinned_content_release_id,
-      targetReleaseId,
-      itemIds: itemsRes.rows.map((row) => row.item_id),
-    }),
-  ]);
+  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
+    pinnedReleaseId: attempt.pinned_content_release_id,
+    targetReleaseId,
+    rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
+  });
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -1621,7 +1603,13 @@ export async function getAttemptResultsForLearner(
     const verifiedSources = rawSources.filter(
       (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
     );
-    const guideDifference = guideDiffByItemId.get(row.item_id);
+    const guideDifference: ResultsGuideDifferenceDTO | undefined =
+      row.guide_diff_exam_guide_says && row.guide_diff_today_says
+        ? {
+            examGuideSays: row.guide_diff_exam_guide_says,
+            todaySays: row.guide_diff_today_says,
+          }
+        : undefined;
 
     return {
       itemPosition: Number(row.item_position),

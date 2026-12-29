@@ -48,7 +48,7 @@ server_only:
   per_option_rationales:
     opt_t3133a_b6n2: "Exit code `1` without an `onFailure: \"block\"` setting is a non-blocking hook error in current Claude Code, so `guard-editions.sh` does not stop the `/editions/` edit."
     opt_t3133b_k3m8: "Both scripts read the right field (`tool_input.file_path`). `guard-editions.sh` exits `1` (non-blocking error, so the edit goes through), while `guard-licenses.sh` exits `2` (blocking the edit and sending `stderr` to Claude)."
-    opt_t3133c_d9r4: "This reverses the two exit codes: `exit 1` fails non-blockingly and lets `/editions/` proceed, while `exit 2` deterministically blocks `/licenses/`."
+    opt_t3133c_d9r4: "This reverses the two exit codes: `exit 1` fails non-blockingly and lets `/editions/` proceed, while `exit 2` reliably blocks `/licenses/`."
     opt_t3133d_x5w7: "`guard-licenses.sh` reads `tool_input.file_path`, matches `/licenses/`, writes to `stderr`, and exits with code `2`, which blocks the `/licenses/` edit."
   explanation_summary: >-
     The deciding fact is the exit code: both hooks read the right field

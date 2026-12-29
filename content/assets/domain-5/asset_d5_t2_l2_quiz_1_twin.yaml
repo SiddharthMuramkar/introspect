@@ -48,7 +48,7 @@ server_only:
     - opt_t5221d_v8n5
   per_option_rationales:
     opt_t5221a_k7m3: "The envelope already includes `attemptedScope` listing all four routes (`/cart`, `/checkout`, `/orders`, `/account`), so the planned coverage is present."
-    opt_t5221b_p4w9: "The envelope already sets `\"status\": \"error\"`, so coordinator code knows deterministically that the accessibility scan failed."
+    opt_t5221b_p4w9: "The envelope already sets `\"status\": \"error\"`, so coordinator code knows reliably that the accessibility scan failed."
     opt_t5221c_r2x6: "Both `\"errorCategory\": \"transient\"` and `\"isRetryable\": true` are present, giving coordinator code everything needed to decide on a bounded retry."
     opt_t5221d_v8n5: "The subagent finished `/cart` and `/checkout` before crashing, yet dropped `partialFindings`; without it, valid completed work is lost instead of preserved."
   explanation_summary: "A structured subagent failure envelope carries five app-defined fields—`status`, `errorCategory`, `isRetryable`, attempted scope, and partial findings—plus any fallback route (while `isError`/`is_error` is the protocol flag). Because `/cart` and `/checkout` finished before the crash, omitting `partialFindings` discards completed work."

@@ -23,7 +23,7 @@ prompt_markdown: >-
   ruleset. Why are those rules ignored?
 options:
   - option_id: opt_t3421a_q2w7
-    label: "Path exclusions and nit caps belong in root `CLAUDE.md`, while root `REVIEW.md` lists high-risk review directories"
+    label: "Path exclusions and nit caps belong in root `CLAUDE.md`, while root `REVIEW.md` lists priority review directories"
   - option_id: opt_t3421b_f8c4
     label: "Path exclusions and nit caps belong in an included `SKILL.md`, referenced by name from the root `REVIEW.md` file"
   - option_id: opt_t3421c_k5m9

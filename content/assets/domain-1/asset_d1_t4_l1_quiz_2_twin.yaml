@@ -26,7 +26,7 @@ prompt_markdown: >-
   `workers/receipt.ts` still reads `payload.tax_total`. What stage should the pipeline add?
 options:
   - option_id: opt_t1412a_b9n4
-    label: "Add a deterministic code gate validating all per-file JSON outputs before merge"
+    label: "Add a strict code gate validating all per-file JSON outputs before merge"
   - option_id: opt_t1412b_f2x7
     label: "Add an independent second-pass Claude reviewer filtering false positives from reports"
   - option_id: opt_t1412c_k6r3

@@ -55,7 +55,7 @@ server_only:
   explanation_summary: >-
     JSON Schema enforces syntax and single-field types, not cross-field semantics. Here
     `stop_reason`, section-scoped quote, and service count all pass, while `window_end`
-    (`03:00Z`) precedes `window_start` (`05:00Z`). Add a deterministic post-schema date-order
+    (`03:00Z`) precedes `window_start` (`05:00Z`). Add a code-enforced post-schema date-order
     check in application code before saving rows.
   grading_source_refs:
     - ref_type: doc_slug

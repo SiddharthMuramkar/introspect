@@ -35,7 +35,7 @@ server_only:
     - opt_t4311b_w4p9
   per_option_rationales:
     opt_t4311a_q8k3: "Synchronous calls support local tools for tight deadlines, yet they forfeit half-price batch rates even though a 72-hour turnaround comfortably fits two batches."
-    opt_t4311b_w4p9: "Batch 1 extracts each `account_id` from prose, deterministic code queries internal Postgres keyed by `custom_id`, and Batch 2 drafts notices within 48 worst-case hours (< 72h)."
+    opt_t4311b_w4p9: "Batch 1 extracts each `account_id` from prose, application code queries internal Postgres keyed by `custom_id`, and Batch 2 drafts notices within 48 worst-case hours (< 72h)."
     opt_t4311c_r2m6: "Pre-lookup before a single batch works when the lookup key is already structured in the input file. Here `account_id` is buried inside unstructured email prose."
     opt_t4311d_n5v7: "Server-side web search runs inside Message Batches for public web data, but it cannot access private customer plan tiers stored inside internal Postgres."
   explanation_summary: >-
