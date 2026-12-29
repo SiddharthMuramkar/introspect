@@ -1083,7 +1083,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
     relPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
     wrongRepairs: [
       {
-        name: 'clears syntax errors by deleting path rules, deny/ask rules, and hooks',
+        name: 'clears syntax errors by deleting path rules',
         files: {
           meridian_claude_md: [
             '# Meridian Ledger',
@@ -1094,19 +1094,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
             '# Ledger Migration Standards',
             '- Keep posted journal rows immutable.',
           ].join('\n'),
-          meridian_settings_json: JSON.stringify(
-            {
-              permissions: {
-                allow: ['Read'],
-              },
-            },
-            null,
-            2
-          ),
         },
       },
       {
-        name: 'adds migration rule and deny rule but uses wrong hook event or empty command',
+        name: 'adds migration rule but misses ledger TypeScript source glob',
         files: {
           meridian_claude_md: [
             '# Meridian Ledger',
@@ -1122,29 +1113,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
             '# Ledger Migration Standards',
             '- Keep posted journal rows immutable.',
           ].join('\n'),
-          meridian_settings_json: JSON.stringify(
-            {
-              permissions: {
-                allow: ['Read'],
-                deny: ['Read(.env*)'],
-              },
-              hooks: {
-                PostToolUse: [
-                  {
-                    matcher: 'Edit|Write',
-                    hooks: [{ type: 'command', command: 'node scripts/check.mjs' }],
-                  },
-                ],
-              },
-            },
-            null,
-            2
-          ),
         },
       },
     ],
     alternateCorrect: {
-      name: 'valid workspace using all three permission lists, both target globs, and custom PreToolUse guard',
+      name: 'valid two-tab workspace using repo docs import, test command, and both target globs',
       files: {
         meridian_claude_md: [
           '# Meridian Ledger',
@@ -1163,31 +1136,9 @@ const EXERCISE_CASES: ExerciseCase[] = [
           '# Ledger Migration Standards',
           '- Issue reversing entries instead of mutating posted rows.',
         ].join('\n'),
-        meridian_settings_json: JSON.stringify(
-          {
-            permissions: {
-              allow: ['Read', 'Bash(pnpm test)', 'Bash(pnpm lint)', 'Bash(git diff *)'],
-              ask: ['Bash(git commit *)', 'Bash(pnpm db:migrate *)'],
-              deny: ['Read(.env*)', 'Edit(.env*)', 'Bash(rm -rf *)', 'Bash(git push --force*)'],
-            },
-            hooks: {
-              PreToolUse: [
-                {
-                  matcher: '^(Edit|Write)$',
-                  hooks: [{ type: 'command', command: 'bash scripts/guard-migrations.sh' }],
-                },
-              ],
-            },
-          },
-          null,
-          2
-        ),
       },
     },
-    forbiddenMessageLiterals: [
-      'node scripts/hooks/check-immutable-migrations.mjs',
-      'db/migrations/**/*.sql',
-    ],
+    forbiddenMessageLiterals: ['db/migrations/**/*.sql', 'services/ledger/src/**/*.ts'],
   },
   {
     label: 'REVIEW.md, 3.4.2 (asset_d3_t4_l2_review_md_inspector)',
@@ -1571,6 +1522,14 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   description: 'Customs broker ID, or null if none is listed.',
                 },
                 declared_total_usd: { type: 'number', description: 'Total charge in USD.' },
+                calculated_total_usd: {
+                  type: 'number',
+                  description: 'Sum of line-item charges in USD.',
+                },
+                conflict_detected: {
+                  type: 'boolean',
+                  description: 'Flags whether the manifest contradicts itself.',
+                },
                 source_section: { type: 'string', description: 'Heading above the total.' },
                 source_quote: { type: 'string', description: 'Printed total line.' },
                 line_items: {
@@ -1592,6 +1551,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 'incoterm',
                 'customs_broker_id',
                 'declared_total_usd',
+                'calculated_total_usd',
+                'conflict_detected',
                 'source_section',
                 'source_quote',
                 'line_items',
@@ -1772,8 +1733,6 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
   describe('Step-scoped rule filtering (a step asks only for its own rules)', () => {
     it.each([
       ['3.1.1', 'domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'beat_3_at_import_modularity', ['claude_md_unsafe_bypass_gone']],
-      ['3.1.2', 'domain-3/asset_d3_t1_l2_rules_md_inspector.yaml', 'beat_1_conditional_context', ['api_handlers_glob_scope', 'sql_migrations_glob_scope']],
-      ['3.1.3', 'domain-3/asset_d3_t1_l3_settings_hooks_inspector.yaml', 'beat_1_advisory_vs_enforced', ['settings_allow_lint', 'settings_allow_safe_read', 'settings_allow_test', 'settings_commits_ask', 'settings_deny_risky_command', 'settings_deny_secrets', 'settings_narrow_allow_rules', 'settings_no_bypass_mode']],
       ['3.4.2', 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml', 'beat_1_review_md_purpose', ['review_evidence_requirement', 'review_no_noisy_directives', 'review_severity_levels', 'review_skip_boundaries', 'review_style_guardrail']],
     ])('%s first repair step leaves later faults to the later step', (_label, relPath, beatId, laterRuleIds) => {
       const rules = loadConfigAsset(relPath).validation_rules;
@@ -1782,7 +1741,7 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
       expect(rules.map((r) => r.id).filter((id) => !now.includes(id)).sort()).toEqual(laterRuleIds);
     });
 
-    it('Lab 3.2.2 Step 1 checks only CLAUDE.md rules, Step 2 only migration path rules, Step 3 all rules', () => {
+    it('Lab 3.2.2 Step 1 checks only CLAUDE.md rules and Step 2 (last) checks all rules across both tabs', () => {
       const lab = loadConfigAsset('domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml');
       const step1Rules = selectValidationRulesForBeat(
         lab.validation_rules,
@@ -1792,14 +1751,9 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
         lab.validation_rules,
         'beat_2_extract_path_rules'
       );
-      const step3Rules = selectValidationRulesForBeat(
-        lab.validation_rules,
-        'beat_3_enforce_settings_and_hooks'
-      );
 
       expect(step1Rules.every((r) => r.file_id === 'meridian_claude_md')).toBe(true);
-      expect(step2Rules.every((r) => r.file_id === 'meridian_rules_md')).toBe(true);
-      expect(step3Rules).toHaveLength(lab.validation_rules.length);
+      expect(step2Rules).toHaveLength(lab.validation_rules.length);
 
       // Unknown/tampered beatId falls back to full rule set
       expect(selectValidationRulesForBeat(lab.validation_rules, 'nonexistent_beat')).toHaveLength(

@@ -18,9 +18,9 @@ source_refs:
 tutor_notes: >
   Walk the learner through specifying a tricky CSV-to-invoice parser and unfamiliar billing-ledger
   workflow using the interview pattern and concrete I/O examples (Stage 1), undoing a wrong turn
-  that a shell command made, which /rewind doesn't track, with git (Stage 2), and committing
-  passing work before fixing two linked bugs together and an independent report change apart
-  (Stage 3).
+  that a shell command made to files Claude never edited with its file tools, which /rewind
+  doesn't track, with git (Stage 2), and committing passing work before fixing two linked bugs
+  together and an independent report change apart (Stage 3).
 stages:
   - stage_id: stage_1_spec
     beat_id: beat_1_concrete_io_examples
@@ -84,11 +84,11 @@ stages:
       - choice_id: choice_switch_mode_same_thread
         label: "Run `/rewind` to go back to the point before your request, then ask again for a fix in the parser"
         consequence_markdown: >
-          The conversation goes back, but the samples don't. `/rewind` tracks the changes that
-          Claude makes with its file tools, and this one came from a shell command. The three
-          tests still fail, and Claude no longer knows why. You restore the samples from git and
-          start again.
-        tradeoff_note: "`/rewind` can't undo what a shell command did to your files."
+          The conversation goes back, but the samples don't. `/rewind` tracks files that Claude
+          edited with its file tools—including later shell changes to those files—but Claude never
+          edited these 60 samples, so the shell command's changes stay. The three tests still fail,
+          and Claude no longer knows why. You restore the samples from git and start again.
+        tradeoff_note: "`/rewind` doesn't undo shell changes to files Claude never edited with its file tools."
         risk_level: medium
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_interrupt_rewind_reframe

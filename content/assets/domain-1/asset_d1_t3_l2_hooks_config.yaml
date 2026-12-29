@@ -19,8 +19,9 @@ tutor_notes: >
   Step 1: the event name BeforeToolCall doesn't exist, so it becomes PreToolUse, and the matcher '.*'
   is narrowed to the full name of the billing server's issue_account_credit tool. Step 2: the echo
   command can't block anything, so it is replaced with a script that can. Step 4: the empty PostToolUse
-  command gets a cleanup script. The script files don't have to exist, and the reference's 5-second
-  timeouts are optional.
+  command gets a cleanup script. The script files don't have to exist, and the reference's
+  `${CLAUDE_PROJECT_DIR}/` prefix, `"onFailure": "block"` on `PreToolUse`, and 5-second
+  timeouts are recommended good practice—Check my work still passes a file without them.
 tabs:
   - id: hooks_config
     label: ".claude/settings.json"
@@ -64,7 +65,8 @@ tabs:
               "hooks": [
                 {
                   "type": "command",
-                  "command": "node scripts/enforce-credit-cap.mjs",
+                  "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\"",
+                  "onFailure": "block",
                   "timeout": 5
                 }
               ]
@@ -76,7 +78,7 @@ tabs:
               "hooks": [
                 {
                   "type": "command",
-                  "command": "node scripts/normalize-ledger-payload.mjs",
+                  "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\"",
                   "timeout": 5
                 }
               ]
@@ -124,6 +126,8 @@ validation_rules:
     event: PreToolUse
     fallback_events:
       - BeforeToolCall
+    matcher_must_match:
+      - mcp__billing__issue_account_credit
     require_command: true
     disallow_echo_only: true
     message: "Nothing stops a credit over the limit before it goes out. A check that only writes a message doesn't count."
@@ -151,7 +155,8 @@ reference_solution:
             "hooks": [
               {
                 "type": "command",
-                "command": "node scripts/enforce-credit-cap.mjs",
+                "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\"",
+                "onFailure": "block",
                 "timeout": 5
               }
             ]
@@ -163,7 +168,7 @@ reference_solution:
             "hooks": [
               {
                 "type": "command",
-                "command": "node scripts/normalize-ledger-payload.mjs",
+                "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\"",
                 "timeout": 5
               }
             ]
@@ -171,3 +176,39 @@ reference_solution:
         ]
       }
     }
+finished_example:
+  company_line: "Finished example for Linden Goods, an online home-goods shop."
+  path: ".claude/settings.json"
+  file_kind: settings_json
+  language: json
+  content: |
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "^mcp__shop__apply_discount$",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PROJECT_DIR}/hooks/discount.mjs\"",
+                "onFailure": "block",
+                "timeout": 5
+              }
+            ]
+          }
+        ]
+      }
+    }
+  annotations:
+    - line: 3
+      note: "Without the exact `PreToolUse` event name, this hook never runs before the tool call to block it."
+    - line: 5
+      note: "Without `matcher`, this hook runs on every tool call instead of only `mcp__shop__apply_discount`."
+    - line: 8
+      note: "Without `\"type\": \"command\"`, Claude Code rejects the handler because it does not know how to run it."
+    - line: 9
+      note: "Without `${CLAUDE_PROJECT_DIR}/`, a relative script path breaks when Claude Code runs from a subfolder."
+    - line: 10
+      note: "Without `\"onFailure\": \"block\"`, a missing or crashing script lets the discount tool run anyway."
+    - line: 11
+      note: "Without `timeout`, a hung command hook can wait up to the 600-second default before failing."

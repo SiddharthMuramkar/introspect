@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
-import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
+import { LESSON_111_ASSET_IDS, LESSON_112_ASSET_IDS } from '../helpers/lesson-assets';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -60,11 +60,7 @@ async function createGuestE2eFixture(): Promise<{
   }
   for (const assetFile of [
     ...LESSON_111_ASSET_IDS.map((id) => `${id}.yaml`),
-    'asset_d1_t1_l2_loop_sim.yaml',
-    'asset_d1_t1_l2_recovery_check.yaml',
-    'asset_d1_t1_l2_quiz_1.yaml',
-    'asset_d1_t1_l2_quiz_2.yaml',
-    'asset_d1_t1_l2_quiz_3.yaml',
+    ...LESSON_112_ASSET_IDS.map((id) => `${id}.yaml`),
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -80,11 +76,7 @@ async function createGuestE2eFixture(): Promise<{
   manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml', 'lessons/topic-1-1-lesson-2.yaml');
   manifest.widget_assets.unshift(
     ...LESSON_111_ASSET_IDS.map((id) => `assets/${id}.yaml`),
-    'assets/asset_d1_t1_l2_loop_sim.yaml',
-    'assets/asset_d1_t1_l2_recovery_check.yaml',
-    'assets/asset_d1_t1_l2_quiz_1.yaml',
-    'assets/asset_d1_t1_l2_quiz_2.yaml',
-    'assets/asset_d1_t1_l2_quiz_3.yaml'
+    ...LESSON_112_ASSET_IDS.map((id) => `assets/${id}.yaml`)
   );
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 

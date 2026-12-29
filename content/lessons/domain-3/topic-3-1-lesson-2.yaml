@@ -32,8 +32,9 @@ out_of_scope_guardrails:
       rather than semantic retrieval pipelines.
 
 widget_asset_ids:
+  - asset_d3_t1_l2_split_file_lab
+  - asset_d3_t1_l2_header_match_lab
   - asset_d3_t1_l2_rules_md_inspector
-  - asset_d3_t1_l2_rules_check
   - asset_d3_t1_l2_scope_choice_check
 
 quiz_asset_ids:
@@ -50,28 +51,27 @@ teaching_beats:
       loads those instructions only when working on matching files instead of bloating every session.
     exam_traps:
       - "Copying SQL migration rules, test rules, and frontend rules into root CLAUDE.md where they consume tokens on unrelated tasks"
-    check_goal: "Learner finds and removes the one pattern that makes a specialized rule load on an unrelated edit."
+    check_goal: "Learner splits a 230-line CLAUDE.md so specialty sections load only for their matching files while shared tone loads at every start."
     asset_ids:
-      - asset_d3_t1_l2_rules_md_inspector
+      - asset_d3_t1_l2_split_file_lab
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
       - "claude-code/memory#path-specific-rules"
       - "claude-code/memory#my-claudemd-is-too-large"
-      - "claude-code/context-window#explore-the-context-window"
     learner:
       title: "Load rules only when files match"
       explain: |
-        When you fix a typo in a changelog, Claude doesn't need your database migration checklist. Putting every specialty standard in root `CLAUDE.md` loads all of them in every session, and that noise distracts Claude. Keep the root for what every task needs.
+        When you fix a typo in a changelog, Claude doesn't need your database migration checklist. Putting every specialty standard in root `CLAUDE.md` loads all of them in every session, and that noise distracts Claude.
 
-        Instead, save each topic as a Markdown file inside `.claude/rules/`, such as `api-handlers.md`. A header at the top lists patterns for the files it covers. For example, `client/*.css` covers stylesheets in `client/`, and `client/**/*.css` also covers every folder below it. Claude Code finds these files itself, even in subfolders.
+        Instead, you can split specialty rules into Markdown files inside `.claude/rules/`, such as `api-handlers.md`. Claude Code finds these files itself, even in subfolders.
 
-        A **path-scoped (conditional) rule** loads only when Claude reads, writes, or edits a file that matches one of its patterns. An **unconditional** rule loads at startup in every session.
-      try_it: "Open the sql-migrations.md tab below. One pattern in its header makes the rule load even when Claude edits README.md. Delete that line and click Check my work."
-      opener: "Look at the patterns in the `sql-migrations.md` header. If Claude edits `README.md`, which pattern would match it, and how can you tell?"
+        Adding a `paths` header turns a rule file into a conditional rule. The exam guide says a rule with `paths` loads when Claude edits a matching file. Today reading is enough, so opening a matching file loads it too.
+      try_it: "Start with everything in CLAUDE.md. Guess what happens, run it, then move the parts until the start is as short as possible and no task lacks its rules."
+      opener: "All 230 lines start inside `CLAUDE.md`. Make a guess, run it, and test which moves actually shrink the start without leaving any task short of its rules."
       starters:
-        - "What if Claude edits a file with sed?"
-        - "Can I share rules across repos with symlinks?"
-        - "How do I check which rules loaded?"
+        - "Why does a shorter start matter if the rules still fit?"
+        - "Does Claude load a paths rule when it only reads a file?"
+        - "Can I put rule files in subfolders under .claude/rules/?"
 
   - beat_id: beat_2_yaml_paths_frontmatter
     title: "Exact YAML Frontmatter Syntax (`paths:` vs. `globs:`)"
@@ -84,23 +84,34 @@ teaching_beats:
     exam_traps:
       - "Writing `globs:` instead of `paths:`, which Claude Code silently ignores so the rule loads unconditionally"
       - "Forgetting quotes around YAML glob patterns starting with `*` or containing `{ts,tsx}` brace groups"
-    check_goal: "Learner diagnoses why a rule file loads on unrelated edits by spotting a header that YAML can't parse, and knows an unrecognized key such as `globs:` has the same effect."
+    check_goal: "Learner tests header keys, glob patterns, and quotes against seven paths to match only subtitle files at any depth under videos."
     asset_ids:
-      - asset_d3_t1_l2_rules_check
+      - asset_d3_t1_l2_header_match_lab
+    pinned_source_refs:
+      - "claude-code/memory#path-specific-rules"
+      - "claude-code/memory#my-claudemd-is-too-large"
     learner:
       title: "Write valid rule frontmatter"
       explain: |
-        A **frontmatter** block is a short **YAML** (plain key-value) header between `---` lines starting on line 1. In `.claude/rules/`, `paths` is the only field Claude Code reads—any other key is ignored without an error.
+        A **frontmatter** block sits between `---` lines on line 1 of a rule file:
 
-        Give `paths:` a list of project-relative patterns: one `-` line each, the same list on one line (`["docs/*.md", "help/*.md"]`), or a comma-separated string. Wrap any pattern starting with `*` or containing `{ts,tsx}` in quotes so YAML parses cleanly—for example, `"packages/catalog/**/*.{ts,tsx}"`.
+        ```yaml
+        ---
+        paths:
+          - "docs/guides/*.md"
+          - "client/**/*.{ts,tsx}"
+        ---
+        ```
 
-        When a rule omits `paths:`—or when broken YAML prevents parsing—Claude Code does not skip the file. Instead, it loads the rule unconditionally at startup on every session alongside `CLAUDE.md`.
-      try_it: "Inspect .claude/rules/audio-transcode.md below, diagnose why it loads during unrelated documentation edits, and check your answer."
-      opener: "Read `.claude/rules/audio-transcode.md` in this step. Teammates see these audio rules firing during docs edits—what in the file causes that?"
+        Patterns match paths relative to the project root with forward slashes. A single `*` stays inside one folder (`docs/guides/*.md` skips subfolders), while `**` crosses any number of folders below (`client/**/*.{ts,tsx}` reaches nested files too). A brace group like `{ts,tsx}` matches several endings at once.
+
+        Try changing the header key, pattern, and quotes below to see which files in `videos` load the rule—and what happens when the header is off.
+      try_it: "Start with the current header settings, pick a guess, and run it. Then adjust the header until the rule loads for every subtitle in videos and nothing else."
+      opener: "Look at the seven paths below and the header settings it opens with. Guess how many files load the rule, run it, and see what each setting changes."
       starters:
-        - "Why does YAML break on unquoted * or {}?"
-        - "How can I spot a YAML parse error?"
-        - "Does Claude strip frontmatter when loading?"
+        - "Why did all seven files load when I changed one setting?"
+        - "What is the difference between one star and two stars?"
+        - "Does paths accept a single line instead of a list?"
 
   - beat_id: beat_3_glob_precision
     title: "Writing Accurate, Portable Relative Globs"
@@ -122,8 +133,8 @@ teaching_beats:
         A **glob** is a wildcard pattern that matches file paths relative to your project root using forward slashes. Single `*` stays in one folder (`"client/views/*.tsx"` matches `client/views/Page.tsx` but skips `client/views/billing/Page.tsx`), while `**` crosses folders (`"client/views/**/*.tsx"` matches both).
 
         A leading `/` like `"/*.md"` anchors to the root folder only, and balanced brace groups like `"{ts,tsx}"` match several extensions at once. Avoid catch-all wildcards that load a specialized rule on every file, backslashes (which treat the next character literally instead of separating folders), and broken syntax like an unclosed `[` bracket (which matches nothing).
-      try_it: "Repair both tabs below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until both tabs pass with zero errors or warnings."
-      opener: "Now repair both rule tabs so each loads only for its target files. When you run Check my work, how can you tell whether a pattern is too wide, too narrow or broken?"
+      try_it: "Repair your two files below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until your two files pass with zero errors or warnings."
+      opener: "Now repair your two files so each loads only for its target files. When you run Check my work, how can you tell whether a pattern is too wide, too narrow or broken?"
       starters:
         - "How do I match a literal [ in a filename?"
         - "What happens if I combine too many brace groups?"
@@ -162,13 +173,23 @@ teaching_beats:
 checked_facts:
   - id: path_rule_loads_on_read
     wrong_belief: "A rule with a paths pattern loads only when Claude edits a matching file, so reading the file does not load it."
-    fact: "The exam guide says that a rule with a paths pattern loads only when Claude edits a matching file, but today it also loads when Claude reads or writes one."
+    fact: "The exam guide says a rule with paths loads when Claude edits a matching file, while today reading a matching file is enough."
     sources:
       - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
       - "claude-code/memory#path-specific-rules"
     official_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
     steps:
       - beat_1_conditional_context
+  - id: invalid_header_or_no_paths_loads_at_start
+    wrong_belief: "A rule file without paths, with globs instead of paths, or with an unquoted leading star is skipped by Claude Code."
+    fact: "A rule file without paths, with another key such as globs, or with an unquoted leading star is not skipped, and instead loads at the start of every session alongside CLAUDE.md."
+    sources:
+      - "claude-code/memory#path-specific-rules"
+      - "claude-code/memory#my-claudemd-is-too-large"
+    official_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
+    steps:
+      - beat_1_conditional_context
+      - beat_2_yaml_paths_frontmatter
   - id: one_rule_for_many_folders
     wrong_belief: "Test files in many folders need a copy of CLAUDE.md in every one of those folders."
     fact: "One rule file in .claude/rules/ with a paths pattern can cover the same kind of file in many folders, so you do not need a CLAUDE.md in each folder."
@@ -178,12 +199,3 @@ checked_facts:
     official_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
     steps:
       - beat_4_rules_vs_nested_claudemd
-  - id: loaded_rules_fill_the_context_window
-    wrong_belief: "Loading extra rules only costs a few kilobytes of disk space or a slower start, so it makes no difference."
-    fact: "Every rule that loads takes up room in Claude's context window, which holds everything Claude knows about your session, and long instruction files can make Claude follow them less well."
-    sources:
-      - "claude-code/memory#my-claudemd-is-too-large"
-      - "claude-code/context-window#explore-the-context-window"
-    official_url: "https://code.claude.com/docs/en/memory#my-claude-md-is-too-large"
-    steps:
-      - beat_1_conditional_context

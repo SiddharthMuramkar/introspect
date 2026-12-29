@@ -65,11 +65,13 @@ teaching_beats:
     learner:
       title: "Choose .mcp.json or ~/.claude.json by scope"
       explain: |
-        MCP (Model Context Protocol) connects Claude Code to external tools and data sources. **Scopes** decide which projects load each server and whether teammates share it.
+        MCP (Model Context Protocol) connects Claude Code to external tools and data sources. **Scopes** decide which projects load a server and who shares it.
 
-        Put team-shared repository servers—such as a shared issue tracker or internal service catalog—in `.mcp.json` at the project root (**project scope**). Checking `.mcp.json` into git gives every contributor the same server definitions. In interactive sessions, Claude Code prompts for approval before loading servers from a project's `.mcp.json`.
+        The exam guide says: `.mcp.json` for the team, your own `~/.claude.json` for you. Today your `~/.claude.json` has two scopes, **local** and **user**.
 
-        Put personal or experimental servers in `~/.claude.json`, which stays on your machine. In **user scope**, a server such as a private lookup helper loads in all your projects. In **local scope**, the default, it loads only in the project where you added it.
+        Put team-shared repository servers (an issue tracker or service catalog) in project-root `.mcp.json` (**project scope**), committed to git so everyone gets the same definitions. In interactive sessions, Claude Code prompts for approval before loading `.mcp.json` servers.
+
+        Put personal or experimental servers in `~/.claude.json`: **user scope** loads in all your projects, while **local scope** (the default) loads only in the project where you added it.
       try_it: "Decide which file and scope fit the server in the quick check below, then click Check answer to compare the trade-offs."
       opener: "In the quick check, who should get the server, and in which projects? What does that tell you about where it belongs?"
       starters:
@@ -105,8 +107,8 @@ teaching_beats:
         - `${VAR:-default}` falls back to `default` when unset—use it only for non-secret values, such as `"url": "${MAPS_URL:-https://staging.example/mcp}"`.
 
         If a real key is committed, deleting it is not enough: git history retains it, so revoke and replace it at its source.
-      try_it: "Read both config tabs and decide which values should not sit in a file. Click Check my work, fix what it reports about credentials in each file, and check again."
-      opener: "Before you click Check my work, look at both tabs. Which values would you not want in git, and what else would you have to do if they were already pushed?"
+      try_it: "Read your two files and decide which values should not sit in a file. Click Check my work, fix what it reports about credentials in each file, and check again."
+      opener: "Before you click Check my work, look at your two files. Which values would you not want in git, and what else would you have to do if they were already pushed?"
       starters:
         - "What happens if a ${VAR} is not set?"
         - "Which config fields support ${VAR} expansion?"
@@ -138,8 +140,8 @@ teaching_beats:
         For example, a local linter runs with `command` and a string-array `args`, while a hosted analytics service uses `"type": "http"` and `"url"`.
 
         Keep one transport per server entry. Without a `"type"` field, Claude Code treats an entry as `stdio` and skips a `url`-only server as an error.
-      try_it: "Check both tabs for any remaining configuration issues, repair both files until Check my work reports zero errors, then inspect Reference diff."
-      opener: "Run Check my work across both tabs and look at each server entry. How can you tell whether a server is meant to run locally or over HTTP?"
+      try_it: "Check your two files for any remaining configuration issues, repair both files until Check my work reports zero errors, then inspect Reference diff."
+      opener: "Run Check my work across your two files and look at each server entry. How can you tell whether a server is meant to run locally or over HTTP?"
       starters:
         - "When should I choose stdio over http?"
         - "Why must args be a string array?"
@@ -152,7 +154,8 @@ teaching_beats:
       one session namespace (`mcp__<server>__<tool>`). By default, tool
       search loads only tool names and server instructions at first and fetches full
       definitions when needed. Unused servers still add names to search through, so turn them
-      off. Claude may prefer a built-in tool such as `Grep` over a more capable MCP tool with a
+      off interactively with `/mcp` or declaratively with `disabledMcpjsonServers` in
+      `.claude/settings.json`. Claude may prefer a built-in tool such as `Grep` over a more capable MCP tool with a
       thin description, so describe in detail what the MCP tool can do and what it returns. If
       a third-party tool you do not own has a vague description, wrap it in a
       thin server with clear boundary descriptions or replace it with a better-maintained
@@ -174,13 +177,11 @@ teaching_beats:
     learner:
       title: "Use trusted servers and keep the list lean"
       explain: |
-        Tools from all enabled project and user MCP servers share one list, named `mcp__<server>__<tool>` (like `mcp__slack__post_message`).
+        Tools from enabled project and user MCP servers share one list (`mcp__<server>__<tool>`, like `mcp__slack__post_message`). The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after tool names and usage instructions. Unused servers still add names; `/mcp` switches servers off, or list them in `disabledMcpjsonServers` in `.claude/settings.json`.
 
-        By default, Claude Code loads only names and server instructions first, and full definitions when needed. Unused servers still add names to search, so **turn them off**.
+        Claude may skip a vague tool for built-in `Grep` (code search). Describe what it returns that `Grep` can't; if you don't own it, put your own thin MCP server in front or switch.
 
-        Claude may skip a vaguely described tool and use built-in `Grep` instead. In your own server, describe what the tool can do that `Grep` can't, and what it returns. If you don't own the tool, **wrap it** (put a small custom server with clear descriptions in front) or switch servers.
-
-        For standard platforms like Slack, adopt a trusted existing server. Build a **custom MCP server** for internal workflows that enforce company rules.
+        Use a trusted server for Slack. Build a **custom MCP server** for internal rules—like `get_open_orders` instead of a tool for any query.
       try_it: "Weigh the club's two needs in the quick check below, pick the server plan that fits both, and click Check answer."
       opener: "The running club in the quick check wants Claude to look up race dates but never change an event. What would you want to know about the existing server before you decide to use it or build your own?"
       starters:
@@ -191,7 +192,7 @@ teaching_beats:
 checked_facts:
   - id: when_mcp_tools_load
     wrong_belief: "Claude always gets the full description of every MCP tool as soon as the server connects."
-    fact: "The exam guide says that the tools of all MCP servers are found when the servers connect and are all there at the same time, while today Claude Code first loads only the tool names and the server instructions, and gets the full description of a tool when Claude needs it."
+    fact: "The exam guide says all servers' tools are discovered on connection and available together, while today Claude Code loads names and server instructions first and fetches full definitions only when needed; `/mcp` switches unused servers off."
     sources:
       - "claude-code/mcp#scale-with-mcp-tool-search"
       - "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"

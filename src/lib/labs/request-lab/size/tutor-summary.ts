@@ -11,21 +11,22 @@ type ControlSummary =
 
 interface RequestPartSummary {
   name: string;
-  size: string;
+  size?: string;
   code?: string;
 }
 
 interface ReplySummary {
   code: string;
   why: string;
+  error?: true;
   addedParts?: string[];
 }
 
 interface SizeTutorSummary {
   goal: string;
   controls: ControlSummary[];
-  size: string;
-  percentOfLimit: number;
+  size?: string;
+  percentOfLimit?: number;
   requestParts: RequestPartSummary[];
   reply: ReplySummary | null;
   status?: string;
@@ -108,26 +109,40 @@ export function summarizeSizeForTutor({
     };
   });
 
+  const hasLimit = screen.limitTokens !== undefined;
   const requestParts: RequestPartSummary[] = request.parts.map((part) => ({
     name: part.name,
-    size: `about ${part.tokens.toLocaleString('en-US')}`,
+    ...(hasLimit && part.tokens !== undefined
+      ? { size: `about ${part.tokens.toLocaleString('en-US')}` }
+      : {}),
     code: part.code,
   }));
 
   const activeReply = !cleaned.changed ? screen.reply : null;
-  const percentOfLimit =
-    screen.limitTokens > 0 ? Math.round((request.totalTokens / screen.limitTokens) * 100) : 0;
+  const sizeFields =
+    screen.limitTokens !== undefined
+      ? (() => {
+          const percentOfLimit =
+            screen.limitTokens > 0
+              ? Math.round((request.totalTokens / screen.limitTokens) * 100)
+              : 0;
+          return {
+            size: `About ${request.totalTokens.toLocaleString('en-US')} of ${screen.limitTokens.toLocaleString('en-US')} tokens (about ${percentOfLimit}%)`,
+            percentOfLimit,
+          };
+        })()
+      : {};
   const summary: SizeTutorSummary = {
     goal: screen.goal,
     controls,
-    size: `About ${request.totalTokens.toLocaleString('en-US')} of ${screen.limitTokens.toLocaleString('en-US')} tokens (about ${percentOfLimit}%)`,
-    percentOfLimit,
+    ...sizeFields,
     requestParts,
     ...(activeReply !== null
       ? {
           reply: {
             code: activeReply.code,
             why: activeReply.why,
+            ...(activeReply.error === true ? { error: true as const } : {}),
             ...(activeReply.addedParts.length > 0
               ? { addedParts: activeReply.addedParts.map((part) => part.name) }
               : {}),
@@ -146,8 +161,10 @@ export function summarizeSizeForTutor({
 
   if (fits(summary)) return { ...summary };
 
-  // 1. Drop `code` from `requestParts` (keeping `name` and `size`).
-  summary.requestParts = summary.requestParts.map(({ name, size }) => ({ name, size }));
+  // 1. Drop `code` from `requestParts` (keeping `name` and optional `size`).
+  summary.requestParts = summary.requestParts.map(({ name, size }) =>
+    size !== undefined ? { name, size } : { name }
+  );
   if (fits(summary)) return { ...summary };
 
   // 2. Drop `choices` from `options` controls (keeping `label` and `selected`).
@@ -188,16 +205,19 @@ export function summarizeSizeForTutor({
       summary.reply = { ...active, why: '…' };
     }
     if (summary.reply.addedParts && !fits(summary)) {
-      summary.reply = { code: summary.reply.code, why: summary.reply.why };
+      summary.reply = {
+        code: summary.reply.code,
+        why: summary.reply.why,
+        ...(summary.reply.error === true ? { error: true as const } : {}),
+      };
       if (fits(summary)) return { ...summary };
     }
   }
 
   if (!fits(summary) && summary.requestParts.length > 0) {
-    summary.requestParts = summary.requestParts.map(({ name, size }) => ({
-      name: capText(name, 40),
-      size,
-    }));
+    summary.requestParts = summary.requestParts.map(({ name, size }) =>
+      size !== undefined ? { name: capText(name, 40), size } : { name: capText(name, 40) }
+    );
     if (fits(summary)) return { ...summary };
 
     while (!fits(summary) && summary.requestParts.length > 0) {

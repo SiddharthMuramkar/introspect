@@ -88,7 +88,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'simulator-rules-changed',
   'simulator-no-answer',
 
-  // Config inspector (8)
+  // Config inspector (9)
   'config',
   'config-errors',
   'config-pass',
@@ -97,6 +97,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'config-check-again',
   'config-compare-line',
   'config-conflict',
+  'config-example',
 
   // Diagram (3)
   'diagram',

@@ -26,7 +26,9 @@ tutor_notes: >
   with its year and source, and say that no 2026 filing was found. Decision 3: two official
   CAISO notices from the same day differ ($72/kWh and $96/kWh) and nothing shows which is
   stronger; keep both with sources and say that the question is open. The workers were
-  started in one turn because none of them needs another's result.
+  started in one turn because none of them needs another's result. For Step 2's question on
+  storage prices alone, the coordinator needs only benchmark_analyst, and coverage_verifier
+  to check the prices (not filing_extractor).
 stages:
   - stage_id: stage_2_pjm_error_recovery
     beat_id: beat_2_parallel_dispatch_loop

@@ -18,43 +18,46 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The learner decides whether a question is needed at all. Two records come back, but one is
-  cancelled, so a single live match remains.
+  The learner decides how to handle genuine ambiguity. Two confirmed live bookings belong
+  to the dance group on Friday (3 pm and 6 pm), so the assistant should list both with
+  distinguishing details and ask the organizer one clear question before changing any room.
 prompt_markdown: >
   A dance group's organizer messages an arts center's room assistant: "Move Friday's rehearsal
-  to the main hall." A read-only lookup finds two entries that day: a choir at 3 pm, marked
-  cancelled, and the dance group at 6 pm, confirmed. The hall is free, and the assistant is
+  to the main hall." A read-only lookup finds two confirmed bookings for the dance group that
+  day: one at 3 pm and one at 6 pm. The hall is free at both times, and the assistant is
   allowed to move rooms. What should it do next?
 options:
   - option_id: opt_wvzmdpsj
-    label: "Ask the organizer which of the two rehearsals to move, and list both of them with their times and group names"
+    label: "Ask the organizer which of the two rehearsals to move, and list both of them with their times and room details"
   - option_id: opt_a7st7h3b
-    label: "Pass the request to the venue manager, since two entries came back and the assistant shouldn't choose between them"
+    label: "Pass the request to the venue manager, since two live bookings came back and the assistant shouldn't choose between them"
   - option_id: opt_9akqmm72
-    label: "Move both entries to the main hall, since that covers whichever rehearsal the organizer had in mind on Friday"
+    label: "Move both rehearsals to the main hall, since that covers whichever booking the organizer had in mind on Friday"
   - option_id: opt_h9fm3mdq
     label: "Move the dance group's 6 pm rehearsal, and tell the organizer which booking changed along with its new room"
 server_only:
   correct_option_ids:
-    - opt_h9fm3mdq
+    - opt_wvzmdpsj
   per_option_rationales:
     opt_wvzmdpsj: >
-      Asking is right when more than one record could be meant. Here one entry is
-      cancelled and the other belongs to the person asking, so the question just adds a
-      wait.
+      Two live bookings belong to the dance group on Friday, and only the organizer knows
+      which one they meant. Listing both with their times and asking one clear question
+      avoids moving the wrong rehearsal before any room changes.
     opt_a7st7h3b: >
-      One entry is cancelled, so there is nothing to choose between. Moving a room is also
-      within the assistant's authority.
+      Moving a room is within the assistant's authority, and the organizer already knows
+      which rehearsal they meant. Escalating to the venue manager adds unnecessary delay
+      for a simple clarification the user can answer directly.
     opt_9akqmm72: >
-      This changes a record nobody asked about. A cancelled booking could show up as
-      holding the hall at 3 pm.
+      Moving both changes a booking the organizer may not have wanted to move, and ties up
+      the main hall for an extra slot nobody asked for.
     opt_h9fm3mdq: >
-      Just one live booking fits the request, so there is no doubt to clear up. Saying
-      exactly what changed lets the organizer catch a mistake quickly.
+      Going ahead and saying what changed is right when a single live record clearly fits.
+      Here two live bookings match equally well, so guessing 6 pm risks moving the wrong
+      rehearsal.
   explanation_summary: >
-    Ask one clear question when several records could be meant. Check the details first,
-    though: if a single live record fits and the change is within the agent's authority, go
-    ahead and say what you changed.
+    When several live records could match a request, list the concrete options with enough
+    detail to tell them apart and ask one clear question before changing anything. Only act
+    and say what changed when a single live record clearly fits.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"

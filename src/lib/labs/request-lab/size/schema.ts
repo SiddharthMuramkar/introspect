@@ -29,8 +29,8 @@ import {
 const TokensSchema = z.number().int().min(0).max(2_000_000);
 
 /**
- * One part of the request: a name, one line of JSON and a size. The line is put together from
- * pieces, so a tick box can add its fields to a lookup and its tokens to the size.
+ * One part of the request: a name, one line of JSON and an optional size. The line is put together
+ * from pieces, so a tick box can add its fields to a lookup and its tokens to the size.
  */
 const SizePartSchema = z
   .object({
@@ -43,7 +43,7 @@ const SizePartSchema = z
         z
           .object({
             text: z.string().min(1).max(MAX_ONE_LINE_CHARS),
-            tokens: TokensSchema,
+            tokens: TokensSchema.optional(),
             when: LabConditionSchema.optional(),
           })
           .strict()
@@ -54,17 +54,33 @@ const SizePartSchema = z
   .strict();
 
 const SizeAddedPartSchema = z
-  .object({ id: LabIdSchema, name: LabLineSchema, code: LabOneLineCodeSchema, tokens: TokensSchema })
+  .object({
+    id: LabIdSchema,
+    name: LabLineSchema,
+    code: LabOneLineCodeSchema,
+    tokens: TokensSchema.optional(),
+  })
+  .strict();
+
+const SizeReplyHeaderSchema = z
+  .object({
+    line: z.number().int().min(1),
+    name: LabLineSchema,
+  })
   .strict();
 
 const SizeRowSchema = z
   .object({
     id: LabIdSchema,
     when: LabConditionSchema.optional(),
-    /** Claude's reply as JSON. */
+    /** Claude's reply as JSON, or an API error message when `error: true`. */
     code: LabCodeSchema,
     /** One sentence that says why. */
     why: LabSentenceSchema,
+    /** Marks an API refusal row (renders as "The API refuses" and skips assistant JSON checks). */
+    error: z.literal(true).optional(),
+    /** Optional plain-name headers shown inside Claude's reply above 1-indexed lines. */
+    reply_headers: z.array(SizeReplyHeaderSchema).min(1).max(3).optional(),
     /** Parts the program adds during this Send, such as Claude's request for a guide and the guide. */
     adds_parts: z.array(SizeAddedPartSchema).min(1).max(3).optional(),
   })
@@ -75,8 +91,8 @@ export const SizeLabSchema = z
     form: z.literal('size'),
     goal: LabSentenceSchema,
     controls: z.array(LabControlSchema).min(1),
-    /** What the thin bar is full at: 200000. */
-    limit_tokens: z.number().int().min(1_000).max(2_000_000),
+    /** What the thin bar is full at: 200000. Omitted when the lab shows no size line. */
+    limit_tokens: z.number().int().min(1_000).max(2_000_000).optional(),
     parts: z.array(SizePartSchema).min(1).max(20),
     results: z.array(SizeRowSchema).min(2),
   })
@@ -93,9 +109,74 @@ export const SizeLabSchema = z
       ctx
     );
     addDuplicateIdIssues(lab.results.map((r) => r.id), 'result id', ['results'], ctx);
-    lab.results.forEach((row, i) =>
-      addMessageJsonIssue(row.code, 'assistant', ['results', i, 'code'], ctx)
-    );
+
+    const hasLimit = lab.limit_tokens !== undefined;
+    lab.parts.forEach((part, i) => {
+      part.pieces.forEach((piece, j) => {
+        if (hasLimit && piece.tokens === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['parts', i, 'pieces', j, 'tokens'],
+            message: 'Required when limit_tokens is set',
+          });
+        } else if (!hasLimit && piece.tokens !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['parts', i, 'pieces', j, 'tokens'],
+            message: 'Not allowed without limit_tokens',
+          });
+        }
+      });
+    });
+
+    lab.results.forEach((row, i) => {
+      if (row.error !== true) {
+        addMessageJsonIssue(row.code, 'assistant', ['results', i, 'code'], ctx);
+      }
+      (row.adds_parts ?? []).forEach((addedPart, j) => {
+        if (hasLimit && addedPart.tokens === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['results', i, 'adds_parts', j, 'tokens'],
+            message: 'Required when limit_tokens is set',
+          });
+        } else if (!hasLimit && addedPart.tokens !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['results', i, 'adds_parts', j, 'tokens'],
+            message: 'Not allowed without limit_tokens',
+          });
+        }
+      });
+      if (row.reply_headers !== undefined) {
+        if (row.error === true) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['results', i, 'reply_headers'],
+            message: 'Not allowed on an error row',
+          });
+        }
+        const lineCount = row.code.split('\n').length;
+        let prevLine = 0;
+        row.reply_headers.forEach((header, j) => {
+          if (header.line > lineCount) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['results', i, 'reply_headers', j, 'line'],
+              message: `Line ${header.line} is past the end of the reply (${lineCount} lines)`,
+            });
+          }
+          if (header.line <= prevLine) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['results', i, 'reply_headers', j, 'line'],
+              message: 'Header lines must be strictly increasing',
+            });
+          }
+          prevLine = header.line;
+        });
+      }
+    });
 
     const domains = variableDomains(lab.controls);
     lab.parts.forEach((part, i) => {
@@ -114,7 +195,7 @@ export const SizeLabSchema = z
       for (const part of shown) {
         const pieces = part.pieces.filter((piece) => conditionHolds(piece.when, values));
         const line = pieces.map((piece) => piece.text).join('');
-        total += pieces.reduce((sum, piece) => sum + piece.tokens, 0);
+        total += pieces.reduce((sum, piece) => sum + (piece.tokens ?? 0), 0);
         if (line.length === 0 || line.length > MAX_ONE_LINE_CHARS || line.includes('\n')) {
           ctx.addIssue({
             code: 'custom',
@@ -123,13 +204,15 @@ export const SizeLabSchema = z
           });
         }
       }
+      let row: SizeRow | undefined;
       try {
-        const extra = findRow(lab.results, values).adds_parts ?? [];
-        added = extra.length;
-        total += extra.reduce((sum, part) => sum + part.tokens, 0);
+        row = findRow(lab.results, values);
       } catch {
         // checkCompleteTable has already reported the missing row.
       }
+      const extra = row?.adds_parts ?? [];
+      added = extra.length;
+      total += extra.reduce((sum, part) => sum + (part.tokens ?? 0), 0);
       if ((shown.length + added) * 2 > MAX_CODE_BOX_LINES) {
         ctx.addIssue({
           code: 'custom',
@@ -137,7 +220,7 @@ export const SizeLabSchema = z
           message: `More than ${MAX_CODE_BOX_LINES / 2} parts for ${JSON.stringify(values)}`,
         });
       }
-      if (total > lab.limit_tokens) {
+      if (lab.limit_tokens !== undefined && row?.error !== true && total > lab.limit_tokens) {
         ctx.addIssue({
           code: 'custom',
           path: ['limit_tokens'],

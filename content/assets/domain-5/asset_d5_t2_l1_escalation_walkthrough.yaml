@@ -92,9 +92,10 @@ stages:
       - choice_id: preapprove_with_post_log
         label: "Keep `cancel_surgery` in `allowedTools`, and have `canUseTool` refuse the call until the vet has said yes"
         consequence_markdown: >
-          Tools in `allowedTools` are approved in advance, so `canUseTool` is never called
-          for them, whatever it says inside. It isn't called in `bypassPermissions` or
-          `dontAsk` mode either. The surgery is canceled, and the vet finds out on Friday.
+          Listing `cancel_surgery` in `allowedTools` approves it in advance and skips
+          `canUseTool` here, whatever the callback checks inside. It isn't called in
+          `bypassPermissions` or `dontAsk` mode either. The surgery is canceled, and the vet
+          finds out on Friday.
         tradeoff_note: "Code in canUseTool can't help if the call never reaches it."
         risk_level: high
         next_stage_id: stage_handoff_packet

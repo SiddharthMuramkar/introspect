@@ -1,0 +1,114 @@
+asset_id: asset_d4_t2_l1_quote_checks_lab
+lesson_id: topic-4-2-lesson-1
+widget_kind: what_if_lab
+title: "Checks before saving five quotes"
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Five structured-output quotes arrive: right (always saved), cut off (`max_tokens`),
+  refused (`refusal`), wrong total, and title too long for the database. Never tell the
+  learner which tick boxes to pick before they run and see what happens. After a run,
+  focus on the quotes that failed under their current ticks: reading `stop_reason` first
+  routes cut-off replies to a higher `max_tokens` retry and refusals to a person (read
+  data only at `tool_use` for a strict tool or `end_turn` for structured outputs); adding
+  up line items catches arithmetic errors that JSON Schema cannot check; and measuring
+  string length catches database limits that structured outputs skip. Only all three
+  checks ticked together reach the goal.
+lab:
+  form: guess_and_run
+  goal: "Save only what is right, and know why the rest stopped."
+  controls:
+    - type: ticks
+      id: checks
+      label: "Checks before saving"
+      ticks:
+        - { id: stop_reason, label: "Read `stop_reason`", start: false }
+        - { id: add_lines, label: "Add up the lines", start: false }
+        - { id: measure_title, label: "Measure the title", start: false }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_5, label: "All 5 go right" }
+      - { id: three_or_four, label: "3 or 4" }
+      - { id: one_or_two, label: "1 or 2" }
+  rows:
+    - id: ok_quote
+      title: "Example reply 1: right quote"
+      outcomes:
+        - right: true
+          text: "Saved to the database."
+    - id: cut_off
+      title: "Example reply 2: cut off (`max_tokens`)"
+      outcomes:
+        - when: { stop_reason: false }
+          right: false
+          text: "Program fails trying to parse incomplete JSON."
+        - when: { stop_reason: true }
+          right: true
+          text: "Sent again with a higher `max_tokens`."
+    - id: refused
+      title: "Example reply 3: refused (`refusal`)"
+      outcomes:
+        - when: { stop_reason: false }
+          right: false
+          text: "Program fails trying to parse a refusal."
+        - when: { stop_reason: true }
+          right: true
+          text: "Sent to a person instead of parsed."
+    - id: wrong_total
+      title: "Example reply 4: wrong total"
+      outcomes:
+        - when: { add_lines: false }
+          right: false
+          text: "The wrong total is saved."
+        - when: { add_lines: true }
+          right: true
+          text: "Held back; Claude gets the difference."
+    - id: long_title
+      title: "Example reply 5: title too long for the database"
+      outcomes:
+        - when: { measure_title: false }
+          right: false
+          text: "The database refuses the row."
+        - when: { measure_title: true }
+          right: true
+          text: "Held back; Claude gets the limit."
+  results:
+    - when: { stop_reason: false, add_lines: false, measure_title: false }
+      line: "1 of 5 went right."
+      why: "Without checks before saving, the program fails on the cut-off and refused quotes, saves the wrong total, and hits a database refusal on the long title."
+    - when: { stop_reason: true, add_lines: false, measure_title: false }
+      line: "3 of 5 went right."
+      why: "Reading `stop_reason` handles the cut-off and refused quotes, yet valid JSON still lets the wrong total get saved and the long title fail in the database."
+      note: "Read data only at `tool_use` (strict tool) or `end_turn` (structured outputs)."
+    - when: { stop_reason: false, add_lines: true, measure_title: false }
+      line: "2 of 5 went right."
+      why: "Adding up the lines stops the wrong total, yet the program still fails on two quotes and the database still refuses the long title."
+    - when: { stop_reason: false, add_lines: false, measure_title: true }
+      line: "2 of 5 went right."
+      why: "Measuring the title stops the database refusal, yet the program still fails on two quotes and still saves the wrong total."
+    - when: { stop_reason: true, add_lines: true, measure_title: false }
+      line: "4 of 5 went right."
+      why: "Only the long title still fails: structured outputs skip string-length keywords, so the database refuses the row unless your code measures it."
+      note: "Read data only at `tool_use` (strict tool) or `end_turn` (structured outputs)."
+    - when: { stop_reason: true, add_lines: false, measure_title: true }
+      line: "4 of 5 went right."
+      why: "Only the wrong total still slips in: a JSON Schema checks types, not arithmetic, so your code has to add up the lines before saving."
+      note: "Read data only at `tool_use` (strict tool) or `end_turn` (structured outputs)."
+    - when: { stop_reason: false, add_lines: true, measure_title: true }
+      line: "3 of 5 went right."
+      why: "Your math and title checks work on complete JSON, yet without reading `stop_reason` first the program still fails on the cut-off and refused quotes."
+    - when: { stop_reason: true, add_lines: true, measure_title: true }
+      line: "All 5 went right."
+      why: "Only the right quote is saved, the cut-off quote is sent again with a higher `max_tokens`, the refusal goes to a person, and Claude gets the difference or title limit for the other two."
+      note: "Read data only at `tool_use` (strict tool) or `end_turn` (structured outputs)."

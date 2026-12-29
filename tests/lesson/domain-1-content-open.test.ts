@@ -40,7 +40,7 @@ const EXPECTED_DOMAIN_1_LESSON_TITLES: Record<string, string> = {
   'topic-1-2-lesson-3': 'Lab: run a research team of agents',
   'topic-1-3-lesson-1': "Make a rule the agent can't skip",
   'topic-1-3-lesson-2': 'Block or fix a tool call with hooks',
-  'topic-1-3-lesson-3': "Lab: stop a refund your agent shouldn't make",
+  'topic-1-3-lesson-3': "Lab: stop a booking your agent shouldn't make",
   'topic-1-4-lesson-1': 'Pick the simplest way to split the work',
   'topic-1-4-lesson-2': 'Resume, fork or restart a session',
 };

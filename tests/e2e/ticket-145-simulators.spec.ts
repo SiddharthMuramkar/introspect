@@ -38,6 +38,35 @@ async function createPublicLessonsFixture(): Promise<{
   await fs.cp(path.join(PUBLIC_CONTENT_DIR, 'assets'), path.join(dir, 'assets'), {
     recursive: true,
   });
+
+  // Wire the retained simulation_lab assets onto the fixture's temporary Lesson copies so
+  // #145's full simulator engine regressions (per-step runs + shared Notes, hook_lifecycle
+  // $500 policy boundary, and validation_retry 2x2 outcomes) stay exercised after Spec 4
+  // replaced those production Steps with interactive Labs.
+  const simOverrides: Array<{ relLesson: string; assetId: string; stepNumbers: number[] }> = [
+    { relLesson: 'domain-1/topic-1-1-lesson-2.yaml', assetId: 'asset_d1_t1_l2_loop_sim', stepNumbers: [1, 3] },
+    { relLesson: 'domain-2/topic-2-1-lesson-2.yaml', assetId: 'asset_d2_t1_l2_tool_choice_sim', stepNumbers: [2, 4] },
+    { relLesson: 'domain-1/topic-1-3-lesson-3.yaml', assetId: 'asset_d1_t3_l3_ex1_hook_lab', stepNumbers: [1, 4] },
+    { relLesson: 'domain-4/topic-4-2-lesson-3.yaml', assetId: 'asset_d4_t2_l3_ex3_validation_sim', stepNumbers: [3] },
+  ];
+  for (const { relLesson, assetId, stepNumbers } of simOverrides) {
+    const lessonPath = path.join(dir, 'lessons', relLesson);
+    const doc = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
+      widget_asset_ids: string[];
+      teaching_beats: Array<{ asset_ids?: string[]; another_way_simulators?: string[] }>;
+    };
+    if (!doc.widget_asset_ids.includes(assetId)) {
+      doc.widget_asset_ids.push(assetId);
+    }
+    for (const stepNumber of stepNumbers) {
+      const beat = doc.teaching_beats[stepNumber - 1];
+      beat.asset_ids = [assetId];
+      // Clear another_way_simulators so the beat never re-lists the same simulator archetype
+      // that this fixture now mounts directly on the Step.
+      delete beat.another_way_simulators;
+    }
+    await fs.writeFile(lessonPath, stringifyYaml(doc), 'utf8');
+  }
   await fs.cp(path.join(MILESTONE_1_DIR, 'topic-tests'), path.join(dir, 'topic-tests'), {
     recursive: true,
   });

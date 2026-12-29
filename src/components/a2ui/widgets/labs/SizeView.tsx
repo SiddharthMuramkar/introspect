@@ -7,9 +7,10 @@ import { buildSizeRequest, cleanSizeDraft } from '@/lib/labs/request-lab/size/ev
 import type { SizeAction, SizeDraft, SizeScreen } from '@/lib/labs/request-lab/size/types';
 import type { LabSettings } from '@/lib/labs/shared/settings';
 import { findVerticalScrollContainer } from '@/lib/tutor/scroll-helpers';
-import { ClaudeRepliesBox, ProgramSendsBox, SizeLine, type CodePart } from './boxes';
+import { ApiErrorBox, ClaudeRepliesBox, ProgramSendsBox, SizeLine, type CodePart } from './boxes';
 import { ControlsPanel, SettingsControls, firstFocusableInput } from './controls';
 import {
+  ASK_ABOUT_API_ERROR,
   ASK_ABOUT_REPLY,
   AskAboutButton,
   GoalLine,
@@ -40,9 +41,22 @@ export function SizeView({ context }: { context: ComponentContext }) {
         return {
           reveal: [controlsRef.current],
           focus: firstFocusableInput(controlsRef.current) ?? sendBtnRef.current,
-          announce: `Reset. ${formatSizeText(nextRequest.totalTokens, next.screen.limitTokens)}.`,
+          announce:
+            next.screen.limitTokens !== undefined
+              ? `Reset. ${formatSizeText(nextRequest.totalTokens, next.screen.limitTokens)}.`
+              : 'Reset to the start.',
         };
       }
+      const reply = next.screen.reply;
+      const sizePrefix =
+        next.screen.limitTokens !== undefined && reply && reply.addedParts.length > 0
+          ? `${formatSizeText(nextRequest.totalTokens, next.screen.limitTokens)}. `
+          : '';
+      const announce = reply
+        ? reply.error === true
+          ? `${sizePrefix}The API refuses. ${reply.why}`
+          : `${sizePrefix}Claude replies. ${reply.why}`
+        : undefined;
       return {
         reveal: () => {
           const base = [sendBtnRef.current, replyBoxRef.current, replyWhyRef.current];
@@ -64,11 +78,7 @@ export function SizeView({ context }: { context: ComponentContext }) {
           return base;
         },
         focus: sendBtnRef.current,
-        announce: next.screen.reply
-          ? next.screen.reply.addedParts.length > 0
-            ? `${formatSizeText(nextRequest.totalTokens, next.screen.limitTokens)}. Claude replies. ${next.screen.reply.why}`
-            : `Claude replies. ${next.screen.reply.why}`
-          : undefined,
+        announce,
       };
     },
   });
@@ -82,7 +92,9 @@ export function SizeView({ context }: { context: ComponentContext }) {
   const codeParts: CodePart[] = request.parts.map((part) => ({
     id: part.id,
     name: part.name,
-    detail: `about ${part.tokens.toLocaleString('en-US')}`,
+    ...(screen.limitTokens !== undefined && part.tokens !== undefined
+      ? { detail: `about ${part.tokens.toLocaleString('en-US')}` }
+      : {}),
     code: part.code,
   }));
 
@@ -97,9 +109,13 @@ export function SizeView({ context }: { context: ComponentContext }) {
         draftPatch as Record<string, unknown>
       )
     );
-    const nextRequest = buildSizeRequest(screen, nextDraft);
     lab.setDraft(draftPatch);
-    lab.announce(`${formatSizeText(nextRequest.totalTokens, screen.limitTokens)}.`);
+    if (screen.limitTokens !== undefined) {
+      const nextRequest = buildSizeRequest(screen, nextDraft);
+      lab.announce(`${formatSizeText(nextRequest.totalTokens, screen.limitTokens)}.`);
+    } else {
+      lab.announce('Request updated.');
+    }
   };
 
   return (
@@ -116,7 +132,9 @@ export function SizeView({ context }: { context: ComponentContext }) {
             />
           </ControlsPanel>
         </div>
-        <SizeLine boxRef={sizeLineRef} tokens={request.totalTokens} limit={screen.limitTokens} />
+        {screen.limitTokens !== undefined && (
+          <SizeLine boxRef={sizeLineRef} tokens={request.totalTokens} limit={screen.limitTokens} />
+        )}
         <ProgramSendsBox parts={codeParts} />
         <LabActions
           lab={lab}
@@ -129,11 +147,25 @@ export function SizeView({ context }: { context: ComponentContext }) {
       </div>
       {activeReply && (
         <div className="space-y-3">
-          <ClaudeRepliesBox key={lab.actionCount} code={activeReply.code} boxRef={replyBoxRef} />
-          <div ref={replyWhyRef}>
-            <PlainLine text={activeReply.why} />
-          </div>
-          <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
+          {activeReply.error === true ? (
+            <>
+              <ApiErrorBox code={activeReply.code} why={activeReply.why} boxRef={replyBoxRef} />
+              <AskAboutButton lab={lab} prompt={ASK_ABOUT_API_ERROR} />
+            </>
+          ) : (
+            <>
+              <ClaudeRepliesBox
+                key={lab.actionCount}
+                code={activeReply.code}
+                headers={activeReply.headers}
+                boxRef={replyBoxRef}
+              />
+              <div ref={replyWhyRef}>
+                <PlainLine text={activeReply.why} />
+              </div>
+              <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
+            </>
+          )}
         </div>
       )}
     </LabFrame>

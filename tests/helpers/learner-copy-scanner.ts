@@ -34,6 +34,7 @@ export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const LEARNER_FACING_LIB_FILES = [
   'src/lib/a2ui/simulations.ts',
   'src/lib/a2ui/config-inspector.ts',
+  'src/lib/a2ui/finished-example.ts',
   'src/lib/a2ui/scenario-walkthrough.ts',
   'src/lib/a2ui/server-compiler.ts',
   'src/lib/a2ui/step-resilience.ts',
@@ -132,6 +133,7 @@ const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
   'AUTH_MESSAGES',
   'CPN_AND_PEARSON_VUE_LOGISTICS',
   'DEBRIEF_',
+  'FINISHED_EXAMPLE_',
   'LAB_',
   'MOCK_DEBRIEF_',
   'LESSON_SCENARIO_',
@@ -705,7 +707,7 @@ const ASSET_NON_LEARNER_KEYS = new Set([
   'format_checks',
 ]);
 
-function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): ExtractedString[] {
+export function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): ExtractedString[] {
   const parsed = parseYaml(rawYaml) as unknown;
   const out: ExtractedString[] = [];
 
@@ -724,6 +726,20 @@ function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): Extr
     if (value && typeof value === 'object') {
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
         if (ASSET_NON_LEARNER_KEYS.has(k) || k === 'lab') continue;
+        if (k === 'finished_example' && v && typeof v === 'object' && !Array.isArray(v)) {
+          const fe = v as Record<string, unknown>;
+          for (const field of [fe.company_line, fe.path, fe.content]) {
+            walk(field);
+          }
+          if (Array.isArray(fe.annotations)) {
+            for (const ann of fe.annotations) {
+              if (ann && typeof ann === 'object' && !Array.isArray(ann)) {
+                walk((ann as Record<string, unknown>).note);
+              }
+            }
+          }
+          continue;
+        }
         walk(v);
       }
     }

@@ -17,6 +17,18 @@ import {
   isForbiddenSecretKey,
 } from './redaction';
 import {
+  FINISHED_EXAMPLE_MAX_ANNOTATIONS,
+  FINISHED_EXAMPLE_MAX_LINE_LENGTH,
+  FINISHED_EXAMPLE_MAX_LINES,
+  FINISHED_EXAMPLE_MAX_NOTE_WORDS,
+  FINISHED_EXAMPLE_MIN_ANNOTATIONS,
+  FINISHED_EXAMPLE_TAB_ID,
+  countFinishedExampleWords,
+  splitFinishedExampleLines,
+  type ConfigInspectorFinishedExampleInput,
+  type ConfigInspectorFinishedExampleState,
+} from './finished-example';
+import {
   inferConfigFileFormat,
   type ConfigExerciseStep,
   type ConfigValidationRule,
@@ -79,6 +91,12 @@ export interface ConceptCheckServerSecrets {
   citationIndices: number[];
   maxAttempts?: 1 | 2;
 }
+
+export {
+  FINISHED_EXAMPLE_TAB_ID,
+  type ConfigInspectorFinishedExampleInput,
+  type ConfigInspectorFinishedExampleState,
+};
 
 export interface ConfigInspectorTab {
   id: string;
@@ -225,6 +243,7 @@ export const LEARNER_OWNED_FIELDS = new Set([
   'activeTab',
   'activeFile',
   'activeFileId',
+  'lastLearnerTabId',
   'userInput',
   'history',
   'committedHistory',
@@ -653,6 +672,73 @@ export interface ConfigInspectorServerSecrets {
   exerciseSteps?: ConfigExerciseStep[];
 }
 
+function normalizeFinishedExample(
+  input: ConfigInspectorFinishedExampleInput
+): ConfigInspectorFinishedExampleState {
+  const companyLine = input.companyLine.trim();
+  if (!companyLine || companyLine.length > 160 || companyLine.includes('\n')) {
+    throw new Error('ConfigInspector finishedExample.companyLine must be a single non-empty line up to 160 characters');
+  }
+  const filePath = (input.filePath ?? input.path ?? '').trim();
+  if (!filePath || filePath.length > 160) {
+    throw new Error('ConfigInspector finishedExample.path must be a non-empty string up to 160 characters');
+  }
+  const lines = splitFinishedExampleLines(input.content);
+  if (!lines.some((line) => line.trim().length > 0)) {
+    throw new Error('ConfigInspector finishedExample.content must not be empty');
+  }
+  if (lines.length < 1 || lines.length > FINISHED_EXAMPLE_MAX_LINES) {
+    throw new Error(
+      `ConfigInspector finishedExample.content must have 1 to ${FINISHED_EXAMPLE_MAX_LINES} lines (found ${lines.length})`
+    );
+  }
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].length > FINISHED_EXAMPLE_MAX_LINE_LENGTH) {
+      throw new Error(
+        `ConfigInspector finishedExample.content line ${i + 1} exceeds ${FINISHED_EXAMPLE_MAX_LINE_LENGTH} characters`
+      );
+    }
+  }
+  if (
+    !Array.isArray(input.annotations) ||
+    input.annotations.length < FINISHED_EXAMPLE_MIN_ANNOTATIONS ||
+    input.annotations.length > FINISHED_EXAMPLE_MAX_ANNOTATIONS
+  ) {
+    throw new Error(
+      `ConfigInspector finishedExample.annotations must have ${FINISHED_EXAMPLE_MIN_ANNOTATIONS} to ${FINISHED_EXAMPLE_MAX_ANNOTATIONS} entries`
+    );
+  }
+  const seenLines = new Set<number>();
+  const normalizedAnnotations = input.annotations.map((ann) => {
+    if (!Number.isInteger(ann.line) || ann.line < 1 || ann.line > lines.length) {
+      throw new Error(
+        `ConfigInspector finishedExample annotation line ${ann.line} is outside 1..${lines.length}`
+      );
+    }
+    if (seenLines.has(ann.line)) {
+      throw new Error(`ConfigInspector finishedExample has duplicate annotation for line ${ann.line}`);
+    }
+    seenLines.add(ann.line);
+    const note = ann.note.trim();
+    const wordCount = countFinishedExampleWords(note);
+    if (wordCount === 0 || wordCount > FINISHED_EXAMPLE_MAX_NOTE_WORDS) {
+      throw new Error(
+        `ConfigInspector finishedExample annotation on line ${ann.line} must be 1 to ${FINISHED_EXAMPLE_MAX_NOTE_WORDS} words`
+      );
+    }
+    return { line: ann.line, note };
+  });
+
+  return {
+    companyLine,
+    filePath,
+    fileKind: input.fileKind,
+    ...(input.language ? { language: input.language } : {}),
+    content: lines.join('\n'),
+    annotations: normalizedAnnotations,
+  };
+}
+
 export function compileConfigInspectorSurface(params: {
   surfaceId?: string;
   useStagePrefix?: boolean;
@@ -665,6 +751,7 @@ export function compileConfigInspectorSurface(params: {
     | 'yaml'
     | ConfigFileFormat;
   tabs: ConfigInspectorTab[];
+  finishedExample?: ConfigInspectorFinishedExampleInput;
   referenceFiles?: Record<string, string>;
   validationRules?: readonly ConfigValidationRule[];
   exerciseSteps?: readonly ConfigExerciseStep[];
@@ -692,11 +779,18 @@ export function compileConfigInspectorSurface(params: {
     if (!tab.id || !tab.id.trim()) {
       throw new Error('ConfigInspector tab id must be a non-empty string');
     }
+    if (tab.id === FINISHED_EXAMPLE_TAB_ID) {
+      throw new Error(`ConfigInspector tab id "${FINISHED_EXAMPLE_TAB_ID}" is reserved`);
+    }
     if (seenTabIds.has(tab.id)) {
       throw new Error(`ConfigInspector duplicate tab id "${tab.id}"`);
     }
     seenTabIds.add(tab.id);
   }
+
+  const finishedExample = params.finishedExample
+    ? normalizeFinishedExample(params.finishedExample)
+    : undefined;
 
   const surfaceId = params.useStagePrefix
     ? makeStageSurfaceId(params.surfaceId || 'cfg_inspector')
@@ -740,7 +834,13 @@ export function compileConfigInspectorSurface(params: {
   const configFormat = params.configFormat ?? normalizedTabs[0].format ?? 'json';
   const requestedActive = params.activeFileId ?? params.activeTab;
   const activeTab =
-    requestedActive && seenTabIds.has(requestedActive) ? requestedActive : normalizedTabs[0].id;
+    requestedActive &&
+    (seenTabIds.has(requestedActive) ||
+      (Boolean(finishedExample) && requestedActive === FINISHED_EXAMPLE_TAB_ID))
+      ? requestedActive
+      : finishedExample
+        ? FINISHED_EXAMPLE_TAB_ID
+        : normalizedTabs[0].id;
 
   const files: Record<string, string> = {};
   for (const tab of normalizedTabs) {
@@ -773,6 +873,12 @@ export function compileConfigInspectorSurface(params: {
     activeTab,
     activeFile: activeTab,
     activeFileId: activeTab,
+    ...(finishedExample
+      ? {
+          finishedExample,
+          lastLearnerTabId: activeTab !== FINISHED_EXAMPLE_TAB_ID ? activeTab : null,
+        }
+      : {}),
     tabs: normalizedTabs,
     files,
     draftFiles: { ...files },
@@ -1493,9 +1599,35 @@ export function applyLearnerDraftMerge(
         throw new DraftValidationError(`Draft field "${key}" must be a string`);
       }
       const tab = typeof value === 'string' ? value.slice(0, 200) : '';
+      const hasFinishedExample = Boolean(
+        componentName === 'ConfigInspector' &&
+          stateObj.finishedExample &&
+          typeof stateObj.finishedExample === 'object' &&
+          !Array.isArray(stateObj.finishedExample)
+      );
+      if (
+        componentName === 'ConfigInspector' &&
+        tab === FINISHED_EXAMPLE_TAB_ID &&
+        !hasFinishedExample
+      ) {
+        throw new DraftValidationError(
+          `Unknown ConfigInspector tab "${FINISHED_EXAMPLE_TAB_ID}"`
+        );
+      }
       stateObj.activeTab = tab;
       stateObj.activeFile = tab;
       stateObj.activeFileId = tab;
+      if (hasFinishedExample && tab && tab !== FINISHED_EXAMPLE_TAB_ID) {
+        const declaredTabIds = new Set(
+          (Array.isArray(stateObj.tabs) ? stateObj.tabs : [])
+            .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
+            .map((t) => (typeof t.id === 'string' ? t.id : ''))
+            .filter(Boolean)
+        );
+        if (declaredTabIds.size === 0 || declaredTabIds.has(tab)) {
+          stateObj.lastLearnerTabId = tab;
+        }
+      }
     } else if (key === 'draftFiles') {
       if (componentName !== 'ConfigInspector') {
         throw new DraftValidationError(
@@ -1522,6 +1654,11 @@ export function applyLearnerDraftMerge(
           ? { ...(stateObj.draftFiles as Record<string, string>) }
           : {};
       for (const [fileId, content] of patchEntries) {
+        if (fileId === FINISHED_EXAMPLE_TAB_ID) {
+          throw new DraftValidationError(
+            `ConfigInspector tab "${FINISHED_EXAMPLE_TAB_ID}" is read-only and cannot be edited`
+          );
+        }
         if (declaredTabIds.size > 0 && !declaredTabIds.has(fileId)) {
           throw new DraftValidationError(
             `Unknown ConfigInspector tab "${fileId}" in draftFiles`
@@ -1543,6 +1680,18 @@ export function applyLearnerDraftMerge(
         throw new DraftValidationError('ConfigInspector draftFiles map exceeds maximum of 20 files');
       }
       stateObj.draftFiles = prevMap;
+      if (
+        stateObj.finishedExample &&
+        typeof stateObj.finishedExample === 'object' &&
+        !Array.isArray(stateObj.finishedExample) &&
+        (typeof stateObj.lastLearnerTabId !== 'string' ||
+          !declaredTabIds.has(stateObj.lastLearnerTabId))
+      ) {
+        const firstPatchedLearnerTab = patchEntries.find(([id]) => declaredTabIds.has(id))?.[0];
+        if (firstPatchedLearnerTab) {
+          stateObj.lastLearnerTabId = firstPatchedLearnerTab;
+        }
+      }
 
       // After an edit on a checked ConfigInspector, keep the result list/counts but switch
       // heading to "Check again" and clear line marks (persisted across reloads).
@@ -1618,6 +1767,7 @@ export function applyRpcResultToSurface(
     machine?: SimulationMachineState;
     machinesByBeat?: Record<string, SimulationMachineState>;
     lastRun?: SimulationRunResult | null;
+    activeFileId?: string;
   }
 ): Record<string, unknown> {
   const { rootKey } = getRootStateKey(existingCreateSurfaceMessage);
@@ -1675,6 +1825,33 @@ export function applyRpcResultToSurface(
     }
   } else if (kind === 'config_inspector') {
     const r = result as Record<string, unknown>;
+    const resolvedActiveFileId =
+      typeof options?.activeFileId === 'string' &&
+      options.activeFileId &&
+      options.activeFileId !== FINISHED_EXAMPLE_TAB_ID
+        ? options.activeFileId
+        : typeof r.activeFileId === 'string' &&
+            r.activeFileId &&
+            r.activeFileId !== FINISHED_EXAMPLE_TAB_ID
+          ? r.activeFileId
+          : null;
+    if (
+      resolvedActiveFileId &&
+      (stateObj.activeTab === FINISHED_EXAMPLE_TAB_ID ||
+        typeof stateObj.activeTab !== 'string' ||
+        !stateObj.activeTab)
+    ) {
+      stateObj.activeTab = resolvedActiveFileId;
+      stateObj.activeFile = resolvedActiveFileId;
+      stateObj.activeFileId = resolvedActiveFileId;
+      if (
+        stateObj.finishedExample &&
+        typeof stateObj.finishedExample === 'object' &&
+        !Array.isArray(stateObj.finishedExample)
+      ) {
+        stateObj.lastLearnerTabId = resolvedActiveFileId;
+      }
+    }
     if (r.reset === true) {
       if (r.draftFiles && typeof r.draftFiles === 'object' && !Array.isArray(r.draftFiles)) {
         stateObj.draftFiles = deepClone(r.draftFiles);
@@ -1745,12 +1922,49 @@ export function applyRpcResultToSurface(
 }
 
 /**
+ * Returns true if any declared learner file in a ConfigInspector state differs from its starter content.
+ */
+export function hasEditedConfigInspectorFiles(stateObj: Record<string, unknown>): boolean {
+  const draftFiles =
+    stateObj.draftFiles &&
+    typeof stateObj.draftFiles === 'object' &&
+    !Array.isArray(stateObj.draftFiles)
+      ? (stateObj.draftFiles as Record<string, unknown>)
+      : null;
+  if (!draftFiles) return false;
+  const origFiles =
+    stateObj.files && typeof stateObj.files === 'object' && !Array.isArray(stateObj.files)
+      ? (stateObj.files as Record<string, unknown>)
+      : {};
+  const tabs = Array.isArray(stateObj.tabs) ? stateObj.tabs : [];
+  for (const rawTab of tabs) {
+    if (!rawTab || typeof rawTab !== 'object' || Array.isArray(rawTab)) continue;
+    const tab = rawTab as Record<string, unknown>;
+    const id = typeof tab.id === 'string' ? tab.id : '';
+    if (!id) continue;
+    const draft = draftFiles[id];
+    if (typeof draft !== 'string') continue;
+    const baseline =
+      typeof origFiles[id] === 'string'
+        ? (origFiles[id] as string)
+        : typeof tab.content === 'string'
+          ? tab.content
+          : '';
+    if (draft !== baseline) return true;
+  }
+  return false;
+}
+
+/**
  * Clears check results, line marks, and Reference diff on a ConfigInspector surface
  * (used when switching Steps so old results never follow the Learner to another Step)
  * while leaving all learner file edits (`draftFiles`) and `notes` completely intact.
+ * When `switchAwayFromFinishedExample` is true and the surface is currently on the
+ * Finished example tab, switches to the Learner's last open file (or their first file).
  */
 export function clearConfigInspectorValidationState(
-  existingCreateSurfaceMessage: Record<string, unknown>
+  existingCreateSurfaceMessage: Record<string, unknown>,
+  options?: { switchAwayFromFinishedExample?: boolean }
 ): { changed: boolean; nextCreateSurfaceMessage: Record<string, unknown>; nextState: Record<string, unknown> } {
   const { rootKey } = getRootStateKey(existingCreateSurfaceMessage);
   const nextCreateSurfaceMessage = deepClone(existingCreateSurfaceMessage);
@@ -1775,13 +1989,47 @@ export function clearConfigInspectorValidationState(
     stateObj.lastValidation !== null && stateObj.lastValidation !== undefined;
   const hasStale = stateObj.validationStale === true;
 
+  const hasFinishedExample = Boolean(
+    stateObj.finishedExample &&
+      typeof stateObj.finishedExample === 'object' &&
+      !Array.isArray(stateObj.finishedExample)
+  );
+  const currentActive =
+    typeof stateObj.activeFileId === 'string' && stateObj.activeFileId
+      ? stateObj.activeFileId
+      : typeof stateObj.activeTab === 'string'
+        ? stateObj.activeTab
+        : '';
+  const tabs = (Array.isArray(stateObj.tabs) ? stateObj.tabs : []).filter(
+    (t): t is Record<string, unknown> =>
+      Boolean(
+        t &&
+          typeof t === 'object' &&
+          !Array.isArray(t) &&
+          typeof (t as Record<string, unknown>).id === 'string'
+      )
+  );
+  const tabIds = new Set(tabs.map((t) => String(t.id)));
+  const firstLearnerTabId = tabs[0] ? String(tabs[0].id) : '';
+  const lastLearnerTabId =
+    typeof stateObj.lastLearnerTabId === 'string' && tabIds.has(stateObj.lastLearnerTabId)
+      ? stateObj.lastLearnerTabId
+      : '';
+  const nextLearnerTabId = lastLearnerTabId || firstLearnerTabId;
+  const shouldSwitchTab =
+    Boolean(options?.switchAwayFromFinishedExample) &&
+    hasFinishedExample &&
+    currentActive === FINISHED_EXAMPLE_TAB_ID &&
+    Boolean(nextLearnerTabId);
+
   if (
     !hasDiagnostics &&
     !hasOtherDiags &&
     !hasHighlights &&
     !hasDiff &&
     !hasLastValidation &&
-    !hasStale
+    !hasStale &&
+    !shouldSwitchTab
   ) {
     return { changed: false, nextCreateSurfaceMessage, nextState: stateObj };
   }
@@ -1792,6 +2040,12 @@ export function clearConfigInspectorValidationState(
   stateObj.referenceDiff = null;
   stateObj.lastValidation = null;
   stateObj.validationStale = false;
+  if (shouldSwitchTab) {
+    stateObj.activeTab = nextLearnerTabId;
+    stateObj.activeFile = nextLearnerTabId;
+    stateObj.activeFileId = nextLearnerTabId;
+    stateObj.lastLearnerTabId = nextLearnerTabId;
+  }
 
   validateA2uiMessages([nextCreateSurfaceMessage]);
   return { changed: true, nextCreateSurfaceMessage, nextState: stateObj };

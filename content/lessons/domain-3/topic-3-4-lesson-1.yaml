@@ -140,9 +140,9 @@ teaching_beats:
         In an interactive session you can press `Esc` when Claude gets stuck. In a CI job at 2 a.m. nobody is watching, so set limits up front. Both of these work only with `-p`:
 
         - `--max-turns <N>` caps how many rounds Claude takes. A run that hits the cap stops as unfinished, so the pipeline can alert someone.
-        - `--max-budget-usd <amount>` caps the run's estimated API spend, including spend by subagents. Rounds don't cost the same: one that reads a huge diff costs far more than one that reads a short file. Spend is checked after each model response, so set the cap a little below your real limit.
+        - `--max-budget-usd <amount>` caps estimated API spend, including subagents. Rounds don't cost the same: reading a huge diff costs far more than a short file. Spend is checked after each response, so set the cap below your real limit.
 
-        In GitHub Actions, flags like these go in `claude_args`.
+        In Claude Code's GitHub Action, pass these flags via its `claude_args` input.
       try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after the half-finished report, then click Choose."
       opener: "In Decision 3, what did the author of the pull request believe, and what had really happened?"
       starters:
@@ -156,12 +156,14 @@ teaching_beats:
       In headless mode, interactive approval prompts cannot be answered by a human; tool calls
       requiring approval are denied in `-p` mode unless pre-approved (`--permission-mode dontAsk`
       refuses prompts). Pre-approve only the exact minimal tool set needed via `--allowedTools`
-      (such as `Read`, `Grep`, `Glob`, and `Bash(git diff *)` for a read-only PR check, noting
-      that the space before `*` prevents `Bash(git commit *)` from matching `git commit-tree`),
-      use `--disallowedTools` to explicitly block listed tools regardless of allow rules or
-      permission modes, and store `ANTHROPIC_API_KEY` in CI secrets rather than repository files.
+      (such as `Read`, `Grep`, `Glob`, and `Bash(npm ls *)` for a read-only dependency check;
+      reading with git needs no allow rule, and leave out `Bash(git show *)` because it also
+      allows `--output`, which writes a file; note that the space before `*` prevents
+      `Bash(git commit *)` from matching `git commit-tree`), use `--disallowedTools` to explicitly
+      block listed tools regardless of allow rules or permission modes, and store
+      `ANTHROPIC_API_KEY` in CI secrets rather than repository files.
     exam_traps:
-      - "Passing blanket unrestricted permissions (`Edit,Write,Bash(*)`) to a pull-request analysis job triggered on untrusted branch diffs"
+      - "Passing blanket unrestricted permissions (`Edit,Write,Bash(*)`) or `Bash(git show *)` (which allows `--output`) to a read-only pull-request analysis job"
       - "Blocking a needed tool via `--disallowedTools` or omitting `--allowedTools` under `--permission-mode dontAsk`"
     check_goal: "Learner configures tight `--allowedTools` and `--disallowedTools` permissions matched to the CI job's exact role."
     asset_ids:
@@ -169,12 +171,12 @@ teaching_beats:
     learner:
       title: "Choose tools for a CI job"
       explain: |
-        Nobody can answer an approval prompt in CI. With `-p`, a tool call that would normally ask for approval is denied unless you approved it in advance. (`--permission-mode dontAsk` sets the same behavior by name.)
+        Nobody can answer an approval prompt in CI. With `-p`, a tool call that needs approval is denied unless approved in advance (`--permission-mode dontAsk` sets the same behavior by name).
 
-        - `--allowedTools` approves tools in advance. List only what the job needs: `"Read,Grep,Glob,Bash(npm ls *)"` lets a dependency audit read files and list packages, but not edit. The space before `*` matters: `Bash(git commit *)` doesn't match `git commit-tree`.
-        - `--disallowedTools` blocks the tools you list, whatever the allow rules or permission mode say.
+        - `--allowedTools` pre-approves only what the job needs, like `"Read,Grep,Glob,Bash(npm ls *)"`. Reading with git needs no rule—leave out `Bash(git show *)`, which also allows `--output` and writes a file. The space before `*` matters: `Bash(git commit *)` doesn't match `git commit-tree`.
+        - `--disallowedTools` blocks listed tools whatever the allow rules or mode say.
 
-        Keep `ANTHROPIC_API_KEY` in your CI system's secrets, never in the repository.
+        Keep `ANTHROPIC_API_KEY` in CI secrets, never in the repository.
       try_it: "Read the Pinecrest Transit CI check below, choose the flags that complete the command, and click Check answer."
       opener: "Before you answer, list what Pinecrest Transit's GraphQL check must read, what it must limit, and what it must leave alone. Which flag handles each one?"
       starters:

@@ -117,3 +117,36 @@ reference_solution:
     ## Escalation & Policy Boundaries
     - Ask for maintainer review before altering public event schemas in `packages/contracts/`.
     - Enforce shell and file write restrictions in `.claude/settings.json` rather than prose alone.
+finished_example:
+  company_line: "Finished example for Harbor View Hotel, a hotel booking web app."
+  path: "CLAUDE.md"
+  file_kind: claude_md
+  language: markdown
+  content: |
+    # Harbor View Hotel
+
+    @handbook/booking-rules.md
+
+    ## Commands
+    - Run `pytest tests/bookings/` after changing room pricing or dates.
+    - Run `ruff check .` before opening a pull request.
+
+    ## Booking Rules
+    - Store every check-in time in UTC in `app/pricing/rates.py`.
+    - Keep paid rows read-only in `app/billing/receipts.py`; add credit notes.
+
+    ## Boundaries
+    - Ask a lead before changing cancellation fees in `app/pricing/rates.py`.
+  annotations:
+    - line: 3
+      note: "Without this `@` import, Claude Code does not load the shared booking handbook at session start."
+    - line: 5
+      note: "Without clear headings, long instructions run together and Claude Code is more likely to skip rules."
+    - line: 6
+      note: "Without a concrete test command, Claude Code has to guess how to check booking changes."
+    - line: 7
+      note: "Without this check, Claude Code may leave lint issues that fail pull request checks later."
+    - line: 10
+      note: "Without naming UTC and the exact file, Claude Code may mix local server times into booking rates."
+    - line: 14
+      note: "Without a written boundary, Claude Code may change fee rules on its own instead of asking first."

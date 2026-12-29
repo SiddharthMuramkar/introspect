@@ -251,7 +251,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 118 canonical screenshots and runtime design geometry', async ({
+  test('captures all 119 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -903,10 +903,84 @@ test.describe('Look-lock visual capture suite', () => {
       'simulator-safety-stop'
     );
 
-    // 5c. Config inspector (6)
+    // 5c. Config inspector (8: Finished example + 7 learner-file states)
     await page.goto('/lessons/topic-3-1-lesson-1');
     const configWidget = page.getByTestId('config-inspector-widget');
     await expect(configWidget).toBeVisible({ timeout: 20_000 });
+    await expect(configWidget.getByTestId('config-finished-example-panel')).toBeVisible({
+      timeout: 10_000,
+    });
+    const exampleInitialHeight = await configWidget.evaluate((el) =>
+      Math.ceil(el.getBoundingClientRect().height)
+    );
+    expect(
+      exampleInitialHeight,
+      `Finished example initial height (${exampleInitialHeight}px) must be <= 800px`
+    ).toBeLessThanOrEqual(800);
+
+    const exampleLine5 = configWidget.getByTestId('config-finished-example-line-5');
+    await exampleLine5.click();
+    await expect(exampleLine5).toHaveAttribute('data-selected', 'true');
+    await expect(exampleLine5).toHaveAttribute('aria-pressed', 'true');
+    const exampleMessage = configWidget.getByTestId('config-finished-example-message');
+    await expect(exampleMessage).toContainText('mcp__books__issue_store_credit');
+
+    const exampleClickedHeight = await configWidget.evaluate((el) =>
+      Math.ceil(el.getBoundingClientRect().height)
+    );
+    expect(
+      exampleClickedHeight,
+      `Finished example clicked height (${exampleClickedHeight}px) must be <= 800px`
+    ).toBeLessThanOrEqual(800);
+
+    // Ensure clicked line and message box sentence are visible together at 1512x850 (and 1728x990)
+    await exampleMessage.scrollIntoViewIfNeeded();
+    const examplePairGeometry = await page.evaluate(() => {
+      const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
+      const line = document.querySelector('[data-testid="config-finished-example-line-5"]');
+      const msg = document.querySelector('[data-testid="config-finished-example-message"]');
+      if (!pane || !line || !msg) return null;
+      const paneRect = pane.getBoundingClientRect();
+      const lineRect = line.getBoundingClientRect();
+      const msgRect = msg.getBoundingClientRect();
+      return {
+        viewportHeight: window.innerHeight,
+        paneTop: paneRect.top,
+        paneBottom: paneRect.bottom,
+        lineTop: lineRect.top,
+        lineBottom: lineRect.bottom,
+        msgTop: msgRect.top,
+        msgBottom: msgRect.bottom,
+      };
+    });
+    expect(examplePairGeometry).not.toBeNull();
+    expect(examplePairGeometry!.lineTop).toBeGreaterThanOrEqual(examplePairGeometry!.paneTop - 1);
+    expect(examplePairGeometry!.msgBottom).toBeLessThanOrEqual(
+      Math.min(examplePairGeometry!.paneBottom, examplePairGeometry!.viewportHeight) + 1
+    );
+
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-example'
+    );
+
+    // Switch to the Learner's file tab and wait for tab-switch PATCH before capturing learner states
+    const learnerTabPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/a2ui/surfaces/') &&
+        res.status() === 200,
+      { timeout: 10_000 }
+    );
+    await configWidget.getByTestId('config-file-tab-orchard_hooks').click();
+    await expect(configWidget.getByTestId('config-inspector-editor')).toBeVisible({
+      timeout: 10_000,
+    });
+    await learnerTabPatch;
+
     await captureUnclippedWidget(
       page,
       '[data-testid="config-inspector-widget"]',
@@ -1958,6 +2032,21 @@ test.describe('Look-lock visual capture suite', () => {
     await page.goto('/lessons/topic-3-1-lesson-1');
     const conflictConfigWidget = page.getByTestId('config-inspector-widget');
     await expect(conflictConfigWidget).toBeVisible({ timeout: 20_000 });
+    await expect(conflictConfigWidget.getByTestId('config-finished-example-panel')).toBeVisible({
+      timeout: 10_000,
+    });
+    const conflictTabPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/a2ui/surfaces/') &&
+        res.status() === 200,
+      { timeout: 10_000 }
+    );
+    await conflictConfigWidget.getByTestId('config-file-tab-orchard_hooks').click();
+    await expect(conflictConfigWidget.getByTestId('config-inspector-editor')).toBeVisible({
+      timeout: 10_000,
+    });
+    await conflictTabPatch;
 
     const otherTabContext = await browser.newContext({
       viewport: page.viewportSize()!,
@@ -2183,7 +2272,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 118 canonical screenshots exist for this viewport
+    // Verify all 119 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

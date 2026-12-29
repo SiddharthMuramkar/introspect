@@ -1,0 +1,131 @@
+asset_id: asset_d4_t2_l3_repair_request
+lesson_id: topic-4-2-lesson-3
+widget_kind: request_lab
+title: "Museum wall text repair call"
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >
+  A museum's program translates a wall text for a 300-character sign. The last translation
+  has 412 characters, and its title was already corrected once ("Mariner's Astrolabe"
+  instead of "Sea Compass"). Never tell the learner which boxes to tick before they test
+  the starting request (original + measured length and limit). Help them notice what
+  breaks when any one of the three parts is missing: without the last translation, the
+  wrong title comes back; without the original text, Claude shortens the translation but
+  drops a date (1584) because it cannot compare; without the measured length and limit,
+  Claude repeats the same 412 characters (or writes another too-long translation with the
+  wrong title); and without either text, Claude asks for the text because each Messages
+  API call starts fresh. Only all three boxes ticked reach the goal.
+lab:
+  form: size
+  goal: "Get a text that fits the sign, and lose nothing."
+  controls:
+    - type: ticks
+      id: next_request
+      label: "The next request sends"
+      ticks:
+        - { id: original, label: "Original text", start: true }
+        - { id: translation, label: "Last translation", start: false }
+        - { id: length, label: "Measured length and limit", start: true }
+  parts:
+    - id: task
+      name: Task
+      pieces:
+        - { text: '{ "system": "Translate the wall text to English for a museum sign." }' }
+    - id: orig_part
+      name: Original text
+      when: { original: true }
+      pieces:
+        - { text: '{ "type": "text", "text": "Original: Astrolabe de la mer (1584) …" }' }
+    - id: trans_part
+      name: Last translation
+      when: { translation: true }
+      pieces:
+        - { text: '{ "type": "text", "text": "Draft: Mariner''s Astrolabe (1584) …" }' }
+    - id: len_part
+      name: Measured length and limit
+      when: { length: true }
+      pieces:
+        - { text: '{ "type": "text", "text": "Error: 412 characters; sign limit is 300." }' }
+    - id: bare_msg
+      name: Message
+      when: { original: false, translation: false, length: false }
+      pieces:
+        - { text: '{ "type": "text", "text": "Please fix the sign translation." }' }
+  results:
+    - id: all_three
+      when: { original: true, translation: true, length: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Mariner's Astrolabe (1584). Brass navigator's dial cast in Lisbon for Atlantic voyages. Sailors sighted the sun at noon through its pivoted arm to find latitude. Acquired from the Duarte collection in 1922 and restored after salt damage."
+          }]
+        }
+      why: "Goal reached: at 237 characters it fits the 300-character sign, keeps the corrected title (`Mariner's Astrolabe`), and keeps every fact including both dates."
+    - id: orig_and_len
+      when: { original: true, translation: false, length: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Sea Compass (1584). Brass navigator's dial cast in Lisbon for Atlantic voyages. Sailors sighted the sun at noon through its pivoted arm to find latitude. Acquired from the Duarte collection in 1922 and restored after salt damage."
+          }]
+        }
+      why: "It fits the 300-character sign (229 characters), but without the last translation Claude starts over and the wrong title (`Sea Compass`) is back."
+    - id: trans_and_len
+      when: { original: false, translation: true, length: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Mariner's Astrolabe. Brass navigator's dial cast in Lisbon for Atlantic voyages. Sailors sighted the sun at noon through its pivoted arm to find latitude. Acquired from the Duarte collection in 1922 and restored after salt damage."
+          }]
+        }
+      why: "It fits the sign (230 characters) and keeps the right title, but the date `1584` is gone—without the original text, Claude could not compare what mattered."
+    - id: trans_no_len
+      when:
+        - { original: false, translation: true, length: false }
+        - { original: true, translation: true, length: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Mariner's Astrolabe (1584). This finely engraved brass navigator's dial was cast in Lisbon for long Atlantic voyages across open seas. At noon, sailors raised the ring and sighted the sun through its pivoted arm to calculate their latitude at sea. The instrument entered the museum from the Duarte family collection in 1922 and was carefully restored after enduring decades of coastal salt damage on ocean ships."
+          }]
+        }
+      why: "Without the measured length and 300-character limit, Claude sees nothing wrong with the draft and returns the same 412 characters."
+    - id: orig_only
+      when: { original: true, translation: false, length: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Sea Compass (1584). This finely engraved brass navigator's dial was cast in Lisbon for long Atlantic voyages across open seas. At noon, sailors raised the ring and sighted the sun through its pivoted arm to calculate their latitude at sea. The instrument entered the museum from the Duarte family collection in 1922 and was carefully restored after salt damage."
+          }]
+        }
+      why: "With only the original text, Claude translates from scratch: the reply is still too long (361 characters) and the wrong title (`Sea Compass`) is back."
+    - id: no_text
+      when:
+        - { original: false, translation: false, length: true }
+        - { original: false, translation: false, length: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Please send the wall text or draft translation so I can produce an English version for the museum sign."
+          }]
+        }
+      why: "Each API request starts fresh with no memory of earlier calls, so without the original text or the last translation, Claude has to ask for the text."

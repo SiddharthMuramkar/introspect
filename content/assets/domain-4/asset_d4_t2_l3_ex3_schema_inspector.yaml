@@ -24,12 +24,14 @@ tutor_notes: >
   semicolon-separated string that must become a typed array of objects (`items` with `sku`,
   `charge_usd`, `required`, `additionalProperties: false`); `additionalProperties: false`
   is missing; and `strict: true`,
-  `"other"` + nullable `incoterm_other_detail`, `source_section` and `source_quote` are
+  `"other"` + nullable `incoterm_other_detail`, `calculated_total_usd`,
+  `conflict_detected`, `source_section` and `source_quote` are
   absent. `customs_broker_id` already accepts `null` and should keep it, in `required`
   (explain why `null` is cleaner than `"N/A"` if they ask). Do not list
   these faults for the learner in Step 1; let them predict first. Check my work validates
   the built-in schema checks and the exercise rules: `input_schema`, `strict: true`,
-  nullable `customs_broker_id`, numeric amounts, required fields, `line_items` array of
+  nullable `customs_broker_id`, numeric `declared_total_usd` and `calculated_total_usd`,
+  boolean `conflict_detected`, required fields, `line_items` array of
   closed typed objects, `source_section`, `source_quote`, and `additionalProperties: false`
   on every object. It does not require the `incoterm` `"other"` option, so compare that in
   Reference diff.
@@ -105,6 +107,14 @@ tabs:
               "type": "number",
               "description": "Declared total shipment charge in USD printed in the manifest summary."
             },
+            "calculated_total_usd": {
+              "type": "number",
+              "description": "Sum of the manifest line-item charges in USD."
+            },
+            "conflict_detected": {
+              "type": "boolean",
+              "description": "True if the manifest contradicts itself, such as counting a waived fee in the printed total."
+            },
             "source_section": {
               "type": "string",
               "description": "Manifest section heading where the declared total appears."
@@ -139,6 +149,8 @@ tabs:
             "incoterm_other_detail",
             "customs_broker_id",
             "declared_total_usd",
+            "calculated_total_usd",
+            "conflict_detected",
             "source_section",
             "source_quote",
             "line_items"
@@ -183,6 +195,24 @@ validation_rules:
       - number
       - integer
     message: "The declared total must be a number, not text."
+  - id: manifest_calculated_total_numeric
+    type: value_present
+    file_id: shipment_manifest_schema
+    any_of_paths:
+      - input_schema.properties.calculated_total_usd.type
+      - inputSchema.properties.calculated_total_usd.type
+    one_of:
+      - number
+      - integer
+    message: "Add a numeric calculated total field (a number, not text)."
+  - id: manifest_conflict_detected_boolean
+    type: value_present
+    file_id: shipment_manifest_schema
+    any_of_paths:
+      - input_schema.properties.conflict_detected.type
+      - inputSchema.properties.conflict_detected.type
+    equals: boolean
+    message: "Nothing flags whether the manifest contradicts itself as a yes-or-no switch."
   - id: manifest_required_fields_kept
     type: value_present
     file_id: shipment_manifest_schema
@@ -194,8 +224,10 @@ validation_rules:
       - incoterm
       - customs_broker_id
       - declared_total_usd
+      - calculated_total_usd
+      - conflict_detected
       - line_items
-    message: "Claude isn't made to return every field yet, including fields that may have no value."
+    message: "Every required manifest field must be listed in required (including fields that may be empty)."
   - id: manifest_line_items_object
     type: value_present
     file_id: shipment_manifest_schema
@@ -289,6 +321,14 @@ reference_solution:
             "type": "number",
             "description": "Declared total shipment charge in USD printed in the manifest summary."
           },
+          "calculated_total_usd": {
+            "type": "number",
+            "description": "Sum of the manifest line-item charges in USD."
+          },
+          "conflict_detected": {
+            "type": "boolean",
+            "description": "True if the manifest contradicts itself, such as counting a waived fee in the printed total."
+          },
           "source_section": {
             "type": "string",
             "description": "Manifest section heading where the declared total appears."
@@ -323,6 +363,8 @@ reference_solution:
           "incoterm_other_detail",
           "customs_broker_id",
           "declared_total_usd",
+          "calculated_total_usd",
+          "conflict_detected",
           "source_section",
           "source_quote",
           "line_items"

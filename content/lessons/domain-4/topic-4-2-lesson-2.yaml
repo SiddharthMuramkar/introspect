@@ -63,9 +63,9 @@ teaching_beats:
       explain: |
         Run two checks in your code before saving.
 
-        First comes a **schema check**: inspect the API's `stop_reason` field so cut-off or refused replies are not parsed as complete, then verify valid JSON, required keys, types, choices, nullable rules, and length limits the API leaves unchecked.
+        First comes a **schema check**: inspect `stop_reason` so cut-off or refused replies are not parsed as complete, then verify valid JSON, required keys, types, choices, nullable rules, and length limits the API skips.
 
-        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. Give that code something to check by adding your own fields. For a grant report, `section_id` and `verbatim_quote` let it find the quote word for word. `stated_total` (the printed figure), `calculated_total` (the items added up), and `conflict_detected` (true if the source contradicts itself) expose bad figures.
+        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), since the API has no setting to check totals, dates, or source proof. Add fields for it: `section_id` and `verbatim_quote` let code verify quotes word for word, while Claude fills in both `stated_total` (printed figure) and `calculated_total` (items added up) so your code compares them alongside `conflict_detected` (true when the source contradicts itself).
       try_it: "Read Decision 1 for Larkfield Schools below, choose the design you would ship, click Choose, and stop before Decision 2."
       opener: "Larkfield's records all fit a strict schema, yet a list went out one name short. Look at Decision 1. What do the current checks prove, and what do they leave open?"
       starters:
@@ -119,11 +119,11 @@ teaching_beats:
     learner:
       title: "Cap your retries and protect saved data"
       explain: |
-        Every repair loop needs a hard retry cap—typically **one or two retries** at most. It prevents runaway delays and wasted calls when a damaged source document cannot be cleaned up. A repair counts once Claude has answered it. If the API is overloaded, wait and send the same call again.
+        Every repair loop needs a hard retry cap—our advice (not a docs rule) is **one or two repairs** at most. It prevents runaway delays and wasted calls when a damaged source document cannot be cleaned up. A repair counts once Claude has answered it. If the API is overloaded, wait and send the same call again.
 
-        When the final retry still fails, stop retrying and send the staged draft together with its exact error notes to a **quarantine queue** for a human reviewer.
+        When the final repair still fails, stop and send the staged draft with its exact error notes to a **quarantine queue** for a human reviewer.
 
-        Hold each candidate in memory or a temporary review table until both checks pass. If a garbled bus schedule exhausts its retries, yesterday's saved timetable stays live and untouched.
+        Hold each candidate in memory or a temporary review table until both checks pass. If a garbled bus schedule runs out of repairs, yesterday's saved timetable stays live and untouched.
       try_it: "Continue the Larkfield Schools walkthrough below to Decision 2, choose what the pipeline should do after the failed call, and click Choose."
       opener: "In Decision 2, a repair call has failed, and the school already has a saved list. For each of the three endings, what would the school see if it looked today?"
       starters:
@@ -151,11 +151,11 @@ teaching_beats:
     learner:
       title: "Know when to stop retrying"
       explain: |
-        Retrying helps only when the right answer is printed clearly in the text Claude was given—such as a misread digit or paraphrased quote. Separate that from two failures retries cannot fix.
+        A repair works when the right answer is in the text Claude got, such as a misread digit or paraphrased quote. If the answer sits in a **document you hold but didn't send**, add that document and repair instead of retrying blindly.
 
-        First, a **missing source fact**: if a wholesale coffee order never mentions a loading-dock code, extra retries cannot create it and push Claude to guess. Use a nullable field (`null`) and route to human follow-up instead of inventing placeholder codes.
+        Separate both from two cases retries cannot fix. First, a **missing source fact**: if an order never states a dock code in any document you hold, extra retries push Claude to guess—use `null` and human follow-up.
 
-        Second, a **self-contradicting source**: if page 1 states a 30-day warranty while page 3 states 90 days, retrying cannot settle a real disagreement in the document. Flag `conflict_detected`, stop retrying, and ask a person to decide.
+        Second, a **self-contradicting source**: if page 1 prints a 30-day warranty and page 3 prints 90 days, flag `conflict_detected`, stop retrying, and ask a person.
       try_it: "Read the lab-agreement check below and decide which failed field deserves a repair call."
       opener: "Two fields failed in this lab agreement. Before you read the options, what does the document actually print for each one?"
       starters:
@@ -166,7 +166,7 @@ teaching_beats:
 checked_facts:
   - id: retry_cannot_find_missing_value
     wrong_belief: "With enough tries, Claude will find any missing value."
-    fact: "Trying again can fix a mistake in the format, but it does not help when the value is not in the document that Claude was given."
+    fact: "Trying again can fix a misread value in the text Claude received, and adding a document you held back lets a repair succeed, but retrying cannot find a value absent from every document you hold."
     sources:
       - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
     official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=18"

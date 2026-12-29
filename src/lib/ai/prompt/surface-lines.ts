@@ -1,3 +1,4 @@
+import { FINISHED_EXAMPLE_TAB_ID } from '@/lib/a2ui/finished-example';
 import type { SurfaceProjection } from '@/lib/contracts';
 import { summarizeLabForTutor } from '@/lib/labs/engine';
 import { isLabWidgetKind } from '@/lib/labs/kinds';
@@ -16,6 +17,134 @@ export function readOptionIds(many: unknown, one: unknown): string[] {
 
 /** Longest consequence text kept per walkthrough outcome; tried in order until the summary fits. */
 const OUTCOME_TEXT_BUDGETS = [120, 80, 40, 0] as const;
+
+/** Longest learner file content kept per config tab when a Finished example is present. */
+const CONFIG_FILE_CONTENT_BUDGETS = [900, 400, 150, 0] as const;
+
+function hasConfigFinishedExample(raw: Record<string, unknown>): boolean {
+  return Boolean(
+    raw.finishedExample &&
+      typeof raw.finishedExample === 'object' &&
+      !Array.isArray(raw.finishedExample)
+  );
+}
+
+function buildConfigInspectorWithFinishedExampleSummary(
+  raw: Record<string, unknown>,
+  fileContentChars: number
+): Record<string, unknown> {
+  const activeTab =
+    typeof raw.activeFileId === 'string' && raw.activeFileId
+      ? raw.activeFileId
+      : typeof raw.activeTab === 'string' && raw.activeTab
+        ? raw.activeTab
+        : typeof raw.activeFile === 'string'
+          ? raw.activeFile
+          : '';
+  const rawTabs = Array.isArray(raw.tabs)
+    ? raw.tabs.filter(
+        (t): t is Record<string, unknown> => Boolean(t && typeof t === 'object' && !Array.isArray(t))
+      )
+    : [];
+  const activeLearnerTab = rawTabs.find((t) => t.id === activeTab);
+  const openTab =
+    activeTab === FINISHED_EXAMPLE_TAB_ID
+      ? 'Finished example'
+      : typeof activeLearnerTab?.label === 'string' && activeLearnerTab.label
+        ? activeLearnerTab.label
+        : activeTab;
+
+  const fe = raw.finishedExample as Record<string, unknown>;
+  const finishedExample: Record<string, unknown> = {
+    ...(typeof fe.companyLine === 'string' ? { companyLine: fe.companyLine } : {}),
+    ...(typeof fe.filePath === 'string'
+      ? { filePath: fe.filePath }
+      : typeof fe.path === 'string'
+        ? { filePath: fe.path }
+        : {}),
+    ...(typeof fe.fileKind === 'string' ? { fileKind: fe.fileKind } : {}),
+    ...(typeof fe.content === 'string' ? { content: fe.content } : {}),
+    ...(Array.isArray(fe.annotations)
+      ? {
+          annotations: fe.annotations
+            .filter(
+              (a): a is Record<string, unknown> =>
+                Boolean(a && typeof a === 'object' && !Array.isArray(a))
+            )
+            .map((a) => ({ line: a.line, note: a.note })),
+        }
+      : {}),
+  };
+
+  const draftFiles =
+    raw.draftFiles && typeof raw.draftFiles === 'object' && !Array.isArray(raw.draftFiles)
+      ? (raw.draftFiles as Record<string, unknown>)
+      : {};
+  const baseFiles =
+    raw.files && typeof raw.files === 'object' && !Array.isArray(raw.files)
+      ? (raw.files as Record<string, unknown>)
+      : {};
+
+  const learnerFiles = rawTabs.map((t) => {
+    const id = typeof t.id === 'string' ? t.id : '';
+    const filePath =
+      typeof t.filePath === 'string'
+        ? t.filePath
+        : typeof t.path === 'string'
+          ? t.path
+          : typeof t.label === 'string'
+            ? t.label
+            : id;
+    const starter =
+      typeof baseFiles[id] === 'string'
+        ? (baseFiles[id] as string)
+        : typeof t.content === 'string'
+          ? t.content
+          : '';
+    const current = typeof draftFiles[id] === 'string' ? (draftFiles[id] as string) : starter;
+    const edited = current !== starter;
+    const clippedContent =
+      fileContentChars > 0
+        ? current.length > fileContentChars
+          ? `${current.slice(0, fileContentChars - 1).trimEnd()}…`
+          : current
+        : undefined;
+    return {
+      id,
+      filePath,
+      ...(edited ? { edited: true } : {}),
+      ...(clippedContent !== undefined ? { content: clippedContent } : {}),
+    };
+  });
+
+  const out: Record<string, unknown> = {
+    openTab,
+    activeTab,
+    ...(typeof raw.title === 'string' ? { title: raw.title } : {}),
+    finishedExample,
+    files: learnerFiles,
+  };
+  if (typeof raw.notes === 'string' && raw.notes.trim()) {
+    out.notes = raw.notes;
+  }
+  if (Array.isArray(raw.diagnostics) && raw.diagnostics.length > 0) {
+    out.diagnostics = raw.diagnostics;
+  }
+  if (raw.lastValidation && typeof raw.lastValidation === 'object' && !Array.isArray(raw.lastValidation)) {
+    const lv = raw.lastValidation as Record<string, unknown>;
+    out.lastValidation = {
+      ...(typeof lv.valid === 'boolean' ? { valid: lv.valid } : {}),
+      ...(typeof lv.summary === 'string' ? { summary: lv.summary } : {}),
+      ...(raw.validationStale === true ? { stale: true } : {}),
+    };
+  }
+  for (const key of ['tutorAnnotation', 'explanationNote', 'hint'] as const) {
+    if (typeof raw[key] === 'string' && (raw[key] as string).trim()) {
+      out[key] = raw[key];
+    }
+  }
+  return out;
+}
 
 /** Walkthrough fields replaced by `decisions`, or of no use to the Tutor. */
 const OMITTED_WALKTHROUGH_KEYS = new Set([
@@ -212,22 +341,40 @@ function buildPromptSurfaceSummary(
     return summarizeLabForTutor(projection.widgetKind, raw);
   }
 
+  if (projection.widgetKind === 'config_inspector' && hasConfigFinishedExample(raw)) {
+    return buildConfigInspectorWithFinishedExampleSummary(raw, outcomeTextChars);
+  }
+
   return raw;
 }
 
 export function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
   const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
-  // Letters must survive the cut. A walkthrough also carries its past decisions, a lab its request.
-  const limit =
-    projection.widgetKind === 'scenario_walkthrough' || isLabWidgetKind(projection.widgetKind)
+  const rawSummary =
+    projection.summary && typeof projection.summary === 'object' && !Array.isArray(projection.summary)
+      ? projection.summary
+      : {};
+  const isConfigWithExample =
+    projection.widgetKind === 'config_inspector' && hasConfigFinishedExample(rawSummary);
+  // Letters must survive the cut. A walkthrough also carries its past decisions, a lab its request,
+  // and a config exercise with a finished example carries its open tab, example file, and annotations.
+  const limit = isConfigWithExample
+    ? Math.max(maxChars, 4000)
+    : projection.widgetKind === 'scenario_walkthrough' || isLabWidgetKind(projection.widgetKind)
       ? Math.max(maxChars, 3200)
       : projection.widgetKind === 'concept_check'
         ? Math.max(maxChars, 1600)
         : maxChars;
+  const budgets = isConfigWithExample ? CONFIG_FILE_CONTENT_BUDGETS : OUTCOME_TEXT_BUDGETS;
   let serialized = '';
-  for (const outcomeTextChars of OUTCOME_TEXT_BUDGETS) {
-    serialized = JSON.stringify(buildPromptSurfaceSummary(projection, outcomeTextChars));
-    if (projection.widgetKind !== 'scenario_walkthrough' || serialized.length <= limit) break;
+  for (const budget of budgets) {
+    serialized = JSON.stringify(buildPromptSurfaceSummary(projection, budget));
+    if (
+      (projection.widgetKind !== 'scenario_walkthrough' && !isConfigWithExample) ||
+      serialized.length <= limit
+    ) {
+      break;
+    }
   }
   const safeSummary = escapeClosingTag(serialized.slice(0, limit), 'widget_state');
   return `- <widget_state surface_id="${safeId}" widget_kind="${projection.widgetKind}" rev="${projection.revision}">${safeSummary}</widget_state>`;

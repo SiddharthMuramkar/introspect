@@ -1,0 +1,199 @@
+asset_id: asset_d3_t4_l2_review_rules_lab
+lesson_id: topic-3-4-lesson-2
+widget_kind: what_if_lab
+title: "From rules to a comment"
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they configure a shop's `claude -p` pull-request review job whose prompt
+  names `REVIEW.md` and posts only Important findings. Let them discover how defining Important,
+  skipping generated files without skipping the payment folder, asking for file/line/calling-code
+  proof, and returning a structured list instead of plain text combine to put one comment on the
+  right line and stop the merge. Never name the right settings before they run them.
+lab:
+  form: guess_and_run
+  goal: "Get one comment, on the line that takes a discount off twice, and stop the merge."
+  controls:
+    - type: options
+      id: important_rule
+      label: "In `REVIEW.md`: what Important means"
+      one_row: true
+      start: unexplained
+      options:
+        - { id: unexplained, label: "Not explained" }
+        - { id: explained, label: "Loses money, leaks data or breaks a release" }
+    - type: options
+      id: skip_scope
+      label: "What to skip"
+      joined: true
+      one_row: true
+      start: skip_none
+      options:
+        - { id: skip_none, label: "Nothing" }
+        - { id: skip_generated, label: "Generated files" }
+        - { id: skip_gen_and_pay, label: "Generated files and payment folder" }
+    - type: options
+      id: proof_rule
+      label: "Proof each finding needs"
+      joined: true
+      one_row: true
+      start: proof_none
+      options:
+        - { id: proof_none, label: "Not asked" }
+        - { id: proof_required, label: "File, line and calling code" }
+    - type: options
+      id: job_returns
+      label: "What the `claude -p` job returns"
+      one_row: true
+      start: text_only
+      options:
+        - { id: text_only, label: "Text" }
+        - { id: structured_list, label: "List with file, line, severity and message" }
+  guess:
+    label: "How many comments land on a line?"
+    options:
+      - { id: none, label: "No comment on a line" }
+      - { id: one, label: "One" }
+      - { id: two_or_more, label: "Two or more" }
+  rows:
+    - id: merge_gate
+      title: "The merge"
+      outcomes:
+        - when: { job_returns: text_only }
+          right: false
+          text: "Not stopped — text gives CI no count to check."
+        - when:
+            job_returns: structured_list
+            important_rule: explained
+            skip_scope: skip_gen_and_pay
+            proof_rule: proof_required
+          right: false
+          text: "Not stopped — 0 Important findings in the list."
+        - when:
+            - { job_returns: structured_list, skip_scope: [skip_none, skip_generated] }
+            - { job_returns: structured_list, skip_scope: skip_gen_and_pay, important_rule: unexplained }
+            - { job_returns: structured_list, skip_scope: skip_gen_and_pay, important_rule: explained, proof_rule: proof_none }
+          right: true
+          text: "Stopped — the list has at least one Important finding."
+    - id: double_discount
+      title: "Double discount (payment folder)"
+      outcomes:
+        - when: { skip_scope: skip_gen_and_pay }
+          right: false
+          text: "Not posted — payment folder is skipped."
+        - when: { skip_scope: [skip_none, skip_generated], job_returns: text_only }
+          right: false
+          text: "In one comment."
+        - when: { skip_scope: [skip_none, skip_generated], job_returns: structured_list }
+          right: true
+          text: "Comment on its line."
+    - id: bad_name
+      title: "A name the reviewer doesn't like"
+      outcomes:
+        - when: { important_rule: explained }
+          right: true
+          text: "Not posted."
+        - when: { important_rule: unexplained, job_returns: text_only }
+          right: false
+          text: "In one comment."
+        - when: { important_rule: unexplained, job_returns: structured_list }
+          right: false
+          text: "Comment on its line."
+    - id: generated_call
+      title: "Call in a generated file that looks broken"
+      outcomes:
+        - when: { skip_scope: [skip_generated, skip_gen_and_pay] }
+          right: true
+          text: "Not posted."
+        - when: { skip_scope: skip_none, job_returns: text_only }
+          right: false
+          text: "In one comment."
+        - when: { skip_scope: skip_none, job_returns: structured_list }
+          right: false
+          text: "Comment on its line."
+    - id: login_check
+      title: "Missing login check the calling code already does"
+      outcomes:
+        - when: { proof_rule: proof_required }
+          right: true
+          text: "Not posted."
+        - when: { proof_rule: proof_none, job_returns: text_only }
+          right: false
+          text: "In one comment."
+        - when: { proof_rule: proof_none, job_returns: structured_list }
+          right: false
+          text: "Comment on its line."
+  results:
+    - when:
+        job_returns: text_only
+        important_rule: explained
+        skip_scope: skip_gen_and_pay
+        proof_rule: proof_required
+      line: "No comment on a line—and nothing posted at all."
+      why: "Skipping the payment folder hid the double discount, and plain text couldn't put comments on lines or stop the merge anyway."
+    - when:
+        job_returns: text_only
+        important_rule: explained
+        skip_scope: skip_generated
+        proof_rule: proof_required
+      line: "No comment on a line—only the double discount landed in one summary comment."
+      why: "Your `REVIEW.md` rules kept only the real bug, but plain text can't place a comment on its line or give CI a count to stop the merge."
+    - when:
+        - { job_returns: text_only, skip_scope: skip_gen_and_pay, important_rule: unexplained }
+        - { job_returns: text_only, skip_scope: skip_gen_and_pay, important_rule: explained, proof_rule: proof_none }
+      line: "No comment on a line—and the double discount was skipped."
+      why: "Skipping the payment folder hid the real bug, missing rules let false alarms into one text comment, and plain text can't stop the merge."
+    - when:
+        - { job_returns: text_only, skip_scope: skip_none }
+        - { job_returns: text_only, skip_scope: skip_generated, important_rule: unexplained }
+        - { job_returns: text_only, skip_scope: skip_generated, important_rule: explained, proof_rule: proof_none }
+      line: "No comment on a line—findings landed together in one text comment."
+      why: "Plain text puts every finding into one summary comment and gives CI no count to stop the merge; missing `REVIEW.md` rules also let false alarms through."
+    - when:
+        job_returns: structured_list
+        important_rule: explained
+        skip_scope: skip_gen_and_pay
+        proof_rule: proof_required
+      line: "No comment on a line—and the merge wasn't stopped."
+      why: "The list format works, but skipping the payment folder hid the double discount so 0 Important findings came back."
+    - when:
+        job_returns: structured_list
+        important_rule: explained
+        skip_scope: skip_generated
+        proof_rule: proof_required
+      line: "One comment on the right line, and the merge stopped."
+      why: "Explaining Important cut the naming nit, skipping only generated files kept the payment folder in scope, asking for calling-code proof cleared the login alarm, and the list put the comment on its line and stopped the merge."
+    - when:
+        job_returns: structured_list
+        important_rule: explained
+        skip_scope: skip_gen_and_pay
+        proof_rule: proof_none
+      line: "One comment on a line, but on the wrong issue."
+      why: "Skipping the payment folder hid the double discount, while not asking for calling-code proof let the false login alarm stop the merge instead."
+    - when:
+        job_returns: structured_list
+        important_rule: unexplained
+        skip_scope: skip_gen_and_pay
+        proof_rule: proof_required
+      line: "One comment on a line, but on the wrong issue."
+      why: "Skipping the payment folder hid the double discount, while leaving Important unexplained let a naming nit stop the merge instead."
+    - when:
+        job_returns: structured_list
+        important_rule: unexplained
+        skip_scope: skip_gen_and_pay
+        proof_rule: proof_none
+      line: "Two or more comments on lines—and the double discount was skipped."
+      why: "Skipping the payment folder hid the real bug, while unexplained Important and missing proof rules let two false alarms land on lines and stop the merge."
+    - when:
+        - { job_returns: structured_list, skip_scope: skip_none }
+        - { job_returns: structured_list, skip_scope: skip_generated, important_rule: unexplained }
+        - { job_returns: structured_list, skip_scope: skip_generated, important_rule: explained, proof_rule: proof_none }
+      line: "Two or more comments on lines—the double discount plus false alarms."
+      why: "The list put each finding on its line and stopped the merge, but missing `REVIEW.md` rules still let false alarms post beside the double discount."

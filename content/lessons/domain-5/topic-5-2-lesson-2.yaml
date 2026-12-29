@@ -23,6 +23,12 @@ core_source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -37,6 +43,7 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d5_t2_l2_error_propagation_arch
+  - asset_d5_t2_l2_crash_recovery_lab
   - asset_d5_t2_l2_error_prop_concept_check
 
 quiz_asset_ids:
@@ -108,7 +115,7 @@ teaching_beats:
         Failures come in two groups. Permanent errors such as **HTTP 403** (permission denied) will fail again on a repeat call, so mark them `isRetryable: false`. Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`.
 
         Say an app checks whether a tennis court is free on Sunday. Zero bookings from a working lookup is a real answer: it's free. If the lookup fails with any of these codes, nobody knows yet.
-      try_it: "Continue to Decision 2 in the walkthrough below, decide what to do with the four replies, click Choose, and stop after Decision 2."
+      try_it: "Continue to Decision 2 in the walkthrough below, decide what to do with the four replies, and click Choose."
       opener: "Look at Decision 2. One worker found nothing, and another had trouble in three regions. What do you know about each one so far?"
       starters:
         - "How should I classify HTTP 404 or 400 errors?"
@@ -120,31 +127,39 @@ teaching_beats:
     target_concept: >
       When parallel specialist subagents investigate distinct domains and one worker fails
       after bounded transient retries, isolate that worker's fault instead of discarding the
-      completed results from healthy peers. Deliver verified findings alongside explicit status
-      for the failed slice.
+      completed results from healthy peers. Because the Messages API keeps nothing by itself
+      (and the Agent SDK saves sessions only on that computer by default), persist completed
+      findings to files tracked by a manifest (who finished and where the findings live) so a
+      crash or restart does not erase work, and pass a summary of findings in the next group's
+      brief so fresh subagents do not redo completed searches. Note the current-docs update:
+      while the exam guide says subagents keep the window from filling up, today most models
+      hold 1M tokens and subagents cost extra.
     exam_traps:
       - "Aborting and throwing away all parallel worker results whenever any single subagent errors"
       - "Allowing a single worker to retry indefinitely and stall the entire parent coordinator"
-    check_goal: "Learner designs bounded worker retries paired with partial-result preservation."
+      - "Keeping subagent findings only in memory across a crash/restart or starting the next group with the question alone instead of a findings summary"
+    check_goal: "Learner combines bounded retries, partial-result gap reporting, files with a manifest, and a findings summary in the next group's brief so the Laravel search survives a timeout and restart without repeating finished work."
     asset_ids:
-      - asset_d5_t2_l2_error_propagation_arch
+      - asset_d5_t2_l2_crash_recovery_lab
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "claude-code/best-practices#know-what-subagents-cost"
+      - "agent-sdk/sessions#work-with-sessions"
       - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
     learner:
       title: "When one worker fails and the others finish"
       explain: |
-        Parallel subagents often check separate domains at the same time. When one worker hits a temporary error like a timeout, HTTP 503 outage, or HTTP 429 rate limit, let it run a small, capped number of local retries. Permanent errors like HTTP 403 skip retries right away.
+        The exam guide says subagents keep the window from filling up. Today most models hold 1M tokens, and subagents cost extra.
 
-        If the error still persists once that retry cap runs out, isolate the failed worker instead of canceling healthy peers. Keep the finished results from every peer that succeeded, along with any partial findings collected before the failure.
+        When one parallel worker hits a temporary error, cap its retries so it can't hang the run, and keep finished peers' work while naming what is missing. Permanent errors like HTTP 403 skip retries.
 
-        In a home appraisal checking roof, tax, and flood-zone records, a flood-zone outage leaves the finished roof and tax reports intact.
-      try_it: "Complete Decision 3 in the walkthrough below and decide how the coordinator should proceed once the Edge-Delivery retries run out."
-      opener: "Look at Decision 3. What would the on-call engineers have in hand an hour from now under each of the three plans?"
+        Because the Messages API keeps nothing by itself (the Agent SDK saves sessions, by default only on that computer), durable runs write findings to files with a **manifest** — a file your program writes and loads: who has finished and where the findings are. New subagents start fresh, so the next group's brief carries a summary of findings.
+      try_it: "Three subagents search an old Laravel app via the Messages API; one hits a lasting timeout, then the laptop restarts. Guess what happens, click **Run**, and test settings."
+      opener: "Three subagents search an old Laravel app for code that sends mail; one hits a timeout that doesn't clear today, and the laptop restarts before the next group begins. Predict the starting settings first, then change one at a time — what breaks when only one piece is missing?"
       starters:
-        - "How many retries and what delay work well?"
-        - "Should the coordinator retry a failed worker itself?"
-        - "When should one failure stop every other peer?"
+        - "What belongs inside a manifest file?"
+        - "How does Agent SDK session saving differ from the Messages API?"
+        - "What should the next group's brief include?"
 
   - beat_id: beat_4_transparent_coverage_gaps
     title: "Honest Coverage-Gap Reporting in Coordinator Synthesis"
@@ -199,12 +214,13 @@ checked_facts:
       - beat_2_empty_vs_error
       - beat_4_transparent_coverage_gaps
   - id: one_failed_subagent_does_not_cancel_the_rest
-    wrong_belief: "When one subagent fails, it is safest to throw everything away and start again."
-    fact: "When one subagent fails, keep the finished results of the others, and say in the report which part is missing."
+    wrong_belief: "When one subagent fails or the machine restarts, either the run must start over or the API keeps what finished."
+    fact: "After capped retries on a temporary error, keep finished peers' results and name what is missing; because the Messages API keeps nothing itself (and the Agent SDK saves sessions only on that computer by default), write findings to files with a manifest and summarize them in the next group's brief. Note also that while the exam guide says subagents keep the window from filling up, today most models hold 1M tokens and subagents cost extra."
     sources:
       - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
-      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
-    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=22"
+      - "agent-sdk/sessions#work-with-sessions"
+      - "claude-code/best-practices#know-what-subagents-cost"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/sessions#work-with-sessions"
     steps:
       - beat_3_preserving_partial_successes
       - beat_4_transparent_coverage_gaps

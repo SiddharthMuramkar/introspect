@@ -183,14 +183,58 @@ export function ProgramSendsBox(props: {
   return <CodeBox label="Your program sends" testId="lab-program-sends" {...props} />;
 }
 
+function splitReplyParts(
+  code: string,
+  headers?: ReadonlyArray<{ line: number; name: string }>
+): CodePart[] {
+  if (!headers || headers.length === 0) {
+    return [{ id: 'reply', code }];
+  }
+  const lines = code.split('\n');
+  const valid: Array<{ line: number; name: string }> = [];
+  for (const header of [...headers].sort((a, b) => a.line - b.line)) {
+    if (header.line < 1 || header.line > lines.length) continue;
+    if (valid.length > 0 && valid[valid.length - 1].line === header.line) continue;
+    valid.push(header);
+  }
+  if (valid.length === 0) {
+    return [{ id: 'reply', code }];
+  }
+  const parts: CodePart[] = [];
+  if (valid[0].line > 1) {
+    parts.push({
+      id: 'reply-0',
+      code: lines.slice(0, valid[0].line - 1).join('\n'),
+    });
+  }
+  for (let i = 0; i < valid.length; i += 1) {
+    const start = valid[i].line - 1;
+    const end = i + 1 < valid.length ? valid[i + 1].line - 1 : lines.length;
+    parts.push({
+      id: `reply-${parts.length}`,
+      name: valid[i].name,
+      code: lines.slice(start, end).join('\n'),
+    });
+  }
+  return parts;
+}
+
 /** "Claude replies" with the tag "Example reply". Give it a new `key` for each reply. */
-export function ClaudeRepliesBox({ code, boxRef }: { code: string; boxRef?: Ref<HTMLDivElement> }) {
+export function ClaudeRepliesBox({
+  code,
+  headers,
+  boxRef,
+}: {
+  code: string;
+  headers?: ReadonlyArray<{ line: number; name: string }>;
+  boxRef?: Ref<HTMLDivElement>;
+}) {
   return (
     <CodeBox
       label="Claude replies"
       testId="lab-claude-replies"
       boxRef={boxRef}
-      parts={[{ id: 'reply', code }]}
+      parts={splitReplyParts(code, headers)}
       headerRight={
         <span className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted">
           Example reply

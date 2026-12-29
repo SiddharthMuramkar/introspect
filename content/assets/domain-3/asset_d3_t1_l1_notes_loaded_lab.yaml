@@ -1,0 +1,111 @@
+asset_id: asset_d3_t1_l1_notes_loaded_lab
+lesson_id: topic-3-1-lesson-1
+widget_kind: what_if_lab
+title: "Which notes are loaded"
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test why a cooking-site newsletter session worked on Monday but missed
+  rules on Tuesday. At launch, Claude Code loads CLAUDE.md in the home folder, in site, and in the
+  start folder; subfolders below the start folder load later when Claude opens a file inside them,
+  whereas a folder beside the start folder never loads even when Claude opens a file there. Do not
+  reveal the sibling-folder rule or name site + Both before the learner runs their own tests.
+lab:
+  form: guess_and_run
+  goal: "The newsletter carries a recipe. Load the notes of both folders."
+  controls:
+    - type: options
+      id: start_dir
+      label: "Start Claude Code in"
+      start: site_recipes
+      options:
+        - { id: site, label: "`site`" }
+        - { id: site_recipes, label: "`site/recipes`" }
+        - { id: site_newsletter, label: "`site/newsletter`" }
+    - type: options
+      id: opens
+      label: "Then Claude opens"
+      start: both
+      options:
+        - { id: nothing, label: "Nothing" }
+        - { id: recipe, label: "A recipe" }
+        - { id: newsletter, label: "The newsletter" }
+        - { id: both, label: "Both" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_4, label: "4 files are loaded" }
+      - { id: guess_3, label: "3" }
+      - { id: guess_2, label: "2" }
+  rows:
+    - id: home_notes
+      title: "`CLAUDE.md` in the home folder"
+      outcomes:
+        - right: true
+          text: "Loaded at the start."
+    - id: site_notes
+      title: "`site/CLAUDE.md`"
+      outcomes:
+        - right: true
+          text: "Loaded at the start."
+    - id: recipes_notes
+      title: "`site/recipes/CLAUDE.md`"
+      outcomes:
+        - when: { start_dir: site_recipes }
+          right: true
+          text: "Loaded at the start."
+        - when: { start_dir: site, opens: [recipe, both] }
+          right: true
+          text: "Loaded later."
+        - when:
+            - { start_dir: site, opens: [nothing, newsletter] }
+            - { start_dir: site_newsletter }
+          right: false
+          text: "Not loaded."
+    - id: newsletter_notes
+      title: "`site/newsletter/CLAUDE.md`"
+      outcomes:
+        - when: { start_dir: site_newsletter }
+          right: true
+          text: "Loaded at the start."
+        - when: { start_dir: site, opens: [newsletter, both] }
+          right: true
+          text: "Loaded later."
+        - when:
+            - { start_dir: site, opens: [nothing, recipe] }
+            - { start_dir: site_recipes }
+          right: false
+          text: "Not loaded."
+  results:
+    - when: { start_dir: site, opens: both }
+      line: "4 files are loaded."
+      why: "Starting in `site` loads the home and `site` notes at the start, then opening both files loads `recipes` and `newsletter` too."
+      note: "Discovered `CLAUDE.md` files add to one another rather than replacing each other, and `/context all` shows what loaded at the start."
+    - when: { start_dir: site, opens: recipe }
+      line: "3 files are loaded."
+      why: "Starting in `site` loads `recipes` once Claude opens a recipe, while `site/newsletter/CLAUDE.md` stays unloaded until Claude opens a file in `newsletter`."
+    - when: { start_dir: site, opens: newsletter }
+      line: "3 files are loaded."
+      why: "Starting in `site` loads `newsletter` once Claude opens the newsletter, while `site/recipes/CLAUDE.md` stays unloaded until Claude opens a file in `recipes`."
+    - when: { start_dir: site, opens: nothing }
+      line: "2 files are loaded."
+      why: "Only the home folder and `site` load at the start; neither subfolder loads until Claude opens a file inside it."
+    - when: { start_dir: site_recipes, opens: [newsletter, both] }
+      line: "3 files are loaded."
+      why: "Starting in `site/recipes` loads `recipes` and the folders above it, and `site/newsletter` sits beside it—so `site/newsletter/CLAUDE.md` never loads, even when Claude opens the newsletter."
+    - when: { start_dir: site_recipes, opens: [nothing, recipe] }
+      line: "3 files are loaded."
+      why: "Starting in `site/recipes` loads the home, `site`, and `recipes` notes at the start, while `site/newsletter` sits beside the start folder and never loads."
+    - when: { start_dir: site_newsletter, opens: [recipe, both] }
+      line: "3 files are loaded."
+      why: "Starting in `site/newsletter` loads `newsletter` and the folders above it, and `site/recipes` sits beside it—so `site/recipes/CLAUDE.md` never loads, even when Claude opens a recipe."
+    - when: { start_dir: site_newsletter, opens: [nothing, newsletter] }
+      line: "3 files are loaded."
+      why: "Starting in `site/newsletter` loads the home, `site`, and `newsletter` notes at the start, while `site/recipes` sits beside the start folder and never loads."

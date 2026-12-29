@@ -14,6 +14,8 @@ export interface OptionsControl {
   start: string;
   /** Four cards in one row. Without it, four cards stand two by two. */
   one_row?: boolean;
+  /** Stacks option cards one below the other, e.g. for 5 choices in 1.4.2 Step 3. */
+  stacked?: boolean;
   /** Shown in the same part of the box as the control above it. */
   joined?: boolean;
 }
@@ -152,20 +154,50 @@ export function numbersInSettings(
   return numbers;
 }
 
-const PLACEHOLDER = /\{\s*(?:(\d+)\s*-\s*)?([a-z][a-z0-9_]*)\s*\}/g;
+const PLACEHOLDER =
+  /\{\s*(?:(\d+)\s*([+-])\s*([a-z][a-z0-9_]*)|([a-z][a-z0-9_]*)(?:\s*([+-])\s*(\d+))?)\s*\}/g;
 
-/** Fills `{limit}` with the Learner's number and `{8 - limit}` with what is left of 8. */
+/**
+ * Fills `{id}` with the Learner's number, and supports simple integer offsets:
+ * `{N - id}`, `{N + id}`, `{id + N}`, and `{id - N}`.
+ */
 export function fillNumbers(text: string, numbers: Record<string, number>): string {
-  return text.replace(PLACEHOLDER, (whole, total: string | undefined, id: string) => {
-    const value = numbers[id];
-    if (value === undefined) return whole;
-    return String(total === undefined ? value : Number(total) - value);
-  });
+  return text.replace(
+    PLACEHOLDER,
+    (
+      whole,
+      leftNum: string | undefined,
+      leftOp: string | undefined,
+      leftId: string | undefined,
+      rightId: string | undefined,
+      rightOp: string | undefined,
+      rightNum: string | undefined
+    ) => {
+      const id = leftId ?? rightId;
+      if (!id) return whole;
+      const value = numbers[id];
+      if (value === undefined) return whole;
+      if (leftNum !== undefined) {
+        const n = Number(leftNum);
+        return String(leftOp === '+' ? n + value : n - value);
+      }
+      if (rightNum !== undefined) {
+        const n = Number(rightNum);
+        return String(rightOp === '+' ? value + n : value - n);
+      }
+      return String(value);
+    }
+  );
 }
 
 /** Ids used in the placeholders of `text`. */
 export function placeholderIds(text: string): string[] {
-  return [...text.matchAll(PLACEHOLDER)].map((m) => m[2]);
+  const ids: string[] = [];
+  for (const m of text.matchAll(PLACEHOLDER)) {
+    const id = m[3] ?? m[4];
+    if (id) ids.push(id);
+  }
+  return ids;
 }
 
 /** Every value each variable can have, in the order of the controls. */

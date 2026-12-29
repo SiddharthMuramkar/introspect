@@ -16,9 +16,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The learner acts as the synthesis pass. Findings 1 and 2 describe the same bug on the same
-  line, finding 3 is about a file outside the diff, and finding 4 stands alone with proof.
-  Each posted finding should also record its rule (a field such as detected_pattern). Ask
-  which findings point to a line in the diff, and which describe the same bug.
+  line, finding 3 names no code line (changed or not), and finding 4 stands alone with a
+  code line. Each posted finding should also record its rule (a field such as
+  detected_pattern). Ask which findings point to a code line, and which describe the same
+  bug.
 prompt_markdown: >
   Several review passes check a Redwood Payroll change that touches `withhold.ts` and
   `rates.ts`. They return the four findings below. What should the synthesis pass post to
@@ -43,14 +44,14 @@ server_only:
   correct_option_ids:
     - opt_j4b6z8d2
   per_option_rationales:
-    opt_x2m8k6v4: "All three have proof, but 1 and 2 are the same bug in different words. Posting both makes engineers read it twice."
-    opt_p7q4r9n3: "Agreement is a good sign, but it is not the test. Finding 4 has proof in the diff, so leaving it out hides a real bug."
-    opt_c9h3t5w2: "`payslip.ts` is not in this change, so finding 3 has no proof in the diff. A low-confidence mark still leaves engineers a guess to chase."
-    opt_j4b6z8d2: "This merges the duplicate, drops the guess, and keeps both bugs that have proof. Recording the rule in a field such as `detected_pattern` shows which rule to fix when engineers dismiss an alert."
+    opt_x2m8k6v4: "All three point to a code line, but 1 and 2 are the same bug in different words. Posting both makes engineers read it twice."
+    opt_p7q4r9n3: "Agreement is a good sign, but it is not the test. Finding 4 points to a concrete code line, so leaving it out hides a real bug."
+    opt_c9h3t5w2: "Finding 3 names no code line (changed or not)—it only guesses about `payslip.ts`. A low-confidence mark still leaves engineers a guess to chase."
+    opt_j4b6z8d2: "This merges the duplicate, drops the guess that names no code line, and keeps both bugs backed by a code line. Recording the rule in a field such as `detected_pattern` shows which rule to fix when engineers dismiss an alert."
   explanation_summary: >
-    A synthesis pass merges findings that describe the same bug, drops any without `file:line`
-    proof in the diff, applies the severity rules and nit caps in `REVIEW.md`, and records
-    which rule triggered each one.
+    A synthesis pass merges findings that describe the same bug, drops any that name no
+    code line (changed or not), applies the severity rules and nit caps in `REVIEW.md`,
+    and records which rule triggered each one.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

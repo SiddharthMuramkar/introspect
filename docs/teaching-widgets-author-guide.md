@@ -55,7 +55,7 @@ Keep using the five original kinds when the concept does not need a request/repl
 | Rule | Limit | Enforced by |
 |---|---|---|
 | Controls (`size`, `guess_and_run`) | `1`–`4` controls (`MAX_LAB_CONTROLS = 4`); at most `1` `number` control (`size` allows only `options` and `ticks`) | Zod schema |
-| Options / ticks per control | `options`: `2`–`4` options; `ticks`: `1`–`6` boxes | Zod schema |
+| Options / ticks per control | `options`: `2`–`5` options (optional `stacked: true` for vertical cards); `ticks`: `1`–`6` boxes | Zod schema |
 | Switchable facts (`change_a_fact`) | `1`–`5` sentences with `other` (`MAX_LAB_FACTS = 5`), within `3`–`5` total `sentences` and `3`–`4` `answers` | Zod schema |
 | Combinations | `<= 64` (`MAX_LAB_COMBINATIONS = 64`), where each `number` range counts as `1` setting | Zod schema |
 | Request code box height | Shows at most `14` lines (`MAX_CODE_BOX_LINES = 14`), then scrolls inside the box. In `size`, `(visible_parts + adds_parts) * 2 <= 14` (at most `7` parts visible at once) | UI + `size` Zod schema |
@@ -190,7 +190,7 @@ controls:
 **Range templates (`guess_and_run` only):** In `rows[].outcomes[].text` and `results[].{line, why, note}`:
 
 - `{limit}` inserts the exact integer the learner typed for the `number` control with `id: limit`.
-- `{5 - limit}` inserts `5 - value` (any non-negative integer literal before `-`).
+- `{5 - limit}`, `{limit - 2}`, `{24 + limit}`, and `{limit + 2}` insert integer arithmetic against any non-negative literal (`N - id`, `id - N`, `N + id`, `id + N`).
 - Only `type: number` control IDs are allowed inside `{...}`. Note that `ranges` are stripped before sending to the browser (`publicControls`), so range boundaries never leak.
 
 **Error block-index template (`build` only):** In `outcome.type: error`, `{position:<pieceId>}` inside `code` is replaced by the 0-based index of `<pieceId>` in the learner's assembled `content` array (e.g., `messages.2.content.{position:result_200}`). The schema requires `<pieceId>` to appear in every `pieces` order listed on that row.
@@ -392,11 +392,11 @@ lab:
 
 **Schema rules:**
 
-- Required fields: `form: size`, `goal`, `controls` (`1`–`4` `options` or `ticks` controls—**no `number` control**), `limit_tokens` (`1000`–`2000000`), `parts` (`1`–`20`), `results` (`>= 2`).
-- Each part has `id`, `name`, optional `when`, and `pieces` (`1`–`12` items of `{ text, tokens, when? }`). For every control combination where the part is shown, joining the matching `pieces[].text` must yield a non-empty **single line of at most `80` characters**.
-- Each result row has `id`, optional `when`, `code` (`assistant` JSON), `why`, and optional `adds_parts` (`1`–`3` items of `{ id, name, code, tokens }` appended after Send—for example, a tool call and fetched guide).
+- Required fields: `form: size`, `goal`, `controls` (`1`–`4` `options` or `ticks` controls—**no `number` control**), `parts` (`1`–`20`), `results` (`>= 2`). Optional top-level fields: `limit_tokens` (`1000`–`2000000`; omit to hide the size line when teaching request structure rather than token budget) and `reply_headers` (map of optional plain-language labels displayed above structured reply sections).
+- Each part has `id`, `name`, optional `when`, and `pieces` (`1`–`12` items of `{ text, tokens?, when? }`). `tokens` is required on every piece and `adds_parts` entry when `limit_tokens` is set, and forbidden when `limit_tokens` is omitted. For every control combination where the part is shown, joining the matching `pieces[].text` must yield a non-empty **single line of at most `80` characters**.
+- Each result row has `id`, optional `when`, optional `error: true` (refusal/API error reply box instead of an assistant message), `code` (`assistant` JSON, or API error JSON when `error: true`), `why`, and optional `adds_parts` (`1`–`3` items of `{ id, name, code, tokens? }` appended after Send—for example, a tool call and fetched guide).
 - All `parts[].id` and `results[].adds_parts[].id` must be unique across the whole lab; all `results[].id` must be unique.
-- For **every** combination: `(visible_parts + adds_parts) * 2 <= 14` (max `7` parts visible), and `total_tokens <= limit_tokens`.
+- For **every** combination: `(visible_parts + adds_parts) * 2 <= 14` (max `7` parts visible). When `limit_tokens` is set, non-`error` combinations must stay `total_tokens <= limit_tokens` (refusal rows with `error: true` may exceed `limit_tokens`).
 
 **Minimal complete working example (`size`):**
 
@@ -661,10 +661,10 @@ lab:
 - Each sentence has `{ id, text, reply, decides?, other? }`:
   - At least one sentence must set `decides: true`.
   - Between `1` and `5` sentences must set `other` (those are the switchable facts, whose states are `"start"` and `"other"`).
-- Each answer has `{ id, text, fits? }`. **`fits` is required for every answer that is `best` in at least one state, and forbidden on answers that are never `best`.**
+- Each answer has `{ id, text, fits? }`. **`fits` is required for every answer that is `best` in at least one state, and optional on answers that are never `best`** (used when the closing list explains why a never-best option is ruled out).
 - `results` (`{ when?, best, why }`) must cover all `2^(switchable facts)` combinations of `"start"` / `"other"` **exactly once**.
 - **Sequential round-chaining invariant:** Rounds start from every fact at `"start"` and each round begins where the previous round ended:
-  - `type: switch`: `{ type: switch, task, target, replies }`. `target` cannot already be `best`; `replies` must have **one entry per switchable fact ID**; and **exactly one** single-fact flip from the round's starting state must change `best` to `target` (that flip becomes the next round's start).
+  - `type: switch`: `{ type: switch, task, target, replies }`. `target` cannot already be `best`; `replies` must have **one entry per switchable fact ID**. On non-final `switch` rounds, **exactly one** single-fact flip from the round's starting state must change `best` to `target` (that flip becomes the next round's start). On the **final** `switch` round, **at least one** single-fact flip may reach `target` (when multiple independent facts each solve the last round).
   - `type: trick`: `{ type: trick, task, switches, reply }`. Flipping `switches` must keep `best` **unchanged**. There must be **exactly one** `trick` round in `rounds`.
   - **Coverage:** Every answer that can ever be `best` (except the opening `startBest`) must appear as `target` in at least one `switch` round.
 

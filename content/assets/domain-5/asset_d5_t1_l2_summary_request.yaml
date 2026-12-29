@@ -1,0 +1,228 @@
+asset_id: asset_d5_t1_l2_summary_request
+lesson_id: topic-5-1-lesson-2
+widget_kind: request_lab
+title: "Keeping facts across repeated shrinks"
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    scope_constraint: standard
+tutor_notes: >
+  Continuation of the shop-and-blog server move (shop 14 March, blog 21 March, don't touch
+  mail settings, old photos open question). Every request carries "Case facts, added by your
+  program" outside the summary. With no case facts, a short recap makes dates vague and
+  moves the photos without a decision (and loses the mail rule after three shrinks), while
+  an exact summary works once but lets the blog's date go vague after three shrinks. With
+  one flat list, mail and photos hold, but shop and blog dates swap except after one exact
+  summary (because the list doesn't tie each date to its site). With one record per site,
+  all four lines stay right—with "Three times", those 2 of 12 reach the goal. Never reveal
+  which settings to pick before the learner tries.
+lab:
+  form: size
+  goal: "Get all four points right after the chat has shrunk three times."
+  controls:
+    - type: options
+      id: summary_keeps
+      label: "The summary keeps"
+      start: recap
+      options:
+        - { id: recap, label: "A short recap" }
+        - { id: exact, label: "Exact dates, limits, decisions and open questions" }
+    - type: options
+      id: case_facts
+      label: "Case facts"
+      start: none
+      options:
+        - { id: none, label: "None" }
+        - { id: one_list, label: "One list" }
+        - { id: per_site, label: "One record per site" }
+    - type: options
+      id: shrunk
+      label: "The chat has shrunk"
+      start: once
+      options:
+        - { id: once, label: "Once" }
+        - { id: three, label: "Three times" }
+  parts:
+    - id: rules
+      name: "Rules"
+      pieces:
+        - { text: '{ "system": "Write a four-line move plan: shop, blog, mail, photos." }' }
+    - id: case_facts_block
+      name: "Case facts, added by your program"
+      pieces:
+        - { text: '{ "case_facts": null }', when: { case_facts: none } }
+        - { text: '{"case_facts":["14 March","21 March","No mail changes","Photos: open"]}', when: { case_facts: one_list } }
+        - { text: '{"shop":"14 Mar; mail untouched","blog":"21 Mar; photos: open"}', when: { case_facts: per_site } }
+    - id: summary_block
+      name: "Summary of earlier turns"
+      pieces:
+        - { text: '{"summary":"Move shop & blog in March, photos too; keep mail as is."}', when: { summary_keeps: recap, shrunk: once } }
+        - { text: '{"summary":"Move shop, blog and photos in March; update server config."}', when: { summary_keeps: recap, shrunk: three } }
+        - { text: '{"summary":"Shop 14 Mar; blog 21 Mar; mail untouched; photos open."}', when: { summary_keeps: exact, shrunk: once } }
+        - { text: '{"summary":"Shop 14 Mar; blog late Mar; mail untouched; photos open."}', when: { summary_keeps: exact, shrunk: three } }
+    - id: user_msg
+      name: "Your message"
+      pieces:
+        - { text: '{ "role": "user", "content": "Write the plan for the move." }' }
+  results:
+    - id: none_recap_once
+      when: { case_facts: none, summary_keeps: recap, shrunk: once }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move in mid-March." },
+            { "type": "text", "text": "Blog: move in late March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: move the old photos to the new server." }
+          ]
+        }
+      why: "The shop date and blog date are vague, and it moves the old photos even though nobody decided that."
+    - id: none_recap_three
+      when: { case_facts: none, summary_keeps: recap, shrunk: three }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move in March." },
+            { "type": "text", "text": "Blog: move in March." },
+            { "type": "text", "text": "Mail: update mail settings for the new server." },
+            { "type": "text", "text": "Photos: move the old photos to the new server." }
+          ]
+        }
+      why: "All four slipped: the shop and blog dates are vague, the old photos move without a decision, and after three shrinks the mail rule is gone too."
+    - id: none_exact_once
+      when: { case_facts: none, summary_keeps: exact, shrunk: once }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move on 21 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "All four are right after one exact summary, though the chat has only shrunk once so far."
+    - id: none_exact_three
+      when: { case_facts: none, summary_keeps: exact, shrunk: three }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move in late March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "Shop, mail, and photos are right, but after three shrinks the blog's date went vague ('late March') without case facts outside the summary."
+    - id: list_recap_once
+      when: { case_facts: one_list, summary_keeps: recap, shrunk: once }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 21 March." },
+            { "type": "text", "text": "Blog: move on 14 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "Mail and photos are right, but the shop and blog dates are swapped because one list doesn't say which date is whose."
+    - id: list_recap_three
+      when: { case_facts: one_list, summary_keeps: recap, shrunk: three }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 21 March." },
+            { "type": "text", "text": "Blog: move on 14 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "Mail and photos still hold after three shrinks, but the shop and blog dates are swapped because one list doesn't say which date is whose."
+    - id: list_exact_once
+      when: { case_facts: one_list, summary_keeps: exact, shrunk: once }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move on 21 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "All four are right after one exact summary, which still tied each date to its site—try shrinking three times to test the flat list."
+    - id: list_exact_three
+      when: { case_facts: one_list, summary_keeps: exact, shrunk: three }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 21 March." },
+            { "type": "text", "text": "Blog: move on 14 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "Mail and photos are right, but after three shrinks the shop and blog dates are swapped because the flat list doesn't say which date is whose."
+    - id: site_recap_once
+      when: { case_facts: per_site, summary_keeps: recap, shrunk: once }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move on 21 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "All four are right because your program adds one record per site outside the summary—try shrinking three times to verify it lasts."
+    - id: site_exact_once
+      when: { case_facts: per_site, summary_keeps: exact, shrunk: once }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move on 21 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "All four are right—try shrinking three times to confirm per-site case facts survive repeated summaries."
+    - id: site_recap_three
+      when: { case_facts: per_site, summary_keeps: recap, shrunk: three }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move on 21 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "All four stay right even after three short recaps, because your program sends one record per site outside the summary on every turn."
+    - id: site_exact_three
+      when: { case_facts: per_site, summary_keeps: exact, shrunk: three }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Shop: move on 14 March." },
+            { "type": "text", "text": "Blog: move on 21 March." },
+            { "type": "text", "text": "Mail: leave mail settings alone." },
+            { "type": "text", "text": "Photos: open question — confirm before moving." }
+          ]
+        }
+      why: "All four stay right after three shrinks: exact summary instructions plus one pinned record per site keep every detail straight."

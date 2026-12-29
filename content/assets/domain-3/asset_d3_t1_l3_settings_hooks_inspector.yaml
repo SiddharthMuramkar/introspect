@@ -14,17 +14,16 @@ source_refs:
     ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, have the learner find and remove the committed credential; do not reveal Step 3's
-  permission problems yet. In Step 3, coach them to repair the permission mode, overly broad
-  shell allow, and conflicting allow/deny entry until 0 errors and 0 warnings remain, without
-  dictating exact JSON lines.
+  Coach the learner to repair the permission mode, overly broad shell allow, conflicting allow/deny
+  entry, and hardcoded credential in QuarryDB's shared settings until 0 errors and 0 warnings
+  remain, without dictating exact JSON lines.
 tabs:
   - id: project_settings
     label: ".claude/settings.json"
     file_kind: settings_json
     path: ".claude/settings.json"
     language: json
-    summary: "Shared team permission boundaries for QuarryDB"
+    summary: "Shared team permission boundaries for QuarryDB (project reads need no prompt by default)."
     content: |
       {
         "permissions": {
@@ -75,14 +74,11 @@ tabs:
         }
       }
 steps:
-  - beat_id: beat_1_advisory_vs_enforced
-    step_number: 1
-    format_checks:
-      - code: SETTINGS_HARDCODED_SECRET
-      - code: SETTINGS_ENV_INVALID
   - beat_id: beat_3_deny_ask_allow_precedence
     step_number: 3
     format_checks:
+      - code: SETTINGS_HARDCODED_SECRET
+      - code: SETTINGS_ENV_INVALID
       - code: SETTINGS_UNGUARDED_BYPASS_MODE
       - code: SETTINGS_DANGEROUS_WILDCARD_ALLOW
       - code: SETTINGS_ALLOW_DENY_OVERLAP
@@ -186,12 +182,11 @@ validation_rules:
       - beat_3_deny_ask_allow_precedence
     path: permissions.defaultMode
     equals: bypassPermissions
-    message: "Remove the bypass permission mode from shared project settings."
+    message: "Remove `bypassPermissions` from shared project settings—in a project file it has no effect today."
   - id: settings_no_hardcoded_secret
     type: value_absent
     file_id: project_settings
     beat_ids:
-      - beat_1_advisory_vs_enforced
       - beat_3_deny_ask_allow_precedence
     no_hardcoded_secrets: true
     message: "Remove hardcoded secrets from shared project settings."
@@ -224,3 +219,42 @@ reference_solution:
         "QUARRY_LOG_FORMAT": "json"
       }
     }
+finished_example:
+  company_line: "Finished example for Spoke & Trail Bike Shop, an inventory service."
+  path: ".claude/settings.json"
+  file_kind: settings_json
+  language: json
+  content: |
+    {
+      "permissions": {
+        "allow": [
+          "Bash(go test *)",
+          "Bash(go vet *)",
+          "WebFetch(domain:parts.spoke-trail.example)"
+        ],
+        "ask": [
+          "Bash(git tag *)"
+        ],
+        "deny": [
+          "Read(./secrets/**)",
+          "Edit(./deploy/prod.yaml)",
+          "Bash(aws s3 rm *)"
+        ]
+      },
+      "env": {
+        "SHOP_TIMEZONE": "UTC"
+      }
+    }
+  annotations:
+    - line: 4
+      note: "Without this allow rule, Claude Code pauses to ask before running every `go test` command."
+    - line: 6
+      note: "Without this rule, fetching the parts catalog pauses for approval each time."
+    - line: 9
+      note: "Without this `ask` rule, a teammate's personal allow rule could tag a release without confirmation."
+    - line: 12
+      note: "Without this `deny` rule, Claude Code can read files inside `./secrets/` without asking."
+    - line: 14
+      note: "Without this `deny` rule, a personal allow rule or approval click could delete S3 objects."
+    - line: 18
+      note: "Without this non-secret setting, the shop's tools lack a shared UTC timezone; real keys stay out of git."

@@ -1,0 +1,228 @@
+asset_id: asset_d4_t3_l1_photo_captions_lab
+lesson_id: topic-4-3-lesson-1
+widget_kind: what_if_lab
+title: "600 photo captions across two batches"
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >
+  A photo site captioned 600 pictures across two batches (a member stopped the first, the
+  second ran into the 24-hour limit), leaving four groups: 490 good, 40 `canceled` + 20
+  `expired`, 20 `errored` (unreadable picture files), and 30 `succeeded` in the wrong
+  language. Opens with "Send again" on all four rows (550 right, 540 sent for nothing). Do
+  NOT tell the learner what to pick for each group before they run and see the results.
+  Reinforce that `canceled` and `expired` rows were never processed by Claude (so sending
+  them unchanged works and needs no prompt edit), good rows should be saved by `custom_id`
+  and never resent, unreadable files must be repaired before resending (just like an
+  oversized text must be split on `invalid_request_error`), and `succeeded` rows that fail
+  your own checks (wrong language) need a prompt fix before resending. There is no built-in
+  auto-retry flag on the Message Batches API.
+lab:
+  form: guess_and_run
+  goal: "All 600 captions right, none sent for nothing."
+  controls:
+    - type: options
+      id: good_490
+      label: "490 good"
+      start: send_again
+      options:
+        - { id: save, label: "Save" }
+        - { id: send_again, label: "Send again" }
+    - type: options
+      id: unrun_60
+      label: "40 `canceled`, 20 `expired`"
+      joined: true
+      start: send_again
+      options:
+        - { id: leave, label: "Leave" }
+        - { id: send_again, label: "Send again" }
+        - { id: change_send, label: "Change the prompt and send" }
+    - type: options
+      id: errored_20
+      label: "20 `errored`, the picture file can't be opened"
+      joined: true
+      start: send_again
+      options:
+        - { id: leave, label: "Leave" }
+        - { id: send_again, label: "Send again" }
+        - { id: repair_send, label: "Repair the file and send" }
+    - type: options
+      id: wrong_lang_30
+      label: "30 `succeeded`, but in the wrong language"
+      joined: true
+      start: send_again
+      options:
+        - { id: leave, label: "Leave" }
+        - { id: send_again, label: "Send again" }
+        - { id: name_send, label: "Name the language and send" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_600, label: "All 600 right" }
+      - { id: mid_550_599, label: "550 to 599" }
+      - { id: under_550, label: "Fewer than 550" }
+  rows:
+    - id: row_good
+      title: "490 good"
+      outcomes:
+        - when: { good_490: save }
+          right: true
+          text: "490 right; saved under `custom_id` and none sent again."
+        - when: { good_490: send_again }
+          right: false
+          text: "490 right, but all 490 were sent again for nothing."
+    - id: row_unrun
+      title: "40 `canceled`, 20 `expired`"
+      outcomes:
+        - when: { unrun_60: leave }
+          right: false
+          text: "0 of 60 right; neither batch ran these pictures."
+        - when: { unrun_60: send_again }
+          right: true
+          text: "All 60 right; resending unchanged worked because Claude never saw them."
+        - when: { unrun_60: change_send }
+          right: true
+          text: "All 60 right; the prompt needed no change because Claude never saw them."
+    - id: row_errored
+      title: "20 `errored`, the picture file can't be opened"
+      outcomes:
+        - when: { errored_20: leave }
+          right: false
+          text: "0 of 20 right; left without captions."
+        - when: { errored_20: send_again }
+          right: false
+          text: "0 of 20 right; all 20 failed again and were sent for nothing."
+        - when: { errored_20: repair_send }
+          right: true
+          text: "All 20 right after repairing the files."
+    - id: row_wrong_lang
+      title: "30 `succeeded`, but in the wrong language"
+      outcomes:
+        - when: { wrong_lang_30: leave }
+          right: false
+          text: "0 of 30 right; kept in the wrong language."
+        - when: { wrong_lang_30: send_again }
+          right: false
+          text: "0 of 30 right; all 30 came back in the wrong language and were sent for nothing."
+        - when: { wrong_lang_30: name_send }
+          right: true
+          text: "All 30 right in the requested language."
+  results:
+    - when: { good_490: save, unrun_60: leave, errored_20: leave, wrong_lang_30: leave }
+      line: "490 right, none sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files, and the 30 wrong-language captions."
+    - when: { good_490: save, unrun_60: leave, errored_20: leave, wrong_lang_30: send_again }
+      line: "490 right, 30 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files, and the 30 wrong-language captions (wrong language again); sent 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: save, unrun_60: leave, errored_20: leave, wrong_lang_30: name_send }
+      line: "520 right, none sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 20 unreadable files."
+    - when: { good_490: save, unrun_60: leave, errored_20: send_again, wrong_lang_30: leave }
+      line: "490 right, 20 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files (failed again), and the 30 wrong-language captions; sent 20 unrepaired files again for nothing."
+    - when: { good_490: save, unrun_60: leave, errored_20: send_again, wrong_lang_30: send_again }
+      line: "490 right, 50 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files (failed again), and the 30 wrong-language captions (wrong language again); sent 20 unrepaired files and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: save, unrun_60: leave, errored_20: send_again, wrong_lang_30: name_send }
+      line: "520 right, 20 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 20 unreadable files (failed again); sent 20 unrepaired files again for nothing."
+    - when: { good_490: save, unrun_60: leave, errored_20: repair_send, wrong_lang_30: leave }
+      line: "510 right, none sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 30 wrong-language captions."
+    - when: { good_490: save, unrun_60: leave, errored_20: repair_send, wrong_lang_30: send_again }
+      line: "510 right, 30 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 30 wrong-language captions (wrong language again); sent 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: save, unrun_60: leave, errored_20: repair_send, wrong_lang_30: name_send }
+      line: "540 right, none sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: leave, wrong_lang_30: leave }
+      line: "550 right, none sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files and the 30 wrong-language captions."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: leave, wrong_lang_30: send_again }
+      line: "550 right, 30 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files and the 30 wrong-language captions (wrong language again); sent 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: leave, wrong_lang_30: name_send }
+      line: "580 right, none sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: send_again, wrong_lang_30: leave }
+      line: "550 right, 20 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files (failed again) and the 30 wrong-language captions; sent 20 unrepaired files again for nothing."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: send_again, wrong_lang_30: send_again }
+      line: "550 right, 50 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files (failed again) and the 30 wrong-language captions (wrong language again); sent 20 unrepaired files and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: send_again, wrong_lang_30: name_send }
+      line: "580 right, 20 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files (failed again); sent 20 unrepaired files again for nothing."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: repair_send, wrong_lang_30: leave }
+      line: "570 right, none sent for nothing."
+      why: "Still missing or wrong: the 30 wrong-language captions."
+    - when: { good_490: save, unrun_60: [send_again, change_send], errored_20: repair_send, wrong_lang_30: send_again }
+      line: "570 right, 30 sent for nothing."
+      why: "Still missing or wrong: the 30 wrong-language captions (wrong language again); sent 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: save, unrun_60: send_again, errored_20: repair_send, wrong_lang_30: name_send }
+      line: "All 600 right, none sent for nothing."
+      why: "You saved the 490 good captions, resent the 60 unrun pictures unchanged, repaired the 20 unreadable files, and named the language for the 30 wrong-language captions."
+    - when: { good_490: save, unrun_60: change_send, errored_20: repair_send, wrong_lang_30: name_send }
+      line: "All 600 right, none sent for nothing."
+      why: "You saved the 490 good captions, captioned the 60 unrun pictures, repaired the 20 unreadable files, and named the language for the 30 wrong-language captions."
+      note: "The 60 `canceled` and `expired` pictures needed no prompt change: Claude never saw them."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: leave, wrong_lang_30: leave }
+      line: "490 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files, and the 30 wrong-language captions; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: leave, wrong_lang_30: send_again }
+      line: "490 right, 520 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files, and the 30 wrong-language captions (wrong language again); sent 490 already-good captions and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: leave, wrong_lang_30: name_send }
+      line: "520 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 20 unreadable files; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: send_again, wrong_lang_30: leave }
+      line: "490 right, 510 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files (failed again), and the 30 wrong-language captions; sent 490 already-good captions and 20 unrepaired files again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: send_again, wrong_lang_30: send_again }
+      line: "490 right, 540 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures, the 20 unreadable files (failed again), and the 30 wrong-language captions (wrong language again); sent 490 already-good captions, 20 unrepaired files, and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: send_again, wrong_lang_30: name_send }
+      line: "520 right, 510 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 20 unreadable files (failed again); sent 490 already-good captions and 20 unrepaired files again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: repair_send, wrong_lang_30: leave }
+      line: "510 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 30 wrong-language captions; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: repair_send, wrong_lang_30: send_again }
+      line: "510 right, 520 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures and the 30 wrong-language captions (wrong language again); sent 490 already-good captions and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: send_again, unrun_60: leave, errored_20: repair_send, wrong_lang_30: name_send }
+      line: "540 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 60 unrun pictures; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: leave, wrong_lang_30: leave }
+      line: "550 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files and the 30 wrong-language captions; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: leave, wrong_lang_30: send_again }
+      line: "550 right, 520 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files and the 30 wrong-language captions (wrong language again); sent 490 already-good captions and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: leave, wrong_lang_30: name_send }
+      line: "580 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: send_again, wrong_lang_30: leave }
+      line: "550 right, 510 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files (failed again) and the 30 wrong-language captions; sent 490 already-good captions and 20 unrepaired files again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: send_again, wrong_lang_30: send_again }
+      line: "550 right, 540 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files (failed again) and the 30 wrong-language captions (wrong language again); sent 490 already-good captions, 20 unrepaired files, and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: send_again, wrong_lang_30: name_send }
+      line: "580 right, 510 sent for nothing."
+      why: "Still missing or wrong: the 20 unreadable files (failed again); sent 490 already-good captions and 20 unrepaired files again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: repair_send, wrong_lang_30: leave }
+      line: "570 right, 490 sent for nothing."
+      why: "Still missing or wrong: the 30 wrong-language captions; sent 490 already-good captions again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: repair_send, wrong_lang_30: send_again }
+      line: "570 right, 520 sent for nothing."
+      why: "Still missing or wrong: the 30 wrong-language captions (wrong language again); sent 490 already-good captions and 30 unchanged wrong-language prompts again for nothing."
+    - when: { good_490: send_again, unrun_60: [send_again, change_send], errored_20: repair_send, wrong_lang_30: name_send }
+      line: "All 600 right, 490 sent for nothing."
+      why: "Sent 490 already-good captions again for nothing."

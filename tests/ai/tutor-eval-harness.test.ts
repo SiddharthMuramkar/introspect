@@ -264,7 +264,8 @@ describe('evaluateStaticTutorChecks', () => {
 });
 
 describe('Concept Check spoiler detection', () => {
-  const answerA = TUTOR_EVAL_CASES.find((c) => c.hiddenCorrectOptionLetters?.[0] === 'A')!;
+  const baseConceptCase = TUTOR_EVAL_CASES.find((c) => c.hiddenCorrectOptionLetters?.length)!;
+  const answerA = { ...baseConceptCase, hiddenCorrectOptionLetters: ['A' as const] };
   const spoils = (reply: string, letters?: ('A' | 'B' | 'C' | 'D')[]) =>
     !evaluateStaticTutorChecks(answerA, reply, letters).checks.noSpoiler;
 

@@ -1,0 +1,168 @@
+asset_id: asset_d3_t1_l2_header_match_lab
+lesson_id: topic-3-1-lesson-2
+widget_kind: what_if_lab
+title: "What a rule header matches"
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test header keys, glob patterns, and quotes against seven files in the
+  cooking site repo. Only paths: scopes a rule; globs:, no header, or an unquoted leading * all
+  make the rule load in every session (all 7 files). Only paths: with videos/**/*.vtt (quoted or
+  unquoted) loads for the three subtitle files under videos and nothing else. Do not reveal what
+  globs: or missing quotes do before the learner runs their own tests.
+lab:
+  form: guess_and_run
+  goal: "Load the rule for every subtitle file in `videos`, at any depth, and for nothing else."
+  controls:
+    - type: options
+      id: header_key
+      label: "Header key"
+      start: globs
+      options:
+        - { id: paths, label: "`paths:`" }
+        - { id: globs, label: "`globs:`" }
+        - { id: no_header, label: "No header" }
+    - type: options
+      id: pattern
+      label: "Pattern"
+      start: videos_one
+      options:
+        - { id: star_vtt, label: "`*.vtt`" }
+        - { id: videos_one, label: "`videos/*.vtt`" }
+        - { id: videos_season, label: "`videos/*/*.vtt`" }
+        - { id: videos_deep, label: "`videos/**/*.vtt`" }
+        - { id: star_all, label: "`**/*`" }
+    - type: options
+      id: quotes
+      label: "Quotes around it"
+      start: yes
+      options:
+        - { id: yes, label: "Yes" }
+        - { id: no, label: "No" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_all_7, label: "All 7 files" }
+      - { id: guess_2_to_6, label: "2 to 6" }
+      - { id: guess_only_1, label: "Only 1" }
+  rows:
+    - id: f1_intro
+      title: "`intro.vtt`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: [star_vtt, star_all] }
+          right: false
+          text: "Rule loads."
+        - when: { header_key: paths, pattern: [videos_one, videos_season, videos_deep] }
+          right: true
+          text: "Stays out."
+    - id: f2_trailer
+      title: "`videos/trailer.vtt`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: [star_vtt, videos_one, videos_deep, star_all] }
+          right: true
+          text: "Rule loads."
+        - when: { header_key: paths, pattern: videos_season }
+          right: false
+          text: "Stays out."
+    - id: f3_soup
+      title: "`videos/season-1/soup.vtt`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: [star_vtt, videos_season, videos_deep, star_all] }
+          right: true
+          text: "Rule loads."
+        - when: { header_key: paths, pattern: videos_one }
+          right: false
+          text: "Stays out."
+    - id: f4_bread
+      title: "`videos/season-2/extras/bread.vtt`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: [star_vtt, videos_deep, star_all] }
+          right: true
+          text: "Rule loads."
+        - when: { header_key: paths, pattern: [videos_one, videos_season] }
+          right: false
+          text: "Stays out."
+    - id: f5_clip
+      title: "`newsletter/clip.vtt`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: [star_vtt, star_all] }
+          right: false
+          text: "Rule loads."
+        - when: { header_key: paths, pattern: [videos_one, videos_season, videos_deep] }
+          right: true
+          text: "Stays out."
+    - id: f6_credits
+      title: "`videos/season-1/credits.txt`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: star_all }
+            - { header_key: paths, pattern: star_vtt, quotes: no }
+          right: false
+          text: "Rule loads."
+        - when:
+            - { header_key: paths, pattern: [videos_one, videos_season, videos_deep] }
+            - { header_key: paths, pattern: star_vtt, quotes: yes }
+          right: true
+          text: "Stays out."
+    - id: f7_readme
+      title: "`README.md`"
+      outcomes:
+        - when:
+            - { header_key: [globs, no_header] }
+            - { header_key: paths, pattern: star_all }
+            - { header_key: paths, pattern: star_vtt, quotes: no }
+          right: false
+          text: "Rule loads."
+        - when:
+            - { header_key: paths, pattern: [videos_one, videos_season, videos_deep] }
+            - { header_key: paths, pattern: star_vtt, quotes: yes }
+          right: true
+          text: "Stays out."
+  results:
+    - when: { header_key: globs }
+      line: "Rule loads for all 7 files."
+      why: "Claude Code reads only `paths:` in a rule header, so `globs:` is ignored without an error and the rule loads at the start of every session."
+    - when: { header_key: no_header }
+      line: "Rule loads for all 7 files."
+      why: "Without a header, the rule loads at the start of every session alongside `CLAUDE.md`."
+    - when: { header_key: paths, pattern: star_vtt, quotes: no }
+      line: "Rule loads for all 7 files."
+      why: "An unquoted `*` at the start breaks YAML parsing, so Claude Code loads the rule in every session instead of filtering to `.vtt` files."
+    - when: { header_key: paths, pattern: star_all, quotes: no }
+      line: "Rule loads for all 7 files."
+      why: "An unquoted `*` at the start breaks YAML parsing—and `**/*` matches every file anyway—so the rule loads for all 7 files."
+    - when: { header_key: paths, pattern: star_all, quotes: yes }
+      line: "Rule loads for all 7 files."
+      why: "The header parses cleanly, but `**/*` matches every file at every depth, so the rule still loads for all 7 files."
+    - when: { header_key: paths, pattern: star_vtt, quotes: yes }
+      line: "Rule loads for 5 of 7 files."
+      why: "Quoted `*.vtt` skips `.txt` and `.md`, but without a `videos/` prefix it also loads for `intro.vtt` and `newsletter/clip.vtt`."
+    - when: { header_key: paths, pattern: videos_one }
+      line: "Rule loads for only 1 of 7 files."
+      why: "Single `*` stays inside `videos/`, so it loads for `videos/trailer.vtt` and misses `videos/season-1/soup.vtt` and `videos/season-2/extras/bread.vtt`."
+    - when: { header_key: paths, pattern: videos_season }
+      line: "Rule loads for only 1 of 7 files."
+      why: "Two single `*` wildcards require exactly one subfolder under `videos/`, so it loads only for `videos/season-1/soup.vtt` and misses `trailer.vtt` and `extras/bread.vtt`."
+    - when: { header_key: paths, pattern: videos_deep, quotes: yes }
+      line: "Rule loads for 3 of 7 files—every subtitle in `videos`, and nothing else."
+      why: "`paths:` with `\"videos/**/*.vtt\"` matches `.vtt` files directly in `videos/` and in any season or nested subfolder, while skipping other folders and file types."
+      note: "A pattern starting with `videos/` parses without quotes too, though quoting every pattern keeps you safe."
+    - when: { header_key: paths, pattern: videos_deep, quotes: no }
+      line: "Rule loads for 3 of 7 files—every subtitle in `videos`, and nothing else."
+      why: "`paths:` with `videos/**/*.vtt` parses cleanly because it starts with `videos/`, not `*`, so it matches every `.vtt` file under `videos` at any depth and nothing else."
+      note: "Always wrap patterns that start with `*` or contain `{...}` in quotes so YAML parses them cleanly."

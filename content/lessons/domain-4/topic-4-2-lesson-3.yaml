@@ -7,14 +7,14 @@ display_order: 3
 is_lab: true
 learning_goal: >
   Audit and repair a structured extraction tool schema with explicit nullable fields,
-  typed object arrays, and source provenance fields, step through a bounded
-  validation-retry state machine separating schema errors, semantic mismatches, and
-  contradictory sources, and diagnose flawed retry loop code before committing records.
+  typed object arrays, and source provenance fields, classify schema faults, semantic
+  mismatches, and contradictory sources, and build a complete bounded repair request with
+  staging before committing live records.
 summary: >
   Hands-on Exercise 3 A2UI lab for Helios Freight Logistics: repair the broken
-  extract_shipment_manifest schema with a typed line_items
-  object array, and section-and-quote provenance fields; exercise bounded single-retry
-  repair and contradiction handover in SimulationLab; and diagnose a flawed retry handler.
+  extract_shipment_manifest schema with a typed line_items object array and
+  section-and-quote provenance fields; triage freight manifest faults in a What-if lab;
+  and build a complete repair call in a Request lab.
 task_statement_ids:
   - "4.3"
   - "4.4"
@@ -43,7 +43,8 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d4_t2_l3_ex3_validation_sim
   - asset_d4_t2_l3_ex3_schema_inspector
-  - asset_d4_t2_l3_ex3_check
+  - asset_d4_t2_l3_freight_facts_lab
+  - asset_d4_t2_l3_repair_request
 
 quiz_asset_ids:
   - asset_d4_t2_l3_quiz_1
@@ -57,8 +58,8 @@ teaching_beats:
       Inspecting extract_shipment_manifest.schema.json to identify structural errors
       (wrong schema key, undeclared required field, sparse descriptions) and extraction
       design flaws (packed text field needing an array of objects, missing section and
-      quote provenance fields, and closed enum
-      lacking an escape hatch).
+      quote provenance fields, missing calculated_total_usd and conflict_detected fields,
+      and closed enum lacking an escape hatch).
     exam_traps:
       - "Assuming a schema that parses as valid JSON automatically enforces Anthropic input_schema rules, typed arrays, provenance checks, and nullable safety"
     check_goal: "Learner predicts API errors and design gaps before running validateConfig, then lists every schema error and design gap."
@@ -67,15 +68,15 @@ teaching_beats:
     learner:
       title: "Audit a broken shipping schema"
       explain: |
-        In this lab, Helios Freight Logistics pulls billing data out of parsed shipping manifests. Its starter tool file `extract_shipment_manifest.schema.json` is valid JSON, but that only proves the brackets and commas are right.
+        In this lab, Helios Freight Logistics pulls billing data from parsed shipping manifests. Its starter tool file `extract_shipment_manifest.schema.json` (using `incoterm` shipping codes like FOB, CIF, DDP) is valid JSON, which only proves the brackets and commas are right.
 
-        Audit the file in two passes. First, the **structure**: would Anthropic's API accept these keys, and does every name in `required` exist in `properties`?
+        Audit it in two passes. First, **structure**: will Anthropic's API accept these keys, and does every name in `required` exist in `properties`?
 
-        Second, the **extraction design**. Take each field and ask three questions:
+        Second, **extraction design**. For each field, ask:
 
-        - Could a real manifest leave Claude with no honest value to put here?
-        - Could your code use the value without picking text apart?
-        - Could your code check the value against the manifest?
+        - Could a manifest leave Claude with no honest value?
+        - Can code use each value without splitting text?
+        - Can code verify totals against the page and spot disagreements via `calculated_total_usd` and `conflict_detected`?
       try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports. The check doesn't cover unusual shipping terms, so if you noted them, keep them for the next step."
       opener: "Welcome to the Helios Freight lab! Before clicking Check my work, tell me two things: what would stop the API right away, and which field worries you most when a manifest is messy?"
       starters:
@@ -90,10 +91,11 @@ teaching_beats:
       strict: true, additionalProperties: false, matching properties/required, clear
       descriptions, nullable optional fields kept in required (rather than "N/A"
       placeholders), an "other" + nullable detail escape hatch, a typed array of objects
-      with items replacing a packed string, and section + exact-quote provenance fields.
+      with items replacing a packed string, calculated_total_usd and conflict_detected
+      fields, and section + exact-quote provenance fields.
     exam_traps:
       - "Leaving optional fields as non-nullable strings with prose instructions to write 'N/A', or packing repeating line items into one delimited string"
-    check_goal: "Learner turns the packed text field into a typed array of closed objects with numeric charges, enables strict mode, adds source_section and source_quote, keeps the broker field nullable, and clears every error and warning, then compares the 'other' option in Reference diff."
+    check_goal: "Learner turns the packed text field into a typed array of closed objects with numeric charges, enables strict mode, adds calculated_total_usd, conflict_detected, source_section, and source_quote, keeps the broker field nullable, and clears every error and warning, then compares the 'other' option in Reference diff."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
     pinned_source_refs:
@@ -102,17 +104,18 @@ teaching_beats:
     learner:
       title: "Repair the schema to fit real manifests"
       explain: |
-        Rebuild the schema for these needs:
+        Rebuild the schema for six needs:
 
-        - Domestic shipments have no customs broker, so keep `null` there. A filler like `"N/A"` looks like a real ID and breaks lookups.
-        - Some manifests print unusual shipping terms, and staff want the original wording.
-        - Finance adds up the charges in code, so each SKU (product code) and charge needs its own typed value.
-        - Auditors look up the declared total on the page. Add two top-level fields beside `declared_total_usd`: `source_section` (where it is printed) and `source_quote` (the exact words).
+        - Domestic shipments have no customs broker; keep `null` there instead of `"N/A"`.
+        - Unusual shipping terms need their original wording.
+        - Finance adds charges in code, so each SKU and charge needs typed fields.
+        - Auditors verify `declared_total_usd` using top-level `source_section` and `source_quote` (exact words).
+        - Staff must see when printed figures disagree. Add `calculated_total_usd` (the charges added up) and `conflict_detected` (true if the manifest contradicts itself).
         - `port_of_entry` is no longer collected.
 
-        Keep every field in `required` so gaps stay visible, and describe each one clearly. Set `"strict": true`, and `"additionalProperties": false` on every object, including line items.
+        Keep every field in `required` with clear descriptions, set `"strict": true`, and add `"additionalProperties": false` on every object, including line items.
       try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare how you handled unusual shipping terms."
-      opener: "Work through the five needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance be able to do afterwards?"
+      opener: "Work through the six needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance and staff be able to do afterwards?"
       starters:
         - "How do I nest an object inside an array schema?"
         - "What should a good field description say?"
@@ -121,63 +124,63 @@ teaching_beats:
   - beat_id: beat_3_semantic_vs_syntactic_faults
     title: "Stepping Through Schema Errors, Wrong Math & Contradictions"
     target_concept: >
-      Using the validation_retry SimulationLab to trace syntactic schema faults (when
-      strict enforcement is off or interrupted), schema-valid semantic mismatches
-      (a line sum that differs from the declared total) repaired via one bounded turn
-      carrying the difference, and self-contradictory source manifests routed
-      straight to human review, while recognizing the API has no built-in setting for
-      checking totals.
+      Identifying which fact decides between repairing with the exact error, adding an
+      unsent document and repairing, asking a person (repair cap reached or self-contradicting
+      manifest with waived fee counted), or never resending the same request unchanged unless
+      the API was too busy; reading extracted data only at tool_use (strict tool) or end_turn
+      (structured outputs); and handling schema faults with one retry and safe fallback.
     exam_traps:
-      - "Treating a green JSON Schema check as proof that extracted numeric totals reconcile, or assuming an API flag verifies cross-field math"
-    check_goal: "Learner runs the mismatched-total single-repair path, the contradictory-source handover, and the schema-error bounded retry + safe fallback path in the simulator using Run event, and explains when to retry once versus escalate right away."
+      - "Treating a green JSON Schema check as proof that extracted numeric totals reconcile, resending the same request unchanged, or repairing when the limit is reached or the manifest contradicts itself"
+    check_goal: "Learner identifies the deciding fact in the freight case and switches single facts across all guided rounds to distinguish repair, adding an unsent letter, and asking a person."
     asset_ids:
-      - asset_d4_t2_l3_ex3_validation_sim
+      - asset_d4_t2_l3_freight_facts_lab
+    another_way_simulators:
+      - "validation_retry"
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
       - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
     learner:
       title: "Test schema errors, bad math, and conflicts"
       explain: |
-        Even with a repaired schema, manifest `mfst_7419` can fail in three ways.
+        Before reading extracted data from a reply, check `stop_reason`: read data only at `tool_use` (strict tool) or `end_turn` (structured outputs).
 
-        A **schema fault** is a missing field or a choice outside the list. It can happen when strict mode is off or a reply is cut short. It gets one retry with the exact error. If that fails, stop and leave saved records untouched.
+        Even with a repaired schema, a freight manifest can still fail. A **schema fault**—a missing field or disallowed choice when strict mode is off—gets one retry with the exact error (a cut-off reply needs a higher `max_tokens`; one or two repairs is our advice, not a docs rule). If that fails, stop and leave saved records untouched.
 
-        A **meaning fault** passes every schema check, yet the line items don't add up to `declared_total_usd`. Your code catches it. Compare the draft with the printed figures: if Claude misread one, send one repair with the difference.
-
-        A **contradiction** is in the source itself: printed figures disagree, or one line cancels another. Set `conflict_detected` and ask a person, because no retry can settle it.
-      try_it: "Run three situations, using Reset between them. Each starts with \"Generate structured JSON candidate\". (1) The manifest prints a $1,200 charge, but Claude reads $700. (2) The $500 storage fee is stamped \"waived,\" so Claude leaves it out, but the printed total still includes it. (3) A required field is missing, and still missing after the retry. For each one, choose the events that match and click Run event."
-      opener: "Before you run anything, make a prediction for each of the three situations: does it need a retry, a repair, or a person? Then run them and see whether the simulator agrees."
+        Other faults pass every schema check. Use the case below to see which facts change the right move.
+      try_it: "Read the freight case below, click the sentence that decides the best answer, then work through each round by switching one fact at a time."
+      opener: "Claude's freight draft says $700 instead of $1,200, and one answer is marked best at the start. Read the three facts carefully—which one forces that choice?"
       starters:
-        - "Why can't strict mode catch a wrong total?"
-        - "What happens if the single repair fails?"
-        - "What should the reviewer receive?"
+        - "Why check stop_reason before reading tool or JSON data?"
+        - "When is sending the same request again ever right?"
+        - "What happens to saved freight records when a draft fails?"
 
   - beat_id: beat_4_bounded_repair_and_fallback
     title: "Bounded Self-Repair & Safe Fallback Verification"
     target_concept: >
-      Diagnosing a capped repair loop in production TypeScript code that sends the exact error
-      but not the failed draft, so fixed mistakes return (asset_d4_t2_l3_ex3_check, repair
-      tickets), and designing a safe bounded self-repair rewrite that caps retry attempts, passes specific field-level
-      validator diagnostics and prior draft back on each repair turn, stages drafts
-      before committing, and routes exhausted failures to human quarantine without
-      altering committed state.
+      Testing what happens on a follow-up repair request when each of the three inputs
+      (original source text, last draft, and exact error/limit) is included or omitted,
+      and pairing complete repair calls with staging drafts in memory, bounded repair caps
+      (one or two repairs as practical advice), and human quarantine queues so saved records
+      stay untouched.
     exam_traps:
-      - "Retrying indefinitely without passing validator diagnostics or mutating committed records on failure"
-    check_goal: "Learner diagnoses the missing prior draft in the repair-ticket spot_the_bug check and explains the safe bounded-repair rewrite."
+      - "Omitting the original text, the last draft, or the measured error on a repair call, retrying indefinitely, or mutating committed records on failure"
+    check_goal: "Learner tests repair-call combinations for a museum wall text translation and sees why sending original text, last translation, and measured length and limit together is required."
     asset_ids:
-      - asset_d4_t2_l3_ex3_check
+      - asset_d4_t2_l3_repair_request
     learner:
       title: "Spot the bug in a retry handler"
       explain: |
-        Now move from the simulator to production code, where subtle reliability bugs often hide. A sound handler follows four habits before writing to a live store.
+        A reliable repair loop protects live data before writing anything new. Hold every candidate draft in memory or a staging table so previously saved records stay untouched until every check passes.
 
-        First, hold every candidate in memory so previously saved records stay untouched until every check passes. Second, set a small, fixed retry cap (typically one or two attempts) for fixable slips. Third, pass the source text, prior JSON draft, and exact failing field rule on each repair turn. Fourth, route exhausted or unfixable documents with their error notes into a human review queue so one damaged file never stalls the pipeline.
-      try_it: "Inspect extractRepairTicket in the quick check below and pick the design bug in how it repairs failed checks."
-      opener: "Read the clock repairer's function in this step line by line. Which production habits does it already follow, and what does Claude receive on the second repair?"
+        Cap repair attempts at a small, fixed number—our advice (not a docs rule) is one or two repairs—so a stubborn document never loops forever. When repairs run out, send the draft and its error notes to a human review queue.
+
+        Each new API request starts fresh, so what you include in a repair call decides what comes back.
+      try_it: "Send the starting repair call for the museum wall text, inspect what comes back, then change the ticked boxes until the text fits and loses nothing."
+      opener: "The museum's 412-character translation is too long for a 300-character sign, and its title was already fixed once. Send the starting request first—what went wrong in Claude's reply?"
       starters:
-        - "How should the retry message be formatted?"
-        - "Why stage drafts before writing to live rows?"
-        - "What details belong in a human review queue?"
+        - "Does Claude remember the previous translation on a new API call?"
+        - "Why stage drafts instead of updating live records right away?"
+        - "What should go into a human review queue after repairs run out?"
 
 checked_facts:
   - id: contradiction_goes_to_a_person
@@ -188,6 +191,7 @@ checked_facts:
       - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
     official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=23"
     steps:
+      - beat_2_schema_repair_verification
       - beat_3_semantic_vs_syntactic_faults
   - id: keep_both_totals
     wrong_belief: "Your own sum is always the right total, so save it over the printed one."
@@ -196,6 +200,7 @@ checked_facts:
       - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
     official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=18"
     steps:
+      - beat_2_schema_repair_verification
       - beat_3_semantic_vs_syntactic_faults
   - id: null_for_a_missing_value
     wrong_belief: "A text such as \"N/A\" is a good way to show that a value is missing."

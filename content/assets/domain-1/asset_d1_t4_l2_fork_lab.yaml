@@ -1,0 +1,157 @@
+asset_id: asset_d1_t4_l2_fork_lab
+lesson_id: topic-1-4-lesson-2
+widget_kind: what_if_lab
+title: "Testing Monday's decision on Tuesday's code"
+task_statement_ids:
+  - "1.7"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  Do not tell the learner which choice reaches the goal, what each fork knows about Monday,
+  or what happens to Monday's conversation before they run the lab. After they reach the goal
+  and try the other choices, help them contrast all five: resumed session (all of Monday,
+  adds to Monday's conversation), forked session (copy of Monday and new session_id, leaves
+  Monday as it was), new subagent (its own prompt, brief, CLAUDE.md, reports back to Monday),
+  forked subagent (copy of Monday, reports back to Monday), and skill with context: fork
+  (skill text and CLAUDE.md, not Monday's chat, reports back to Monday). Remind them that
+  none of the forks copies files on disk by default, so give a fork its own file for notes.
+lab:
+  form: guess_and_run
+  goal: "Test Monday's decision on today's code. Leave Monday's conversation as it was."
+  controls:
+    - type: options
+      id: runner
+      label: "Who gets the job?"
+      stacked: true
+      start: resumed_session
+      options:
+        - { id: resumed_session, label: "The same session, resumed" }
+        - { id: forked_session, label: "A forked session" }
+        - { id: new_subagent, label: "A new subagent" }
+        - { id: forked_subagent, label: "A forked subagent" }
+        - { id: skill_fork, label: "A skill with `context: fork`" }
+    - type: ticks
+      id: extras
+      label: "What goes with it?"
+      ticks:
+        - { id: monday_decision, label: "Monday's decision", start: false }
+        - { id: file_changed, label: "The coupon file has changed", start: false }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_three, label: "All three are right" }
+      - { id: two_right, label: "Two are right" }
+      - { id: one_right, label: "Only one is right" }
+  rows:
+    - id: decision
+      title: "Monday's decision"
+      outcomes:
+        - when: { runner: [resumed_session, forked_session, forked_subagent] }
+          right: true
+          text: "Coupon comes off before tax."
+        - when: { runner: [new_subagent, skill_fork], monday_decision: true }
+          right: true
+          text: "Coupon comes off before tax."
+        - when: { runner: [new_subagent, skill_fork], monday_decision: false }
+          right: false
+          text: "Coupon comes off after tax."
+    - id: today_file
+      title: "Today's file"
+      outcomes:
+        - when: { runner: [resumed_session, forked_session, forked_subagent], file_changed: true }
+          right: true
+          text: "The test calls `applyDiscount()`."
+        - when: { runner: [resumed_session, forked_session, forked_subagent], file_changed: false }
+          right: false
+          text: "The test calls `applyCoupon()`."
+        - when: { runner: [new_subagent, skill_fork] }
+          right: true
+          text: "The test calls `applyDiscount()`."
+    - id: monday_chat
+      title: "Monday's conversation"
+      outcomes:
+        - when: { runner: forked_session }
+          right: true
+          text: "Stays as it was."
+        - when: { runner: [resumed_session, new_subagent, forked_subagent, skill_fork] }
+          right: false
+          text: "Gets longer."
+  results:
+    - when: { runner: resumed_session, file_changed: false, monday_decision: false }
+      line: "Only one is right."
+      why: "A resumed session starts with all of Monday, including the old coupon file, so the test calls `applyCoupon()` and adds to Monday's conversation."
+    - when: { runner: resumed_session, file_changed: false, monday_decision: true }
+      line: "Only one is right."
+      why: "A resumed session starts with all of Monday, including the old coupon file, so the test calls `applyCoupon()` and adds to Monday's conversation."
+      note: "Passing Monday's decision changes nothing here, because the resumed session already has it."
+    - when: { runner: resumed_session, file_changed: true, monday_decision: false }
+      line: "Two are right."
+      why: "A resumed session starts with all of Monday; telling it the file changed makes it read `applyDiscount()`, but the work still extends Monday's conversation."
+    - when: { runner: resumed_session, file_changed: true, monday_decision: true }
+      line: "Two are right."
+      why: "A resumed session starts with all of Monday; telling it the file changed makes it read `applyDiscount()`, but the work still extends Monday's conversation."
+      note: "Passing Monday's decision changes nothing here, because the resumed session already has it."
+    - when: { runner: forked_session, file_changed: false, monday_decision: false }
+      line: "Two are right."
+      why: "A forked session starts with a copy of Monday and a new `session_id`, leaving Monday's conversation as it was, but it still uses Monday's old `applyCoupon()` until told the file changed."
+    - when: { runner: forked_session, file_changed: false, monday_decision: true }
+      line: "Two are right."
+      why: "A forked session starts with a copy of Monday and a new `session_id`, leaving Monday's conversation as it was, but it still uses Monday's old `applyCoupon()` until told the file changed."
+      note: "Passing Monday's decision changes nothing here, because the fork already copied Monday."
+    - when: { runner: forked_session, file_changed: true }
+      line: "All three are right."
+      why: "A forked session starts with a copy of Monday and a new `session_id`, reads today's `applyDiscount()` when told the file changed, and leaves Monday's conversation as it was."
+      note: "You can go back to Monday's conversation or fork it again. A fork shares the folder, so give it its own file for notes."
+    - when: { runner: new_subagent, monday_decision: false, file_changed: false }
+      line: "Only one is right."
+      why: "A new subagent starts with its own prompt, your brief and `CLAUDE.md`, so it reads today's file fresh, misses Monday's decision, and reports back into Monday's conversation."
+    - when: { runner: new_subagent, monday_decision: false, file_changed: true }
+      line: "Only one is right."
+      why: "A new subagent starts with its own prompt, your brief and `CLAUDE.md`, so it reads today's file fresh, misses Monday's decision, and reports back into Monday's conversation."
+      note: "Telling it the file changed changes nothing here, because it never saw Monday's old file."
+    - when: { runner: new_subagent, monday_decision: true, file_changed: false }
+      line: "Two are right."
+      why: "A new subagent starts with its own prompt, your brief and `CLAUDE.md`, so passing Monday's decision gets the test right on today's file, but it still reports back into Monday's conversation."
+    - when: { runner: new_subagent, monday_decision: true, file_changed: true }
+      line: "Two are right."
+      why: "A new subagent starts with its own prompt, your brief and `CLAUDE.md`, so passing Monday's decision gets the test right on today's file, but it still reports back into Monday's conversation."
+      note: "Telling it the file changed changes nothing here, because it never saw Monday's old file."
+    - when: { runner: forked_subagent, file_changed: false, monday_decision: false }
+      line: "Only one is right."
+      why: "A forked subagent starts with a copy of Monday, including the old coupon file, so the test calls `applyCoupon()` and reports back into Monday's conversation."
+    - when: { runner: forked_subagent, file_changed: false, monday_decision: true }
+      line: "Only one is right."
+      why: "A forked subagent starts with a copy of Monday, including the old coupon file, so the test calls `applyCoupon()` and reports back into Monday's conversation."
+      note: "Passing Monday's decision changes nothing here, because the forked subagent already copied Monday."
+    - when: { runner: forked_subagent, file_changed: true, monday_decision: false }
+      line: "Two are right."
+      why: "A forked subagent starts with a copy of Monday; telling it the file changed makes it read `applyDiscount()`, but it still reports back into Monday's conversation."
+    - when: { runner: forked_subagent, file_changed: true, monday_decision: true }
+      line: "Two are right."
+      why: "A forked subagent starts with a copy of Monday; telling it the file changed makes it read `applyDiscount()`, but it still reports back into Monday's conversation."
+      note: "Passing Monday's decision changes nothing here, because the forked subagent already copied Monday."
+    - when: { runner: skill_fork, monday_decision: false, file_changed: false }
+      line: "Only one is right."
+      why: "A skill with `context: fork` starts with the skill's text and `CLAUDE.md`, not Monday's chat, so it reads today's file fresh, misses Monday's decision, and reports back into Monday's conversation."
+    - when: { runner: skill_fork, monday_decision: false, file_changed: true }
+      line: "Only one is right."
+      why: "A skill with `context: fork` starts with the skill's text and `CLAUDE.md`, not Monday's chat, so it reads today's file fresh, misses Monday's decision, and reports back into Monday's conversation."
+      note: "Telling it the file changed changes nothing here, because it never saw Monday's old file."
+    - when: { runner: skill_fork, monday_decision: true, file_changed: false }
+      line: "Two are right."
+      why: "A skill with `context: fork` starts with the skill's text and `CLAUDE.md`, so passing Monday's decision gets the test right on today's file, but it still reports back into Monday's conversation."
+    - when: { runner: skill_fork, monday_decision: true, file_changed: true }
+      line: "Two are right."
+      why: "A skill with `context: fork` starts with the skill's text and `CLAUDE.md`, so passing Monday's decision gets the test right on today's file, but it still reports back into Monday's conversation."
+      note: "Telling it the file changed changes nothing here, because it never saw Monday's old file."

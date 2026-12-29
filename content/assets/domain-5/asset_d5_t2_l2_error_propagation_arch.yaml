@@ -2,7 +2,7 @@ asset_id: asset_d5_t2_l2_error_propagation_arch
 lesson_id: topic-5-2-lesson-2
 widget_kind: scenario_walkthrough
 title: "Walkthrough: An Incident Review With Three Subagents"
-subtitle: "Make three error-handling calls for a multi-agent incident review after a site slowdown."
+subtitle: "Make two error-handling calls for a multi-agent incident review after a site slowdown."
 task_statement_ids:
   - "5.3"
 source_refs:
@@ -13,12 +13,10 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three progressive decisions in an incident-review coordinator:
+  Guide the learner through two progressive decisions in an incident-review coordinator:
   returning a structured error envelope (errorCategory='transient', isRetryable=true, the scope
-  and an alternative source) when the metrics store is closed, separating a verified empty deploy check from a permanent
-  HTTP 403 and temporary HTTP 429/503 responses, and isolating a failed Edge-Delivery worker
-  after capped HTTP 503 retries so completed peer results are preserved alongside explicit
-  unverified gaps.
+  and an alternative source) when the metrics store is closed, and separating a verified empty
+  deploy check from a permanent HTTP 403 and temporary HTTP 429/503 responses.
 stages:
   - stage_id: stage_typed_envelope
     beat_id: beat_1_typed_failure_envelopes
@@ -87,7 +85,7 @@ stages:
           counting them as clean clears three regions that nobody inspected.
         tradeoff_note: "Zero matches from a healthy check confirms clean status; an execution error means the source was never checked."
         risk_level: high
-        next_stage_id: stage_isolate_partial_success
+        next_stage_id: null
       - choice_id: retry_403_and_429_same_schedule
         label: "Count Deploy-History as checked, and retry the three regions a few times before reporting any of them as a gap"
         consequence_markdown: >
@@ -97,7 +95,7 @@ stages:
           the revoked key.
         tradeoff_note: "Separate temporary errors (429 rate limits, 503 outages) from permanent permission errors (403) before retrying."
         risk_level: medium
-        next_stage_id: stage_isolate_partial_success
+        next_stage_id: null
       - choice_id: separate_empty_perm_and_transient
         label: "Count Deploy-History as checked, retry US-West and Asia-Pacific, and report Europe as needing its access restored"
         consequence_markdown: >
@@ -107,43 +105,4 @@ stages:
           hears about the key right away.
         tradeoff_note: "Verified empty results, permanent 403 errors, and temporary 429 or 503 errors each follow distinct paths."
         risk_level: low
-        next_stage_id: stage_isolate_partial_success
-
-  - stage_id: stage_isolate_partial_success
-    beat_id: beat_3_preserving_partial_successes
-    title: "Decision 3: When the Retries Run Out"
-    prompt_markdown: >
-      After a small, capped number of local retries, US-West is still rate limited (HTTP
-      429) and Asia-Pacific is still down (HTTP 503), so the worker has used up its retry
-      cap. Edge-Delivery sends back its error envelope. Deploy-History has finished, and
-      Metrics has read the backup copy, which stops at midnight. How should the coordinator
-      proceed?
-    context_note: "The finished review goes to the on-call engineers."
-    choices:
-      - choice_id: isolate_and_preserve_peers
-        label: "Carry on with the Deploy-History and Metrics findings, and pass the Edge-Delivery error details into the final report"
-        consequence_markdown: >
-          Responders immediately see that zero recent deploys ran and get latency data for the
-          7 database servers up to midnight. The final report also lists what is still
-          unchecked: the hour after midnight and the three Edge-Delivery regions.
-        tradeoff_note: "Isolating worker faults preserves healthy peer work while keeping unverified parts visible."
-        risk_level: low
-        next_stage_id: null
-      - choice_id: abort_entire_postmortem
-        label: "Stop this review and start it again once Edge-Delivery recovers, so the findings all come from the same complete run"
-        consequence_markdown: >
-          A clean rerun sounds tidy, but it throws away verified Deploy-History and
-          server readings that engineers could act on right now. One regional outage
-          leaves them with nothing.
-        tradeoff_note: "Never discard finished work from healthy peers just because one parallel worker failed."
-        risk_level: high
-        next_stage_id: null
-      - choice_id: keep_polling_edge_cdn
-        label: "Hold the report and let Edge-Delivery keep trying the failed regions until they answer, so the review goes out complete"
-        consequence_markdown: >
-          Uncapped retries stall the parent coordinator for the entire outage, blocking
-          responders from seeing completed Deploy-History and Metrics findings while hammering
-          an unhealthy service.
-        tradeoff_note: "Always cap retries so one stuck worker cannot hang the parent coordinator."
-        risk_level: medium
         next_stage_id: null

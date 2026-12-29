@@ -40,7 +40,7 @@ server_only:
     opt_62956yfv: "Returning a deny result with a clear reason blocks the 2,400-row deletion and lets Claude adapt, such as proposing a smaller batch or escalating."
     opt_fpawu69g: "Without a reason, Claude has nothing to change its approach on, so it often tries the blocked call again."
     opt_4gc98wmf: "Allowing the call deletes all 2,400 rows immediately, and prompt reminders alone do not enforce hard runtime limits."
-    opt_dkf85c9g: "Pre-approving purge_archive_records in allowedTools skips canUseTool altogether, and auditing afterward cannot restore deleted rows."
+    opt_dkf85c9g: "Pre-approving purge_archive_records in allowedTools skips canUseTool for that tool, and auditing afterward cannot restore deleted rows."
   explanation_summary: >
     Use `canUseTool` to pause unapproved tools for human review before execution, and return
     a clear denial message when a reviewer rejects the call so Claude understands the rule

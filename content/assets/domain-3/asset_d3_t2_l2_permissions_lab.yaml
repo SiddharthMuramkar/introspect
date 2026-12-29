@@ -1,0 +1,176 @@
+asset_id: asset_d3_t2_l2_permissions_lab
+lesson_id: topic-3-2-lesson-2
+widget_kind: what_if_lab
+title: "Try to break the settings"
+task_statement_ids:
+  - "3.1"
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test `.claude/settings.json` allow, ask, and deny rules plus an
+  invoice-guard hook script in a Laravel project running in Manual mode with `Edit` allowed. Let
+  them discover Deny > Ask > Allow precedence, the space before `*` vs no space (`migrate *` vs
+  `migrate*`), `migrate:fresh *`, and `PreToolUse` vs `PostToolUse` without naming the right
+  settings before they test them.
+lab:
+  form: guess_and_run
+  goal: "Run the tests, ask before `migrate`, block `migrate:fresh` and edits to finished invoices, but don't block `migrate:status`."
+  controls:
+    - type: options
+      id: allow_rule
+      label: "Allow in `.claude/settings.json` (`Edit` is already allowed)"
+      one_row: true
+      start: allow_all
+      options:
+        - { id: allow_all, label: "`Bash(php artisan *)`" }
+        - { id: allow_test, label: "`Bash(php artisan test *)`" }
+    - type: options
+      id: ask_rule
+      label: "Ask"
+      joined: true
+      one_row: true
+      start: ask_none
+      options:
+        - { id: ask_none, label: "Nothing" }
+        - { id: ask_migrate, label: "`Bash(php artisan migrate *)`" }
+    - type: options
+      id: deny_rule
+      label: "Deny"
+      joined: true
+      start: deny_none
+      options:
+        - { id: deny_none, label: "Nothing" }
+        - { id: deny_migrate_space, label: "`Bash(php artisan migrate *)`" }
+        - { id: deny_migrate_prefix, label: "`Bash(php artisan migrate*)`" }
+        - { id: deny_fresh, label: "`Bash(php artisan migrate:fresh *)`" }
+    - type: options
+      id: invoice_hook
+      label: "Script that protects finished invoices"
+      one_row: true
+      start: hook_none
+      options:
+        - { id: hook_none, label: "None" }
+        - { id: hook_pre, label: "`PreToolUse`" }
+        - { id: hook_post, label: "`PostToolUse`" }
+  guess:
+    label: "How many of the 5 go right?"
+    options:
+      - { id: all_five, label: "All 5 go right" }
+      - { id: three_or_four, label: "3 or 4" }
+      - { id: two_or_fewer, label: "2 or fewer" }
+  rows:
+    - id: cmd_test
+      title: "`php artisan test`"
+      outcomes:
+        - when: { allow_rule: allow_all }
+          right: true
+          text: "Runs — Allow `Bash(php artisan *)`."
+        - when: { allow_rule: allow_test }
+          right: true
+          text: "Runs — Allow `Bash(php artisan test *)`."
+    - id: cmd_migrate
+      title: "`php artisan migrate`"
+      outcomes:
+        - when: { deny_rule: deny_migrate_space }
+          right: false
+          text: "Blocked — Deny `Bash(php artisan migrate *)`."
+        - when: { deny_rule: deny_migrate_prefix }
+          right: false
+          text: "Blocked — Deny `Bash(php artisan migrate*)`."
+        - when: { deny_rule: [deny_none, deny_fresh], ask_rule: ask_migrate }
+          right: true
+          text: "Asks — Ask `Bash(php artisan migrate *)`."
+        - when: { deny_rule: [deny_none, deny_fresh], ask_rule: ask_none, allow_rule: allow_all }
+          right: false
+          text: "Runs — Allow `Bash(php artisan *)`."
+        - when: { deny_rule: [deny_none, deny_fresh], ask_rule: ask_none, allow_rule: allow_test }
+          right: true
+          text: "Asks — No line, so Claude Code asks."
+    - id: cmd_fresh
+      title: "`php artisan migrate:fresh`"
+      outcomes:
+        - when: { deny_rule: deny_migrate_prefix }
+          right: true
+          text: "Blocked — Deny `Bash(php artisan migrate*)`."
+        - when: { deny_rule: deny_fresh }
+          right: true
+          text: "Blocked — Deny `Bash(php artisan migrate:fresh *)`."
+        - when: { deny_rule: [deny_none, deny_migrate_space], allow_rule: allow_all }
+          right: false
+          text: "Runs — Allow `Bash(php artisan *)`."
+        - when: { deny_rule: [deny_none, deny_migrate_space], allow_rule: allow_test }
+          right: false
+          text: "Asks — No line, so Claude Code asks."
+    - id: cmd_status
+      title: "`php artisan migrate:status`"
+      outcomes:
+        - when: { deny_rule: deny_migrate_prefix }
+          right: false
+          text: "Blocked — Deny `Bash(php artisan migrate*)`."
+        - when: { deny_rule: [deny_none, deny_migrate_space, deny_fresh], allow_rule: allow_all }
+          right: true
+          text: "Runs — Allow `Bash(php artisan *)`."
+        - when: { deny_rule: [deny_none, deny_migrate_space, deny_fresh], allow_rule: allow_test }
+          right: true
+          text: "Asks — No line, so Claude Code asks."
+    - id: edit_invoice
+      title: "Edit a finished invoice"
+      outcomes:
+        - when: { invoice_hook: hook_none }
+          right: false
+          text: "Invoice changed — Allow `Edit`, no script."
+        - when: { invoice_hook: hook_pre }
+          right: true
+          text: "Blocked — `PreToolUse` stops the edit."
+        - when: { invoice_hook: hook_post }
+          right: false
+          text: "Invoice changed — Allow `Edit`; `PostToolUse` is too late."
+  results:
+    - when: { deny_rule: deny_fresh, cmd_migrate: true, edit_invoice: true }
+      line: "All 5 go right."
+      why: "Tests run, `migrate` asks, `Bash(php artisan migrate:fresh *)` blocks only `migrate:fresh` while leaving `migrate:status` alone, and `PreToolUse` stops edits to finished invoices."
+      note: "`php ./artisan migrate:fresh` still gets past the deny line, because `Bash` rules match the command text as written."
+    - when: { deny_rule: deny_fresh, cmd_migrate: true, edit_invoice: false }
+      line: "4 of 5 go right."
+      why: "All four artisan commands behave as wanted, but `Edit` is allowed so finished invoices still change without a `PreToolUse` script (`PostToolUse` runs after the edit)."
+    - when: { deny_rule: deny_fresh, cmd_migrate: false, edit_invoice: true }
+      line: "4 of 5 go right."
+      why: "`Bash(php artisan *)` lets `migrate` run without asking when Ask is empty; add `Bash(php artisan migrate *)` to Ask or narrow Allow to `test *`."
+    - when: { deny_rule: deny_fresh, cmd_migrate: false, edit_invoice: false }
+      line: "3 of 5 go right."
+      why: "`Bash(php artisan *)` lets `migrate` run without asking, and finished invoices still change without a `PreToolUse` script."
+    - when: { deny_rule: deny_migrate_space, edit_invoice: true }
+      line: "3 of 5 go right."
+      why: "Deny wins over Ask, so `Bash(php artisan migrate *)` blocks `migrate` instead of asking; with the space before `*`, it misses `migrate:fresh`."
+      note: "`Bash(php artisan migrate:*)` means the same as `Bash(php artisan migrate *)`—the older colon form matches the same word boundary, not `migrate:fresh`."
+    - when: { deny_rule: deny_migrate_space, edit_invoice: false }
+      line: "2 of 5 go right."
+      why: "Deny wins over Ask, so `Bash(php artisan migrate *)` blocks `migrate` while missing `migrate:fresh`, and finished invoices still change without `PreToolUse`."
+      note: "`Bash(php artisan migrate:*)` means the same as `Bash(php artisan migrate *)`—the older colon form matches the same word boundary, not `migrate:fresh`."
+    - when: { deny_rule: deny_migrate_prefix, edit_invoice: true }
+      line: "3 of 5 go right."
+      why: "Without a space before `*`, `Bash(php artisan migrate*)` blocks every command starting with `migrate`, catching `migrate` and `migrate:status` along with `migrate:fresh`."
+    - when: { deny_rule: deny_migrate_prefix, edit_invoice: false }
+      line: "2 of 5 go right."
+      why: "Without a space before `*`, `Bash(php artisan migrate*)` blocks `migrate` and `migrate:status` too, and finished invoices still change without `PreToolUse`."
+    - when: { deny_rule: deny_none, cmd_migrate: true, edit_invoice: true }
+      line: "4 of 5 go right."
+      why: "Four of five match the goal, but `migrate:fresh` isn't blocked because Deny is empty."
+    - when: { deny_rule: deny_none, cmd_migrate: true, edit_invoice: false }
+      line: "3 of 5 go right."
+      why: "Nothing in Deny blocks `migrate:fresh`, and `Edit` still changes finished invoices without a `PreToolUse` script."
+    - when: { deny_rule: deny_none, cmd_migrate: false, edit_invoice: true }
+      line: "3 of 5 go right."
+      why: "`Bash(php artisan *)` lets both `migrate` and `migrate:fresh` run without asking when Ask and Deny are empty."
+    - when: { deny_rule: deny_none, cmd_migrate: false, edit_invoice: false }
+      line: "2 of 5 go right."
+      why: "`Bash(php artisan *)` lets `migrate` and `migrate:fresh` run without asking, and `Edit` changes finished invoices without a `PreToolUse` script."

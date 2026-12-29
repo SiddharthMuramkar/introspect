@@ -1203,12 +1203,15 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       expect(dry.played.at(-1)).toBe('reset');
 
       // Independently check bar growth >= 15% from opening/max/min pre-send token totals.
+      const limitTokens = lab.limit_tokens;
+      expect(limitTokens).toBeDefined();
+      if (limitTokens === undefined) throw new Error(`${assetId} expected limit_tokens`);
       const { screen } = sizeForm.open(lab);
       const allTotals: number[] = [];
       const walk = (idx: number, acc: LabSettings) => {
         if (idx === lab.controls.length) {
           const req = buildSizeRequest(screen, { settings: acc, changed: false });
-          expect(req.totalTokens).toBeLessThanOrEqual(lab.limit_tokens);
+          expect(req.totalTokens).toBeLessThanOrEqual(limitTokens);
           allTotals.push(req.totalTokens);
           return;
         }
@@ -1228,7 +1231,7 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       };
       walk(0, {});
 
-      const growth = (Math.max(...allTotals) - Math.min(...allTotals)) / lab.limit_tokens;
+      const growth = (Math.max(...allTotals) - Math.min(...allTotals)) / limitTokens;
       expect(growth, `${assetId} bar growth ${growth}`).toBeGreaterThanOrEqual(0.15);
     }
   });

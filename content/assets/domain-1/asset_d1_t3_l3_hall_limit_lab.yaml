@@ -1,0 +1,161 @@
+asset_id: asset_d1_t3_l3_hall_limit_lab
+lesson_id: topic-1-3-lesson-3
+widget_kind: what_if_lab
+title: "The hall for a weekend"
+task_statement_ids:
+  - "1.4"
+  - "1.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they configure the tennis club's hall-booking limit (agent may book up to 4
+  hours; only the manager may approve longer) for a 4-hour party and Marta Ruiz's (member 318)
+  20-hour weekend tournament. Do not reveal the winning limit, rule, or tick boxes before the
+  learner tests them. Point out that a 24-hour limit lets the weekend through with no note, a
+  prompt reminder can be skipped, a warning log comes too late after booking, a 2-hour limit stops
+  the 4-hour party too, and a complete handoff note needs four details (member, hours, cause, and
+  recommended action) so the manager can decide without asking back.
+lab:
+  form: guess_and_run
+  goal: "Book the party. Give the manager all they need to decide on the weekend."
+  controls:
+    - type: options
+      id: hour_limit
+      label: "The limit"
+      start: limit_2
+      options:
+        - { id: limit_2, label: "2 hours" }
+        - { id: limit_4, label: "4 hours" }
+        - { id: limit_24, label: "24 hours" }
+    - type: options
+      id: above_limit
+      label: "Above the limit"
+      start: prompt_remind
+      options:
+        - { id: prompt_remind, label: "Remind Claude in the prompt" }
+        - { id: book_and_warn, label: "Book it and log a warning" }
+        - { id: stop_and_note, label: "Stop it and send the manager a note" }
+    - type: ticks
+      id: note_fields
+      joined: true
+      ticks:
+        - { id: has_cause, label: "The note gives the cause", start: false }
+        - { id: has_action, label: "The note recommends an action", start: false }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: weekend_booked, label: "The weekend gets booked" }
+      - { id: manager_asks, label: "The manager has to ask back" }
+      - { id: manager_decides, label: "The manager can decide" }
+  rows:
+    - id: party
+      title: "The party (4 hours)"
+      outcomes:
+        - when: { hour_limit: limit_2, above_limit: stop_and_note }
+          right: false
+          text: "Stopped—4 hours crosses the 2-hour limit, so the hook blocks a party the agent should book."
+        - when: { hour_limit: limit_2, above_limit: prompt_remind }
+          right: true
+          text: "Booked—Claude skips the prompt reminder this time, so the 4-hour party goes through."
+        - when: { hour_limit: limit_2, above_limit: book_and_warn }
+          right: true
+          text: "Booked—the agent books the 4-hour party and logs a warning."
+        - when: { hour_limit: [limit_4, limit_24] }
+          right: true
+          text: "Booked—4 hours is within the limit."
+    - id: weekend
+      title: "Marta's weekend (20 hours)"
+      outcomes:
+        - when: { hour_limit: limit_24 }
+          right: false
+          text: "Booked—20 hours is under the 24-hour limit, so the agent books the weekend itself."
+        - when: { hour_limit: [limit_2, limit_4], above_limit: prompt_remind }
+          right: false
+          text: "Booked—Claude skips the prompt reminder this time and books all 20 hours."
+        - when: { hour_limit: [limit_2, limit_4], above_limit: book_and_warn }
+          right: false
+          text: "Booked—the warning is logged only as the 20-hour booking runs, too late to stop it."
+        - when: { hour_limit: [limit_2, limit_4], above_limit: stop_and_note }
+          right: true
+          text: "Stopped—a `PreToolUse` hook denies the 20-hour booking before it runs."
+    - id: note
+      title: "The note to the manager"
+      outcomes:
+        - when: { hour_limit: limit_24 }
+          right: false
+          text: "No note sent—nothing crossed the 24-hour limit."
+        - when: { hour_limit: [limit_2, limit_4], above_limit: prompt_remind }
+          right: false
+          text: "No note sent—Claude skipped the reminder this time and booked the weekend."
+        - when: { hour_limit: [limit_2, limit_4], above_limit: book_and_warn }
+          right: false
+          text: "No note sent—only an after-the-fact warning was logged."
+        - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: false, has_action: false }
+          right: false
+          text: '"Marta Ruiz (member 318), 20 hours." Cause and recommended action are missing, so the manager has to ask back.'
+        - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: true, has_action: false }
+          right: false
+          text: '"Marta Ruiz (member 318), 20 hours. For a tournament. The agent may book 2 hours." Recommended action is missing, so the manager has to ask back.'
+        - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: false, has_action: true }
+          right: false
+          text: '"Marta Ruiz (member 318), 20 hours. Allow it. The hall is free." Cause is missing, so the manager has to ask back.'
+        - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: true, has_action: true }
+          right: true
+          text: '"Marta Ruiz (member 318), 20 hours. For a tournament. The agent may book 2 hours. Allow it. The hall is free."'
+        - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: false, has_action: false }
+          right: false
+          text: '"Marta Ruiz (member 318), 20 hours." Cause and recommended action are missing, so the manager has to ask back.'
+        - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: true, has_action: false }
+          right: false
+          text: '"Marta Ruiz (member 318), 20 hours. For a tournament. The agent may book 4 hours." Recommended action is missing, so the manager has to ask back.'
+        - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: false, has_action: true }
+          right: false
+          text: '"Marta Ruiz (member 318), 20 hours. Allow it. The hall is free." Cause is missing, so the manager has to ask back.'
+        - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: true, has_action: true }
+          right: true
+          text: '"Marta Ruiz (member 318), 20 hours. For a tournament. The agent may book 4 hours. Allow it. The hall is free."'
+  results:
+    - when: { hour_limit: limit_24 }
+      line: "The weekend gets booked."
+      why: "Both 4 hours and 20 hours sit below a 24-hour limit, so the agent books the party and Marta's weekend with no note to the manager."
+      note: 'Nothing crosses 24 hours, so "Above the limit" and both tick boxes have no effect here.'
+    - when: { hour_limit: [limit_2, limit_4], above_limit: prompt_remind }
+      line: "The weekend gets booked."
+      why: "A reminder in the prompt cannot stop a tool call; Claude skips it this time and books Marta's 20-hour weekend with no note."
+      note: "No note is sent, so both tick boxes have no effect here."
+    - when: { hour_limit: [limit_2, limit_4], above_limit: book_and_warn }
+      line: "The weekend gets booked."
+      why: "Booking first and logging a warning comes too late—Marta's 20-hour weekend is already booked, with no note for the manager."
+      note: "No note is sent, so both tick boxes have no effect here."
+    - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: false, has_action: false }
+      line: "The manager has to ask back—and the party was stopped too."
+      why: "A 2-hour limit stops both the 20-hour weekend and the 4-hour party, and the note leaves out both the cause and a recommended action."
+    - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: true, has_action: false }
+      line: "The manager has to ask back—and the party was stopped too."
+      why: "A 2-hour limit stops the 4-hour party along with the weekend, and the note gives the cause but leaves out a recommended action."
+    - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: false, has_action: true }
+      line: "The manager has to ask back—and the party was stopped too."
+      why: "A 2-hour limit stops the 4-hour party along with the weekend, and the note recommends an action but leaves out the cause."
+    - when: { hour_limit: limit_2, above_limit: stop_and_note, has_cause: true, has_action: true }
+      line: "The manager can decide—but the party was stopped too."
+      why: "The note gives the manager all four details for Marta's weekend, yet a 2-hour limit also blocks the 4-hour party the agent should book."
+    - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: false, has_action: false }
+      line: "The manager has to ask back."
+      why: "The 4-hour limit lets the party book and stops Marta's weekend, but the note leaves out both the cause and a recommended action."
+    - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: true, has_action: false }
+      line: "The manager has to ask back."
+      why: "The 4-hour limit lets the party book and stops Marta's weekend, and the note gives the cause but leaves out a recommended action."
+    - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: false, has_action: true }
+      line: "The manager has to ask back."
+      why: "The 4-hour limit lets the party book and stops Marta's weekend, and the note recommends an action but leaves out the cause."
+    - when: { hour_limit: limit_4, above_limit: stop_and_note, has_cause: true, has_action: true }
+      line: "The manager can decide."
+      why: "A 4-hour `PreToolUse` limit books the party, stops Marta's 20-hour weekend, and sends a four-part note (member, hours, cause, and recommended action) so the manager can decide right away."
