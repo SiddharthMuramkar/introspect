@@ -27,7 +27,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'verify-email',
   'page-not-found',
 
-  // Course (10)
+  // Course (12)
   'course-new',
   'course-part-way',
   'course-test-failed',
@@ -38,6 +38,8 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'topic-test-failed',
   'about-exam',
   'about-exam-open',
+  'about-exam-words',
+  'about-exam-differences',
 
   // Lesson page (10)
   'lesson',
@@ -133,7 +135,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   // New view (1)
   'another-way',
 
-  // Topic Test (12)
+  // Topic Test (13)
   'test-start',
   'test-start-practice',
   'test-start-running',
@@ -146,6 +148,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'test-results-practice',
   'test-results-fail',
   'test-results-round-done',
+  'test-results-difference',
 
   // Mock Exam (20)
   'mocks',
