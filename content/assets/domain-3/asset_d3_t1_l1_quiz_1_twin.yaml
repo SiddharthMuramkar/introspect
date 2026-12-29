@@ -1,0 +1,50 @@
+asset_id: asset_d3_t1_l1_quiz_1_twin
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Missing Format Habit Across Four Repos"
+check_id: chk_d3_t1_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_memory_scopes
+twin_of_asset_id: asset_d3_t1_l1_quiz_1
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >-
+  Match each instruction file to both its audience and how many repositories it covers.
+  CLAUDE.local.md stays private to one repo, whereas personal habits needed across every
+  repo on a laptop belong in user scope.
+prompt_markdown: >-
+  A developer maintains four ticketing repos (`box-office`, `seat-map`, `scanner-web`, and
+  `payout-worker`). They want Claude to write bullet-point pull request summaries across
+  every repo on their laptop, without imposing that habit on teammates. They save the rule
+  in gitignored `box-office/CLAUDE.local.md`, yet Claude ignores it when launched in
+  `seat-map`. Where should they place this rule?
+options:
+  - option_id: opt_t3111a_r7k2
+    label: "Move the rule to `~/.claude/CLAUDE.md` and delete `box-office/CLAUDE.local.md`"
+  - option_id: opt_t3111b_m4p8
+    label: "Move the rule to `box-office/CLAUDE.md` and commit it to git"
+  - option_id: opt_t3111c_v9x3
+    label: "Move the rule to `box-office/.claude/CLAUDE.md` and add it to `.gitignore`"
+  - option_id: opt_t3111d_q6n5
+    label: "Keep `box-office/CLAUDE.local.md` in place and remove it from `.gitignore`"
+server_only:
+  correct_option_ids:
+    - opt_t3111a_r7k2
+  per_option_rationales:
+    opt_t3111a_r7k2: "`~/.claude/CLAUDE.md` holds personal defaults that load across every repository on your machine without affecting teammates, whereas `CLAUDE.local.md` applies only inside `box-office`."
+    opt_t3111b_m4p8: "Committing `box-office/CLAUDE.md` shares the personal habit with teammates cloning `box-office`, and it still never loads in `seat-map`, `scanner-web`, or `payout-worker`."
+    opt_t3111c_v9x3: "`box-office/.claude/CLAUDE.md` is still scoped to the `box-office` repository, so gitignoring it leaves the other three ticketing repos without the rule."
+    opt_t3111d_q6n5: "Removing `CLAUDE.local.md` from `.gitignore` leaks personal notes to teammates who clone `box-office`, and git does not copy files into separate repositories."
+  explanation_summary: >-
+    The deciding fact is that this personal habit must follow one developer across every
+    repository on their laptop rather than stay inside one repo. Unlike per-repo private
+    notes—which belong in gitignored `./CLAUDE.local.md`—personal defaults for all repos
+    belong in `~/.claude/CLAUDE.md`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

@@ -1,0 +1,48 @@
+asset_id: asset_d3_t2_l1_quiz_3_twin
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Stopping Two Skills From Colliding"
+check_id: chk_d3_t2_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_allowed_tools_and_invocation
+twin_of_asset_id: asset_d3_t2_l1_quiz_3
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >-
+  Check which description accurately names contrast-check's task and target elements while
+  drawing a clear boundary away from its sibling skill theme-tokens.
+prompt_markdown: >-
+  A concert-ticketing React repo defines two auto-invocable skills: `theme-tokens` (edits
+  Tailwind color variables) and `contrast-check` (measures button and text readability
+  ratios). Today `contrast-check` has `description: "Handles styling, colors, and UI work."`
+  Whenever engineers ask to update a brand color variable, Claude starts `contrast-check`
+  instead of `theme-tokens`. Which `description` should replace it on `contrast-check`?
+options:
+  - option_id: opt_t3213a_n5b8
+    label: "`\"Updates Tailwind color tokens and dark-mode variables, skipping contrast audits.\"`"
+  - option_id: opt_t3213b_q7m3
+    label: "`\"Checks button and text contrast ratios for readability, skipping token updates.\"`"
+  - option_id: opt_t3213c_w2v6
+    label: "`\"Adjusts heading font scales and line-height tokens, skipping color contrast.\"`"
+  - option_id: opt_t3213d_j4r9
+    label: "`\"Updates Tailwind color variables and checks button contrast ratios, skipping spacing.\"`"
+server_only:
+  correct_option_ids:
+    - opt_t3213b_q7m3
+  per_option_rationales:
+    opt_t3213a_n5b8: "This describes `theme-tokens`'s job rather than `contrast-check`'s, so Claude would still invoke `contrast-check` for color-variable edits and skip it for contrast audits."
+    opt_t3213b_q7m3: "It states `contrast-check`'s exact task and target elements in plain words while drawing a boundary against token updates, separating it cleanly from `theme-tokens`."
+    opt_t3213c_w2v6: "This describes font-scale and line-height work instead of contrast auditing, so Claude would fail to match readability requests to `contrast-check`."
+    opt_t3213d_j4r9: "Claiming Tailwind color-variable updates keeps the overlap with `theme-tokens`, so brand-color change requests will still collide with `contrast-check`."
+  explanation_summary: >-
+    Claude matches skills from their names and `description` fields before opening the body.
+    When sibling skills collide, narrow the `description` to name the skill's exact task,
+    target elements, and boundary away from overlapping skills in plain words.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

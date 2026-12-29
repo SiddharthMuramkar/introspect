@@ -1,0 +1,59 @@
+asset_id: asset_d3_t3_l1_quiz_2_twin
+lesson_id: topic-3-3-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Checking Explore Subagent Tool Boundaries"
+check_id: chk_d3_t3_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_when_to_plan
+twin_of_asset_id: asset_d3_t3_l1_quiz_2
+task_statement_ids:
+  - "3.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Check each task against the built-in Explore subagent's tool list: it includes search,
+  Bash, and MCP tools while excluding Edit, Write, and NotebookEdit.
+prompt_markdown: >-
+  You hand the four-part request above to Claude Code's built-in Explore subagent while
+  normal session permissions allow those commands. Which statement matches Explore's
+  built-in tool boundaries?
+code_language: markdown
+code_snippet: |
+  Tasks for built-in Explore subagent:
+  - Task A: Search `services/` across 24 Express apps for `parseLegacyCookie()`.
+  - Task B: Run `npm install --package-lock-only` via `Bash` in `services/orders/`.
+  - Task C: Query an MCP docs server for the cookie migration guide.
+  - Task D: Call `Edit` to replace `parseLegacyCookie()` in `services/auth/index.ts`.
+options:
+  - option_id: opt_t3312a_v9h3
+    label: "Explore can run Tasks B and D; Task A is excluded from its tools"
+  - option_id: opt_t3312b_z4w8
+    label: "Explore can run Tasks A and C; Task B is excluded from its tools"
+  - option_id: opt_t3312c_r6c2
+    label: "Explore can run Tasks B and C; Task D is excluded from its tools"
+  - option_id: opt_t3312d_f5x7
+    label: "Explore can run Tasks A and D; Task C is excluded from its tools"
+server_only:
+  correct_option_ids:
+    - opt_t3312c_r6c2
+  per_option_rationales:
+    opt_t3312a_v9h3: "Explore is designed for broad code search (Task A) and excludes `Edit` (Task D), not the reverse."
+    opt_t3312b_z4w8: "Explore includes `Bash` (Task B) alongside search and MCP tools, which is why a shell command run by Explore can still change files."
+    opt_t3312c_r6c2: "Built-in Explore includes `Bash` (Task B) and MCP tools (Task C) as well as search, while excluding file-editing tools (`Edit`, `Write`, `NotebookEdit`, blocking Task D)."
+    opt_t3312d_f5x7: "Explore includes MCP tools (Task C) and excludes `Edit` (Task D), so Task D is the blocked tool call."
+  explanation_summary: >-
+    Claude Code's built-in Explore subagent isolates noisy multi-file discovery and returns
+    a concise summary. Its tool set includes search, `Bash` (Task B), and MCP tools (Task C),
+    while excluding `Edit`, `Write`, and `NotebookEdit` (Task D).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

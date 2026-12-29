@@ -1,0 +1,63 @@
+asset_id: asset_d2_t3_l2_quiz_2_twin
+lesson_id: topic-2-3-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Fetching One Error-Code Guide"
+check_id: chk_d2_t3_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_discovery_and_read_flow
+twin_of_asset_id: asset_d2_t3_l2_quiz_2
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Check which stage of Resource access has already finished in the snippet. Discovery via
+  resources/list already returned lightweight metadata, so fetching that single guide's
+  Markdown body takes resources/read with its exact uri.
+prompt_markdown: >-
+  A client just received the `resources/list` reply above from a backend team's error-code
+  MCP server (holding 40 static Markdown guides). A developer picks `422 Validation Error`
+  in the host UI to inspect its full troubleshooting text. Which JSON-RPC request should
+  the client send next?
+code_language: json
+code_snippet: |
+  {
+    "resources": [
+      {
+        "uri": "errcodes://http/422-validation",
+        "name": "422 Validation Error",
+        "description": "Causes and fixes for HTTP 422 responses",
+        "mimeType": "text/markdown"
+      }
+    ]
+  }
+options:
+  - option_id: opt_t2322a_k3w7
+    label: "Send `resources/list` so the server returns lightweight metadata entries with each static error guide's URI and MIME type"
+  - option_id: opt_t2322b_m8v2
+    label: "Send `resources/read` with one error guide's exact `uri` so the server returns that single guide's full Markdown body"
+  - option_id: opt_t2322c_d5n9
+    label: "Send `resources/templates/list` so the server returns parameterized RFC 6570 URI templates for looking up error guides"
+  - option_id: opt_t2322d_t6h4
+    label: "Send `tools/call` with a keyword argument so the server runs a filtered search and returns matching error guides"
+server_only:
+  correct_option_ids:
+    - opt_t2322b_m8v2
+  per_option_rationales:
+    opt_t2322a_k3w7: "The client already ran `resources/list` and received the metadata entry; calling it again repeats catalog discovery instead of loading the Markdown text."
+    opt_t2322b_m8v2: "Once `resources/list` supplies the exact `uri` (`errcodes://http/422-validation`), sending `resources/read` with that URI fetches only that single guide's Markdown body on demand."
+    opt_t2322c_d5n9: "`resources/templates/list` discovers parameterized templates for large unenumerated collections, whereas the client already holds the static URI for this guide."
+    opt_t2322d_t6h4: "`tools/call` executes an MCP Tool from `tools/list`, whereas the developer picked a static Resource URI that is fetched directly through `resources/read`."
+  explanation_summary: "MCP splits Resource access into discovery and on-demand reading: `resources/list` returns compact metadata (`uri`, `name`, `description`, and `mimeType`), and once a user or host selects an item, the client sends `resources/read` with that entry's exact `uri` to load only its body."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-resources"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/architecture-overview"
+      scope_constraint: standard

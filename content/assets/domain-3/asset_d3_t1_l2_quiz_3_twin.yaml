@@ -1,0 +1,49 @@
+asset_id: asset_d3_t1_l2_quiz_3_twin
+lesson_id: topic-3-1-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Matching Two Sibling Folders With Braces"
+check_id: chk_d3_t1_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_glob_precision
+twin_of_asset_id: asset_d3_t1_l2_quiz_3
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >-
+  Check where the brace group is anchored relative to the project root, and remember that **
+  matches both zero and multiple nested subfolders beneath each named directory.
+prompt_markdown: >-
+  An art-auction app sets `paths: ["client/{bidding,catalog}/**/*.tsx"]` in
+  `.claude/rules/a11y.md`. The repo has four components:
+  `client/admin/bidding/banner.tsx`, `client/bidding/live/drawer.tsx`,
+  `client/internal/catalog/footer.tsx`, and `client/catalog/header.tsx`. Which files cause
+  `a11y.md` to load when Claude edits them in separate sessions?
+options:
+  - option_id: opt_t3123a_g4v8
+    label: "`banner.tsx` and `drawer.tsx`; `footer.tsx` and `header.tsx` stay unloaded"
+  - option_id: opt_t3123b_k7c3
+    label: "`banner.tsx` and `footer.tsx`; `drawer.tsx` and `header.tsx` stay unloaded"
+  - option_id: opt_t3123c_n2x5
+    label: "`footer.tsx` and `header.tsx`; `banner.tsx` and `drawer.tsx` stay unloaded"
+  - option_id: opt_t3123d_p9t6
+    label: "`drawer.tsx` and `header.tsx`; `banner.tsx` and `footer.tsx` stay unloaded"
+server_only:
+  correct_option_ids:
+    - opt_t3123d_p9t6
+  per_option_rationales:
+    opt_t3123a_g4v8: "`banner.tsx` sits under `client/admin/bidding/` (not directly under `client/bidding/`), and `{bidding,catalog}` includes `client/catalog/header.tsx` too."
+    opt_t3123b_k7c3: "There is no `**` before `{bidding,catalog}`, so extra folders (`admin/` and `internal/`) stop `banner.tsx` and `footer.tsx` from matching."
+    opt_t3123c_n2x5: "`footer.tsx` sits under `client/internal/catalog/` (which misses the anchor), while `client/bidding/live/drawer.tsx` matches the `bidding` branch of the braces."
+    opt_t3123d_p9t6: "`{bidding,catalog}` anchored right under `client/` covers both nested `client/bidding/live/drawer.tsx` and direct `client/catalog/header.tsx`, while excluding `admin/` and `internal/`."
+  explanation_summary: >-
+    The deciding fact is that brace expansion `{bidding,catalog}` is anchored directly after
+    `client/` to cover two sibling folders rather than one. Both
+    `client/bidding/live/drawer.tsx` and `client/catalog/header.tsx` match via `**`, while
+    `client/admin/bidding/banner.tsx` and `client/internal/catalog/footer.tsx` stay excluded.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

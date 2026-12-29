@@ -1,0 +1,57 @@
+asset_id: asset_d4_t2_l1_quiz_2_twin
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Seven Routes, Four Slots"
+check_id: chk_d4_t2_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_tool_schema_anatomy
+twin_of_asset_id: asset_d4_t2_l1_quiz_2
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >-
+  All four choices are real Anthropic tool-schema repairs. Check what `save_routes` already
+  declares correctly (`input_schema`, `strict: true`, `additionalProperties: false`, matching
+  `required` keys, descriptions) to see why numbered slots and mixed TTL units are the real gaps.
+prompt_markdown: >-
+  An API gateway importer defines a `strict: true` tool `save_routes` using `input_schema`,
+  with `additionalProperties: false` on each object, matching `properties` and `required`
+  keys, and clear field descriptions. It stores routes in four numbered objects
+  (`route_1` to `route_4`), each with string `path` and numeric `cache_ttl`. Seven-route
+  manifests drop three routes, and `2m` becomes `2` while `120s` becomes `120`. Which
+  update fixes both issues?
+options:
+  - option_id: opt_t4212a_p8r4
+    label: "Replace numbered route fields with a `routes` array of objects and add a prompt rule giving `cache_ttl` in seconds."
+  - option_id: opt_t4212b_s3v7
+    label: "Rename `save_routes`'s schema field to snake_case `input_schema` and set `\"strict\": true` so `cache_ttl` stays numeric."
+  - option_id: opt_t4212c_k5j2
+    label: "Add `\"additionalProperties\": false` on each route object and declare all `required` keys under `save_routes` `properties`."
+  - option_id: opt_t4212d_z6h9
+    label: "Add a typed `items` object schema to the `routes` array and add clear unit descriptions to `path` and `cache_ttl`."
+server_only:
+  correct_option_ids:
+    - opt_t4212a_p8r4
+  per_option_rationales:
+    opt_t4212a_p8r4: "Replacing fixed numbered slots with an array of typed objects handles any route count, and a prompt rule normalizes `2m` and `120s` to `120`."
+    opt_t4212b_s3v7: "`save_routes` already uses `input_schema` and `strict: true`, which enforce numeric types but neither fix fixed-slot truncation nor convert minutes to seconds."
+    opt_t4212c_k5j2: "Each object already sets `additionalProperties: false` and matches `required` with `properties`, leaving both the four-slot cap and mixed TTL units broken."
+    opt_t4212d_z6h9: "There is no `routes` array yet—routes sit in `route_1` to `route_4`—and descriptions already exist without converting `2m` into seconds."
+  explanation_summary: >-
+    Model variable-length repeating records in `input_schema` using `"type": "array"` with
+    typed object `items` rather than numbered slots. Because JSON Schema enforces value
+    types rather than units, pair the array schema with a prompt format rule converting
+    each `cache_ttl` into seconds.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

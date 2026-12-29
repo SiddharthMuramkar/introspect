@@ -1,0 +1,54 @@
+asset_id: asset_d1_t2_l3_quiz_1_twin
+lesson_id: topic-1-2-lesson-3
+widget_kind: concept_check
+title: "Twin 1: A Transient 503 in a 60-Day Audit"
+check_id: chk_d1_t2_l3_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_parallel_dispatch_loop
+twin_of_asset_id: asset_d1_t2_l3_quiz_1
+task_statement_ids:
+  - "1.2"
+  - "1.3"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >-
+  Read isRetryable alongside reason and API limits. Because query_commit_log accepts 60 days,
+  plenty of CI time remains, and the 503 is marked isRetryable: true, keep the two completed
+  reports and retry only catalog-svc with the same 60-day brief.
+prompt_markdown: >-
+  A release-audit coordinator runs three parallel subagents to scan `storefront-ui`,
+  `inventory-api`, and `catalog-svc` for deprecated calls over the past 60 days.
+  `query_commit_log` supports up to 90 days, plenty of CI time remains, and no backup mirror
+  exists. Two workers finish with sourced findings. The `catalog-svc` worker returns
+  `failed_call`: `query_commit_log`, `reason`: `503 temporary service unavailable`,
+  `isRetryable`: `true`. What should the coordinator do next?
+options:
+  - option_id: opt_t1231a_k7v2
+    label: "Keep the two finished reports and list `catalog-svc` as an open gap with its error reason"
+  - option_id: opt_t1231b_n3w6
+    label: "Keep the two finished reports and re-dispatch `catalog-svc` split into two 30-day windows"
+  - option_id: opt_t1231c_m4r8
+    label: "Keep the two finished reports and retry `catalog-svc` using the same 60-day query brief"
+  - option_id: opt_t1231d_p9x5
+    label: "Keep the two finished reports and re-dispatch `catalog-svc` against a read-only mirror"
+server_only:
+  correct_option_ids:
+    - opt_t1231c_m4r8
+  per_option_rationales:
+    opt_t1231a_k7v2: "Surfacing an open gap is for unrecoverable failures or exhausted budgets; here `isRetryable: true` and plenty of CI time mean giving up now drops recoverable `catalog-svc` coverage."
+    opt_t1231b_n3w6: "`query_commit_log` already supports up to 90 days, so the 60-day range is valid; splitting into two 30-day calls does not fix a transient 503 outage."
+    opt_t1231c_m4r8: "Because `isRetryable` is `true` for a temporary 503 outage and time remains, preserve the two completed sibling reports and retry only `catalog-svc` with the same 60-day brief."
+    opt_t1231d_p9x5: "The scenario states that no backup mirror exists, so dispatching `catalog-svc` against a read-only mirror cannot recover the missing commit scan."
+  explanation_summary: "The deciding fact is that `isRetryable` is `true` for a transient `503` outage while `query_commit_log` accepts 60 days and CI time remains, rather than a non-retryable parameter cap. Preserve the completed sibling reports and retry only `catalog-svc` with the same 60-day brief."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

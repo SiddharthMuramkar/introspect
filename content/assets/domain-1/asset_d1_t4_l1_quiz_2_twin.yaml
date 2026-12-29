@@ -1,0 +1,51 @@
+asset_id: asset_d1_t4_l1_quiz_2_twin
+lesson_id: topic-1-4-lesson-1
+widget_kind: concept_check
+title: "Twin 2: The Renamed Webhook Key Across Files"
+check_id: chk_d1_t4_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_prompt_chaining_gates
+twin_of_asset_id: asset_d1_t4_l1_quiz_2
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Per-file calls already produce valid JSON with low false positives, and directory-scoped
+  subagents still split `routes/` from `workers/`. A final cross-file contract pass sees
+  both files together.
+prompt_markdown: >-
+  A CI job reviews an 18-file TypeScript pull request with one focused Claude call per
+  modified file. Per-file reports are valid JSON with low false positives, yet a bug ships:
+  `routes/checkout.ts` renamed webhook field `tax_total` to `tax_cents`, while
+  `workers/receipt.ts` still reads `payload.tax_total`. What stage should the pipeline add?
+options:
+  - option_id: opt_t1412a_b9n4
+    label: "Add a deterministic code gate validating all per-file JSON outputs before merge"
+  - option_id: opt_t1412b_f2x7
+    label: "Add an independent second-pass Claude reviewer filtering false positives from reports"
+  - option_id: opt_t1412c_k6r3
+    label: "Add a final pass comparing exported schemas and consumer reads across changed files"
+  - option_id: opt_t1412d_t8z5
+    label: "Add parallel subagents reviewing each repository directory before merging summaries"
+server_only:
+  correct_option_ids:
+    - opt_t1412c_k6r3
+  per_option_rationales:
+    opt_t1412a_b9n4: "Per-file reports already pass JSON validation. A schema gate on output formatting cannot detect a semantic field rename split across two source files."
+    opt_t1412b_f2x7: "False positives are already low, and filtering previously reported findings will never discover a cross-file bug that no per-file call noticed."
+    opt_t1412c_k6r3: "Per-file calls keep local attention sharp, while a separate cross-file integration pass inspects shared payload contracts across files and catches the `tax_total`/`tax_cents` break."
+    opt_t1412d_t8z5: "Partitioning by directory still places `routes/checkout.ts` and `workers/receipt.ts` in separate subagents, so neither subagent compares both ends of the webhook contract."
+  explanation_summary: "Focused per-file passes prevent attention dilution on large pull requests, but isolated calls cannot spot breaking changes spanning files. Adding a final cross-file integration pass comparing shared schemas and consumer reads catches mismatches like renamed webhook keys."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard

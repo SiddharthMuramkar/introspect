@@ -1,0 +1,52 @@
+asset_id: asset_d1_t4_l2_quiz_3_twin
+lesson_id: topic-1-4-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Seeding a Fresh Session After a Stack Switch"
+check_id: chk_d1_t4_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_2_resume_vs_fresh_summary
+twin_of_asset_id: asset_d1_t4_l2_quiz_3
+task_statement_ids:
+  - "1.7"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
+    scope_constraint: standard
+tutor_notes: >-
+  Match the degree of drift to the four session strategies: because 30 turns of client-side
+  architecture are now obsolete while three limits still hold, replace `sess_p19` with a
+  fresh seeded session.
+prompt_markdown: >-
+  In session `sess_p19`, Claude spent 30 turns designing a client-side WebP browser-worker
+  uploader around three fixed limits (25 MB max, 3-second p95 latency, EU storage). Product
+  has permanently replaced client-side WebP with a server-side AVIF pipeline, making the
+  earlier browser-worker architecture obsolete while those three limits still hold. The team
+  will not keep the old design. What should it do next?
+options:
+  - option_id: opt_t1423a_c8x3
+    label: "Resume `sess_p19` directly so Claude retains its prior constraints and design context"
+  - option_id: opt_t1423b_j4n7
+    label: "Resume `sess_p19` and name the changed requirements so Claude refreshes stale details"
+  - option_id: opt_t1423c_q2v5
+    label: "Replace `sess_p19` with a fresh session seeded with valid constraints and the new spec"
+  - option_id: opt_t1423d_w9h4
+    label: "Fork `sess_p19` with `forkSession: true` to explore the new spec beside the saved design"
+server_only:
+  correct_option_ids:
+    - opt_t1423c_q2v5
+  per_option_rationales:
+    opt_t1423a_c8x3: "Resuming directly keeps 30 turns of obsolete client-side browser-worker reasoning in context, biasing Claude toward patching the abandoned architecture."
+    opt_t1423b_j4n7: "Resume-and-refresh fits when prior reasoning still holds and a targeted file or value updated. Here the entire client-side architecture is invalidated."
+    opt_t1423c_q2v5: "Replacing `sess_p19` with a fresh seeded session preserves the three still-valid limits and states the server-side AVIF spec without dragging 30 turns of obsolete conclusions along."
+    opt_t1423d_w9h4: "Forking preserves the old design for comparison and still copies 30 turns of obsolete client-side reasoning into the new session when the team is discarding that approach."
+  explanation_summary: "When heavy architectural drift invalidates prior reasoning, start a fresh session rather than resuming or forking stale history. Seed the new session with the constraints that still hold plus the updated spec, omitting superseded rules and derived plans."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
+      scope_constraint: standard

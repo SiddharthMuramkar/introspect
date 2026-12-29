@@ -1,0 +1,62 @@
+asset_id: asset_d5_t1_l1_quiz_3_twin
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Fifteen Raw Webhook Logs"
+check_id: chk_d5_t1_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_trimming_raw_tool_outputs
+twin_of_asset_id: asset_d5_t1_l1_quiz_3
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what the payload above already includes versus what still inflates the context
+  window. The summary, headings, and counts are already built in code, while 39 unused JSON
+  fields remain in every record.
+prompt_markdown: >-
+  A webhook triage script joins 15 MySQL delivery logs into the payload above for a status
+  check needing only `endpoint_url`, `status_code`, and `error_code` (full records remain
+  in MySQL). Even with the code-computed summary and headings, the 42-field JSON blobs add
+  38,000 tokens of header noise per turn and weaken recall. What should change?
+code_language: markdown
+code_snippet: |
+  KEY FINDINGS (computed in code)
+  Total webhooks: 15 | Failing: 1 (https://api.acme.test/hook-9 -> 502)
+
+  ## Webhook 1: https://api.acme.test/hook-1
+  { "endpoint_url": "...", "status_code": 200, "error_code": null,
+    "x_req_sig": "sha256=9f8...", "retry_backoff_ms": [200, 400],
+    ...37 more header and audit fields... }
+  ## Webhook 2: https://api.acme.test/hook-2
+  ... (14 more full 42-field records)
+options:
+  - option_id: opt_t5113a_w6k3
+    label: "Add a clear per-webhook heading above each delivery record before sending to Claude"
+  - option_id: opt_t5113b_n4p8
+    label: "Trim each delivery payload in code to required status fields before sending to Claude"
+  - option_id: opt_t5113c_q9t2
+    label: "Prepend a key-findings summary listing failing endpoints first before sending to Claude"
+  - option_id: opt_t5113d_r7h5
+    label: "Compute total and failing webhook counts in your script first before sending to Claude"
+server_only:
+  correct_option_ids:
+    - opt_t5113b_n4p8
+  per_option_rationales:
+    opt_t5113a_w6k3: "Each delivery record in the payload above already sits under its own `## Webhook N` heading, so headings are not what causes the 38,000-token bloat."
+    opt_t5113b_n4p8: "Stripping the 39 unneeded fields at the tool boundary removes 38,000 tokens of header noise while full records remain safe in MySQL, preventing context rot across turns."
+    opt_t5113c_q9t2: "The payload already opens with a `KEY FINDINGS` summary listing the failing endpoint first, yet 39 unused fields per record still crowd the window."
+    opt_t5113d_r7h5: "The script already computes `Total webhooks: 15 | Failing: 1` in code; the remaining recall risk comes from forwarding full 42-field JSON blobs alongside those totals."
+  explanation_summary: "The deciding fact flipped here: unlike a task needing every word of each report, this check already has headings, a top summary, and code-computed counts, yet needs only three of 42 fields while full logs stay in MySQL. Trim each delivery payload in code to required status fields so header noise stops weakening recall."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard

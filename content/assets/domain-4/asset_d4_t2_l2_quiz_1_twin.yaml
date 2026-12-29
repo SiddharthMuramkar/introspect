@@ -1,0 +1,66 @@
+asset_id: asset_d4_t2_l2_quiz_1_twin
+lesson_id: topic-4-2-lesson-2
+widget_kind: concept_check
+title: "Twin 1: Reversed Maintenance Window Dates"
+check_id: chk_d4_t2_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_two_layer_validation
+twin_of_asset_id: asset_d4_t2_l2_quiz_1
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >-
+  Check each two-layer invariant against the JSON payload: stop_reason is end_turn, the
+  quote appears verbatim under downtime, and stated_service_count matches the array length.
+  Only window_start and window_end are reversed, requiring a cross-field date check in code.
+prompt_markdown: >-
+  A status-page aggregator extracts vendor maintenance notices with `output_config.format`.
+  The reply below passed JSON Schema validation, and the quoted string appears word for word
+  under the vendor's `downtime` heading, yet saving it broke the calendar UI. Which
+  validation addition catches this exact defect before writing to Postgres?
+code_language: json
+code_snippet: |
+  {
+    "stop_reason": "end_turn",
+    "notice_section": "downtime",
+    "verbatim_quote": "03:00Z to 05:00Z: auth, billing, search",
+    "stated_service_count": 3,
+    "affected_services": ["auth", "billing", "search"],
+    "window_start": "2026-08-14T05:00:00Z",
+    "window_end": "2026-08-14T03:00:00Z"
+  }
+options:
+  - option_id: opt_t4221a_m7r4
+    label: "Check `stop_reason === \"end_turn\"` before parsing JSON, and retry cut-off responses with higher `max_tokens`"
+  - option_id: opt_t4221b_k3w9
+    label: "Verify `verbatim_quote` inside the named `notice_section` in code, rejecting quotes from other headings"
+  - option_id: opt_t4221c_v6n2
+    label: "Compare `stated_service_count` against `affected_services.length` in code, flagging mismatches with `conflict_detected`"
+  - option_id: opt_t4221d_p8q5
+    label: "Parse `window_start` and `window_end` in code, rejecting payloads where `window_end` precedes `window_start`"
+server_only:
+  correct_option_ids:
+    - opt_t4221d_p8q5
+  per_option_rationales:
+    opt_t4221a_m7r4: "Checking `stop_reason` is essential for cut-off replies, yet this payload already ended cleanly with `stop_reason: \"end_turn\"`."
+    opt_t4221b_k3w9: "Section-scoped quote verification catches wrong-heading quotes, yet the quote here already appears word for word under the `downtime` heading."
+    opt_t4221c_v6n2: "Comparing stated and counted items catches arithmetic mismatches, yet `stated_service_count` (`3`) already matches `affected_services.length` (`3`)."
+    opt_t4221d_p8q5: "JSON Schema validates individual ISO string formats, not chronological order across two fields. Comparing `window_end` against `window_start` in code catches the swapped timestamps (`03:00Z` before `05:00Z`)."
+  explanation_summary: >-
+    JSON Schema enforces syntax and single-field types, not cross-field semantics. Here
+    `stop_reason`, section-scoped quote, and service count all pass, while `window_end`
+    (`03:00Z`) precedes `window_start` (`05:00Z`). Add a deterministic post-schema date-order
+    check in application code before saving rows.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard

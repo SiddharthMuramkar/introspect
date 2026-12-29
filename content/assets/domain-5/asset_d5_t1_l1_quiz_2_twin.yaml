@@ -1,0 +1,52 @@
+asset_id: asset_d5_t1_l1_quiz_2_twin
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Four Docs for a CMS Bot"
+check_id: chk_d5_t1_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_progressive_disclosure
+twin_of_asset_id: asset_d5_t1_l1_quiz_2
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+tutor_notes: >-
+  Sort the four markdown files by whether they govern every conversation or only a subset,
+  not by popularity or severity. Universal policies belong at startup; situational manuals
+  belong in an on-demand index.
+prompt_markdown: >-
+  A headless CMS assistant uses four files: `ref-104.md` (45-page GraphQL manual, the top
+  topic yet unused in REST chats), `ref-218.md` (25-page multi-region failover runbook used
+  a few times a month), `ref-309.md` (half-page secret-redaction rule checked on every
+  reply), and `ref-422.md` (one-page deprecation rule checked in every thread). How should
+  you load them?
+options:
+  - option_id: opt_t5112a_h3x7
+    label: "Load `ref-104.md` and `ref-218.md` at startup, and index `ref-309.md` and `ref-422.md` for on-demand lookup"
+  - option_id: opt_t5112b_c8f4
+    label: "Load `ref-104.md` and `ref-309.md` at startup, and index `ref-218.md` and `ref-422.md` for on-demand lookup"
+  - option_id: opt_t5112c_j2z9
+    label: "Load `ref-309.md` and `ref-422.md` at startup, and index `ref-104.md` and `ref-218.md` for on-demand lookup"
+  - option_id: opt_t5112d_v5m6
+    label: "Load `ref-218.md` and `ref-422.md` at startup, and index `ref-104.md` and `ref-309.md` for on-demand lookup"
+server_only:
+  correct_option_ids:
+    - opt_t5112c_j2z9
+  per_option_rationales:
+    opt_t5112a_h3x7: "Preloading 70 pages of situational manuals (`ref-104.md` and `ref-218.md`) bloats ordinary chats, while indexing universal rules (`ref-309.md` and `ref-422.md`) risks turn-one policy breaks."
+    opt_t5112b_c8f4: "High usage does not make `ref-104.md` universal: REST chats would carry 45 unneeded pages while deferring `ref-422.md` risks breaking deprecation rules on turn one."
+    opt_t5112c_j2z9: "Both `ref-309.md` and `ref-422.md` govern every thread, so they belong in the startup system prompt. `ref-104.md` and `ref-218.md` apply selectively and load on demand."
+    opt_t5112d_v5m6: "`ref-218.md` is needed only a few times a month, while indexing `ref-309.md` risks leaking secrets on an opening reply before Claude looks the rule up."
+  explanation_summary: "Progressive disclosure separates universal rules from situational manuals by how often they apply. Load `ref-309.md` and `ref-422.md` at startup because they govern every chat, and list `ref-104.md` and `ref-218.md` in a compact index so Claude fetches them in full when needed."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard

@@ -1,0 +1,49 @@
+asset_id: asset_d3_t1_l2_quiz_2_twin
+lesson_id: topic-3-1-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Which Invoice Files Load a Single-Star Rule"
+check_id: chk_d3_t1_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_glob_precision
+twin_of_asset_id: asset_d3_t1_l2_quiz_2
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >-
+  Notice the pattern already uses valid forward slashes, so focus on the directory depth of
+  each file relative to a single * wildcard versus **.
+prompt_markdown: >-
+  An invoice-PDF service fixes its Windows slashes and sets
+  `paths: ["workers/invoices/*.ts"]` in `.claude/rules/pdf-layout.md`. In three separate
+  sessions started at the repo root, Claude edits `workers/invoices/totals.ts`,
+  `workers/invoices/export/render.ts`, and `workers/invoices/export/v2/watermark.ts`. Which
+  files cause `pdf-layout.md` to load?
+options:
+  - option_id: opt_t3122a_f8r4
+    label: "Only `totals.ts` loads the rule; both nested `export/` files stay unloaded"
+  - option_id: opt_t3122b_w3k7
+    label: "Only `export/render.ts` loads the rule; `totals.ts` and `v2/watermark.ts` stay unloaded"
+  - option_id: opt_t3122c_m6q2
+    label: "All three files (`totals.ts`, `export/render.ts`, and `v2/watermark.ts`) load the rule"
+  - option_id: opt_t3122d_b9n5
+    label: "None of the three files load the rule; all three stay unloaded"
+server_only:
+  correct_option_ids:
+    - opt_t3122a_f8r4
+  per_option_rationales:
+    opt_t3122a_f8r4: "With valid forward slashes, single `*` matches filenames directly inside `workers/invoices/` (`totals.ts`) and stops at folder boundaries, leaving nested `export/` files unloaded."
+    opt_t3122b_w3k7: "Matching only one level deeper (`export/render.ts`) would require `workers/invoices/*/*.ts`; single `*` directly after `invoices/` matches `totals.ts` instead."
+    opt_t3122c_m6q2: "Reaching nested subfolders like `export/` and `export/v2/` requires `**` (`workers/invoices/**/*.ts`); a single `*` cannot cross directory slashes."
+    opt_t3122d_b9n5: "Matching nothing happens with Windows backslashes or broken brackets; here the forward-slash glob is valid and matches `workers/invoices/totals.ts`."
+  explanation_summary: >-
+    The deciding fact is that the pattern uses valid forward slashes with a single `*` rather
+    than backslashes or `**`. Forward slashes let direct child `totals.ts` match, while
+    single `*` stays inside one folder—so reaching nested `export/render.ts` and
+    `v2/watermark.ts` requires `**` (`workers/invoices/**/*.ts`).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

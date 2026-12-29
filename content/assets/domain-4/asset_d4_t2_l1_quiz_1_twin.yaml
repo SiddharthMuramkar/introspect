@@ -1,0 +1,56 @@
+asset_id: asset_d4_t2_l1_quiz_1_twin
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Two Frontend Error Tickets"
+check_id: chk_d4_t2_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_nullable_and_unknown_fields
+twin_of_asset_id: asset_d4_t2_l1_quiz_1
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Compare both tickets against the listed enum values (`routing`, `caching`). Ticket A could
+  fit either listed value (`unclear`, `other_detail: null`), while Ticket B fits neither
+  listed value (`other`, populated `other_detail`). Both keys stay present since both are required.
+prompt_markdown: >-
+  In a strict frontend triage schema, `failure_area` allows `"routing"`, `"caching"`,
+  `"other"`, or `"unclear"`. `other_detail` has type `["string", "null"]` and holds a short
+  note when `failure_area` is `"other"`, or `null` otherwise. Both keys are in `required`.
+  Ticket A: "Stale /account view—either a bad redirect or a cached response." Ticket B:
+  "SVG logo renders upside down in Safari." Which output fits both tickets?
+options:
+  - option_id: opt_t4211a_x7b3
+    label: "Ticket A: `other`, `other_detail: \"account state\"`; Ticket B: `unclear`, `other_detail: null`"
+  - option_id: opt_t4211b_n4f8
+    label: "Ticket A: `unclear`, `other_detail: null`; Ticket B: `unclear`, `other_detail: null`"
+  - option_id: opt_t4211c_q2g6
+    label: "Ticket A: `other`, `other_detail: \"account state\"`; Ticket B: `other`, `other_detail: \"logo display\"`"
+  - option_id: opt_t4211d_w9m5
+    label: "Ticket A: `unclear`, `other_detail: null`; Ticket B: `other`, `other_detail: \"logo display\"`"
+server_only:
+  correct_option_ids:
+    - opt_t4211d_w9m5
+  per_option_rationales:
+    opt_t4211a_x7b3: "This reverses both tickets: Ticket A could fit two listed categories (`routing` or `caching`), whereas Ticket B clearly matches neither listed value."
+    opt_t4211b_n4f8: "Ticket A is rightly `unclear`, yet Ticket B is not ambiguous between listed categories—an upside-down SVG is clearly an unlisted failure type (`other`)."
+    opt_t4211c_q2g6: "Ticket B is rightly `other`, yet Ticket A could match `routing` or `caching` rather than falling outside the enum, so it belongs under `unclear`."
+    opt_t4211d_w9m5: "Ticket A fits two listed categories so it uses `unclear` with `other_detail: null`, while Ticket B is clearly unlisted and uses `other` with `\"logo display\"`."
+  explanation_summary: >-
+    The deciding fact on Ticket B is that an upside-down SVG clearly fits neither listed
+    enum value (`routing` nor `caching`), making `other` plus a populated `other_detail`
+    right. By contrast, Ticket A could fit two listed choices, so it uses `unclear` with
+    required `other_detail` set to `null`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

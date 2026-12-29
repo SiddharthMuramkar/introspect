@@ -1,0 +1,55 @@
+asset_id: asset_d3_t1_l1_quiz_3_twin
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Blocking a Shared Database Seed Script"
+check_id: chk_d3_t1_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_actionable_vs_advisory
+twin_of_asset_id: asset_d3_t1_l1_quiz_3
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both whether exceptions are allowed and who must receive the rule. Advisory prose
+  cannot guarantee a zero-exception block, and prompting still allows the command to run.
+prompt_markdown: >-
+  A real-estate web app (`nestboard`) shares a staging database where `pnpm run seed` wipes
+  live demo tables. With zero exceptions in any package, Claude must be blocked outright
+  from running `pnpm run seed`—never merely prompted for confirmation—for every teammate who
+  clones the repo. Yesterday Claude ran it despite a warning in `./CLAUDE.md`. Which change
+  enforces this boundary?
+options:
+  - option_id: opt_t3113a_d4c8
+    label: "Add a `pnpm run seed` restriction under `## Rules` in `./CLAUDE.md`"
+  - option_id: opt_t3113b_p9m2
+    label: "Add `Bash(pnpm run seed *)` under `permissions.deny` in `.claude/settings.json`"
+  - option_id: opt_t3113c_h3v6
+    label: "Add `Bash(pnpm run seed *)` under `permissions.ask` in `.claude/settings.json`"
+  - option_id: opt_t3113d_r7q5
+    label: "Add `Bash(pnpm run seed *)` under `permissions.deny` in user `~/.claude/settings.json`"
+server_only:
+  correct_option_ids:
+    - opt_t3113b_p9m2
+  per_option_rationales:
+    opt_t3113a_d4c8: "`CLAUDE.md` is advisory guidance rather than a hard runtime lock, so reformatting or emphasizing prose cannot guarantee Claude never runs `pnpm run seed`."
+    opt_t3113b_p9m2: "`permissions.deny` in committed `.claude/settings.json` lets the Claude Code runtime block matching calls deterministically with zero exceptions, and git shares it with every teammate."
+    opt_t3113c_h3v6: "`permissions.ask` only pauses for user confirmation rather than blocking the command outright, so it falls short of a zero-exception ban."
+    opt_t3113d_r7q5: "`~/.claude/settings.json` applies only on one developer's machine rather than being committed to git, so teammates who clone the repo still lack the deny rule."
+  explanation_summary: >-
+    The deciding fact is that this rule allows zero exceptions across the whole team—not even
+    after a confirmation prompt. Unlike a team preference with exceptions—which fits clear
+    prose in `./CLAUDE.md`—zero-exception bans require `permissions.deny` in committed
+    `.claude/settings.json` (or a `PreToolUse` hook).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

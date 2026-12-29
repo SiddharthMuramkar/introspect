@@ -1,0 +1,53 @@
+asset_id: asset_d2_t2_l1_quiz_2_twin
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Two Blocked Trial Extensions"
+check_id: chk_d2_t2_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_structured_error_taxonomy
+twin_of_asset_id: asset_d2_t2_l1_quiz_2
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  Distinguish an authorized caller hitting a policy ceiling (business) from a caller
+  lacking tool access (permission), and verify whether retrying unchanged inputs can
+  succeed on either block.
+prompt_markdown: >-
+  A SaaS customer-ops MCP server exposes `extend_trial_window(account_id, extra_days)`.
+  Two calls currently return `isError: true` with `"Operation failed"`. (1) An authorized
+  support engineer submits valid inputs with `extra_days: 45`, exceeding the 14-day
+  self-serve policy cap (longer extensions need sales-ops approval). (2) A read-only
+  intern's agent requests `extra_days: 7`, but lacks write access without an org-admin
+  grant. What structured metadata inside `content` replaces `"Operation failed"` on each?
+options:
+  - option_id: opt_t2212a_w4r9
+    label: "(1) `permission`, `isRetryable: false`; (2) `business`, `isRetryable: false`"
+  - option_id: opt_t2212b_c3t6
+    label: "(1) `business`, `isRetryable: false`; (2) `permission`, `isRetryable: false`"
+  - option_id: opt_t2212c_j8v2
+    label: "(1) `transient`, `isRetryable: true`; (2) `validation`, `isRetryable: false`"
+  - option_id: opt_t2212d_n5q7
+    label: "(1) `validation`, `isRetryable: false`; (2) `transient`, `isRetryable: true`"
+server_only:
+  correct_option_ids:
+    - opt_t2212b_c3t6
+  per_option_rationales:
+    opt_t2212a_w4r9: "The two categories are reversed: (1) is an authorized caller hitting a 14-day policy cap (`business`), while (2) is a caller missing write access (`permission`)."
+    opt_t2212b_c3t6: "(1) is a non-retryable `business` policy cap (name the 14-day limit and sales-ops escalation), and (2) is a non-retryable `permission` access denial (name the org-admin approver)."
+    opt_t2212c_j8v2: "Neither block is a temporary outage (`transient`) or malformed input (`validation`): retrying unchanged inputs cannot lift a 14-day cap, and (2)'s inputs are well formed."
+    opt_t2212d_n5q7: "In (1), `account_id` and `extra_days: 45` are validly formatted rather than `validation` faults, and in (2), missing write access will not resolve transiently on retry."
+  explanation_summary: "Keep `isError: true` and replace opaque strings with structured fields inside `content`. Classify an authorized caller hitting a policy ceiling as `business` (`isRetryable: false`) with the cap and alternative or escalation path, and classify missing account access as `permission` (`isRetryable: false`) naming who can grant access."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

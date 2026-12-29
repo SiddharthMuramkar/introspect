@@ -1,0 +1,65 @@
+asset_id: asset_d5_t3_l1_quiz_2_twin
+lesson_id: topic-5-3-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Targeting Merchant Onboarding Checks"
+check_id: chk_d5_t3_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_per_field_and_category_metrics
+twin_of_asset_id: asset_d5_t3_l1_quiz_2
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Convert each per-field, per-template accuracy rate into wrong values using volume times
+  error share: 140, 120, 80, and 300. The lowest accuracy percentage is not the largest
+  source of bad values.
+prompt_markdown: >-
+  A fintech app extracts fields from merchant onboarding documents. Legacy merchants send
+  `v1` scanned forms while newer merchants upload `v2` digital PDFs. Overall, 95.4% of
+  extracted values are right. Next quarter, ops reviewers can hand-check one field on one
+  template to prevent the most bad values. Which one should they check?
+code_language: markdown
+code_snippet: |
+  | Field         | Template | Values/quarter | Right |
+  | ------------- | -------- | -------------- | ----- |
+  | Tax ID        | v1       | 400            | 65%   |
+  | Bank Routing  | v1       | 600            | 80%   |
+  | Merchant Name | v2       | 8,000          | 99%   |
+  | Billing IBAN  | v2       | 5,000          | 94%   |
+options:
+  - option_id: opt_t5312a_m4x8
+    label: "Tax ID on template v1, because it produces the largest quarterly count of wrong values"
+  - option_id: opt_t5312b_k9h3
+    label: "Bank Routing on template v1, because it produces the largest quarterly count of wrong values"
+  - option_id: opt_t5312c_p2v7
+    label: "Merchant Name on template v2, because it produces the largest quarterly count of wrong values"
+  - option_id: opt_t5312d_r6n4
+    label: "Billing IBAN on template v2, because it produces the largest quarterly count of wrong values"
+server_only:
+  correct_option_ids:
+    - opt_t5312d_r6n4
+  per_option_rationales:
+    opt_t5312a_m4x8: "At 65% accuracy, 35% of 400 values are wrong—about 140 mistakes, less than half the 300 mistakes on `v2` Billing IBAN."
+    opt_t5312b_k9h3: "Although `v1` Bank Routing has a 20% error rate, its volume of 600 yields roughly 120 wrong values compared with 300 on `v2` Billing IBAN."
+    opt_t5312c_p2v7: "With 99% accuracy across 8,000 entries, Merchant Name yields only about 80 mistakes, so hand-checking it spends most effort verifying already-correct fields."
+    opt_t5312d_r6n4: "Multiplying 5,000 values by a 6% error share yields roughly 300 wrong Billing IBANs—more than double any other row despite the 95.4% overall headline."
+  explanation_summary: "Disaggregate accuracy by field and document template, then multiply each row's volume by its error share (`values × share wrong`). Here `v2` Billing IBAN yields 300 errors versus 140, 120, and 80 on the other rows—a pocket completely hidden by the 95.4% headline."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

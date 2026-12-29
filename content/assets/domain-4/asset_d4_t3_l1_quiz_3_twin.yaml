@@ -1,0 +1,54 @@
+asset_id: asset_d4_t3_l1_quiz_3_twin
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Merchant Feeds on a 32-Hour SLA"
+check_id: chk_d4_t3_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_pilot_before_scale
+twin_of_asset_id: asset_d4_t3_l1_quiz_3
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >-
+  Two checks decide this: pilot the unseen solstice_feed format (not already-working
+  meridian_feed) synchronously on the standard Messages API, and pick the longest interval
+  that keeps interval + 24h + 2h buffer <= 32h (6 hours, running fewer batches than 4 hours).
+prompt_markdown: >-
+  A marketplace backend summarizes merchant feeds within a 32-hour SLA and requires at least
+  2 hours of repair buffer, using the longest valid batch interval to run as few batches as
+  possible. Existing `meridian_feed` rows already pass reliably. Next week, an unseen
+  `solstice_feed` format launches. What should the team do before launch?
+options:
+  - option_id: opt_t4313a_m9r2
+    label: "Pilot 30 `meridian_feed` rows on the standard Messages API, fix errors, and submit batches every 4 hours"
+  - option_id: opt_t4313b_k5w4
+    label: "Pilot 30 `meridian_feed` rows on the standard Messages API, fix errors, and submit batches every 6 hours"
+  - option_id: opt_t4313c_v8n3
+    label: "Pilot 30 `solstice_feed` rows on the standard Messages API, fix errors, and submit batches every 4 hours"
+  - option_id: opt_t4313d_p2q7
+    label: "Pilot 30 `solstice_feed` rows on the standard Messages API, fix errors, and submit batches every 6 hours"
+server_only:
+  correct_option_ids:
+    - opt_t4313d_p2q7
+  per_option_rationales:
+    opt_t4313a_m9r2: "Piloting `meridian_feed` tests the format that already works while leaving `solstice_feed` untried, and every 4 hours runs more batches than needed."
+    opt_t4313b_k5w4: "Every 6 hours matches the SLA math with fewest batches, yet piloting `meridian_feed` leaves the unseen `solstice_feed` format completely untested."
+    opt_t4313c_v8n3: "Piloting `solstice_feed` synchronously is right, yet submitting every 4 hours runs 50% more batches when every 6 hours already leaves the full 2-hour repair buffer."
+    opt_t4313d_p2q7: "Testing 30 `solstice_feed` rows synchronously catches new-format failures in minutes, and 6h wait plus 24h worst-case batch equals 30h—preserving 2h buffer with fewest batches."
+  explanation_summary: >-
+    Run a small synchronous pilot on the standard Messages API over the unseen `solstice_feed`
+    format so prompt, schema, and `max_tokens` defects surface in minutes. Under a 32-hour SLA
+    with 2 hours of repair buffer, 6h wait + 24h max batch = 30h is the longest valid interval.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

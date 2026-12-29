@@ -1,0 +1,59 @@
+asset_id: asset_d5_t1_l2_quiz_2_twin
+lesson_id: topic-5-1-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Two Services in One Outage"
+check_id: chk_d5_t1_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_fact_preserving_summaries
+twin_of_asset_id: asset_d5_t1_l2_quiz_2
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what the app already does right versus what the CASE FACTS block actually looks
+  like. Flat parallel lists separate each microservice from its commit SHA, region, and
+  alert status.
+prompt_markdown: >-
+  An incident-triage app keeps static system rules fixed, leaves saved Postgres turns
+  unedited, and uses custom compaction instructions preserving exact SHAs, regions, and
+  open items. It also pins the `CASE FACTS` block above outside compacted history on every
+  turn. After two compactions, Claude tells on-call to roll `auth-api` back to `9c4e1a`
+  (actually `media-worker`'s commit). What should change?
+code_language: markdown
+code_snippet: |
+  CASE FACTS
+  Services: auth-api, media-worker
+  Commits:  9c4e1a, 4b7d2f
+  Regions:  us-east-1, eu-west-1
+  Status:   one mitigated, one still alerting
+options:
+  - option_id: opt_t5122a_n7c5
+    label: "Pin the `CASE FACTS` block outside compacted history so your app injects it on each turn"
+  - option_id: opt_t5122b_m2r9
+    label: "Keep the static system rules unchanged during compaction and leave saved Postgres turns unedited"
+  - option_id: opt_t5122c_h6q4
+    label: "Require custom API compaction instructions to preserve exact commit SHAs, regions, and open items"
+  - option_id: opt_t5122d_t8v3
+    label: "Split `CASE FACTS` into one structured record per service binding its commit SHA, region, and status"
+server_only:
+  correct_option_ids:
+    - opt_t5122d_t8v3
+  per_option_rationales:
+    opt_t5122a_n7c5: "The app already pins `CASE FACTS` outside compacted history on every turn. The bug is that the flat lists inside the block do not tie each commit SHA to its service."
+    opt_t5122b_m2r9: "The app already keeps static system rules fixed and leaves verbatim Postgres history unedited; neither setting fixes the misaligned flat lists in `CASE FACTS`."
+    opt_t5122c_h6q4: "Custom compaction instructions already preserve exact SHAs, regions, and open items, yet the pinned flat `CASE FACTS` block still lists `auth-api` first beside `9c4e1a`."
+    opt_t5122d_t8v3: "Giving `auth-api` and `media-worker` separate structured records binds each service to its own commit SHA, region, and alert status across repeated compactions."
+  explanation_summary: "Pinning exact identifiers outside summarized turns prevents rounding, yet flat parallel lists still let values swap between entities. Give each tracked service its own structured record in `CASE FACTS` so its commit SHA, region, and status stay bound together."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/compaction"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

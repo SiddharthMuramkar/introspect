@@ -1,0 +1,46 @@
+asset_id: asset_d2_t4_l1_quiz_3_twin
+lesson_id: topic-2-4-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Scoping a Go API Auditor and Test Author"
+check_id: chk_d2_t4_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_scoped_bash
+twin_of_asset_id: asset_d2_t4_l1_quiz_3
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both workflows carefully: Workflow 1 must neither edit files nor read keys/**,
+  while Workflow 2 creates a brand-new api/router_test.go file from scratch (using Write
+  rather than Edit) and runs go test ./api via Bash.
+prompt_markdown: >-
+  A web team configures two Claude Code workflows for a Go API (using the exam guide's
+  built-in tool set). Workflow 1 audits routes: it must never modify files and must not
+  read `keys/**`. Workflow 2 creates a brand-new test file `api/router_test.go` that does
+  not exist yet and verifies it with `go test ./api`. Which tool and permission setup fits
+  both workflows?
+options:
+  - option_id: opt_t2413a_c3k8
+    label: "Limit Workflow 1 to `Read`, `Grep`, and `Glob` with deny `Read(keys/**)`; handle `api/router_test.go` via `Edit` and test via `Bash`"
+  - option_id: opt_t2413b_n7m2
+    label: "Limit Workflow 1 to `Read`, `Grep`, and `Glob` with deny `Read(keys/**)`; handle `api/router_test.go` via `Write` and test via `Bash`"
+  - option_id: opt_t2413c_v4p9
+    label: "Limit Workflow 1 to `Read`, `Grep`, `Glob`, and `Edit` with deny `Read(keys/**)`; handle `api/router_test.go` via `Edit` and test via `Bash`"
+  - option_id: opt_t2413d_r2w6
+    label: "Limit Workflow 1 to `Read`, `Grep`, `Glob`, and `Edit` with deny `Read(keys/**)`; handle `api/router_test.go` via `Write` and test via `Bash`"
+server_only:
+  correct_option_ids:
+    - opt_t2413b_n7m2
+  per_option_rationales:
+    opt_t2413a_c3k8: "Workflow 1 is configured cleanly, yet `Edit` replaces existing text in an existing file whereas `api/router_test.go` is a brand-new file that belongs in `Write`."
+    opt_t2413b_n7m2: "Giving Workflow 1 only `Read`, `Grep`, and `Glob` prevents edits and shell commands, while denying `Read(keys/**)` blocks reading sensitive files. `Write` creates brand-new files, and `Bash` runs `go test ./api`."
+    opt_t2413c_v4p9: "Both halves miss: giving Workflow 1 `Edit` violates the requirement that it never modify code, and `Edit` cannot replace text inside a file that does not exist yet."
+    opt_t2413d_r2w6: "Workflow 2 is right (`Write` for the new test file and `Bash` for `go test ./api`), yet giving Workflow 1 `Edit` allows it to modify non-key repository files."
+  explanation_summary: "A read-only auditor gets only `Read`, `Grep`, and `Glob` (leaving out `Edit`, `Write`, and `Bash`) plus a `Read(keys/**)` deny rule to block sensitive directories. Reserve `Write` for brand-new files like `api/router_test.go`, `Edit` for targeted changes in existing files, and `Bash` for scoped tests like `go test ./api`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/tools-reference"
+      scope_constraint: standard

@@ -1,0 +1,49 @@
+asset_id: asset_d4_t3_l1_quiz_1_twin
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Migration Notices Without Account IDs"
+check_id: chk_d4_t3_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_sla_workload_matching
+twin_of_asset_id: asset_d4_t3_l1_quiz_1
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: no account_id column exists in the archive yet, so
+  code cannot query internal Postgres before Batch 1. With a 72-hour window at half-price
+  batch rates and private Postgres data, chain two batches around a code lookup by custom_id.
+prompt_markdown: >-
+  A SaaS platform drafts API-migration notices for 9,500 archived support threads on a
+  72-hour turnaround window at half-price batch rates. Each notice needs the customer's
+  private plan tier from internal Postgres, yet the archive stores solely unstructured email
+  prose with no `account_id` column yet. Which architecture fits this job?
+options:
+  - option_id: opt_t4311a_q8k3
+    label: "Call the synchronous Messages API, attach a local Postgres tool, and draft each notice interactively"
+  - option_id: opt_t4311b_w4p9
+    label: "Extract `account_id` per thread in Batch 1, look up tiers by `custom_id`, and draft notices in Batch 2"
+  - option_id: opt_t4311c_r2m6
+    label: "Query Postgres for each thread's tier first, inject it per prompt, and run one Message Batch"
+  - option_id: opt_t4311d_n5v7
+    label: "Submit one Message Batch, enable Anthropic's server-side web search tool, and draft notices in one pass"
+server_only:
+  correct_option_ids:
+    - opt_t4311b_w4p9
+  per_option_rationales:
+    opt_t4311a_q8k3: "Synchronous calls support local tools for tight deadlines, yet they forfeit half-price batch rates even though a 72-hour turnaround comfortably fits two batches."
+    opt_t4311b_w4p9: "Batch 1 extracts each `account_id` from prose, deterministic code queries internal Postgres keyed by `custom_id`, and Batch 2 drafts notices within 48 worst-case hours (< 72h)."
+    opt_t4311c_r2m6: "Pre-lookup before a single batch works when the lookup key is already structured in the input file. Here `account_id` is buried inside unstructured email prose."
+    opt_t4311d_n5v7: "Server-side web search runs inside Message Batches for public web data, but it cannot access private customer plan tiers stored inside internal Postgres."
+  explanation_summary: >-
+    The deciding fact is that no `account_id` exists in the input archive yet—Claude must
+    extract it from unstructured prose first. Unlike when a key is already structured for a
+    single-batch pre-lookup, batched calls cannot pause for local Postgres tools, so chain
+    Batch 1, a Postgres lookup keyed by `custom_id`, and Batch 2.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

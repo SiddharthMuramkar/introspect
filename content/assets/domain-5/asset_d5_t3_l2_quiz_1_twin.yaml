@@ -1,0 +1,57 @@
+asset_id: asset_d5_t3_l2_quiz_1_twin
+lesson_id: topic-5-3-lesson-2
+widget_kind: concept_check
+title: "Twin 1: Verifying One Latency Reading"
+check_id: chk_d5_t3_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_claim_level_attribution
+twin_of_asset_id: asset_d5_t3_l2_quiz_1
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Check all four candidate records in the snippet for four provenance elements: exact report
+  ID, section anchor, date, and a supporting quote matching the exact claimed metric (p95
+  rather than p99).
+prompt_markdown: >-
+  A backend reliability brief states that `/v2/orders` hit a `p95` latency of 420 ms during
+  Tuesday's load test. A staff engineer inspects the four candidate citation records above
+  to verify that figure without reading a whole report. Which record lets them verify it
+  directly?
+code_language: markdown
+code_snippet: |
+  rec_18 | Report LR-29, 14 Oct 2026 | "Six checkout endpoints ran under load."
+  rec_24 | Perf Team, sec 4.1, Oct 2026 | "/v2/orders stayed under the 500 ms cap."
+  rec_31 | Report LR-29, sec 4.1, 14 Oct 2026 | "/v2/orders p99 latency: 420 ms."
+  rec_47 | Report LR-29, sec 4.1, 14 Oct 2026 | "/v2/orders p95 latency: 420 ms."
+options:
+  - option_id: opt_t5321a_n5p9
+    label: "Record rec_18 lets the engineer verify the claim directly without reading the full report"
+  - option_id: opt_t5321b_j2k7
+    label: "Record rec_24 lets the engineer verify the claim directly without reading the full report"
+  - option_id: opt_t5321c_q8r3
+    label: "Record rec_31 lets the engineer verify the claim directly without reading the full report"
+  - option_id: opt_t5321d_m6w4
+    label: "Record rec_47 lets the engineer verify the claim directly without reading the full report"
+server_only:
+  correct_option_ids:
+    - opt_t5321d_m6w4
+  per_option_rationales:
+    opt_t5321a_n5p9: "`rec_18` omits any section anchor and quotes a generic run summary rather than the 420 ms `p95` reading, forcing a full-report search."
+    opt_t5321b_j2k7: "`rec_24` names only 'Perf Team' without an exact report ID and cites a 500 ms cap rather than the claimed 420 ms `p95` metric."
+    opt_t5321c_q8r3: "`rec_31` carries the report ID, section, and date, yet quotes `p99` instead of `p95`, so the excerpt does not back the claimed metric."
+    opt_t5321d_m6w4: "`rec_47` binds the claim directly to Report LR-29, section 4.1, its date, and a verbatim excerpt stating `/v2/orders p95 latency: 420 ms`."
+  explanation_summary: "Verifiable claim-level provenance binds each factual statement to its exact source document ID, section anchor, date, and a direct quote matching the exact metric claimed. Missing report IDs, missing section anchors, vague quotes, or mismatched metrics (`p99` vs. `p95`) break fast verification."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

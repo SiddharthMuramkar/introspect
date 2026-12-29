@@ -1,0 +1,54 @@
+asset_id: asset_d2_t1_l1_quiz_3_twin
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Database Maintenance Tool Collisions"
+check_id: chk_d2_t1_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_1_boundary_descriptions
+twin_of_asset_id: asset_d2_t1_l1_quiz_3
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >-
+  Identify which destructive tool has an ambiguous description hiding permanent effects,
+  prerequisites, and sibling boundaries, and which system-prompt rule pulls Claude toward
+  calling it unnecessarily.
+prompt_markdown: >-
+  A multi-tenant admin assistant has `check_change_ticket`, `revoke_tenant_keys` (already
+  lists irreversible effects, ticket prerequisite, and boundaries), and `purge_tenant_data`
+  (described as `"Cleans up tenant rows."`). Its system prompt has two lines—Line 1:
+  `"Resolve tenant tickets quickly using the purge tool when possible."` Line 2:
+  `"Include the ticket ID in your final summary."` Claude keeps wiping tenant rows when
+  engineers ask to revoke keys, skipping `check_change_ticket`. Which two linked edits
+  fix this?
+options:
+  - option_id: opt_t2113a_f3n7
+    label: "Add irreversible effects, `check_change_ticket` prerequisite, and sibling boundary to `purge_tenant_data`, and drop prompt Line 2"
+  - option_id: opt_t2113b_x9w4
+    label: "Add irreversible effects, `check_change_ticket` prerequisite, and sibling boundary to `revoke_tenant_keys`, and drop prompt Line 1"
+  - option_id: opt_t2113c_k2r6
+    label: "Add irreversible effects, `check_change_ticket` prerequisite, and sibling boundary to `purge_tenant_data`, and drop prompt Line 1"
+  - option_id: opt_t2113d_b5t8
+    label: "Add irreversible effects, `check_change_ticket` prerequisite, and sibling boundary to `revoke_tenant_keys`, and drop prompt Line 2"
+server_only:
+  correct_option_ids:
+    - opt_t2113c_k2r6
+  per_option_rationales:
+    opt_t2113a_f3n7: "Tightening `purge_tenant_data`'s description is needed, yet dropping benign Line 2 leaves Line 1 pushing Claude toward the purge tool despite its updated description."
+    opt_t2113b_x9w4: "Removing biased Line 1 helps, yet `revoke_tenant_keys` already states its effects, prerequisites, and boundaries while `purge_tenant_data` remains an ambiguous four-word description."
+    opt_t2113c_k2r6: "Expanding `purge_tenant_data` clarifies its permanent wipe, `check_change_ticket` prerequisite, and `revoke_tenant_keys` boundary, while dropping Line 1 stops system-prompt wording from pulling Claude toward purges."
+    opt_t2113d_b5t8: "`revoke_tenant_keys` is already documented and Line 2 is harmless, leaving both the vague `purge_tenant_data` description and the biased Line 1 prompt rule untouched."
+  explanation_summary: "Mutating tool descriptions must spell out irreversible side effects, prerequisite calls, and sibling-tool boundaries—here missing on `purge_tenant_data`—and system-prompt rules must be audited to remove broad wording like Line 1 that pulls Claude toward the wrong tool."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

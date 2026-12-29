@@ -1,0 +1,71 @@
+asset_id: asset_d4_t1_l2_quiz_2_twin
+lesson_id: topic-4-1-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Invented Rate Limits in Docs"
+check_id: chk_d4_t1_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_abstention_examples
+twin_of_asset_id: asset_d4_t1_l2_quiz_2
+task_statement_ids:
+  - "4.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multishot-prompting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-xml-tags"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Notice both existing XML examples emit positive integers for `rate_limit_rpm` and dates for
+  `deprecation_date`, with no example showing `rate_limit_rpm: null`. Ask which single example
+  teaches Claude to abstain on `rate_limit_rpm` when a retirement notice omits rate limits.
+prompt_markdown: >-
+  A developer tool extracts `rate_limit_rpm` and `deprecation_date` from API release notes
+  using the prompt below. Prose notes, tables, footnotes, and notes lacking a retirement
+  date already work cleanly. When a note announces a retirement date and a 60-second timeout
+  with no rate limit, Claude invents `rate_limit_rpm` instead of `null`. Which example
+  should you add?
+code_language: xml
+code_snippet: |
+  <examples>
+    <example><input>EXAMPLE-API-01. Catalog API allows 180 rpm; retires 2027-06-01.</input>
+      <output>{"rate_limit_rpm": 180, "deprecation_date": "2027-06-01"}</output></example>
+    <example><input>EXAMPLE-API-02. Table: Search API | 450 rpm | Retires 2027-09-15</input>
+      <output>{"rate_limit_rpm": 450, "deprecation_date": "2027-09-15"}</output></example>
+  </examples>
+  <doc>{{release_note}}</doc>
+options:
+  - option_id: opt_t4122a_j3w9
+    label: "A release note listing both values in a footnote, paired with `{\"rate_limit_rpm\": 300, \"deprecation_date\": \"2027-11-01\"}`"
+  - option_id: opt_t4122b_k8h4
+    label: "A release note with retirement and no rate limit, paired with `{\"rate_limit_rpm\": null, \"deprecation_date\": \"2027-11-01\"}`"
+  - option_id: opt_t4122c_p2x6
+    label: "A release note stating a rate limit with no retirement date, paired with `{\"rate_limit_rpm\": 300, \"deprecation_date\": null}`"
+  - option_id: opt_t4122d_r7n5
+    label: "A release note showing both values in a markdown table, paired with `{\"rate_limit_rpm\": 300, \"deprecation_date\": \"2027-11-01\"}`"
+server_only:
+  correct_option_ids:
+    - opt_t4122b_k8h4
+  per_option_rationales:
+    opt_t4122a_j3w9: "Footnotes already extract accurately, and adding another positive `rate_limit_rpm` example reinforces the bias against returning `null`."
+    opt_t4122b_k8h4: "Showing a retirement notice with no rate limit outputting `rate_limit_rpm: null` breaks the all-positive integer pattern and models abstention for the fabricated field."
+    opt_t4122c_p2x6: "Notes lacking a retirement date already work cleanly, and this example still outputs an integer for `rate_limit_rpm` instead of teaching `null` abstention."
+    opt_t4122d_r7n5: "Example 2 already covers markdown tables with positive values, so repeating that pattern never shows Claude when to return `null` for `rate_limit_rpm`."
+  explanation_summary: >-
+    The deciding fact is that both existing examples emit positive integers for
+    `rate_limit_rpm` and neither models abstention—the reverse of missing a table layout.
+    Because every example outputs a number, Claude invents one on silent notes. Adding an
+    example with `rate_limit_rpm: null` teaches abstention.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multishot-prompting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-xml-tags"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

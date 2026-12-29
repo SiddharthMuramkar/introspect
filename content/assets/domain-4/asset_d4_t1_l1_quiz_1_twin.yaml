@@ -1,0 +1,65 @@
+asset_id: asset_d4_t1_l1_quiz_1_twin
+lesson_id: topic-4-1-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Two Clear Rules on One PR"
+check_id: chk_d4_t1_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_explicit_rubrics
+twin_of_asset_id: asset_d4_t1_l1_quiz_1
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-be-clear"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >-
+  Both label definitions already include observable pass-fail criteria and code examples,
+  are shared rules that cannot be redefined, have near-zero false alarms, and already cite
+  exact diff lines. Ask what resolves a genuine simultaneous match without altering either rule.
+prompt_markdown: >-
+  An API review bot assigns one label per pull request using the shared definitions below,
+  which also drive separate compliance audits and cannot be redefined. Both checks have
+  near-zero false alarms, must stay active for single-fault PRs, and already cite exact
+  diff lines. On this diff both rules apply, so runs alternate labels. Which change fixes
+  this?
+code_language: text
+code_snippet: |
+  Rules (assign one label per PR)
+  breaking_change: removes a documented response field (e.g., dropping `id`).
+  unversioned_route: edits a /v1/ handler in place (e.g., changing `/v1/users`).
+
+  Diff (src/routes/v1/orders.ts)
+  - return { id, legacy_id, total };
+  + return { id, total };
+options:
+  - option_id: opt_t4111a_m8q2
+    label: "Rewrite `breaking_change` and `unversioned_route` with observable pass-fail criteria and one short code example for each label."
+  - option_id: opt_t4111b_r5v9
+    label: "Keep both definitions unchanged and add a precedence rule stating `breaking_change` overrides `unversioned_route`."
+  - option_id: opt_t4111c_k3w7
+    label: "Add a do-not-report list for style nits and require an exact diff line before posting `breaking_change` or `unversioned_route`."
+  - option_id: opt_t4111d_p6n4
+    label: "Pause `unversioned_route` temporarily in root `REVIEW.md` while keeping `breaking_change` active on pull requests."
+server_only:
+  correct_option_ids:
+    - opt_t4111b_r5v9
+  per_option_rationales:
+    opt_t4111a_m8q2: "Both rules already have observable pass-fail criteria and code examples, and as shared audit definitions they cannot be redefined; rewriting them still leaves simultaneous matches unresolved."
+    opt_t4111b_r5v9: "Because both rules are already observable, cannot be redefined, and genuinely trigger together on this diff, an explicit tie-breaking precedence order settles the label consistently."
+    opt_t4111c_k3w7: "Findings already cite exact diff lines and neither label suffers from style false alarms, so exclusions and evidence rules do not settle ties between matching rules."
+    opt_t4111d_p6n4: "Temporary pauses in `REVIEW.md` target high false-alarm categories, whereas `unversioned_route` has near-zero false alarms and must stay active for single-fault PRs."
+  explanation_summary: >-
+    The deciding fact is that both shared rules already have observable pass-fail criteria
+    and code examples, cannot be redefined, and legitimately match this diff together—unlike
+    vague labels needing a rewrite. Keep both unchanged and add a tie-breaking precedence
+    rule stating `breaking_change` overrides `unversioned_route`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-be-clear"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard

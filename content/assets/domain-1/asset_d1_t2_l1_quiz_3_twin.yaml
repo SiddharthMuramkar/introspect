@@ -1,0 +1,51 @@
+asset_id: asset_d1_t2_l1_quiz_3_twin
+lesson_id: topic-1-2-lesson-1
+widget_kind: concept_check
+title: "Twin 3: A Slow Dashboard Across Two Commits"
+check_id: chk_d1_t2_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_synthesis_governance
+twin_of_asset_id: asset_d1_t2_l1_quiz_3
+task_statement_ids:
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  Have the learner match each specialist against the commit SHA it actually inspected. The
+  regression appeared on commit c8f2a1, where the cache specialist already ran; only the
+  query specialist checked earlier commit e4b9d7.
+prompt_markdown: >-
+  A web-performance coordinator investigates why `/dashboard` slowed down after deploying
+  commit `c8f2a1`. The cache specialist inspects `c8f2a1` and flags a broken CDN header.
+  The query specialist says database latency is healthy and blames the cache, citing traces
+  captured on earlier commit `e4b9d7`. What should the coordinator do next?
+options:
+  - option_id: opt_t1213a_s4v8
+    label: "Keep the query report and dispatch the cache specialist to inspect commit `c8f2a1`"
+  - option_id: opt_t1213b_t2y6
+    label: "Keep the cache report and dispatch the query specialist to inspect commit `c8f2a1`"
+  - option_id: opt_t1213c_w5z3
+    label: "Keep the query report and dispatch the cache specialist to inspect commit `e4b9d7`"
+  - option_id: opt_t1213d_x9c7
+    label: "Keep the cache report and dispatch the query specialist to inspect commit `e4b9d7`"
+server_only:
+  correct_option_ids:
+    - opt_t1213b_t2y6
+  per_option_rationales:
+    opt_t1213a_s4v8: "This reverses the two reports: the cache specialist already inspected `c8f2a1`, while the query report came from earlier commit `e4b9d7`."
+    opt_t1213b_t2y6: "Checking what each specialist actually inspected reveals a commit mismatch. Preserving the valid `c8f2a1` cache findings and sending one targeted `c8f2a1` query follow-up closes the coverage gap."
+    opt_t1213c_w5z3: "The slowdown began after deploying `c8f2a1`, not `e4b9d7`. Re-running the cache specialist on the older commit leaves `c8f2a1` query latency unchecked."
+    opt_t1213d_x9c7: "The query specialist already pulled traces from `e4b9d7`. Dispatching it back to `e4b9d7` repeats stale work instead of measuring `c8f2a1`."
+  explanation_summary: "Coordinator synthesis verifies what evidence each specialist actually inspected. Because the query specialist measured earlier commit `e4b9d7` while the slowdown began on `c8f2a1`, the coordinator keeps the valid `c8f2a1` cache report and sends one targeted follow-up to inspect `c8f2a1` queries before combining the final verdict."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

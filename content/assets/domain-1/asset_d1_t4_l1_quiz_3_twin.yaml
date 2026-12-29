@@ -1,0 +1,58 @@
+asset_id: asset_d1_t4_l1_quiz_3_twin
+lesson_id: topic-1-4-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Known Stages in a Changelog Build"
+check_id: chk_d1_t4_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_dynamic_decomposition
+twin_of_asset_id: asset_d1_t4_l1_quiz_3
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    scope_constraint: standard
+tutor_notes: >-
+  Contrast fixed stages with open-ended discovery: because all three stages are known ahead
+  of time and require a deterministic code check between them, prompt chaining beats a
+  dynamic agent loop.
+prompt_markdown: >-
+  A web team generates weekly API changelog entries from a single known `openapi-diff.json`
+  file. Every run follows the same three predetermined stages: extract changed routes into
+  JSON, verify that JSON against a strict schema in code before continuing, and draft
+  Markdown release notes from the verified JSON. No extra repo discovery is needed. Which
+  orchestration pattern fits best?
+options:
+  - option_id: opt_t1413a_m3q8
+    label: "A fixed prompt chain running a deterministic code check between stages"
+  - option_id: opt_t1413b_p7d2
+    label: "A dynamic agent loop that adapts its next inspection step from prior results"
+  - option_id: opt_t1413c_v4k9
+    label: "A single prompt with few-shot examples processing the full input file"
+  - option_id: opt_t1413d_x6w5
+    label: "Parallel scoped subagents examining separate slices before merging findings"
+server_only:
+  correct_option_ids:
+    - opt_t1413a_m3q8
+  per_option_rationales:
+    opt_t1413a_m3q8: "All three stages are fixed in advance and require a deterministic schema check in code between extraction and drafting, making prompt chaining with a code gate ideal."
+    opt_t1413b_p7d2: "Dynamic decomposition fits open-ended investigations where findings choose the next step. Running an autonomous loop over predetermined stages adds needless latency and variance."
+    opt_t1413c_v4k9: "Handling everything in one prompt omits the required deterministic code validation gate between JSON extraction and Markdown drafting."
+    opt_t1413d_x6w5: "Parallel subagents are built for independent context-heavy research branches, not one known diff file moving through sequential stages with a code gate."
+  explanation_summary: "The deciding fact is that all three stages are predetermined and known in advance—unlike open-ended exploration where discoveries decide what to inspect next. Use a fixed prompt chain with a deterministic code gate instead of a dynamic agent loop."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+      scope_constraint: standard

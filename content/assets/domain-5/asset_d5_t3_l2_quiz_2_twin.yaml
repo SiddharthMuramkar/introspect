@@ -1,0 +1,52 @@
+asset_id: asset_d5_t3_l2_quiz_2_twin
+lesson_id: topic-5-3-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Two Build-Artifact Retention Rules"
+check_id: chk_d5_t3_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_temporal_metadata
+twin_of_asset_id: asset_d5_t3_l2_quiz_2
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Check issuer authority, explicit supersession scope, and whether the effective date has
+  already started. Because ENG-STD-11 comes from the same governing team, supersedes
+  ENG-STD-04 in full, and took effect in October 2026, 30 days is the active rule.
+prompt_markdown: >-
+  In December 2026, a developer-docs assistant answers a question on CI build-artifact
+  retention. `ENG-STD-04` (March 2024, Platform Engineering) sets retention to 90 days.
+  `ENG-STD-11` (August 2026, Platform Engineering, effective October 1, 2026) explicitly
+  states it replaces `ENG-STD-04` in full and lowers retention to 30 days. How should the
+  summary report the current rule?
+options:
+  - option_id: opt_t5322a_r9c5
+    label: "Report 30 days from ENG-STD-11 as active policy, citing its effective start date and noting it replaced ENG-STD-04"
+  - option_id: opt_t5322b_f3v8
+    label: "Report 90 days from ENG-STD-04 as active today, noting ENG-STD-11 lowers it to 30 days on its future start date"
+  - option_id: opt_t5322c_k6h2
+    label: "Report 90 days from ENG-STD-04 as binding policy, showing ENG-STD-11 beside it with its date and issuer as separate guidance"
+  - option_id: opt_t5322d_z4p7
+    label: "Keep 90 days from ENG-STD-04 for archives and apply 30 days from ENG-STD-11 to logs, citing partial replacement"
+server_only:
+  correct_option_ids:
+    - opt_t5322a_r9c5
+  per_option_rationales:
+    opt_t5322a_r9c5: "Because `ENG-STD-11` comes from the same governing team, explicitly replaces `ENG-STD-04` in full, and took effect on October 1, 2026, 30 days is active today and noting the replacement explains the change."
+    opt_t5322b_f3v8: "Keeping the older rule until a future start date fits when a replacement has not started yet; here today is December 2026 and October 1, 2026 has already passed."
+    opt_t5322c_k6h2: "Showing both as separate guidance fits when a newer document lacks authority or explicit supersession; here `ENG-STD-11` comes from the same team and explicitly supersedes `ENG-STD-04`."
+    opt_t5322d_z4p7: "Splitting rules across sections fits partial replacement, whereas `ENG-STD-11` explicitly replaces `ENG-STD-04` in full."
+  explanation_summary: "The deciding fact is authoritative full supersession already in effect: `ENG-STD-11` comes from the same governing team, explicitly replaces `ENG-STD-04` in full, and its October 2026 start date has passed. Report 30 days as current policy alongside its effective date and a note that it replaced `ENG-STD-04`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

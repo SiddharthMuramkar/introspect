@@ -1,0 +1,51 @@
+asset_id: asset_d1_t4_l2_quiz_2_twin
+lesson_id: topic-1-4-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Resuming Without Fork After a Migration"
+check_id: chk_d1_t4_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_fork_session_branching
+twin_of_asset_id: asset_d1_t4_l2_quiz_2
+task_statement_ids:
+  - "1.7"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
+    scope_constraint: standard
+tutor_notes: >-
+  Check whether `forkSession` was enabled: leaving `forkSession` unset (default `false`)
+  resumes `sess_r72` linearly—appending new turns onto `sess_r72` rather than branching onto
+  a new session ID—while disk edits stay shared.
+prompt_markdown: >-
+  A database-ops agent ran in Agent SDK session `sess_r72`, editing `prisma/schema.prisma`
+  on disk and posting a migration notice to Slack. To explore an alternative index layout, a
+  teammate calls `query()` with `resume: "sess_r72"` in the same directory—leaving
+  `forkSession` unset (default `false`). How does this new run behave?
+options:
+  - option_id: opt_t1422a_d2w6
+    label: "Copies prior history into a subagent, shares edited disk files, and reports back to `sess_r72`"
+  - option_id: opt_t1422b_k9p4
+    label: "Starts an empty transcript on a new ID, shares edited disk files, and leaves `sess_r72` intact"
+  - option_id: opt_t1422c_r3b8
+    label: "Duplicates prior history onto a new ID, shares edited disk files, and leaves `sess_r72` intact"
+  - option_id: opt_t1422d_t5f7
+    label: "Continues prior history on `sess_r72`, shares edited disk files, and appends turns to `sess_r72`"
+server_only:
+  correct_option_ids:
+    - opt_t1422d_t5f7
+  per_option_rationales:
+    opt_t1422a_d2w6: "Copying chat into a child agent that reports back describes a forked subagent, not a top-level `query()` call with `resume: \"sess_r72\"`."
+    opt_t1422b_k9p4: "Starting an empty transcript describes a fresh session without `resume`. Passing `resume: \"sess_r72\"` reloads the saved conversation history."
+    opt_t1422c_r3b8: "Duplicating history onto a new ID while leaving `sess_r72` intact requires setting `forkSession: true`. With `forkSession` unset (`false`), no separate branch is created."
+    opt_t1422d_t5f7: "Calling `resume: \"sess_r72\"` with `forkSession` unset (`false`) resumes `sess_r72` linearly, appending new turns directly onto `sess_r72` while sharing edited disk files and already-sent Slack notices."
+  explanation_summary: "The deciding fact is that `forkSession` was left unset (default `false`). Unlike `forkSession: true`—which branches history onto a new session ID and leaves `sess_r72` intact—linear `resume` appends new turns directly to `sess_r72`, while edited disk files stay shared and posted Slack notices stay sent."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
+      scope_constraint: standard

@@ -1,0 +1,45 @@
+asset_id: asset_d3_t4_l2_quiz_1_twin
+lesson_id: topic-3-4-lesson-2
+widget_kind: concept_check
+title: "Twin 1: A Merged Nit Cap That Wasn't Applied"
+check_id: chk_d3_t4_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_review_md_purpose
+twin_of_asset_id: asset_d3_t4_l2_quiz_1
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+tutor_notes: >-
+  Notice that root REVIEW.md is already merged onto the default branch here. Check what
+  repository requirement managed Code Review enforces before honoring exclusions and nit caps.
+prompt_markdown: >-
+  Draftly merged a root `REVIEW.md` onto its default branch `main` that excludes
+  `dist/emails/` and caps `Nit` comments at three per pull request. On new pull requests
+  targeting `main`, Anthropic's managed Code Review still posts twelve `Nit` notes and flags
+  files in `dist/emails/`. Repository settings show `main` has no branch protection rule or
+  ruleset. Why are those rules ignored?
+options:
+  - option_id: opt_t3421a_q2w7
+    label: "Path exclusions and nit caps belong in root `CLAUDE.md`, while root `REVIEW.md` lists high-risk review directories"
+  - option_id: opt_t3421b_f8c4
+    label: "Path exclusions and nit caps belong in an included `SKILL.md`, referenced by name from the root `REVIEW.md` file"
+  - option_id: opt_t3421c_k5m9
+    label: "Managed Code Review ignores `dist/emails/` once a nested `REVIEW.md` sits inside that folder, not from the root"
+  - option_id: opt_t3421d_r3z6
+    label: "Protection is off on `main`, and Code Review needs a protected default branch to honor exclusions and nit caps"
+server_only:
+  correct_option_ids:
+    - opt_t3421d_r3z6
+  per_option_rationales:
+    opt_t3421a_q2w7: "Exclusions and nit caps are review-only rules that belong in root `REVIEW.md`, whereas `CLAUDE.md` holds everyday project rules."
+    opt_t3421b_f8c4: "Managed Code Review does not accept an included `SKILL.md` for path exclusions or nit caps; those instructions must live in root `REVIEW.md` or a file beside it."
+    opt_t3421c_k5m9: "Subdirectory `REVIEW.md` files add checks for code inside that folder on protected branches; they do not exclude paths, and root exclusions require branch protection."
+    opt_t3421d_r3z6: "Even after `REVIEW.md` is merged onto `main`, managed Code Review requires branch protection (or a qualifying ruleset) on the default branch before honoring exclusions, lowered severities, or nit caps."
+  explanation_summary: "Merging `REVIEW.md` onto the default branch is necessary but not sufficient by itself: Anthropic's managed Code Review requires a protected default branch (a classic protection rule or qualifying ruleset) before honoring path exclusions, lowered severities, and nit caps."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard

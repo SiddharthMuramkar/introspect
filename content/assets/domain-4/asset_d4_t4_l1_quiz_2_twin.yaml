@@ -1,0 +1,56 @@
+asset_id: asset_d4_t4_l1_quiz_2_twin
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Double Discounts in a Two-File Hotfix"
+check_id: chk_d4_t4_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_per_file_vs_cross_file_passes
+twin_of_asset_id: asset_d4_t4_l1_quiz_2
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: this PR changes only two short files (50 lines total),
+  not a large multi-file rewrite. Both files fit comfortably in one fresh-context call
+  without attention dilution, whereas three chained calls add needless cost.
+prompt_markdown: >-
+  A CI pipeline runs isolated per-file review passes using base-branch `REVIEW.md`. On a
+  small 2-file, 50-line billing hotfix (`discount-cap.ts` and `cart-total.ts`), both passes
+  returned clean, yet each file independently applies a 10% loyalty discount,
+  double-discounting orders. For small PRs under 80 lines across two files, which review
+  change catches cross-file bugs without unnecessary extra API calls?
+options:
+  - option_id: opt_t4412a_r6m3
+    label: "Inspect the full diff of the changed files together inside a single fresh-context review pass"
+  - option_id: opt_t4412b_n2v8
+    label: "Add a cross-file pass over short file summaries and shared types after parallel per-file passes"
+  - option_id: opt_t4412c_q7k4
+    label: "Append a synthesis pass that merges duplicate alerts and verifies cited lines after per-file passes"
+  - option_id: opt_t4412d_w9p5
+    label: "Apply calibrated confidence routing grounded in past review precision after per-file passes"
+server_only:
+  correct_option_ids:
+    - opt_t4412a_r6m3
+  per_option_rationales:
+    opt_t4412a_r6m3: "Fifty lines across two files fit cleanly inside one fresh-context call without attention dilution, catching both local logic and the cross-file double discount in one request."
+    opt_t4412b_n2v8: "Per-file passes plus a cross-file summary pass fit large multi-file PRs, but for two tiny files totaling 50 lines, three calls add extra cost and latency needlessly."
+    opt_t4412c_q7k4: "A synthesis pass merges and verifies alerts emitted by per-file passes, yet neither isolated pass saw both files together to emit a double-discount alert."
+    opt_t4412d_w9p5: "Calibrated confidence routing filters emitted findings, yet isolated per-file passes returned clean and never detected the cross-file interaction in the first place."
+  explanation_summary: >-
+    The deciding fact is PR size: only 2 files and 50 lines changed. Unlike a large
+    multi-file PR where one call suffers attention dilution and needs per-file plus
+    cross-file passes, two short files fit cleanly in one fresh-context call—catching the
+    cross-file bug without extra calls.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

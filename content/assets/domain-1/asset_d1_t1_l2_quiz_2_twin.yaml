@@ -1,0 +1,59 @@
+asset_id: asset_d1_t1_l2_quiz_2_twin
+lesson_id: topic-1-1-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Tracing Per-Tool Failure Counters"
+check_id: chk_d1_t1_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_error_recovery_loop
+twin_of_asset_id: asset_d1_t1_l2_quiz_2
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >-
+  Trace each tool's consecutive failure count separately. query_metrics resets to zero on
+  call 3 and finishes at 2 consecutive failures; check_webhooks never succeeds and hits 3
+  consecutive failures on call 7.
+prompt_markdown: >-
+  A status-page harness tracks consecutive failures for each tool independently, resets a
+  tool's counter to zero when that tool succeeds, and disables a tool once its count hits
+  three. Given the call log above, what is the status after call seven?
+code_language: text
+code_snippet: |
+  1. query_metrics  -> timeout (is_error: true)
+  2. check_webhooks -> timeout (is_error: true)
+  3. query_metrics  -> ok
+  4. query_metrics  -> timeout (is_error: true)
+  5. check_webhooks -> timeout (is_error: true)
+  6. query_metrics  -> timeout (is_error: true)
+  7. check_webhooks -> timeout (is_error: true)
+options:
+  - option_id: opt_t1122a_c5h8
+    label: "Keep both `query_metrics` and `check_webhooks` active after call seven"
+  - option_id: opt_t1122b_f9x3
+    label: "Disable `query_metrics` and keep `check_webhooks` active after call seven"
+  - option_id: opt_t1122c_m3t7
+    label: "Disable `check_webhooks` and keep `query_metrics` active after call seven"
+  - option_id: opt_t1122d_z6b4
+    label: "Disable both `query_metrics` and `check_webhooks` right after call seven"
+server_only:
+  correct_option_ids:
+    - opt_t1122c_m3t7
+  per_option_rationales:
+    opt_t1122a_c5h8: "Because `check_webhooks` failed on calls 2, 5, and 7 with no intervening success, its independent counter reaches three and disables it."
+    opt_t1122b_f9x3: "This reverses the two tools: `query_metrics` reset to zero on call 3 and only reached two consecutive failures by call 6, whereas `check_webhooks` hit three."
+    opt_t1122c_m3t7: "Tracing per tool independently gives `query_metrics` 1 -> 0 -> 1 -> 2 (still active) and `check_webhooks` 1 -> 2 -> 3 (disabled), leaving the working tool open."
+    opt_t1122d_z6b4: "Disabling both happens only if you share one counter across tools or forget to reset `query_metrics` on call 3; its consecutive count is only two."
+  explanation_summary: "Track consecutive failures per tool in harness code and reset a tool's counter to zero on success. Call 3 clears `query_metrics` so it ends at two consecutive failures (active), while `check_webhooks` reaches three consecutive failures on call 7 and is disabled without blocking `query_metrics`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

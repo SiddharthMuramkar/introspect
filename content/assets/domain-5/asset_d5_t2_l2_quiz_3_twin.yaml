@@ -1,0 +1,58 @@
+asset_id: asset_d5_t2_l2_quiz_3_twin
+lesson_id: topic-5-2-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Holding a Billing Release Gate"
+check_id: chk_d5_t2_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_transparent_coverage_gaps
+twin_of_asset_id: asset_d5_t2_l2_quiz_3
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Read each envelope's required flag, status, and isRetryable field before choosing the
+  release-gate verdict. Here a required check (webhook_verify) failed transiently after
+  bounded retries ran out, so preserve passing checks and hold rollout until verified.
+prompt_markdown: >-
+  Before deploying a SaaS billing release, a coordinator inspects the four check envelopes
+  above after bounded retries for `webhook_verify` ran out during payment-gateway
+  maintenance. Which release-gate verdict matches these envelopes?
+code_language: json
+code_snippet: |
+  [
+    { "check": "schema_dry_run", "required": true,  "status": "ok",    "issues": [] },
+    { "check": "checkout_e2e",   "required": true,  "status": "ok",    "issues": [] },
+    { "check": "webhook_verify", "required": true,  "status": "error", "isRetryable": true },
+    { "check": "docs_link_lint", "required": false, "status": "ok",    "issues": [] }
+  ]
+options:
+  - option_id: opt_t5223a_h4r8
+    label: "Approve rollout with a gap note, because required checks passed while an optional check errored"
+  - option_id: opt_t5223b_n7v2
+    label: "Approve rollout as clean, because all four checks finished with ok status and zero issues"
+  - option_id: opt_t5223c_x3k9
+    label: "Hold rollout and keep passed checks, because a required check errored after bounded retries"
+  - option_id: opt_t5223d_j6p5
+    label: "Hold rollout and page an owner, because a required check hit a non-retryable permission error"
+server_only:
+  correct_option_ids:
+    - opt_t5223c_x3k9
+  per_option_rationales:
+    opt_t5223a_h4r8: "The optional check (`docs_link_lint`) returned `ok`; the failing check is `webhook_verify`, which has `\"required\": true` and must block rollout."
+    opt_t5223b_n7v2: "Three checks returned `ok`, but `webhook_verify` returned `\"status\": \"error\"`, so clearing the release hides an unverified required gate."
+    opt_t5223c_x3k9: "`webhook_verify` is required (`\"required\": true`) and failed transiently (`\"isRetryable\": true`) through its bounded retries, so preserve the passing results, name the gap, and hold deployment."
+    opt_t5223d_j6p5: "`webhook_verify` shows `\"isRetryable\": true` during temporary gateway maintenance rather than a permanent `isRetryable: false` permission denial."
+  explanation_summary: "Inspect every envelope's `required`, `status`, and `isRetryable` fields in code before sign-off. Because `webhook_verify` is required and failed transiently through bounded retries, preserve the passing peer results, disclose the unverified check and outage reason, and hold rollout until verified."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

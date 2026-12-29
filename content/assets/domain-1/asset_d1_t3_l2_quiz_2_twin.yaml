@@ -1,0 +1,52 @@
+asset_id: asset_d1_t3_l2_quiz_2_twin
+lesson_id: topic-1-3-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Replacing Cryptic Worker Telemetry"
+check_id: chk_d1_t3_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_posttooluse_normalization
+twin_of_asset_id: asset_d1_t3_l2_quiz_2
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >-
+  Check two facts: the tool call succeeded (so PostToolUse runs), and the confusing raw
+  telemetry must be replaced rather than kept beside an added note. That points to
+  updatedToolOutput instead of additionalContext.
+prompt_markdown: >-
+  A monitoring agent calls `mcp__telemetry__fetch_worker_metrics`. The call succeeds,
+  returning raw epoch seconds, integer state codes (`4`), and verbose hex traces that bloat
+  context and cause Claude to misread worker health. You want to replace that raw payload
+  with a compact normalized summary so Claude does not read the raw output. Which hook does
+  that?
+options:
+  - option_id: opt_t1322a_y3c4
+    label: "A `PostToolUse` hook that returns the compact normalized summary in `additionalContext`"
+  - option_id: opt_t1322b_z5d8
+    label: "A `PostToolUse` hook that returns the compact normalized summary in `updatedToolOutput`"
+  - option_id: opt_t1322c_a7e2
+    label: "A `PreToolUse` hook that returns the compact normalized summary in `updatedInput`"
+  - option_id: opt_t1322d_b9f6
+    label: "A `PostToolUseFailure` hook that returns the compact normalized summary in `updatedToolOutput`"
+server_only:
+  correct_option_ids:
+    - opt_t1322b_z5d8
+  per_option_rationales:
+    opt_t1322a_y3c4: "`additionalContext` appends a note beside the original tool result, leaving the noisy hex traces and raw numeric codes inside Claude's context."
+    opt_t1322b_z5d8: "`PostToolUse` runs right after the lookup succeeds, and `updatedToolOutput` replaces the raw telemetry with the compact normalized summary before Claude reads it."
+    opt_t1322c_a7e2: "`PreToolUse` runs before the tool executes and `updatedInput` alters request arguments, when no worker telemetry output exists yet."
+    opt_t1322d_b9f6: "`PostToolUseFailure` runs after a tool error, so it never fires when `mcp__telemetry__fetch_worker_metrics` succeeds."
+  explanation_summary: "The deciding fact is that the confusing raw payload must be replaced so Claude does not read it, rather than kept beside an extra note. A `PostToolUse` hook returning `updatedToolOutput` swaps out the raw response before reasoning, whereas `additionalContext` keeps the raw output intact."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard

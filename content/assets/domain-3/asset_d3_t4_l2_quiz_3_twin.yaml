@@ -1,0 +1,63 @@
+asset_id: asset_d3_t4_l2_quiz_3_twin
+lesson_id: topic-3-4-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Repeated Review Notes and Style Noise"
+check_id: chk_d3_t4_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_fresh_context_reviewer
+twin_of_asset_id: asset_d3_t4_l2_quiz_3
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Identify the job type and doc version first: under today's Claude Code docs, this fresh
+  CI reviewer runs repeat PR reviews with REVIEW.md named in its prompt, rather than
+  generating tests.
+prompt_markdown: >-
+  Following today's Claude Code docs (not Exam Guide v1.2), Quarry CMS runs a fresh
+  `claude -p` PR reviewer on each push whose prompt explicitly reads `REVIEW.md`. On
+  follow-up commits, it repeats bugs already posted on commit 1. Across PRs, it also flags
+  Prettier whitespace and calls minor renames `Important`. What should the team change?
+options:
+  - option_id: opt_t3423a_c8r4
+    label: "Pass matching existing tests for that file in the prompt, and store shared fixtures and test rules in `CLAUDE.md`"
+  - option_id: opt_t3423b_z5b2
+    label: "Pass matching existing tests for that file in the prompt, and store shared fixtures and test rules in `REVIEW.md`"
+  - option_id: opt_t3423c_k3q9
+    label: "Pass earlier review findings for that PR in the prompt, and store severity tiers and linter skips in `REVIEW.md`"
+  - option_id: opt_t3423d_h7m6
+    label: "Pass earlier review findings for that PR in the prompt, and store severity tiers and linter skips in `CLAUDE.md`"
+server_only:
+  correct_option_ids:
+    - opt_t3423c_k3q9
+  per_option_rationales:
+    opt_t3423a_c8r4: "Passing existing tests and storing fixtures in `CLAUDE.md` fixes duplicate or low-value test generation, not repeat PR review comments or Prettier and severity noise."
+    opt_t3423b_z5b2: "This workflow reviews pull requests rather than generating tests, and everyday test fixtures and testing standards belong in `CLAUDE.md` rather than `REVIEW.md`."
+    opt_t3423c_k3q9: "Passing earlier review findings limits follow-up runs to new or still-open issues, and putting severity tiers and linter skips in `REVIEW.md` keeps review-only policies out of `CLAUDE.md`."
+    opt_t3423d_h7m6: "Passing earlier review findings stops repeat comments, but under today's Claude Code docs (with `REVIEW.md` named in the prompt) review-only severity and linter-skip rules belong in `REVIEW.md`, not `CLAUDE.md`."
+  explanation_summary: "The deciding fact here is that this job runs repeat PR review under today's Claude Code docs (with `REVIEW.md` named in the prompt) rather than test generation: review-only severity tiers and linter skips belong in `REVIEW.md` instead of `CLAUDE.md`, paired with earlier review findings for that PR so follow-up pushes skip duplicates."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

@@ -1,0 +1,50 @@
+asset_id: asset_d4_t1_l2_quiz_1_twin
+lesson_id: topic-4-1-lesson-2
+widget_kind: concept_check
+title: "Twin 1: One Slot for a Tricky Issue"
+check_id: chk_d4_t1_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_boundary_examples
+twin_of_asset_id: asset_d4_t1_l2_quiz_1
+task_statement_ids:
+  - "4.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multishot-prompting"
+    scope_constraint: standard
+tutor_notes: >-
+  All four candidates are well-formed borderline examples with one label and a rationale.
+  Ask the learner to match the single remaining slot to the production failure mode that is
+  actually drifting, rather than duplicating gray areas that already classify cleanly.
+prompt_markdown: >-
+  A developer-portal bot classifies GitHub issues as `docs_gap`, `sdk_defect`, or
+  `config_error`. Empty env-var crashes, retired quickstart flags, and corporate proxy
+  timeouts already have prompt examples and classify cleanly. Labels still drift when users
+  report an undocumented error code alongside a local workaround. Which single example
+  should you add?
+options:
+  - option_id: opt_t4121a_f9t3
+    label: "\"Passing an empty API_BASE_URL throws a TypeError.\" Label: `sdk_defect`. Why: missing env vars need a clear error."
+  - option_id: opt_t4121b_c4m8
+    label: "\"Enabling legacyCors from the quickstart returns 403.\" Label: `docs_gap`. Why: the user copied a retired flag."
+  - option_id: opt_t4121c_g7v2
+    label: "\"Code 4292 is undocumented and I added local backoff.\" Label: `docs_gap`. Why: the SDK worked as designed."
+  - option_id: opt_t4121d_s6q5
+    label: "\"Our corporate proxy drops idle sockets on retry.\" Label: `config_error`. Why: proxy settings drop them."
+server_only:
+  correct_option_ids:
+    - opt_t4121c_g7v2
+  per_option_rationales:
+    opt_t4121a_f9t3: "Empty env-var crashes are already covered by existing prompt examples and classify cleanly, so repeating that case leaves the drifting error-code boundary unresolved."
+    opt_t4121b_c4m8: "Retired quickstart flags already have an example and classify reliably, so spending the final slot here does not address undocumented error codes."
+    opt_t4121c_g7v2: "It targets the exact failing production boundary, commits to one label (`docs_gap`), and gives a concise rationale ruling out `sdk_defect`."
+    opt_t4121d_s6q5: "Corporate proxy timeouts already classify accurately with an existing example, so adding another proxy case wastes the final few-shot slot."
+  explanation_summary: >-
+    Spend limited few-shot slots on borderline cases currently failing in production rather
+    than duplicating gray areas that already work. Each targeted example should pick one
+    definitive label and state briefly why the competing label loses—two to four examples
+    (three to five in today's docs) outperform bloated sets.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multishot-prompting"
+      scope_constraint: standard

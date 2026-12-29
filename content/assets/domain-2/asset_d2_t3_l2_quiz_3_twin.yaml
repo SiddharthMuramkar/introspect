@@ -1,0 +1,53 @@
+asset_id: asset_d2_t3_l2_quiz_3_twin
+lesson_id: topic-2-3-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Fixing a Small Webhook Server"
+check_id: chk_d2_t3_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_resource_templates
+twin_of_asset_id: asset_d2_t3_l2_quiz_3
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both facts in the scenario: the event-spec catalog has only 9 static entries that
+  engineers want directly in the @ menu (not thousands of records), and the delivery
+  handler mutates queue state by replaying failed deliveries.
+prompt_markdown: >-
+  A notification platform's MCP server has only 9 static webhook-event specs, offered
+  solely through one URI template (`hooks://events/{event_slug}`) with nothing in
+  `resources/list`. Agents guess invalid slugs, and engineers want to pick any spec
+  directly in the host's `@` menu without reading an index first. Meanwhile, its delivery
+  handler runs inside a Resource read and mutates queue state by replaying failed
+  deliveries. Which two changes fix this?
+options:
+  - option_id: opt_t2323a_g4w2
+    label: "Use a URI template plus an index Resource for the event specs, and expose the delivery handler as a model-called MCP Tool"
+  - option_id: opt_t2323b_n2p7
+    label: "List the event specs directly in `resources/list`, and expose the delivery handler as a static MCP Resource"
+  - option_id: opt_t2323c_y6m3
+    label: "Use a URI template plus an index Resource for the event specs, and expose the delivery handler as a static MCP Resource"
+  - option_id: opt_t2323d_s8k5
+    label: "List the event specs directly in `resources/list`, and expose the delivery handler as a model-called MCP Tool"
+server_only:
+  correct_option_ids:
+    - opt_t2323d_s8k5
+  per_option_rationales:
+    opt_t2323a_g4w2: "Moving the delivery handler to a Tool is right, yet a URI template plus index hides the 9 individual specs from `resources/list` instead of surfacing them directly in the `@` menu."
+    opt_t2323b_n2p7: "Listing the 9 specs directly in `resources/list` fixes discovery and `@` selection, yet keeping a queue-mutating replay action inside a Resource breaks read-only Resource behavior."
+    opt_t2323c_y6m3: "Both halves miss: 9 static specs belong directly in `resources/list` for `@` selection, and an action that mutates queue state belongs in an MCP Tool rather than a Resource."
+    opt_t2323d_s8k5: "Nine lightweight entries fit cleanly in `resources/list` so engineers pick them directly in `@` and agents stop guessing slugs. Exposing the mutating delivery replay as an MCP Tool keeps side effects out of Resource reads."
+  explanation_summary: "The deciding fact is catalog size and direct selection: unlike thousands of records that flood `resources/list` and need a URI template plus index, 9 static specs fit cleanly as direct `resources/list` entries for the `@` menu. Any action that mutates state like replaying deliveries belongs in an MCP Tool via `tools/call`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-resources"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

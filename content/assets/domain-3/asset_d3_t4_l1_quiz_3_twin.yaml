@@ -1,0 +1,51 @@
+asset_id: asset_d3_t4_l1_quiz_3_twin
+lesson_id: topic-3-4-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Big Release Diffs Stopping at Four Rounds"
+check_id: chk_d3_t4_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_bounded_max_turns
+twin_of_asset_id: asset_d3_t4_l1_quiz_3
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >-
+  Check the numbers from the failed runs to see which limit was actually hit before adjusting
+  either flag. Remember why unattended CI jobs pair turn limits with spend limits.
+prompt_markdown: >-
+  BeaconPay runs a nightly accessibility audit in GitHub Actions with `claude -p --max-turns
+  10 --max-budget-usd 3.00`. Quiet nights finish in five rounds for $1.20. On the last two
+  big release nights, it stopped unfinished after four rounds with $3.15 spent. Logs show
+  no retries; each round audited a huge UI package diff, leaving two packages unchecked.
+  What should the team change?
+options:
+  - option_id: opt_t3413a_n6j8
+    label: "Raise `--max-turns` to 20, and keep `--max-budget-usd` at 3.00 so costly runs stay capped"
+  - option_id: opt_t3413b_v3r5
+    label: "Raise `--max-budget-usd` to 7.00, and keep `--max-turns` at 10 so retry loops stay capped"
+  - option_id: opt_t3413c_x9k2
+    label: "Raise `--max-budget-usd` to 7.00, and lower `--max-turns` to 4 so retry loops stay capped"
+  - option_id: opt_t3413d_s4p7
+    label: "Raise `--max-turns` to 20, and lower `--max-budget-usd` to 2.00 so costly runs stay capped"
+server_only:
+  correct_option_ids:
+    - opt_t3413b_v3r5
+  per_option_rationales:
+    opt_t3413a_n6j8: "The job used four of ten rounds, so `--max-turns` did not halt it. Raising turns while leaving the $3.00 budget unchanged stops release nights at the same point."
+    opt_t3413b_v3r5: "Spend hit the $3.00 cap (checked after each response, halting at $3.15) during valid work on huge diffs. Raising the budget with headroom lets big releases finish while keeping `--max-turns` for loops."
+    opt_t3413c_x9k2: "Lowering `--max-turns` to 4 cuts off quiet five-round nights and still stops release audits at round four before the remaining two UI packages are checked."
+    opt_t3413d_s4p7: "Lowering `--max-budget-usd` to $2.00 makes release audits stop even earlier than $3.00, while raising `--max-turns` addresses a cap that was never hit."
+  explanation_summary: "The deciding fact here is that `--max-budget-usd` ($3.00, checked after each model response so spend stopped at $3.15) halted a legitimate run after four of ten rounds—not `--max-turns`. Raise `--max-budget-usd` with headroom for large diffs, and keep `--max-turns` at 10 to catch runaway retry loops."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard

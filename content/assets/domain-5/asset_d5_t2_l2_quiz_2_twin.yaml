@@ -1,0 +1,52 @@
+asset_id: asset_d5_t2_l2_quiz_2_twin
+lesson_id: topic-5-2-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Three Pre-Release Service Checks"
+check_id: chk_d5_t2_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_empty_vs_error
+twin_of_asset_id: asset_d5_t2_l2_quiz_2
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  Separate verified empty results from transient and permanent failures. Unlike a permanent
+  HTTP 403 or expired credential, both HTTP 503 and HTTP 429 are transient and retryable
+  within a cap.
+prompt_markdown: >-
+  Before promoting a Node.js release candidate, a deploy coordinator queries three
+  verification subagents. Dependency Audit replies `status: "ok"` with an empty
+  `vulnerabilities` array. Bundle Mirror returns `HTTP 503` during a brief upstream
+  restart. Registry Metadata returns `HTTP 429` because another pipeline just hit the
+  per-minute burst limit. What should the coordinator do next?
+options:
+  - option_id: opt_t5222a_q6h2
+    label: "Accept Dependency Audit as clean, and retry both Bundle Mirror and Registry Metadata up to a cap before logging a gap"
+  - option_id: opt_t5222b_m9j4
+    label: "Accept Dependency Audit as clean, and escalate Registry Metadata to an engineer while retrying Bundle Mirror up to a cap"
+  - option_id: opt_t5222c_w3z7
+    label: "Re-run Dependency Audit to verify the empty list, and retry Bundle Mirror and Registry Metadata up to a cap"
+  - option_id: opt_t5222d_f5c8
+    label: "Escalate Bundle Mirror and Registry Metadata to engineers at once, and accept Dependency Audit as clean for release"
+server_only:
+  correct_option_ids:
+    - opt_t5222a_q6h2
+  per_option_rationales:
+    opt_t5222a_q6h2: "Dependency Audit's `ok` empty array is a verified clean result, while both `HTTP 503` (temporary outage) and `HTTP 429` (rate limit) can recover on a bounded retry."
+    opt_t5222b_m9j4: "Escalating Registry Metadata immediately fits a permanent `HTTP 403` permission denial, not a temporary `HTTP 429` rate limit that can clear after brief backoff."
+    opt_t5222c_w3z7: "Because Dependency Audit returned `status: \"ok\"`, zero vulnerabilities is a verified empty result rather than a failed check, so re-running it wastes effort."
+    opt_t5222d_f5c8: "Both `HTTP 503` and `HTTP 429` are transient errors (`isRetryable: true`); paging engineers before bounded retries wastes human attention on glitches that clear themselves."
+  explanation_summary: "The deciding fact is that Registry Metadata returned a temporary `HTTP 429` rate limit rather than a permanent permission or credential denial (`HTTP 403`). Because both `HTTP 503` and `HTTP 429` are retryable transient failures, retry both within a cap before reporting a gap, while trusting Dependency Audit's `ok` empty result."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

@@ -1,0 +1,58 @@
+asset_id: asset_d2_t3_l1_quiz_3_twin
+lesson_id: topic-2-3-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Two Publishing Servers with Vague Tools"
+check_id: chk_d2_t3_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_existing_vs_custom_servers
+twin_of_asset_id: asset_d2_t3_l1_quiz_3
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Check ownership for each server separately. Edit vague descriptions directly inside a
+  server your team owns (media-svc), and wrap a closed third-party server with no
+  maintained alternative (draft-svc) in a thin custom MCP server.
+prompt_markdown: >-
+  A digital publishing team relies on two daily MCP servers whose tools have one-word
+  descriptions, so Claude skips them for stale repo JSON files. The team built and owns
+  `media-svc`, while `draft-svc` is a closed third-party vendor server with no maintained
+  alternative. How should the team fix both vague descriptions so Claude picks them over
+  stale local files?
+options:
+  - option_id: opt_t2313a_n5j2
+    label: "Wrap `media-svc` in a thin custom MCP server, and edit `draft-svc`'s own server code directly"
+  - option_id: opt_t2313b_v8d4
+    label: "Edit both `media-svc` and `draft-svc` inside their own server code to add clear descriptions"
+  - option_id: opt_t2313c_q3f9
+    label: "Edit `media-svc`'s own server code directly, and wrap `draft-svc` in a thin custom MCP server"
+  - option_id: opt_t2313d_c6p1
+    label: "Wrap both `media-svc` and `draft-svc` in a thin custom MCP server to add clear descriptions"
+server_only:
+  correct_option_ids:
+    - opt_t2313c_q3f9
+  per_option_rationales:
+    opt_t2313a_n5j2: "This reverses ownership: `draft-svc` is a closed third-party server whose code the team cannot edit, while `media-svc` is owned in-house and needs no extra wrapper."
+    opt_t2313b_v8d4: "Editing `media-svc` in its own code is right, yet `draft-svc` is a closed third-party server whose source code the team cannot modify."
+    opt_t2313c_q3f9: "Because the team owns `media-svc`, edit its description directly in server code; because `draft-svc` is a closed third-party server with no maintained alternative, wrap it in a thin custom MCP server with clear metadata."
+    opt_t2313d_c6p1: "Wrapping `draft-svc` is right, yet wrapping `media-svc` adds an unnecessary extra server when the team owns its code and can fix the description at the source."
+  explanation_summary: "The deciding fact is server ownership: unlike an in-house server (`media-svc`) whose vague description you fix directly in its own code, `draft-svc` is a closed third-party server with no maintained replacement, so wrapping it in a thin custom MCP server supplies clear return values and boundaries."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/architecture-overview"
+      scope_constraint: standard

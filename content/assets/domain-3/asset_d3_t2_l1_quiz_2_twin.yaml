@@ -1,0 +1,55 @@
+asset_id: asset_d3_t2_l1_quiz_2_twin
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Isolating a 55-Page Link Scan"
+check_id: chk_d3_t2_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_context_fork_isolation
+twin_of_asset_id: asset_d3_t2_l1_quiz_2
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Contrast a reference style guide with a self-contained high-volume scan. A skill that
+  reads dozens of files and outputs a compact report fits context: fork so raw file reads
+  stay out of the main thread while both people and Claude can still invoke it.
+prompt_markdown: >-
+  A developer-docs Next.js repo has `.claude/skills/link-audit/SKILL.md`, a self-contained
+  read-only playbook that scans 55 MDX pages for broken anchors and prints a six-row
+  report. Its frontmatter currently sets only `name` and `description`, and the scan never
+  edits files. Engineers want both people and Claude to remain able to start `/link-audit`,
+  while keeping the 55 raw file reads out of the main chat. Which change fits?
+options:
+  - option_id: opt_t3212a_k4z7
+    label: "Add `context: fork` to `SKILL.md` frontmatter"
+  - option_id: opt_t3212b_c8j2
+    label: "Add `user-invocable: false` to `SKILL.md` frontmatter"
+  - option_id: opt_t3212c_x3f5
+    label: "Add `disable-model-invocation: true` to `SKILL.md` frontmatter"
+  - option_id: opt_t3212d_p6w9
+    label: "Add `disallowed-tools: Edit` to `SKILL.md` frontmatter"
+server_only:
+  correct_option_ids:
+    - opt_t3212a_k4z7
+  per_option_rationales:
+    opt_t3212a_k4z7: "Setting `context: fork` runs the self-contained scan in the skill's subagent transcript, keeping the 55 raw MDX reads out of main chat while both people and Claude can start it."
+    opt_t3212b_c8j2: "`user-invocable: false` hides `/link-audit` from engineers and still runs the 55-file scan inline inside the main conversation."
+    opt_t3212c_x3f5: "`disable-model-invocation: true` stops Claude from starting the skill on its own and still dumps all 55 file reads into the main chat when run manually."
+    opt_t3212d_p6w9: "`disallowed-tools: Edit` blocks file edits (which this scan never attempts) while leaving all 55 raw file reads inline in the main conversation."
+  explanation_summary: >-
+    Unlike a reference style guide that the main conversation needs inline, a self-contained
+    scan over 55 MDX files belongs in `context: fork`. The skill's subagent handles the
+    noisy reads in its own clean transcript and returns the six-row report to your main chat.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard

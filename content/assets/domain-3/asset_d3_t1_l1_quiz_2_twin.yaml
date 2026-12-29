@@ -1,0 +1,50 @@
+asset_id: asset_d3_t1_l1_quiz_2_twin
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Which Guides Load at Launch in a UI Library"
+check_id: chk_d3_t1_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_at_import_modularity
+twin_of_asset_id: asset_d3_t1_l1_quiz_2
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >-
+  Trace when each importing CLAUDE.md loads first. An @import expands eagerly alongside the
+  CLAUDE.md file that references it, rather than waiting on its own.
+prompt_markdown: >-
+  In a React UI library (`prism-ui`), root `CLAUDE.md` imports `@guides/tokens.md`, while
+  `packages/icons/CLAUDE.md` imports `@../../guides/icons.md`. Neither file imports the
+  other. A developer launches a fresh Claude Code session at the repo root without opening
+  any files yet. Which of root `CLAUDE.md`, `guides/tokens.md`, and `guides/icons.md` load
+  at launch?
+options:
+  - option_id: opt_t3112a_m5v3
+    label: "Only root `CLAUDE.md`; neither `guides/tokens.md` nor `guides/icons.md` loads at launch"
+  - option_id: opt_t3112b_q8n4
+    label: "Root `CLAUDE.md` and `guides/icons.md`; `guides/tokens.md` stays unloaded at launch"
+  - option_id: opt_t3112c_k2p9
+    label: "Root `CLAUDE.md` and `guides/tokens.md`; `guides/icons.md` stays unloaded at launch"
+  - option_id: opt_t3112d_w6x7
+    label: "All three (`CLAUDE.md`, `guides/tokens.md`, and `guides/icons.md`) load at launch"
+server_only:
+  correct_option_ids:
+    - opt_t3112c_k2p9
+  per_option_rationales:
+    opt_t3112a_m5v3: "Local `@` imports do not wait until needed; `@guides/tokens.md` expands immediately alongside root `CLAUDE.md` at session launch."
+    opt_t3112b_q8n4: "This reverses the two guides: `guides/tokens.md` is imported by root `CLAUDE.md` and loads at launch, while `guides/icons.md` waits for `packages/icons/CLAUDE.md`."
+    opt_t3112c_k2p9: "Root `CLAUDE.md` and its `@guides/tokens.md` import expand together at launch, whereas `packages/icons/CLAUDE.md` (and its `@../../guides/icons.md` import) stays unloaded until Claude works inside `packages/icons/`."
+    opt_t3112d_w6x7: "`guides/icons.md` is imported only by subdirectory `packages/icons/CLAUDE.md`, which stays unloaded at launch when starting at the repo root."
+  explanation_summary: >-
+    Local `@` imports expand eagerly alongside the `CLAUDE.md` that references them, so
+    `@guides/tokens.md` loads at launch with root `CLAUDE.md` without shrinking startup
+    context. Because child `packages/icons/CLAUDE.md` waits until Claude reads, writes, or
+    edits a file in `packages/icons/`, its `@../../guides/icons.md` import also stays
+    unloaded at launch.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

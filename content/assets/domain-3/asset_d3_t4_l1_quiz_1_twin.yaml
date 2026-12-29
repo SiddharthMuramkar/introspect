@@ -1,0 +1,50 @@
+asset_id: asset_d3_t4_l1_quiz_1_twin
+lesson_id: topic-3-4-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Replacing Defaults for a Log Classifier"
+check_id: chk_d3_t4_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_headless_print_mode
+twin_of_asset_id: asset_d3_t4_l1_quiz_1
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >-
+  Match the system prompt flag to whether the CI job wants to keep Claude Code's defaults
+  and git status snapshot or replace them cleanly with a standalone rubric.
+prompt_markdown: >-
+  ParcelKit runs an unattended CI job that pipes raw webhook error logs into Claude Code to
+  classify incident codes. The team wants the run to stay non-interactive and replace Claude
+  Code's built-in system prompt in full, dropping the default git status snapshot so Claude
+  follows the custom classifier rubric by itself. Which CLI setup fits best?
+options:
+  - option_id: opt_t3411a_r5v2
+    label: "Pipe logs into `claude -p --system-prompt \"<rubric>\"`, replacing default instructions and omitting the git status snapshot"
+  - option_id: opt_t3411b_j9m4
+    label: "Pipe logs into `claude -p --append-system-prompt \"<rubric>\"`, keeping default instructions and the git status snapshot"
+  - option_id: opt_t3411c_c3x8
+    label: "Run `claude -p --permission-mode dontAsk` on piped logs, denying approval prompts while keeping default instructions"
+  - option_id: opt_t3411d_f6n7
+    label: "Pipe logs into `claude -p --continue` with your rubric, resuming the prior session so workspace context stays warm"
+server_only:
+  correct_option_ids:
+    - opt_t3411a_r5v2
+  per_option_rationales:
+    opt_t3411a_r5v2: "`-p` ensures non-interactive headless execution, and `--system-prompt` replaces Claude Code's entire default system prompt while also omitting the default git status snapshot."
+    opt_t3411b_j9m4: "`--append-system-prompt` keeps Claude Code's default system prompt and git status snapshot intact, which conflicts with ParcelKit's goal of replacing them."
+    opt_t3411c_c3x8: "`--permission-mode dontAsk` controls tool approval denials rather than replacing the default system prompt or omitting the default git status snapshot."
+    opt_t3411d_f6n7: "`--continue` resumes an earlier conversation instead of starting a clean headless run with a replaced system prompt and no git status snapshot."
+  explanation_summary: "The deciding fact here is that ParcelKit deliberately wants to discard Claude Code's default system prompt and git status snapshot. Keep `-p` for non-interactive CI execution and use `--system-prompt` to replace the defaults outright, reserving `--append-system-prompt` for jobs that extend them."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

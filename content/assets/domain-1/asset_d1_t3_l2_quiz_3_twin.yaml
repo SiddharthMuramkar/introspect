@@ -1,0 +1,62 @@
+asset_id: asset_d1_t3_l2_quiz_3_twin
+lesson_id: topic-1-3-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Preview Environments Missing TTLs"
+check_id: chk_d1_t3_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_1_hook_events_and_matchers
+twin_of_asset_id: asset_d1_t3_l2_quiz_3
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >-
+  Inspect each field in .claude/settings.json against the hook rules: exact event name
+  capitalization, full MCP matcher, handler type, and CLAUDE_PROJECT_DIR script path.
+  Only preToolUse is wrong because hook event names are case-sensitive (PreToolUse).
+prompt_markdown: >-
+  A developer assistant connects to an MCP server named `deploy_api` exposing
+  `list_previews` and `create_preview`. The `.claude/settings.json` hook above runs
+  `set-ttl.mjs`, which returns `updatedInput` with `ttl_hours: 24` plus the original fields.
+  New previews still launch with no TTL, and `list_previews` should stay untouched. What
+  fixes the hook configuration?
+code_language: json
+code_snippet: |
+  {
+    "hooks": {
+      "preToolUse": [{
+        "matcher": "mcp__deploy_api__create_preview",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/set-ttl.mjs\"" }]
+      }]
+    }
+  }
+options:
+  - option_id: opt_t1323a_c2j6
+    label: "Change `matcher` to `mcp__deploy_api__create_preview` so `set-ttl.mjs` fires for that MCP tool"
+  - option_id: opt_t1323b_d8k3
+    label: 'Add `"type": "command"` to the handler entry so Claude Code knows how to run `set-ttl.mjs`'
+  - option_id: opt_t1323c_e5l7
+    label: "Prefix the script path with `${CLAUDE_PROJECT_DIR}/` so `set-ttl.mjs` resolves from subfolders"
+  - option_id: opt_t1323d_f4m9
+    label: "Change the event key to `PreToolUse` so Claude Code fires `set-ttl.mjs` before preview calls"
+server_only:
+  correct_option_ids:
+    - opt_t1323d_f4m9
+  per_option_rationales:
+    opt_t1323a_c2j6: "The `matcher` field already uses the exact full MCP tool name `mcp__deploy_api__create_preview`, which targets `create_preview` and leaves `list_previews` untouched."
+    opt_t1323b_d8k3: 'The handler entry already includes `"type": "command"` beside the command string.'
+    opt_t1323c_e5l7: "The `command` string already prefixes `scripts/set-ttl.mjs` with `${CLAUDE_PROJECT_DIR}/`."
+    opt_t1323d_f4m9: "Hook lifecycle event keys in `.claude/settings.json` are exact and case-sensitive; `preToolUse` is ignored, whereas `PreToolUse` loads and runs `set-ttl.mjs` before tool execution."
+  explanation_summary: "The full MCP matcher (`mcp__deploy_api__create_preview`), handler `type`, and `${CLAUDE_PROJECT_DIR}/` script path are already valid. Because `.claude/settings.json` hook event names are exact and case-sensitive, lowercase `preToolUse` is ignored; renaming it to `PreToolUse` runs `set-ttl.mjs` before preview creation."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard

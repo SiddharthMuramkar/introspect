@@ -1,0 +1,52 @@
+asset_id: asset_d2_t2_l1_quiz_1_twin
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Two Failed Registry MCP Calls"
+check_id: chk_d2_t2_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_protocol_vs_tool_errors
+twin_of_asset_id: asset_d2_t2_l1_quiz_1
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  Separate a tool that started running and hit an upstream failure (tool result with
+  isError: true) from a request for a non-existent tool that could not run (JSON-RPC
+  protocol error).
+prompt_markdown: >-
+  A package-registry MCP server exposes two tools: `list_packages` and `yank_version`. Two
+  calls fail in one session. (1) `yank_version` runs for a valid package release, and the
+  upstream artifact registry times out after 10 seconds. (2) The client requests a tool
+  named `delete_namespace`, which this server has never defined. How should the MCP server
+  report each failure?
+options:
+  - option_id: opt_t2211a_p7z4
+    label: "(1) A JSON-RPC `-32602` error; (2) a JSON-RPC `-32602` error"
+  - option_id: opt_t2211b_x2n8
+    label: "(1) A tool `isError: true` result; (2) a tool `isError: true` result"
+  - option_id: opt_t2211c_f6k3
+    label: "(1) A JSON-RPC `-32602` error; (2) a tool `isError: true` result"
+  - option_id: opt_t2211d_b9m5
+    label: "(1) A tool `isError: true` result; (2) a JSON-RPC `-32602` error"
+server_only:
+  correct_option_ids:
+    - opt_t2211d_b9m5
+  per_option_rationales:
+    opt_t2211a_p7z4: "The unknown-tool protocol error for (2) is right, yet reporting `yank_version`'s upstream timeout as a protocol error means MCP clients may withhold it from Claude."
+    opt_t2211b_x2n8: "The `isError: true` tool result fits (1)'s upstream timeout, yet `delete_namespace` never existed or ran, so MCP reports unknown tools as JSON-RPC protocol errors."
+    opt_t2211c_f6k3: "The two error classes are swapped: `yank_version` executed and timed out (tool result with `isError: true`), while `delete_namespace` could not run at all (JSON-RPC `-32602`)."
+    opt_t2211d_b9m5: "When a tool runs and hits an upstream timeout, return a tool result with `isError: true` so clients pass it to Claude. Unknown tools cannot run and return JSON-RPC `-32602`."
+  explanation_summary: "Report failures that occur after a tool starts running—including upstream timeouts—as a tool result with `isError: true` (mapped to `is_error: true` in Messages API `tool_result` blocks) so clients pass them to Claude. Reserve JSON-RPC protocol errors like `-32602` for calls that cannot run, such as an unknown tool."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

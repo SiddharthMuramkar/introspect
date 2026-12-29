@@ -1,0 +1,52 @@
+asset_id: asset_d1_t2_l1_quiz_2_twin
+lesson_id: topic-1-2-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Scoping an OpenAPI Spec Tool"
+check_id: chk_d1_t2_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_scoped_toolsets
+twin_of_asset_id: asset_d1_t2_l1_quiz_2
+task_statement_ids:
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Compare how often each specialist needs fetch_openapi_spec. Because both
+  endpoint_verifier and example_verifier rely on it on every run, both should hold it
+  while reference_verifier and the coordinator do not; coordinator relays fit rare needs.
+prompt_markdown: >-
+  A developer-docs coordinator runs three subagents on every release. `endpoint_verifier`
+  checks route paths against the OpenAPI spec on every run. `example_verifier` validates
+  request payloads against that same spec on every run. `reference_verifier` checks broken
+  anchor links in prose guides and does not touch OpenAPI specs. The team adds a read-only
+  `fetch_openapi_spec` tool. Who should hold it?
+options:
+  - option_id: opt_t1212a_m4q8
+    label: "`endpoint_verifier`, while `example_verifier` routes its spec lookups through the coordinator"
+  - option_id: opt_t1212b_n7w2
+    label: "`example_verifier`, while `endpoint_verifier` routes its spec lookups through the coordinator"
+  - option_id: opt_t1212c_p3k6
+    label: "`endpoint_verifier` and `reference_verifier`, leaving it off `example_verifier` and the coordinator"
+  - option_id: opt_t1212d_r9t4
+    label: "`endpoint_verifier` and `example_verifier`, leaving it off `reference_verifier` and the coordinator"
+server_only:
+  correct_option_ids:
+    - opt_t1212d_r9t4
+  per_option_rationales:
+    opt_t1212a_m4q8: "Routing through the coordinator fits a rare edge case, yet `example_verifier` needs the OpenAPI spec on every run. Indirect relays add round-trips and bloat the coordinator's window."
+    opt_t1212b_n7w2: "`endpoint_verifier` also checks route paths against the OpenAPI spec on every run, so forcing its routine lookups through the coordinator creates needless coordinator traffic."
+    opt_t1212c_p3k6: "`reference_verifier` checks prose anchor links without touching OpenAPI specs, while `example_verifier` actually requires the spec on every release."
+    opt_t1212d_r9t4: "Unlike a rare once-a-month lookup, both `endpoint_verifier` and `example_verifier` rely on `fetch_openapi_spec` during every run. Granting it to both fits least privilege while excluding `reference_verifier` and the coordinator."
+  explanation_summary: "The deciding fact is that both `endpoint_verifier` and `example_verifier` need `fetch_openapi_spec` on every run, rather than rarely. Least privilege means granting each subagent the tools its regular role needs—not restricting a shared tool to one worker—while withholding it from `reference_verifier` and avoiding routine fetches in the coordinator."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard

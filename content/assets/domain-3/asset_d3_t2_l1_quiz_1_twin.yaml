@@ -1,0 +1,49 @@
+asset_id: asset_d3_t2_l1_quiz_1_twin
+lesson_id: topic-3-2-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Quoting a Multi-Word Skill Argument"
+check_id: chk_d3_t2_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_commands_vs_skills
+twin_of_asset_id: asset_d3_t2_l1_quiz_1
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >-
+  Check how shell-style quoting affects 0-based positional arguments in SKILL.md.
+  Double quotes keep a multi-word value inside a single positional index rather than
+  splitting on the space inside it.
+prompt_markdown: >-
+  A SaaS analytics repo defines `.claude/skills/svg-pill/SKILL.md` with
+  `argument-hint: [surface] [slot]` and the body:
+  `Style $ARGUMENTS[0] inside $ARGUMENTS[1].`
+  An engineer runs `/svg-pill "dark card" header`. Which values substitute into the body?
+options:
+  - option_id: opt_t3211a_m7q4
+    label: "`$ARGUMENTS[0]` becomes `dark`, and `$ARGUMENTS[1]` becomes `card`"
+  - option_id: opt_t3211b_r2n8
+    label: "`$ARGUMENTS[0]` becomes `card`, and `$ARGUMENTS[1]` becomes `header`"
+  - option_id: opt_t3211c_v5w3
+    label: "`$ARGUMENTS[0]` becomes `dark card`, and `$ARGUMENTS[1]` becomes `header`"
+  - option_id: opt_t3211d_h9p6
+    label: "`$ARGUMENTS[0]` becomes `dark`, and `$ARGUMENTS[1]` becomes `card header`"
+server_only:
+  correct_option_ids:
+    - opt_t3211c_v5w3
+  per_option_rationales:
+    opt_t3211a_m7q4: "That split happens only when arguments are unquoted (`/svg-pill dark card header`). Wrapping `\"dark card\"` in double quotes keeps both words inside `$ARGUMENTS[0]`."
+    opt_t3211b_r2n8: "That drops `dark` from the start; 0-based indexing starts with the first passed argument (`dark card`), not the second word."
+    opt_t3211c_v5w3: "Positional skill arguments are 0-based and honor shell-style quoting, so `\"dark card\"` fills `$ARGUMENTS[0]` as one value and `header` fills `$ARGUMENTS[1]`."
+    opt_t3211d_h9p6: "The quotes wrap `\"dark card\"`, not `\"card header\"`, so `dark` and `card` stay grouped at index 0 while `header` is index 1."
+  explanation_summary: >-
+    The deciding fact here is wrapping `"dark card"` in double quotes. Unlike unquoted
+    arguments that split on whitespace, shell-style quotes keep both words together inside
+    0-based `$ARGUMENTS[0]` while `header` maps to `$ARGUMENTS[1]`. Index 0 excludes the
+    skill name, and `argument-hint` only documents parameters in `/` autocomplete.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

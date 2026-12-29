@@ -1,0 +1,63 @@
+asset_id: asset_d4_t1_l1_quiz_3_twin
+lesson_id: topic-4-1-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Enforcing an Archived API Guide"
+check_id: chk_d4_t1_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_xml_prompt_boundaries
+twin_of_asset_id: asset_d4_t1_l1_quiz_3
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-xml-tags"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-be-clear"
+    scope_constraint: standard
+tutor_notes: >-
+  Inspect the XML prompt carefully: `<rules>`, `<diff>`, and separate `<guide>` tags with
+  distinct `id`s are already in place. The missing piece is explicit status metadata telling
+  Claude which guide is active and which one is archived.
+prompt_markdown: >-
+  A web platform team sends the XML prompt below to audit route diffs. Guide `g1` is
+  archived and guide `g2` is active, yet Claude still flags valid `next_cursor` routes for
+  violating `g1`. Which XML update fixes this prompt?
+code_language: xml
+code_snippet: |
+  Check <diff> against <rules> and active guides only.
+  <rules>Flag endpoints violating active pagination rules.</rules>
+  <guides>
+    <guide id="g1">Use page_offset on list routes.</guide>
+    <guide id="g2">Use next_cursor on list routes.</guide>
+  </guides>
+  <diff>+ res.json({ rows, next_cursor });</diff>
+options:
+  - option_id: opt_t4113a_n6k2
+    label: "Add a `status` attribute marking active or archived on each `<guide>` tag inside the `<guides>` block."
+  - option_id: opt_t4113b_w8j4
+    label: "Split both style guides into separate `<guide>` tags inside `<guides>` with distinct `id` attributes."
+  - option_id: opt_t4113c_x3p7
+    label: "Move the pagination checklist out of `<guides>` into its own top-level `<rules>` tag before the guides."
+  - option_id: opt_t4113d_b5r9
+    label: "Wrap the pull-request route change in its own top-level `<diff>` tag outside the `<guides>` block."
+server_only:
+  correct_option_ids:
+    - opt_t4113a_n6k2
+  per_option_rationales:
+    opt_t4113a_n6k2: "Adding `status=\"archived\"` on `g1` and `status=\"active\"` on `g2` gives Claude the metadata needed to obey `active guides only` and stop enforcing `g1`."
+    opt_t4113b_w8j4: "The prompt already separates `g1` and `g2` into distinct `<guide>` tags with `id` attributes, which alone do not indicate which guide is active."
+    opt_t4113c_x3p7: "The checklist already sits inside its own top-level `<rules>` tag before `<guides>`, so instructions and documents are already separated."
+    opt_t4113d_b5r9: "The route diff is already isolated inside a top-level `<diff>` tag outside `<guides>`, so moving it changes nothing about superseded guides."
+  explanation_summary: >-
+    Separating `<rules>`, `<diff>`, and individual `<guide>` tags prevents sections from
+    blurring together, yet multiple reference documents also need explicit status metadata
+    such as `status="active"` or `status="archived"` so Claude enforces current rules and
+    ignores superseded guides.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-xml-tags"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-be-clear"
+      scope_constraint: standard

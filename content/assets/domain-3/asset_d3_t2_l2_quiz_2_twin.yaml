@@ -1,0 +1,56 @@
+asset_id: asset_d3_t2_l2_quiz_2_twin
+lesson_id: topic-3-2-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Formatting Files After Edits"
+check_id: chk_d3_t2_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_enforce_settings_and_hooks
+twin_of_asset_id: asset_d3_t2_l2_quiz_2
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >-
+  Check hook timing (PreToolUse vs PostToolUse), tool-name matching, and exit code behavior.
+  A blocking guard uses PreToolUse and exit 2, whereas a clean post-edit formatter needs
+  PostToolUse and exit 0.
+prompt_markdown: >-
+  An e-commerce storefront team wants Prettier to format each `.tsx` file immediately after
+  Claude modifies or creates it with file tools, without firing on shell commands or
+  reporting a blocking error back to Claude. They currently use `PreToolUse` with matcher
+  `Edit|Write` and exit `0`, so Prettier formats the old file before the edit writes to
+  disk. Which hook setup fixes this?
+options:
+  - option_id: opt_t3222a_p4k8
+    label: "Event `PreToolUse`, matcher `Edit|Write|Bash`, script exits `0`"
+  - option_id: opt_t3222b_r7w2
+    label: "Event `PreToolUse`, matcher `Edit|Write`, script exits `2`"
+  - option_id: opt_t3222c_j5q9
+    label: "Event `PostToolUse`, matcher `Edit|Write|Bash`, script exits `2`"
+  - option_id: opt_t3222d_h2c6
+    label: "Event `PostToolUse`, matcher `Edit|Write`, script exits `0`"
+server_only:
+  correct_option_ids:
+    - opt_t3222d_h2c6
+  per_option_rationales:
+    opt_t3222a_p4k8: "Keeping `PreToolUse` still formats the file before Claude's edit lands on disk, and adding `Bash` also fires on shell commands."
+    opt_t3222b_r7w2: "`PreToolUse` runs before the write, and exiting with code `2` signals a blocking error that stops the `Edit` or `Write` call completely."
+    opt_t3222c_j5q9: "`PostToolUse` runs after edits, yet `Bash` widens it to shell commands and exit `2` reports a blocking error back to Claude after every edit."
+    opt_t3222d_h2c6: "Moving the `Edit|Write` hook to `PostToolUse` runs Prettier right after Claude saves changes to disk, and exit `0` completes cleanly without flagging an error."
+  explanation_summary: >-
+    The deciding fact here is that the hook formats a saved file rather than blocking an
+    action beforehand. Under `PreToolUse`, Prettier runs on old contents before `Edit` or
+    `Write` updates disk. Moving matcher `Edit|Write` to `PostToolUse` with exit `0` runs
+    Prettier cleanly right after edits land.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
+      scope_constraint: standard

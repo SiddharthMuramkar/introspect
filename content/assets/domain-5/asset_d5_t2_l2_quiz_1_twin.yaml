@@ -1,0 +1,61 @@
+asset_id: asset_d5_t2_l2_quiz_1_twin
+lesson_id: topic-5-2-lesson-2
+widget_kind: concept_check
+title: "Twin 1: A Cut-Short Accessibility Scan"
+check_id: chk_d5_t2_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_typed_failure_envelopes
+twin_of_asset_id: asset_d5_t2_l2_quiz_1
+task_statement_ids:
+  - "5.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  Inspect all five app-defined parts of the failure envelope: status, errorCategory,
+  isRetryable, attemptedScope, and partialFindings. Here the subagent finished two routes
+  before crashing, yet omitted partialFindings from the returned envelope.
+prompt_markdown: >-
+  A frontend CI coordinator sends a subagent to audit four storefront routes for
+  accessibility issues. The subagent finishes `/cart` (0 issues) and `/checkout` (2 issues)
+  before the headless browser crashes on `/orders`, then sends the JSON envelope above to a
+  coordinator expecting your app's five-part failure envelope. What is missing from this
+  reply?
+code_language: json
+code_snippet: |
+  {
+    "status": "error",
+    "errorCategory": "transient",
+    "isRetryable": true,
+    "attemptedScope": ["/cart", "/checkout", "/orders", "/account"],
+    "alternatives": ["Run the static markup checker locally"]
+  }
+options:
+  - option_id: opt_t5221a_k7m3
+    label: "The attempted scope list, so coordinator code cannot tell which storefront routes went unchecked"
+  - option_id: opt_t5221b_p4w9
+    label: "The error status field, so coordinator code cannot tell whether the audit failed"
+  - option_id: opt_t5221c_r2x6
+    label: "The retry classification, so coordinator code cannot branch between retry and escalation"
+  - option_id: opt_t5221d_v8n5
+    label: "The partial findings list, so coordinator code cannot keep results from completed routes"
+server_only:
+  correct_option_ids:
+    - opt_t5221d_v8n5
+  per_option_rationales:
+    opt_t5221a_k7m3: "The envelope already includes `attemptedScope` listing all four routes (`/cart`, `/checkout`, `/orders`, `/account`), so the planned coverage is present."
+    opt_t5221b_p4w9: "The envelope already sets `\"status\": \"error\"`, so coordinator code knows deterministically that the accessibility scan failed."
+    opt_t5221c_r2x6: "Both `\"errorCategory\": \"transient\"` and `\"isRetryable\": true` are present, giving coordinator code everything needed to decide on a bounded retry."
+    opt_t5221d_v8n5: "The subagent finished `/cart` and `/checkout` before crashing, yet dropped `partialFindings`; without it, valid completed work is lost instead of preserved."
+  explanation_summary: "A structured subagent failure envelope carries five app-defined fields—`status`, `errorCategory`, `isRetryable`, attempted scope, and partial findings—plus any fallback route (while `isError`/`is_error` is the protocol flag). Because `/cart` and `/checkout` finished before the crash, omitting `partialFindings` discards completed work."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

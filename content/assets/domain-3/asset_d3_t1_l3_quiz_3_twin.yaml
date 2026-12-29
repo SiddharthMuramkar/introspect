@@ -1,0 +1,64 @@
+asset_id: asset_d3_t1_l3_quiz_3_twin
+lesson_id: topic-3-1-lesson-3
+widget_kind: concept_check
+title: "Twin 3: Two PreToolUse Hooks With Different Exit Codes"
+check_id: chk_d3_t1_l3_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_command_hooks_exit_2
+twin_of_asset_id: asset_d3_t1_l3_quiz_3
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks-guide"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both scripts' stdin field and exact exit code. Under default hook settings in
+  current Claude Code, trace whether exit 1 and exit 2 both block an Edit call.
+prompt_markdown: >-
+  A textbook publishing repo registers both `PreToolUse` hooks above for `Edit|Write`, with
+  `Edit` pre-approved and default hook settings (no `onFailure` override). In current Claude
+  Code, Claude calls `Edit` on `/app/editions/2026-fall.json`, then calls `Edit` on
+  `/app/licenses/terms.json`. What happens to each edit?
+code_language: bash
+code_snippet: |
+  # guard-editions.sh
+  f=$(jq -r '.tool_input.file_path // ""')
+  echo "$f" | grep -q "/editions/" || exit 0
+  echo "Editions frozen" >&2; exit 1
+  # guard-licenses.sh
+  f=$(jq -r '.tool_input.file_path // ""')
+  echo "$f" | grep -q "/licenses/" || exit 0
+  echo "Licenses frozen" >&2; exit 2
+options:
+  - option_id: opt_t3133a_b6n2
+    label: "The `/editions/` edit is blocked, and the `/licenses/` edit is blocked"
+  - option_id: opt_t3133b_k3m8
+    label: "The `/editions/` edit goes through, and the `/licenses/` edit is blocked"
+  - option_id: opt_t3133c_d9r4
+    label: "The `/editions/` edit is blocked, and the `/licenses/` edit goes through"
+  - option_id: opt_t3133d_x5w7
+    label: "The `/editions/` edit goes through, and the `/licenses/` edit goes through"
+server_only:
+  correct_option_ids:
+    - opt_t3133b_k3m8
+  per_option_rationales:
+    opt_t3133a_b6n2: "Exit code `1` without an `onFailure: \"block\"` setting is a non-blocking hook error in current Claude Code, so `guard-editions.sh` does not stop the `/editions/` edit."
+    opt_t3133b_k3m8: "Both scripts read the right field (`tool_input.file_path`). `guard-editions.sh` exits `1` (non-blocking error, so the edit goes through), while `guard-licenses.sh` exits `2` (blocking the edit and sending `stderr` to Claude)."
+    opt_t3133c_d9r4: "This reverses the two exit codes: `exit 1` fails non-blockingly and lets `/editions/` proceed, while `exit 2` deterministically blocks `/licenses/`."
+    opt_t3133d_x5w7: "`guard-licenses.sh` reads `tool_input.file_path`, matches `/licenses/`, writes to `stderr`, and exits with code `2`, which blocks the `/licenses/` edit."
+  explanation_summary: >-
+    The deciding fact is the exit code: both hooks read the right field
+    (`tool_input.file_path`), but `guard-editions.sh` exits `1` while `guard-licenses.sh`
+    exits `2`. In current Claude Code with default hook settings, `exit 1` is a non-blocking
+    error that lets `/editions/` proceed, whereas `exit 2` blocks `/licenses/`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks-guide"
+      scope_constraint: standard

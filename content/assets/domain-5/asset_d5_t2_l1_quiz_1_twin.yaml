@@ -1,0 +1,59 @@
+asset_id: asset_d5_t2_l1_quiz_1_twin
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Escalating a CI Runner Cap"
+check_id: chk_d5_t2_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_4_structured_escalation_packets
+twin_of_asset_id: asset_d5_t2_l1_quiz_1
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
+tutor_notes: >-
+  Check the draft YAML packet line by line against the required handoff fields: decision
+  authority, verified ID, policy gap, completed checks, recommended action, and explicit
+  decision options.
+prompt_markdown: >-
+  Your workspace-ops agent checked `org_482`'s Pro plan and 30-day job-queue metrics,
+  paused at the 25-runner automated cap, and drafted the handoff above for
+  `platform-capacity-lead` (who holds quota approval authority and cannot see the chat).
+  What must change so the lead can decide without repeating lookups?
+code_language: yaml
+code_snippet: |
+  to: platform-capacity-lead
+  org_id: org_482
+  request: Raise parallel CI runners to 80
+  policy_block: Automated cap is 25 runners
+  recommended_action: Approve 50 runners now
+  options: [Approve 80, Approve 50, Decline]
+options:
+  - option_id: opt_t5211a_r5h9
+    label: "Add the verified org ID and the 80-versus-25 runner policy gap to the handoff packet"
+  - option_id: opt_t5211b_w8m2
+    label: "Add a recommended runner target and explicit approve or decline choices to the handoff packet"
+  - option_id: opt_t5211c_p3z7
+    label: "Change the handoff recipient to the platform capacity lead holding quota approval authority"
+  - option_id: opt_t5211d_k6f4
+    label: "Add the completed Pro plan and 30-day job-queue verification checks to the handoff packet"
+server_only:
+  correct_option_ids:
+    - opt_t5211d_k6f4
+  per_option_rationales:
+    opt_t5211a_r5h9: "The draft already includes `org_id: org_482`, the requested 80 runners, and the 25-runner automated policy cap."
+    opt_t5211b_w8m2: "The draft already supplies `recommended_action: Approve 50 runners now` and explicit choices `[Approve 80, Approve 50, Decline]`."
+    opt_t5211c_p3z7: "The `to` field already routes the handoff directly to `platform-capacity-lead`, who holds approval authority."
+    opt_t5211d_k6f4: "The draft omits the Pro plan and 30-day job-queue checks the agent already ran; without those completed checks, the lead would have to repeat both lookups."
+  explanation_summary: "A complete escalation packet gives the decision-maker verified IDs, exact policy conflict and amount, completed checks, a recommendation, and clear options. Because the draft already names the authority, org ID, 80-versus-25 gap, recommendation, and options, adding the completed Pro plan and job-queue checks stops repeat lookups."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+      scope_constraint: standard

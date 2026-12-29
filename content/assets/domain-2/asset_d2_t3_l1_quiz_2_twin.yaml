@@ -1,0 +1,63 @@
+asset_id: asset_d2_t3_l1_quiz_2_twin
+lesson_id: topic-2-3-lesson-1
+widget_kind: concept_check
+title: "Twin 2: A Mixed Local CLI Entry in .mcp.json"
+check_id: chk_d2_t3_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_transport_declarations
+twin_of_asset_id: asset_d2_t3_l1_quiz_2
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/architecture-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Check which transport this server is meant to use (unauthenticated local stdio CLI) and
+  which fields conflict with it. Entries without type default to stdio, and one server
+  entry cannot mix local command/args with remote url/headers.
+prompt_markdown: >-
+  A frontend team wants `flag-check` in `.mcp.json` to run as an unauthenticated local
+  `stdio` CLI package rather than connect to a hosted endpoint. Validation rejects the
+  entry above because someone left remote fields in it. Which repair makes this entry
+  valid for that local server?
+code_language: json
+code_snippet: |
+  {
+    "mcpServers": {
+      "flag-check": {
+        "command": "npx",
+        "args": ["-y", "@webteam/flag-mcp"],
+        "url": "https://flags-mcp.webteam.example/mcp",
+        "headers": { "Authorization": "Bearer ${FLAG_TOKEN}" }
+      }
+    }
+  }
+options:
+  - option_id: opt_t2312a_r4c8
+    label: "Remove `\"url\"` and `\"headers\"` from the entry, and keep `\"command\"` with array `\"args\"` so it runs as local `stdio`"
+  - option_id: opt_t2312b_w9m5
+    label: "Split `\"args\"` from one flat string into an array of strings, and keep `\"command\"` so it launches as local `stdio`"
+  - option_id: opt_t2312c_z2k7
+    label: "Move the bearer token from `\"env\"` into `\"headers\"`, and keep `\"type\": \"http\"` with `\"url\"` for the remote endpoint"
+  - option_id: opt_t2312d_h6t2
+    label: "Remove `\"command\"` and `\"args\"` from the entry, and add `\"type\": \"http\"` so it connects to the hosted endpoint"
+server_only:
+  correct_option_ids:
+    - opt_t2312a_r4c8
+  per_option_rationales:
+    opt_t2312a_r4c8: "Each server entry defines one transport, and entries without `\"type\"` default to `stdio`. Dropping `url` and `headers` while keeping `command` and array `args` makes `flag-check` a valid local server."
+    opt_t2312b_w9m5: "`args` is already a valid string array in the snippet, and leaving `url` and `headers` alongside `command` still mixes two transports in one server entry."
+    opt_t2312c_z2k7: "No `env` field or `\"type\": \"http\"` is present in the snippet, and the team wants a local `stdio` CLI package rather than a remote HTTP endpoint."
+    opt_t2312d_h6t2: "Switching to `\"type\": \"http\"` with `url` would connect to the hosted endpoint instead of running the local `stdio` CLI package the team wants."
+  explanation_summary: "The deciding fact is the target transport: unlike a hosted endpoint that needs `\"type\": \"http\"` without `command` or `args`, here `flag-check` must run as an unauthenticated local `stdio` CLI. Because omitted `\"type\"` defaults to `stdio` and one entry cannot mix transports, remove `url` and `headers` and keep `command` with array `args`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/architecture-overview"
+      scope_constraint: standard

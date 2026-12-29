@@ -1,0 +1,63 @@
+asset_id: asset_d4_t2_l3_quiz_2_twin
+lesson_id: topic-4-2-lesson-3
+widget_kind: concept_check
+title: "Twin 2: A Confirmed Single Misread"
+check_id: chk_d4_t2_l3_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_semantic_vs_syntactic_faults
+twin_of_asset_id: asset_d4_t2_l3_quiz_2
+task_statement_ids:
+  - "4.3"
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: here code has already verified every attached log was
+  sent and scanned the entire QA report to confirm only one unambiguous verdict is printed
+  (no contradiction), with zero repairs used. That makes a targeted repair call right.
+prompt_markdown: >-
+  A release-gate service extracts verdicts from pre-launch QA reports (cap: two repairs).
+  Claude replied (`stop_reason: "tool_use"`) with `load_test_status: "passed"` and
+  `source_quote: "Load test sign-off: FAILED"`. Your validator verified all attached logs
+  were already sent and confirmed that quote is the sole verdict printed anywhere, with zero
+  repairs used. What should the pipeline do next?
+options:
+  - option_id: opt_t4232a_v4n8
+    label: "Set `conflict_detected: true`, halt retries, and route both conflicting QA quotes to an engineer"
+  - option_id: opt_t4232b_p7q2
+    label: "Attach the unread QA addendum, send one repair call with both files, and re-validate fully"
+  - option_id: opt_t4232c_m5r6
+    label: "Send one repair call with the full QA report, the failed draft, and the exact verdict-mismatch error"
+  - option_id: opt_t4232d_k3w9
+    label: "Wait with backoff, resend the timed-out QA extraction unchanged, and leave the repair counter untouched"
+server_only:
+  correct_option_ids:
+    - opt_t4232c_m5r6
+  per_option_rationales:
+    opt_t4232a_v4n8: "Human conflict escalation applies when the report prints two contradicting verdicts. Here your validator confirmed a single unambiguous verdict with zero contradiction."
+    opt_t4232b_p7q2: "Adding an unread file applies when the pipeline held back an attachment. Here all attached logs were already included in Claude's input."
+    opt_t4232c_m5r6: "Because the report prints one clear verdict and repair budget remains, this is a retryable extraction slip. Sending source, draft, and exact error repairs it cleanly."
+    opt_t4232d_k3w9: "Waiting with backoff and resending unchanged applies to transient API overload or timeout before Claude replies, not to a completed `tool_use` misread."
+  explanation_summary: >-
+    The deciding fact is that code already confirmed the QA report prints one unambiguous
+    verdict with no contradiction, all logs were sent, and repairs remain unused. Unlike an
+    uninspected or self-contradicting document, a confirmed single misread is retryable:
+    send one repair call with the report, failed draft, and exact mismatch error.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
