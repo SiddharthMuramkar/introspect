@@ -11,15 +11,20 @@ import {
 } from './hash';
 import {
   ApprovalsLedgerSchema,
+  ExamWordsDocumentSchema,
+  GuideDifferencesDocumentSchema,
   LessonSchema,
   MockExamManifestSchema,
   MockScenarioSchema,
+  QuestionDifferencesDocumentSchema,
   ReleaseManifestSchema,
   SyllabusSchema,
   TopicTestSchema,
   WidgetAssetSchema,
   type BlindSolveRecordDocument,
   type ContentApprovalDocument,
+  type ExamWordEntryDocument,
+  type GuideDifferenceEntryDocument,
   type LessonDocument,
   type MockExamItemDocument,
   type MockScenarioDocument,
@@ -85,6 +90,9 @@ export interface LoadedContentRelease {
   blindSolveReviews: BlindSolveRecordDocument[];
   itemHashes: Map<string, string>;
   scenarioHashes: Map<string, string>;
+  guideDifferences?: GuideDifferenceEntryDocument[];
+  examWords?: ExamWordEntryDocument[];
+  questionDifferences?: Record<string, string>;
 }
 
 export interface LoadContentReleaseOptions {
@@ -705,6 +713,132 @@ export async function loadContentRelease(
     });
   }
 
+  // 4b. Guide differences (#187), Exam words (#188), and server-only question_differences mapping
+  const lessonById = new Map(lessons.map((l) => [l.lesson.lesson_id, l.lesson]));
+  let guideDifferences: GuideDifferenceEntryDocument[] = [];
+  if (manifest.guide_differences) {
+    const diffPath = await resolveContentFilePath(
+      manifest.guide_differences,
+      publicDir,
+      privateDir,
+      false
+    );
+    const diffDoc = await readAndParseYaml(
+      diffPath,
+      GuideDifferencesDocumentSchema,
+      manifest.guide_differences
+    );
+    guideDifferences = diffDoc.differences;
+
+    for (const diff of guideDifferences) {
+      if (!taskStatementById.has(diff.exam_objective)) {
+        crossIssues.push(
+          `Guide difference "${diff.id}" references unknown exam_objective "${diff.exam_objective}"`
+        );
+      }
+      const lesson = lessonById.get(diff.lesson_id);
+      if (!lesson) {
+        crossIssues.push(
+          `Guide difference "${diff.id}" references unknown lesson_id "${diff.lesson_id}"`
+        );
+      } else {
+        const beatIdx = lesson.teaching_beats.findIndex((b) => b.beat_id === diff.beat_id);
+        if (beatIdx < 0) {
+          crossIssues.push(
+            `Guide difference "${diff.id}" references unknown beat_id "${diff.beat_id}" in Lesson "${diff.lesson_id}"`
+          );
+        } else if (beatIdx + 1 !== diff.step_number) {
+          crossIssues.push(
+            `Guide difference "${diff.id}" declares step_number ${diff.step_number} for beat "${diff.beat_id}" in Lesson "${diff.lesson_id}", but beat is Step ${beatIdx + 1}`
+          );
+        }
+      }
+    }
+  }
+
+  let examWords: ExamWordEntryDocument[] = [];
+  if (manifest.exam_words) {
+    const wordsPath = await resolveContentFilePath(
+      manifest.exam_words,
+      publicDir,
+      privateDir,
+      false
+    );
+    const wordsDoc = await readAndParseYaml(
+      wordsPath,
+      ExamWordsDocumentSchema,
+      manifest.exam_words
+    );
+    examWords = wordsDoc.entries;
+
+    for (const entry of examWords) {
+      const lesson = lessonById.get(entry.lesson_id);
+      if (!lesson) {
+        crossIssues.push(
+          `Exam word "${entry.id}" references unknown lesson_id "${entry.lesson_id}"`
+        );
+      } else {
+        const beatIdx = lesson.teaching_beats.findIndex((b) => b.beat_id === entry.beat_id);
+        if (beatIdx < 0) {
+          crossIssues.push(
+            `Exam word "${entry.id}" references unknown beat_id "${entry.beat_id}" in Lesson "${entry.lesson_id}"`
+          );
+        } else if (beatIdx + 1 !== entry.step_number) {
+          crossIssues.push(
+            `Exam word "${entry.id}" declares step_number ${entry.step_number} for beat "${entry.beat_id}" in Lesson "${entry.lesson_id}", but beat is Step ${beatIdx + 1}`
+          );
+        }
+      }
+    }
+  }
+
+  let questionDifferences: Record<string, string> = {};
+  if (!publicOnly && manifest.question_differences) {
+    let qDiffPath: string | null = null;
+    if (manifest.question_differences.startsWith('private:')) {
+      if (privateDir) {
+        const stripped = manifest.question_differences.slice('private:'.length);
+        const candidate = safeJoin(privateDir, stripped);
+        if (await fileExists(candidate)) {
+          qDiffPath = await assertPathStrictlyContained(
+            privateDir,
+            stripped,
+            manifest.question_differences
+          );
+        }
+      }
+    } else {
+      qDiffPath = await resolveContentFilePath(
+        manifest.question_differences,
+        publicDir,
+        privateDir,
+        true
+      );
+    }
+
+    if (qDiffPath) {
+      const qDiffDoc = await readAndParseYaml(
+        qDiffPath,
+        QuestionDifferencesDocumentSchema,
+        manifest.question_differences
+      );
+      questionDifferences = qDiffDoc.item_to_diff;
+      const diffIdSet = new Set(guideDifferences.map((d) => d.id));
+      for (const [itemId, diffId] of Object.entries(questionDifferences)) {
+        if (!diffIdSet.has(diffId)) {
+          crossIssues.push(
+            `Question difference mapping for "${itemId}" references unknown diff_id "${diffId}"`
+          );
+        }
+        if (globalItemIds.size > 0 && !globalItemIds.has(itemId)) {
+          crossIssues.push(
+            `Question difference mapping references unknown graded item_id "${itemId}"`
+          );
+        }
+      }
+    }
+  }
+
   // 5. Approvals ledger & exact-revision SHA-256 verification
   let approvalsLedger: {
     approvals: ContentApprovalDocument[];
@@ -794,6 +928,51 @@ export async function loadContentRelease(
       data: a,
     })),
     blind_solve_reviews: approvalsLedger.blind_solve_reviews ?? [],
+    ...(guideDifferences.length > 0
+      ? {
+          guide_differences: guideDifferences.map((d, idx) => ({
+            diff_id: d.id,
+            domain_id: d.domain_id,
+            exam_objective: d.exam_objective,
+            situation: d.situation,
+            exam_guide_says: d.exam_guide_says,
+            today_says: d.today_says,
+            lesson_id: d.lesson_id,
+            lesson_title: d.lesson_title,
+            beat_id: d.beat_id,
+            step_number: d.step_number,
+            doc_title: d.doc_title,
+            doc_url: d.doc_url,
+            doc_slug: d.doc_slug,
+            checked_date: d.checked_date,
+            display_order: idx,
+          })),
+        }
+      : {}),
+    ...(examWords.length > 0
+      ? {
+          exam_words: examWords.map((w, idx) => ({
+            word_id: w.id,
+            word: w.word,
+            plain_sentence: w.plain_sentence,
+            web_dev_comparison: w.web_dev_comparison ?? null,
+            lesson_id: w.lesson_id,
+            lesson_title: w.lesson_title,
+            beat_id: w.beat_id,
+            step_number: w.step_number,
+            doc_url: w.doc_url,
+            display_order: idx,
+          })),
+        }
+      : {}),
+    ...(Object.keys(questionDifferences).length > 0
+      ? {
+          question_differences: Object.entries(questionDifferences).map(([item_id, diff_id]) => ({
+            item_id,
+            diff_id,
+          })),
+        }
+      : {}),
   });
 
   return {
@@ -807,5 +986,8 @@ export async function loadContentRelease(
     blindSolveReviews: approvalsLedger.blind_solve_reviews ?? [],
     itemHashes,
     scenarioHashes,
+    guideDifferences,
+    examWords,
+    questionDifferences,
   };
 }

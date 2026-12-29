@@ -36,6 +36,8 @@ import {
 } from './qa/types';
 import { resolveSampleFingerprints, validateContentRelease } from './qa/validator';
 import type {
+  ExamWordEntryDocument,
+  GuideDifferenceEntryDocument,
   MockExamItemDocument,
   SourceRefInput,
   TopicTestItemDocument,
@@ -804,6 +806,120 @@ async function batchInsertGradedItems(
   }
 }
 
+async function batchInsertGuideDifferences(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<GuideDifferenceEntryDocument>
+): Promise<void> {
+  if (rows.length === 0) return;
+  const indexed = rows.map((row, idx) => ({ row, displayOrder: idx }));
+  for (const chunk of chunkRows(indexed, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO guide_differences (
+         content_release_id, diff_id, domain_id, exam_objective,
+         situation, exam_guide_says, today_says,
+         lesson_id, lesson_title, beat_id, step_number,
+         doc_title, doc_url, doc_slug, checked_date, display_order
+       )
+       SELECT $1::text,
+              u.diff_id, u.domain_id, u.exam_objective,
+              u.situation, u.exam_guide_says, u.today_says,
+              u.lesson_id, u.lesson_title, u.beat_id, u.step_number,
+              u.doc_title, u.doc_url, u.doc_slug, u.checked_date, u.display_order
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[],
+           $5::text[], $6::text[], $7::text[],
+           $8::text[], $9::text[], $10::text[], $11::int4[],
+           $12::text[], $13::text[], $14::text[], $15::date[], $16::int4[]
+         ) AS u(
+           diff_id, domain_id, exam_objective,
+           situation, exam_guide_says, today_says,
+           lesson_id, lesson_title, beat_id, step_number,
+           doc_title, doc_url, doc_slug, checked_date, display_order
+         )`,
+      [
+        releaseId,
+        chunk.map((c) => c.row.id),
+        chunk.map((c) => c.row.domain_id),
+        chunk.map((c) => c.row.exam_objective),
+        chunk.map((c) => c.row.situation),
+        chunk.map((c) => c.row.exam_guide_says),
+        chunk.map((c) => c.row.today_says),
+        chunk.map((c) => c.row.lesson_id),
+        chunk.map((c) => c.row.lesson_title),
+        chunk.map((c) => c.row.beat_id),
+        chunk.map((c) => c.row.step_number),
+        chunk.map((c) => c.row.doc_title),
+        chunk.map((c) => c.row.doc_url),
+        chunk.map((c) => c.row.doc_slug),
+        chunk.map((c) => c.row.checked_date),
+        chunk.map((c) => c.displayOrder),
+      ]
+    );
+  }
+}
+
+async function batchInsertExamWords(
+  client: PoolClient,
+  releaseId: string,
+  rows: ReadonlyArray<ExamWordEntryDocument>
+): Promise<void> {
+  if (rows.length === 0) return;
+  const indexed = rows.map((row, idx) => ({ row, displayOrder: idx }));
+  for (const chunk of chunkRows(indexed, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO exam_words (
+         content_release_id, word_id, word, plain_sentence, web_dev_comparison,
+         lesson_id, lesson_title, beat_id, step_number, doc_url, display_order
+       )
+       SELECT $1::text,
+              u.word_id, u.word, u.plain_sentence, u.web_dev_comparison,
+              u.lesson_id, u.lesson_title, u.beat_id, u.step_number, u.doc_url, u.display_order
+         FROM unnest(
+           $2::text[], $3::text[], $4::text[], $5::text[],
+           $6::text[], $7::text[], $8::text[], $9::int4[], $10::text[], $11::int4[]
+         ) AS u(
+           word_id, word, plain_sentence, web_dev_comparison,
+           lesson_id, lesson_title, beat_id, step_number, doc_url, display_order
+         )`,
+      [
+        releaseId,
+        chunk.map((c) => c.row.id),
+        chunk.map((c) => c.row.word),
+        chunk.map((c) => c.row.plain_sentence),
+        chunk.map((c) => c.row.web_dev_comparison ?? null),
+        chunk.map((c) => c.row.lesson_id),
+        chunk.map((c) => c.row.lesson_title),
+        chunk.map((c) => c.row.beat_id),
+        chunk.map((c) => c.row.step_number),
+        chunk.map((c) => c.row.doc_url),
+        chunk.map((c) => c.displayOrder),
+      ]
+    );
+  }
+}
+
+async function batchInsertItemGuideDifferences(
+  client: PoolClient,
+  releaseId: string,
+  mapping: Readonly<Record<string, string>>
+): Promise<void> {
+  const entries = Object.entries(mapping);
+  if (entries.length === 0) return;
+  for (const chunk of chunkRows(entries, MAX_COMPACT_ROWS)) {
+    await client.query(
+      `INSERT INTO item_guide_differences (content_release_id, item_id, diff_id)
+       SELECT $1::text, u.item_id, u.diff_id
+         FROM unnest($2::text[], $3::text[]) AS u(item_id, diff_id)`,
+      [
+        releaseId,
+        chunk.map(([itemId]) => itemId),
+        chunk.map(([, diffId]) => diffId),
+      ]
+    );
+  }
+}
+
 async function batchInsertContentApprovals(
   client: PoolClient,
   releaseId: string,
@@ -1472,6 +1588,9 @@ export async function publishRelease(
     await batchInsertScenarios(client, releaseId, scenarioRows);
     await batchInsertSourceRefs(client, releaseId, sourceRefRows);
     await batchInsertGradedItems(client, releaseId, gradedItemRows);
+    await batchInsertGuideDifferences(client, releaseId, loaded.guideDifferences ?? []);
+    await batchInsertExamWords(client, releaseId, loaded.examWords ?? []);
+    await batchInsertItemGuideDifferences(client, releaseId, loaded.questionDifferences ?? {});
     await batchInsertContentApprovals(client, releaseId, loaded.approvals);
 
     return {

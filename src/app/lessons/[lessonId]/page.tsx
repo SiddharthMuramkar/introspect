@@ -69,6 +69,7 @@ export default async function LessonPage(props: {
 
   const rawFrom = Array.isArray(sp.from) ? sp.from[0] : sp.from;
   const initialFromQuestions = rawFrom === 'questions';
+  const initialFromLookup = rawFrom === 'lookup';
 
   return (
     <ProductionLessonWorkspace
@@ -81,6 +82,7 @@ export default async function LessonPage(props: {
       initialView={initialView}
       initialQuizQuestionNumber={initialQuizQuestionNumber}
       initialFromQuestions={initialFromQuestions}
+      initialFromLookup={initialFromLookup}
     />
   );
 }

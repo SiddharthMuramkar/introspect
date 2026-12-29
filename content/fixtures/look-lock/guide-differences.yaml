@@ -1,0 +1,52 @@
+schema_version: 1
+checked_date: "2026-06-15"
+exam_guide_version: "v1.2"
+page_title: "Where the exam guide and today's docs differ"
+intro: >-
+  Sample invented differences for visual checks and automated tests.
+
+differences:
+  - id: diff_ll_01_stop_reason_values
+    domain_id: d1
+    exam_objective: "1.1"
+    situation: "Checking stop_reason to decide whether a dispatch loop continues"
+    exam_guide_says: "Continue on tool_use and stop on end_turn."
+    today_says: "Today's docs list nine stop_reason values including max_tokens, pause_turn, and refusal, so a loop needs paths for the others."
+    lesson_id: topic-1-1-lesson-1
+    lesson_title: "Map a parcel-routing loop"
+    beat_id: beat_2_stop_checks
+    step_number: 2
+    doc_title: "Handling stop reasons"
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+    doc_slug: platform/handling-stop-reasons
+    checked_date: "2026-06-15"
+
+  - id: diff_ll_02_tool_boundary_split
+    domain_id: d2
+    exam_objective: "2.1"
+    situation: "Choosing between separate bakery tools or one combined tool"
+    exam_guide_says: "Split a broad tool into separate tools with one narrow job each."
+    today_says: "Today's docs also support grouping closely related actions into one tool with an action field."
+    lesson_id: topic-2-1-lesson-1
+    lesson_title: "Write clear tool instructions"
+    beat_id: beat_1_tool_boundary
+    step_number: 1
+    doc_title: "How to implement tool use"
+    doc_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use"
+    doc_slug: platform/define-tools
+    checked_date: "2026-06-15"
+
+  - id: diff_ll_03_hook_failure_behavior
+    domain_id: d3
+    exam_objective: "3.1"
+    situation: "Relying on a PreToolUse hook callback when it throws an error"
+    exam_guide_says: "A hook is a deterministic rule that blocks a disallowed tool call every time."
+    today_says: "An Agent SDK hook callback that throws lets the tool call continue unless onFailure is set to block."
+    lesson_id: topic-3-1-lesson-1
+    lesson_title: "Fix a project hook file"
+    beat_id: beat_1_fix_hook_event
+    step_number: 1
+    doc_title: "Hooks"
+    doc_url: "https://code.claude.com/docs/en/hooks"
+    doc_slug: claude-code/hooks
+    checked_date: "2026-06-15"

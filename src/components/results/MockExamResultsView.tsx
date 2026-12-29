@@ -367,11 +367,26 @@ function MockQuestionReviewCardImpl({
             })}
           </ul>
 
-          {item.explanationSummary && (
+          {(item.explanationSummary || item.guideDifference) && (
             <div className="mt-4 rounded-lg border border-line bg-raised p-4">
               <p className="text-note font-medium text-ink-faint">Summary</p>
               <div className="mt-1.5 text-ui text-ink">
-                <PlainMarkdown text={item.explanationSummary} />
+                {item.explanationSummary && (
+                  <PlainMarkdown text={item.explanationSummary} />
+                )}
+                {item.guideDifference && (
+                  <div
+                    data-testid={`results-item-guide-diff-${item.itemPosition}`}
+                    className={item.explanationSummary ? 'mt-2 space-y-1' : 'space-y-1'}
+                  >
+                    <PlainMarkdown
+                      text={`Exam guide: ${item.guideDifference.examGuideSays}`}
+                    />
+                    <PlainMarkdown
+                      text={`Today: ${item.guideDifference.todaySays}`}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -69,9 +69,9 @@ teaching_beats:
     learner:
       title: "Slash commands and skills"
       explain: |
-        Save a repeatable workflow as a **skill** in `.claude/skills/<name>/SKILL.md` (run via `/<name>`), where you can bundle helper scripts and reference files. Older `.claude/commands/*.md` files still work (accepting frontmatter except `name` and `paths`, and auto-runnable by Claude), though skill folders fit new workflows better.
+        Save a repeatable workflow as a **skill** in `.claude/skills/<name>/SKILL.md` (run via `/<name>`), bundling helper scripts and reference files. Older `.claude/commands/*.md` files still work (accepting frontmatter except `name` and `paths`, and auto-runnable by Claude), though skill folders fit new workflows better.
 
-        Unlike root `CLAUDE.md`, Claude reads only a skill's name and description at startup, loading the body on demand (**progressive disclosure**). Set `argument-hint` to show expected inputs in the menu, and use `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]` in the body:
+        Unlike root `CLAUDE.md`, Claude reads only a skill's name and description at startup, loading the body on demand (**progressive disclosure**). The exam guide says `argument-hint` prompts for missing arguments; today it is only an autocomplete hint. Use `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]` in the body:
 
         ```markdown
         ---

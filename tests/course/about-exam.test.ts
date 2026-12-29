@@ -15,6 +15,8 @@ const mockedDb = vi.hoisted(() => ({
 
 const mockedContent = vi.hoisted(() => ({
   getCourseOutline: vi.fn(),
+  getExamWords: vi.fn(),
+  getGuideDifferences: vi.fn(),
 }));
 
 const mockedCourseHome = vi.hoisted(() => ({
@@ -64,6 +66,8 @@ vi.mock('@/lib/db/pool', () => ({
 
 vi.mock('@/lib/content/projections', () => ({
   getCourseOutline: mockedContent.getCourseOutline,
+  getExamWords: mockedContent.getExamWords,
+  getGuideDifferences: mockedContent.getGuideDifferences,
 }));
 
 vi.mock('@/lib/course/home-service', () => ({
@@ -232,9 +236,9 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     expect(aboveDetailsHtml).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
     expect(aboveDetailsText).toContain('Try the first lesson');
 
-    // Five closed <details> sections with exact summary headings
+    // Seven closed <details> sections with exact summary headings (5 original + Exam words + Guide differences)
     const detailsOpenTags = html.match(/<details\b[^>]*>/g) ?? [];
-    expect(detailsOpenTags).toHaveLength(5);
+    expect(detailsOpenTags).toHaveLength(7);
     for (const tag of detailsOpenTags) {
       expect(tag).not.toMatch(/\bopen(?:=|\s|>)/i);
     }
@@ -249,6 +253,8 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
       "What isn't on the exam",
       'How we score your practice',
       'Booking, fees and retakes',
+      'Exam words',
+      "Where the exam guide and today's docs differ",
     ]);
 
     // Section 1: 4 of 6 enterprise scenarios, course structure counts, 5 domains with plain lines, official names, weights, and all 19 topic titles
@@ -422,6 +428,10 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     mockedAuth.getCurrentLearner.mockReset();
     mockedDb.getDbPool.mockReset();
     mockedContent.getCourseOutline.mockReset();
+    mockedContent.getExamWords.mockReset();
+    mockedContent.getGuideDifferences.mockReset();
+    mockedContent.getExamWords.mockResolvedValue([]);
+    mockedContent.getGuideDifferences.mockResolvedValue([]);
     mockedCourseHome.getCourseHomeForLearner.mockReset();
     mockedRedirect.mockClear();
   });

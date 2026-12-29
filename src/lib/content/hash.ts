@@ -66,6 +66,42 @@ export function computeItemContentSha256(item: Record<string, unknown>): string 
   return computeCanonicalSha256(item);
 }
 
+export interface ReleaseHashGuideDifferenceInput {
+  diff_id: string;
+  domain_id: string;
+  exam_objective: string;
+  situation: string;
+  exam_guide_says: string;
+  today_says: string;
+  lesson_id: string;
+  lesson_title: string;
+  beat_id: string;
+  step_number: number;
+  doc_title: string;
+  doc_url: string;
+  doc_slug: string;
+  checked_date: string;
+  display_order: number;
+}
+
+export interface ReleaseHashExamWordInput {
+  word_id: string;
+  word: string;
+  plain_sentence: string;
+  web_dev_comparison: string | null;
+  lesson_id: string;
+  lesson_title: string;
+  beat_id: string;
+  step_number: number;
+  doc_url: string;
+  display_order: number;
+}
+
+export interface ReleaseHashQuestionDifferenceInput {
+  item_id: string;
+  diff_id: string;
+}
+
 export interface ReleaseHashInput {
   version_label: string;
   syllabus: unknown;
@@ -84,6 +120,9 @@ export interface ReleaseHashInput {
     solved_at: string;
     [key: string]: unknown;
   }>;
+  guide_differences?: ReadonlyArray<ReleaseHashGuideDifferenceInput>;
+  exam_words?: ReadonlyArray<ReleaseHashExamWordInput>;
+  question_differences?: ReadonlyArray<ReleaseHashQuestionDifferenceInput>;
 }
 
 /**
@@ -126,6 +165,30 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     return sa < sb ? -1 : sa > sb ? 1 : 0;
   });
 
+  const sortedGuideDifferences = [...(input.guide_differences ?? [])].sort((a, b) =>
+    a.display_order !== b.display_order
+      ? a.display_order - b.display_order
+      : a.diff_id < b.diff_id
+        ? -1
+        : a.diff_id > b.diff_id
+          ? 1
+          : 0
+  );
+
+  const sortedExamWords = [...(input.exam_words ?? [])].sort((a, b) =>
+    a.display_order !== b.display_order
+      ? a.display_order - b.display_order
+      : a.word_id < b.word_id
+        ? -1
+        : a.word_id > b.word_id
+          ? 1
+          : 0
+  );
+
+  const sortedQuestionDifferences = [...(input.question_differences ?? [])].sort((a, b) =>
+    a.item_id < b.item_id ? -1 : a.item_id > b.item_id ? 1 : 0
+  );
+
   return computeCanonicalSha256({
     version_label: input.version_label,
     syllabus: input.syllabus,
@@ -135,6 +198,13 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     approvals: sortedApprovals,
     ...(sortedBlindSolveReviews.length > 0
       ? { blind_solve_reviews: sortedBlindSolveReviews }
+      : {}),
+    ...(sortedGuideDifferences.length > 0
+      ? { guide_differences: sortedGuideDifferences }
+      : {}),
+    ...(sortedExamWords.length > 0 ? { exam_words: sortedExamWords } : {}),
+    ...(sortedQuestionDifferences.length > 0
+      ? { question_differences: sortedQuestionDifferences }
       : {}),
   });
 }

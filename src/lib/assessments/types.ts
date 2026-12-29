@@ -246,6 +246,11 @@ export interface ResultsOptionDTO {
   isSelected: boolean;
 }
 
+export interface ResultsGuideDifferenceDTO {
+  examGuideSays: string;
+  todaySays: string;
+}
+
 export interface ResultsItemDTO {
   itemPosition: number;
   itemId: string;
@@ -266,6 +271,7 @@ export interface ResultsItemDTO {
   explanationSummary: string;
   sourceRefs: ResultsVerifiedSourceRefDTO[];
   teachingSteps?: ResultsTeachingStepDTO[];
+  guideDifference?: ResultsGuideDifferenceDTO | null;
 }
 
 export interface TopicBreakdownRowDTO {

@@ -41,6 +41,8 @@ const courseOutlinePoolCache = new WeakMap<Pool, Map<string, CourseOutlineDTO>>(
 const publicLessonPoolCache = new WeakMap<Pool, Map<string, PublicLessonDTO>>();
 const outOfScopeRulesPoolCache = new WeakMap<Pool, Map<string, ReleaseOutOfScopeRuleDTO[]>>();
 const releaseLessonsPoolCache = new WeakMap<Pool, Map<string, ReleaseLessonSummaryRow[]>>();
+const guideDifferencesPoolCache = new WeakMap<Pool, Map<string, GuideDifferenceDTO[]>>();
+const examWordsPoolCache = new WeakMap<Pool, Map<string, ExamWordDTO[]>>();
 const extraImmutableCacheClearers: Array<(pool: Pool) => void> = [];
 
 export function registerImmutableReleaseCacheClearer(clearer: (pool: Pool) => void): void {
@@ -52,6 +54,8 @@ export function clearImmutableReleaseCachesForTests(pool: Pool): void {
   publicLessonPoolCache.delete(pool);
   outOfScopeRulesPoolCache.delete(pool);
   releaseLessonsPoolCache.delete(pool);
+  guideDifferencesPoolCache.delete(pool);
+  examWordsPoolCache.delete(pool);
   for (const clearer of extraImmutableCacheClearers) {
     clearer(pool);
   }
@@ -127,6 +131,10 @@ const FORBIDDEN_PUBLIC_KEY_NAMES = new Set([
   'serversecrets',
   'validation_rules',
   'validationrules',
+  'item_guide_differences',
+  'itemguidedifferences',
+  'question_differences',
+  'questiondifferences',
 ]);
 
 /**
@@ -316,6 +324,37 @@ export interface PublicScenarioDTO {
   title: string;
   bodyMarkdown: string;
   artifacts: Array<Record<string, unknown>>;
+  displayOrder: number;
+}
+
+export interface GuideDifferenceDTO {
+  diffId: string;
+  domainId: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+  examObjective: string;
+  situation: string;
+  examGuideSays: string;
+  todaySays: string;
+  lessonId: string;
+  lessonTitle: string;
+  beatId: string;
+  stepNumber: number;
+  docTitle: string;
+  docUrl: string;
+  docSlug: string;
+  checkedDate: string;
+  displayOrder: number;
+}
+
+export interface ExamWordDTO {
+  wordId: string;
+  word: string;
+  plainSentence: string;
+  webDevComparison: string | null;
+  lessonId: string;
+  lessonTitle: string;
+  beatId: string;
+  stepNumber: number;
+  docUrl: string;
   displayOrder: number;
 }
 
@@ -1416,4 +1455,209 @@ export async function getPublicAssessmentForm(
 
   assertNoSecretFields(dto, 'getPublicAssessmentForm');
   return dto;
+}
+
+function isUndefinedTableError(err: unknown): boolean {
+  return Boolean(
+    err && typeof err === 'object' && 'code' in err && (err as { code?: unknown }).code === '42P01'
+  );
+}
+
+/**
+ * Returns the public list of Exam Guide v1.2 vs. Today's Docs differences for the active
+ * or pinned content release, ordered by display_order.
+ * Strictly NEVER queries or exposes `item_guide_differences`.
+ */
+export async function getGuideDifferences(
+  db: DbQueryable,
+  releaseId?: string
+): Promise<GuideDifferenceDTO[]> {
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (releaseId && poolHandle) {
+    const cached = guideDifferencesPoolCache.get(poolHandle)?.get(releaseId);
+    if (cached) return structuredClone(cached);
+  }
+
+  const targetReleaseId = releaseId ?? (await resolveTargetReleaseId(db, undefined));
+  if (!targetReleaseId) return [];
+
+  if (!releaseId && poolHandle) {
+    const cached = guideDifferencesPoolCache.get(poolHandle)?.get(targetReleaseId);
+    if (cached) return structuredClone(cached);
+  }
+
+  let rows: Array<{
+    diff_id: string;
+    domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+    exam_objective: string;
+    situation: string;
+    exam_guide_says: string;
+    today_says: string;
+    lesson_id: string;
+    lesson_title: string;
+    beat_id: string;
+    step_number: number;
+    doc_title: string;
+    doc_url: string;
+    doc_slug: string;
+    checked_date: string;
+    display_order: number;
+  }>;
+  try {
+    const res = await db.query<{
+      diff_id: string;
+      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      exam_objective: string;
+      situation: string;
+      exam_guide_says: string;
+      today_says: string;
+      lesson_id: string;
+      lesson_title: string;
+      beat_id: string;
+      step_number: number;
+      doc_title: string;
+      doc_url: string;
+      doc_slug: string;
+      checked_date: string;
+      display_order: number;
+    }>(
+      `SELECT diff_id, domain_id, exam_objective,
+              situation, exam_guide_says, today_says,
+              lesson_id, lesson_title, beat_id, step_number,
+              doc_title, doc_url, doc_slug,
+              to_char(checked_date, 'YYYY-MM-DD') AS checked_date,
+              display_order
+         FROM guide_differences
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, diff_id ASC`,
+      [targetReleaseId]
+    );
+    rows = res.rows;
+  } catch (err) {
+    if (isUndefinedTableError(err)) return [];
+    throw err;
+  }
+
+  const dtos: GuideDifferenceDTO[] = rows.map((r) => ({
+    diffId: r.diff_id,
+    domainId: r.domain_id,
+    examObjective: r.exam_objective,
+    situation: r.situation,
+    examGuideSays: r.exam_guide_says,
+    todaySays: r.today_says,
+    lessonId: r.lesson_id,
+    lessonTitle: r.lesson_title,
+    beatId: r.beat_id,
+    stepNumber: Number(r.step_number),
+    docTitle: r.doc_title,
+    docUrl: r.doc_url,
+    docSlug: r.doc_slug,
+    checkedDate: r.checked_date,
+    displayOrder: Number(r.display_order),
+  }));
+
+  assertNoSecretFields(dtos, 'getGuideDifferences');
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(guideDifferencesPoolCache, poolHandle),
+      targetReleaseId,
+      structuredClone(dtos)
+    );
+  }
+  return dtos;
+}
+
+/**
+ * Returns the public Guide Differences taught by a specific Lesson (`lesson_id`).
+ */
+export async function getGuideDifferencesForLesson(
+  db: DbQueryable,
+  lessonId: string,
+  releaseId?: string
+): Promise<GuideDifferenceDTO[]> {
+  const all = await getGuideDifferences(db, releaseId);
+  return all.filter((d) => d.lessonId === lessonId);
+}
+
+/**
+ * Returns the public alphabetized Exam Words list (#188) for the active or pinned release.
+ */
+export async function getExamWords(
+  db: DbQueryable,
+  releaseId?: string
+): Promise<ExamWordDTO[]> {
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (releaseId && poolHandle) {
+    const cached = examWordsPoolCache.get(poolHandle)?.get(releaseId);
+    if (cached) return structuredClone(cached);
+  }
+
+  const targetReleaseId = releaseId ?? (await resolveTargetReleaseId(db, undefined));
+  if (!targetReleaseId) return [];
+
+  if (!releaseId && poolHandle) {
+    const cached = examWordsPoolCache.get(poolHandle)?.get(targetReleaseId);
+    if (cached) return structuredClone(cached);
+  }
+
+  let rows: Array<{
+    word_id: string;
+    word: string;
+    plain_sentence: string;
+    web_dev_comparison: string | null;
+    lesson_id: string;
+    lesson_title: string;
+    beat_id: string;
+    step_number: number;
+    doc_url: string;
+    display_order: number;
+  }>;
+  try {
+    const res = await db.query<{
+      word_id: string;
+      word: string;
+      plain_sentence: string;
+      web_dev_comparison: string | null;
+      lesson_id: string;
+      lesson_title: string;
+      beat_id: string;
+      step_number: number;
+      doc_url: string;
+      display_order: number;
+    }>(
+      `SELECT word_id, word, plain_sentence, web_dev_comparison,
+              lesson_id, lesson_title, beat_id, step_number, doc_url, display_order
+         FROM exam_words
+        WHERE content_release_id = $1
+        ORDER BY display_order ASC, word_id ASC`,
+      [targetReleaseId]
+    );
+    rows = res.rows;
+  } catch (err) {
+    if (isUndefinedTableError(err)) return [];
+    throw err;
+  }
+
+  const dtos: ExamWordDTO[] = rows.map((r) => ({
+    wordId: r.word_id,
+    word: r.word,
+    plainSentence: r.plain_sentence,
+    webDevComparison: r.web_dev_comparison ?? null,
+    lessonId: r.lesson_id,
+    lessonTitle: r.lesson_title,
+    beatId: r.beat_id,
+    stepNumber: Number(r.step_number),
+    docUrl: r.doc_url,
+    displayOrder: Number(r.display_order),
+  }));
+
+  assertNoSecretFields(dtos, 'getExamWords');
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(examWordsPoolCache, poolHandle),
+      targetReleaseId,
+      structuredClone(dtos)
+    );
+  }
+  return dtos;
 }

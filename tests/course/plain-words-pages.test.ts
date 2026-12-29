@@ -139,8 +139,22 @@ function assertNoCourseHome(pageName: string, html: string): void {
   expect(text, `${pageName} leaked "Course Home"`).not.toMatch(/\bCourse Home\b/i);
 }
 
-function assertPlainLearnerText(pageName: string, html: string): void {
-  const text = stripHtml(html);
+function stripExamWordsOverviewRow(html: string): string {
+  // The "Exam words" row on About the exam (#188) is an explicit GLOSSARY.md exception:
+  // each exam word stands directly next to its plain-English sentence.
+  return html.replace(
+    /<details\b[^>]*data-testid="overview-section-words"[^>]*>[\s\S]*?<\/details>/i,
+    ''
+  );
+}
+
+function assertPlainLearnerText(
+  pageName: string,
+  html: string,
+  options?: { allowOverviewExamWordsRow?: boolean }
+): void {
+  const checkedHtml = options?.allowOverviewExamWordsRow ? stripExamWordsOverviewRow(html) : html;
+  const text = stripHtml(checkedHtml);
   expect(
     countOccurrences(text, 'CCAR-F v1.2'),
     `${pageName}: "CCAR-F v1.2" must appear at most once`
@@ -494,6 +508,20 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
             },
           ],
         },
+        examWords: [
+          {
+            wordId: 'word_deterministic',
+            word: 'Deterministic',
+            plainSentence: 'Runs the same code rule every time instead of relying on Claude to remember.',
+            webDevComparison: null,
+            lessonId: 'topic-1-3-lesson-1',
+            lessonTitle: "Make a rule the agent can't skip",
+            beatId: 'beat_1_deterministic_vs_probabilistic',
+            stepNumber: 1,
+            docUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks',
+            displayOrder: 0,
+          },
+        ],
       })
     );
 
@@ -509,12 +537,15 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     expect(text).toContain('Exam objective 1.1');
     expect(text).toContain('Design and implement agentic loops for autonomous task execution');
     expect(text).toContain('Continue lesson');
+    expect(text).toContain('Exam words');
+    expect(text).toContain('Deterministic');
+    expect(text).toContain("Where the exam guide and today's docs differ");
     expect(text).not.toContain('§');
     expect(text).not.toMatch(/\bCPN\b/);
     expect(countOccurrences(text, 'CCAR-F v1.2')).toBe(1);
 
     assertNoCourseHome('About the exam', html);
-    assertPlainLearnerText('About the exam', html);
+    assertPlainLearnerText('About the exam', html, { allowOverviewExamWordsRow: true });
   });
 
   it('Topic Detail renders the compact 7-part layout with plain words, zero author summary/objective descriptions, zero "0 / 8" or "Not started", and exact Anthropic objective titles', () => {

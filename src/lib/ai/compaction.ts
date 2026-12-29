@@ -7,7 +7,7 @@ import {
   scrubSecretText,
   stripServerOnlyToolInput,
 } from '@/lib/a2ui/redaction';
-import type { LessonFact } from '@/lib/content/lesson-facts';
+import type { LessonFact, LessonGuideDifference } from '@/lib/content/lesson-facts';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
   CitationRecord,
@@ -45,7 +45,7 @@ import {
 import { debriefPracticeRulesSection } from './prompt/debrief-practice-rules';
 import { debriefReplyRulesSection } from './prompt/debrief-reply-rules';
 import { firstTryLines } from './prompt/first-try-block';
-import { lessonFactsBlock } from './prompt/lesson-facts-block';
+import { lessonFactsBlock, lessonGuideDifferencesBlock } from './prompt/lesson-facts-block';
 import {
   lessonIdentitySection,
   lessonStepsSection,
@@ -332,6 +332,7 @@ export function buildLessonImmutableSystemPrompt(params: {
   preloadedCitations: CitationRecord[];
   outOfScopeRules: OutOfScopeRuleSummary[];
   facts?: readonly LessonFact[];
+  guideDifferences?: readonly LessonGuideDifference[];
   sources?: Parameters<typeof officialSourcesSection>[1];
 }): string {
   return `${lessonIdentitySection(params.lesson)}
@@ -350,7 +351,7 @@ ${lessonViewRulesSection(lessonOpenQuestionViewRules())}
 
 ${lessonLookupAndScopeSection(params.outOfScopeRules)}
 
-${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}
+${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}${lessonGuideDifferencesBlock(params.guideDifferences ?? [], params.facts ?? [])}
 
 ${officialSourcesSection(params.preloadedCitations, params.sources)}`;
 }

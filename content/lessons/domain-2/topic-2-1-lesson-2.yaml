@@ -70,7 +70,7 @@ teaching_beats:
     learner:
       title: "Give each agent a small, role-focused tool list"
       explain: |
-        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Too many unrelated tools crowd the prompt, cause mix-ups, and widen what an agent can change. The exam guide says: give each agent 4 or 5 tools, and 18 are too many. Today the docs see more errors above 30 to 50.
+        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Too many unrelated tools crowd the prompt, cause mix-ups, and widen what an agent can change. The exam guide says: give each agent 4 or 5 tools, and 18 are too many. Today the docs see more errors above 30 to 50 loaded tools, and tool search loads tools on demand.
 
         Use **role-scoped tool sets** and delegate other roles' work to specialized subagents. If a specialist often needs one narrow action from another role, like `verify_fact`, grant just that tool.
 

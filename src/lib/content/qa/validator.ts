@@ -17,6 +17,7 @@ import {
 import { findSimulatorListProblems } from '@/lib/ai/another-way-simulators';
 import { listAuthoredTutorRefs } from '@/lib/content/authored-tutor-refs';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import {
   detectDuplicateAndSampleMatches,
@@ -168,6 +169,282 @@ const TWIN_MAX_CODE_LINES = 11;
 const TWIN_MAX_OPTION_WORDS = 26;
 const TWIN_MAX_RATIONALE_WORDS = 53;
 const TWIN_MAX_SUMMARY_WORDS = 62;
+
+export const GUIDE_DIFFERENCES_READING_WPM = 120 as const;
+export const GUIDE_DIFFERENCES_MAX_READING_MINUTES = 10 as const;
+export const GUIDE_DIFFERENCES_MAX_WORDS =
+  GUIDE_DIFFERENCES_READING_WPM * GUIDE_DIFFERENCES_MAX_READING_MINUTES;
+export const EXAM_WORD_MAX_PLAIN_SENTENCE_WORDS = 25 as const;
+
+// Boilerplate intro shown at the top of "Where the exam guide and today's docs differ" (~32 words).
+const GUIDE_DIFFERENCES_INTRO_WORD_ALLOWANCE = 32;
+
+function countQaWords(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+export function normalizeExamWordSortKey(word: string): string {
+  return word.replace(/^[^a-zA-Z0-9]+/, '').toLowerCase();
+}
+
+/**
+ * Deterministic QA checks for Spec 5 #187 (`guide_differences` + `question_differences`)
+ * and #188 (`exam_words`).
+ */
+export function runGuideDifferencesAndExamWordsQaCheck(
+  loaded: Pick<
+    LoadedContentRelease,
+    'syllabus' | 'lessons' | 'topicTests' | 'mockExams' | 'guideDifferences' | 'examWords' | 'questionDifferences'
+  >
+): QaFinding[] {
+  const findings: QaFinding[] = [];
+  const lessonById = new Map(loaded.lessons.map((b) => [b.lesson.lesson_id, b.lesson]));
+  const tsById = new Map(
+    loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts])
+  );
+
+  const guideDifferences = loaded.guideDifferences ?? [];
+  const examWords = loaded.examWords ?? [];
+  const questionDifferences = loaded.questionDifferences ?? {};
+
+  // 1. Guide differences (#187)
+  if (guideDifferences.length > 0) {
+    const seenDiffIds = new Set<string>();
+    let totalWords = GUIDE_DIFFERENCES_INTRO_WORD_ALLOWANCE;
+
+    for (const diff of guideDifferences) {
+      if (seenDiffIds.has(diff.id)) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_DUPLICATE_ID',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Duplicate guide difference id "${diff.id}"`,
+        });
+      }
+      seenDiffIds.add(diff.id);
+
+      totalWords +=
+        countQaWords(diff.situation) +
+        countQaWords(diff.exam_guide_says) +
+        countQaWords(diff.today_says);
+
+      const expectedDomain = `d${diff.exam_objective.split('.')[0]}`;
+      if (diff.domain_id !== expectedDomain) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_DOMAIN_MISMATCH',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Guide difference "${diff.id}" declares domain_id "${diff.domain_id}" but exam_objective "${diff.exam_objective}" belongs to "${expectedDomain}"`,
+        });
+      }
+
+      if (tsById.size > 0 && !tsById.has(diff.exam_objective)) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_UNKNOWN_OBJECTIVE',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Guide difference "${diff.id}" references unknown exam_objective "${diff.exam_objective}"`,
+        });
+      }
+
+      const lesson = lessonById.get(diff.lesson_id);
+      if (!lesson) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_UNKNOWN_LESSON',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Guide difference "${diff.id}" references unknown lesson_id "${diff.lesson_id}"`,
+        });
+      } else {
+        const beatIdx = lesson.teaching_beats.findIndex((b) => b.beat_id === diff.beat_id);
+        if (beatIdx < 0) {
+          findings.push({
+            code: 'GUIDE_DIFFERENCE_UNKNOWN_BEAT',
+            severity: 'blocker',
+            category: 'guide_differences',
+            targetType: 'guide_differences',
+            targetId: diff.id,
+            message: `Guide difference "${diff.id}" references unknown beat_id "${diff.beat_id}" in Lesson "${diff.lesson_id}"`,
+          });
+        } else if (beatIdx + 1 !== diff.step_number) {
+          findings.push({
+            code: 'GUIDE_DIFFERENCE_STEP_MISMATCH',
+            severity: 'blocker',
+            category: 'guide_differences',
+            targetType: 'guide_differences',
+            targetId: diff.id,
+            message: `Guide difference "${diff.id}" declares step_number ${diff.step_number} for "${diff.beat_id}" in Lesson "${diff.lesson_id}", but beat is Step ${beatIdx + 1}`,
+          });
+        }
+      }
+
+      if (!isAllowedOfficialUrl(diff.doc_url)) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_UNOFFICIAL_URL',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Guide difference "${diff.id}" doc_url "${diff.doc_url}" is not an allowed official docs URL`,
+        });
+      }
+    }
+
+    if (totalWords > GUIDE_DIFFERENCES_MAX_WORDS) {
+      findings.push({
+        code: 'GUIDE_DIFFERENCES_READING_TIME_EXCEEDED',
+        severity: 'blocker',
+        category: 'guide_differences',
+        targetType: 'guide_differences',
+        targetId: 'guide-differences',
+        message: `Guide differences list has ${totalWords} words (${(totalWords / GUIDE_DIFFERENCES_READING_WPM).toFixed(1)} min at ${GUIDE_DIFFERENCES_READING_WPM} wpm), exceeding the ${GUIDE_DIFFERENCES_MAX_READING_MINUTES}-minute (${GUIDE_DIFFERENCES_MAX_WORDS}-word) budget`,
+        detail: { totalWords, maxWords: GUIDE_DIFFERENCES_MAX_WORDS },
+      });
+    }
+  }
+
+  // 2. Exam words (#188)
+  if (examWords.length > 0) {
+    const seenWordIds = new Set<string>();
+    for (let i = 0; i < examWords.length; i++) {
+      const entry = examWords[i];
+      if (seenWordIds.has(entry.id)) {
+        findings.push({
+          code: 'EXAM_WORD_DUPLICATE_ID',
+          severity: 'blocker',
+          category: 'exam_words',
+          targetType: 'exam_words',
+          targetId: entry.id,
+          message: `Duplicate exam word id "${entry.id}"`,
+        });
+      }
+      seenWordIds.add(entry.id);
+
+      const plainWords = countQaWords(entry.plain_sentence);
+      if (plainWords > EXAM_WORD_MAX_PLAIN_SENTENCE_WORDS) {
+        findings.push({
+          code: 'EXAM_WORD_PLAIN_SENTENCE_TOO_LONG',
+          severity: 'blocker',
+          category: 'exam_words',
+          targetType: 'exam_words',
+          targetId: entry.id,
+          message: `Exam word "${entry.word}" (${entry.id}) plain_sentence has ${plainWords} words (max ${EXAM_WORD_MAX_PLAIN_SENTENCE_WORDS})`,
+          detail: { wordCount: plainWords, maxWords: EXAM_WORD_MAX_PLAIN_SENTENCE_WORDS },
+        });
+      }
+
+      if (i > 0) {
+        const prev = examWords[i - 1];
+        const prevKey = normalizeExamWordSortKey(prev.word);
+        const curKey = normalizeExamWordSortKey(entry.word);
+        if (prevKey.localeCompare(curKey, 'en') > 0) {
+          findings.push({
+            code: 'EXAM_WORD_OUT_OF_ALPHABETICAL_ORDER',
+            severity: 'blocker',
+            category: 'exam_words',
+            targetType: 'exam_words',
+            targetId: entry.id,
+            message: `Exam word "${entry.word}" is out of alphabetical order after "${prev.word}" (ignoring case and leading punctuation)`,
+          });
+        }
+      }
+
+      const lesson = lessonById.get(entry.lesson_id);
+      if (!lesson) {
+        findings.push({
+          code: 'EXAM_WORD_UNKNOWN_LESSON',
+          severity: 'blocker',
+          category: 'exam_words',
+          targetType: 'exam_words',
+          targetId: entry.id,
+          message: `Exam word "${entry.id}" references unknown lesson_id "${entry.lesson_id}"`,
+        });
+      } else {
+        const beatIdx = lesson.teaching_beats.findIndex((b) => b.beat_id === entry.beat_id);
+        if (beatIdx < 0) {
+          findings.push({
+            code: 'EXAM_WORD_UNKNOWN_BEAT',
+            severity: 'blocker',
+            category: 'exam_words',
+            targetType: 'exam_words',
+            targetId: entry.id,
+            message: `Exam word "${entry.id}" references unknown beat_id "${entry.beat_id}" in Lesson "${entry.lesson_id}"`,
+          });
+        } else if (beatIdx + 1 !== entry.step_number) {
+          findings.push({
+            code: 'EXAM_WORD_STEP_MISMATCH',
+            severity: 'blocker',
+            category: 'exam_words',
+            targetType: 'exam_words',
+            targetId: entry.id,
+            message: `Exam word "${entry.id}" declares step_number ${entry.step_number} for "${entry.beat_id}" in Lesson "${entry.lesson_id}", but beat is Step ${beatIdx + 1}`,
+          });
+        }
+      }
+
+      if (!isAllowedOfficialUrl(entry.doc_url)) {
+        findings.push({
+          code: 'EXAM_WORD_UNOFFICIAL_URL',
+          severity: 'blocker',
+          category: 'exam_words',
+          targetType: 'exam_words',
+          targetId: entry.id,
+          message: `Exam word "${entry.id}" doc_url "${entry.doc_url}" is not an allowed official docs URL`,
+        });
+      }
+    }
+  }
+
+  // 3. Server-only question_differences mapping (#187)
+  const qDiffEntries = Object.entries(questionDifferences);
+  if (qDiffEntries.length > 0) {
+    const diffIds = new Set(guideDifferences.map((d) => d.id));
+    const knownItemIds = new Set<string>();
+    for (const tt of loaded.topicTests) {
+      for (const item of tt.items) knownItemIds.add(item.item_id);
+    }
+    for (const mock of loaded.mockExams) {
+      for (const scen of mock.scenarios) {
+        for (const item of scen.items) knownItemIds.add(item.item_id);
+      }
+    }
+
+    for (const [itemId, diffId] of qDiffEntries) {
+      if (!diffIds.has(diffId)) {
+        findings.push({
+          code: 'QUESTION_DIFFERENCE_UNKNOWN_DIFF',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'item',
+          targetId: itemId,
+          message: `Question "${itemId}" references unknown guide difference "${diffId}"`,
+        });
+      }
+      if (knownItemIds.size > 0 && !knownItemIds.has(itemId)) {
+        findings.push({
+          code: 'QUESTION_DIFFERENCE_UNKNOWN_ITEM',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'item',
+          targetId: itemId,
+          message: `Question difference mapping references unknown graded item "${itemId}"`,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
 
 export function isNegativeStem(stem: string): boolean {
   return NEGATIVE_STEM_UPPERCASE_RE.test(stem) || NEGATIVE_STEM_PHRASE_RE.test(stem);
@@ -1448,6 +1725,7 @@ export function runDraftPrQaOnLoadedRelease(
       releaseMode: strictGateModes,
       isActivation: options?.publishedBeforeChecks !== undefined,
     }),
+    ...runGuideDifferencesAndExamWordsQaCheck(loaded),
   ];
   for (const finding of linkAndRuleFindings) {
     (finding.severity === 'blocker' ? blockers : warnings).push(finding);

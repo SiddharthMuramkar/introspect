@@ -1419,7 +1419,9 @@ async function executeSerializedSurfaceRpcFallback(params: {
          ),
          touched_progress AS (
            UPDATE lesson_progress
-              SET last_worked_at = $5
+              SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                  updated_at = CASE WHEN status = 'not_started' THEN $5 ELSE updated_at END,
+                  last_worked_at = $5
             WHERE $11::boolean
               AND learner_id = $10
               AND lesson_id = $12::text
@@ -1719,7 +1721,9 @@ export async function executeAtomicSurfaceRpc(params: {
          ),
          touched_progress AS (
            UPDATE lesson_progress
-              SET last_worked_at = $6
+              SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                  updated_at = CASE WHEN status = 'not_started' THEN $6 ELSE updated_at END,
+                  last_worked_at = $6
             WHERE $15::boolean
               AND learner_id = $7
               AND lesson_id = $16::text

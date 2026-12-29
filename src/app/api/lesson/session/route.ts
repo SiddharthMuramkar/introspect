@@ -39,7 +39,9 @@ async function handleLessonSession(
     let requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
     let requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
     const requestedBeatId = url.searchParams.get('beatId')?.trim() || null;
-    const fromQuestions = url.searchParams.get('from')?.trim() === 'questions';
+    const rawFrom = url.searchParams.get('from')?.trim();
+    const fromQuestions = rawFrom === 'questions';
+    const fromLookup = rawFrom === 'lookup';
     const rawBeatIndex = url.searchParams.get('beatIndex')?.trim() || null;
     const parsedBeatIndex =
       rawBeatIndex !== null && /^\d+$/.test(rawBeatIndex) ? Number(rawBeatIndex) : null;
@@ -152,6 +154,7 @@ async function handleLessonSession(
           ensureBeatId: requestedBeatId,
           ensureBeatIndex: requestedBeatIndex,
           fromQuestions,
+          fromLookup,
         }),
         loadUsage(),
       ]);
@@ -194,6 +197,7 @@ async function handleLessonSession(
         ensureBeatId: requestedBeatId,
         ensureBeatIndex: requestedBeatIndex,
         fromQuestions,
+        fromLookup,
       }),
       loadUsage(),
     ]);

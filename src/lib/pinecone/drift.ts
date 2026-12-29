@@ -3,8 +3,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Pool } from 'pg';
+import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import type { DbQueryable } from '@/lib/content/projections';
+import { GuideDifferencesDocumentSchema } from '@/lib/content/schemas';
+
+export const DEFAULT_GUIDE_DIFFERENCES_PATH = path.resolve(
+  process.cwd(),
+  'content/guide-differences.yaml'
+);
 
 export const DEFAULT_DRIFT_BASELINES_PATH = path.resolve(
   process.cwd(),
@@ -156,6 +163,17 @@ export interface ImpactedMockExamRef {
   }>;
 }
 
+export interface ImpactedGuideDifferenceRef {
+  diffId: string;
+  situation: string;
+  examObjective: string;
+  docSlug: string;
+  docUrl: string;
+  lessonId: string;
+  beatId: string;
+  stepNumber: number;
+}
+
 export interface DriftMonitorReport {
   checkedAt: string;
   baselineVersion: string;
@@ -172,6 +190,7 @@ export interface DriftMonitorReport {
     lessons: ImpactedLessonRef[];
     topicTests: ImpactedTopicTestRef[];
     mockExams: ImpactedMockExamRef[];
+    guideDifferences: ImpactedGuideDifferenceRef[];
   };
   issuePayload: DriftIssuePayload | null;
   createdIssue: { url: string; number?: number } | null;
@@ -280,6 +299,100 @@ export const createGithubIssueViaGhCli: DriftIssueCreator = async (payload) => {
   });
 };
 
+function normalizeComparableDocsUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  const hashIdx = trimmed.indexOf('#');
+  const withoutHash = hashIdx === -1 ? trimmed : trimmed.slice(0, hashIdx);
+  return withoutHash
+    .replace(/\.md$/i, '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+}
+
+async function loadGuideDifferencesForDrift(
+  db: DbQueryable | undefined,
+  contentReleaseId: string | null,
+  guideDifferencesPath?: string
+): Promise<ImpactedGuideDifferenceRef[]> {
+  if (!guideDifferencesPath && db && contentReleaseId) {
+    try {
+      const res = await db.query<{
+        diff_id: string;
+        situation: string;
+        exam_objective: string;
+        doc_slug: string;
+        doc_url: string;
+        lesson_id: string;
+        beat_id: string;
+        step_number: number;
+      }>(
+        `SELECT diff_id, situation, exam_objective, doc_slug, doc_url, lesson_id, beat_id, step_number
+           FROM guide_differences
+          WHERE content_release_id = $1
+          ORDER BY display_order ASC, diff_id ASC`,
+        [contentReleaseId]
+      );
+      if (res.rows.length > 0) {
+        return res.rows.map((row) => ({
+          diffId: row.diff_id,
+          situation: row.situation,
+          examObjective: row.exam_objective,
+          docSlug: row.doc_slug,
+          docUrl: row.doc_url,
+          lessonId: row.lesson_id,
+          beatId: row.beat_id,
+          stepNumber: Number(row.step_number),
+        }));
+      }
+    } catch (err) {
+      if ((err as { code?: string }).code !== '42P01') {
+        throw err;
+      }
+    }
+  }
+
+  const targetPath = guideDifferencesPath ?? DEFAULT_GUIDE_DIFFERENCES_PATH;
+  try {
+    const raw = await fs.readFile(targetPath, 'utf8');
+    const parsed = GuideDifferencesDocumentSchema.parse(parseYaml(raw));
+    return parsed.differences.map((entry) => ({
+      diffId: entry.id,
+      situation: entry.situation,
+      examObjective: entry.exam_objective,
+      docSlug: entry.doc_slug,
+      docUrl: entry.doc_url,
+      lessonId: entry.lesson_id,
+      beatId: entry.beat_id,
+      stepNumber: entry.step_number,
+    }));
+  } catch (err) {
+    if ((err as { code?: string }).code === 'ENOENT') {
+      return [];
+    }
+    throw err;
+  }
+}
+
+function matchImpactedGuideDifferences(
+  entries: readonly ImpactedGuideDifferenceRef[],
+  driftedDocSlugs: ReadonlySet<string>,
+  urlDrifts: readonly OfficialUrlDriftItem[] = []
+): ImpactedGuideDifferenceRef[] {
+  if (entries.length === 0 || (driftedDocSlugs.size === 0 && urlDrifts.length === 0)) {
+    return [];
+  }
+  const driftedUrls = new Set<string>();
+  for (const u of urlDrifts) {
+    driftedUrls.add(normalizeComparableDocsUrl(u.canonicalUrl));
+    driftedUrls.add(normalizeComparableDocsUrl(u.sourceUrl));
+  }
+  return entries.filter(
+    (entry) =>
+      driftedDocSlugs.has(entry.docSlug) ||
+      driftedUrls.has(normalizeComparableDocsUrl(entry.docUrl))
+  );
+}
+
 function refMatchesDriftedSlugs(
   refType: string,
   refValue: string,
@@ -337,6 +450,7 @@ export async function lookupImpactedContentInPostgres(
     lessons: [],
     topicTests: [],
     mockExams: [],
+    guideDifferences: [],
   };
 
   if (!contentReleaseId) {
@@ -710,6 +824,10 @@ export async function lookupImpactedContentInPostgres(
           matchedRefs: Array.from(i.matchedRefs).sort(),
         })),
       })),
+      guideDifferences: matchImpactedGuideDifferences(
+        await loadGuideDifferencesForDrift(db, contentReleaseId),
+        driftedDocSlugs
+      ),
     },
   };
 }
@@ -738,7 +856,7 @@ export function formatDriftErrataIssue(
     `- **Active Content Release:** ${report.activeRelease ? `\`${report.activeRelease.contentReleaseId}\`` : '_none_'}`,
     `- **Active Pinecone Namespace:** ${report.activeRelease?.pineconeNamespace ? `\`${report.activeRelease.pineconeNamespace}\`` : '_none_'}`,
     `- **Drifted Official Doc Slugs (${report.driftedDocSlugs.length}):** ${report.driftedDocSlugs.length > 0 ? report.driftedDocSlugs.map((s) => `\`${s}\``).join(', ') : '_none_'}`,
-    `- **Impacted Course Content:** ${report.impacted.lessons.length} Lesson(s), ${report.impacted.topicTests.length} Topic Test(s), ${report.impacted.mockExams.length} Mock Exam(s)`,
+    `- **Impacted Course Content:** ${report.impacted.lessons.length} Lesson(s), ${report.impacted.topicTests.length} Topic Test(s), ${report.impacted.mockExams.length} Mock Exam(s), ${report.impacted.guideDifferences.length} Guide Difference(s)`,
     '',
     '## 1. Drifted Official References',
     '',
@@ -856,12 +974,28 @@ export function formatDriftErrataIssue(
     lines.push('');
   }
 
+  lines.push("## 5. Impacted Exam Guide vs. Today's Docs Differences", '');
+  if (report.impacted.guideDifferences.length === 0) {
+    lines.push("_No Exam Guide vs. Today's Docs entries link to the drifted official sources._", '');
+  } else {
+    for (const diff of report.impacted.guideDifferences) {
+      lines.push(
+        `- **${diff.situation}** (\`${diff.diffId}\`, objective \`${diff.examObjective}\`, \`${diff.docSlug}\`)`
+      );
+      lines.push(
+        `  - Lesson \`${diff.lessonId}\`, Step ${diff.stepNumber} (\`${diff.beatId}\`) · ${diff.docUrl}`
+      );
+    }
+    lines.push('');
+  }
+
   lines.push(
-    '## 5. Operator Errata Checklist',
+    '## 6. Operator Errata Checklist',
     '',
     '- [ ] Re-ingest drifted official sources into a candidate versioned Pinecone namespace via `scripts/corpus-ingest.ts`.',
     '- [ ] Run `scripts/eval-retrieval.ts` against the candidate namespace and confirm `Recall@5 >= 90%`, `MRR@5 >= 0.75`, 0 anchor regressions, and warm p95 within budget.',
     '- [ ] Review and update impacted Lessons, Topic Tests, and Mock Exams in content YAML + exact-revision `approvals.yaml`.',
+    '- [ ] Review and update impacted entries in `content/guide-differences.yaml` (and refresh `checked_date`).',
     '- [ ] Publish and atomically activate the paired `(content_release_id, pinecone_namespace)` release.',
     '- [ ] Update `src/lib/pinecone/drift-baselines.json` with the new verified baselines.',
     ''
@@ -877,6 +1011,7 @@ export function formatDriftErrataIssue(
 export interface RunDriftMonitorOptions {
   baselines?: DriftBaselineConfig;
   baselinesPath?: string;
+  guideDifferencesPath?: string;
   db?: DbQueryable;
   releaseId?: string;
   fetcher?: DriftHttpFetcher;
@@ -1064,16 +1199,33 @@ export async function runDriftMonitor(
   const hasDrift =
     llmsTxtDrifts.length > 0 || urlDrifts.length > 0 || examGuidePdfDrift !== null;
 
-  // 4. Query Postgres to map drifted official refs to Lessons, Topic Tests, and Mock Exams
+  // 4. Query Postgres to map drifted official refs to Lessons, Topic Tests, Mock Exams, and Guide Differences
   const pgImpact = options.db
     ? await lookupImpactedContentInPostgres(options.db, driftedDocSlugs, options.releaseId)
     : {
         activeRelease: null,
-        impacted: { lessons: [], topicTests: [], mockExams: [] },
+        impacted: { lessons: [], topicTests: [], mockExams: [], guideDifferences: [] },
       };
   if (options.publicSafeOnly && !pgImpact.activeRelease) {
     throw new Error('The public drift monitor requires an active release in its read-only database.');
   }
+
+  const allGuideDifferences = hasDrift
+    ? await loadGuideDifferencesForDrift(
+        options.db,
+        pgImpact.activeRelease?.contentReleaseId ?? null,
+        options.guideDifferencesPath
+      )
+    : [];
+  const impactedGuideDifferences = matchImpactedGuideDifferences(
+    allGuideDifferences,
+    driftedDocSlugs,
+    urlDrifts
+  );
+  const impacted: DriftMonitorReport['impacted'] = {
+    ...pgImpact.impacted,
+    guideDifferences: impactedGuideDifferences,
+  };
 
   const report: DriftMonitorReport = {
     checkedAt: new Date().toISOString(),
@@ -1084,7 +1236,7 @@ export async function runDriftMonitor(
     llmsTxtDrifts,
     urlDrifts,
     examGuidePdfDrift,
-    impacted: pgImpact.impacted,
+    impacted,
     issuePayload: null,
     createdIssue: null,
   };

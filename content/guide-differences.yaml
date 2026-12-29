@@ -1,0 +1,379 @@
+schema_version: 1
+checked_date: "2026-12-29"
+exam_guide_version: "v1.2"
+page_title: "Where the exam guide and today's docs differ"
+intro: >-
+  The exam tests the official exam guide v1.2, while Claude and Claude Code keep
+  moving. Below are the 20 places where the two disagree and the difference can
+  change an answer. Answer by the guide on the exam; follow today's docs in production.
+
+domains:
+  - domain_id: domain-1
+    title: "Domain 1: Agentic Architecture and Orchestration"
+  - domain_id: domain-2
+    title: "Domain 2: Tool Design and MCP Integration"
+  - domain_id: domain-3
+    title: "Domain 3: Claude Code Configuration and Workflows"
+  - domain_id: domain-4
+    title: "Domain 4: Prompt Engineering and Structured Output"
+  - domain_id: domain-5
+    title: "Domain 5: Context Management and Reliability"
+
+new_watched_urls:
+  - doc_slug: platform/tool-search-tool
+    doc_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+    fetch_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool.md"
+    diff_ids:
+      - diff_06_tool_count_budget
+  - doc_slug: platform/structured-outputs-troubleshooting
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting"
+    fetch_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting.md"
+    diff_ids:
+      - diff_18_nullable_vs_optional_field
+  - doc_slug: platform/preserved-thinking-prefix-checks
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks"
+    fetch_url: "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks.md"
+    diff_ids:
+      - diff_19_prefix_checks_and_cutting_turns
+
+differences:
+  - id: diff_01_stop_reason_values
+    source_comment_row: 7
+    domain_id: domain-1
+    exam_objective: "1.1"
+    situation: "Checking stop_reason to decide whether an agent loop continues"
+    exam_guide_says: "Continue on tool_use and stop on end_turn."
+    today_says: "There are nine stop_reason values, including max_tokens, pause_turn, refusal, and model_context_window_exceeded, so loops need paths for the others."
+    lesson_id: topic-1-1-lesson-1
+    lesson_title: "How an agent knows when to stop"
+    beat_id: beat_2_stop_reason_branching
+    step_number: 2
+    doc_title: "Handling stop reasons"
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"
+    doc_slug: platform/handling-stop-reasons
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_02_subagent_tool_name
+    source_comment_row: 8
+    domain_id: domain-1
+    exam_objective: "1.3"
+    situation: "Starting a subagent from a coordinator in the Agent SDK"
+    exam_guide_says: "The tool is Task, and allowedTools must include it."
+    today_says: "The tool is Agent (Task stays an alias) with no listing needed; allowedTools only pre-approves, while tools or disallowedTools limits access."
+    lesson_id: topic-1-2-lesson-2
+    lesson_title: "Give each subagent exactly what it needs"
+    beat_id: beat_2_agent_definition_contract
+    step_number: 2
+    doc_title: "Subagents"
+    doc_url: "https://code.claude.com/docs/en/sub-agents"
+    doc_slug: claude-code/sub-agents
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_03_hook_failure_behavior
+    source_comment_row: 6
+    domain_id: domain-1
+    exam_objective: "1.4"
+    situation: "Enforcing a mandatory rule with an Agent SDK hook"
+    exam_guide_says: "A hook is a deterministic guarantee, while a prompt instruction is not."
+    today_says: "An Agent SDK hook callback that throws lets the tool call continue unless onFailure is set to block."
+    lesson_id: topic-1-3-lesson-1
+    lesson_title: "Make a rule the agent can't skip"
+    beat_id: beat_1_deterministic_vs_probabilistic
+    step_number: 1
+    doc_title: "Agent SDK hooks"
+    doc_url: "https://code.claude.com/docs/en/agent-sdk/hooks#block-the-action-when-a-callback-fails"
+    doc_slug: agent-sdk/hooks
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_04_tool_granularity_split_vs_action
+    source_comment_row: 11
+    domain_id: domain-2
+    exam_objective: "2.1"
+    situation: "Choosing between one multi-purpose tool or separate tools"
+    exam_guide_says: "Split a generic tool into purpose-built tools with clear jobs."
+    today_says: "The docs also advise grouping related operations into one tool with an action parameter."
+    lesson_id: topic-2-1-lesson-1
+    lesson_title: "Write tools Claude can't mix up"
+    beat_id: beat_4_granularity_and_consolidation
+    step_number: 4
+    doc_title: "Define tools"
+    doc_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions"
+    doc_slug: platform/define-tools
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_05_forcing_tool_call
+    source_comment_row: 1
+    domain_id: domain-2
+    exam_objective: "2.3"
+    situation: "Forcing Claude to call a tool instead of replying in text"
+    exam_guide_says: "tool_choice any guarantees a tool call, and a named tool forces that tool."
+    today_says: "Fable 5.1/5.2, Mythos 5.1/5.2, Opus 5.5/5.6, and Sonnet 5.5/5.6 reject both with a 400 error; use auto with instructions, strict tools, or structured outputs."
+    lesson_id: topic-2-1-lesson-2
+    lesson_title: "Give each agent only the tools it needs"
+    beat_id: beat_2_tool_choice_modes
+    step_number: 2
+    doc_title: "Forcing tool use"
+    doc_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use"
+    doc_slug: platform/define-tools
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_06_tool_count_budget
+    source_comment_row: 9
+    domain_id: domain-2
+    exam_objective: "2.3"
+    situation: "Deciding how many tools one agent should carry"
+    exam_guide_says: "Give each agent 4 to 5 tools; 18 tools is too many."
+    today_says: "Selection accuracy degrades above 30 to 50 loaded tools, and tool search loads tools on demand."
+    lesson_id: topic-2-1-lesson-2
+    lesson_title: "Give each agent only the tools it needs"
+    beat_id: beat_1_scoped_tool_budgets
+    step_number: 1
+    doc_title: "Tool search tool"
+    doc_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+    doc_slug: platform/tool-search-tool
+    corpus_watch_status: new_watched_url
+    checked_date: "2026-12-29"
+
+  - id: diff_07_personal_mcp_scope
+    source_comment_row: 12
+    domain_id: domain-2
+    exam_objective: "2.4"
+    situation: "Choosing where to store a personal MCP server"
+    exam_guide_says: "Put shared servers in .mcp.json and personal ones in user scope in ~/.claude.json."
+    today_says: "Local scope is the default in ~/.claude.json for one project, while user scope applies across all projects."
+    lesson_id: topic-2-3-lesson-1
+    lesson_title: "Connect an MCP server without leaking a key"
+    beat_id: beat_1_project_vs_user_scoping
+    step_number: 1
+    doc_title: "MCP installation scopes"
+    doc_url: "https://code.claude.com/docs/en/mcp#mcp-installation-scopes"
+    doc_slug: claude-code/mcp
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_08_mcp_tool_loading
+    source_comment_row: 13
+    domain_id: domain-2
+    exam_objective: "2.4"
+    situation: "How MCP server tool definitions load into context"
+    exam_guide_says: "All configured MCP tools are discovered at connection time and available together."
+    today_says: "In Claude Code and the Agent SDK, tool names load first and full definitions load on demand."
+    lesson_id: topic-2-3-lesson-1
+    lesson_title: "Connect an MCP server without leaking a key"
+    beat_id: beat_4_existing_vs_custom_servers
+    step_number: 4
+    doc_title: "MCP tool search"
+    doc_url: "https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search"
+    doc_slug: claude-code/mcp
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_09_grep_glob_availability
+    source_comment_row: 14
+    domain_id: domain-2
+    exam_objective: "2.5"
+    situation: "Using built-in Grep and Glob to search a codebase"
+    exam_guide_says: "Grep and Glob are built-in tools for searching file contents and file paths."
+    today_says: "Both are off by default on macOS, Linux, and WSL, where Claude searches through Bash unless enabled; Windows keeps them on."
+    lesson_id: topic-2-4-lesson-1
+    lesson_title: "Find code without reading the whole repo"
+    beat_id: beat_1_glob_vs_grep
+    step_number: 1
+    doc_title: "Glob tool behavior"
+    doc_url: "https://code.claude.com/docs/en/tools-reference#glob-tool-behavior"
+    doc_slug: claude-code/tools-reference
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_10_edit_non_unique_fallback
+    source_comment_row: 10
+    domain_id: domain-2
+    exam_objective: "2.5"
+    situation: "Recovering when Edit fails because text appears more than once"
+    exam_guide_says: "Fall back to Read and Write when Edit fails on non-unique text."
+    today_says: "Send a longer, unique old_string with surrounding context, or set replace_all to true."
+    lesson_id: topic-2-4-lesson-1
+    lesson_title: "Find code without reading the whole repo"
+    beat_id: beat_3_edit_vs_write
+    step_number: 3
+    doc_title: "Edit tool behavior"
+    doc_url: "https://code.claude.com/docs/en/tools-reference#edit-tool-behavior"
+    doc_slug: claude-code/tools-reference
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_11_memory_vs_context_all
+    source_comment_row: 19
+    domain_id: domain-3
+    exam_objective: "3.1"
+    situation: "Checking which CLAUDE.md instruction files are loaded"
+    exam_guide_says: "/memory shows which instruction files are loaded."
+    today_says: "/context all shows what loaded at startup, while /memory lists and opens the files."
+    lesson_id: topic-3-1-lesson-1
+    lesson_title: "Where CLAUDE.md files go and what each is for"
+    beat_id: beat_2_loading_and_specificity
+    step_number: 2
+    doc_title: "Memory"
+    doc_url: "https://code.claude.com/docs/en/memory"
+    doc_slug: claude-code/memory
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_12_skill_argument_hint
+    source_comment_row: 17
+    domain_id: domain-3
+    exam_objective: "3.2"
+    situation: "Setting argument-hint in a skill's frontmatter"
+    exam_guide_says: "argument-hint prompts developers for missing parameters."
+    today_says: "It is only an autocomplete hint in the slash menu and does not block running without arguments."
+    lesson_id: topic-3-2-lesson-1
+    lesson_title: "Slash command or skill?"
+    beat_id: beat_1_commands_vs_skills
+    step_number: 1
+    doc_title: "Skill frontmatter"
+    doc_url: "https://code.claude.com/docs/en/skills#frontmatter-reference"
+    doc_slug: claude-code/skills
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_13_skill_allowed_tools
+    source_comment_row: 15
+    domain_id: domain-3
+    exam_objective: "3.2"
+    situation: "Using allowed-tools in a skill's frontmatter"
+    exam_guide_says: "allowed-tools restricts which tools a skill can use."
+    today_says: "allowed-tools only pre-approves listed tools without prompting; disallowed-tools blocks tools."
+    lesson_id: topic-3-2-lesson-1
+    lesson_title: "Slash command or skill?"
+    beat_id: beat_4_allowed_tools_and_invocation
+    step_number: 4
+    doc_title: "Pre-approve skill tools"
+    doc_url: "https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill"
+    doc_slug: claude-code/skills
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_14_path_rules_load_trigger
+    source_comment_row: 18
+    domain_id: domain-3
+    exam_objective: "3.3"
+    situation: "When a paths-scoped file in .claude/rules/ loads"
+    exam_guide_says: "Rules with paths frontmatter load only when editing matching files."
+    today_says: "They also load when Claude reads, writes, or opens a matching file."
+    lesson_id: topic-3-1-lesson-2
+    lesson_title: "Load rules only for the files they cover"
+    beat_id: beat_1_conditional_context
+    step_number: 1
+    doc_title: "Path-specific rules"
+    doc_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
+    doc_slug: claude-code/memory
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_15_ci_review_rules_file
+    source_comment_row: 16
+    domain_id: domain-3
+    exam_objective: "3.6"
+    situation: "Where to put pull-request review rules for CI"
+    exam_guide_says: "Put CI code-review rules for Claude Code in CLAUDE.md."
+    today_says: "Managed Code Review reads REVIEW.md; plain claude -p loads CLAUDE.md (unless --bare) and reads REVIEW.md only if prompted or via /code-review."
+    lesson_id: topic-3-4-lesson-2
+    lesson_title: "Set up automatic code review"
+    beat_id: beat_1_review_md_purpose
+    step_number: 1
+    doc_title: "Customize Code Review"
+    doc_url: "https://code.claude.com/docs/en/code-review-customize"
+    doc_slug: claude-code/code-review-customize
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_16_few_shot_example_count
+    source_comment_row: 4
+    domain_id: domain-4
+    exam_objective: "4.2"
+    situation: "How many few-shot examples to include in a prompt"
+    exam_guide_says: "Include 2 to 4 worked examples."
+    today_says: "The prompting guide recommends 3 to 5 diverse examples."
+    lesson_id: topic-4-1-lesson-2
+    lesson_title: "Teach the tricky cases with examples"
+    beat_id: beat_1_boundary_examples
+    step_number: 1
+    doc_title: "Prompting best practices"
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#use-examples-effectively"
+    doc_slug: platform/multishot-prompting
+    corpus_watch_status: existing_manifest
+    canonical_redirect_note: "platform/multishot-prompting in CURATED_CORPUS_MANIFEST redirects directly to claude-prompting-best-practices#use-examples-effectively."
+    checked_date: "2026-12-29"
+
+  - id: diff_17_structured_outputs_vs_tool_json
+    source_comment_row: 2
+    domain_id: domain-4
+    exam_objective: "4.3"
+    situation: "Getting JSON that strictly matches a schema"
+    exam_guide_says: "Tool use with a JSON schema is the most reliable way."
+    today_says: "Structured outputs via output_config.format enforce the JSON schema directly without a tool."
+    lesson_id: topic-4-2-lesson-1
+    lesson_title: "Get JSON you can rely on"
+    beat_id: beat_1_schema_vs_prose_json
+    step_number: 1
+    doc_title: "Structured outputs"
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+    doc_slug: platform/structured-outputs
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
+
+  - id: diff_18_nullable_vs_optional_field
+    source_comment_row: 3
+    domain_id: domain-4
+    exam_objective: "4.3"
+    situation: "Modeling a schema field when the source may lack a value"
+    exam_guide_says: "Make absent-capable fields optional (nullable)."
+    today_says: "Keep the field in required and allow null so the key always appears instead of being skipped."
+    lesson_id: topic-4-2-lesson-1
+    lesson_title: "Get JSON you can rely on"
+    beat_id: beat_2_nullable_and_unknown_fields
+    step_number: 2
+    doc_title: "Structured outputs troubleshooting"
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#a-value-is-made-up-or-missing"
+    doc_slug: platform/structured-outputs-troubleshooting
+    corpus_watch_status: new_watched_url
+    checked_date: "2026-12-29"
+
+  - id: diff_19_prefix_checks_and_cutting_turns
+    source_comment_row: 24
+    domain_id: domain-5
+    exam_objective: "5.1"
+    situation: "Cutting old turns or changing the start of a request"
+    exam_guide_says: "Cutting old turns loses early facts, and prompt caching only needs to be known by name."
+    today_says: "Opus 5.6, Sonnet 5.6, Fable 5.2, and Mythos 5.1/5.2 return a 400 error if you alter the prefix or cut turns while resending earlier thinking."
+    lesson_id: topic-5-1-lesson-2
+    lesson_title: "Shrink a long chat without losing the facts"
+    beat_id: beat_1_compaction_triggers
+    step_number: 1
+    doc_title: "Preserved thinking prefix checks"
+    doc_url: "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks"
+    doc_slug: platform/preserved-thinking-prefix-checks
+    corpus_watch_status: new_watched_url
+    checked_date: "2026-12-29"
+
+  - id: diff_20_subagents_for_context_space
+    source_comment_row: 25
+    domain_id: domain-5
+    exam_objective: "5.4"
+    situation: "Using subagents, scratchpads, and /compact to save context"
+    exam_guide_says: "Send wide explorations to subagents, keep a scratchpad, and run /compact to save context space."
+    today_says: "1,000,000-token windows and auto-compaction make running out of space rare, though subagents still help isolate noisy output and run fresh reviews."
+    lesson_id: topic-5-1-lesson-2
+    lesson_title: "Shrink a long chat without losing the facts"
+    beat_id: beat_4_exploration_scratchpads
+    step_number: 4
+    doc_title: "Claude Code best practices"
+    doc_url: "https://code.claude.com/docs/en/best-practices#know-what-subagents-cost"
+    doc_slug: claude-code/best-practices
+    corpus_watch_status: existing_manifest
+    checked_date: "2026-12-29"
