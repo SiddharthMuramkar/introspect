@@ -1,0 +1,52 @@
+asset_id: asset_d1_t2_l1_quiz_1_twin
+lesson_id: topic-1-2-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Three Audits of the Same v4 Logs"
+check_id: chk_d1_t2_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_role_boundaries
+twin_of_asset_id: asset_d1_t2_l1_quiz_1
+task_statement_ids:
+  - "1.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  Have the learner diagnose which role-decomposition flaw matches the symptom. All three
+  sources are read, the question spans all three sources, and three specialists already
+  exist; splitting by break type causes overlapping reads across isolated windows.
+prompt_markdown: >-
+  A framework team asks a coordinator, "What breaks when apps upgrade to SDK v4?" Evidence
+  lives in GitHub issues, Discord threads, and CI failure logs. The coordinator launches
+  three read-only subagents—one checks routing breaks, one checks config breaks, and one
+  checks type breaks—so each worker scans all three sources and triples token spend. Which
+  role-decomposition flaw explains this?
+options:
+  - option_id: opt_t1211a_b3m7
+    label: "Overlapping lanes: multiple subagents inspect the same sources and duplicate reading"
+  - option_id: opt_t1211b_d8r4
+    label: "Narrow coverage gap: major parts of a broad question remain outside all worker briefs"
+  - option_id: opt_t1211c_g2x9
+    label: "Full-team default: unrelated subagents launch even when a request touches one lane"
+  - option_id: opt_t1211d_k6p5
+    label: "Single overloaded agent: one context window holds all tools and sources together"
+server_only:
+  correct_option_ids:
+    - opt_t1211a_b3m7
+  per_option_rationales:
+    opt_t1211a_b3m7: "Splitting by break type sends three isolated subagents through the exact same GitHub issues, Discord threads, and CI logs. Splitting by source channel instead gives non-overlapping lanes with full coverage."
+    opt_t1211b_d8r4: "No source channel was left uncovered here; all three sources were read three times over rather than skipped."
+    opt_t1211c_g2x9: "This broad SDK v4 question genuinely touches all three sources, so the cost spike comes from duplicate scanning rather than invoking an unneeded specialist on a tiny request."
+    opt_t1211d_k6p5: "The coordinator already delegates work across three separate read-only subagents instead of crowding all tools into a single agent."
+  explanation_summary: "Partition a broad question into non-overlapping lanes that together cover all sources. Splitting by break type causes overlapping lanes where isolated subagents repeatedly scan the same GitHub issues, Discord threads, and CI logs; assigning one worker per source reads each source once."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

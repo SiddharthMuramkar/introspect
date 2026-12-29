@@ -16,7 +16,14 @@ import {
   type AtomicSurfaceRpcResult,
   executeAtomicSurfaceRpc,
 } from '@/lib/a2ui/surface-store';
+import { dbQuery } from '@/lib/db/pool';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
+import {
+  recordLessonQuizMiss,
+  recordRecallSurfaceAnswer,
+} from '@/lib/recall/service';
+import { getServerClock } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,6 +113,7 @@ export async function POST(request: Request) {
         args,
         startedAtMs: t0,
         ...(isDryRunValidation ? { dryRun: true } : {}),
+        touchLessonLastWorkedAt: !learner.isGuest && !isDryRunValidation,
         ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
         ...(expectedAuthoredContentSha256 !== undefined
           ? { expectedAuthoredContentSha256 }
@@ -189,6 +197,82 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
+    if (outcome.kind === 'executed' || outcome.kind === 'replay') {
+      const resultObj =
+        outcome.response.result &&
+        typeof outcome.response.result === 'object' &&
+        !Array.isArray(outcome.response.result)
+          ? (outcome.response.result as Record<string, unknown>)
+          : null;
+
+      if (
+        outcome.sessionKind === 'recall' &&
+        fn === 'checkConceptAnswer' &&
+        typeof resultObj?.isCorrect === 'boolean'
+      ) {
+        const recallMeta = await recordRecallSurfaceAnswer({
+          sessionId,
+          learnerId: learner.learnerId,
+          surfaceId,
+          isCorrect: resultObj.isCorrect,
+        });
+        return NextResponse.json(
+          {
+            ...outcome.response,
+            ...(recallMeta ? { recallMeta } : {}),
+          },
+          { status: 200 }
+        );
+      }
+
+      if (
+        outcome.sessionKind === 'lesson' &&
+        !learner.isGuest &&
+        !isDryRunValidation &&
+        outcome.lessonId &&
+        fn === 'checkConceptAnswer' &&
+        resultObj?.isCorrect === false &&
+        outcome.assetId &&
+        outcome.contentReleaseId
+      ) {
+        const calendarCtx = readCalendarContextFromRequest(request);
+        const now = getServerClock().now();
+        const quizMetaRes = await dbQuery<{
+          is_quiz_asset: boolean;
+          covers_beat_id: string | null;
+        }>(
+          `SELECT
+             EXISTS (
+               SELECT 1
+                 FROM lessons l,
+                      jsonb_array_elements_text(COALESCE(l.blueprint_json->'quiz_asset_ids', '[]'::jsonb)) AS qid
+                WHERE l.content_release_id = $1
+                  AND l.lesson_id = $2
+                  AND qid = $3
+             ) AS is_quiz_asset,
+             (
+               SELECT NULLIF(BTRIM(la.asset_json->>'covers_beat_id'), '')
+                 FROM lesson_assets la
+                WHERE la.content_release_id = $1
+                  AND la.asset_id = $3
+                LIMIT 1
+             ) AS covers_beat_id`,
+          [outcome.contentReleaseId, outcome.lessonId, outcome.assetId]
+        );
+        const metaRow = quizMetaRes.rows[0];
+        if (metaRow?.is_quiz_asset) {
+          await recordLessonQuizMiss({
+            learnerId: learner.learnerId,
+            lessonId: outcome.lessonId,
+            beatId: metaRow.covers_beat_id ?? outcome.beatId ?? 'beat_1',
+            quizAssetId: outcome.assetId,
+            calendarCtx,
+            now,
+          });
+        }
+      }
+    }
+
     return NextResponse.json(outcome.response, { status: 200 });
   } catch (err) {
     if (err instanceof RpcValidationError) {

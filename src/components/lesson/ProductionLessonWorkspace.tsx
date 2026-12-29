@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
@@ -86,6 +87,7 @@ import { InlineText, SignedOutInlineMessage } from '@/components/a2ui/widgets/sh
 import { trapDialogTabKey } from '@/components/assessments/runner-sync';
 import type {
   ActiveAssessmentAttemptSummary,
+  ActiveFixRoundDTO,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
 import {
@@ -120,6 +122,13 @@ import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
 import {
+  LESSON_BOTTOM_BAR_SHELL_CLASS,
+  MOBILE_ASK_TUTOR_BUTTON_CLASS,
+  MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS,
+  TUTOR_COMPOSER_SHELL_CLASS,
+  TUTOR_COMPOSER_TEXTAREA_CLASS,
+} from '@/components/lesson/lesson-chrome-styles';
+import {
   computeLessonQuizProgress,
   LessonEndScreen,
   LessonQuizNavButtons,
@@ -135,6 +144,7 @@ import {
   requestLessonSession,
   requestLinkedStep,
   resolveDraftPatch409,
+  resolveStepPrimaryButtonAction,
   selectNewestSurfaces,
   type DraftBase,
   type LinkedStepOutcome,
@@ -151,13 +161,32 @@ import { useTutorUsage } from './useTutorUsage';
 type SessionFetchOutcome = Awaited<ReturnType<typeof requestLessonSession>>;
 const inflightInitialSessionFetches = new Map<string, Promise<SessionFetchOutcome>>();
 
-function fetchLessonSessionOnce(lessonId: string, isGuest: boolean): Promise<SessionFetchOutcome> {
-  const existing = inflightInitialSessionFetches.get(lessonId);
+function fetchLessonSessionOnce(
+  lessonId: string,
+  isGuest: boolean,
+  options?: {
+    fromQuestions?: boolean;
+    fromLookup?: boolean;
+    ensureBeatId?: string | null;
+    ensureBeatIndex?: number | null;
+  }
+): Promise<SessionFetchOutcome> {
+  const key = options?.fromLookup
+    ? `${lessonId}::lookup::${options.ensureBeatId ?? options.ensureBeatIndex ?? ''}`
+    : options?.fromQuestions
+      ? `${lessonId}::fq`
+      : lessonId;
+  const existing = inflightInitialSessionFetches.get(key);
   if (existing) return existing;
-  const promise = requestLessonSession(lessonId, isGuest ? 'POST' : 'GET').finally(() => {
-    inflightInitialSessionFetches.delete(lessonId);
+  const promise = requestLessonSession(lessonId, isGuest ? 'POST' : 'GET', {
+    fromQuestions: options?.fromQuestions,
+    fromLookup: options?.fromLookup,
+    ensureBeatId: options?.ensureBeatId,
+    ensureBeatIndex: options?.ensureBeatIndex,
+  }).finally(() => {
+    inflightInitialSessionFetches.delete(key);
   });
-  inflightInitialSessionFetches.set(lessonId, promise);
+  inflightInitialSessionFetches.set(key, promise);
   return promise;
 }
 
@@ -166,6 +195,12 @@ const CONTENT_REPLACED_NOTICE =
 
 const GUEST_MESSAGE_LIMIT_COPY =
   "You've used all free guest Tutor messages for this lesson. Sign in or create a free account to keep asking the Tutor.";
+
+function formatNextFixButtonLabel(currentIndex: number, totalSteps: number): string {
+  return currentIndex >= totalSteps - 1
+    ? 'Back to your results'
+    : `Next fix: ${currentIndex + 2} of ${totalSteps}`;
+}
 
 const MACHINE_CODE_RE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
 
@@ -498,6 +533,13 @@ export function LessonWorkspaceHeader({
   );
 }
 
+export interface LessonFixStepAction {
+  label: string;
+  isLastFix: boolean;
+  busy: boolean;
+  onAdvance: () => void;
+}
+
 export interface LessonPersistentBottomBarProps {
   lessonView: LessonViewMode;
   quizQuestions: LessonQuizQuestionMetaDTO[];
@@ -513,6 +555,7 @@ export interface LessonPersistentBottomBarProps {
   lessonCompleted?: boolean;
   quizRetakeInProgress?: boolean;
   assessmentLocked?: boolean;
+  fixStepAction?: LessonFixStepAction | null;
   openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenTutorSheet: () => void;
   onGoToStep: (beatIndex: number) => void;
@@ -537,6 +580,7 @@ export function LessonPersistentBottomBar({
   lessonCompleted = false,
   quizRetakeInProgress = false,
   assessmentLocked = false,
+  fixStepAction = null,
   openTutorSheetBtnRef,
   onOpenTutorSheet,
   onGoToStep,
@@ -554,8 +598,7 @@ export function LessonPersistentBottomBar({
   );
   const showSeeQuizResult =
     lessonCompleted && !quizRetakeInProgress && quizQuestions.length > 0 && allQuizGraded;
-  const bottomBarShellClass =
-    'shrink-0 border-t border-line bg-surface/95 shadow-[inset_0_1px_0_rgb(252_224_177/0.09),0_-10px_24px_-12px_rgba(0,0,0,0.85)] backdrop-blur-sm';
+  const bottomBarShellClass = LESSON_BOTTOM_BAR_SHELL_CLASS;
 
   const errorBanner = progressSignedOut ? (
     <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
@@ -573,7 +616,7 @@ export function LessonPersistentBottomBar({
       type="button"
       onClick={onOpenTutorSheet}
       data-testid="open-tutor-sheet-button"
-      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-raised px-3 py-2 text-ui leading-tight font-medium whitespace-nowrap text-ink transition-colors hover:border-accent/65 hover:bg-[#232c3b] lg:hidden"
+      className={MOBILE_ASK_TUTOR_BUTTON_CLASS}
     >
       Ask the Tutor
     </button>
@@ -621,7 +664,7 @@ export function LessonPersistentBottomBar({
               type="button"
               onClick={onOpenTutorSheet}
               data-testid="open-tutor-sheet-button"
-              className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-accent/35 bg-raised px-4 py-2 text-ui leading-tight font-medium text-ink transition-colors hover:border-accent/65 hover:bg-[#232c3b]"
+              className={MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS}
             >
               Ask the Tutor
             </button>
@@ -632,6 +675,34 @@ export function LessonPersistentBottomBar({
   }
 
   const backDisabled = progressBusy || currentBeatIndex <= 0;
+  const primaryStepAction = resolveStepPrimaryButtonAction({
+    lessonView,
+    currentBeatIndex,
+    totalBeats,
+    fixStepAction,
+    hasFinishedQuiz: showSeeQuizResult,
+    progressBusy,
+    assessmentLocked,
+  });
+  const primaryStepButtonClassName =
+    'btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5';
+
+  const handlePrimaryStepAction = () => {
+    switch (primaryStepAction.kind) {
+      case 'fix_round':
+        fixStepAction?.onAdvance();
+        break;
+      case 'see_quiz_result':
+        onCompleteLesson();
+        break;
+      case 'next_step':
+        onAdvanceStep(currentBeatIndex);
+        break;
+      case 'take_quiz':
+        onStartQuiz();
+        break;
+    }
+  };
 
   return (
     <div
@@ -663,39 +734,42 @@ export function LessonPersistentBottomBar({
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-3">
             {mobileAskTutorButton}
 
-            {currentBeatIndex < totalBeats - 1 ? (
-              <button
-                type="button"
-                disabled={progressBusy}
-                onClick={() => onAdvanceStep(currentBeatIndex)}
-                data-testid="step-next-button"
-                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
-              >
-                <span>Next step</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={progressBusy || assessmentLocked}
-                title={
-                  assessmentLocked
-                    ? 'Finish your active assessment to take the quiz'
-                    : undefined
-                }
-                aria-describedby={assessmentLocked ? 'take-quiz-lock-helper' : undefined}
-                onClick={showSeeQuizResult ? onCompleteLesson : onStartQuiz}
-                data-testid="take-quiz-button"
-                data-quiz-action={showSeeQuizResult ? 'see-result' : 'take-quiz'}
-                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
-              >
-                <span>{showSeeQuizResult ? 'See your quiz result' : 'Take the quiz'}</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={primaryStepAction.disabled}
+              title={
+                primaryStepAction.showAssessmentLockHelper
+                  ? 'Finish your active assessment to take the quiz'
+                  : undefined
+              }
+              aria-describedby={
+                primaryStepAction.showAssessmentLockHelper
+                  ? 'take-quiz-lock-helper'
+                  : undefined
+              }
+              onClick={handlePrimaryStepAction}
+              data-testid={primaryStepAction.testId}
+              data-fix-last={
+                primaryStepAction.kind === 'fix_round'
+                  ? primaryStepAction.isLastFix
+                    ? 'true'
+                    : 'false'
+                  : undefined
+              }
+              data-quiz-action={
+                primaryStepAction.kind === 'see_quiz_result' ||
+                primaryStepAction.kind === 'take_quiz'
+                  ? primaryStepAction.quizAction
+                  : undefined
+              }
+              className={primaryStepButtonClassName}
+            >
+              <span>{primaryStepAction.label}</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+            </button>
           </div>
         </div>
-        {assessmentLocked && currentBeatIndex >= totalBeats - 1 && (
+        {primaryStepAction.showAssessmentLockHelper && (
           <p
             id="take-quiz-lock-helper"
             data-testid="take-quiz-lock-helper"
@@ -901,6 +975,8 @@ export interface ProductionLessonWorkspaceProps {
   initialStepNumber?: number | null;
   initialView?: 'quiz' | 'complete' | null;
   initialQuizQuestionNumber?: number | null;
+  initialFromQuestions?: boolean;
+  initialFromLookup?: boolean;
 }
 
 export function ProductionLessonWorkspace({
@@ -912,7 +988,10 @@ export function ProductionLessonWorkspace({
   initialStepNumber = null,
   initialView = null,
   initialQuizQuestionNumber = null,
+  initialFromQuestions = false,
+  initialFromLookup = false,
 }: ProductionLessonWorkspaceProps) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -935,6 +1014,8 @@ export function ProductionLessonWorkspace({
   const [quizQuestionIndex, setQuizQuestionIndex] = useState<number>(0);
   const [quizQuestions, setQuizQuestions] = useState<LessonQuizQuestionMetaDTO[]>([]);
   const [nextStep, setNextStep] = useState<LessonNextStepDTO | null>(null);
+  const [activeFixRound, setActiveFixRound] = useState<ActiveFixRoundDTO | null>(null);
+  const [fixAdvanceBusy, setFixAdvanceBusy] = useState(false);
   const [quizRetakeEpoch, setQuizRetakeEpoch] = useState<number>(0);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [messageSeqs, setMessageSeqs] = useState<Record<string, number>>({});
@@ -1053,10 +1134,12 @@ export function ProductionLessonWorkspace({
   const lastAnnouncedMessageIdRef = useRef<string | null>(null);
   const appliedDeepLinkKeyRef = useRef<string | null>(null);
   const linkedStepRequestRef = useRef<Promise<LinkedStepOutcome> | null>(null);
+  const lookupModeActiveRef = useRef<boolean>(false);
 
   // Double-click guards (500ms) & delayed visual busy indicator (>300ms) (#151)
   const bottomBarGuardRef = useRef(createDoubleClickGuard());
   const navInFlightRef = useRef<boolean>(false);
+  const fixAdvanceInFlightRef = useRef(false);
   const busyGreyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopGuardRef = useRef(createDoubleClickGuard());
   const sendGuardRef = useRef(createDoubleClickGuard());
@@ -1441,6 +1524,9 @@ export function ProductionLessonWorkspace({
       }
       setQuizQuestions(data.quizQuestions ?? []);
       setNextStep(data.nextStep ?? null);
+      if ('activeFixRound' in data) {
+        setActiveFixRound(data.activeFixRound ?? null);
+      }
 
       const hydratedMessages = data.messages ?? [];
       if (!hasHydratedRef.current) {
@@ -1537,6 +1623,27 @@ export function ProductionLessonWorkspace({
     if (next) window.history.replaceState(window.history.state, '', next);
   }, [lessonId]);
 
+  // Exits transient lookup mode (#187/#188) on the Learner's first real interaction so normal
+  // progress persistence resumes cleanly without touching anything while just reading a lookup.
+  const exitLookupMode = useCallback(
+    (options: { commitCurrentBeat: boolean }) => {
+      if (!lookupModeActiveRef.current) return;
+      lookupModeActiveRef.current = false;
+      removeLinkedStepFromAddress();
+      if (!options.commitCurrentBeat) return;
+      const { sessionId: sid, assessmentLock: curLock, progress: curProgress } = stateRef.current;
+      if (!sid || curLock) return;
+      const targetIdx = curProgress?.currentBeatIndex ?? 0;
+      void requestLinkedStep(sid, targetIdx).then((outcome) => {
+        if (outcome.kind === 'moved' && outcome.body.progress) {
+          serverBeatIndexRef.current = outcome.body.progress.currentBeatIndex;
+          setProgress(outcome.body.progress);
+        }
+      });
+    },
+    [removeLinkedStepFromAddress]
+  );
+
   /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
   const fetchSession = useCallback(
     async (
@@ -1560,11 +1667,21 @@ export function ProductionLessonWorkspace({
       try {
         const { status, body } = silent
           ? await requestLessonSession(lessonId, 'GET', {
+              fromQuestions: initialFromQuestions,
+              fromLookup: lookupModeActiveRef.current,
               ensureBeatId: options?.ensureBeatId,
               ensureBeatIndex: options?.ensureBeatIndex,
               timeoutMs: options?.timeoutMs,
             })
-          : await fetchLessonSessionOnce(lessonId, isGuest);
+          : await fetchLessonSessionOnce(lessonId, isGuest, {
+              fromQuestions: initialFromQuestions,
+              fromLookup: initialFromLookup,
+              ensureBeatId: initialFromLookup ? initialBeatId : null,
+              ensureBeatIndex:
+                initialFromLookup && typeof initialStepNumber === 'number'
+                  ? Math.max(0, initialStepNumber - 1)
+                  : null,
+            });
         if (epoch !== navigationEpochRef.current) return 'superseded';
         if (status === 401) {
           const returnTo = `/lessons/${encodeURIComponent(lessonId)}${window.location.search}`;
@@ -1573,13 +1690,16 @@ export function ProductionLessonWorkspace({
         }
         if (status >= 200 && status < 300 && body) {
           const sessionData = body as SessionStateResponse;
-          hydrateFromSession(sessionData, {
-            preserveLocalView: options?.preserveLocalView ?? silent,
-          });
-          setRefreshError(null);
-
           // Open the step or quiz question named by `?beat=`, `?step=`, or `?view=quiz&question=` once
           const deepLinkKey = `${lessonId}::${initialBeatId ?? ''}::${initialStepNumber ?? ''}::${initialView ?? ''}::${initialQuizQuestionNumber ?? ''}`;
+          const preserveLookupView =
+            initialFromLookup &&
+            lookupModeActiveRef.current &&
+            appliedDeepLinkKeyRef.current === deepLinkKey;
+          hydrateFromSession(sessionData, {
+            preserveLocalView: options?.preserveLocalView ?? (silent || preserveLookupView),
+          });
+          setRefreshError(null);
           const targetBeatIndex =
             silent || appliedDeepLinkKeyRef.current === deepLinkKey || initialView === 'quiz' || initialView === 'complete'
               ? null
@@ -1655,19 +1775,46 @@ export function ProductionLessonWorkspace({
             removeLinkedStepFromAddress();
           }
 
-          if (targetBeatIndex !== null) {
+          if (initialFromLookup && !silent && appliedDeepLinkKeyRef.current !== deepLinkKey) {
+            appliedDeepLinkKeyRef.current = deepLinkKey;
+            lookupModeActiveRef.current = true;
+            setProgressError(null);
+            if (targetBeatIndex !== null) {
+              setLessonView('step');
+              setProgress((prev) =>
+                prev
+                  ? { ...prev, currentBeatIndex: targetBeatIndex }
+                  : {
+                      learnerId: sessionData.learnerId,
+                      lessonId,
+                      status: 'not_started',
+                      currentBeatIndex: targetBeatIndex,
+                      totalBeats: Math.max(1, (sessionData.beats ?? []).length),
+                      completedBeats: [],
+                      completedAt: null,
+                      updatedAt: new Date().toISOString(),
+                    }
+              );
+              pendingHeadingFocusRef.current = true;
+              setFocusRequestSeq((n) => n + 1);
+            }
+          } else if (targetBeatIndex !== null) {
             const alreadyOnTarget =
               (sessionData.lessonView ?? 'step') === 'step' &&
               (sessionData.progress?.currentBeatIndex ?? 0) === targetBeatIndex;
             let outcome: LinkedStepOutcome | null = null;
-            if (!alreadyOnTarget) {
+            if (!alreadyOnTarget || !stateRef.current.assessmentLock) {
               if (stateRef.current.assessmentLock) {
                 outcome = { kind: 'locked', body: {} };
               } else {
-                // Both StrictMode mounts wait for the same request
+                // Both StrictMode mounts wait for the same request.
+                // Also record non-lookup explicit ?beat=/?step= visits when alreadyOnTarget
+                // so #190 Priority 6 (< 80% Topic Test review step) clears after a retake.
                 linkedStepRequestRef.current ??= requestLinkedStep(
                   sessionData.sessionId,
-                  targetBeatIndex
+                  targetBeatIndex,
+                  500,
+                  { fromQuestions: initialFromQuestions }
                 ).finally(() => {
                   linkedStepRequestRef.current = null;
                 });
@@ -1760,6 +1907,8 @@ export function ProductionLessonWorkspace({
       initialStepNumber,
       initialView,
       initialQuizQuestionNumber,
+      initialFromQuestions,
+      initialFromLookup,
       hydrateFromSession,
       applyServerSurfaces,
       extractAssessmentLockFrom403,
@@ -2322,6 +2471,7 @@ export function ProductionLessonWorkspace({
 
   const handleDraftChange = useCallback(
     (surfaceId: string, draftPatch: Record<string, unknown>) => {
+      exitLookupMode({ commitCurrentBeat: true });
       const { sessionId: sid, learnerId: lid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       const target = curSurfaces.find((s) => s.surfaceId === surfaceId);
@@ -2359,7 +2509,7 @@ export function ProductionLessonWorkspace({
         scheduleDraftSave(surfaceId);
       }
     },
-    [replaceDraftOverlay, scheduleDraftSave]
+    [exitLookupMode, replaceDraftOverlay, scheduleDraftSave]
   );
 
   const handleResolveConflictKeepLocal = useCallback(
@@ -2446,6 +2596,9 @@ export function ProductionLessonWorkspace({
       const { sessionId: sid, pinnedReleaseId: releaseId, surfaces: curSurfaces } =
         stateRef.current;
       if (!sid) throw new LessonActionError('no_answer');
+      if (!options?.skipSurfaceCommit) {
+        exitLookupMode({ commitCurrentBeat: true });
+      }
 
       const { surfaceId } = req;
       const authoredSha =
@@ -2557,6 +2710,7 @@ export function ProductionLessonWorkspace({
       handlePrepareSignIn,
       isNewestSurface,
       scheduleDraftSave,
+      exitLookupMode,
     ]
   );
 
@@ -3289,6 +3443,7 @@ export function ProductionLessonWorkspace({
         setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
         return;
       }
+      exitLookupMode({ commitCurrentBeat: true });
       stopGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
@@ -3299,7 +3454,7 @@ export function ProductionLessonWorkspace({
         widgetEvent: extra?.widgetEvent,
       });
     },
-    [executeTutorTurn]
+    [executeTutorTurn, exitLookupMode]
   );
 
   const handleSelectStarter = useCallback(
@@ -3613,6 +3768,7 @@ export function ProductionLessonWorkspace({
         return;
       }
       if (!sessionId) return;
+      exitLookupMode({ commitCurrentBeat: false });
       beginBottomBarBusy(!options?.skipArmCooldown);
       setProgressError(null);
       setProgressSignedOut(false);
@@ -3733,6 +3889,7 @@ export function ProductionLessonWorkspace({
       applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
       applyNavigation,
+      exitLookupMode,
     ]
   );
 
@@ -3765,6 +3922,125 @@ export function ProductionLessonWorkspace({
     [beats.length, runStepNavigationAction]
   );
 
+  const handleAdvanceFixStep = useCallback(async () => {
+    if (
+      !activeFixRound ||
+      fixAdvanceInFlightRef.current ||
+      bottomBarGuardRef.current.isGuarded() ||
+      stateRef.current.assessmentLock
+    ) {
+      return;
+    }
+
+    bottomBarGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+    fixAdvanceInFlightRef.current = true;
+    setFixAdvanceBusy(true);
+    setProgressError(null);
+    setProgressSignedOut(false);
+
+    try {
+      const res = await fetch(
+        `/api/fix-rounds/${encodeURIComponent(activeFixRound.roundId)}/advance`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expectedStepIndex: activeFixRound.currentIndex }),
+        }
+      );
+
+      if (!isMountedRef.current) return;
+
+      if (res.status === 401) {
+        handlePrepareSignIn();
+        setProgressSignedOut(true);
+        setProgressError(null);
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+        bottomBarGuardRef.current.clear();
+        return;
+      }
+
+      const body = (await res.json().catch(() => null)) as
+        | {
+            completed?: boolean;
+            nextHref?: string;
+            nextStep?: ActiveFixRoundDTO['currentStep'] | null;
+            fixRound?: ActiveFixRoundDTO | null;
+            error?: string;
+            message?: string;
+          }
+        | null;
+
+      if (!isMountedRef.current) return;
+
+      if (res.status === 409 && body?.error === 'ROUND_STOPPED') {
+        setActiveFixRound(null);
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+        return;
+      }
+
+      if (!res.ok || !body) {
+        setProgressError(
+          describeRequestError(
+            body,
+            "We couldn't move to the next fix step. Try again.",
+            res.status
+          )
+        );
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+        bottomBarGuardRef.current.clear();
+        return;
+      }
+
+      if (body.completed) {
+        setActiveFixRound(null);
+        if (typeof body.nextHref === 'string' && body.nextHref.length > 0) {
+          router.push(body.nextHref);
+        } else {
+          fixAdvanceInFlightRef.current = false;
+          setFixAdvanceBusy(false);
+        }
+        return;
+      }
+
+      if (body.nextStep && body.nextStep.lessonId === lessonId) {
+        const targetIdx = stateRef.current.beats.findIndex(
+          (b) => b.beatId === body.nextStep!.beatId
+        );
+        setActiveFixRound(body.fixRound ?? null);
+        if (targetIdx >= 0) {
+          fixAdvanceInFlightRef.current = false;
+          setFixAdvanceBusy(false);
+          void handleGoToStepOutsideBar(targetIdx);
+        } else if (typeof body.nextHref === 'string' && body.nextHref.length > 0) {
+          router.push(body.nextHref);
+        } else {
+          fixAdvanceInFlightRef.current = false;
+          setFixAdvanceBusy(false);
+        }
+        return;
+      }
+
+      if (typeof body.nextHref === 'string' && body.nextHref.length > 0) {
+        router.push(body.nextHref);
+      } else {
+        setActiveFixRound(body.fixRound ?? null);
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+      }
+    } catch {
+      if (!isMountedRef.current) return;
+      setProgressSignedOut(false);
+      setProgressError(LESSON_NO_ANSWER_MESSAGE);
+      fixAdvanceInFlightRef.current = false;
+      setFixAdvanceBusy(false);
+      bottomBarGuardRef.current.clear();
+    }
+  }, [activeFixRound, lessonId, router, handlePrepareSignIn, handleGoToStepOutsideBar]);
+
   const runQuizProgressAction = useCallback(
     async (
       payload:
@@ -3786,6 +4062,7 @@ export function ProductionLessonWorkspace({
         pendingAutoViewScrollRef.current.cancelled = true;
       }
       pendingManualViewScrollRef.current = null;
+      exitLookupMode({ commitCurrentBeat: false });
       beginBottomBarBusy(!options?.skipArmCooldown);
       setProgressError(null);
       setProgressSignedOut(false);
@@ -3887,6 +4164,7 @@ export function ProductionLessonWorkspace({
       extractAssessmentLockFrom403,
       applyNavigation,
       clearDraft,
+      exitLookupMode,
     ]
   );
 
@@ -3917,6 +4195,25 @@ export function ProductionLessonWorkspace({
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
   const currentBeatId = currentBeat?.beatId ?? null;
   currentBeatIdRef.current = currentBeatId;
+  const isCurrentFixStep = Boolean(
+    activeFixRound &&
+      lessonView === 'step' &&
+      currentBeat &&
+      activeFixRound.currentStep.lessonId === lessonId &&
+      activeFixRound.currentStep.beatId === currentBeat.beatId
+  );
+  const fixStepAction: LessonFixStepAction | null =
+    isCurrentFixStep && activeFixRound
+      ? {
+          label: formatNextFixButtonLabel(
+            activeFixRound.currentIndex,
+            activeFixRound.totalSteps
+          ),
+          isLastFix: activeFixRound.currentIndex >= activeFixRound.totalSteps - 1,
+          busy: fixAdvanceBusy,
+          onAdvance: () => void handleAdvanceFixStep(),
+        }
+      : null;
   const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
 
   const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
@@ -4557,6 +4854,7 @@ export function ProductionLessonWorkspace({
         lessonCompleted={progress?.status === 'completed'}
         quizRetakeInProgress={Boolean(progress?.quizRetakeInProgress)}
         assessmentLocked={Boolean(assessmentLock)}
+        fixStepAction={fixStepAction}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
         onOpenTutorSheet={openTutorSheet}
         onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
@@ -5262,7 +5560,7 @@ export function ProductionLessonWorkspace({
                 handleSendMessage();
               }}
             >
-              <div className="flex items-end gap-2 rounded-3xl border border-[#5e6b84] bg-canvas p-1.5 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent">
+              <div className={TUTOR_COMPOSER_SHELL_CLASS}>
                 <label htmlFor="lesson-tutor-composer" className="sr-only">
                   Ask about this step
                 </label>
@@ -5284,7 +5582,7 @@ export function ProductionLessonWorkspace({
                       ? 'Tutor paused until your active test ends'
                       : 'Ask about this step'
                   }
-                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3 py-2 text-[16px] leading-normal text-ink outline-none lg:text-ui placeholder:text-ink-faint"
+                  className={TUTOR_COMPOSER_TEXTAREA_CLASS}
                 />
                 {tutorBusy ? (
                   <button

@@ -41,10 +41,10 @@ test.describe('Issue #85 — About the exam (/course/overview) visitor & signed-
     );
     expect(overflow).toBeLessThanOrEqual(1);
 
-    // Height budget with all 5 <details> closed: <= 1.5 screens at 1280x800, <= 2.5 at 390x844
+    // Height budget with all 7 <details> closed: <= 1.5 screens at 1280x800, <= 2.5 at 390x844
     const details = page.locator('details');
-    await expect(details).toHaveCount(5);
-    for (let i = 0; i < 5; i += 1) {
+    await expect(details).toHaveCount(7);
+    for (let i = 0; i < 7; i += 1) {
       await expect(details.nth(i)).toHaveJSProperty('open', false);
     }
 

@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/course',
@@ -53,7 +56,8 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import { LessonEndScreen } from '@/components/lesson/LessonQuizPanel';
-import { getPublicLesson } from '@/lib/content/projections';
+import { getPublicLesson, type GuideDifferenceDTO } from '@/lib/content/projections';
+import { GuideDifferencesDocumentSchema } from '@/lib/content/schemas';
 import {
   getCourseHomeForLearner,
   getTopicDetailForLearner,
@@ -139,8 +143,22 @@ function assertNoCourseHome(pageName: string, html: string): void {
   expect(text, `${pageName} leaked "Course Home"`).not.toMatch(/\bCourse Home\b/i);
 }
 
-function assertPlainLearnerText(pageName: string, html: string): void {
-  const text = stripHtml(html);
+function stripExamWordsOverviewRow(html: string): string {
+  // The "Exam words" row on About the exam (#188) is an explicit GLOSSARY.md exception:
+  // each exam word stands directly next to its plain-English sentence.
+  return html.replace(
+    /<details\b[^>]*data-testid="overview-section-words"[^>]*>[\s\S]*?<\/details>/i,
+    ''
+  );
+}
+
+function assertPlainLearnerText(
+  pageName: string,
+  html: string,
+  options?: { allowOverviewExamWordsRow?: boolean }
+): void {
+  const checkedHtml = options?.allowOverviewExamWordsRow ? stripExamWordsOverviewRow(html) : html;
+  const text = stripHtml(checkedHtml);
   expect(
     countOccurrences(text, 'CCAR-F v1.2'),
     `${pageName}: "CCAR-F v1.2" must appear at most once`
@@ -479,6 +497,34 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
   });
 
   it('About the exam (/course/overview) keeps exam objectives & weights, uses plain words, and shows "CCAR-F v1.2" at most once', () => {
+    const loadGuideDiffDtos = (relPath: string): GuideDifferenceDTO[] => {
+      const raw = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      const parsed = GuideDifferencesDocumentSchema.parse(parseYaml(raw));
+      return parsed.differences.map((entry, idx) => ({
+        diffId: entry.id,
+        domainId: (entry.domain_id.replace(/^domain-/, 'd') as GuideDifferenceDTO['domainId']),
+        examObjective: entry.exam_objective,
+        situation: entry.situation,
+        examGuideSays: entry.exam_guide_says,
+        todaySays: entry.today_says,
+        lessonId: entry.lesson_id,
+        lessonTitle: entry.lesson_title,
+        beatId: entry.beat_id,
+        stepNumber: entry.step_number,
+        docTitle: entry.doc_title,
+        docUrl: entry.doc_url,
+        docSlug: entry.doc_slug,
+        checkedDate: entry.checked_date,
+        displayOrder: idx,
+      }));
+    };
+
+    const realGuideDifferences = loadGuideDiffDtos('content/guide-differences.yaml');
+    const lookLockGuideDifferences = loadGuideDiffDtos(
+      'content/fixtures/look-lock/guide-differences.yaml'
+    );
+    expect(realGuideDifferences.length).toBeGreaterThanOrEqual(20);
+
     const html = renderToStaticMarkup(
       React.createElement(CourseOverviewView, {
         learnerEmail: 'learner@example.com',
@@ -494,6 +540,40 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
             },
           ],
         },
+        examWords: [
+          {
+            wordId: 'word_deterministic',
+            word: 'Deterministic',
+            plainSentence: 'Runs the same code rule every time instead of relying on Claude to remember.',
+            webDevComparison: null,
+            lessonId: 'topic-1-3-lesson-1',
+            lessonTitle: "Make a rule the agent can't skip",
+            beatId: 'beat_1_deterministic_vs_probabilistic',
+            stepNumber: 1,
+            docUrl: 'https://code.claude.com/docs/en/agent-sdk/hooks',
+            displayOrder: 0,
+          },
+        ],
+        guideDifferences: realGuideDifferences,
+      })
+    );
+
+    const lookLockHtml = renderToStaticMarkup(
+      React.createElement(CourseOverviewView, {
+        learnerEmail: 'learner@example.com',
+        primaryAction: {
+          href: '/lessons/topic-1-1-lesson-1',
+          ctaLabel: 'Continue lesson',
+        },
+        domainObjectives: {
+          d1: [
+            {
+              taskStatementId: '1.1',
+              title: 'Design and implement agentic loops for autonomous task execution',
+            },
+          ],
+        },
+        guideDifferences: lookLockGuideDifferences,
       })
     );
 
@@ -509,12 +589,18 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     expect(text).toContain('Exam objective 1.1');
     expect(text).toContain('Design and implement agentic loops for autonomous task execution');
     expect(text).toContain('Continue lesson');
+    expect(text).toContain('Exam words');
+    expect(text).toContain('Deterministic');
+    expect(text).toContain("Where the exam guide and today's docs differ");
     expect(text).not.toContain('§');
     expect(text).not.toMatch(/\bCPN\b/);
     expect(countOccurrences(text, 'CCAR-F v1.2')).toBe(1);
 
     assertNoCourseHome('About the exam', html);
-    assertPlainLearnerText('About the exam', html);
+    assertPlainLearnerText('About the exam', html, { allowOverviewExamWordsRow: true });
+    assertPlainLearnerText('About the exam (look-lock fixture guide differences)', lookLockHtml, {
+      allowOverviewExamWordsRow: true,
+    });
   });
 
   it('Topic Detail renders the compact 7-part layout with plain words, zero author summary/objective descriptions, zero "0 / 8" or "Not started", and exact Anthropic objective titles', () => {

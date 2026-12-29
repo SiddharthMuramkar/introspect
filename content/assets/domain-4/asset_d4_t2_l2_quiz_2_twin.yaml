@@ -1,0 +1,56 @@
+asset_id: asset_d4_t2_l2_quiz_2_twin
+lesson_id: topic-4-2-lesson-2
+widget_kind: concept_check
+title: "Twin 2: A Repair That Flipped Currency"
+check_id: chk_d4_t2_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_diagnostic_error_feedback
+twin_of_asset_id: asset_d4_t2_l2_quiz_2
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >-
+  Repair 1 completed cleanly with end_turn, full-draft checks caught a regression on
+  billing_currency, the contract unambiguously prints USD, and 1 of 2 repairs remains.
+  Send Repair 2 with all three inputs: source contract, Draft 2, and exact field error.
+prompt_markdown: >-
+  A billing worker extracts SaaS contract terms with a two-repair cap. Draft 1 failed on
+  `discount_pct` (`150`), so Repair 1 ran and completed with `stop_reason: "end_turn"`.
+  Full-draft validation shows Draft 2 fixed `discount_pct` (`15`), yet changed
+  `billing_currency` from `"USD"` to `"EUR"` even though the contract prints solely `"USD"`.
+  What should the worker do next?
+options:
+  - option_id: opt_t4222a_c5h8
+    label: "Wait with backoff, resend the timed-out billing request unchanged, and leave retries untouched"
+  - option_id: opt_t4222b_x2t7
+    label: "Halt retries, leave committed billing records untouched, and quarantine Draft 2 with the contract and error"
+  - option_id: opt_t4222c_f9j4
+    label: "Run Repair 2 passing the full billing contract, Draft 2, and the exact failing-field validation error"
+  - option_id: opt_t4222d_b6z3
+    label: "Discard Draft 2, raise `max_tokens` above the prior cap, and rerun billing extraction from the contract"
+server_only:
+  correct_option_ids:
+    - opt_t4222c_f9j4
+  per_option_rationales:
+    opt_t4222a_c5h8: "Waiting with backoff and resending unchanged applies to transient API overload or timeout before Claude replies, not when Repair 1 returned a regression on another field."
+    opt_t4222b_x2t7: "Human quarantine applies when the retry cap is exhausted or the source contradicts itself. Here the contract prints `\"USD\"` and one repair remains under the cap."
+    opt_t4222c_f9j4: "Full-draft checks caught the regression, and one repair remains under the two-repair cap. Passing the contract, Draft 2, and exact error lets Claude fix currency safely."
+    opt_t4222d_b6z3: "Raising `max_tokens` fixes replies truncated at `stop_reason: \"max_tokens\"`, whereas Repair 1 completed cleanly with `stop_reason: \"end_turn\"`."
+  explanation_summary: >-
+    Always run both schema and semantic checks across the entire draft after every repair.
+    Because Repair 1 finished with `end_turn`, the contract prints `"USD"` without
+    contradiction, and one repair remains in the cap, run Repair 2 with the contract,
+    Draft 2, and exact currency error.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

@@ -1,0 +1,57 @@
+asset_id: asset_d1_t4_l1_quiz_1_twin
+lesson_id: topic-1-4-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Staging Promotion and Latency Export"
+check_id: chk_d1_t4_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_4_when_to_add_subagents
+twin_of_asset_id: asset_d1_t4_l1_quiz_1
+task_statement_ids:
+  - "1.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    scope_constraint: standard
+tutor_notes: >-
+  Match each requested task to its exact dependency: last week's latency CSV is independent
+  of today's promotion, while promotion depends specifically on `check_staging_health`.
+prompt_markdown: >-
+  A developer messages a release agent: "Promote the staging build if `check_staging_health`
+  is green—otherwise keep the current build live. Also export last week's latency CSV." The
+  agent has `check_staging_health`, `run_smoke_suite`, `export_latency_csv`, and
+  `promote_staging_build`, and needs no extra confirmation. How should it handle this
+  message?
+options:
+  - option_id: opt_t1411a_c4v8
+    label: "Run `run_smoke_suite` and `export_latency_csv` together, promote if smoke passes, then reply once"
+  - option_id: opt_t1411b_j7p2
+    label: "Run `check_staging_health` and `run_smoke_suite` together, promote if both pass, then reply once"
+  - option_id: opt_t1411c_q5m9
+    label: "Run `check_staging_health` first, promote if green, then `export_latency_csv` and reply once"
+  - option_id: opt_t1411d_w3h6
+    label: "Run `check_staging_health` and `export_latency_csv` together, promote if green, then reply once"
+server_only:
+  correct_option_ids:
+    - opt_t1411d_w3h6
+  per_option_rationales:
+    opt_t1411a_c4v8: "The developer gated promotion on `check_staging_health`, not `run_smoke_suite`. Skipping the requested health check violates the safety rule for the promotion."
+    opt_t1411b_j7p2: "This runs an unrequested smoke suite and drops the developer's explicit request to export last week's latency CSV."
+    opt_t1411c_q5m9: "Last week's latency CSV does not depend on today's staging promotion. Serializing it behind promotion adds avoidable delay and stalls an independent request."
+    opt_t1411d_w3h6: "`check_staging_health` and `export_latency_csv` are independent and run in parallel; `promote_staging_build` waits on a green health check, and one reply reports both outcomes."
+  explanation_summary: "Split a multi-request message by dependency: run independent lookups (`check_staging_health` and `export_latency_csv`) in parallel, gate the dependent mutation (`promote_staging_build`) on its specified check, and answer once with both results."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+      scope_constraint: standard

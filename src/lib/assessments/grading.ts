@@ -4,6 +4,7 @@ import {
   registerImmutableReleaseCacheClearer,
   type DbQueryable,
 } from '@/lib/content/projections';
+import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
 import {
   formatAssessmentName,
   formatLearnerTitle,
@@ -25,6 +26,8 @@ import {
   isApprovedCitationUrl,
   type CuratedDocEntry,
 } from '@/lib/pinecone/corpus-manifest';
+import type { ClientCalendarContext } from '@/lib/recall/calendar';
+import { recordAssessmentMissesInTx } from '@/lib/recall/service';
 import {
   buildLessonTeachingCatalogEntry,
   extractRawTeachingStepRefs,
@@ -36,6 +39,7 @@ import type {
   AttemptResultsDTO,
   AttemptStatus,
   DisplayLetter,
+  ResultsGuideDifferenceDTO,
   ResultsItemDTO,
   ResultsOptionDTO,
   ResultsTeachingStepDTO,
@@ -46,6 +50,10 @@ import type {
 
 const MANIFEST_BY_SLUG = new Map<string, CuratedDocEntry>(
   CURATED_CORPUS_MANIFEST.map((entry) => [entry.docSlug, entry])
+);
+
+const CANONICAL_DOMAIN_WEIGHT_BY_ID = new Map<string, number>(
+  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d.weightPercent])
 );
 
 const MAX_CACHED_TEACHING_CATALOG_RELEASES = 16;
@@ -63,7 +71,7 @@ registerImmutableReleaseCacheClearer((pool) => {
  * Memoized per Pool instance (ADR-0004) so warm Results/Debrief reads incur zero extra
  * `lessons` queries while still validating cross-release upgrades cleanly.
  */
-async function loadReleaseLessonTeachingCatalog(
+export async function loadReleaseLessonTeachingCatalog(
   db: DbQueryable,
   releaseId: string
 ): Promise<ReadonlyMap<string, LessonTeachingCatalogEntry>> {
@@ -79,13 +87,17 @@ async function loadReleaseLessonTeachingCatalog(
     learner_title: string | null;
     teaching_beats: unknown;
     curriculum_order: number | string;
+    domain_id: string | null;
+    domain_weight_percent: number | string;
   }>(
     `SELECT
        l.lesson_id,
        l.title,
        NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
        COALESCE(l.blueprint_json->'teaching_beats', '[]'::jsonb) AS teaching_beats,
-       (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order
+       (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order,
+       d.domain_id,
+       COALESCE(d.weight_percent, 0) AS domain_weight_percent
      FROM lessons l
      LEFT JOIN topics t
        ON t.content_release_id = l.content_release_id
@@ -99,6 +111,13 @@ async function loadReleaseLessonTeachingCatalog(
 
   const catalog = new Map<string, LessonTeachingCatalogEntry>();
   for (const row of res.rows) {
+    const rawWeight = Number(row.domain_weight_percent);
+    const domainWeightPercent =
+      Number.isFinite(rawWeight) && rawWeight > 0
+        ? rawWeight
+        : row.domain_id
+          ? (CANONICAL_DOMAIN_WEIGHT_BY_ID.get(row.domain_id) ?? 0)
+          : 0;
     catalog.set(
       row.lesson_id,
       buildLessonTeachingCatalogEntry({
@@ -106,6 +125,7 @@ async function loadReleaseLessonTeachingCatalog(
         title: row.title,
         learnerTitle: row.learner_title,
         displayOrder: Number(row.curriculum_order),
+        domainWeightPercent,
         blueprint: { teaching_beats: row.teaching_beats },
       })
     );
@@ -152,7 +172,13 @@ export async function loadTeachingStepResolver(
       ? null
       : loadReleaseLessonTeachingCatalog(db, params.pinnedReleaseId),
   ]);
-  return (raw) => resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog);
+  return (raw) =>
+    resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog, {
+      // Preserve existing ResultsTeachingStepDTO shape on /results (strict toEqual in
+      // tests/assessments/teaching-step-links.test.ts). Fix-round builders enrich from
+      // the cached loadReleaseLessonTeachingCatalog directly.
+      includeDomainWeight: false,
+    });
 }
 
 export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
@@ -329,6 +355,7 @@ export interface GradeAttemptTxContext {
   finalizedAt: Date;
   finalStatus?: 'submitted' | 'expired';
   isPractice?: boolean;
+  calendarCtx?: ClientCalendarContext | null;
 }
 
 export interface GradeAttemptTxResult {
@@ -996,6 +1023,19 @@ export async function gradeAttemptInTx(
     );
   }
 
+  // Record wrong and blank items for daily recall (#184) across scored & practice,
+  // submitted & expired attempts inside the same grading transaction.
+  const missedItemIds = gradedRows.filter((r) => !r.isCorrect).map((r) => r.itemId);
+  if (missedItemIds.length > 0) {
+    await recordAssessmentMissesInTx(client, {
+      learnerId: ctx.learnerId,
+      contentReleaseId: ctx.pinnedContentReleaseId,
+      missedItemIds,
+      calendarCtx: ctx.calendarCtx ?? null,
+      now: ctx.finalizedAt,
+    });
+  }
+
   return {
     alreadyGraded: false,
     attemptId: ctx.attemptId,
@@ -1256,8 +1296,8 @@ export async function getAttemptResultsForLearner(
       [targetAttemptId, learnerId]
     );
 
-  const queryOutcomeItems = (targetAttemptId: string) =>
-    db.query<{
+  const queryOutcomeItems = async (targetAttemptId: string) => {
+    type OutcomeItemRow = {
       item_position: number;
       item_id: string;
       item_revision_id: string;
@@ -1279,42 +1319,104 @@ export async function getAttemptResultsForLearner(
       // migration 0018 yet: deploys don't run migrations, publishing a release does.
       raw_teaching_steps_json: unknown;
       target_release_id: string | null;
-    }>(
-      `SELECT
-         aoi.item_position,
-         aoi.item_id,
-         aoi.item_revision_id,
-         aoi.slot_id,
-         aoi.domain_id,
-         aoi.topic_id,
-         aoi.primary_task_statement_id,
-         aoi.selected_option_id,
-         aoi.selected_display_letter,
-         aoi.correct_option_id,
-         aoi.correct_display_letter,
-         aoi.is_correct,
-         aoi.flagged,
-         aoi.pinned_stem_markdown,
-         aoi.pinned_options_json,
-         aoi.pinned_explanation_summary,
-         aoi.pinned_grading_source_refs_json,
-         COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
-         COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id
-       FROM attempt_outcome_items aoi
-       JOIN attempts a
-         ON a.id = aoi.attempt_id
-        AND a.learner_id = aoi.learner_id
-        AND a.status IN ('submitted', 'expired')
-       LEFT JOIN items i
-         ON i.content_release_id = a.pinned_content_release_id
-        AND i.item_id = aoi.item_id
-       LEFT JOIN active_release ar
-         ON ar.singleton_id = 1
-      WHERE aoi.attempt_id = $1
-        AND aoi.learner_id = $2
-      ORDER BY aoi.item_position ASC`,
-      [targetAttemptId, learnerId]
-    );
+      guide_diff_exam_guide_says: string | null;
+      guide_diff_today_says: string | null;
+    };
+
+    try {
+      return await db.query<OutcomeItemRow>(
+        `SELECT
+           aoi.item_position,
+           aoi.item_id,
+           aoi.item_revision_id,
+           aoi.slot_id,
+           aoi.domain_id,
+           aoi.topic_id,
+           aoi.primary_task_statement_id,
+           aoi.selected_option_id,
+           aoi.selected_display_letter,
+           aoi.correct_option_id,
+           aoi.correct_display_letter,
+           aoi.is_correct,
+           aoi.flagged,
+           aoi.pinned_stem_markdown,
+           aoi.pinned_options_json,
+           aoi.pinned_explanation_summary,
+           aoi.pinned_grading_source_refs_json,
+           COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+           COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
+           COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
+         FROM attempt_outcome_items aoi
+         JOIN attempts a
+           ON a.id = aoi.attempt_id
+          AND a.learner_id = aoi.learner_id
+          AND a.status IN ('submitted', 'expired')
+         LEFT JOIN items i
+           ON i.content_release_id = a.pinned_content_release_id
+          AND i.item_id = aoi.item_id
+         LEFT JOIN active_release ar
+           ON ar.singleton_id = 1
+         LEFT JOIN item_guide_differences igd_pinned
+           ON igd_pinned.content_release_id = a.pinned_content_release_id
+          AND igd_pinned.item_id = aoi.item_id
+         LEFT JOIN guide_differences gd_pinned
+           ON gd_pinned.content_release_id = igd_pinned.content_release_id
+          AND gd_pinned.diff_id = igd_pinned.diff_id
+         LEFT JOIN item_guide_differences igd_active
+           ON igd_active.content_release_id = ar.content_release_id
+          AND igd_active.item_id = aoi.item_id
+          AND igd_pinned.diff_id IS NULL
+         LEFT JOIN guide_differences gd_active
+           ON gd_active.content_release_id = igd_active.content_release_id
+          AND gd_active.diff_id = igd_active.diff_id
+        WHERE aoi.attempt_id = $1
+          AND aoi.learner_id = $2
+        ORDER BY aoi.item_position ASC`,
+        [targetAttemptId, learnerId]
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code !== '42P01') throw err;
+      return db.query<OutcomeItemRow>(
+        `SELECT
+           aoi.item_position,
+           aoi.item_id,
+           aoi.item_revision_id,
+           aoi.slot_id,
+           aoi.domain_id,
+           aoi.topic_id,
+           aoi.primary_task_statement_id,
+           aoi.selected_option_id,
+           aoi.selected_display_letter,
+           aoi.correct_option_id,
+           aoi.correct_display_letter,
+           aoi.is_correct,
+           aoi.flagged,
+           aoi.pinned_stem_markdown,
+           aoi.pinned_options_json,
+           aoi.pinned_explanation_summary,
+           aoi.pinned_grading_source_refs_json,
+           COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+           COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           NULL::text AS guide_diff_exam_guide_says,
+           NULL::text AS guide_diff_today_says
+         FROM attempt_outcome_items aoi
+         JOIN attempts a
+           ON a.id = aoi.attempt_id
+          AND a.learner_id = aoi.learner_id
+          AND a.status IN ('submitted', 'expired')
+         LEFT JOIN items i
+           ON i.content_release_id = a.pinned_content_release_id
+          AND i.item_id = aoi.item_id
+         LEFT JOIN active_release ar
+           ON ar.singleton_id = 1
+        WHERE aoi.attempt_id = $1
+          AND aoi.learner_id = $2
+        ORDER BY aoi.item_position ASC`,
+        [targetAttemptId, learnerId]
+      );
+    }
+  };
 
   // Run attempt metadata, outcome, and outcome items in a single parallel round trip.
   // Both outcome queries strictly filter by (attempt_id, learner_id), and results are
@@ -1486,9 +1588,10 @@ export async function getAttemptResultsForLearner(
   }
 
   // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
+  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
   const resolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
-    targetReleaseId: itemsRes.rows[0]?.target_release_id,
+    targetReleaseId,
     rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
   });
 
@@ -1500,6 +1603,13 @@ export async function getAttemptResultsForLearner(
     const verifiedSources = rawSources.filter(
       (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
     );
+    const guideDifference: ResultsGuideDifferenceDTO | undefined =
+      row.guide_diff_exam_guide_says && row.guide_diff_today_says
+        ? {
+            examGuideSays: row.guide_diff_exam_guide_says,
+            todaySays: row.guide_diff_today_says,
+          }
+        : undefined;
 
     return {
       itemPosition: Number(row.item_position),
@@ -1521,6 +1631,7 @@ export async function getAttemptResultsForLearner(
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
       teachingSteps: resolveTeachingSteps(row.raw_teaching_steps_json),
+      ...(guideDifference ? { guideDifference } : {}),
     };
   });
 

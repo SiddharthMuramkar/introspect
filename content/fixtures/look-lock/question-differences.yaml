@@ -1,0 +1,6 @@
+# Sample look-lock question -> guide difference mapping.
+# Links item_ll_m2s1_01_v1 (Mock exam 2 Scenario 1), which appears in NO existing visual baseline picture.
+schema_version: 1
+checked_date: "2026-06-15"
+item_to_diff:
+  item_ll_m2s1_01_v1: diff_ll_01_stop_reason_values

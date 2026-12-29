@@ -1,0 +1,41 @@
+asset_id: asset_ll_d1_quiz_3_twin
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Library Runner Twin 3"
+check_id: chk_ll_d1_q3_twin
+check_kind: single_choice
+covers_beat_id: beat_2_stop_checks
+twin_of_asset_id: asset_ll_d1_quiz_3
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+tutor_notes: Synthetic twin for asset_ll_d1_quiz_3 in look-lock fixture.
+prompt_markdown: >-
+  A library cataloging assistant runs inside a loop that checks ISBN records.
+  When should the runner exit the loop and display the final summary to the
+  librarian?
+options:
+  - option_id: opt_lt3a2k7m5p
+    label: "When `response.stop_reason` is `\"end_turn\"` with no pending tool call"
+  - option_id: opt_lt3b3n6q4r
+    label: "When `response.stop_reason` is `\"max_tokens\"` mid-sentence"
+  - option_id: opt_lt3c4v5w3x
+    label: "Whenever the first paragraph ends with a newline character"
+  - option_id: opt_lt3d5z4y2b
+    label: "Immediately after receiving a `tool_use` block before running it"
+server_only:
+  correct_option_ids:
+    - opt_lt3a2k7m5p
+  per_option_rationales:
+    opt_lt3a2k7m5p: "An `end_turn` stop reason with no pending tool request signals a complete final response."
+    opt_lt3b3n6q4r: "A `max_tokens` stop means the response was cut off before finishing."
+    opt_lt3c4v5w3x: "Formatting newlines do not indicate loop completion."
+    opt_lt3d5z4y2b: "Exiting before running a requested tool skips the work the model asked for."
+  explanation_summary: "End the agent loop and show the final reply only when `response.stop_reason` is `\"end_turn\"` and no tool calls remain pending."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: agent-sdk/agent-loop
+      scope_constraint: standard

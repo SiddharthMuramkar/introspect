@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import type { AuthenticatedLearner } from '@/lib/auth/session';
+import { getActiveFixRoundForLearner } from '@/lib/assessments/fix-rounds';
+import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
   ReleaseChangedError,
@@ -67,7 +69,7 @@ import {
 } from '@/lib/pinecone/client';
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import { fetchLessonSources } from '@/lib/testing/adapters';
+import { fetchLessonSources, getServerClock } from '@/lib/testing/adapters';
 import {
   appendStepOpenerMessageInTx,
   ensureInitialStepOpenerMessage,
@@ -114,6 +116,7 @@ export interface LoadedTutorSessionContext {
   widgetErrors: StepWidgetLoadErrorDTO[];
   quizQuestions: LessonQuizQuestionMetaDTO[];
   nextStep: LessonNextStepDTO | null;
+  activeFixRound?: ActiveFixRoundDTO | null;
   preloadPineconeMs?: number;
   preloadPending?: boolean;
 }
@@ -219,13 +222,14 @@ function lessonNeedsPreload(session: TutorSessionRow): boolean {
 export async function ensureTutorSessionPreloaded(
   session: TutorSessionRow,
   lesson: PublicLessonDTO,
-  corpusVersionHint?: string | null
+  corpusVersionHint?: string | null,
+  options?: { preserveUpdatedAt?: boolean }
 ): Promise<number | undefined> {
   if (!lessonNeedsPreload(session)) return undefined;
 
   const sourceRefs = mapPublicSourceRefsToPinecone(lesson);
   if (sourceRefs.length === 0) {
-    await markTutorSessionPreloaded(session.id, CURRENT_LESSON_PRELOAD_VERSION);
+    await markTutorSessionPreloaded(session.id, CURRENT_LESSON_PRELOAD_VERSION, options);
     return 0;
   }
 
@@ -244,6 +248,7 @@ export async function ensureTutorSessionPreloaded(
       chunks: preloadRes.chunks,
       defaultCorpusVersion: corpusVersionHint || session.pinnedCorpusNamespace,
       targetPreloadVersion: CURRENT_LESSON_PRELOAD_VERSION,
+      preserveUpdatedAt: options?.preserveUpdatedAt,
     });
     return preloadRes.pineconeMs;
   } catch (err) {
@@ -440,6 +445,8 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   activePair: ActiveReleasePairDTO;
   learnerId: string;
   pool: Awaited<ReturnType<typeof getDbPool>>;
+  ensureBeatId?: string | null;
+  ensureBeatIndex?: number | null;
 }): Promise<LoadedTutorSessionContext | null> {
   const { session, activePair, learnerId, pool } = params;
   const lessonId = session.lessonId;
@@ -702,6 +709,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     runningTurn,
     unfinishedState,
     outOfScopeRules,
+    activeFixRound,
   ] = await Promise.all([
     listTutorSessionMessages(finalSession.id),
     listProductionSurfaces(finalSession.id),
@@ -712,6 +720,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     getRunningTurnForSession(finalSession.id),
     getSessionUnfinishedTurns(finalSession.id),
     loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
+    getActiveFixRoundForLearner(pool, learnerId),
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -759,6 +768,26 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     }
   }
 
+  const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
+    ensureBeatId: params.ensureBeatId,
+    ensureBeatIndex: params.ensureBeatIndex,
+    currentBeat,
+    beats: effectiveBeats,
+    session: finalSession,
+    learnerId,
+    lessonId: effectiveLesson.lessonId,
+    existingSurfaces: finalSurfaces,
+    citations,
+    lessonTaskStatementIds,
+    pool,
+  });
+  finalSurfaces = ensuredRequested.surfaces;
+  for (const err of ensuredRequested.widgetErrors) {
+    if (!widgetErrors.some((w) => w.assetId === err.assetId)) {
+      widgetErrors.push(err);
+    }
+  }
+
   if (finalSession.lessonView === 'quiz' && quizAssetIds.length > 0) {
     const openedQuiz = await ensureQuizSurfacesOpened({
       sessionId: finalSession.id,
@@ -795,6 +824,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     widgetErrors,
     quizQuestions,
     nextStep,
+    activeFixRound,
     preloadPineconeMs:
       migrated.outcome === 'migrated' ? fetchedPreload?.pineconeMs : undefined,
   };
@@ -811,6 +841,10 @@ interface StartOrResumeLessonSessionParams {
   /** Optional on-screen beat to ensure authored widgets are opened for (e.g. post-test tab focus). */
   ensureBeatId?: string | null;
   ensureBeatIndex?: number | null;
+  /** When true (opened from `/questions` refresher link), do not mark Lesson worked on today. */
+  fromQuestions?: boolean;
+  /** When true (opened from About the exam lookup link), do not alter Lesson status, beat, or last_worked_at. */
+  fromLookup?: boolean;
 }
 
 async function maybeEnsureRequestedBeatWidgets(params: {
@@ -930,6 +964,7 @@ async function loadLessonSession(
         unfinishedState,
         outOfScopeRules,
         resolvedActivePair,
+        activeFixRound,
       ] = await Promise.all([
         getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId),
         listTutorSessionMessages(session.id),
@@ -944,6 +979,9 @@ async function loadLessonSession(
         params.activeReleasePair !== undefined
           ? Promise.resolve(params.activeReleasePair)
           : getActiveReleasePair(pool),
+        forTutorTurn
+          ? Promise.resolve(null)
+          : getActiveFixRoundForLearner(pool, params.learnerId),
       ]);
       const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -957,6 +995,8 @@ async function loadLessonSession(
           activePair: resolvedActivePair,
           learnerId: params.learnerId,
           pool,
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1003,11 +1043,13 @@ async function loadLessonSession(
               lessonTaskStatementIds,
               pool,
             }),
-            ensureInitialStepOpenerMessage({
-              sessionId: session.id,
-              beat: currentBeat,
-              existingMessages: messages,
-            }),
+            params.fromLookup
+              ? Promise.resolve(messages)
+              : ensureInitialStepOpenerMessage({
+                  sessionId: session.id,
+                  beat: currentBeat,
+                  existingMessages: messages,
+                }),
           ]);
       const nextStep = fetchedLesson.nextStep ?? null;
 
@@ -1064,6 +1106,7 @@ async function loadLessonSession(
           widgetErrors,
           quizQuestions,
           nextStep,
+          activeFixRound,
           preloadPineconeMs: undefined,
         },
       };
@@ -1080,6 +1123,7 @@ async function loadLessonSession(
       ]);
       activePair = resolvedActivePair;
       if (
+        !params.fromLookup &&
         shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
       ) {
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
@@ -1088,6 +1132,8 @@ async function loadLessonSession(
           activePair: resolvedActivePair,
           learnerId: params.learnerId,
           pool,
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1104,7 +1150,9 @@ async function loadLessonSession(
     if (deferPreload) {
       preloadPending = true;
     } else {
-      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+      preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson, undefined, {
+        preserveUpdatedAt: Boolean(params.fromLookup),
+      });
     }
   } else {
     const targetLessonId = params.lessonId?.trim();
@@ -1126,6 +1174,7 @@ async function loadLessonSession(
           unfinishedState,
           outOfScopeRules,
           resolvedActivePair,
+          activeFixRound,
         ] = await Promise.all([
           getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId),
           listTutorSessionMessages(session.id),
@@ -1140,11 +1189,15 @@ async function loadLessonSession(
           params.activeReleasePair !== undefined
             ? Promise.resolve(params.activeReleasePair)
             : getActiveReleasePair(pool),
+          forTutorTurn
+            ? Promise.resolve(null)
+            : getActiveFixRoundForLearner(pool, params.learnerId),
         ]);
         const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
         if (
           !forTutorTurn &&
+          !params.fromLookup &&
           shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
         ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
@@ -1175,6 +1228,25 @@ async function loadLessonSession(
           totalBeats: beats.length,
           existingProgress,
         });
+        if (
+          !forTutorTurn &&
+          !params.fromQuestions &&
+          !params.fromLookup &&
+          progress.status === 'not_started'
+        ) {
+          const startedAt = getServerClock().now();
+          await pool.query(
+            `UPDATE lesson_progress
+                SET status = 'in_progress',
+                    last_worked_at = $3,
+                    updated_at = $3
+              WHERE learner_id = $1
+                AND lesson_id = $2
+                AND status = 'not_started'`,
+            [params.learnerId, fetchedLesson.lessonId, startedAt]
+          );
+          progress.status = 'in_progress';
+        }
 
         const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
         const quizQuestions = buildLessonQuizQuestionsMeta(fetchedLesson, beats);
@@ -1199,11 +1271,13 @@ async function loadLessonSession(
                 lessonTaskStatementIds,
                 pool,
               }),
-              ensureInitialStepOpenerMessage({
-                sessionId: session.id,
-                beat: currentBeat,
-                existingMessages: messages,
-              }),
+              params.fromLookup
+                ? Promise.resolve(messages)
+                : ensureInitialStepOpenerMessage({
+                    sessionId: session.id,
+                    beat: currentBeat,
+                    existingMessages: messages,
+                  }),
             ]);
         const nextStep = fetchedLesson.nextStep ?? null;
 
@@ -1260,6 +1334,7 @@ async function loadLessonSession(
             widgetErrors,
             quizQuestions,
             nextStep,
+            activeFixRound,
             preloadPineconeMs: undefined,
           },
         };
@@ -1276,6 +1351,7 @@ async function loadLessonSession(
         ]);
         activePair = resolvedActivePair;
         if (
+          !params.fromLookup &&
           shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
         ) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
@@ -1304,7 +1380,9 @@ async function loadLessonSession(
       if (deferPreload) {
         preloadPending = true;
       } else {
-        preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson);
+        preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson, undefined, {
+          preserveUpdatedAt: Boolean(params.fromLookup),
+        });
       }
     } else {
       // 2. Create a new session pinned to Neon's active (content_release_id, pinecone_namespace)
@@ -1335,6 +1413,8 @@ async function loadLessonSession(
         pinnedContentReleaseId: activePair.contentReleaseId,
         pinnedCorpusNamespace: activePair.pineconeNamespace,
         totalBeats: beats.length,
+        fromQuestions: params.fromQuestions,
+        fromLookup: params.fromLookup,
       });
       session = created.session;
 
@@ -1344,6 +1424,7 @@ async function loadLessonSession(
         forTutorTurn || created.isNew ? null : await getRunningTurnForSession(session.id);
       if (
         !forTutorTurn &&
+        !params.fromLookup &&
         shouldAttemptReleaseMigration(session, activePair, created.progress, runningTurn)
       ) {
         const oldLesson = await getPublicLesson(
@@ -1357,6 +1438,8 @@ async function loadLessonSession(
           activePair,
           learnerId: params.learnerId,
           pool,
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1375,7 +1458,8 @@ async function loadLessonSession(
         preloadPineconeMs = await ensureTutorSessionPreloaded(
           session,
           lesson,
-          activePair.corpusVersion
+          activePair.corpusVersion,
+          { preserveUpdatedAt: Boolean(params.fromLookup) }
         );
       }
     }
@@ -1391,6 +1475,7 @@ async function loadLessonSession(
     unfinishedState,
     outOfScopeRules,
     resolvedActivePair,
+    activeFixRound,
   ] = await Promise.all([
     listTutorSessionMessages(session.id),
     listProductionSurfaces(session.id),
@@ -1404,6 +1489,9 @@ async function loadLessonSession(
     activePair !== null || params.activeReleasePair !== undefined
       ? Promise.resolve(activePair)
       : getActiveReleasePair(pool),
+    forTutorTurn
+      ? Promise.resolve(null)
+      : getActiveFixRoundForLearner(pool, params.learnerId),
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -1439,11 +1527,13 @@ async function loadLessonSession(
           lessonTaskStatementIds,
           pool,
         }),
-        ensureInitialStepOpenerMessage({
-          sessionId: session.id,
-          beat: currentBeat,
-          existingMessages: messages,
-        }),
+        params.fromLookup
+          ? Promise.resolve(messages)
+          : ensureInitialStepOpenerMessage({
+              sessionId: session.id,
+              beat: currentBeat,
+              existingMessages: messages,
+            }),
       ]);
   const nextStep = lesson.nextStep ?? null;
 
@@ -1500,6 +1590,7 @@ async function loadLessonSession(
       widgetErrors,
       quizQuestions,
       nextStep,
+      activeFixRound,
       preloadPineconeMs,
       ...(preloadPending ? { preloadPending: true } : {}),
     },
@@ -1624,6 +1715,7 @@ export function buildProductionSessionStateResponse(
     quizQuestionIndex: effectiveQuizQuestionIndex,
     quizQuestions: context.quizQuestions,
     nextStep: context.nextStep,
+    activeFixRound: learner.isGuest ? null : (context.activeFixRound ?? null),
   };
 }
 
@@ -1632,6 +1724,9 @@ export async function applyLessonProgressActionForLearner(params: {
   learnerId: string;
   mutation: LessonProgressAction;
   fencedTurn?: { turnId: string; expectedGeneration: number };
+  calendarCtx?: import('@/lib/recall/calendar').ClientCalendarContext | null;
+  isGuest?: boolean;
+  fromQuestions?: boolean;
 }) {
   const pool = await getDbPool();
 
@@ -1728,6 +1823,9 @@ export async function applyLessonProgressActionForLearner(params: {
       quizQuestions,
       expectedPinnedContentReleaseId: session.pinnedContentReleaseId,
       fencedTurn: params.fencedTurn,
+      calendarCtx: params.calendarCtx ?? null,
+      skipRecall: Boolean(params.isGuest),
+      fromQuestions: Boolean(params.fromQuestions),
       onLockedBeforeCommit:
         params.mutation.action === 'retake_quiz' && compiledRetake
           ? async (client, txState) => {

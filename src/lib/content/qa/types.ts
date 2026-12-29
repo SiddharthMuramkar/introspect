@@ -18,13 +18,25 @@ export interface QaFinding {
     | 'editorial'
     | 'guessing'
     | 'exam_words'
+    | 'guide_differences'
     | 'private_prerequisites'
     | 'release_inventory'
     | 'approvals'
     | 'adjudication'
     | 'pinecone_anchors'
     | 'retrieval_eval';
-  targetType?: 'course' | 'syllabus' | 'lesson' | 'lesson_asset' | 'topic_test' | 'mock_exam' | 'scenario' | 'item' | 'pinecone';
+  targetType?:
+    | 'course'
+    | 'syllabus'
+    | 'lesson'
+    | 'lesson_asset'
+    | 'topic_test'
+    | 'mock_exam'
+    | 'scenario'
+    | 'item'
+    | 'pinecone'
+    | 'guide_differences'
+    | 'exam_words';
   targetId?: string;
   message: string;
   detail?: Record<string, unknown>;

@@ -1,0 +1,56 @@
+asset_id: asset_d4_t1_l2_quiz_3_twin
+lesson_id: topic-4-1-lesson-2
+widget_kind: concept_check
+title: "Twin 3: A Migration Gate Bypass"
+check_id: chk_d4_t1_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_few_shot_scope_fit
+twin_of_asset_id: asset_d4_t1_l2_quiz_3
+task_statement_ids:
+  - "4.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multishot-prompting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >-
+  All four options are legitimate remedies for different failure layers. Check what is
+  already working—policy rules, XML borderline examples, and structured JSON output—to see
+  that a non-negotiable row-count merge block belongs in code checks outside the model.
+prompt_markdown: >-
+  A CI migration assistant already has written rules covering all migration types, three
+  XML-wrapped borderline examples that classify `zero_downtime` vs `maintenance_window`
+  consistently, and `output_config.format` guaranteeing valid JSON replies. Even though
+  the prompt forbids auto-merging tables over 50 million rows, an occasional large-table PR
+  still auto-merges. Which change fixes this reliably?
+options:
+  - option_id: opt_t4123a_m5z2
+    label: "Decide a policy for the uncovered migration type and write that rule into the prompt criteria."
+  - option_id: opt_t4123b_v9q4
+    label: "Add three XML-wrapped borderline examples showing which rollout label wins and why the other loses."
+  - option_id: opt_t4123c_t6c8
+    label: "Attach a strict JSON Schema via `output_config.format` so each reply matches declared keys and types."
+  - option_id: opt_t4123d_h3k7
+    label: "Add an exact code check in the CI runner that halts auto-merge above the table row limit."
+server_only:
+  correct_option_ids:
+    - opt_t4123d_h3k7
+  per_option_rationales:
+    opt_t4123a_m5z2: "The 50M-row policy is already decided and written in the prompt; prose criteria alone cannot enforce a zero-bypass deployment block."
+    opt_t4123b_v9q4: "Rollout classification is already consistent with three XML examples, and few-shot examples provide judgment guidance rather than a hard compliance lock."
+    opt_t4123c_t6c8: "Structured outputs are already enabled and lock JSON reply keys and types (`strict: true` locks tool inputs), not mandatory business-policy gates."
+    opt_t4123d_h3k7: "Hard compliance limits that must never be bypassed—like halting auto-merge above a row-count threshold—must be enforced directly in application code."
+  explanation_summary: >-
+    Match each failure to the right layer: write missing rules into criteria, use few-shot
+    examples for borderline judgment, use structured outputs to lock the JSON reply shape
+    (while `strict: true` shapes a tool's input), and enforce mandatory policy gates like
+    row-count merge blocks in application code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multishot-prompting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

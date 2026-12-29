@@ -1,0 +1,57 @@
+asset_id: asset_d4_t2_l1_quiz_3_twin
+lesson_id: topic-4-2-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Two Bugs in a Rollout Plan"
+check_id: chk_d4_t2_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_syntax_vs_semantics
+twin_of_asset_id: asset_d4_t2_l1_quiz_3
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  All four options are real Lesson 4.2.1 best practices. Check which schema practices are
+  already configured (`output_config.format`, nullable required `fallback_region`, closed
+  typed `traffic_weights` array) to isolate the remaining code checks: `stop_reason` and sum validation.
+prompt_markdown: >-
+  A CDN deployment service extracts rollout configs via `output_config.format` with a
+  strict JSON Schema. `fallback_region` is already `["string", "null"]` in `required`, and
+  `traffic_weights` is already an array of typed objects with `additionalProperties: false`.
+  Two bugs still hit production: replies halted with `stop_reason: "max_tokens"` crash
+  `JSON.parse`, and valid payloads sometimes store weights summing to 115 instead of 100.
+  Which fix resolves both bugs?
+options:
+  - option_id: opt_t4213a_c9n3
+    label: "Switch from prose JSON prompts to `output_config.format` and enforce rollout keys with a strict JSON Schema."
+  - option_id: opt_t4213b_g4w6
+    label: "Type `fallback_region` as `[\"string\", \"null\"]` and keep it in `required` so absent regions return `null`."
+  - option_id: opt_t4213c_f2t8
+    label: "Model `traffic_weights` as an array of typed region objects and set `additionalProperties: false` on each object."
+  - option_id: opt_t4213d_v5q7
+    label: "Check `stop_reason` before `JSON.parse` and verify in code that parsed region weights match the required total."
+server_only:
+  correct_option_ids:
+    - opt_t4213d_v5q7
+  per_option_rationales:
+    opt_t4213a_c9n3: "The service already uses `output_config.format` with a strict JSON Schema, which guarantees keys and types on completed replies but not truncation handling or arithmetic."
+    opt_t4213b_g4w6: "`fallback_region` is already nullable and inside `required`; nullable fields prevent fabricated values, not `max_tokens` parse crashes or mismatched weight totals."
+    opt_t4213c_f2t8: "`traffic_weights` is already a closed array of typed objects, yet strict JSON Schema cannot stop `max_tokens` cutoffs or verify cross-field sums."
+    opt_t4213d_v5q7: "Inspecting `stop_reason` before parsing catches `max_tokens` or `refusal` safely, and post-parse application code reliably blocks rollout plans whose weights do not total 100."
+  explanation_summary: >-
+    Strict JSON Schema guarantees declared keys and types only—not uninterrupted output or
+    cross-field arithmetic, and no API setting checks totals for you. Always inspect
+    `stop_reason` (handling `max_tokens` or `refusal`) before calling `JSON.parse`, then
+    validate numeric sums in your own application code before applying changes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

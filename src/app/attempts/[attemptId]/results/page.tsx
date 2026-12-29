@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
+import { buildMockFixRoundSummaryForAttempt, buildTopicTestFixRoundSummaryForAttempt } from '@/lib/assessments/fix-rounds';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
@@ -51,10 +52,16 @@ export default async function AttemptResultsPage(props: {
       );
 
       if (mockMeta) {
+        const fixRoundSummary = await buildMockFixRoundSummaryForAttempt(pool, {
+          learnerId: learner.learnerId,
+          results: outcome.results,
+          mockMeta,
+        });
         return (
           <MockExamResultsView
             results={{ ...outcome.results, mockMeta }}
             mockMeta={mockMeta}
+            fixRoundSummary={fixRoundSummary}
             learnerEmail={learner.email}
             hasExistingDebrief={hasExistingDebrief}
           />
@@ -62,9 +69,18 @@ export default async function AttemptResultsPage(props: {
       }
     }
 
+    const fixRoundSummary =
+      outcome.results.formKind === 'topic_test'
+        ? await buildTopicTestFixRoundSummaryForAttempt(await getDbPool(), {
+            learnerId: learner.learnerId,
+            results: outcome.results,
+          })
+        : null;
+
     return (
       <TopicTestResultsView
         results={outcome.results}
+        fixRoundSummary={fixRoundSummary}
         learnerEmail={learner.email}
         hasExistingDebrief={hasExistingDebrief}
       />

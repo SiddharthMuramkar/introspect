@@ -1,0 +1,52 @@
+asset_id: asset_d2_t2_l1_quiz_3_twin
+lesson_id: topic-2-2-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Partial Webhook Sync Timeout"
+check_id: chk_d2_t2_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_actionable_recovery_and_escalation
+twin_of_asset_id: asset_d2_t2_l1_quiz_3
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  Identify which target group already succeeded so Claude does not duplicate committed
+  registrations, and classify why the failed group stopped so Claude knows whether to
+  retry it unchanged or fix inputs first.
+prompt_markdown: >-
+  A webhook-registry MCP server exposes `sync_webhook_targets(urls)`. Claude submits 20
+  valid HTTPS URLs: 14 for `orders` and 6 for `analytics`. The tool commits all 14
+  `orders` targets, then fails on the 6 `analytics` targets when the analytics webhook
+  registry returns HTTP 503 during a brief 5-second maintenance blip. What should the tool
+  return?
+options:
+  - option_id: opt_t2213a_k6h3
+    label: "`isError: true`, list `analytics` URLs as registered, and mark `orders` URLs `transient` with `isRetryable: true` to retry alone"
+  - option_id: opt_t2213b_z9b4
+    label: "`isError: true`, list `orders` URLs as registered, and mark `analytics` URLs `transient` with `isRetryable: true` to retry alone"
+  - option_id: opt_t2213c_m2x8
+    label: "`isError: true`, list `orders` URLs as registered, and mark `analytics` URLs `validation` with `isRetryable: false` to fix first"
+  - option_id: opt_t2213d_r7p5
+    label: "`isError: true`, list `analytics` URLs as registered, and mark `orders` URLs `validation` with `isRetryable: false` to fix first"
+server_only:
+  correct_option_ids:
+    - opt_t2213b_z9b4
+  per_option_rationales:
+    opt_t2213a_k6h3: "The two groups are reversed: `orders` targets already succeeded while `analytics` targets failed, so listing `analytics` as registered would drop them and duplicate `orders`."
+    opt_t2213b_z9b4: "Returning `isError: true` with the 14 committed `orders` URLs prevents duplicates, and marking the 6 HTTP 503 `analytics` failures `transient` with `isRetryable: true` lets Claude retry them alone."
+    opt_t2213c_m2x8: "All 6 `analytics` HTTPS URLs were valid inputs; marking a brief 5-second HTTP 503 outage as `validation` and `isRetryable: false` stops Claude from retrying recoverable targets."
+    opt_t2213d_r7p5: "Both halves miss: `orders` targets succeeded rather than `analytics`, and the failed valid URLs hit a transient 503 blip rather than a validation error."
+  explanation_summary: "The deciding fact is that the 6 failed `analytics` targets were valid URLs hitting a brief 5-second HTTP 503 outage rather than malformed inputs. On a partial batch failure, return `isError: true`, list the 14 committed `orders` URLs to prevent duplicates, and mark the 6 `analytics` URLs `transient` with `isRetryable: true` to retry alone."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

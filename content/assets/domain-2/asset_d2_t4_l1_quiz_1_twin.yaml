@@ -1,0 +1,46 @@
+asset_id: asset_d2_t4_l1_quiz_1_twin
+lesson_id: topic-2-4-lesson-1
+widget_kind: concept_check
+title: "Twin 1: A Path Pattern That Matches Nothing"
+check_id: chk_d2_t4_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_glob_vs_grep
+twin_of_asset_id: asset_d2_t4_l1_quiz_1
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >-
+  Check all four clues: Glob for **/*promo_banner* already returned nothing, the target
+  lives in tracked src/ files (not the gitignored dist/bundle.js), and no matching file or
+  line number has been found yet.
+prompt_markdown: >-
+  A web storefront keeps 750 TypeScript files under `src/` named after page layouts rather
+  than UI sections (none in `.gitignore`), plus a gitignored `dist/bundle.js` build file.
+  Using the exam guide's built-in tool set, a developer asks where `promo_banner` is
+  configured in `src/`. Claude has not located a matching file yet, and `Glob` for
+  `**/*promo_banner*` returned zero matches. What should Claude run next?
+options:
+  - option_id: opt_t2411a_w5q3
+    label: "Call `Glob` with `**/*promo_banner*` across the repo to match filenames in tracked and gitignored directories"
+  - option_id: opt_t2411b_k2n9
+    label: "Call `Grep` with the direct path to the gitignored build file to search for `promo_banner` inside it"
+  - option_id: opt_t2411c_r8c6
+    label: "Call `Grep` for `promo_banner` across the repo to search file contents inside tracked source directories"
+  - option_id: opt_t2411d_h7t4
+    label: "Call `Read` with `offset` and `limit` on the matched component file to inspect lines around `promo_banner`"
+server_only:
+  correct_option_ids:
+    - opt_t2411c_r8c6
+  per_option_rationales:
+    opt_t2411a_w5q3: "Claude already ran that exact `Glob` pattern and got zero matches because files are named after page layouts rather than `promo_banner`."
+    opt_t2411b_k2n9: "Passing a direct path lets `Grep` inspect a gitignored file, yet the developer wants the source configuration inside tracked `src/` files rather than compiled `dist/bundle.js`."
+    opt_t2411c_r8c6: "`Glob` checks filenames, whereas `Grep` searches text inside tracked files. Because `promo_banner` is configured inside non-gitignored `src/` files, `Grep` locates the matching file."
+    opt_t2411d_h7t4: "Sliced `Read` comes after search identifies a file path and line number; Claude has not yet found which of the 750 files configures `promo_banner`."
+  explanation_summary: "The deciding fact is where the identifier lives: unlike a file named after the target (where `Glob` finds the path), here `promo_banner` is text inside tracked layout-named files under `src/`, so `Grep` finds it. Under the exam guide's built-in tool set, use `Glob` for file paths and `Grep` for file contents."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/tools-reference"
+      scope_constraint: standard

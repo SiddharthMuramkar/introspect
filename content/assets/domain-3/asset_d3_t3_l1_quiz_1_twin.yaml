@@ -1,0 +1,55 @@
+asset_id: asset_d3_t3_l1_quiz_1_twin
+lesson_id: topic-3-3-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Launching and Approving Plan Mode"
+check_id: chk_d3_t3_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_plan_mode_readonly_boundary
+twin_of_asset_id: asset_d3_t3_l1_quiz_1
+task_statement_ids:
+  - "3.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both how to enter Plan Mode reliably in a fresh session when Shift+Tab is
+  intercepted and which approval choice lets the developer confirm each file edit
+  individually after approving the plan.
+prompt_markdown: >-
+  In a fresh terminal session, your tab switcher intercepts `Shift+Tab`, so cycling modes
+  inside a session skips Plan Mode. You want Claude to plan a rate-limiter refactor across
+  nine Express services before calling file-editing tools, and after approving the plan you
+  want to confirm each individual edit yourself. Which workflow fits?
+options:
+  - option_id: opt_t3311a_c5r9
+    label: "Start with `claude --permission-mode plan`, then choose auto-accept edits upon approving the plan"
+  - option_id: opt_t3311b_k8f2
+    label: "Start with `claude --permission-mode acceptEdits`, then inspect the full diff after edits finish"
+  - option_id: opt_t3311c_n3j6
+    label: "Start with `claude --permission-mode plan`, then choose manual edit approval on plan accept"
+  - option_id: opt_t3311d_m7p4
+    label: "Start with `claude --continue`, then press `Shift+Tab` inside the session to enter Plan Mode"
+server_only:
+  correct_option_ids:
+    - opt_t3311c_n3j6
+  per_option_rationales:
+    opt_t3311a_c5r9: "`--permission-mode plan` enters Plan Mode cleanly, yet choosing auto-accept edits lets Claude apply file edits without asking for per-edit confirmation."
+    opt_t3311b_k8f2: "`--permission-mode acceptEdits` skips Plan Mode and auto-approves file edits immediately instead of planning first and confirming each edit."
+    opt_t3311c_n3j6: "`claude --permission-mode plan` enters Plan Mode even when `Shift+Tab` is intercepted, blocking file-tool edits during planning; picking manual edit approval confirms each edit individually."
+    opt_t3311d_m7p4: "`--continue` resumes a prior session rather than starting fresh, and pressing `Shift+Tab` is intercepted by the terminal tab switcher."
+  explanation_summary: >-
+    Start with `claude --permission-mode plan` whenever `Shift+Tab` cannot enter Plan Mode.
+    During planning, Claude blocks file-tool edits until approval (note that in Claude Code
+    today, shell commands run during planning can still modify files). When approving the
+    plan, choose manual edit approval to confirm each edit individually.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

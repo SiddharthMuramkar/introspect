@@ -1638,6 +1638,7 @@ export type SubmitAttemptOutcome =
 export async function submitAttempt(params: {
   learnerId: string;
   attemptId: string;
+  calendarCtx?: import('@/lib/recall/calendar').ClientCalendarContext | null;
 }): Promise<SubmitAttemptOutcome> {
   const outcome = await withLearnerSerializationLock<SubmitAttemptOutcome>(
     params.learnerId,
@@ -1739,6 +1740,7 @@ export async function submitAttempt(params: {
         finalizedAt,
         finalStatus,
         isPractice: Boolean(attempt.is_practice),
+        calendarCtx: params.calendarCtx ?? null,
       });
 
       if (attempt.form_kind === 'mock_exam') {

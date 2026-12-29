@@ -1,0 +1,61 @@
+asset_id: asset_d1_t1_l2_quiz_3_twin
+lesson_id: topic-1-1-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Trace a Pull-Request Inspector"
+check_id: chk_d1_t1_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_clean_end_turn
+twin_of_asset_id: asset_d1_t1_l2_quiz_3
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >-
+  Trace the loop step by step. Unlike a loop lacking an end_turn exit, line 4 returns
+  properly on end_turn, yet step <= 2 halts normal work after step two before check_lint
+  and end_turn run.
+prompt_markdown: >-
+  A pull-request inspector runs the loop above. To review a change, Claude calls
+  `list_files` in step one, `read_diff` in step two, and `check_lint` in step three, then
+  writes its `end_turn` report in step four. What happens during this run?
+code_language: javascript
+code_snippet: |
+  for (let step = 1; step <= 2; step++) {
+    const res = await callClaude(history);
+    history.push({ role: "assistant", content: res.content });
+    if (res.stop_reason === "end_turn") return lastAssistantText(history);
+    if (res.stop_reason === "tool_use") {
+      history.push({ role: "user", content: await execTools(res) });
+    }
+  }
+  return lastAssistantText(history);
+options:
+  - option_id: opt_t1123a_h4k9
+    label: "It exits after step one before `read_diff`, skipping the remaining steps and `end_turn`"
+  - option_id: opt_t1123b_j7p2
+    label: "It exits after step two before `check_lint`, skipping the remaining steps and `end_turn`"
+  - option_id: opt_t1123c_n2v5
+    label: "It exits after step three before `end_turn`, skipping the final report after `check_lint`"
+  - option_id: opt_t1123d_q8w3
+    label: "It runs past `end_turn` on step four, sending extra model calls after the finished report"
+server_only:
+  correct_option_ids:
+    - opt_t1123b_j7p2
+  per_option_rationales:
+    opt_t1123a_h4k9: "Step one returns `tool_use` for `list_files`, so line 4 does not return and the loop proceeds to step two (`read_diff`) because `step <= 2` allows two passes."
+    opt_t1123b_j7p2: "Line 4 already exits cleanly on `end_turn`, yet `step <= 2` terminates the loop right after `read_diff` in step two. `check_lint` and the step-four `end_turn` report never run."
+    opt_t1123c_n2v5: "The `for` loop stops once `step` exceeds `2`, not `3`, so step three (`check_lint`) never executes."
+    opt_t1123d_q8w3: "Unlike a loop missing an `end_turn` check, line 4 returns immediately on `end_turn`. The bug here is a two-step cap too tight to even reach step four."
+  explanation_summary: "Two deciding facts govern this loop: line 4 already returns cleanly on `end_turn`, while the two-step cap (`step <= 2`) is too tight for a three-tool workflow. The loop exits after `read_diff` before `check_lint` or `end_turn` runs. Keep a generous round cap as a safety net while letting `end_turn` finish normal work."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

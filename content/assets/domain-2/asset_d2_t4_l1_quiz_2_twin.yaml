@@ -1,0 +1,45 @@
+asset_id: asset_d2_t4_l1_quiz_2_twin
+lesson_id: topic-2-4-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Tracing a Re-Exported Link Helper"
+check_id: chk_d2_t4_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_incremental_read
+twin_of_asset_id: asset_d2_t4_l1_quiz_2
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both halves of incremental navigation: inspect the wrapper module first so Grep
+  covers every re-exported alias, then use Read with offset and limit instead of loading
+  an entire 2,400-line file into context.
+prompt_markdown: >-
+  In an 800-file TypeScript web app, a helper `sanitizeReturnPath` is re-exported through a
+  wrapper module `src/navigation/links.ts`. Using the exam guide's built-in tool set, you
+  need to find its callers across the repository and inspect a match at line 1,120 of a
+  2,400-line `profileHandler.ts` file. Which two-step plan works best?
+options:
+  - option_id: opt_t2412a_s9k4
+    label: "Read `src/navigation/links.ts` to list exported names and `Grep` each, then call `Read` with `offset` and `limit` around line 1,120"
+  - option_id: opt_t2412b_p6v3
+    label: "Run `Grep` for `sanitizeReturnPath` directly across the repo, then call `Read` with `offset` and `limit` around line 1,120"
+  - option_id: opt_t2412c_m3j8
+    label: "Read `src/navigation/links.ts` to list exported names and `Grep` each, then call `Read` on the full 2,400 lines of `profileHandler.ts`"
+  - option_id: opt_t2412d_x4n7
+    label: "Run `Grep` for `sanitizeReturnPath` directly across the repo, then call `Read` on the full 2,400 lines of `profileHandler.ts`"
+server_only:
+  correct_option_ids:
+    - opt_t2412a_s9k4
+  per_option_rationales:
+    opt_t2412a_s9k4: "Reading `src/navigation/links.ts` reveals every exported or re-exported alias for `Grep`, and passing `offset` and `limit` to `Read` inspects just the lines around line 1,120 with line numbers intact."
+    opt_t2412b_p6v3: "Slicing around line 1,120 with `Read` is right, yet running `Grep` only for `sanitizeReturnPath` misses callers importing an aliased name exported from `src/navigation/links.ts`."
+    opt_t2412c_m3j8: "Inspecting the wrapper first catches re-exported aliases, yet loading all 2,400 lines of `profileHandler.ts` floods context with unrelated code when line 1,120 is already known."
+    opt_t2412d_x4n7: "Both halves fall short: direct `Grep` skips wrapper aliases from `src/navigation/links.ts`, and reading all 2,400 lines of `profileHandler.ts` saturates context instead of slicing around line 1,120."
+  explanation_summary: "Before searching for callers of a wrapped helper, read the wrapper module to collect every exported or re-exported name, then `Grep` for each name. When inspecting a hit inside a huge file, call `Read` with `offset` and `limit` around that line instead of dumping the whole file into context."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/tools-reference"
+      scope_constraint: standard

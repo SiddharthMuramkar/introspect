@@ -1,0 +1,67 @@
+asset_id: asset_d3_t4_l2_quiz_2_twin
+lesson_id: topic-3-4-lesson-2
+widget_kind: concept_check
+title: "Twin 2: A Merge Gate Blocked by Two Nits"
+check_id: chk_d3_t4_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_severity_and_scope_boundaries
+twin_of_asset_id: asset_d3_t4_l2_quiz_2
+task_statement_ids:
+  - "3.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what each line of the gate script already enforces before choosing the fix. Notice
+  the severity JSON returned on the pull request and which count should block a merge.
+prompt_markdown: >-
+  MetricPulse uses managed Code Review with a merge gate that should block `Important`
+  findings while leaving `Nit` comments advisory. Today a clean pull request had zero
+  `Important` bugs and two `Nit` style notes (`{"nit":2,"normal":0,"pre_existing":0}`), yet
+  this script exited `1` and blocked the merge. Which line change fixes the gate?
+code_language: bash
+code_snippet: |
+  line=$(gh api "repos/$REPO/check-runs/$RUN_ID" --jq '.output.text | split("\n") | last')
+  counts=$(echo "$line" | sed -n 's/^<!-- bughunter-severity: \(.*\) -->$/\1/p')
+  [ -n "$counts" ] || exit 1
+  total=$(echo "$counts" | jq '.normal + .nit')
+  [ "$total" -eq 0 ] || exit 1
+options:
+  - option_id: opt_t3422a_p9h3
+    label: "Line 1: read the last line of `.output.text` so filenames earlier in Details cannot spoof counts"
+  - option_id: opt_t3422b_m4v8
+    label: "Line 2: extract the `bughunter-severity` JSON comment so prose in Details cannot trigger false hits"
+  - option_id: opt_t3422c_j7x2
+    label: "Line 3: fail when the severity comment is missing so skipped reviews cannot slip through as zero"
+  - option_id: opt_t3422d_w6n5
+    label: "Line 4: check the `normal` severity count on its own so advisory `nit` comments remain non-blocking"
+server_only:
+  correct_option_ids:
+    - opt_t3422d_w6n5
+  per_option_rationales:
+    opt_t3422a_p9h3: "Line 1 already extracts the last line of `.output.text` via `split(\"\\n\") | last`, so earlier lines in Details are already excluded."
+    opt_t3422b_m4v8: "Line 2 already extracts the `<!-- bughunter-severity: ... -->` JSON comment cleanly instead of scanning Details prose."
+    opt_t3422c_j7x2: "Line 3 already fails closed via `[ -n \"$counts\" ] || exit 1` when the severity comment is missing, and here the comment was present."
+    opt_t3422d_w6n5: "Line 4 adds `.normal + .nit`, turning two advisory `Nit` notes into a blocking count of `2`; reading `.normal` alone blocks `Important` bugs while keeping nits advisory."
+  explanation_summary: >-
+    Managed Code Review puts `{"nit":...,"normal":...,"pre_existing":...}` on the last Details
+    line, where `normal` counts `Important` findings. Lines 1–3 already read the last line,
+    extract the JSON comment, and fail when it is missing; Line 4 must read `.normal` alone so
+    advisory `nit` comments remain non-blocking.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

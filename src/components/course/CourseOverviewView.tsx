@@ -3,8 +3,10 @@ import { Award, ChevronDown, Clock, FileText, Users } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
+import { OverviewLookupRestoration } from '@/components/course/OverviewLookupRestoration';
 import { GUEST_LESSON_ID } from '@/lib/auth/guest';
 import { PRODUCT_NAME } from '@/lib/brand';
+import type { ExamWordDTO, GuideDifferenceDTO } from '@/lib/content/projections';
 import {
   ANTHROPIC_CERTIFICATION_LINKS,
   ANTHROPIC_LOGISTICS_CHECKED_ON,
@@ -49,6 +51,39 @@ export interface CourseOverviewViewProps {
   domainObjectives?: Record<string, CourseOverviewObjective[]>;
   domainTopics?: Record<string, CourseOverviewTopic[]>;
   courseCounts?: CourseOverviewCounts;
+  examWords?: readonly ExamWordDTO[];
+  guideDifferences?: readonly GuideDifferenceDTO[];
+}
+
+export function formatGuideDifferencesCheckedDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return isoDate;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(dt);
+}
+
+export function getOldestGuideDifferenceCheckedDate(
+  guideDifferences: readonly GuideDifferenceDTO[]
+): string {
+  if (guideDifferences.length === 0) {
+    return ANTHROPIC_LOGISTICS_CHECKED_ON;
+  }
+  const oldestIso = [...guideDifferences]
+    .map((d) => d.checkedDate)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))[0];
+  return formatGuideDifferencesCheckedDate(oldestIso);
+}
+
+function buildLookupLessonHref(lessonId: string, beatId: string): string {
+  return `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}&from=lookup`;
 }
 
 const EXAM_QA = [
@@ -94,8 +129,24 @@ export function CourseOverviewView({
   domainObjectives,
   domainTopics,
   courseCounts,
+  examWords = [],
+  guideDifferences = [],
 }: CourseOverviewViewProps) {
   const isSignedIn = isAuthenticated ?? Boolean(learnerEmail);
+  const oldestDifferenceDateLabel = getOldestGuideDifferenceCheckedDate(guideDifferences);
+  const differencesByDomain = new Map<string, GuideDifferenceDTO[]>();
+  for (const diff of guideDifferences) {
+    const list = differencesByDomain.get(diff.domainId) ?? [];
+    list.push(diff);
+    differencesByDomain.set(diff.domainId, list);
+  }
+  const domainsWithDifferences = domains
+    .map((domain, index) => ({
+      domain,
+      index,
+      entries: differencesByDomain.get(domain.domainId) ?? [],
+    }))
+    .filter((group) => group.entries.length > 0);
   const cta: CourseOverviewPrimaryAction = isSignedIn
     ? primaryAction ?? { href: '/course', ctaLabel: 'Go to course' }
     : { href: `/lessons/${GUEST_LESSON_ID}`, ctaLabel: 'Try the first lesson' };
@@ -489,8 +540,151 @@ export function CourseOverviewView({
               </div>
             </div>
           </details>
+
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-words"
+          >
+            <summary className={SUMMARY_CLASS}>
+              <span>Exam words</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5" data-testid="overview-exam-words">
+              <ul className="divide-y divide-line">
+                {examWords.map((entry) => {
+                  const canLink = isSignedIn || entry.lessonId === GUEST_LESSON_ID;
+                  const stepLabel = `Explained in ${entry.lessonTitle}, Step ${entry.stepNumber}`;
+                  return (
+                    <li key={entry.wordId} className="py-3 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <span className="text-ui font-medium text-ink">{entry.word}</span>
+                        <span className="text-note text-ink-muted">
+                          {canLink ? (
+                            <Link
+                              href={buildLookupLessonHref(entry.lessonId, entry.beatId)}
+                              data-overview-lookup-link="words"
+                              className="underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink-faint"
+                            >
+                              {stepLabel}
+                            </Link>
+                          ) : (
+                            <span className="text-ink-faint">{stepLabel}</span>
+                          )}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-note text-ink-muted">
+                        {entry.plainSentence}
+                        {entry.webDevComparison ? ` ${entry.webDevComparison}` : ''}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </details>
+
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-differences"
+          >
+            <summary className={SUMMARY_CLASS}>
+              <span>Where the exam guide and today&apos;s docs differ</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <div
+              className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5"
+              data-testid="overview-guide-differences"
+            >
+              <p className="text-note text-ink-muted">
+                We compared exam guide v1.2 with the official docs, last checked on{' '}
+                {oldestDifferenceDateLabel}. The exam guide describes what the exam tests, so know
+                its answer. At work, follow the docs.
+              </p>
+
+              {domainsWithDifferences.length > 0 && (
+                <div className="mt-4 space-y-5">
+                  {domainsWithDifferences.map(({ domain, index, entries }) => {
+                    const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
+                    return (
+                      <div key={domain.domainId} data-testid={`guide-diff-domain-${domain.domainId}`}>
+                        <h2 className="flex flex-wrap items-center gap-2 text-ui font-medium text-ink">
+                          <span
+                            className={`inline-flex size-6 shrink-0 items-center justify-center rounded border text-note font-semibold tabular-nums ${accent.badgeClass}`}
+                          >
+                            {accent.number}
+                          </span>
+                          <span>{domain.title}</span>
+                        </h2>
+                        <div className={`mt-2.5 space-y-1 border-l-2 pl-4 ${accent.borderLeftClass}`}>
+                          {entries.map((diff) => {
+                            const canLink = isSignedIn || diff.lessonId === GUEST_LESSON_ID;
+                            const learnLabel = `Learn it in ${diff.lessonTitle}, Step ${diff.stepNumber}`;
+                            return (
+                              <details
+                                key={diff.diffId}
+                                className="group/diff"
+                                data-testid={`guide-diff-item-${diff.diffId}`}
+                              >
+                                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 text-note text-ink select-none transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+                                  <span>{diff.situation}</span>
+                                  <ChevronDown
+                                    aria-hidden="true"
+                                    className="size-3.5 shrink-0 translate-y-0.5 text-ink-faint transition-transform group-open/diff:rotate-180"
+                                  />
+                                </summary>
+                                <div className="space-y-1 pb-2 pt-0.5 text-note text-ink-muted">
+                                  <p>
+                                    <span className="font-medium text-ink">Exam guide:</span>{' '}
+                                    {diff.examGuideSays}
+                                  </p>
+                                  <p>
+                                    <span className="font-medium text-ink">Today:</span>{' '}
+                                    {diff.todaySays}
+                                  </p>
+                                  <p className="pt-0.5">
+                                    {canLink ? (
+                                      <Link
+                                        href={buildLookupLessonHref(diff.lessonId, diff.beatId)}
+                                        data-overview-lookup-link="differences"
+                                        data-lookup-diff-id={diff.diffId}
+                                        className="text-accent underline underline-offset-4 hover:text-accent-hover"
+                                      >
+                                        {learnLabel}
+                                      </Link>
+                                    ) : (
+                                      <span>{learnLabel}</span>
+                                    )}
+                                    {' · '}
+                                    <a
+                                      href={diff.docUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-accent underline underline-offset-4 hover:text-accent-hover"
+                                    >
+                                      {diff.docTitle}
+                                    </a>
+                                  </p>
+                                </div>
+                              </details>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </details>
         </section>
       </main>
+      <OverviewLookupRestoration />
       <SiteFooter />
     </div>
   );

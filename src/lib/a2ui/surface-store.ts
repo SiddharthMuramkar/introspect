@@ -1057,12 +1057,31 @@ export type AtomicSurfaceRpcResult =
   | { kind: 'not_found'; error: string }
   | { kind: 'stale_surface_conflict'; currentSurface: PersistedSurfaceDTO }
   | { kind: 'payload_mismatch'; submissionId: string; surfaceId: string }
-  | { kind: 'replay'; response: RpcResponse; logicalTurnId: string | null }
-  | { kind: 'executed'; response: RpcResponse };
+  | {
+      kind: 'replay';
+      response: RpcResponse;
+      logicalTurnId: string | null;
+      sessionKind: 'lesson' | 'debrief' | 'recall';
+      lessonId: string | null;
+      assetId: string | null;
+      beatId: string | null;
+      contentReleaseId: string | null;
+    }
+  | {
+      kind: 'executed';
+      response: RpcResponse;
+      sessionKind: 'lesson' | 'debrief' | 'recall';
+      lessonId: string | null;
+      assetId: string | null;
+      beatId: string | null;
+      contentReleaseId: string | null;
+    };
 
 interface RawOptimisticSurfaceRpcRow {
   has_active_attempt: boolean;
   owned_session_id: string | null;
+  owned_session_kind: 'lesson' | 'debrief' | 'recall' | null;
+  owned_session_lesson_id: string | null;
   owned_session_release_id: string | null;
   session_id: string | null;
   surface_id: string | null;
@@ -1089,6 +1108,8 @@ interface RawOptimisticSurfaceRpcRow {
 interface RawLockedSurfaceRpcRow {
   has_active_attempt: boolean;
   owned_session_id: string | null;
+  owned_session_kind: 'lesson' | 'debrief' | 'recall' | null;
+  owned_session_lesson_id: string | null;
   owned_session_release_id: string | null;
   session_id: string | null;
   surface_id: string | null;
@@ -1126,6 +1147,11 @@ function resolveSubmissionHit(params: {
   submissionId: string;
   surfaceId: string;
   startedAtMs: number;
+  sessionKind: 'lesson' | 'debrief' | 'recall';
+  lessonId: string | null;
+  assetId: string | null;
+  beatId: string | null;
+  contentReleaseId: string | null;
 }): AtomicSurfaceRpcResult {
   if (params.existingRequestHash !== params.requestHash) {
     return {
@@ -1138,6 +1164,11 @@ function resolveSubmissionHit(params: {
   return {
     kind: 'replay',
     logicalTurnId: params.existingLogicalTurnId,
+    sessionKind: params.sessionKind,
+    lessonId: params.lessonId,
+    assetId: params.assetId,
+    beatId: params.beatId,
+    contentReleaseId: params.contentReleaseId,
     response: {
       ...saved,
       idempotentReplay: true,
@@ -1225,12 +1256,26 @@ async function executeSerializedSurfaceRpcFallback(params: {
   allowedLessonId?: string;
   expectedAuthoredContentSha256?: string | null;
   expectedContentReleaseId?: string | null;
+  touchLessonLastWorkedAt?: boolean;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
     nextState: Record<string, unknown>;
   };
 }): Promise<AtomicSurfaceRpcResult> {
+  let sessionMeta: {
+    sessionKind: 'lesson' | 'debrief' | 'recall';
+    lessonId: string | null;
+    assetId: string | null;
+    beatId: string | null;
+    contentReleaseId: string | null;
+  } = {
+    sessionKind: 'lesson',
+    lessonId: null,
+    assetId: null,
+    beatId: null,
+    contentReleaseId: null,
+  };
   try {
     return await withTransaction<AtomicSurfaceRpcResult>(async (client) => {
       const surfaceRes = await client.query<RawLockedSurfaceRpcRow>(
@@ -1245,6 +1290,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
          SELECT
            active_lock.has_active_attempt,
            owned_session.id AS owned_session_id,
+           owned_session.session_kind AS owned_session_kind,
+           owned_session.lesson_id AS owned_session_lesson_id,
            owned_session.pinned_content_release_id AS owned_session_release_id,
            locked_surface.session_id,
            locked_surface.surface_id,
@@ -1294,6 +1341,14 @@ async function executeSerializedSurfaceRpcFallback(params: {
         return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
       }
 
+      sessionMeta = {
+        sessionKind: surfaceRow.owned_session_kind ?? 'lesson',
+        lessonId: surfaceRow.owned_session_lesson_id ?? null,
+        assetId: surfaceRow.asset_id ?? null,
+        beatId: surfaceRow.beat_id ?? null,
+        contentReleaseId: surfaceRow.owned_session_release_id ?? null,
+      };
+
       // Read separately after locking so a waiting RPC sees the prior holder's committed receipt.
       const existingSubRes = await client.query<RawSubmissionRow>(
         `SELECT session_id, submission_id, surface_id, fn, request_hash,
@@ -1314,6 +1369,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
           submissionId: params.submissionId,
           surfaceId: params.surfaceId,
           startedAtMs: params.startedAtMs,
+          ...sessionMeta,
         });
       }
 
@@ -1339,6 +1395,11 @@ async function executeSerializedSurfaceRpcFallback(params: {
         execute: params.execute,
       });
 
+      const shouldTouchLastWorkedAt = Boolean(
+        params.touchLessonLastWorkedAt &&
+          sessionMeta.sessionKind === 'lesson' &&
+          sessionMeta.lessonId
+      );
       const writeRes = await client.query<{ resulting_revision: number }>(
         `WITH updated_surface AS (
            UPDATE surfaces
@@ -1355,6 +1416,16 @@ async function executeSerializedSurfaceRpcFallback(params: {
                    AND status = 'in_progress'
               )
            RETURNING session_id, surface_id, revision
+         ),
+         touched_progress AS (
+           UPDATE lesson_progress
+              SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                  updated_at = CASE WHEN status = 'not_started' THEN $5 ELSE updated_at END,
+                  last_worked_at = $5
+            WHERE $11::boolean
+              AND learner_id = $10
+              AND lesson_id = $12::text
+              AND EXISTS (SELECT 1 FROM updated_surface)
          ),
          inserted_submission AS (
            INSERT INTO submissions (
@@ -1386,6 +1457,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
           params.requestHash,
           prepared.serializedResponsePayload,
           params.learnerId,
+          shouldTouchLastWorkedAt,
+          sessionMeta.lessonId,
         ]
       );
 
@@ -1399,6 +1472,11 @@ async function executeSerializedSurfaceRpcFallback(params: {
           ...prepared.responsePayload,
           rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
         },
+        sessionKind: surfaceRow.owned_session_kind ?? 'lesson',
+        lessonId: surfaceRow.owned_session_lesson_id ?? null,
+        assetId: surfaceInternal.assetId ?? null,
+        beatId: surfaceInternal.beatId ?? null,
+        contentReleaseId: surfaceRow.owned_session_release_id ?? null,
       };
     });
   } catch (err) {
@@ -1417,6 +1495,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
       submissionId: params.submissionId,
       surfaceId: params.surfaceId,
       startedAtMs: params.startedAtMs,
+      ...sessionMeta,
     });
   }
 }
@@ -1450,6 +1529,8 @@ export async function executeAtomicSurfaceRpc(params: {
   expectedContentReleaseId?: string | null;
   /** When true (conflict-safe config validation), evaluates without mutating `surfaces` or `submissions`. */
   dryRun?: boolean;
+  /** When true, atomically updates `lesson_progress.last_worked_at` for unlocked Lesson mutations. */
+  touchLessonLastWorkedAt?: boolean;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1475,6 +1556,8 @@ export async function executeAtomicSurfaceRpc(params: {
        SELECT
          active_lock.has_active_attempt,
          owned_session.id AS owned_session_id,
+         owned_session.session_kind AS owned_session_kind,
+         owned_session.lesson_id AS owned_session_lesson_id,
          owned_session.pinned_content_release_id AS owned_session_release_id,
          s.session_id,
          s.surface_id,
@@ -1544,6 +1627,11 @@ export async function executeAtomicSurfaceRpc(params: {
         submissionId: params.submissionId,
         surfaceId: params.surfaceId,
         startedAtMs: params.startedAtMs,
+        sessionKind: probeRow.owned_session_kind ?? 'lesson',
+        lessonId: probeRow.owned_session_lesson_id ?? null,
+        assetId: probeRow.asset_id ?? null,
+        beatId: probeRow.beat_id ?? null,
+        contentReleaseId: probeRow.owned_session_release_id ?? null,
       });
     }
 
@@ -1575,6 +1663,11 @@ export async function executeAtomicSurfaceRpc(params: {
           idempotentReplay: false,
           rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
         },
+        sessionKind: probeRow.owned_session_kind ?? 'lesson',
+        lessonId: probeRow.owned_session_lesson_id ?? null,
+        assetId: surfaceInternal.assetId ?? null,
+        beatId: surfaceInternal.beatId ?? null,
+        contentReleaseId: probeRow.owned_session_release_id ?? null,
       };
     }
 
@@ -1588,7 +1681,12 @@ export async function executeAtomicSurfaceRpc(params: {
       execute: params.execute,
     });
 
-    // 2. Single-statement atomic CAS UPDATE + INSERT CTE (1 RTT, no BEGIN/COMMIT).
+    // 2. Single-statement atomic CAS UPDATE + optional last_worked_at touch + INSERT CTE (1 RTT, no BEGIN/COMMIT).
+    const shouldTouchLastWorkedAt = Boolean(
+      params.touchLessonLastWorkedAt &&
+        (probeRow.owned_session_kind ?? 'lesson') === 'lesson' &&
+        probeRow.owned_session_lesson_id
+    );
     try {
       const writeRes = await dbQuery<{ resulting_revision: number }>(
         `WITH updated_surface AS (
@@ -1620,6 +1718,16 @@ export async function executeAtomicSurfaceRpc(params: {
               ))
               AND (NOT $13::boolean OR authored_content_sha256 IS NOT DISTINCT FROM $14::text)
            RETURNING session_id, surface_id, revision
+         ),
+         touched_progress AS (
+           UPDATE lesson_progress
+              SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                  updated_at = CASE WHEN status = 'not_started' THEN $6 ELSE updated_at END,
+                  last_worked_at = $6
+            WHERE $15::boolean
+              AND learner_id = $7
+              AND lesson_id = $16::text
+              AND EXISTS (SELECT 1 FROM updated_surface)
          ),
          inserted_submission AS (
            INSERT INTO submissions (
@@ -1655,6 +1763,8 @@ export async function executeAtomicSurfaceRpc(params: {
           params.expectedContentReleaseId || null,
           params.expectedAuthoredContentSha256 !== undefined,
           params.expectedAuthoredContentSha256 ?? null,
+          shouldTouchLastWorkedAt,
+          probeRow.owned_session_lesson_id ?? null,
         ]
       );
 
@@ -1665,6 +1775,11 @@ export async function executeAtomicSurfaceRpc(params: {
             ...prepared.responsePayload,
             rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
           },
+          sessionKind: probeRow.owned_session_kind ?? 'lesson',
+          lessonId: probeRow.owned_session_lesson_id ?? null,
+          assetId: surfaceInternal.assetId ?? null,
+          beatId: surfaceInternal.beatId ?? null,
+          contentReleaseId: probeRow.owned_session_release_id ?? null,
         };
       }
     } catch (err) {
@@ -1678,6 +1793,7 @@ export async function executeAtomicSurfaceRpc(params: {
     // 3. Contended fallback: serialize on the target surface row (`FOR UPDATE`).
     return await executeSerializedSurfaceRpcFallback({
       ...params,
+      touchLessonLastWorkedAt: params.touchLessonLastWorkedAt,
       requestHash,
       now,
     });

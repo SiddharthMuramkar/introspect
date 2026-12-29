@@ -1,0 +1,49 @@
+asset_id: asset_d3_t1_l3_quiz_2_twin
+lesson_id: topic-3-1-lesson-3
+widget_kind: concept_check
+title: "Twin 2: Personal Deny Versus Local Allow Rules"
+check_id: chk_d3_t1_l3_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_deny_ask_allow_precedence
+twin_of_asset_id: asset_d3_t1_l3_quiz_2
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >-
+  Evaluate each command independently against deny, then ask, then allow across every active
+  settings file, checking which rules actually match each command.
+prompt_markdown: >-
+  In a trusted e-learning repo, `~/.claude/settings.json` puts `Bash(kubectl *)` under
+  `deny`. Committed `.claude/settings.json` puts `Bash(kubectl get *)` under `allow` and
+  `Bash(helm upgrade *)` under `ask`. `.claude/settings.local.json` puts
+  `Bash(kubectl get pods *)` and `Bash(helm status *)` under `allow`. Claude tries
+  `kubectl get pods -n staging`, then `helm status web -n staging`. What happens?
+options:
+  - option_id: opt_t3132a_v7k3
+    label: "`kubectl get pods` runs without prompting, and `helm status` runs without prompting"
+  - option_id: opt_t3132b_h4p9
+    label: "`kubectl get pods` is blocked, and `helm status` runs without prompting"
+  - option_id: opt_t3132c_c8m5
+    label: "`kubectl get pods` runs without prompting, and `helm status` prompts for approval"
+  - option_id: opt_t3132d_q2w6
+    label: "`kubectl get pods` is blocked, and `helm status` prompts for approval"
+server_only:
+  correct_option_ids:
+    - opt_t3132b_h4p9
+  per_option_rationales:
+    opt_t3132a_v7k3: "Neither higher-ranked `.claude/settings.local.json` nor the narrower `Bash(kubectl get pods *)` allow rule can override `Bash(kubectl *)` under `deny` in `~/.claude/settings.json`."
+    opt_t3132b_h4p9: "`Bash(kubectl *)` under `deny` in `~/.claude/settings.json` overrides every `allow` rule and blocks `kubectl get pods`; `helm status` misses `Bash(helm upgrade *)` under `ask` and matches the local `allow` rule."
+    opt_t3132c_c8m5: "This reverses both commands: `deny` blocks `kubectl get pods` regardless of file rank, while `Bash(helm upgrade *)` does not match `helm status`."
+    opt_t3132d_q2w6: "The first half is right (`deny` blocks `kubectl get pods`), but `Bash(helm upgrade *)` under `ask` only matches `helm upgrade`, so `helm status` matches `allow` and runs without prompting."
+  explanation_summary: >-
+    Permission rules evaluate across all active settings files in strict `deny`, then `ask`,
+    then `allow` order. Neither `.claude/settings.local.json` rank nor a narrower `allow`
+    rule overrides `Bash(kubectl *)` under `deny`, while `helm status` does not match
+    `Bash(helm upgrade *)` under `ask` and runs via `allow`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
+      scope_constraint: standard

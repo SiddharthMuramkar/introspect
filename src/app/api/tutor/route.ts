@@ -748,6 +748,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 
+    // Bump lesson_progress.last_worked_at (and promote not_started -> in_progress) on non-guest lesson Tutor turns (#184/#188).
+    if (
+      prodSession.sessionKind === 'lesson' &&
+      prodSession.lessonId &&
+      !learner.isGuest
+    ) {
+      const pool = await getDbPool();
+      await pool.query(
+        `UPDATE lesson_progress
+            SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                updated_at = CASE WHEN status = 'not_started' THEN $3 ELSE updated_at END,
+                last_worked_at = $3
+          WHERE learner_id = $1
+            AND lesson_id = $2`,
+        [learner.learnerId, prodSession.lessonId, getServerClock().now()]
+      );
+    }
+
     const effectiveLessonView =
       turnSession.sessionKind === 'lesson'
         ? (body.lessonView ?? turn.lessonView ?? turnSession.lessonView ?? 'step')

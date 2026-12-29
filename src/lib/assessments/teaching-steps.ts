@@ -22,6 +22,7 @@ export interface LessonTeachingCatalogEntry {
   lessonId: string;
   lessonTitle: string;
   displayOrder?: number;
+  domainWeightPercent?: number;
   beatsById: ReadonlyMap<string, LessonTeachingBeatEntry>;
 }
 
@@ -102,6 +103,7 @@ export function buildLessonTeachingCatalogEntry(row: {
   title: string;
   learnerTitle?: string | null;
   displayOrder?: number;
+  domainWeightPercent?: number;
   blueprint: Record<string, unknown> | null | undefined;
 }): LessonTeachingCatalogEntry {
   const rawBeats = Array.isArray(row.blueprint?.teaching_beats)
@@ -144,6 +146,11 @@ export function buildLessonTeachingCatalogEntry(row: {
     ...(typeof row.displayOrder === 'number' && Number.isFinite(row.displayOrder)
       ? { displayOrder: row.displayOrder }
       : {}),
+    ...(typeof row.domainWeightPercent === 'number' &&
+    Number.isFinite(row.domainWeightPercent) &&
+    row.domainWeightPercent > 0
+      ? { domainWeightPercent: row.domainWeightPercent }
+      : {}),
     beatsById,
   };
 }
@@ -156,11 +163,13 @@ export function buildLessonTeachingCatalogEntry(row: {
 export function resolveTeachingStepRefsFromCatalog(
   rawRefs: unknown,
   catalogByLessonId: ReadonlyMap<string, LessonTeachingCatalogEntry>,
-  pinnedCatalogByLessonId?: ReadonlyMap<string, LessonTeachingCatalogEntry> | null
+  pinnedCatalogByLessonId?: ReadonlyMap<string, LessonTeachingCatalogEntry> | null,
+  options?: { includeDomainWeight?: boolean }
 ): ResultsTeachingStepDTO[] {
   const parsed = extractRawTeachingStepRefs(rawRefs);
   if (parsed.length === 0) return [];
 
+  const includeDomainWeight = options?.includeDomainWeight ?? true;
   const resolved: ResultsTeachingStepDTO[] = [];
   const seen = new Set<string>();
 
@@ -191,6 +200,11 @@ export function resolveTeachingStepRefsFromCatalog(
       stepNumber: targetBeat.beatIndex + 1,
       stepTitle: targetBeat.stepTitle,
       href: buildTeachingStepHref(targetLesson.lessonId, targetBeat.beatId),
+      ...(includeDomainWeight &&
+      typeof targetLesson.domainWeightPercent === 'number' &&
+      targetLesson.domainWeightPercent > 0
+        ? { domainWeightPercent: targetLesson.domainWeightPercent }
+        : {}),
     });
   }
 

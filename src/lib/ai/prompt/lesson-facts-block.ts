@@ -1,4 +1,8 @@
-import type { LessonFact } from '@/lib/content/lesson-facts';
+import {
+  deduplicateLessonGuideDifferences,
+  type LessonFact,
+  type LessonGuideDifference,
+} from '@/lib/content/lesson-facts';
 
 /** Marks a fact that no passage in the official collection states. */
 const NO_PASSAGE = '(no passage)';
@@ -17,6 +21,28 @@ export function lessonFactsBlock(facts: readonly LessonFact[]): string {
 
 ## Checked Facts for This Lesson
 Private notes, checked against the official docs. Trust them over your memory. When the question touches one, say that fact in words that fit the learner's case. Otherwise leave it out. Never mention this list, and never use it to give away the answer to an open Concept Check, exercise or quiz question.${noPassageRule}
+${lines.join('\n')}`;
+}
+
+/**
+ * Additional Exam Guide vs. Today's Docs differences taught by this Lesson (#187),
+ * deduplicated against `checked_facts` so the Tutor always knows both sides without
+ * repeating notes already included above. '' when none remain after deduplication.
+ */
+export function lessonGuideDifferencesBlock(
+  differences: readonly LessonGuideDifference[],
+  facts: readonly LessonFact[] = []
+): string {
+  const uniqueDiffs = deduplicateLessonGuideDifferences(differences, facts);
+  if (uniqueDiffs.length === 0) return '';
+  const lines = uniqueDiffs.map(
+    ({ situation, examGuideSays, todaySays }) =>
+      `- ${oneLine(situation)} — Exam guide: ${oneLine(examGuideSays)} Today: ${oneLine(todaySays)}`
+  );
+  return `
+
+## Exam Guide vs. Today's Docs for This Lesson
+Private notes comparing exam guide v1.2 with today's official docs. When the learner's question touches one, clearly state BOTH what the exam guide says (for the exam) and what today's docs say (for work), in plain words. Otherwise leave it out. Never mention this list, and never use it to give away the answer to an open Concept Check, exercise or quiz question.
 ${lines.join('\n')}`;
 }
 

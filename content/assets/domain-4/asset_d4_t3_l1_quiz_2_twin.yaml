@@ -1,0 +1,60 @@
+asset_id: asset_d4_t3_l1_quiz_2_twin
+lesson_id: topic-4-3-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Four Outcomes in Docs Indexing"
+check_id: chk_d4_t3_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_partial_failure_resubmission
+twin_of_asset_id: asset_d4_t3_l1_quiz_2
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >-
+  Match each result group in the JSONL summary to its recovery step: succeeded+end_turn is
+  saved by custom_id, succeeded+max_tokens gets higher max_tokens, oversized invalid_request
+  rows are split, and expired rows resend unchanged.
+prompt_markdown: >-
+  A docs indexer summarizes 1,000 API reference pages in one Message Batch with structured
+  outputs. Once `processing_status` reaches `ended`, the JSONL results fall into the four
+  groups below. How should your recovery script handle each group?
+code_language: text
+code_snippet: |
+  group_a (18 rows):  result.type="errored",   error.type="invalid_request_error" (body exceeds context limit)
+  group_b (42 rows):  result.type="expired"
+  group_c (31 rows):  result.type="succeeded", stop_reason="max_tokens"
+  group_d (909 rows): result.type="succeeded", stop_reason="end_turn"
+options:
+  - option_id: opt_t4312a_j3f9
+    label: "Save `group_d` by `custom_id`, raise `max_tokens` on `group_c`, split `group_a`, and resend `group_b` unchanged"
+  - option_id: opt_t4312b_z7b2
+    label: "Save `group_c` by `custom_id`, raise `max_tokens` on `group_b`, split `group_d`, and resend `group_a` unchanged"
+  - option_id: opt_t4312c_h4c8
+    label: "Save `group_b` by `custom_id`, raise `max_tokens` on `group_a`, split `group_c`, and resend `group_d` unchanged"
+  - option_id: opt_t4312d_t6x5
+    label: "Save `group_a` by `custom_id`, raise `max_tokens` on `group_d`, split `group_b`, and resend `group_c` unchanged"
+server_only:
+  correct_option_ids:
+    - opt_t4312a_j3f9
+  per_option_rationales:
+    opt_t4312a_j3f9: "`group_d` finished with `end_turn` (save by `custom_id`), `group_c` stopped at `max_tokens` (raise limit), `group_a` exceeded context (split), and `group_b` expired unrun (resend unchanged)."
+    opt_t4312b_z7b2: "`group_c` holds truncated `max_tokens` replies that cannot be saved, `group_d` already succeeded completely, and resending oversized `group_a` unchanged repeats the invalid request error."
+    opt_t4312c_h4c8: "`group_b` expired with no generated summary to save, `group_a` failed on input size rather than `max_tokens`, and `group_d` is already complete."
+    opt_t4312d_t6x5: "`group_a` errored with no output to save, `group_d` needs no higher `max_tokens`, and resending `group_c` unchanged hits the same `max_tokens` truncation."
+  explanation_summary: >-
+    Inspect both `result.type` and `stop_reason` on every JSONL line—the API has no
+    built-in auto-retry flag. Persist complete `succeeded` + `end_turn` rows (`group_d`) by
+    `custom_id`, raise `max_tokens` for cut-off rows (`group_c`), split oversized errors
+    (`group_a`), and resend unrun `expired` rows (`group_b`) unchanged.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

@@ -1,0 +1,49 @@
+asset_id: asset_d3_t2_l2_quiz_1_twin
+lesson_id: topic-3-2-lesson-2
+widget_kind: concept_check
+title: "Twin 1: Scoping Nested GraphQL Resolver Rules"
+check_id: chk_d3_t2_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_extract_path_rules
+twin_of_asset_id: asset_d3_t2_l2_quiz_1
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both wildcard depth (* vs **) and folder precision in .claude/rules/ paths
+  frontmatter against every file that should match and every file that should stay excluded.
+prompt_markdown: >-
+  A job-board monorepo has `.claude/rules/graphql-resolvers.md` with `paths:` set to
+  `- "apps/api/resolvers/*.ts"`. The rule loads for `apps/api/resolvers/root.ts`, yet skips
+  `apps/api/resolvers/listings/search.ts`. The team wants the rule to load for both files
+  at any depth under `apps/api/resolvers/`, while staying unloaded for
+  `apps/api/handlers/health.ts` and `apps/web/resolvers/feed.ts`. Which `paths:` entry fits?
+options:
+  - option_id: opt_t3221a_f8c3
+    label: "`- \"apps/api/**/*.{ts,tsx}\"`"
+  - option_id: opt_t3221b_z6h2
+    label: "`- \"apps/api/resolvers/**/*.ts\"`"
+  - option_id: opt_t3221c_m9x4
+    label: "`- \"apps/api/resolvers/listings/**/*.ts\"`"
+  - option_id: opt_t3221d_v3n7
+    label: "`- \"apps/*/resolvers/**/*.ts\"`"
+server_only:
+  correct_option_ids:
+    - opt_t3221b_z6h2
+  per_option_rationales:
+    opt_t3221a_f8c3: "This pattern covers all of `apps/api/`, so the rule would also load when editing `apps/api/handlers/health.ts`."
+    opt_t3221b_z6h2: "Using `**` under `apps/api/resolvers/` matches both `root.ts` and nested `listings/search.ts` at any depth, while excluding `apps/api/handlers/` and `apps/web/`."
+    opt_t3221c_m9x4: "Narrowing to `listings/` covers `listings/search.ts` but drops `apps/api/resolvers/root.ts` and any other sibling resolver folders."
+    opt_t3221d_v3n7: "The `*` segment after `apps/` matches `apps/web/` as well, so the rule would load unnecessarily for `apps/web/resolvers/feed.ts`."
+  explanation_summary: >-
+    In `.claude/rules/` frontmatter, a single `*` stays within one directory level while `**`
+    crosses nested subdirectories at any depth. Scoping `paths:` to
+    `"apps/api/resolvers/**/*.ts"` matches both `root.ts` and `listings/search.ts` while
+    keeping `apps/api/handlers/` and `apps/web/` unloaded.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

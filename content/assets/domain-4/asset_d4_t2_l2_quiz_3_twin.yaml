@@ -1,0 +1,56 @@
+asset_id: asset_d4_t2_l2_quiz_3_twin
+lesson_id: topic-4-2-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Retention Days Absent Everywhere"
+check_id: chk_d4_t2_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_when_not_to_retry
+twin_of_asset_id: asset_d4_t2_l2_quiz_3
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: here the worker already sent every document it holds
+  (both email and Markdown addendum), and neither states log_retention_days. Retrying
+  cannot retrieve a fact absent from all held sources and invites fabrication.
+prompt_markdown: >-
+  A SaaS onboarding portal extracts vendor security terms from incoming submissions. One
+  vendor sends an onboarding email with an attached Markdown addendum. Your worker already
+  sent both documents to Claude. `log_retention_days` returns `null`, and code confirms
+  neither document mentions retention anywhere. The downstream check expects a number. What
+  should the pipeline do?
+options:
+  - option_id: opt_t4223a_r4m9
+    label: "Attach the unread Markdown addendum, resend both files for `log_retention_days`, and re-validate fully"
+  - option_id: opt_t4223b_n7v2
+    label: "Keep `log_retention_days` as `null`, stop automated retries, and route the submission for vendor follow-up"
+  - option_id: opt_t4223c_q5k8
+    label: "Send one repair call with both files, the failed draft, and the exact `log_retention_days` error"
+  - option_id: opt_t4223d_w3p6
+    label: "Set `conflict_detected: true`, halt retries on `log_retention_days`, and escalate both clauses to a reviewer"
+server_only:
+  correct_option_ids:
+    - opt_t4223b_n7v2
+  per_option_rationales:
+    opt_t4223a_r4m9: "Adding an attachment works when the pipeline held back a file. Here Claude already received both the email and the Markdown addendum."
+    opt_t4223b_n7v2: "Because every held document lacks the retention period, `null` is the honest extraction result. Stopping retries and routing for vendor follow-up prevents fabricated compliance data."
+    opt_t4223c_q5k8: "A targeted repair fixes a misread value printed in the sent text. Retrying when no document prints a number pushes Claude to fabricate one."
+    opt_t4223d_w3p6: "Flagging `conflict_detected: true` applies when two clauses print contradictory retention numbers, whereas here neither document mentions retention at all."
+  explanation_summary: >-
+    The deciding fact is that Claude already received every document the system holds—both
+    the email and the attached addendum—and neither states `log_retention_days`. Unlike
+    when an unsent attachment holds the answer, retrying cannot find an absent fact and
+    invites guessing; keep `null`, stop retrying, and route to a person.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

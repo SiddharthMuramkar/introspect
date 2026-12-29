@@ -1,0 +1,65 @@
+asset_id: asset_d3_t3_l1_quiz_3_twin
+lesson_id: topic-3-3-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Auditing a Board Route Migration Plan"
+check_id: chk_d3_t3_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_challenging_and_executing_plan
+twin_of_asset_id: asset_d3_t3_l1_quiz_3
+task_statement_ids:
+  - "3.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Check every requirement against the draft plan step by step before approving. Unlike a
+  plan that drops old URLs, here step 2 already redirects old bookmarks while step 4 omits
+  testing the 403 access rule.
+prompt_markdown: >-
+  Claude is in Plan Mode and drafted the plan above for a Kanban web app. Which change
+  should you request before approving it?
+code_language: markdown
+code_snippet: |
+  Requirements:
+  - Move boards from /boards/<key> to /spaces/<key>.
+  - Keep old /boards/<key> bookmarks working.
+  - Private boards still return 403 for non-members.
+  - No database schema migrations.
+  Draft plan:
+  1. Add /spaces/<key> routes and update sidebar links.
+  2. Redirect /boards/<key> to /spaces/<key> with 301.
+  3. Update Slack alert links to use /spaces/<key>.
+  4. Test /spaces/<key> pages, sidebar links, and redirects.
+options:
+  - option_id: opt_t3313a_j8q2
+    label: "Redirect the old /boards/ route in step 2 so bookmarked links keep opening"
+  - option_id: opt_t3313b_p3m6
+    label: "Update the Slack alert links in step 3 so new alerts point to the new route"
+  - option_id: opt_t3313c_h7n4
+    label: "Add a migration in step 1 saving each board's new /spaces/ route in the database"
+  - option_id: opt_t3313d_k2v9
+    label: "Add a test in step 4 checking that private boards return 403 for non-members"
+server_only:
+  correct_option_ids:
+    - opt_t3313d_k2v9
+  per_option_rationales:
+    opt_t3313a_j8q2: "Step 2 already adds a 301 redirect from `/boards/<key>` to `/spaces/<key>`, so existing bookmarks are already covered."
+    opt_t3313b_p3m6: "Step 3 already updates outbound Slack alert links to use `/spaces/<key>`."
+    opt_t3313c_h7n4: "The requirements forbid database schema migrations, and the `/spaces/<key>` route derives cleanly from the existing board key."
+    opt_t3313d_k2v9: "Step 4 tests rendering, sidebar links, and redirects, leaving the private-board 403 access check untested. Catching the gap inside Plan Mode costs seconds with zero rollbacks."
+  explanation_summary: >-
+    The deciding fact here is that step 2 already redirects old `/boards/<key>` bookmarks
+    with `301`, whereas step 4 leaves out testing that private boards return `403` for
+    non-members. Audit every requirement against the draft plan and add missing test
+    coverage while still in Plan Mode.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

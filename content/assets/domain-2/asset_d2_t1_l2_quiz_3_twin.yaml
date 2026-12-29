@@ -1,0 +1,52 @@
+asset_id: asset_d2_t1_l2_quiz_3_twin
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Twin 3: CDN Rule Planner Thinking Modes"
+check_id: chk_d2_t1_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_thinking_compatibility
+twin_of_asset_id: asset_d2_t1_l2_quiz_3
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >-
+  Compare how adaptive thinking and manual extended thinking each behave when paired with
+  a forced tool_choice on a Claude 4.6 model that accepts both thinking modes and forced
+  tool calls.
+prompt_markdown: >-
+  A CDN routing service runs on a Claude 4.6 model (which accepts manual thinking,
+  adaptive thinking, and forced tool calls) and sends two requests with
+  `tool_choice: { type: "tool", name: "publish_cdn_rules" }`: (1) with
+  `thinking: { type: "adaptive" }`; (2) with `thinking: { type: "enabled" }`. What
+  happens on each request?
+options:
+  - option_id: opt_t2123a_m8j4
+    label: "(1) Succeeds while skipping thinking on that turn; (2) returns an API error"
+  - option_id: opt_t2123b_v5c9
+    label: "(1) Returns an API error; (2) succeeds while skipping thinking on that turn"
+  - option_id: opt_t2123c_q3w7
+    label: "(1) Succeeds with step-by-step thinking before the call; (2) returns an API error"
+  - option_id: opt_t2123d_h6r2
+    label: "(1) Returns an API error; (2) succeeds with step-by-step thinking before the call"
+server_only:
+  correct_option_ids:
+    - opt_t2123a_m8j4
+  per_option_rationales:
+    opt_t2123a_m8j4: "On supporting models, adaptive thinking accepts forced `tool_choice` by skipping thinking on that turn, whereas manual extended thinking (`enabled`) rejects forced modes (`any` or `tool`) with an API error."
+    opt_t2123b_v5c9: "The two modes are swapped: adaptive thinking allows the forced call without thinking on Claude 4.6, while manual thinking (`enabled`) triggers the API error."
+    opt_t2123c_q3w7: "The API error on (2) is right, yet forcing a named tool under adaptive thinking skips thinking on that turn; use `tool_choice: { type: \"auto\" }` to think before calling."
+    opt_t2123d_h6r2: "Adaptive thinking does not error on a supporting model's forced turn, and manual thinking (`enabled`) never succeeds with forced `tool` or `any`—it returns an API error."
+  explanation_summary: "On supporting models like Claude 4.6, `thinking: { type: \"adaptive\" }` allows forced `tool_choice` (`tool` or `any`) by skipping thinking on that turn, while deprecated manual thinking (`thinking: { type: \"enabled\" }`, refused after 4.6) returns an API error with forced modes. Use `{ type: \"auto\" }` when Claude should think first."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

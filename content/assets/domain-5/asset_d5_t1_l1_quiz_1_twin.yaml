@@ -1,0 +1,66 @@
+asset_id: asset_d5_t1_l1_quiz_1_twin
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: "Twin 1: The Rollback Tool Search Missed"
+check_id: chk_d5_t1_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_tool_definition_overhead
+twin_of_asset_id: asset_d5_t1_l1_quiz_1
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what the catalog and schema already include versus why tool search returned zero
+  hits. Tool search matches words in tool names, descriptions, and input schemas against
+  the query.
+prompt_markdown: >-
+  A DevOps Slack assistant connects to 140 internal tools with tool search enabled. An
+  engineer asks, "Roll back the checkout service." Claude searches for "rollback" and gets
+  zero hits. The intended release tool is shown above (RLM is an internal release-system
+  acronym). What should you change?
+code_language: json
+code_snippet: |
+  { "name": "exec_rev_pin",
+    "description": "Sets prior SHA pointer in RLM",
+    "input_schema": {
+      "type": "object", "required": ["service", "target_sha"],
+      "properties": {
+        "service": { "type": "string", "description": "Target service" },
+        "target_sha": { "type": "string", "description": "Git SHA to restore" }
+      }
+    }
+  }
+options:
+  - option_id: opt_t5111a_m7q2
+    label: "Enable tool search on the release catalog so unused definitions stay deferred until queried"
+  - option_id: opt_t5111b_r4v8
+    label: "Add plain user-facing terms to the release tool description so tool search matches queries"
+  - option_id: opt_t5111c_k9w3
+    label: "Strip sample response payloads from the release tool definition so startup context stays lean"
+  - option_id: opt_t5111d_p6n5
+    label: "Add concise parameter descriptions to the release tool schema so Claude fills inputs accurately"
+server_only:
+  correct_option_ids:
+    - opt_t5111b_r4v8
+  per_option_rationales:
+    opt_t5111a_m7q2: "Tool search is already enabled for the 140-tool catalog, so turning it on again will not make Claude match \"rollback\" against `exec_rev_pin`."
+    opt_t5111b_r4v8: "Tool search matches queries against tool names, descriptions, and input schemas. Adding plain terms like \"rollback\" lets Claude discover `exec_rev_pin` while the other 139 tools stay deferred."
+    opt_t5111c_k9w3: "The `exec_rev_pin` definition shown above is already compact and contains no sample response payloads to strip."
+    opt_t5111d_p6n5: "Both `service` and `target_sha` already have concise descriptions in the schema above, yet neither provides rollback vocabulary for tool search."
+  explanation_summary: "Tool search defers large tool catalogs until Claude queries them, matching words across names, descriptions, and input schemas. Because tool search is already enabled and `exec_rev_pin` already has concise parameter descriptions and no sample payloads, adding plain terms like \"rollback\" to its description fixes discovery."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { closeOpenFixRoundsForLearnerInTx } from '@/lib/assessments/fix-rounds';
 import type { DbQueryable } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
@@ -413,6 +414,8 @@ export async function recordMockResultAndReviewFlagsInTx(
   const clearedEvents: MockReviewSuggestionEventDTO[] = [];
 
   if (attemptKind === 'first_attempt') {
+    await closeOpenFixRoundsForLearnerInTx(client, ctx.learnerId, ctx.finalizedAt);
+
     const openFlagsRes = await client.query<{
       task_statement_id: string;
       source_stable_form_id: string;

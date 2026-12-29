@@ -16,6 +16,8 @@ import {
   type AdjudicationRecordDocument,
   type BlindSolveRecordDocument,
   type ContentApprovalDocument,
+  type ExamWordEntryDocument,
+  type GuideDifferenceEntryDocument,
   type LessonDocument,
   type MockExamItemDocument,
   type MockScenarioDocument,
@@ -1603,6 +1605,7 @@ export async function loadPersistedReleaseForGates(
     course_summary: string | null;
     out_of_scope_rules_json: SyllabusDocument['out_of_scope_rules'] | null;
     metadata_json: Record<string, unknown> | null;
+    has_spec5_tables: boolean;
   }>(
     `SELECT r.id,
             r.manifest_hash,
@@ -1614,7 +1617,10 @@ export async function loadPersistedReleaseForGates(
             c.exam_guide_version,
             c.summary AS course_summary,
             c.out_of_scope_rules_json,
-            c.metadata_json
+            c.metadata_json,
+            (to_regclass('public.guide_differences') IS NOT NULL
+              AND to_regclass('public.exam_words') IS NOT NULL
+              AND to_regclass('public.item_guide_differences') IS NOT NULL) AS has_spec5_tables
        FROM content_releases r
        LEFT JOIN courses c ON c.content_release_id = r.id
       WHERE r.id = $1
@@ -1754,7 +1760,73 @@ export async function loadPersistedReleaseForGates(
       approved_at: Date | string;
       adjudications_json: AdjudicationRecordDocument[];
     }>;
+    guide_differences?: Array<{
+      diff_id: string;
+      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      exam_objective: string;
+      situation: string;
+      exam_guide_says: string;
+      today_says: string;
+      lesson_id: string;
+      lesson_title: string;
+      beat_id: string;
+      step_number: number;
+      doc_title: string;
+      doc_url: string;
+      doc_slug: string;
+      checked_date: string;
+    }>;
+    exam_words?: Array<{
+      word_id: string;
+      word: string;
+      plain_sentence: string;
+      web_dev_comparison: string | null;
+      lesson_id: string;
+      lesson_title: string;
+      beat_id: string;
+      step_number: number;
+      doc_url: string;
+    }>;
+    item_guide_differences?: Array<{
+      item_id: string;
+      diff_id: string;
+    }>;
   };
+
+  const spec5BundleSelectSql = headerRow.has_spec5_tables
+    ? `,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.diff_id ASC)
+           FROM (
+             SELECT diff_id, domain_id, exam_objective,
+                    situation, exam_guide_says, today_says,
+                    lesson_id, lesson_title, beat_id, step_number,
+                    doc_title, doc_url, doc_slug,
+                    to_char(checked_date, 'YYYY-MM-DD') AS checked_date,
+                    display_order
+               FROM guide_differences
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS guide_differences,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.word_id ASC)
+           FROM (
+             SELECT word_id, word, plain_sentence, web_dev_comparison,
+                    lesson_id, lesson_title, beat_id, step_number, doc_url,
+                    display_order
+               FROM exam_words
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS exam_words,
+       COALESCE((
+         SELECT json_agg(row_to_json(t) ORDER BY t.item_id ASC)
+           FROM (
+             SELECT item_id, diff_id
+               FROM item_guide_differences
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS item_guide_differences`
+    : '';
 
   const bundleRes = await client.query<ChildBundleRow>(
     `SELECT
@@ -1875,7 +1947,7 @@ export async function loadPersistedReleaseForGates(
                FROM content_approvals
               WHERE content_release_id = $1
            ) t
-       ), '[]'::json) AS content_approvals`,
+       ), '[]'::json) AS content_approvals${spec5BundleSelectSql}`,
     [releaseId]
   );
 
@@ -2276,6 +2348,40 @@ export async function loadPersistedReleaseForGates(
 
   const blindSolveReviews = qaMeta.blind_solve_reviews ?? [];
 
+  // Optional Spec 5 #187/#188 tables loaded inside Query 2 above (safe on pre-0032 databases).
+  const guideDifferences: GuideDifferenceEntryDocument[] = (bundle.guide_differences ?? []).map(
+    (r) => ({
+      id: r.diff_id,
+      domain_id: r.domain_id,
+      exam_objective: r.exam_objective,
+      situation: r.situation,
+      exam_guide_says: r.exam_guide_says,
+      today_says: r.today_says,
+      lesson_id: r.lesson_id,
+      lesson_title: r.lesson_title,
+      beat_id: r.beat_id,
+      step_number: Number(r.step_number),
+      doc_title: r.doc_title,
+      doc_url: r.doc_url,
+      doc_slug: r.doc_slug,
+      checked_date: r.checked_date,
+    })
+  );
+  const examWords: ExamWordEntryDocument[] = (bundle.exam_words ?? []).map((r) => ({
+    id: r.word_id,
+    word: r.word,
+    plain_sentence: r.plain_sentence,
+    ...(r.web_dev_comparison ? { web_dev_comparison: r.web_dev_comparison } : {}),
+    lesson_id: r.lesson_id,
+    lesson_title: r.lesson_title,
+    beat_id: r.beat_id,
+    step_number: Number(r.step_number),
+    doc_url: r.doc_url,
+  }));
+  const questionDifferences: Record<string, string> = Object.fromEntries(
+    (bundle.item_guide_differences ?? []).map((r) => [r.item_id, r.diff_id])
+  );
+
   // Recompute canonical release manifest_hash from live DB rows (using live recomputed Lesson bundle hashes)
   const recomputedManifestHash = computeReleaseManifestHash({
     version_label: headerRow.version_label,
@@ -2301,6 +2407,51 @@ export async function loadPersistedReleaseForGates(
       data: a,
     })),
     blind_solve_reviews: blindSolveReviews,
+    ...(guideDifferences.length > 0
+      ? {
+          guide_differences: guideDifferences.map((d, idx) => ({
+            diff_id: d.id,
+            domain_id: d.domain_id,
+            exam_objective: d.exam_objective,
+            situation: d.situation,
+            exam_guide_says: d.exam_guide_says,
+            today_says: d.today_says,
+            lesson_id: d.lesson_id,
+            lesson_title: d.lesson_title,
+            beat_id: d.beat_id,
+            step_number: d.step_number,
+            doc_title: d.doc_title,
+            doc_url: d.doc_url,
+            doc_slug: d.doc_slug,
+            checked_date: d.checked_date,
+            display_order: idx,
+          })),
+        }
+      : {}),
+    ...(examWords.length > 0
+      ? {
+          exam_words: examWords.map((w, idx) => ({
+            word_id: w.id,
+            word: w.word,
+            plain_sentence: w.plain_sentence,
+            web_dev_comparison: w.web_dev_comparison ?? null,
+            lesson_id: w.lesson_id,
+            lesson_title: w.lesson_title,
+            beat_id: w.beat_id,
+            step_number: w.step_number,
+            doc_url: w.doc_url,
+            display_order: idx,
+          })),
+        }
+      : {}),
+    ...(Object.keys(questionDifferences).length > 0
+      ? {
+          question_differences: Object.entries(questionDifferences).map(([item_id, diff_id]) => ({
+            item_id,
+            diff_id,
+          })),
+        }
+      : {}),
   });
 
   const hasCanonicalManifestFidelity =
@@ -2340,6 +2491,15 @@ export async function loadPersistedReleaseForGates(
         ? (headerRow.manifest_json.mock_exams as string[])
         : [],
       approvals: String(headerRow.manifest_json?.approvals ?? 'approvals.yaml'),
+      ...(typeof headerRow.manifest_json?.guide_differences === 'string'
+        ? { guide_differences: headerRow.manifest_json.guide_differences }
+        : {}),
+      ...(typeof headerRow.manifest_json?.exam_words === 'string'
+        ? { exam_words: headerRow.manifest_json.exam_words }
+        : {}),
+      ...(typeof headerRow.manifest_json?.question_differences === 'string'
+        ? { question_differences: headerRow.manifest_json.question_differences }
+        : {}),
     },
     manifestHash: headerRow.manifest_hash || recomputedManifestHash,
     syllabus,
@@ -2350,6 +2510,9 @@ export async function loadPersistedReleaseForGates(
     blindSolveReviews,
     itemHashes,
     scenarioHashes,
+    guideDifferences,
+    examWords,
+    questionDifferences,
   };
 
   return {

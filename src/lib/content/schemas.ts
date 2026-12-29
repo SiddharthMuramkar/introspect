@@ -826,6 +826,7 @@ export const ConceptCheckAssetSchema = z
     check_id: z.string().trim().min(1),
     check_kind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']),
     covers_beat_id: z.string().trim().min(1).optional(),
+    twin_of_asset_id: z.string().trim().min(1).optional(),
     prompt_markdown: z.string().trim().min(10),
     code_snippet: z.string().trim().min(4).optional(),
     code_language: z.string().trim().min(1).optional(),
@@ -898,6 +899,8 @@ export const ConceptCheckAssetSchema = z
       }
     }
   });
+
+export type ConceptCheckAssetDocument = z.infer<typeof ConceptCheckAssetSchema>;
 
 /** Request Lab (#138): the Learner sends a request and sees Claude's reply. */
 export const RequestLabAssetSchema = z
@@ -1612,7 +1615,15 @@ export type BlindSolveRecordDocument = z.infer<typeof BlindSolveRecordSchema>;
 
 export const ContentApprovalSchema = z
   .object({
-    target_type: z.enum(['lesson', 'item', 'scenario', 'topic_test', 'mock_exam']),
+    target_type: z.enum([
+      'lesson',
+      'item',
+      'scenario',
+      'topic_test',
+      'mock_exam',
+      'guide_differences',
+      'exam_words',
+    ]),
     target_id: z.string().trim().min(1),
     content_sha256: Sha256HexSchema,
     approved_by: z.string().trim().min(1),
@@ -1652,6 +1663,163 @@ export const ApprovalsLedgerSchema = z
 
 export type ApprovalsLedgerDocument = z.infer<typeof ApprovalsLedgerSchema>;
 
+const IsoDateOnlySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be an ISO calendar date YYYY-MM-DD');
+
+const GuideDiffDomainIdInputSchema = z.enum([
+  'd1',
+  'd2',
+  'd3',
+  'd4',
+  'd5',
+  'domain-1',
+  'domain-2',
+  'domain-3',
+  'domain-4',
+  'domain-5',
+]);
+
+export function normalizeGuideDifferenceDomainId(
+  raw: string
+): 'd1' | 'd2' | 'd3' | 'd4' | 'd5' {
+  const trimmed = raw.trim().toLowerCase();
+  const match = /^(?:domain-|d)([1-5])$/.exec(trimmed);
+  if (match) {
+    return `d${match[1]}` as 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+  }
+  return 'd1';
+}
+
+export const GuideDifferenceEntrySchema = z
+  .object({
+    id: z.string().trim().min(1),
+    source_comment_row: z.number().int().positive().optional(),
+    domain_id: GuideDiffDomainIdInputSchema.transform((val) =>
+      normalizeGuideDifferenceDomainId(val)
+    ),
+    exam_objective: TaskStatementIdSchema,
+    situation: z.string().trim().min(1),
+    exam_guide_says: z.string().trim().min(1),
+    today_says: z.string().trim().min(1),
+    lesson_id: z.string().trim().min(1),
+    lesson_title: z.string().trim().min(1),
+    beat_id: z.string().trim().min(1),
+    step_number: z.number().int().min(1),
+    doc_title: z.string().trim().min(1),
+    doc_url: z.string().trim().url(),
+    doc_slug: z.string().trim().min(1),
+    corpus_watch_status: z.string().trim().min(1).optional(),
+    canonical_redirect_note: z.string().trim().min(1).optional(),
+    checked_date: IsoDateOnlySchema,
+  })
+  .strict();
+
+export type GuideDifferenceEntryDocument = z.infer<typeof GuideDifferenceEntrySchema>;
+
+export const GuideDifferencesDocumentSchema = z
+  .object({
+    schema_version: z.literal(1).optional(),
+    checked_date: IsoDateOnlySchema.optional(),
+    exam_guide_version: z.string().trim().min(1).optional(),
+    page_title: z.string().trim().min(1).optional(),
+    intro: z.string().trim().min(1).optional(),
+    domains: z
+      .array(
+        z
+          .object({
+            domain_id: GuideDiffDomainIdInputSchema.transform((val) =>
+              normalizeGuideDifferenceDomainId(val)
+            ),
+            title: z.string().trim().min(1),
+          })
+          .strict()
+      )
+      .optional(),
+    new_watched_urls: z
+      .array(
+        z
+          .object({
+            doc_slug: z.string().trim().min(1),
+            doc_url: z.string().trim().url(),
+            fetch_url: z.string().trim().url().optional(),
+            diff_ids: z.array(z.string().trim().min(1)).default([]),
+          })
+          .strict()
+      )
+      .optional(),
+    differences: z.array(GuideDifferenceEntrySchema),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const seenIds = new Set<string>();
+    for (let i = 0; i < val.differences.length; i++) {
+      const diff = val.differences[i];
+      if (seenIds.has(diff.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['differences', i, 'id'],
+          message: `Duplicate guide_differences id "${diff.id}"`,
+        });
+      }
+      seenIds.add(diff.id);
+    }
+  });
+
+export type GuideDifferencesDocument = z.infer<typeof GuideDifferencesDocumentSchema>;
+
+export const ExamWordEntrySchema = z
+  .object({
+    id: z.string().trim().min(1),
+    word: z.string().trim().min(1),
+    plain_sentence: z.string().trim().min(1),
+    web_dev_comparison: z.string().trim().min(1).optional(),
+    lesson_id: z.string().trim().min(1),
+    lesson_title: z.string().trim().min(1),
+    beat_id: z.string().trim().min(1),
+    step_number: z.number().int().min(1),
+    doc_url: z.string().trim().url(),
+  })
+  .strict();
+
+export type ExamWordEntryDocument = z.infer<typeof ExamWordEntrySchema>;
+
+export const ExamWordsDocumentSchema = z
+  .object({
+    course_id: z.string().trim().min(1).optional(),
+    exam_guide_version: z.string().trim().min(1).optional(),
+    verified_date: IsoDateOnlySchema.optional(),
+    entries: z.array(ExamWordEntrySchema),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    const seenIds = new Set<string>();
+    for (let i = 0; i < val.entries.length; i++) {
+      const entry = val.entries[i];
+      if (seenIds.has(entry.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['entries', i, 'id'],
+          message: `Duplicate exam_words id "${entry.id}"`,
+        });
+      }
+      seenIds.add(entry.id);
+    }
+  });
+
+export type ExamWordsDocument = z.infer<typeof ExamWordsDocumentSchema>;
+
+export const QuestionDifferencesDocumentSchema = z
+  .object({
+    schema_version: z.literal(1).optional(),
+    checked_date: IsoDateOnlySchema.optional(),
+    item_to_diff: z.record(z.string().trim().min(1), z.string().trim().min(1)),
+  })
+  .strict();
+
+export type QuestionDifferencesDocument = z.infer<typeof QuestionDifferencesDocumentSchema>;
+
 export const ReleaseManifestSchema = z
   .object({
     schema_version: z.literal(1),
@@ -1665,6 +1833,9 @@ export const ReleaseManifestSchema = z
     mock_exams: z.array(z.string().trim().min(1)).default([]),
     approvals: z.string().trim().min(1),
     fingerprints: z.string().trim().min(1).optional(),
+    guide_differences: z.string().trim().min(1).optional(),
+    exam_words: z.string().trim().min(1).optional(),
+    question_differences: z.string().trim().min(1).optional(),
   })
   .strict();
 

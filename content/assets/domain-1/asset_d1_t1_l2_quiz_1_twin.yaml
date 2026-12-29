@@ -1,0 +1,63 @@
+asset_id: asset_d1_t1_l2_quiz_1_twin
+lesson_id: topic-1-1-lesson-2
+widget_kind: concept_check
+title: "Twin 1: A Tool Name Used as an ID"
+check_id: chk_d1_t1_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_dispatch_tool_use
+twin_of_asset_id: asset_d1_t1_l2_quiz_1
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  Have the learner match each assistant tool_use id (toolu_94, toolu_95) against the
+  tool_use_id fields in the next user message. Writing the tool name instead of toolu_94
+  causes an API validation error.
+prompt_markdown: >-
+  A feature-flag helper runs both requested tools and sends the messages above back to
+  Claude. The Messages API rejects the request with a validation error. What caused the
+  rejection?
+code_language: json
+code_snippet: |
+  [
+    { "role": "user", "content": "Check dark_mode rules and rollout percent." },
+    { "role": "assistant", "content": [
+      { "type": "tool_use", "id": "toolu_94", "name": "get_flag_rules", "input": { "flag": "dark_mode" } },
+      { "type": "tool_use", "id": "toolu_95", "name": "get_rollout_pct", "input": { "flag": "dark_mode" } }
+    ] },
+    { "role": "user", "content": [
+      { "type": "tool_result", "tool_use_id": "get_flag_rules", "content": "{\"beta\": true}" },
+      { "type": "tool_result", "tool_use_id": "toolu_95", "content": "25%" }
+    ] }
+  ]
+options:
+  - option_id: opt_t1121a_k7m2
+    label: "The `toolu_94` `tool_use` block has a mismatched `tool_use_id` in the next `user` message"
+  - option_id: opt_t1121b_p4w9
+    label: "The `toolu_95` `tool_use` block has a mismatched `tool_use_id` in the next `user` message"
+  - option_id: opt_t1121c_r8n3
+    label: "The `assistant` message omitted the `toolu_94` `tool_use` block from conversation history"
+  - option_id: opt_t1121d_v2q6
+    label: "The `assistant` message omitted the `toolu_95` `tool_use` block from conversation history"
+server_only:
+  correct_option_ids:
+    - opt_t1121a_k7m2
+  per_option_rationales:
+    opt_t1121a_k7m2: "The first `tool_result` put the tool name `get_flag_rules` in `tool_use_id` instead of `toolu_94`. The API matches results strictly by exact `tool_use_id`, so `toolu_94` is unmatched and rejected."
+    opt_t1121b_p4w9: "In the snippet above, `toolu_95` is already paired properly with `\"tool_use_id\": \"toolu_95\"` in the following `user` message."
+    opt_t1121c_r8n3: "The `assistant` message kept the `toolu_94` `tool_use` block intact in conversation history alongside `toolu_95`."
+    opt_t1121d_v2q6: "The `assistant` message kept the `toolu_95` `tool_use` block intact in conversation history alongside `toolu_94`."
+  explanation_summary: "Your harness must pair each `tool_result` to its `tool_use` block using the exact `id` string, not the tool name. Because the `user` message used `get_flag_rules` instead of `toolu_94`, `toolu_94` has no matching `tool_result` and the Messages API rejects the request."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

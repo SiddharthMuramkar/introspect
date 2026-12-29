@@ -18,6 +18,8 @@ import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { isAllowedOfficialUrl } from '@/lib/lesson/citations';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import { getServerClock } from '@/lib/testing/adapters';
+import type { ClientCalendarContext } from '@/lib/recall/calendar';
+import { recordLessonFinishedInTx } from '@/lib/recall/service';
 import {
   groupChunksBySection,
   numberSections,
@@ -106,9 +108,10 @@ export async function assertTurnFenceInTx(
 export interface TutorSessionRow {
   id: string;
   learnerId: string;
-  sessionKind: 'lesson' | 'debrief';
+  sessionKind: 'lesson' | 'debrief' | 'recall';
   lessonId: string | null;
   attemptId: string | null;
+  recallDate?: string | null;
   pinnedContentReleaseId: string;
   pinnedCorpusNamespace: string;
   currentBeatIndex: number;
@@ -138,9 +141,10 @@ export interface StoredMessageRow {
 export interface RawTutorSessionRow {
   id: string;
   learner_id: string;
-  session_kind: 'lesson' | 'debrief';
+  session_kind: 'lesson' | 'debrief' | 'recall';
   lesson_id: string | null;
   attempt_id: string | null;
+  recall_date?: string | null;
   pinned_content_release_id: string;
   pinned_corpus_namespace: string;
   current_beat_index: number;
@@ -261,6 +265,7 @@ function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
     sessionKind: row.session_kind,
     lessonId: row.lesson_id,
     attemptId: row.attempt_id,
+    recallDate: row.recall_date ?? null,
     pinnedContentReleaseId: row.pinned_content_release_id,
     pinnedCorpusNamespace: row.pinned_corpus_namespace,
     currentBeatIndex: Number(row.current_beat_index),
@@ -465,7 +470,7 @@ export async function getTutorSessionForLearner(
   learnerId: string
 ): Promise<TutorSessionRow | null> {
   const res = await dbQuery<RawTutorSessionRow>(
-    `SELECT id, learner_id, session_kind, lesson_id, attempt_id,
+    `SELECT id, learner_id, session_kind, lesson_id, attempt_id, recall_date,
             pinned_content_release_id, pinned_corpus_namespace, current_beat_index,
             lesson_view, quiz_question_index,
             compaction_summary_json, compaction_version, preloaded_at, preload_version,
@@ -485,19 +490,25 @@ export async function createOrGetPinnedLessonSession(params: {
   pinnedContentReleaseId: string;
   pinnedCorpusNamespace: string;
   totalBeats: number;
+  fromQuestions?: boolean;
+  fromLookup?: boolean;
 }): Promise<{ session: TutorSessionRow; isNew: boolean; progress: LessonProgressDTO }> {
   const now = getServerClock().now();
   const safeTotalBeats = Math.max(1, params.totalBeats);
 
   return withTransaction(async (client) => {
     const newId = `tsess_${crypto.randomUUID().replace(/-/g, '')}`;
+    // Read-only lookup opens (#188) must not look like a fresh Step visit in
+    // Course Home's #190 Priority 6 check (`tutor_sessions.updated_at > testCompletedAt`),
+    // so seed a brand-new lookup session with epoch-0 `updated_at` until the Learner interacts.
+    const initialUpdatedAt = params.fromLookup ? new Date(0) : now;
     const insertRes = await client.query<RawTutorSessionRow>(
       `INSERT INTO tutor_sessions (
          id, learner_id, session_kind, lesson_id, attempt_id,
          pinned_content_release_id, pinned_corpus_namespace,
          current_beat_index, compaction_version, created_at, updated_at
        )
-       VALUES ($1, $2, 'lesson', $3, NULL, $4, $5, 0, 0, $6, $6)
+       VALUES ($1, $2, 'lesson', $3, NULL, $4, $5, 0, 0, $6, $7)
        ON CONFLICT (learner_id, lesson_id) WHERE session_kind = 'lesson'
        DO NOTHING
        RETURNING id, learner_id, session_kind, lesson_id, attempt_id,
@@ -512,6 +523,7 @@ export async function createOrGetPinnedLessonSession(params: {
         params.pinnedContentReleaseId,
         params.pinnedCorpusNamespace,
         now,
+        initialUpdatedAt,
       ]
     );
 
@@ -538,28 +550,39 @@ export async function createOrGetPinnedLessonSession(params: {
       session = mapTutorSessionRow(existingRes.rows[0]);
     }
 
-    // Initialize lesson_progress to in_progress if not yet created or still not_started
+    const skipWorkBump = Boolean(params.fromQuestions || params.fromLookup);
+    // Initialize lesson_progress to in_progress (unless opened from /questions or lookup) and bump
+    // last_worked_at on normal lesson opens in this single upsert (0 extra queries).
     const progRes = await client.query<RawLessonProgressRow>(
       `INSERT INTO lesson_progress (
          learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, updated_at
+         completed_beats_json, updated_at, last_worked_at
        )
-       VALUES ($1, $2, 'in_progress', 0, $3, '[]', $4)
+       VALUES (
+         $1, $2,
+         CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
+         0, $3, '[]', $4,
+         CASE WHEN $5::boolean THEN NULL ELSE $4::timestamptz END
+       )
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET status = CASE
-                WHEN lesson_progress.status = 'not_started' THEN 'in_progress'
+                WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN 'in_progress'
                 ELSE lesson_progress.status
               END,
               total_beats = GREATEST(lesson_progress.total_beats, EXCLUDED.total_beats),
               updated_at = CASE
-                WHEN lesson_progress.status = 'not_started' THEN EXCLUDED.updated_at
+                WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN EXCLUDED.updated_at
                 ELSE lesson_progress.updated_at
+              END,
+              last_worked_at = CASE
+                WHEN NOT $5::boolean THEN EXCLUDED.last_worked_at
+                ELSE lesson_progress.last_worked_at
               END
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
                  completed_beats_json, completed_at, updated_at,
                  last_quiz_correct_count, last_quiz_total_count,
                  last_quiz_missed_beats_json, quiz_retake_in_progress`,
-      [params.learnerId, params.lessonId, safeTotalBeats, now]
+      [params.learnerId, params.lessonId, safeTotalBeats, now, skipWorkBump]
     );
 
     return {
@@ -572,15 +595,16 @@ export async function createOrGetPinnedLessonSession(params: {
 
 export async function markTutorSessionPreloaded(
   sessionId: string,
-  preloadVersion?: number
+  preloadVersion?: number,
+  options?: { preserveUpdatedAt?: boolean }
 ): Promise<void> {
   const now = getServerClock().now();
+  const updatedAtClause = options?.preserveUpdatedAt ? '' : ',\n            updated_at = $2';
   if (preloadVersion !== undefined) {
     await dbQuery(
       `UPDATE tutor_sessions
           SET preloaded_at = COALESCE(preloaded_at, $2),
-              preload_version = GREATEST(preload_version, $3),
-              updated_at = $2
+              preload_version = GREATEST(preload_version, $3)${updatedAtClause}
         WHERE id = $1`,
       [sessionId, now, preloadVersion]
     );
@@ -588,8 +612,7 @@ export async function markTutorSessionPreloaded(
   }
   await dbQuery(
     `UPDATE tutor_sessions
-        SET preloaded_at = COALESCE(preloaded_at, $2),
-            updated_at = $2
+        SET preloaded_at = COALESCE(preloaded_at, $2)${updatedAtClause}
       WHERE id = $1`,
     [sessionId, now]
   );
@@ -935,6 +958,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     targetPreloadVersion?: number;
     forceRefresh?: boolean;
     skipLock?: boolean;
+    preserveUpdatedAt?: boolean;
   }
 ): Promise<RefreshTutorPreloadCitationsResult> {
   const now = getServerClock().now();
@@ -1076,8 +1100,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   await client.query(
     `UPDATE tutor_sessions
         SET preloaded_at = ${params.forceRefresh ? '$2' : 'COALESCE(preloaded_at, $2)'},
-            preload_version = GREATEST(preload_version, $3),
-            updated_at = $2
+            preload_version = GREATEST(preload_version, $3)${params.preserveUpdatedAt ? '' : ',\n            updated_at = $2'}
       WHERE id = $1`,
     [params.sessionId, now, targetVersion]
   );
@@ -1094,6 +1117,7 @@ export async function refreshTutorSessionPreloadCitations(params: {
   chunks: ReadonlyArray<RetrievedChunk>;
   defaultCorpusVersion: string;
   targetPreloadVersion?: number;
+  preserveUpdatedAt?: boolean;
 }): Promise<RefreshTutorPreloadCitationsResult> {
   return withTransaction((client) =>
     refreshTutorSessionPreloadCitationsInTx(client, params)
@@ -1458,6 +1482,9 @@ export async function applyLessonProgressMutation(params: {
   allQuizQuestionsGraded?: boolean;
   expectedPinnedContentReleaseId?: string;
   fencedTurn?: { turnId: string; expectedGeneration: number };
+  calendarCtx?: ClientCalendarContext | null;
+  skipRecall?: boolean;
+  fromQuestions?: boolean;
   onLockedBeforeCommit?: (
     client: PoolClient,
     txState: {
@@ -1524,19 +1551,27 @@ export async function applyLessonProgressMutation(params: {
       }
     }
 
+    const skipWorkBump =
+      params.mutation.action === 'go_to_beat' && Boolean(params.fromQuestions);
+
     const progRes = await client.query<RawLessonProgressRow>(
       `INSERT INTO lesson_progress (
          learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, updated_at
+         completed_beats_json, updated_at, last_worked_at
        )
-       VALUES ($1, $2, 'in_progress', 0, $3, '[]', $4)
+       VALUES (
+         $1, $2,
+         CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
+         0, $3, '[]', $4,
+         CASE WHEN $5::boolean THEN NULL ELSE $4::timestamptz END
+       )
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET total_beats = EXCLUDED.total_beats
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
                  completed_beats_json, completed_at, updated_at,
                  last_quiz_correct_count, last_quiz_total_count,
                  last_quiz_missed_beats_json, quiz_retake_in_progress`,
-      [params.learnerId, lessonId, totalBeats, now]
+      [params.learnerId, lessonId, totalBeats, now, skipWorkBump]
     );
 
     const current = mapLessonProgressRow(progRes.rows[0]);
@@ -1544,7 +1579,7 @@ export async function applyLessonProgressMutation(params: {
     const completedSet = new Set<number>(current.completedBeats);
     let nextBeatIndex = current.currentBeatIndex;
     let nextStatus: LessonProgressStatus =
-      current.status === 'not_started' ? 'in_progress' : current.status;
+      !skipWorkBump && current.status === 'not_started' ? 'in_progress' : current.status;
     let completedAt: Date | null = current.completedAt ? new Date(current.completedAt) : null;
     let nextLessonView: LessonViewMode = lockedSession.lessonView;
     let nextQuizQuestionIndex = lockedSession.quizQuestionIndex;
@@ -1720,7 +1755,8 @@ export async function applyLessonProgressMutation(params: {
               total_beats = $5,
               completed_beats_json = $6,
               completed_at = $7,
-              updated_at = $8,
+              updated_at = CASE WHEN $13::boolean THEN updated_at ELSE $8 END,
+              last_worked_at = CASE WHEN $13::boolean THEN last_worked_at ELSE $8 END,
               last_quiz_correct_count = $9,
               last_quiz_total_count = $10,
               last_quiz_missed_beats_json = $11,
@@ -1743,8 +1779,18 @@ export async function applyLessonProgressMutation(params: {
         nextLastQuizTotalCount,
         JSON.stringify(nextLastQuizMissedBeats),
         nextQuizRetakeInProgress,
+        skipWorkBump,
       ]
     );
+
+    if (mutation.action === 'complete_lesson' && !params.skipRecall) {
+      await recordLessonFinishedInTx(client, {
+        learnerId: params.learnerId,
+        lessonId,
+        calendarCtx: params.calendarCtx ?? null,
+        now,
+      });
+    }
 
     await client.query(
       `UPDATE tutor_sessions

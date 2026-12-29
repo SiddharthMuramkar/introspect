@@ -1,0 +1,41 @@
+asset_id: asset_ll_d1_quiz_2_twin
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Greenhouse Controller Twin 2"
+check_id: chk_ll_d1_q2_twin
+check_kind: single_choice
+covers_beat_id: beat_1_route_flow
+twin_of_asset_id: asset_ll_d1_quiz_2
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+tutor_notes: Synthetic twin for asset_ll_d1_quiz_2 in look-lock fixture.
+prompt_markdown: >-
+  A greenhouse irrigation script executes `Read Soil Sensor` after a `tool_use`
+  stop reason. How should the script send the sensor reading back to Claude on
+  the next request?
+options:
+  - option_id: opt_lt2a3k9m1p
+    label: "As a `tool_result` block inside the next user message"
+  - option_id: opt_lt2b4n8q2r
+    label: "By editing the `stop_reason` field on the previous assistant turn"
+  - option_id: opt_lt2c5v7w3x
+    label: "As a standalone system prompt replacement with no history"
+  - option_id: opt_lt2d6z6y4b
+    label: "In a local CSV file without sending it in `messages`"
+server_only:
+  correct_option_ids:
+    - opt_lt2a3k9m1p
+  per_option_rationales:
+    opt_lt2a3k9m1p: "Matched `tool_result` blocks in the next user message satisfy the tool-use contract."
+    opt_lt2b4n8q2r: "Previous assistant `stop_reason` metadata is read-only and does not pass tool output."
+    opt_lt2c5v7w3x: "Dropping message history loses the pending tool request and breaks turn correlation."
+    opt_lt2d6z6y4b: "Saving locally without returning a `tool_result` leaves the model without the sensor data."
+  explanation_summary: "Return each executed tool's output inside a matched `tool_result` block appended to the next user message."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: agent-sdk/agent-loop
+      scope_constraint: standard

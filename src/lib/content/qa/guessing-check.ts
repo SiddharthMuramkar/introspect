@@ -637,7 +637,7 @@ export function evaluateReleaseGuessingChecks(
     for (const loadedAsset of bundle.assets) {
       const asset = loadedAsset.asset;
       if (asset.widget_kind !== 'concept_check') continue;
-      const isQuiz = quizIds.has(asset.asset_id);
+      const isQuiz = quizIds.has(asset.asset_id) || Boolean(asset.twin_of_asset_id);
       const q: GuessingQuestion = {
         questionId: asset.asset_id,
         source: isQuiz ? 'lesson_quiz' : 'lesson_step_check',

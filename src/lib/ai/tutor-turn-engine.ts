@@ -41,11 +41,12 @@ import {
 import {
   ExtraWidgetStepCapReachedError,
   getProductionSurfaceInternal,
+  listProductionSurfaces,
   patchProductionSurfaceByTutorFenced,
   upsertProductionSurface,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
-import { loadLessonFacts } from '@/lib/content/lesson-facts';
+import { loadLessonFacts, loadLessonGuideDifferences } from '@/lib/content/lesson-facts';
 import {
   getActiveReleasePair,
   type ActiveReleasePairDTO,
@@ -70,12 +71,18 @@ import {
   finalizeTutorTurnFenced,
   getTutorSessionForLearner,
   hasCommittedUserMessageForLogicalTurn,
+  listTutorSessionCitations,
+  listTutorSessionMessages,
   saveRunningTurnProgressFenced,
   startRunningTurnTracking,
   upsertTutorSessionCitations,
   type StoredMessageRow,
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
+import {
+  getRecallQuestionContextForTutor,
+  type RecallTutorContext,
+} from '@/lib/recall/service';
 import { saveMarkExcerpt } from '@/lib/db/mark-excerpts';
 import {
   getDebriefStrategy,
@@ -192,6 +199,9 @@ import {
   searchedSource,
   stepSourcesLines,
 } from './prompt/sources-block';
+import { lessonCitationRulesSection } from './prompt/citation-rules';
+import { questionOnScreenLines } from './prompt/question-on-screen-block';
+import { trustBoundarySection } from './prompt/trust-boundary';
 import {
   onlyChecksOnScreen,
   questionOfSurface,
@@ -705,6 +715,7 @@ async function runProductionTutorTurnRegistered(
   let initialSurfaces: PersistedSurfaceDTO[];
   let initialCitations: CitationRecord[];
   let debriefContext: LoadedDebriefSessionContext | null = null;
+  let recallContext: RecallTutorContext | null = null;
   let lessonLoadedContext: Extract<
     Awaited<ReturnType<typeof startOrResumeLessonSession>>,
     { ok: true }
@@ -713,12 +724,55 @@ async function runProductionTutorTurnRegistered(
   if (hasVerifiedSession && params.existingSession) {
     sessionRow = params.existingSession;
     const isDebrief = sessionRow.sessionKind === 'debrief';
+    const isRecallInit = sessionRow.sessionKind === 'recall';
     const resolvedActivePairPromise =
       params.activeReleasePair !== undefined
         ? Promise.resolve(params.activeReleasePair)
         : getDbPool().then((pool) => getActiveReleasePair(pool));
 
-    if (isDebrief) {
+    if (isRecallInit) {
+      const [loadedRecall, loadedMessages, loadedSurfaces, loadedCitations, resolvedPair, hasUserMsg] =
+        await Promise.all([
+          getRecallQuestionContextForTutor({
+            sessionId,
+            learnerId,
+            surfaceId: requestBody.widgetEvent?.surfaceId ?? null,
+            questionIndex:
+              typeof requestBody.quizQuestionIndex === 'number'
+                ? requestBody.quizQuestionIndex
+                : null,
+          }),
+          listTutorSessionMessages(sessionId),
+          listProductionSurfaces(sessionId),
+          listTutorSessionCitations(sessionId),
+          resolvedActivePairPromise,
+          hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
+        ]);
+      activePair = resolvedPair;
+      alreadyHasUserMessage = hasUserMsg;
+      if (!loadedRecall) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId,
+          learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'session_load_failed',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        });
+        throw new Error('Recall question session not found');
+      }
+      recallContext = loadedRecall;
+      loadedSession = sessionRow;
+      committedMessages = loadedMessages;
+      initialSurfaces = loadedSurfaces;
+      initialCitations = loadedCitations;
+    } else if (isDebrief) {
       const focusPos = extractFocusItemPositionFromRequest(requestBody);
       const [loadedDebrief, resolvedPair, hasUserMsg] = await Promise.all([
         loadDebriefSessionById({
@@ -821,7 +875,45 @@ async function runProductionTutorTurnRegistered(
       throw new Error('Session not found');
     }
 
-    if (sessionRow.sessionKind === 'debrief') {
+    if (sessionRow.sessionKind === 'recall') {
+      const [loadedRecall, loadedMessages, loadedSurfaces, loadedCitations] =
+        await Promise.all([
+          getRecallQuestionContextForTutor({
+            sessionId,
+            learnerId,
+            surfaceId: requestBody.widgetEvent?.surfaceId ?? null,
+            questionIndex:
+              typeof requestBody.quizQuestionIndex === 'number'
+                ? requestBody.quizQuestionIndex
+                : null,
+          }),
+          listTutorSessionMessages(sessionId),
+          listProductionSurfaces(sessionId),
+          listTutorSessionCitations(sessionId),
+        ]);
+      if (!loadedRecall) {
+        await finalizeTutorTurnFenced({
+          turnId: turn.id,
+          sessionId,
+          learnerId,
+          logicalTurnId: turn.logicalTurnId,
+          expectedGeneration: turn.generation,
+          status: 'failed',
+          finishReason: 'session_load_failed',
+          inputTokens: null,
+          completionTokens: null,
+          cachedTokens: null,
+          userMessageText: null,
+          assistantMessageText: null,
+        });
+        throw new Error('Recall question session not found');
+      }
+      recallContext = loadedRecall;
+      loadedSession = sessionRow;
+      committedMessages = loadedMessages;
+      initialSurfaces = loadedSurfaces;
+      initialCitations = loadedCitations;
+    } else if (sessionRow.sessionKind === 'debrief') {
       const focusPos = extractFocusItemPositionFromRequest(requestBody);
       const loadedDebrief = await loadDebriefSessionById({
         learnerId,
@@ -888,15 +980,16 @@ async function runProductionTutorTurnRegistered(
   }
 
   const isDebrief = sessionRow.sessionKind === 'debrief';
-  const effectiveLessonView = !isDebrief
+  const isRecall = sessionRow.sessionKind === 'recall';
+  const effectiveLessonView = !isDebrief && !isRecall
     ? (requestBody.lessonView ?? turn.lessonView ?? loadedSession.lessonView ?? 'step')
     : 'step';
-  const effectiveQuizQuestionIndex = !isDebrief
+  const effectiveQuizQuestionIndex = !isDebrief && !isRecall
     ? (typeof requestBody.quizQuestionIndex === 'number'
         ? requestBody.quizQuestionIndex
         : loadedSession.quizQuestionIndex)
     : 0;
-  const isLessonStepView = !isDebrief && effectiveLessonView === 'step';
+  const isLessonStepView = !isDebrief && !isRecall && effectiveLessonView === 'step';
 
   // Resolve Neon's active (content_release_id, pinecone_namespace) ONCE for this turn
   const resolvedNamespace =
@@ -1410,18 +1503,37 @@ async function runProductionTutorTurnRegistered(
   const [
     turnSources,
     lessonFacts,
+    lessonGuideDifferences,
     questionOnScreen,
     releaseSimulatorAssets,
     openQuestionsOnPage,
   ] = await Promise.all([
     resolveTurnSources({
       ...turnContext,
+      recallContext:
+        isRecall && recallContext
+          ? {
+              sessionId,
+              lessonId: recallContext.lessonId,
+              beatId: recallContext.beatId,
+              shownContent: [
+                ...committedMessages.map((r) => r.message),
+                ...initialSurfaces,
+              ],
+            }
+          : null,
       citations: initialCitations,
       activeRelease: activePair,
       fencedTurn,
     }),
     lessonLoadedContext
       ? loadLessonFacts({
+          activeRelease: activePair,
+          lessonId: lessonLoadedContext.lesson.lessonId,
+        })
+      : [],
+    lessonLoadedContext
+      ? loadLessonGuideDifferences({
           activeRelease: activePair,
           lessonId: lessonLoadedContext.lesson.lessonId,
         })
@@ -1464,7 +1576,98 @@ async function runProductionTutorTurnRegistered(
       outOfScopeRules: context.outOfScopeRules,
     });
 
-  if (isDebrief && debriefContext) {
+  const recallActiveSurface =
+    isRecall && recallContext
+      ? initialSurfaces.find((s) => s.surfaceId === recallContext!.surfaceId) ?? null
+      : null;
+  const recallQuestionOnScreen: QuestionOnScreen | null =
+    isRecall && recallContext && recallActiveSurface
+      ? questionOfSurface(
+          {
+            surfaceId: recallActiveSurface.surfaceId,
+            widgetKind: recallActiveSurface.widgetKind,
+            state: recallActiveSurface.state ?? {},
+            publicSnapshot: recallActiveSurface.createSurfaceMessage,
+          },
+          'recall_question',
+          recallContext.questionIndex + 1
+        )
+      : null;
+  if (isRecall && recallQuestionOnScreen) {
+    questionNow = recallQuestionOnScreen;
+  }
+
+  if (isRecall && recallContext) {
+    const factLines = recallContext.checkedFacts.flatMap((f) => {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) return [];
+      const obj = f as Record<string, unknown>;
+      const rawWrong =
+        typeof obj.wrong_belief === 'string'
+          ? obj.wrong_belief
+          : typeof obj.wrongBelief === 'string'
+            ? obj.wrongBelief
+            : '';
+      const rawFact = typeof obj.fact === 'string' ? obj.fact : '';
+      const wrongBelief = rawWrong.replace(/\s+/g, ' ').trim();
+      const factText = rawFact.replace(/\s+/g, ' ').trim();
+      if (!factText) return [];
+      const sources = Array.isArray(obj.sources) ? obj.sources : [];
+      const suffix = sources.length === 0 ? ' (no passage)' : '';
+      return [
+        wrongBelief
+          ? `- Some believe: ${wrongBelief} In fact: ${factText}${suffix}`
+          : `- In fact: ${factText}${suffix}`,
+      ];
+    });
+    const refLines = recallContext.sourceRefs.map(
+      (r) => `- ${r.refType}: ${r.refValue} (${r.scopeConstraint})`
+    );
+    const originPolicy = recallContext.answered
+      ? `The Learner has answered this question. It comes from Lesson "${recallContext.lessonTitle}", Step "${recallContext.stepTitle}". You may explain it freely and point them to that Step if helpful.`
+      : 'Do not name the Topic, Lesson, or Step this question came from before the Learner answers.';
+    const recallStepSourceLines =
+      messageSources.stepSources.length > 0
+        ? stepSourcesLines(messageSources.stepSources)
+        : [];
+    const immutableSystemPrompt = [
+      'You are Introclaude, a concise, encouraging tutor helping the Learner review a question from an earlier lesson.',
+      'Only the `search_docs` tool is available in this review view. Do not promise interactive widgets.',
+      originPolicy,
+      '',
+      trustBoundarySection(),
+      '',
+      lessonCitationRulesSection(),
+      ...(recallContext.answered && recallContext.twinTutorNotes
+        ? ['', 'Author tutor notes (explain in your own words):', recallContext.twinTutorNotes]
+        : []),
+      ...(factLines.length > 0
+        ? [
+            '',
+            'Checked facts for this concept (private notes; never mention this list or use it to give away an unanswered question):',
+            ...factLines,
+          ]
+        : []),
+      ...(refLines.length > 0 ? ['', 'Grounded source references:', ...refLines] : []),
+      ...(recallStepSourceLines.length > 0 ? ['', ...recallStepSourceLines] : []),
+      '',
+      ...questionOnScreenLines(recallQuestionOnScreen),
+    ].join('\n');
+
+    const promptMessages: UIMessage[] = committedMessages.map((m) => m.message);
+    if (incomingUserMessage) {
+      promptMessages.push(incomingUserMessage);
+    }
+    const serializedChars =
+      immutableSystemPrompt.length +
+      promptMessages.reduce((acc, m) => acc + JSON.stringify(m).length, 0);
+    compacted = {
+      immutableSystemPrompt,
+      promptMessages,
+      compacted: false,
+      updatedSummary: null,
+      projectedInputTokens: Math.ceil(serializedChars / 4),
+    };
+  } else if (isDebrief && debriefContext) {
     compacted = buildDebriefCompactedPromptContext({
       immutableSystemPrompt: debriefSystemPrompt(debriefContext, messageSources.prefixCitations, {
         passages: messageSources.prefixPassages,
@@ -1496,6 +1699,7 @@ async function runProductionTutorTurnRegistered(
       beats: lessonLoadedContext.beats,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
       facts: lessonFacts,
+      guideDifferences: lessonGuideDifferences,
     };
     const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
       ...systemPromptParams,
@@ -3679,25 +3883,29 @@ async function runProductionTutorTurnRegistered(
           : {};
       const extraDebriefToolNames = Object.keys(extraDebriefTools);
 
-      const tools: Record<string, Tool> = isDebrief
+      const tools: Record<string, Tool> = isRecall
         ? {
             search_docs: allTools.search_docs,
-            open_concept_check: allTools.open_concept_check,
-            open_config_inspector: allTools.open_config_inspector,
-            open_architecture_diagram: allTools.open_architecture_diagram,
-            patch_widget: allTools.patch_widget,
-            ...extraDebriefTools,
           }
-        : {
-            search_docs: allTools.search_docs,
-            show_another_way: allTools.show_another_way,
-            open_config_inspector: allTools.open_config_inspector,
-            open_architecture_diagram: allTools.open_architecture_diagram,
-            open_simulation_lab: allTools.open_simulation_lab,
-            open_scenario_walkthrough: allTools.open_scenario_walkthrough,
-            open_concept_check: allTools.open_concept_check,
-            patch_widget: allTools.patch_widget,
-          };
+        : isDebrief
+          ? {
+              search_docs: allTools.search_docs,
+              open_concept_check: allTools.open_concept_check,
+              open_config_inspector: allTools.open_config_inspector,
+              open_architecture_diagram: allTools.open_architecture_diagram,
+              patch_widget: allTools.patch_widget,
+              ...extraDebriefTools,
+            }
+          : {
+              search_docs: allTools.search_docs,
+              show_another_way: allTools.show_another_way,
+              open_config_inspector: allTools.open_config_inspector,
+              open_architecture_diagram: allTools.open_architecture_diagram,
+              open_simulation_lab: allTools.open_simulation_lab,
+              open_scenario_walkthrough: allTools.open_scenario_walkthrough,
+              open_concept_check: allTools.open_concept_check,
+              patch_widget: allTools.patch_widget,
+            };
 
       const modelMessages = await convertToModelMessages(compacted.promptMessages, {
         tools,
@@ -3725,6 +3933,9 @@ async function runProductionTutorTurnRegistered(
       //   at 2 extra widgets per step).
       function availableToolNames(): string[] {
         const canSearch = verifiedSearchEvidence.length === 0 && !searchDegraded && searchAttempts < 2;
+        if (isRecall) {
+          return canSearch ? ['search_docs'] : [];
+        }
         if (isDebrief) {
           const candidates = [
             'search_docs',

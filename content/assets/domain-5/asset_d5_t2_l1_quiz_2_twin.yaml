@@ -1,0 +1,57 @@
+asset_id: asset_d5_t2_l1_quiz_2_twin
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Twin 2: One Active Staging Preview"
+check_id: chk_d5_t2_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_resolving_ambiguity
+twin_of_asset_id: asset_d5_t2_l1_quiz_2
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Check how many live records actually match the request. Asking to disambiguate is essential
+  when two active targets fit, while one clear live match within authority can be executed
+  and reported.
+prompt_markdown: >-
+  A developer messages a preview-deploy bot: "Pause the staging preview for `catalog-web`."
+  A read-only lookup returns two records for `catalog-web`: `prev-412`, already deleted
+  yesterday, and `prev-489`, the sole active staging preview. Pausing staging previews is
+  within the bot's delegated authority. What should the bot do next?
+options:
+  - option_id: opt_t5212a_j9v4
+    label: "Pause `prev-489` right away and reply with its ID confirming that staging preview is paused"
+  - option_id: opt_t5212b_t2q8
+    label: "Ask the developer which record to pause, listing `prev-412` beside `prev-489` with their status details"
+  - option_id: opt_t5212c_m7x3
+    label: "Escalate to the release lead because the lookup returned two history records for `catalog-web`"
+  - option_id: opt_t5212d_h5r6
+    label: "Ask the developer for a commit SHA first before touching any staging preview environment"
+server_only:
+  correct_option_ids:
+    - opt_t5212a_j9v4
+  per_option_rationales:
+    opt_t5212a_j9v4: "Because `prev-412` was already deleted, `prev-489` is the single live record matching the request and pausing it is authorized. Act directly and report exactly which preview changed."
+    opt_t5212b_t2q8: "Listing options and asking applies when multiple live records could match. Offering an already-deleted preview adds an unnecessary turn when only `prev-489` is active."
+    opt_t5212c_m7x3: "Pausing a staging preview sits within the bot's authority and only one live record matches, so handing off to a release lead creates needless delay."
+    opt_t5212d_h5r6: "Asking for another identifier is right when zero exact live records match, not when one live staging preview already fits the request unambiguously."
+  explanation_summary: "The deciding fact flipped here: unlike two active bookings that require clarifying first, `prev-412` was already deleted so `prev-489` is the single live matching record. When one live target clearly fits within delegated authority, execute the action and state clearly what changed."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

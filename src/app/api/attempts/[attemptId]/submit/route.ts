@@ -5,6 +5,7 @@ import { assertNoSecretFields } from '@/lib/content/projections';
 import { submitAttempt } from '@/lib/assessments/service';
 import { assessmentNeonOutage, recoverAssessmentOutage } from '@/lib/assessments/outage-receipt';
 import { isNeonOutageError } from '@/lib/limits/degradation';
+import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
 import { recordInterruptedMockIncident } from '@/lib/telemetry/incidents';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
@@ -48,6 +49,7 @@ export async function POST(
     const result = await submitAttempt({
       learnerId: learner.learnerId,
       attemptId,
+      calendarCtx: readCalendarContextFromRequest(request),
     });
 
     if (!result.ok) {

@@ -1,0 +1,41 @@
+asset_id: asset_ll_d2_quiz_1_twin
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Bike Shop Tools Twin 1"
+check_id: chk_ll_d2_q1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_tool_boundary
+twin_of_asset_id: asset_ll_d2_quiz_1
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+tutor_notes: Synthetic twin for asset_ll_d2_quiz_1 in look-lock fixture.
+prompt_markdown: >-
+  A bicycle repair shop registers two tools, `lookup_service` and `find_service`,
+  with nearly identical descriptions. Why does Claude keep calling the wrong one
+  for brake tune-up requests?
+options:
+  - option_id: opt_lt4a1k6m9p
+    label: "Neither description gives a clear boundary for when to pick it instead of the other"
+  - option_id: opt_lt4b2n5q8r
+    label: "The API refuses to evaluate tool descriptions shorter than 500 words"
+  - option_id: opt_lt4c3v4w7x
+    label: "Registering two tools in one request disables input schema checking"
+  - option_id: opt_lt4d4z3y6b
+    label: "Tool names containing underscores always route to the first listed tool"
+server_only:
+  correct_option_ids:
+    - opt_lt4a1k6m9p
+  per_option_rationales:
+    opt_lt4a1k6m9p: "Distinct names, typed schemas, and explicit boundary notes tell the model which tool fits each input."
+    opt_lt4b2n5q8r: "Concise, clear descriptions work better than arbitrary word counts."
+    opt_lt4c3v4w7x: "Multiple tools keep full schema definitions on every request."
+    opt_lt4d4z3y6b: "Underscores in tool names do not affect tool selection order."
+  explanation_summary: "Give each tool a distinct name, concrete input schema, and explicit boundary explaining when to use it instead of neighboring tools."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

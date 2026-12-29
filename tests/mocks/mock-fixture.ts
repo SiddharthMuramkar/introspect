@@ -137,7 +137,12 @@ const MOCK_60_ITEM_TASK_STATEMENTS: readonly string[] = [
   '5.1', '5.2', '5.2',
 ];
 
-const ARCHETYPES = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'] as const;
+const MOCK_SCENARIO_ARCHETYPES: Record<number, readonly ['A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6', 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6', 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6', 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6']> = {
+  1: ['A1', 'A3', 'A5', 'A6'],
+  2: ['A1', 'A2', 'A4', 'A6'],
+  3: ['A3', 'A4', 'A2', 'A5'],
+  4: ['A1', 'A4', 'A5', 'A6'],
+};
 
 const SCENARIO_TITLES = [
   'Northstar Financial Refund & Escalation Orchestrator',
@@ -426,7 +431,7 @@ export async function seedFullMockExamCourseRelease(
           const scenarioNum = sIdx + 1;
           const scenarioId = `mock${mockNum}_s${scenarioNum}`;
           scenarioIds.push(scenarioId);
-          const archetype = ARCHETYPES[(mockNum + sIdx - 1) % ARCHETYPES.length];
+          const archetype = MOCK_SCENARIO_ARCHETYPES[mockNum][sIdx];
           const scTitle = SCENARIO_TITLES[sIdx];
           const bodyMarkdown = buildLongScenarioBody(mockNum, scenarioNum, scTitle);
           const artifacts = [

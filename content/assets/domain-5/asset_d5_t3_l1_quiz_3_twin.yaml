@@ -1,0 +1,58 @@
+asset_id: asset_d5_t3_l1_quiz_3_twin
+lesson_id: topic-5-3-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Three Hundred Random Webhook Audits"
+check_id: chk_d5_t3_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_stratified_human_sampling
+twin_of_asset_id: asset_d5_t3_l1_quiz_3
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Match the blind spot to the sampling design described in the prompt. Uniform random
+  sampling across 12,000 payloads leaves the rare 80-payload healthcare stratum nearly
+  unchecked (~2 payloads per week), requiring stratified sampling.
+prompt_markdown: >-
+  A B2B API platform runs a Claude extractor over 12,000 customer webhook payloads each week
+  to file CRM tickets. Roughly 80 payloads arrive from enterprise healthcare tenants whose
+  misparsed fields breach SLA terms. QA reviewers inspect 300 payloads weekly drawn
+  uniformly at random from all 12,000 and report 98.7% accuracy. What blind spot remains in
+  these QA numbers?
+options:
+  - option_id: opt_t5313a_w7f2
+    label: "High-confidence standard payloads, because drawing QA audits from low-confidence flags leaves confident errors unmeasured"
+  - option_id: opt_t5313b_v3q8
+    label: "Rare healthcare tenant payloads, because drawing QA audits uniformly from traffic leaves small strata nearly unchecked"
+  - option_id: opt_t5313c_h9m5
+    label: "Newly added partner schemas, because drawing QA audits from legacy templates skips newly onboarded webhook formats"
+  - option_id: opt_t5313d_x4c6
+    label: "Low-confidence flagged payloads, because drawing QA audits from auto-approved outputs leaves uncertain fields unverified"
+server_only:
+  correct_option_ids:
+    - opt_t5313b_v3q8
+  per_option_rationales:
+    opt_t5313a_w7f2: "Reviewers sampled uniformly across all 12,000 payloads rather than drawing audits from low-confidence flags, so high-confidence standard traffic dominates the 300 checked items."
+    opt_t5313b_v3q8: "Healthcare payloads are under 0.7% of traffic, so 300 uniform draws inspect roughly two per week—too few to measure SLA-critical accuracy without stratified sampling."
+    opt_t5313c_h9m5: "Uniform sampling across the live 12,000-payload stream does not restrict audits to legacy templates; new partner formats enter the draw as traffic arrives."
+    opt_t5313d_x4c6: "Reviewers drew uniformly from the entire 12,000 pool regardless of confidence score, rather than drawing audits from auto-approved outputs."
+  explanation_summary: "Uniform random sampling estimates high-volume routine traffic well while leaving rare, high-risk strata nearly unexamined (here ~2 of 80 healthcare payloads per week). Use stratified sampling to allocate dedicated review slices to risky or rare segments alongside a random slice of routine high-confidence extractions."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

@@ -1,0 +1,60 @@
+asset_id: asset_d4_t4_l1_quiz_3_twin
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Four Raw Webhook Review Alerts"
+check_id: chk_d4_t4_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_finding_verification_synthesis
+twin_of_asset_id: asset_d4_t4_l1_quiz_3
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >-
+  Walk through the synthesis pass rules on the 4 raw alerts: alerts 1 and 3 report the same
+  bug on verify-sig.ts:31, alert 2 names a concrete line on dispatch.ts:64, and alert 4
+  speculates about webhooks.ts with no code line. Log detected_pattern on each posted alert.
+prompt_markdown: >-
+  An automated CI bot inspects a webhook-router diff spanning `verify-sig.ts` and
+  `dispatch.ts`, collecting these four candidate alerts before posting to GitHub. Which
+  action should the synthesis step take?
+code_language: text
+code_snippet: |
+  1. verify-sig.ts:31  HMAC uses === instead of timingSafeEqual.
+  2. dispatch.ts:64    Retry backoff resets to zero after a 429 response.
+  3. verify-sig.ts:31  Timing-attack risk from === on signature check.
+  4. webhooks.ts       Other handlers here might skip signature checks.
+options:
+  - option_id: opt_t4413a_h3c7
+    label: "Merge alert 4 into 2, post alerts 2 and 3 with `detected_pattern`, and drop alert 1"
+  - option_id: opt_t4413b_t5x2
+    label: "Merge alert 3 into 1, post alerts 1 and 2 with `detected_pattern`, and drop alert 4"
+  - option_id: opt_t4413c_j8f6
+    label: "Merge alert 1 into 3, post alerts 3 and 4 with `detected_pattern`, and drop alert 2"
+  - option_id: opt_t4413d_z4b9
+    label: "Merge alert 2 into 4, post alerts 4 and 1 with `detected_pattern`, and drop alert 3"
+server_only:
+  correct_option_ids:
+    - opt_t4413b_t5x2
+  per_option_rationales:
+    opt_t4413a_h3c7: "Alert 4 has no code line and does not duplicate alert 2 (`dispatch.ts:64`), while dropping alert 1 discards the primary finding on `verify-sig.ts:31`."
+    opt_t4413b_t5x2: "Merging duplicate 3 into 1 removes redundant noise, keeping 2 preserves the concrete-line bug on `dispatch.ts:64`, dropping 4 removes no-line speculation, and `detected_pattern` tracks rules."
+    opt_t4413c_j8f6: "Alerts 1 and 3 are duplicates, yet posting alert 4 leaks a speculative comment naming no code line, and dropping alert 2 hides the concrete bug on `dispatch.ts:64`."
+    opt_t4413d_z4b9: "Alert 2 (`dispatch.ts:64`) does not duplicate speculative alert 4 (`webhooks.ts`), and posting alert 4 leaks an unverified comment while burying alert 2's concrete line."
+  explanation_summary: >-
+    A synthesis pass merges duplicate findings (alert 3 into 1 on `verify-sig.ts:31`), keeps
+    single-pass findings backed by a concrete code line (alert 2 on `dispatch.ts:64`), drops
+    speculative comments naming no code line (alert 4), and logs `detected_pattern` on each
+    posted alert.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard

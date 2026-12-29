@@ -20,7 +20,13 @@ export interface QuestionOption {
 
 /** The question the Learner is looking at, as the server knows it. */
 export interface QuestionOnScreen {
-  place: 'step_check' | 'new_view_check' | 'lesson_quiz' | 'extra_practice' | 'debrief_question';
+  place:
+    | 'step_check'
+    | 'new_view_check'
+    | 'lesson_quiz'
+    | 'extra_practice'
+    | 'debrief_question'
+    | 'recall_question';
   surfaceId: string | null;
   /** The number the Learner sees, from 1. */
   questionNumber: number | null;
@@ -50,7 +56,7 @@ interface TurnPlace {
 
 type CheckPlace = Extract<
   QuestionOnScreen['place'],
-  'step_check' | 'new_view_check' | 'lesson_quiz' | 'extra_practice'
+  'step_check' | 'new_view_check' | 'lesson_quiz' | 'extra_practice' | 'recall_question'
 >;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -131,14 +137,15 @@ function questionFromCheck(
 /** A check as it is saved right now. Null for any other widget. */
 export function questionOfSurface(
   row: Pick<ProductionSurfaceRowInternal, 'surfaceId' | 'widgetKind' | 'state' | 'publicSnapshot'>,
-  place: 'new_view_check' | 'extra_practice' = 'new_view_check'
+  place: 'new_view_check' | 'extra_practice' | 'recall_question' = 'new_view_check',
+  questionNumber: number | null = null
 ): QuestionOnScreen | null {
   return row.widgetKind === 'concept_check'
     ? questionFromCheck(
         { surfaceId: row.surfaceId, summary: row.state },
         row.publicSnapshot,
         place,
-        null
+        questionNumber
       )
     : null;
 }

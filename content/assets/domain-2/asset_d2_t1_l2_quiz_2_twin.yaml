@@ -1,0 +1,52 @@
+asset_id: asset_d2_t1_l2_quiz_2_twin
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Drafting a Mid-Incident Status Note"
+check_id: chk_d2_t1_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_tool_choice_modes
+twin_of_asset_id: asset_d2_t1_l2_quiz_2
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  Match each turn's tool_choice setting to its exact goal while keeping tools in context:
+  Turn 3 must forbid tool calls for a plain-text customer note, and Turn 4 lets Claude
+  choose between tools and text.
+prompt_markdown: >-
+  Partway through an incident-response session on Claude Opus 5 (which accepts forced tool
+  calls), you keep the existing `tools` array on both upcoming turns so tool definitions
+  stay in context. On Turn 3, Claude must write a plain-text customer status note without
+  calling any tool. On Turn 4, debugging resumes and Claude should decide whether to call
+  tools or reply in words. Which `tool_choice` pair fits?
+options:
+  - option_id: opt_t2122a_n6p3
+    label: "Turn 3: `tool_choice: { type: \"auto\" }`; Turn 4: `tool_choice: { type: \"any\" }`"
+  - option_id: opt_t2122b_t4x8
+    label: "Turn 3: `tool_choice: { type: \"any\" }`; Turn 4: `tool_choice: { type: \"auto\" }`"
+  - option_id: opt_t2122c_r2f7
+    label: "Turn 3: `tool_choice: { type: \"none\" }`; Turn 4: `tool_choice: { type: \"auto\" }`"
+  - option_id: opt_t2122d_k9b5
+    label: "Turn 3: `tool_choice: { type: \"auto\" }`; Turn 4: `tool_choice: { type: \"none\" }`"
+server_only:
+  correct_option_ids:
+    - opt_t2122c_r2f7
+  per_option_rationales:
+    opt_t2122a_n6p3: "`{ type: \"auto\" }` on Turn 3 still lets Claude call a tool during the customer note, and `{ type: \"any\" }` on Turn 4 forces a tool call when plain words might fit."
+    opt_t2122b_t4x8: "`{ type: \"any\" }` on Turn 3 forces a tool invocation instead of pausing tool calls for the plain-text customer status update, even though `{ type: \"auto\" }` fits Turn 4."
+    opt_t2122c_r2f7: "Keeping `tools` in context with `{ type: \"none\" }` on Turn 3 guarantees a text-only customer note, and `{ type: \"auto\" }` on Turn 4 lets Claude choose tools or words when debugging resumes."
+    opt_t2122d_k9b5: "This reverses the two turns: `{ type: \"auto\" }` allows tools during Turn 3's customer update, while `{ type: \"none\" }` blocks tool calls when debugging resumes on Turn 4."
+  explanation_summary: "To pause tool calls mid-conversation without dropping tool definitions from history, keep `tools` in the request and send `tool_choice: { type: \"none\" }` on the text-only turn (Turn 3), then switch back to `tool_choice: { type: \"auto\" }` when Claude should again choose between tools and text (Turn 4)."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

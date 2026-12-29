@@ -1,0 +1,52 @@
+asset_id: asset_d1_t1_l1_quiz_1_twin
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Twin 1: A Cut-Off Changelog Draft"
+check_id: chk_d1_t1_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_stop_reason_branching
+twin_of_asset_id: asset_d1_t1_l1_quiz_1
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what blocks are inside content before deciding whether the cut-off reply can be
+  continued. Unlike a cut-off tool_use block, a max_tokens reply holding only text can be
+  continued without starting over from scratch.
+prompt_markdown: >-
+  A documentation script asks Claude to draft release notes for a web app, with no tools
+  configured. The reply stops mid-sentence with `stop_reason: "max_tokens"` and `content`
+  holds only one text block. The request is already at the model's output cap, and you want
+  to keep the written paragraphs rather than regenerate from scratch. What should your
+  program do next?
+options:
+  - option_id: opt_t1a9m4k2
+    label: "Discard the cut-off reply and resend prior messages with a higher `max_tokens`"
+  - option_id: opt_t1b7p2w5
+    label: "Split the job into smaller prompts under `max_tokens` and regenerate each part"
+  - option_id: opt_t1c3r8n6
+    label: "Append the partial reply to `messages` and send a follow-up asking Claude to finish"
+  - option_id: opt_t1d5v6j9
+    label: "Append the partial reply to `messages` and resend the request with higher `max_tokens`"
+server_only:
+  correct_option_ids:
+    - opt_t1c3r8n6
+  per_option_rationales:
+    opt_t1a9m4k2: "The request is already at the output cap, so raising `max_tokens` cannot help; discarding also throws away valid paragraphs when no tool call is cut off."
+    opt_t1b7p2w5: "Splitting into smaller prompts regenerates the release notes from scratch instead of keeping the paragraphs Claude already drafted."
+    opt_t1c3r8n6: "Because `content` holds only text (no `tool_use` block) and `max_tokens` is at the cap, append the partial reply to `messages` and send a follow-up asking Claude to finish."
+    opt_t1d5v6j9: "The request is already at the output cap, and resending with a higher `max_tokens` cap requires discarding the cut-off reply rather than appending it to `messages`."
+  explanation_summary: "Two facts decide this: `content` holds only text (no `tool_use` block), and `max_tokens` is already at the output cap. Append the partial reply to `messages` and ask Claude to finish. Unlike a cut-off tool request—which must be discarded and retried with a higher cap—cut-off text can be continued."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

@@ -1,0 +1,58 @@
+asset_id: asset_d1_t3_l3_quiz_3_twin
+lesson_id: topic-1-3-lesson-3
+widget_kind: concept_check
+title: "Twin 3: An Incomplete Escalation Payload"
+check_id: chk_d1_t3_l3_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_kestrel_tier2_handoff
+twin_of_asset_id: asset_d1_t3_l3_quiz_3
+task_statement_ids:
+  - "1.4"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    scope_constraint: standard
+tutor_notes: >-
+  Audit all four escalation fields in the JSON snippet. `tenant`, `requested_limit`, and
+  `recommended_action` already hold concrete facts, while `cause` omits the 1 TB policy cap
+  and points to an inaccessible chat log.
+prompt_markdown: >-
+  A managed-Postgres support agent escalates a storage request above its 1 TB auto-approval
+  cap using the payload above. The on-call engineer cannot view the chat transcript. Which
+  missing detail must be added to make this handoff self-contained?
+code_language: json
+code_snippet: |
+  {
+    "tenant": "org_7924 (verified)",
+    "requested_limit": "4 TB",
+    "cause": "Blocked by policy hook; see chat.",
+    "recommended_action": "Approve 4 TB for 14-day backfill; usage is 920 GB."
+  }
+options:
+  - option_id: opt_t1333a_d5t9
+    label: "Add the 1 TB auto-approval cap rule inside `cause` for immediate policy review"
+  - option_id: opt_t1333b_g8k3
+    label: "Add the 14-day backfill window and 920 GB usage inside `recommended_action` for review"
+  - option_id: opt_t1333c_n2f6
+    label: "Add the exact 4 TB expansion target inside `requested_limit` for sizing"
+  - option_id: opt_t1333d_x7r4
+    label: "Add the verified `org_7924` identifier and status inside `tenant` for confirmation"
+server_only:
+  correct_option_ids:
+    - opt_t1333a_d5t9
+  per_option_rationales:
+    opt_t1333a_d5t9: "`cause` currently points to an unavailable chat transcript. Naming the 1 TB auto-approval cap directly lets the engineer see why the hook stopped the agent."
+    opt_t1333b_g8k3: "`recommended_action` already includes both the 14-day backfill window and current 920 GB usage in the snippet, so that detail is not missing."
+    opt_t1333c_n2f6: "`requested_limit` already specifies the exact `4 TB` expansion target in the payload, leaving the vague `cause` field unfixed."
+    opt_t1333d_x7r4: "`tenant` already states `org_7924 (verified)` in the snippet, so repeating tenant identity does not supply the missing policy cause."
+  explanation_summary: "A complete human handoff carries four self-contained details: verified account ID, exact requested figure, explicit policy cause, and actionable next step with evidence. In this snippet, `tenant`, `requested_limit`, and `recommended_action` are already complete, while `cause` omits the 1 TB cap rule."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      scope_constraint: standard

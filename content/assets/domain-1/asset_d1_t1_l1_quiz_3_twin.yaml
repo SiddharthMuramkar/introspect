@@ -1,0 +1,49 @@
+asset_id: asset_d1_t1_l1_quiz_3_twin
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Checking a Slow Checkout Page"
+check_id: chk_d1_t1_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_1_loop_structure
+twin_of_asset_id: asset_d1_t1_l1_quiz_3
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Think about who holds access to the monitoring tools and who decides which lookup fits
+  best after seeing the first result. The harness executes requested tools and resends history.
+prompt_markdown: >-
+  An ops helper checks checkout bugs with a fixed routine: pull error logs, inspect slow SQL
+  queries, check CDN purge history, then call Claude once. A developer asks why one CSS file
+  returns 404, and all three backend checks still run. How should this helper work instead?
+options:
+  - option_id: opt_t3a6v3b8
+    label: "Run the three read-only checks in parallel in code, then pass their outputs to Claude"
+  - option_id: opt_t3b2h9d4
+    label: "Expose one combined check tool so Claude gathers all three outputs in a single turn"
+  - option_id: opt_t3c9f5n1
+    label: "Register each check as its own tool so your code runs whichever ones Claude asks for"
+  - option_id: opt_t3d4q7t2
+    label: "Route the question in code by matching keywords before calling any backend check"
+server_only:
+  correct_option_ids:
+    - opt_t3c9f5n1
+  per_option_rationales:
+    opt_t3a6v3b8: "Running all three checks in parallel finishes sooner, but it still wastes work on slow SQL and CDN history when a missing CSS asset is the whole problem."
+    opt_t3b2h9d4: "Bundling all three checks behind one tool still runs slow SQL queries and CDN purge history for a simple missing CSS file."
+    opt_t3c9f5n1: "Registering each check separately lets Claude pick only what fits the question; your harness runs those tools, returns results, and lets Claude decide the next step."
+    opt_t3d4q7t2: "Keyword rules break on unexpected phrasing and cannot adapt after an initial lookup reveals a different place to investigate."
+  explanation_summary: "In an agentic loop, Claude chooses which tool to request based on the question and earlier results, while your harness runs each tool and resends the message list. Fixed scripts, parallel pre-fetches, keyword rules, and bundled all-in-one tools still run needless checks."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

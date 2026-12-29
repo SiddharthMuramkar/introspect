@@ -1,0 +1,63 @@
+asset_id: asset_d2_t3_l1_quiz_1_twin
+lesson_id: topic-2-3-lesson-1
+widget_kind: concept_check
+title: "Twin 1: A Fallback Key in Shared Config"
+check_id: chk_d2_t3_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_env_var_expansion
+twin_of_asset_id: asset_d2_t3_l1_quiz_1
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+tutor_notes: >-
+  Check all six variable expressions in the snippet. Non-secret staging URL defaults are
+  safe, whereas a literal provider key inside :-default leaks into git history and must
+  be removed and revoked at the provider.
+prompt_markdown: >-
+  A web team pushed the shared `.mcp.json` above to git yesterday, and teammates already
+  pulled that commit. All three `*_URL` variables are non-secret staging endpoints, while
+  `LINK_KEY`, `QR_KEY`, and `UTM_KEY` are live provider secrets exported in each
+  developer's shell. What must the team do now?
+code_language: json
+code_snippet: |
+  {
+    "mcpServers": {
+      "link-api": { "type": "http", "url": "${LINK_URL:-https://stage.shortly.example/mcp}",
+        "headers": { "Authorization": "Bearer ${LINK_KEY}" } },
+      "qr-api": { "type": "http", "url": "${QR_URL:-https://stage.qr.example/mcp}",
+        "headers": { "Authorization": "Bearer ${QR_KEY}" } },
+      "utm-api": { "type": "http", "url": "${UTM_URL:-https://stage.utm.example/mcp}",
+        "headers": { "Authorization": "Bearer ${UTM_KEY:-utm_live_94k2}" } }
+    }
+  }
+options:
+  - option_id: opt_t2311a_m7q4
+    label: "Replace `LINK_KEY`'s fallback with `${LINK_KEY}` in `.mcp.json`, and revoke and reissue `LINK_KEY` at the provider"
+  - option_id: opt_t2311b_x3w8
+    label: "Remove every `:-default` fallback in `.mcp.json` and push a cleanup commit, without revoking any provider keys"
+  - option_id: opt_t2311c_p5n2
+    label: "Replace `QR_KEY`'s fallback with `${QR_KEY}` in `.mcp.json`, and revoke and reissue `QR_KEY` at the provider"
+  - option_id: opt_t2311d_k9v6
+    label: "Replace `UTM_KEY`'s fallback with `${UTM_KEY}` in `.mcp.json`, and revoke and reissue `UTM_KEY` at the provider"
+server_only:
+  correct_option_ids:
+    - opt_t2311d_k9v6
+  per_option_rationales:
+    opt_t2311a_m7q4: "In the snippet, `link-api` already uses `${LINK_KEY}` with no literal fallback; only its non-secret `LINK_URL` uses a staging default, so `LINK_KEY` was not exposed."
+    opt_t2311b_x3w8: "Non-secret staging URL defaults are allowed in `.mcp.json`, and pushing a cleanup commit leaves the exposed `UTM_KEY` active in git history unless revoked at the provider."
+    opt_t2311c_p5n2: "In the snippet, `qr-api` already uses `${QR_KEY}` with no literal fallback; only its non-secret `QR_URL` uses a staging default, so `QR_KEY` was not exposed."
+    opt_t2311d_k9v6: "Never place a literal secret inside a `:-default` fallback in `.mcp.json`. Replace `${UTM_KEY:-utm_live_94k2}` with `${UTM_KEY}`, and revoke and reissue `UTM_KEY` because git history retains it."
+  explanation_summary: "Shared `.mcp.json` files may use `${VAR:-default}` for non-secret staging URLs (`LINK_URL`, `QR_URL`, `UTM_URL`), yet required secrets must use `${VAR}` with no literal fallback. Because `utm_live_94k2` was committed and pulled on `UTM_KEY`, replace it with `${UTM_KEY}` and revoke and reissue `UTM_KEY` at the provider."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/mcp"
+      scope_constraint: standard

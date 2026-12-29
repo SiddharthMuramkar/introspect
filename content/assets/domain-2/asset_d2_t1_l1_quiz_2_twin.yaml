@@ -1,0 +1,46 @@
+asset_id: asset_d2_t1_l1_quiz_2_twin
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Latency Alert Schema Constraints"
+check_id: chk_d2_t1_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_format_and_units
+twin_of_asset_id: asset_d2_t1_l1_quiz_2
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  Match each constraint to the right JSON Schema mechanism: fixed string choices go in
+  enum, integer units belong in the property description rather than string pattern, and
+  a field with no server default belongs in required.
+prompt_markdown: >-
+  An uptime service's `create_latency_rule` tool takes three inputs. `severity` accepts
+  three valid values: `info`, `warn`, and `page`. `delay_window` is an integer in
+  milliseconds. `grace_window` has no server default—the API rejects calls that omit it.
+  In testing, Claude sends `"critical"` for `severity`, sends `3` instead of `3000` for
+  three seconds, and leaves `grace_window` out. How should you tighten `input_schema`?
+options:
+  - option_id: opt_t2112a_h4k8
+    label: "Add an `enum` to `severity`, add a `^[0-9]+ms$` `pattern` to `delay_window`, and note a default in `grace_window`'s `description`"
+  - option_id: opt_t2112b_m6z3
+    label: "Add an `enum` to `severity`, add a `^[0-9]+ms$` `pattern` to `delay_window`, and include `grace_window` in the `required` list"
+  - option_id: opt_t2112c_v2j9
+    label: "Add an `enum` to `severity`, state milliseconds in `delay_window`'s `description`, and note a default in `grace_window`'s `description`"
+  - option_id: opt_t2112d_p8c5
+    label: "Add an `enum` to `severity`, state milliseconds in `delay_window`'s `description`, and include `grace_window` in the `required` list"
+server_only:
+  correct_option_ids:
+    - opt_t2112d_p8c5
+  per_option_rationales:
+    opt_t2112a_h4k8: "`pattern` validates string regexes rather than integers like `delay_window`, and documenting a default for `grace_window` fails because the API has no server default and rejects omitted calls."
+    opt_t2112b_m6z3: "Both the `enum` on `severity` and listing `grace_window` under `required` fit, yet `pattern` applies to strings rather than integer millisecond values."
+    opt_t2112c_v2j9: "Because `grace_window` has no server-side default and calls omitting it fail, leaving it out of `required` with a default note invites Claude to keep omitting it."
+    opt_t2112d_p8c5: "Using `enum` constrains `severity`, stating milliseconds in `delay_window`'s description clarifies integer units, and adding `grace_window` to `required` prevents omitted calls. Set `strict: true` to enforce the schema."
+  explanation_summary: "The deciding fact is that `grace_window` has no server default and the API rejects calls omitting it, so it belongs in `required` rather than being left optional with a default. Pair that with `enum` on `severity`, millisecond units in `delay_window`'s description (not string `pattern`), and `strict: true` for enforcement."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard

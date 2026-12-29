@@ -10,6 +10,7 @@ import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
+import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,7 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       sessionId: z.string().min(1).max(120),
       action: z.literal('go_to_beat'),
       beatIndex: z.number().int().min(0).max(50),
+      fromQuestions: z.boolean().optional(),
     })
     .strict(),
   z
@@ -193,6 +195,9 @@ export async function POST(request: Request) {
       sessionId: data.sessionId,
       learnerId: learner.learnerId,
       mutation,
+      calendarCtx: readCalendarContextFromRequest(request),
+      isGuest: learner.isGuest,
+      fromQuestions: data.action === 'go_to_beat' ? Boolean(data.fromQuestions) : false,
     });
 
     if (!result.ok) {

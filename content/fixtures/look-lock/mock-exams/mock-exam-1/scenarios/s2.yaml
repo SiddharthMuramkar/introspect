@@ -49,3 +49,6 @@ items:
         - ref_type: doc_slug
           ref_value: platform/handle-tool-calls
           scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-2-1-lesson-1
+        beat_id: beat_1_tool_boundary

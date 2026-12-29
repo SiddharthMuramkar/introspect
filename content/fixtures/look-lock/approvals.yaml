@@ -2,13 +2,13 @@ schema_version: 1
 approvals:
   - target_type: lesson
     target_id: topic-1-1-lesson-1
-    content_sha256: ffda24f661acea3c2ca9445cc13d76f8444a05755bacaf344997f0952f537a93
+    content_sha256: 2cf177be71b849d9be1ce176b96f574c4b3f5884c93f1badb635ce1c085f2e81
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
   - target_type: lesson
     target_id: topic-2-1-lesson-1
-    content_sha256: 338ad4694e9fa776c463d8c9c99141032c40d74ace5db8006b3ee0736c0adc4a
+    content_sha256: 4b059d303d05474527fb09720bf42a125866ac73559d0611ef2d0e029e98f700
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
@@ -62,25 +62,25 @@ approvals:
     adjudications: []
   - target_type: item
     target_id: item_ll_m1s1_01_v1
-    content_sha256: 89c3ba6a51b8800e197bef2e7401cec75d89b56f6dcc8831a7a3de9453166b22
+    content_sha256: 35adede5e8146a92a4e02ef67479ea771df076dae3b53570b757524b20dc7c5c
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
   - target_type: item
     target_id: item_ll_m1s2_01_v1
-    content_sha256: 4927bd9e23ee61159f4ae7221d2c1fd6906e818b2f72c616b8724f8d2298620b
+    content_sha256: a51f8c855224b15b147f425c66802bb6b4acf455acd1fc18512799cc265bdd73
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
   - target_type: item
     target_id: item_ll_m1s3_01_v1
-    content_sha256: 893bbf58d761a63ad873c4a736f0aee550421a1dce7e815e56b9a8f81b4e1f9d
+    content_sha256: e98c1758f85490f5dc480de84836d5777585de36497bd249081b22bd6876e666
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
   - target_type: item
     target_id: item_ll_m1s4_01_v1
-    content_sha256: 11c9ab95b51df221696e966453fe65166335254e12755aff8d4c7905f45e9250
+    content_sha256: 6585a0dfe4a56740528a6553c0701d185af3f25e45d7da1c8f786022a9f96dd2
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []

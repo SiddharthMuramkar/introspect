@@ -1,0 +1,58 @@
+asset_id: asset_d5_t1_l2_quiz_3_twin
+lesson_id: topic-5-1-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Switching to an Unrelated Bug"
+check_id: chk_d5_t1_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_exploration_scratchpads
+twin_of_asset_id: asset_d5_t1_l2_quiz_3
+task_statement_ids:
+  - "5.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what has already been saved and whether the next task shares context or needs broad
+  discovery. Your WebSocket notes are already in NOTES.md, and the CSV fix is unrelated with
+  a known file and line.
+prompt_markdown: >-
+  You just finished a 45-turn Claude Code session investigating a WebSocket reconnect bug
+  and already saved all confirmed file paths, design decisions, and remaining steps to
+  `NOTES.md`. Now a teammate asks you to fix an unrelated one-line date-format bug in
+  `src/reports/csvExport.ts` (exact file and line already known). What should you do next
+  in Claude Code?
+options:
+  - option_id: opt_t5123a_x4k8
+    label: "Run `/compact` to summarize the current session and reload `CLAUDE.md` before starting the next task"
+  - option_id: opt_t5123b_q7p3
+    label: "Launch a subagent to scan the codebase and return verified file paths for the next task"
+  - option_id: opt_t5123c_v9w5
+    label: "Run `/clear` to start an empty Claude Code session and drop earlier history for the next task"
+  - option_id: opt_t5123d_c2n6
+    label: "Save confirmed file paths, design decisions, and remaining steps to `NOTES.md` before the next task"
+server_only:
+  correct_option_ids:
+    - opt_t5123c_v9w5
+  per_option_rationales:
+    opt_t5123a_x4k8: "`/compact` preserves a summary of the 45-turn WebSocket session, dragging unrelated backend context into a simple CSV fix when `NOTES.md` already holds your WebSocket plan."
+    opt_t5123b_q7p3: "Subagents isolate broad codebase discovery, yet you already know the exact file and line (`src/reports/csvExport.ts`) and returning to this chat still leaves stale WebSocket turns loaded."
+    opt_t5123c_v9w5: "Because your WebSocket notes are already saved in `NOTES.md` and the CSV fix is unrelated, `/clear` gives the new task an empty window while `/resume` can still reopen the old chat."
+    opt_t5123d_c2n6: "Writing findings to `NOTES.md` is essential before clearing, yet you already saved those WebSocket paths, decisions, and steps—you now need to clear the unrelated chat."
+  explanation_summary: "The deciding fact flipped here: unlike an unfinished exploration with unsaved findings, your WebSocket decisions are already in `NOTES.md` and the next fix is unrelated with a known file and line. Run `/clear` to start an empty chat cleanly instead of compacting stale context or spawning a search subagent."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/context-window"
+      scope_constraint: standard

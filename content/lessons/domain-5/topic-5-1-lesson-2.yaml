@@ -85,9 +85,9 @@ teaching_beats:
       explain: |
         Long chats fill up with tool outputs and old drafts, and answers can slip well before the window is full.
 
-        The exam guide says a **sliding window** keeps only the latest turns and drops older ones. That works when a question stands alone, though on a long task it erases early rules. Today, the newest models can also refuse a request if you cut old turns and send Claude's earlier thinking back.
+        The exam guide says a **sliding window** keeps only the latest turns and drops older ones (fine for standalone questions, though long tasks lose early rules) and only asks you to know prompt caching by name. Today, the newest models can also return a 400 error if you change the request start or cut old turns while sending earlier thinking back.
 
-        **Compaction** replaces older turns with a summary and keeps recent turns. Your program can ask for a summary or set a threshold in tokens; Claude Code does it on its own or with `/compact`.
+        **Compaction** replaces older turns with a summary and keeps recent turns. Your code can summarize on demand or at a size limit; Claude Code does it on its own or with `/compact`.
       try_it: "Click Send to Claude to see what happens now, then try the other combinations of what you send, chat size, and next message."
       opener: "Before you change any setting below, click Send to Claude once and see what the plan does with the mail settings. Why did that happen?"
       starters:
@@ -186,9 +186,9 @@ teaching_beats:
       explain: |
         In a large codebase, file reads and dead-end searches fill the window until Claude mixes up details.
 
-        Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list. Save confirmed paths, findings, decisions, and next steps in a **scratchpad**, a notes file like `NOTES.md`. Subagents start without your chat, so put key findings in their briefs.
+        The exam guide advises sending wide searches to a **subagent** (its own window, returning a short, checked list), keeping a **scratchpad** notes file like `NOTES.md` (confirmed paths, findings, decisions, next steps), and using `/compact`. Today, 1,000,000-token windows and auto-compaction make subagents less needed for space, though still useful to isolate noisy output. Subagents start without your chat, so put key findings in their briefs.
 
-        In Claude Code, `/compact` swaps the chat for a summary and reads the main `CLAUDE.md` again. `/clear` starts an empty chat (`/resume` reopens the old one), so save notes first. For crashes, see step 4 of *Resume, fork or restart a session*.
+        In Claude Code, `/compact` summarizes the chat and rereads `CLAUDE.md`; `/clear` starts an empty chat (`/resume` reopens it), so save notes first. For crashes, see step 4 of *Resume, fork or restart a session*.
       try_it: "Send the starting request, then switch the notes file, the command, and what comes next to see when Claude carries on cleanly and when it asks again."
       opener: "Click Send to Claude with the starting settings first. Notice how Claude starts its reply—what does that phrasing tell you about what is left in the window?"
       starters:

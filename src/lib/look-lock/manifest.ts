@@ -27,17 +27,21 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'verify-email',
   'page-not-found',
 
-  // Course (8)
+  // Course (12)
   'course-new',
   'course-part-way',
   'course-test-failed',
+  'course-next-fix',
+  'course-questions',
   'topic',
   'topic-practice',
   'topic-test-failed',
   'about-exam',
   'about-exam-open',
+  'about-exam-words',
+  'about-exam-differences',
 
-  // Lesson page (9)
+  // Lesson page (10)
   'lesson',
   'lesson-whole',
   'lesson-quiz',
@@ -47,6 +51,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'lesson-end-missed',
   'lesson-signed-out',
   'lesson-not-found',
+  'lesson-next-fix',
 
   // Tutor panel (14)
   'tutor-start',
@@ -130,7 +135,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   // New view (1)
   'another-way',
 
-  // Topic Test (11)
+  // Topic Test (13)
   'test-start',
   'test-start-practice',
   'test-start-running',
@@ -142,9 +147,12 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'test-results-pass',
   'test-results-practice',
   'test-results-fail',
+  'test-results-round-done',
+  'test-results-difference',
 
-  // Mock Exam (17)
+  // Mock Exam (20)
   'mocks',
+  'mocks-new-scenarios',
   'mock-start',
   'mock-start-readiness',
   'mock-start-readiness-open',
@@ -161,11 +169,18 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'mock-submit-no-reply',
   'mock-results',
   'mock-results-blank',
+  'mock-results-all-objectives',
+  'mock-results-round-done',
 
   // Going over mistakes (3)
   'debrief',
   'debrief-question',
   'debrief-cited',
+
+  // Daily recall questions (3)
+  'questions',
+  'questions-answered',
+  'questions-end',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

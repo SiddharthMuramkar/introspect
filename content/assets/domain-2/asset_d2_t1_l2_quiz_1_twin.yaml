@@ -1,0 +1,53 @@
+asset_id: asset_d2_t1_l2_quiz_1_twin
+lesson_id: topic-2-1-lesson-2
+widget_kind: concept_check
+title: "Twin 1: Mandatory Issue-Triage Routing"
+check_id: chk_d2_t1_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_tool_choice_modes
+twin_of_asset_id: asset_d2_t1_l2_quiz_1
+task_statement_ids:
+  - "2.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >-
+  Check two linked choices: add just the one frequent cross-role tool instead of an
+  unrelated catalog, and notice that plain-text replies break the downstream queue on
+  this Opus 5 workflow.
+prompt_markdown: >-
+  A SaaS bug-triage worker runs on Claude Opus 5 (which accepts forced tool calls, per the
+  exam guide) with three tools: `tag_ui_bug`, `tag_api_bug`, and `tag_login_bug`. Half of
+  incoming support tickets are billing defects handled by `tag_billing_bug`, which lives
+  inside an 18-tool finance-ops catalog. Each triage turn must invoke one tagging tool—a
+  plain-text reply breaks the queue consumer. Which tool list and `tool_choice` fit each
+  turn?
+options:
+  - option_id: opt_t2121a_c8v4
+    label: "Grant just the `tag_billing_bug` tool alongside the 3 triage tools, and set `tool_choice: { type: \"any\" }` per turn"
+  - option_id: opt_t2121b_j5q2
+    label: "Grant just the `tag_billing_bug` tool alongside the 3 triage tools, and set `tool_choice: { type: \"auto\" }` per turn"
+  - option_id: opt_t2121c_z7m9
+    label: "Attach the 18-tool finance-ops catalog with a prompt guardrail, and set `tool_choice: { type: \"any\" }` per turn"
+  - option_id: opt_t2121d_w3h6
+    label: "Attach the 18-tool finance-ops catalog with a prompt guardrail, and set `tool_choice: { type: \"auto\" }` per turn"
+server_only:
+  correct_option_ids:
+    - opt_t2121a_c8v4
+  per_option_rationales:
+    opt_t2121a_c8v4: "Granting the single frequent cross-role tool keeps the router's scope tight, and `{ type: \"any\" }` on Opus 5 guarantees a tagging tool runs while letting Claude choose which tag fits."
+    opt_t2121b_j5q2: "The narrow tool list is right, yet `{ type: \"auto\" }` allows Claude to reply in plain text without invoking a tagging tool, which breaks the downstream queue consumer."
+    opt_t2121c_z7m9: "`{ type: \"any\" }` fits the mandatory-call requirement, yet exposing 18 unrelated finance-ops tools crowds the prompt, increases selection mistakes, and widens blast radius despite prompt guardrails."
+    opt_t2121d_w3h6: "Both parts fail: exposing all 18 finance-ops tools risks unintended writes, and `{ type: \"auto\" }` permits plain-text responses when the queue consumer requires a tool call."
+  explanation_summary: "The deciding fact is that every triage turn must call a tool because plain text breaks the queue consumer, making `{ type: \"any\" }` right on Opus 5 instead of `{ type: \"auto\" }`. Pair it with just `tag_billing_bug`, not the 18-tool catalog. (On newer models that reject `any`, use `auto`, request a call, and verify execution.)"
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

@@ -1,3 +1,4 @@
+import { normalizeScenarioArchetype } from '@/lib/assessments/scenario-labels';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
@@ -76,6 +77,7 @@ export interface LearnerMockResultsSummaryByForm {
   firstAttemptByStableFormId: Map<string, MockFirstAttemptSummaryDTO>;
   practiceCountByStableFormId: Map<string, number>;
   latestPracticeByStableFormId: Map<string, MockPracticeSummaryDTO>;
+  practicedScenarioArchetypes: string[];
   totalFirstAttempts: number;
   hasAnyMockResult: boolean;
 }
@@ -91,12 +93,13 @@ interface RawMockResultSummaryWindowRow {
   domain_breakdown_json: MockDomainBreakdownRowDTO[] | null;
   recorded_at: Date | string;
   kind_count: number;
+  practiced_archetypes: string[] | null;
 }
 
 /**
  * Loads bounded per-form `mock_results` summaries for a learner grouped by `stable_form_id`,
  * returning at most 1 `first_attempt` + 1 latest `practice` row (with total practice count)
- * per form and projecting ONLY needed JSONB columns.
+ * per form, plus the distinct scenario archetypes practiced across all submitted/expired mocks.
  */
 export async function getLearnerMockResultsByForm(
   db: DbQueryable,
@@ -126,28 +129,54 @@ export async function getLearnerMockResultsByForm(
          )::int AS kind_count
        FROM mock_results
       WHERE learner_id = $1
+     ),
+     practiced AS (
+       SELECT DISTINCT elem ->> 'archetype' AS archetype
+       FROM mock_results mr
+       CROSS JOIN LATERAL jsonb_array_elements(
+         CASE
+           WHEN jsonb_typeof(mr.scenario_breakdown_json) = 'array'
+             THEN mr.scenario_breakdown_json
+           ELSE '[]'::jsonb
+         END
+       ) AS elem
+      WHERE mr.learner_id = $1
+        AND elem ->> 'archetype' IS NOT NULL
      )
      SELECT
-       attempt_id,
-       stable_form_id,
-       attempt_kind,
-       auto_submitted_on_expiry,
-       overall_correct,
-       overall_total,
-       overall_accuracy_pct,
-       domain_breakdown_json,
-       recorded_at,
-       kind_count
-     FROM ranked
-    WHERE rn = 1`,
+       r.attempt_id,
+       r.stable_form_id,
+       r.attempt_kind,
+       r.auto_submitted_on_expiry,
+       r.overall_correct,
+       r.overall_total,
+       r.overall_accuracy_pct,
+       r.domain_breakdown_json,
+       r.recorded_at,
+       r.kind_count,
+       (
+         SELECT COALESCE(array_agg(p.archetype ORDER BY p.archetype), ARRAY[]::text[])
+         FROM practiced p
+       ) AS practiced_archetypes
+     FROM ranked r
+    WHERE r.rn = 1`,
     [learnerId]
   );
 
   const firstAttemptByStableFormId = new Map<string, MockFirstAttemptSummaryDTO>();
   const practiceCountByStableFormId = new Map<string, number>();
   const latestPracticeByStableFormId = new Map<string, MockPracticeSummaryDTO>();
+  const practicedSet = new Set<string>();
 
   for (const row of res.rows) {
+    if (Array.isArray(row.practiced_archetypes)) {
+      for (const rawArchetype of row.practiced_archetypes) {
+        const normalized = normalizeScenarioArchetype(rawArchetype);
+        if (normalized) {
+          practicedSet.add(normalized);
+        }
+      }
+    }
     const resultsUrl = `/attempts/${encodeURIComponent(row.attempt_id)}/results`;
     const recordedAt = toIso(row.recorded_at);
 
@@ -182,6 +211,7 @@ export async function getLearnerMockResultsByForm(
     firstAttemptByStableFormId,
     practiceCountByStableFormId,
     latestPracticeByStableFormId,
+    practicedScenarioArchetypes: [...practicedSet].sort(),
     totalFirstAttempts: firstAttemptByStableFormId.size,
     hasAnyMockResult: res.rows.length > 0,
   };
@@ -427,6 +457,7 @@ export async function getMockExamsIndexForLearner(
       timeLimitMinutes: Math.round(timeLimitSeconds / 60),
       scenarioCount: live ? live.scenarioCount : canonical.scenarioCount,
       itemCount: live ? live.itemCount : canonical.itemCount,
+      scenarios: live?.scenarios ?? [],
       isPublished: Boolean(live && live.itemCount > 0),
       isColdBaselineForm: isColdBaselineMockForm(formId, stableFormId, displayOrder),
       href: `/mocks/${encodeURIComponent(formId)}`,
@@ -445,6 +476,7 @@ export async function getMockExamsIndexForLearner(
     allDomainsMastered,
     readinessGaps,
     openReviewFlags,
+    practicedScenarioArchetypes: mockResultsSummary.practicedScenarioArchetypes,
     mocks,
   };
 

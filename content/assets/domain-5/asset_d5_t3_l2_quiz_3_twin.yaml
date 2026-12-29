@@ -1,0 +1,58 @@
+asset_id: asset_d5_t3_l2_quiz_3_twin
+lesson_id: topic-5-3-lesson-2
+widget_kind: concept_check
+title: "Twin 3: Broken Citations Across Two Audits"
+check_id: chk_d5_t3_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_provenance_across_subagents
+twin_of_asset_id: asset_d5_t3_l2_quiz_3
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  Diagnose both failures from the pipeline trace: citations.enabled cannot share one
+  Messages API request with output_config.format (HTTP 400), and merging per-subagent lists
+  starting at [1] causes reference collisions unless each source receives one unique ID.
+prompt_markdown: >-
+  Two subagents audit a web app migration: one reads database docs, the other reads API
+  changelogs. Each returns claims marked `[1]` with its own numbered source list. A
+  coordinator joins the claims and calls Claude. Call 1 sends `citations.enabled` with
+  `output_config.format` and gets HTTP 400. Call 2 drops `output_config.format` and
+  finishes, but a schema claim links to an API changelog. What explains Call 1 and Call 2?
+options:
+  - option_id: opt_t5323a_b8n3
+    label: "Call 1 failed by combining built-in citations with strict JSON; Call 2 dropped a dispute by leaving conflicting numbers to the writer."
+  - option_id: opt_t5323b_x5m9
+    label: "Call 1 failed by combining built-in citations with strict JSON; Call 2 mislinked sources because subagents reused local [1] tags."
+  - option_id: opt_t5323c_g2w6
+    label: "Call 1 lost facts when custom compaction replaced defaults; Call 2 mislinked sources because subagents reused local [1] tags."
+  - option_id: opt_t5323d_v7q4
+    label: "Call 1 lost facts when custom compaction replaced defaults; Call 2 dropped a dispute by leaving conflicting numbers to the writer."
+server_only:
+  correct_option_ids:
+    - opt_t5323b_x5m9
+  per_option_rationales:
+    opt_t5323a_b8n3: "Call 1's cause matches the HTTP 400, yet Call 2's symptom is a schema claim pointing to the wrong source from colliding `[1]` lists rather than smoothed-over conflicting numbers."
+    opt_t5323b_x5m9: "In the Claude API, `citations.enabled` and `output_config.format` are incompatible and return HTTP 400. Meanwhile, merging per-subagent `[1]` lists creates colliding references that link claims to the wrong source."
+    opt_t5323c_g2w6: "Call 2's cause is right, yet Call 1 returned HTTP 400 from mixing `citations.enabled` with `output_config.format` rather than custom compaction instructions replacing default summary rules."
+    opt_t5323d_v7q4: "Neither cause matches this trace: Call 1 hit HTTP 400 without compaction, and Call 2 mislinked a source due to colliding `[1]` numbers rather than a writer dropping a conflict."
+  explanation_summary: "Built-in citations (`citations.enabled`) and strict JSON (`output_config.format`) cannot share one Claude API request—run citations in a separate request that receives the source documents. Across subagents, assign one unique shared ID per source before merging claims so local `[1]` tags never collide."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

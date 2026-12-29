@@ -1,0 +1,57 @@
+asset_id: asset_d3_t3_l2_quiz_2_twin
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Twin 2: Three Cursor Bugs Sharing One Contract"
+check_id: chk_d3_t3_l2_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_incremental_checkpoints
+twin_of_asset_id: asset_d3_t3_l2_quiz_2
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Check which tickets depend on the same shared cursor contract and whether any subset can
+  pass tests independently before choosing how to group them.
+prompt_markdown: >-
+  Three bugs broke a podcast app after switching pagination from page numbers to opaque
+  cursors: (1) `listEpisodes.ts` still emits integer `nextPage`, (2) `feedCache.ts` keys
+  entries by integer page and rejects string cursors, and (3) `feedClient.ts` casts
+  `nextPage` with `Number()` and crashes on strings. Tests fail until all three agree on
+  the cursor shape. How should you hand them to Claude?
+options:
+  - option_id: opt_t3322a_m3q8
+    label: "Describe all three bugs in one detailed prompt, verify the test suite passes, and commit the full fix"
+  - option_id: opt_t3322b_x5c2
+    label: "Describe bugs 1 and 3 in one detailed prompt, commit once the tests pass, then run `/clear` before bug 2"
+  - option_id: opt_t3322c_h9z4
+    label: "Describe bugs 1 and 2 in one detailed prompt, commit once the tests pass, then run `/clear` before bug 3"
+  - option_id: opt_t3322d_n2f7
+    label: "Fix each bug in its own focused turn, commit once tests pass, then run `/clear` before the next bug"
+server_only:
+  correct_option_ids:
+    - opt_t3322a_m3q8
+  per_option_rationales:
+    opt_t3322a_m3q8: "Because all three bugs depend on the same opaque cursor contract and tests stay red until all three agree, describing them together lets Claude align the shape once and commit a passing run."
+    opt_t3322b_x5c2: "Splitting out `feedCache.ts` leaves bug 2 rejecting string cursors, so bugs 1 and 3 cannot pass integration tests cleanly before bug 2 is updated."
+    opt_t3322c_h9z4: "Leaving `feedClient.ts` for a later turn leaves `Number()` casting string cursors, so bugs 1 and 2 cannot reach a green commit on their own."
+    opt_t3322d_n2f7: "Separate turns with `/clear` suit unrelated fixes, whereas fixing one side of a three-way cursor contract at a time leaves broken intermediate commits and triggers rework."
+  explanation_summary: "The deciding fact here is that all three bugs share one cursor contract—none is an unrelated typo—and tests fail until all three agree. Unlike a mix of linked and independent tickets, all three interacting bugs belong in one detailed prompt so Claude aligns the shared shape once before committing passing work."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

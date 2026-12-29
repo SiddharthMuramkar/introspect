@@ -1,0 +1,58 @@
+asset_id: asset_d5_t2_l1_quiz_3_twin
+lesson_id: topic-5-2-lesson-1
+widget_kind: concept_check
+title: "Twin 3: When an SRE Narrows a Rebuild"
+check_id: chk_d5_t2_l1_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_can_use_tool_gates
+twin_of_asset_id: asset_d5_t2_l1_quiz_3
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Check what the SRE actually decided: instead of rejecting the call outright, the SRE
+  approved executing it immediately with mode changed to incremental. canUseTool supports
+  allowing a call with edited inputs via updatedInput.
+prompt_markdown: >-
+  Your Claude Agent SDK ops helper uses `canUseTool` to pause `reindex_search_cluster`
+  whenever `mode` is `"full_rebuild"`, showing proposed inputs to a search SRE. Claude
+  requests `cluster: "prod-eu"` and `mode: "full_rebuild"`. The SRE approves executing the
+  call right away with `mode` changed to `"incremental"`, without bouncing it back to
+  Claude for another turn. What should `canUseTool` return?
+options:
+  - option_id: opt_t5213a_g4w7
+    label: "Return an allow result with edited inputs setting `mode` to \"incremental\" so it runs"
+  - option_id: opt_t5213b_n8p2
+    label: "Return an allow result keeping `mode` as \"full_rebuild\" so execution runs as requested"
+  - option_id: opt_t5213c_v3k6
+    label: "Return a deny result explaining the SRE refusal and policy rule so Claude can replan"
+  - option_id: opt_t5213d_x6m9
+    label: "Return a deny result asking Claude to resubmit the call with `mode` as \"incremental\""
+server_only:
+  correct_option_ids:
+    - opt_t5213a_g4w7
+  per_option_rationales:
+    opt_t5213a_g4w7: "Returning allow with edited inputs (`updatedInput`) runs `reindex_search_cluster` immediately using `mode: \"incremental\"` as approved, avoiding an unnecessary extra turn back to Claude."
+    opt_t5213b_n8p2: "Leaving `mode` as \"full_rebuild\" ignores the SRE's edit and runs the heavier rebuild that the reviewer explicitly narrowed to incremental."
+    opt_t5213c_v3k6: "Returning deny with a refusal reason fits when a reviewer rejects execution outright; here the SRE approved running the call immediately with edited inputs."
+    opt_t5213d_x6m9: "Denying and asking Claude to resubmit bounces execution back to Claude for another turn, contradicting the SRE's decision to run the narrowed call right away."
+  explanation_summary: "The deciding fact flipped here: unlike a reviewer rejecting a call outright, the SRE approved running `reindex_search_cluster` immediately with `mode` narrowed to \"incremental\". In the Agent SDK, `canUseTool` supports approving with edited inputs (`updatedInput`) instead of denying and bouncing the call back to Claude."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/user-input"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/permissions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

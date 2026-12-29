@@ -1,0 +1,54 @@
+asset_id: asset_d3_t1_l2_quiz_1_twin
+lesson_id: topic-3-1-lesson-2
+widget_kind: concept_check
+title: "Twin 1: When a GraphQL Rule File Actually Loads"
+check_id: chk_d3_t1_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_yaml_paths_frontmatter
+twin_of_asset_id: asset_d3_t1_l2_quiz_1
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >-
+  Inspect the YAML key name in the header first. Check whether Claude Code skips a rule file
+  with an unrecognized key or loads it unconditionally at startup.
+prompt_markdown: >-
+  A weather-dashboard repo commits `.claude/rules/graphql-queries.md` with the frontmatter
+  above. Developers start three separate sessions at the repo root: one edits `README.md`,
+  one edits `app/graphql/schema.ts`, and one edits `app/graphql/resolvers/radar.ts`. When
+  does `graphql-queries.md` load?
+code_language: yaml
+code_snippet: |
+  ---
+  globs:
+    - "app/graphql/**/*.ts"
+  ---
+options:
+  - option_id: opt_t3121a_x4b8
+    label: "For `app/graphql/schema.ts` only, staying unloaded for `radar.ts` and `README.md`"
+  - option_id: opt_t3121b_n7m3
+    label: "For `schema.ts` and `radar.ts` only, staying unloaded for `README.md`"
+  - option_id: opt_t3121c_c2v9
+    label: "For none of the three sessions, staying unloaded for every file"
+  - option_id: opt_t3121d_j5p6
+    label: "At launch in all three sessions, including the `README.md` session"
+server_only:
+  correct_option_ids:
+    - opt_t3121d_j5p6
+  per_option_rationales:
+    opt_t3121a_x4b8: "Matching only `schema.ts` would happen under `paths: [\"app/graphql/*.ts\"]`, but here the header uses `globs:`, so no path filter is active at all."
+    opt_t3121b_n7m3: "Conditional loading for `schema.ts` and `radar.ts` only would require the `paths:` key; `globs:` is not recognized by Claude Code."
+    opt_t3121c_c2v9: "Claude Code does not skip a rule file when its header lacks `paths:`; unrecognized keys like `globs:` are ignored without error and the file still loads."
+    opt_t3121d_j5p6: "`paths:` is the only frontmatter key Claude Code reads in `.claude/rules/`. Ignoring `globs:` makes the rule load unconditionally at launch in every session alongside `CLAUDE.md`."
+  explanation_summary: >-
+    Claude Code reads only `paths:` in `.claude/rules/` frontmatter and silently ignores
+    unrecognized keys like `globs:`. Because no valid `paths:` filter is present, the rule
+    is not skipped—it loads unconditionally at startup in all three sessions alongside
+    `CLAUDE.md`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard

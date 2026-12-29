@@ -1,0 +1,61 @@
+asset_id: asset_d2_t1_l1_quiz_1_twin
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Porting a Feature-Flag Tool to MCP"
+check_id: chk_d2_t1_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_strict_input_schema
+twin_of_asset_id: asset_d2_t1_l1_quiz_1
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  Inspect every field in the JSON snippet against both JSON Schema rules and the target
+  protocol. Claude's Messages API uses snake_case input_schema, while MCP server tool
+  listings expect camelCase inputSchema.
+prompt_markdown: >-
+  You port the working Messages API tool above into your team's Node.js MCP server
+  `tools/list` response, and the MCP client rejects the schema. Which single edit fixes
+  the tool definition?
+code_language: json
+code_snippet: |
+  {
+    "name": "get_flag_state",
+    "description": "Reads rollout state for a feature flag.",
+    "input_schema": {
+      "type": "object",
+      "properties": { "flag_key": { "type": "string" }, "envs": { "type": "array", "items": { "type": "string" } } },
+      "required": ["flag_key"]
+    }
+  }
+options:
+  - option_id: opt_t2111a_q7m4
+    label: "Replace spaces in `name` with underscores so the tool definition passes validation"
+  - option_id: opt_t2111b_r9p2
+    label: "Rename top-level `input_schema` to `inputSchema` so the tool definition passes validation"
+  - option_id: opt_t2111c_w5v8
+    label: "Define `flag_key` under `properties` so each field listed inside `required` passes validation"
+  - option_id: opt_t2111d_n3x6
+    label: "Add an `items` schema inside `envs` so the array parameter schema passes validation"
+server_only:
+  correct_option_ids:
+    - opt_t2111b_r9p2
+  per_option_rationales:
+    opt_t2111a_q7m4: "In the snippet above, `name` is already `\"get_flag_state\"` using letters and underscores with no spaces."
+    opt_t2111b_r9p2: "MCP server tool definitions declare their JSON Schema under camelCase `inputSchema`, whereas Claude's Messages API uses snake_case `input_schema`. Renaming that key fixes MCP validation."
+    opt_t2111c_w5v8: "In the snippet above, `flag_key` is already declared inside `properties` as a string matching `required`."
+    opt_t2111d_n3x6: "In the snippet above, the `envs` array already includes `\"items\": { \"type\": \"string\" }`."
+  explanation_summary: "All JSON Schema internals in the snippet—tool `name`, `properties.flag_key`, and `envs.items`—are already valid. The rejection happens because Claude's Messages API spells the schema field `input_schema`, whereas MCP server `tools/list` definitions require camelCase `inputSchema`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

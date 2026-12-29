@@ -173,6 +173,68 @@ export interface ResultsTeachingStepDTO {
   stepNumber: number;
   stepTitle: string;
   href: string;
+  domainWeightPercent?: number;
+  lessonDisplayOrder?: number;
+}
+
+export interface FixRoundCandidateStepDTO {
+  lessonId: string;
+  beatId: string;
+  stepTitle: string;
+  lessonTitle: string;
+  href: string;
+  missedCount: number;
+  domainWeightPercent: number;
+  curriculumOrder: number;
+  beatIndex: number;
+}
+
+export interface FixRoundStepDTO {
+  lessonId: string;
+  beatId: string;
+  stepTitle: string;
+  lessonTitle: string;
+  href: string;
+  reviewedAt: string | null;
+}
+
+export interface ActiveFixRoundDTO {
+  roundId: string;
+  sourceAttemptId: string;
+  sourceKind: 'mock_exam' | 'topic_test';
+  currentIndex: number;
+  totalSteps: number;
+  currentStep: FixRoundStepDTO;
+  steps: FixRoundStepDTO[];
+}
+
+export interface AttemptFixRoundStateDTO {
+  roundId: string;
+  status: 'open' | 'completed' | 'stopped';
+  currentIndex: number;
+  totalSteps: number;
+  currentStep: FixRoundStepDTO | null;
+  steps: FixRoundStepDTO[];
+}
+
+export interface SuggestedNextMockDTO {
+  kind: 'mock_exam' | 'course';
+  label: string;
+  href: string;
+}
+
+export interface MockFixRoundSummaryDTO {
+  steps: FixRoundCandidateStepDTO[];
+  coveredMistakeCount: number;
+  totalMistakeCount: number;
+  round: AttemptFixRoundStateDTO | null;
+  suggestedNextAction: SuggestedNextMockDTO;
+}
+
+export interface TopicTestFixRoundSummaryDTO {
+  eligible: boolean;
+  steps: FixRoundCandidateStepDTO[];
+  round: AttemptFixRoundStateDTO | null;
 }
 
 export interface ResultsOptionDTO {
@@ -182,6 +244,11 @@ export interface ResultsOptionDTO {
   rationale: string;
   isCorrect: boolean;
   isSelected: boolean;
+}
+
+export interface ResultsGuideDifferenceDTO {
+  examGuideSays: string;
+  todaySays: string;
 }
 
 export interface ResultsItemDTO {
@@ -204,6 +271,7 @@ export interface ResultsItemDTO {
   explanationSummary: string;
   sourceRefs: ResultsVerifiedSourceRefDTO[];
   teachingSteps?: ResultsTeachingStepDTO[];
+  guideDifference?: ResultsGuideDifferenceDTO | null;
 }
 
 export interface TopicBreakdownRowDTO {

@@ -1,0 +1,62 @@
+asset_id: asset_d4_t2_l3_quiz_1_twin
+lesson_id: topic-4-2-lesson-3
+widget_kind: concept_check
+title: "Twin 1: Variable Support Escalation Tiers"
+check_id: chk_d4_t2_l3_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_schema_repair_verification
+twin_of_asset_id: asset_d4_t2_l3_quiz_1
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  All four options are valid extraction schema patterns from Exercise 3, each solving a
+  different need. Match the prompt's exact dual requirement: variable-length numeric
+  severity targets plus per-target section and verbatim quote proof.
+prompt_markdown: >-
+  A customer-support portal extracts escalation terms from enterprise agreements using a
+  tool schema with one integer, `max_response_minutes`, alongside `escalation_contact`,
+  `tier_kind`, and `stated_credit_cap`. Account managers now need separate minute targets
+  for every severity level—an agreement may define two or ten—and auditors need the heading
+  and exact quote proving each target. Which schema update meets both needs?
+options:
+  - option_id: opt_t4231a_h8c4
+    label: "Use a `levels` array of closed objects holding `severity` and `minutes` plus `source_section` and `verbatim_quote`"
+  - option_id: opt_t4231b_t2x7
+    label: "Make `escalation_contact` nullable via `[\"string\", \"null\"]` inside `required` so absent contacts return `null`"
+  - option_id: opt_t4231c_j6f3
+    label: "Add `\"other\"` to the `tier_kind` enum alongside a nullable `tier_kind_detail` field for unusual terms"
+  - option_id: opt_t4231d_z9b5
+    label: "Track `stated_credit_cap` and `calculated_credit_cap` with `conflict_detected` to validate agreement credit math"
+server_only:
+  correct_option_ids:
+    - opt_t4231a_h8c4
+  per_option_rationales:
+    opt_t4231a_h8c4: "A typed array of closed objects (`additionalProperties: false`) handles any count of severity levels while attaching `source_section` and `verbatim_quote` to each numeric target."
+    opt_t4231b_t2x7: "Making `escalation_contact` nullable prevents placeholder text when a contact is absent, yet it leaves response targets stuck as one top-level integer with no quotes."
+    opt_t4231c_j6f3: "An `\"other\"` enum escape hatch handles uncommon tier names, yet it neither stores variable-count severity targets nor attaches section-and-quote provenance per level."
+    opt_t4231d_z9b5: "Dual-total and conflict fields catch arithmetic disagreements on credit caps, yet they do not represent variable-length severity levels or per-target source quotes."
+  explanation_summary: >-
+    Model repeating records of unknown length as a typed array of closed objects
+    (`additionalProperties: false`) rather than a single top-level number. Place
+    `source_section` and `verbatim_quote` inside each object so code can verify every
+    severity target word for word inside its named heading.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

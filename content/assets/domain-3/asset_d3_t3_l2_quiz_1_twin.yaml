@@ -1,0 +1,58 @@
+asset_id: asset_d3_t3_l2_quiz_1_twin
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Twin 1: Ticketing Rules in an Unfamiliar Service"
+check_id: chk_d3_t3_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_concrete_io_examples
+twin_of_asset_id: asset_d3_t3_l2_quiz_1
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/common-workflows"
+    scope_constraint: standard
+tutor_notes: >-
+  Match each module to whether its behavior is settled with tricky format edge cases (pin
+  down with concrete I/O pairs) or undecided in an unfamiliar domain (settle via interview
+  into SPEC.md before coding).
+prompt_markdown: >-
+  You are adding international concert checkout to an unfamiliar ticketing service with
+  three modules: `venuePolicy.ts` (already built and untouched), `ticketPricing.ts`
+  (product settled fee tiers and tricky USD and zero-decimal JPY JSON rounding), and
+  `refundFlow.ts` (nobody has decided cancellation windows or payment timeout fallbacks
+  yet). Which opening prompt works best?
+options:
+  - option_id: opt_t3321a_k7m2
+    label: "Give two concrete I/O pairs for `venuePolicy.ts`, and have Claude interview you on `ticketPricing.ts` to write `SPEC.md`"
+  - option_id: opt_t3321b_r8n5
+    label: "Give two concrete I/O pairs for `refundFlow.ts`, and have Claude interview you on `venuePolicy.ts` to write `SPEC.md`"
+  - option_id: opt_t3321c_p4w9
+    label: "Give two concrete I/O pairs for `ticketPricing.ts`, and have Claude interview you on `refundFlow.ts` to write `SPEC.md`"
+  - option_id: opt_t3321d_v6j3
+    label: "Give two concrete I/O pairs for `ticketPricing.ts`, and have Claude interview you on `venuePolicy.ts` to write `SPEC.md`"
+server_only:
+  correct_option_ids:
+    - opt_t3321c_p4w9
+  per_option_rationales:
+    opt_t3321a_k7m2: "`venuePolicy.ts` is already built and untouched, while `ticketPricing.ts` has settled rounding rules; the undecided behavior needing an interview lives in `refundFlow.ts`."
+    opt_t3321b_r8n5: "You cannot give concrete I/O pairs for `refundFlow.ts` before deciding its fallback rules, and interviewing on untouched `venuePolicy.ts` misses the open design work."
+    opt_t3321c_p4w9: "Concrete USD and JPY input/output pairs pin down rounding in `ticketPricing.ts`, while having Claude interview you on `refundFlow.ts` settles cancellation windows and timeout fallbacks into `SPEC.md` before coding."
+    opt_t3321d_v6j3: "The `ticketPricing.ts` concrete I/O pairs fit settled rounding rules, but interviewing on untouched `venuePolicy.ts` leaves cancellation windows and timeout fallbacks in `refundFlow.ts` undecided."
+  explanation_summary: "Supply two or three concrete input/output pairs for settled rules with tricky format edge cases (`ticketPricing.ts` USD and zero-decimal JPY rounding). For undecided behavior in an unfamiliar service (`refundFlow.ts` cancellation windows and timeout fallbacks), have Claude interview you first to draft `SPEC.md`, then build in a fresh session."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/common-workflows"
+      scope_constraint: standard

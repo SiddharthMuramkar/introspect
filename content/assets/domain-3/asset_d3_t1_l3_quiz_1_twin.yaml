@@ -1,0 +1,49 @@
+asset_id: asset_d3_t1_l3_quiz_1_twin
+lesson_id: topic-3-1-lesson-3
+widget_kind: concept_check
+title: "Twin 1: Overlapping Allow Lists Across Settings Files"
+check_id: chk_d3_t1_l3_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_settings_tiers
+twin_of_asset_id: asset_d3_t1_l3_quiz_1
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >-
+  Check whether the overlapping setting holds one scalar value or a list. List fields like
+  permissions.allow behave differently across tiers than single-value keys.
+prompt_markdown: >-
+  In a trusted HR payroll repo, no managed policy, `--settings` flag, or `deny`/`ask` rules
+  apply. `~/.claude/settings.json` sets `permissions.allow` to `["Bash(git status)"]`,
+  `.claude/settings.json` sets `["Bash(pytest *)"]`, and `.claude/settings.local.json` sets
+  `["Bash(ruff check *)"]`. Which of these three commands run without prompting in this
+  repo?
+options:
+  - option_id: opt_t3131a_m8v2
+    label: "Only `ruff check`; both `git status` and `pytest` still prompt"
+  - option_id: opt_t3131b_r3c9
+    label: "Only `pytest`; both `git status` and `ruff check` still prompt"
+  - option_id: opt_t3131c_p5n7
+    label: "All three—`git status`, `pytest`, and `ruff check`—run without prompting"
+  - option_id: opt_t3131d_w2q4
+    label: "Both `pytest` and `ruff check`; `git status` still prompts"
+server_only:
+  correct_option_ids:
+    - opt_t3131c_p5n7
+  per_option_rationales:
+    opt_t3131a_m8v2: "`.claude/settings.local.json` replaces lower tiers for single-value keys like `outputStyle`, but list fields such as `permissions.allow` combine across tiers instead of overwriting one another."
+    opt_t3131b_r3c9: "Shared project settings outrank user defaults for single-value keys, yet they neither override project local nor discard other tiers' `permissions.allow` entries."
+    opt_t3131c_p5n7: "Unlike single-value settings where the highest tier wins alone, `permissions.allow` arrays merge across `~/.claude/settings.json`, `.claude/settings.json`, and `.claude/settings.local.json`."
+    opt_t3131d_w2q4: "User-level `~/.claude/settings.json` remains in the merged `permissions.allow` list alongside both project files, so `git status` stays pre-approved too."
+  explanation_summary: >-
+    The deciding fact is that `permissions.allow` is a list field rather than a single-value
+    key. Unlike single-value keys such as `outputStyle`—where `.claude/settings.local.json`
+    replaces lower tiers—list fields like `permissions.allow` merge across user, shared
+    project, and local project files, so all three commands run without prompting.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
+      scope_constraint: standard

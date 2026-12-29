@@ -1,0 +1,63 @@
+asset_id: asset_d4_t4_l1_quiz_1_twin
+lesson_id: topic-4-4-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Weakened REVIEW.md on a PR Branch"
+check_id: chk_d4_t4_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_fresh_context_reviewer
+twin_of_asset_id: asset_d4_t4_l1_quiz_1
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Check every field in the CI config snippet: fresh_empty_context is enabled,
+  includeAuthorReasoning is false, and sharedInterfaces are passed. The defect is
+  reviewMdSource reading from pr_branch instead of the default or base branch.
+prompt_markdown: >-
+  A pull request adds an unparameterized SQL query while editing `REVIEW.md` on its own
+  branch to drop the repository's SQL rule. Using the CI review config below, Claude
+  approved the pull request. Which config fix prevents this?
+code_language: json
+code_snippet: |
+  {
+    "sessionMode": "fresh_empty_context",
+    "includeAuthorReasoning": false,
+    "diffInput": "raw_git_diff",
+    "sharedInterfaces": ["src/shared/types.ts"],
+    "reviewMdSource": "pr_branch"
+  }
+options:
+  - option_id: opt_t4411a_c4h6
+    label: "Launch review in a fresh Claude session with empty history instead of reusing the authoring thread"
+  - option_id: opt_t4411b_x9t3
+    label: "Strip the authoring agent's reasoning notes from the review prompt while keeping the diff and rules"
+  - option_id: opt_t4411c_f5j2
+    label: "Read `REVIEW.md` from the repository's base branch rather than the pull request branch during CI review"
+  - option_id: opt_t4411d_b8z7
+    label: "Attach the shared TypeScript interface contracts alongside the diff so the reviewer checks caller signatures"
+server_only:
+  correct_option_ids:
+    - opt_t4411c_f5j2
+  per_option_rationales:
+    opt_t4411a_c4h6: "The config already isolates review via `\"sessionMode\": \"fresh_empty_context\"`, so the bug is not shared session history."
+    opt_t4411b_x9t3: "The config already sets `\"includeAuthorReasoning\": false`, so the author's reasoning notes were not sent to the reviewer."
+    opt_t4411c_f5j2: "Reading `REVIEW.md` from `\"pr_branch\"` let the PR delete the SQL rule before review. Reading `REVIEW.md` from the base branch keeps review criteria tamper-resistant."
+    opt_t4411d_b8z7: "The config already attaches `\"sharedInterfaces\": [\"src/shared/types.ts\"]`, and the missed bug came from a deleted SQL rule in `REVIEW.md`."
+  explanation_summary: >-
+    This CI config already uses a fresh context, omits author reasoning, and passes the raw
+    diff and shared interfaces. Its flaw is `"reviewMdSource": "pr_branch"`: always read
+    `REVIEW.md` from the repository's default or base branch so a pull request cannot weaken
+    its own review criteria.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

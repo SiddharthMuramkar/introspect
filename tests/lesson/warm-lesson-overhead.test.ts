@@ -189,14 +189,16 @@ describe('Warm Lesson session overhead guarantees (real Postgres)', () => {
     // Strictly fewer queries & zero skipped-table reads.
     // Immutable per-release lesson content & out-of-scope rules are cached by (pool, releaseId),
     // so warm Lesson fast path runs ONLY 4 dynamic queries in ONE Promise.all (messages, surfaces,
-    // citations, lesson_progress), vs 8 on standard warm sessionId load (+ tutor_sessions,
-    // active_release, 2x turns; down from 14/10 before single-query + release memoization, and
-    // 21 across 9 sequential RTTs originally).
-    expect(baselineSqls).toHaveLength(8);
+    // citations, lesson_progress), vs 9 on standard warm sessionId load (+ tutor_sessions,
+    // active_release, 2x turns, fix_rounds; down from 14/10 before single-query + release memoization,
+    // and 21 across 9 sequential RTTs originally).
+    expect(baselineSqls).toHaveLength(9);
     expect(fastSqls).toHaveLength(4);
     expect(fastSqls.length).toBeLessThan(baselineSqls.length);
     expect(baselineSqls.filter((s) => /FROM\s+tutor_sessions\b/i.test(s))).toHaveLength(1);
     expect(baselineSqls.filter((s) => /FROM\s+turns\b/i.test(s))).toHaveLength(2);
+    expect(baselineSqls.filter((s) => /FROM\s+fix_rounds\b/i.test(s))).toHaveLength(1);
+    expect(fastSqls.filter((s) => /FROM\s+fix_rounds\b/i.test(s))).toHaveLength(0);
     expect(fastSqls.filter((s) => /FROM\s+active_release\b/i.test(s))).toHaveLength(0);
     expect(fastSqls.filter((s) => /FROM\s+tutor_sessions\b/i.test(s))).toHaveLength(0);
     expect(fastSqls.filter((s) => /FROM\s+turns\b/i.test(s))).toHaveLength(0);

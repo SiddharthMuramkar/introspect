@@ -1,0 +1,64 @@
+asset_id: asset_d5_t3_l1_quiz_1_twin
+lesson_id: topic-5-3-lesson-1
+widget_kind: concept_check
+title: "Twin 1: Setting a Renewal-Date Cutoff"
+check_id: chk_d5_t3_l1_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_uncalibrated_confidence_trap
+twin_of_asset_id: asset_d5_t3_l1_quiz_1
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both the measured accuracy and the sample size in each score band. With 320
+  human-labeled emails confirming 98% accuracy in the 95 to 100 band while lower bands miss
+  95%, 95 is empirically calibrated to clear the 95% target.
+prompt_markdown: >-
+  A SaaS support portal extracts contract renewal dates from customer billing emails.
+  Engineers labeled a validation set and grouped it by Claude's field-level confidence
+  score. The team will auto-approve a score band once labeled checks establish at least
+  95% accuracy. Where should the auto-approval cutoff go?
+code_language: markdown
+code_snippet: |
+  | Score     | Checked | Right | Accuracy |
+  | --------- | ------- | ----- | -------- |
+  | 95 to 100 | 320     | 314   | 98%      |
+  | 85 to 94  | 280     | 246   | 88%      |
+  | 75 to 84  | 210     | 147   | 70%      |
+options:
+  - option_id: opt_t5311a_c8w4
+    label: "At 85, because the 85 to 100 range meets the 95% target with enough labels while 75 to 84 misses"
+  - option_id: opt_t5311b_z2m7
+    label: "No cutoff yet, because the 95 to 100 range lacks enough checked examples to verify the 95% target"
+  - option_id: opt_t5311c_g5q9
+    label: "At 95, because the 95 to 100 range meets the 95% target with enough labels while 85 to 94 misses"
+  - option_id: opt_t5311d_b3r6
+    label: "At 75, because the 75 to 100 range meets the 95% target with enough checked emails to automate"
+server_only:
+  correct_option_ids:
+    - opt_t5311c_g5q9
+  per_option_rationales:
+    opt_t5311a_c8w4: "The 85 to 94 band reached 88% across 280 checked emails (246 right), missing the 95% target even though 95 to 100 cleared it."
+    opt_t5311b_z2m7: "Unlike a tiny handful of checked items, 320 labeled emails with 314 right (98%) provide solid empirical evidence that 95 to 100 clears 95%."
+    opt_t5311c_g5q9: "Empirical calibration on 320 human-labeled emails confirms 98% accuracy for 95 to 100, while both lower bands miss 95%, placing the cutoff at 95."
+    opt_t5311d_b3r6: "Both lower bands miss the 95% requirement—85 to 94 sits at 88% and 75 to 84 sits at 70%—so auto-approving from 75 lets errors slip through."
+  explanation_summary: "The deciding fact is the large validation sample in the 95 to 100 band: 320 human-checked emails (314 right, 98%) empirically prove it clears the 95% bar, whereas a tiny sample would not. Because lower bands miss 95%, set the cutoff at 95 and keep sampling approved emails for drift."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

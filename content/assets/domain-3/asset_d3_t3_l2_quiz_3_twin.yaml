@@ -1,0 +1,44 @@
+asset_id: asset_d3_t3_l2_quiz_3_twin
+lesson_id: topic-3-3-lesson-2
+widget_kind: concept_check
+title: "Twin 3: One File Reverted, One Stayed Dirty"
+check_id: chk_d3_t3_l2_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_early_course_correction
+twin_of_asset_id: asset_d3_t3_l2_quiz_3
+task_statement_ids:
+  - "3.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Check which tool modified each file before the rewind. Automatic checkpoints track files
+  Claude edited with its own file tools, not files changed solely by Bash commands.
+prompt_markdown: >-
+  Two attempts to fix a webhook delivery bug failed. In turn 1 Claude edited `headers.ts`
+  with its Edit tool, and in turn 2 it ran a Bash script that rewrote `retry.ts` (a file
+  Claude had not touched with its file tools). You run `/rewind` and restore code and
+  conversation back to before turn 1. What happened on disk, and what should you do next?
+options:
+  - option_id: opt_t3323a_w4b6
+    label: "Both `retry.ts` and `headers.ts` reverted cleanly, so run `/clear` before starting fresh with unit tests"
+  - option_id: opt_t3323b_q8y3
+    label: "`headers.ts` reverted while `retry.ts` stayed dirty, so restore `retry.ts` via git before running `/clear`"
+  - option_id: opt_t3323c_k2s9
+    label: "Neither `retry.ts` nor `headers.ts` reverted on disk, so restore both files via git before running `/clear`"
+  - option_id: opt_t3323d_p7g5
+    label: "`retry.ts` reverted while `headers.ts` stayed dirty, so restore `headers.ts` via git before running `/clear`"
+server_only:
+  correct_option_ids:
+    - opt_t3323b_q8y3
+  per_option_rationales:
+    opt_t3323a_w4b6: "`retry.ts` was modified strictly by a Bash script without prior file-tool edits, so `/rewind` leaves it dirty on disk even after restoring before turn 1."
+    opt_t3323b_q8y3: "Checkpoints track `headers.ts` because Claude used its Edit tool, while Bash-only edits to `retry.ts` require git to revert before `/clear` and a fresh test-backed prompt."
+    opt_t3323c_k2s9: "Running a Bash script in turn 2 does not disable checkpoint tracking for `headers.ts`, which `/rewind` already restored from its file-tool snapshot."
+    opt_t3323d_p7g5: "That reverses what checkpoints track: `/rewind` restores files Claude edited with its file tools (`headers.ts`), while leaving Bash-only edits (`retry.ts`) untouched."
+  explanation_summary: "`/rewind` restores files Claude edited with its file tools (here `headers.ts`) back to the chosen prompt in one step, but it does not track files touched solely by Bash commands (here `retry.ts`). Revert `retry.ts` with git, then run `/clear` after two failed fixes and start fresh with concrete tests."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

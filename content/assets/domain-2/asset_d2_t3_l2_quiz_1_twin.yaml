@@ -1,0 +1,53 @@
+asset_id: asset_d2_t3_l2_quiz_1_twin
+lesson_id: topic-2-3-lesson-2
+widget_kind: concept_check
+title: "Twin 1: Two Read-Only Billing Endpoints"
+check_id: chk_d2_t3_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_resources_vs_tools
+twin_of_asset_id: asset_d2_t3_l2_quiz_1
+task_statement_ids:
+  - "2.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-resources"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  Check who initiates each read-only endpoint. tax_regions is a fixed table the host loads
+  upfront (Resource), whereas plan_tiers takes filter inputs and Claude decides mid-chat
+  when to query it (Tool).
+prompt_markdown: >-
+  A SaaS billing MCP server offers two read-only capabilities to a support app that
+  supports both Resources and Tools. `tax_regions` returns one fixed jurisdiction table
+  with no inputs, and the host app loads it as soon as a chat opens. `plan_tiers` takes
+  currency and seat-count filters, and Claude decides mid-chat when to query it. A teammate
+  insists both must be Resources because both are read-only. How should the server expose
+  them?
+options:
+  - option_id: opt_t2321a_j7s3
+    label: "Expose `plan_tiers` as a model-called MCP Tool and `tax_regions` as an app-loaded MCP Resource"
+  - option_id: opt_t2321b_f4m8
+    label: "Expose both `plan_tiers` and `tax_regions` as app-loaded MCP Resources for upfront host context"
+  - option_id: opt_t2321c_b2x6
+    label: "Expose `plan_tiers` as an app-loaded MCP Resource and `tax_regions` as a model-called MCP Tool"
+  - option_id: opt_t2321d_p9r5
+    label: "Expose both `plan_tiers` and `tax_regions` as model-called MCP Tools for mid-chat invocation"
+server_only:
+  correct_option_ids:
+    - opt_t2321a_j7s3
+  per_option_rationales:
+    opt_t2321a_j7s3: "MCP Tools handle model-controlled read-only filtered queries like `plan_tiers` when Claude decides mid-chat to pass inputs, while app-driven MCP Resources fit fixed pages like `tax_regions` loaded upfront by the host."
+    opt_t2321b_f4m8: "Making `tax_regions` a Resource is right, yet `plan_tiers` is a parameterized lookup that Claude chooses to invoke mid-chat rather than fixed upfront context."
+    opt_t2321c_b2x6: "This swaps their control models: `tax_regions` is fixed upfront context for the host app (Resource), whereas `plan_tiers` is a filtered mid-chat query driven by Claude (Tool)."
+    opt_t2321d_p9r5: "Making `plan_tiers` a Tool is right, yet `tax_regions` is a fixed page the host app needs to load before any question arrives rather than waiting for Claude to call a Tool."
+  explanation_summary: "The deciding fact is who controls invocation and whether dynamic filters apply: unlike `tax_regions` (a fixed page loaded upfront by the host as a Resource), `plan_tiers` takes currency and seat-count inputs and Claude decides mid-chat when to run it. Because MCP Tools handle model-controlled read-only filtered queries, expose `plan_tiers` as a Tool and `tax_regions` as a Resource."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-resources"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

@@ -1,0 +1,58 @@
+asset_id: asset_d1_t3_l2_quiz_1_twin
+lesson_id: topic-1-3-lesson-2
+widget_kind: concept_check
+title: "Twin 1: The Silent Prod Queue Block"
+check_id: chk_d1_t3_l2_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_pretooluse_deny_and_reason
+twin_of_asset_id: asset_d1_t3_l2_quiz_1
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks-guide"
+    scope_constraint: standard
+tutor_notes: >-
+  Walk through event timing, pattern scope, exit code, and output stream in order.
+  PreToolUse, the narrow prod pattern, and exit 2 already work; omitting >&2 sends the
+  plain-text explanation to stdout, which Claude does not receive on exit code 2.
+prompt_markdown: >-
+  A backend team registers a `PreToolUse` hook on `Bash` executing the script above. Local
+  resets (`reset-queues.sh --target local`) run cleanly and `reset-queues.sh --target prod`
+  is blocked, yet Claude never sees the incident-ticket explanation and retries the command
+  blindly. What should change?
+code_language: bash
+code_snippet: |
+  call=$(cat)
+  case "$call" in
+  *"reset-queues.sh --target prod"*)
+    echo "Prod queue resets require an incident ticket"; exit 2;;
+  esac
+options:
+  - option_id: opt_t1321a_u4f9
+    label: "Change `exit 0` to `exit 2` so the hook stops `Bash` execution and passes `stderr` to Claude"
+  - option_id: opt_t1321b_v6g3
+    label: "Write the denial text to `stderr` instead of `stdout` so Claude gets the block reason"
+  - option_id: opt_t1321c_w8b5
+    label: "Move the hook from `PostToolUse` to `PreToolUse` so it runs before `Bash` can execute"
+  - option_id: opt_t1321d_x2h7
+    label: "Narrow the `case` pattern to `reset-queues.sh --target prod` so local queue runs pass"
+server_only:
+  correct_option_ids:
+    - opt_t1321b_v6g3
+  per_option_rationales:
+    opt_t1321a_u4f9: "The script already exits with code `2` and already blocks prod queue resets; the missing piece is sending the message on `stderr`."
+    opt_t1321b_v6g3: "On exit code `2`, Claude Code blocks the tool call and passes `stderr` back to Claude as the reason; adding `>&2` delivers the explanation instead of losing it on `stdout`."
+    opt_t1321c_w8b5: "The hook is already registered under `PreToolUse`, so it already intercepts `Bash` calls before execution."
+    opt_t1321d_x2h7: "The `case` branch already matches `reset-queues.sh --target prod` narrowly, and local queue resets already run cleanly."
+  explanation_summary: "The deciding fact is that `PreToolUse`, `exit 2`, and the narrow `reset-queues.sh --target prod` pattern already work, while omitting `>&2` prints the explanation to `stdout`. On exit code `2`, Claude Code forwards `stderr` as the blocking reason, so redirecting `echo` to `stderr` stops blind retries."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/hooks-guide"
+      scope_constraint: standard

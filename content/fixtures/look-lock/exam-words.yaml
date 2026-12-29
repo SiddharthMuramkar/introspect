@@ -1,0 +1,53 @@
+course_id: ccar-f-v1.2
+exam_guide_version: "1.2"
+verified_date: "2026-06-15"
+entries:
+  - id: ll-agent-loop
+    word: Agentic loop
+    plain_sentence: The repeat cycle where your harness sends messages, runs requested tools, and returns results until the model stops.
+    web_dev_comparison: Like a while loop polling an API until the response status tells your code to stop.
+    lesson_id: topic-1-1-lesson-1
+    lesson_title: Map a parcel-routing loop
+    beat_id: beat_1_route_flow
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+  - id: ll-end-turn
+    word: end_turn
+    plain_sentence: The stop_reason value that says Claude finished replying with no tool calls waiting.
+    lesson_id: topic-1-1-lesson-1
+    lesson_title: Map a parcel-routing loop
+    beat_id: beat_2_stop_checks
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+  - id: ll-is-error
+    word: is_error
+    plain_sentence: A boolean flag on a tool_result block that tells Claude the tool failed instead of succeeding.
+    lesson_id: topic-2-1-lesson-1
+    lesson_title: Write clear tool instructions
+    beat_id: beat_2_tool_errors
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use
+  - id: ll-post-tool-use
+    word: PostToolUse
+    plain_sentence: A hook event that runs right after a tool finishes so your script can clean up its output.
+    lesson_id: topic-3-1-lesson-1
+    lesson_title: Fix a project hook file
+    beat_id: beat_2_add_post_hook
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/hooks
+  - id: ll-pre-tool-use
+    word: PreToolUse
+    plain_sentence: A hook event that runs right before a tool call and can inspect or block it.
+    lesson_id: topic-3-1-lesson-1
+    lesson_title: Fix a project hook file
+    beat_id: beat_1_fix_hook_event
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/hooks
+  - id: ll-stop-reason
+    word: stop_reason
+    plain_sentence: A response field showing why Claude stopped, such as tool_use, end_turn, or max_tokens.
+    lesson_id: topic-1-1-lesson-1
+    lesson_title: Map a parcel-routing loop
+    beat_id: beat_2_stop_checks
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons

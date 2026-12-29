@@ -1,0 +1,60 @@
+asset_id: asset_d4_t1_l1_quiz_2_twin
+lesson_id: topic-4-1-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Which Build Alert Can Ship?"
+check_id: chk_d4_t1_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_exclusions_false_positives
+twin_of_asset_id: asset_d4_t1_l1_quiz_2
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-be-clear"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    scope_constraint: standard
+tutor_notes: >-
+  Check each candidate alert against two tests: does the issue match an included category
+  (not an excluded linter style warning), and does the cited line appear verbatim in the
+  CI output? Self-rated confidence scores are not proof.
+prompt_markdown: >-
+  A deployment auditor inspects the CI output below. Report failed database migrations and
+  hardcoded secrets, ignore linter style warnings, and cite the exact output line verbatim
+  as evidence. Which alert satisfies every requirement as written?
+code_language: text
+code_snippet: |
+  14:02  eslint found 3 semicolon warnings in src/header.ts
+  14:04  db_migrate exited 1 on 019_invoices.sql
+  14:05  secret_scan found raw DB_PASSWORD in src/seed.ts
+  14:06  readyz returned HTTP 200 after 42 ms
+options:
+  - option_id: opt_t4112a_h4x8
+    label: "Header style check failed. Proof: \"eslint found 3 semicolon warnings in src/header.ts\""
+  - option_id: opt_t4112b_z7c3
+    label: "Database migration failed. Proof: \"db_migrate threw an error on 019_invoices.sql\""
+  - option_id: opt_t4112c_v2m6
+    label: "Hardcoded secret detected. Proof: \"secret_scan found raw DB_PASSWORD in src/seed.ts\""
+  - option_id: opt_t4112d_q9f5
+    label: "Database migration failed. Proof: 96% confident after reading the 14:04 log line"
+server_only:
+  correct_option_ids:
+    - opt_t4112c_v2m6
+  per_option_rationales:
+    opt_t4112a_h4x8: "Although the quote is verbatim, the rules explicitly exclude linter style warnings, so this finding must be skipped."
+    opt_t4112b_z7c3: "The migration failure is real, but the log says `exited 1`, not `threw an error`; a paraphrased line breaks the verbatim proof rule."
+    opt_t4112c_v2m6: "Hardcoded secrets are an included failure category, and the quoted string matches the 14:05 log entry verbatim."
+    opt_t4112d_q9f5: "The migration did fail, yet a self-rated confidence percentage is uncalibrated and cannot replace a verbatim quote from the log."
+  explanation_summary: >-
+    A valid alert must pass both inclusion and evidence checks: it must belong to an
+    included defect class (not an excluded linter category) and cite an exact verbatim
+    line that proves the claim. Paraphrased quotes and self-rated confidence scores fail
+    grounded verification.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-be-clear"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+      scope_constraint: standard

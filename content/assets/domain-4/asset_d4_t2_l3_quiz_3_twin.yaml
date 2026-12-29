@@ -1,0 +1,66 @@
+asset_id: asset_d4_t2_l3_quiz_3_twin
+lesson_id: topic-4-2-lesson-3
+widget_kind: concept_check
+title: "Twin 3: Spot the Bug in a Sync Handler"
+check_id: chk_d4_t2_l3_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_bounded_repair_and_fallback
+twin_of_asset_id: asset_d4_t2_l3_quiz_3
+task_statement_ids:
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+tutor_notes: >-
+  Check all four bounded-repair safeguards in the handler: retry cap is bounded at two,
+  db.saveLive runs only after zero errors, and queue.quarantine passes guideText, draft,
+  and errors. The single bug is repairGuide omitting guideText on each fresh API call.
+prompt_markdown: >-
+  A developer-portal importer parses framework upgrade guides into a live breaking-change
+  table using the handler below. Each `repairGuide` call opens a fresh Messages API
+  request. Which bug makes repairs fail in production?
+code_language: typescript
+code_snippet: |
+  async function syncGuide(guideText: string, rowId: string) {
+    let draft = await extractGuide(guideText);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const errs = validateGuide(draft, guideText);
+      if (!errs.length) return db.saveLive(rowId, draft);
+      draft = await repairGuide({ prevDraft: draft, errors: errs });
+    }
+    const finalErrs = validateGuide(draft, guideText);
+    return finalErrs.length ? queue.quarantine(rowId, { guideText, draft, errors: finalErrs }) : db.saveLive(rowId, draft);
+  }
+options:
+  - option_id: opt_t4233a_f2j8
+    label: "The loop lacks a bounded retry cap, allowing an invalid guide to trigger unlimited repair calls"
+  - option_id: opt_t4233b_b6z4
+    label: "The handler writes unvalidated drafts to `db.saveLive`, overwriting committed rows before all checks pass"
+  - option_id: opt_t4233c_c9h3
+    label: "The `queue.quarantine` payload omits `errors`, forcing an on-call engineer to rediscover failing fields manually"
+  - option_id: opt_t4233d_x5t7
+    label: "The `repairGuide` call omits `guideText`, forcing each fresh repair request to fix values without the source"
+server_only:
+  correct_option_ids:
+    - opt_t4233d_x5t7
+  per_option_rationales:
+    opt_t4233a_f2j8: "The `for` loop strictly bounds repair calls to two (`attempt < 2`) before running a final check and quarantining."
+    opt_t4233b_b6z4: "Drafts stay staged in memory; `db.saveLive` is called solely when `validateGuide` returns zero errors, leaving committed records untouched on failure."
+    opt_t4233c_c9h3: "The final line already passes `{ guideText, draft, errors: finalErrs }` to `queue.quarantine`, giving reviewers all three required artifacts."
+    opt_t4233d_x5t7: "Each fresh Messages API request starts with no memory of prior calls. Passing `prevDraft` and `errors` without `guideText` prevents Claude from verifying facts against the source."
+  explanation_summary: >-
+    This handler bounds retries at two, stages drafts before calling `db.saveLive`, and
+    quarantines `{ guideText, draft, errors }` on exhaustion. Its bug is omitting `guideText`
+    in `repairGuide`: every fresh repair call needs all three inputs—source text, latest
+    draft, and exact failing errors.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/chain-prompts"
+      scope_constraint: standard
