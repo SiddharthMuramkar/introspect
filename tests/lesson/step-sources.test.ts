@@ -536,7 +536,7 @@ describe('LessonSourcesStrip (#99)', () => {
     );
     expect(closedToggleMatch).not.toBeNull();
     expect(closedToggleMatch![0]).toContain('aria-expanded="false"');
-    expect(closedToggleMatch![0]).toMatch(/aria-controls="[^"]+"/);
+    expect(closedToggleMatch![0]).not.toMatch(/aria-controls=/);
     expect(closedToggleMatch![1].trim()).toBe('2 more from this lesson');
 
     // Uses existing tokens only (no raw hex or off-palette Tailwind utilities) and wraps cleanly

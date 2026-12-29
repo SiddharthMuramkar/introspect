@@ -15,6 +15,7 @@ import {
   LabFrame,
   PlainLine,
   SmallLine,
+  plainLabText,
 } from './LabFrame';
 import { useLab } from './use-lab';
 
@@ -42,10 +43,15 @@ export function TurnsView({ context }: { context: ComponentContext }) {
         };
       }
       return {
-        reveal: [sendButtonRef.current, replyBoxRef.current, replyNoteRef.current, cardsRef.current],
-        focus: firstFocusableInput(cardsRef.current),
+        reveal: [
+          replyBoxRef.current,
+          replyNoteRef.current,
+          cardsRef.current,
+          sendButtonRef.current,
+        ],
+        focus: firstFocusableInput(cardsRef.current) ?? sendButtonRef.current,
         announce: next.screen.reply?.note
-          ? `New reply from Claude. ${next.screen.reply.note}`
+          ? `New reply from Claude. ${plainLabText(next.screen.reply.note)}`
           : `New reply from Claude. ${formatMessageCount(next.screen.sentCount)}.`,
       };
     },
@@ -72,19 +78,9 @@ export function TurnsView({ context }: { context: ComponentContext }) {
   return (
     <LabFrame lab={lab} testId="request-lab-widget">
       <GoalLine text={screen.goal} />
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         <PlainLine text={screen.intro} />
         <ProgramSendsBox parts={parts} followNewest boxRef={programSendsRef} />
-      </div>
-      <div className="space-y-2">
-        <LabActions
-          lab={lab}
-          label="Send to Claude"
-          busyLabel="Sending…"
-          actionType="send"
-          canAct={canSend}
-          actionRef={sendButtonRef}
-        />
         {screen.sentCount > 0 && <SmallLine testId="lab-sent-line">{sentLine}</SmallLine>}
       </div>
       {screen.reply !== null && (
@@ -109,7 +105,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
                 lab.setDraft({ cardId });
                 if (typeof window !== 'undefined') {
                   window.requestAnimationFrame(() => {
-                    revealElements([cardsRef.current]);
+                    revealElements([cardsRef.current, sendButtonRef.current]);
                   });
                 }
               }}
@@ -117,6 +113,14 @@ export function TurnsView({ context }: { context: ComponentContext }) {
           </ControlGroup>
         </div>
       )}
+      <LabActions
+        lab={lab}
+        label="Send to Claude"
+        busyLabel="Sending…"
+        actionType="send"
+        canAct={canSend}
+        actionRef={sendButtonRef}
+      />
     </LabFrame>
   );
 }

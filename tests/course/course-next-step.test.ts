@@ -1310,12 +1310,23 @@ function createCountdownHookHarness() {
     renderOnce();
     flush();
 
+    const extractText = (node: unknown): string => {
+      if (node == null || typeof node === 'boolean') return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(extractText).join('');
+      if (React.isValidElement(node)) {
+        const props = node.props as { className?: unknown; children?: unknown };
+        if (typeof props.className === 'string' && props.className.includes('sr-only')) {
+          return '';
+        }
+        return extractText(props.children);
+      }
+      return '';
+    };
+
     return {
       tree: () => currentTree,
-      text: () => {
-        const children = (currentTree?.props as { children?: unknown } | undefined)?.children;
-        return Array.isArray(children) ? children.join('') : String(children ?? '');
-      },
+      text: () => extractText(currentTree),
       className: () =>
         String((currentTree?.props as { className?: unknown } | undefined)?.className ?? ''),
       rerender: (nextProps: P) => {

@@ -53,8 +53,8 @@ describe('Mistyped Lesson URL 404 & sanitized error (#151)', () => {
     await db?.drop();
   });
 
-  it('renders the Lesson unavailable page matching the wrong-Topic layout and exact copy', () => {
-    const html = renderToStaticMarkup(React.createElement(LessonNotFoundPage));
+  it('renders the Lesson unavailable page matching the wrong-Topic layout and exact copy', async () => {
+    const html = renderToStaticMarkup(await LessonNotFoundPage());
     expect(html).toContain('Lesson unavailable');
     expect(html).toContain('We can&#x27;t find this lesson.');
     expect(html).toContain(

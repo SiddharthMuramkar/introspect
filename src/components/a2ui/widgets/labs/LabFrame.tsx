@@ -18,6 +18,11 @@ import type { Lab } from './use-lab';
 // The forms have different types, and the frame needs none of them.
 type AnyLab = Lab<any, any, any>;
 
+/** Strips inline Markdown backticks so screen-reader labels and announcements read naturally. */
+export function plainLabText(text: string): string {
+  return text.replace(/`/g, '');
+}
+
 /**
  * The box around a lab: title outside a Lesson Step, children, error, Tutor's note, sources and the
  * live region. The name of the kind is never shown.
@@ -35,12 +40,15 @@ export function LabFrame({
   children: ReactNode;
 }) {
   const { hideHeader } = useWidgetCallbacks();
+  const regionLabel = plainLabText(lab.title).trim();
   return (
     <div
       className={`@container flex min-w-0 flex-col gap-5${panel ? ' panel p-4 sm:p-5' : ''}`}
       data-testid={testId}
       data-lab-busy={lab.busy || lab.settling ? 'true' : undefined}
-      {...(hideHeader ? { role: 'region', 'aria-label': lab.title } : {})}
+      {...(hideHeader && regionLabel.length > 0
+        ? { role: 'region', 'aria-label': regionLabel }
+        : {})}
     >
       {!hideHeader && (
         <h3 className="text-lead leading-snug font-medium break-words text-ink">
@@ -78,7 +86,13 @@ export function GoalLine({ text, reached = false }: { text: string; reached?: bo
         reached ? 'text-ok' : 'text-ink'
       }`}
     >
-      {reached && <CheckCircle2 aria-label="Goal reached:" className="mt-0.5 size-5 shrink-0" />}
+      {reached && (
+        <CheckCircle2
+          role="img"
+          aria-label="Goal reached:"
+          className="mt-0.5 size-5 shrink-0"
+        />
+      )}
       <span className="min-w-0 flex-1">
         <InlineText text={text} />
       </span>
@@ -197,19 +211,20 @@ export const ASK_ABOUT_RESULT = 'Explain this result.';
  */
 export function AskAboutButton({ lab, prompt }: { lab: AnyLab; prompt: string }) {
   const { isTutorStreaming, onAskTutorAboutElement } = useWidgetCallbacks();
+  const disabled = isTutorStreaming || !onAskTutorAboutElement;
   return (
     <button
       type="button"
       data-testid="lab-ask-button"
-      aria-disabled={isTutorStreaming || undefined}
-      className={`btn-secondary !min-h-10 inline-flex items-center gap-2 self-start whitespace-nowrap ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
+      aria-disabled={disabled || undefined}
+      className={`btn-secondary inline-flex items-center gap-2 self-start text-left ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
       onClick={(e) => {
-        if (isTutorStreaming) return;
-        onAskTutorAboutElement?.(prompt, { surfaceId: lab.surfaceId, title: lab.title });
+        if (disabled) return;
+        onAskTutorAboutElement(prompt, { surfaceId: lab.surfaceId, title: lab.title });
         focusElementAfterAction(e.currentTarget, { fromPointer: e.detail > 0 });
       }}
     >
-      <MessageSquare aria-hidden="true" className="size-4" />
+      <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
       Ask about this
     </button>
   );
@@ -229,24 +244,25 @@ export function MoveButtons({
   disabled?: boolean;
   onMove: (by: -1 | 1) => void;
 }) {
+  const cleanName = plainLabText(name);
   const move = (by: -1 | 1, label: 'Up' | 'Down', enabled: boolean) => {
     const Icon = by === -1 ? ChevronUp : ChevronDown;
     return (
       <button
         type="button"
         data-testid={`lab-move-${label.toLowerCase()}`}
-        className="btn-quiet inline-flex items-center gap-1 !py-0 font-sans !text-note"
-        aria-label={`${label}: ${name}`}
+        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-md border border-line bg-surface px-2.5 font-sans text-note leading-none font-medium text-ink-body transition-colors hover:border-line-strong hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:border-transparent disabled:bg-transparent disabled:text-ink-faint disabled:opacity-40 disabled:hover:border-transparent disabled:hover:bg-transparent disabled:hover:text-ink-faint @md:min-h-6 @md:min-w-6 @md:border-transparent @md:bg-transparent @md:px-1.5 @md:text-ink-muted @md:hover:border-line @md:hover:bg-raised @md:hover:text-ink"
+        aria-label={`${label}: ${cleanName}`}
         disabled={disabled || !enabled}
         onClick={() => onMove(by)}
       >
-        <Icon aria-hidden="true" className="size-3.5" />
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
         {label}
       </button>
     );
   };
   return (
-    <span className="flex shrink-0 items-center gap-3">
+    <span className="flex shrink-0 items-center gap-1.5 @md:gap-2">
       {move(-1, 'Up', canMoveUp)}
       {move(1, 'Down', canMoveDown)}
     </span>

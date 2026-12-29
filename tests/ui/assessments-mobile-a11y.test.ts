@@ -176,9 +176,11 @@ describe('Slice 1 — offline-buffer guard, client-error sanitizer, globals.css,
     );
     expect(css).not.toMatch(/\.tab\[aria-pressed="true"\]\s*\{/);
 
-    // F9: .field border >= 3:1 (#626e82) and .btn-secondary:hover >= 4.5:1 with --color-bad (#2b3342)
-    expect(css).toMatch(/\.field\s*\{[^}]*border:\s*1px solid #626e82;/s);
-    expect(css).toMatch(/\.btn-secondary:hover\s*\{[^}]*background-color:\s*#2b3342;/s);
+    // F9: .field border >= 3:1 (var(--color-line-strong) = #636c7c) and .btn-secondary:hover >= 4.5:1 with --color-bad (var(--color-raised-hover) = #242934)
+    expect(css).toMatch(/--color-line-strong:\s*#636c7c;/);
+    expect(css).toMatch(/--color-raised-hover:\s*#242934;/);
+    expect(css).toMatch(/\.field\s*\{[^}]*border:\s*1px solid var\(--color-line-strong\);/s);
+    expect(css).toMatch(/\.btn-secondary:hover\s*\{[^}]*background-color:\s*var\(--color-raised-hover\);/s);
 
     // mobile-390px-F6: 44px (2.75rem) mobile touch targets for primary/secondary, quiet, lesson-menu-item
     expect(css).toMatch(/\.btn-primary,\s*\.btn-secondary\s*\{[^}]*min-height:\s*2\.75rem;/s);
@@ -298,7 +300,7 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
     expect(rReset).toEqual({ shouldRefresh: false, nextAttemptCount: 0, nextLastRefreshAtMs: null });
   });
 
-  it('accessibility-F10 & mobile-390px-F6: Course, Landing, and Briefing pages all render <main id="main-content" tabIndex={-1}> and CourseHome lesson links have mobile touch target height', () => {
+  it('accessibility-F10 & mobile-390px-F6: Course, Landing, and Briefing pages all render <main id="main-content" tabIndex={-1}> and CourseHome lesson links have mobile touch target height', async () => {
     const courseData: CourseHomeDTO = {
       learnerId: 'learner_1',
       contentReleaseId: 'rel_1',
@@ -494,7 +496,7 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
         'TopicDetailView',
         renderToStaticMarkup(React.createElement(TopicDetailView, { detail: topicDetail, learnerEmail: 'a@b.com' })),
       ],
-      ['TopicNotFoundPage', renderToStaticMarkup(React.createElement(TopicNotFoundPage))],
+      ['TopicNotFoundPage', renderToStaticMarkup(await TopicNotFoundPage())],
       [
         'TopicTestBriefingView',
         renderToStaticMarkup(
@@ -517,10 +519,10 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
       );
     }
 
-    // CourseHomeView lesson link touch target (>= 40px on mobile), wrapping hero headline, and zero quiet secondary links
+    // CourseHomeView lesson link touch target (44px on mobile), wrapping hero headline, and zero quiet secondary links
     const courseHtml = views[1][1];
     expect(courseHtml).toMatch(
-      /data-testid="course-lesson-link-topic-1-1-lesson-1"[^>]*class="[^"]*min-h-10|class="[^"]*min-h-10[^"]*"[^>]*data-testid="course-lesson-link-topic-1-1-lesson-1"/
+      /data-testid="course-lesson-link-topic-1-1-lesson-1"[^>]*class="[^"]*min-h-11|class="[^"]*min-h-11[^"]*"[^>]*data-testid="course-lesson-link-topic-1-1-lesson-1"/
     );
     expect(courseHtml).toContain('data-testid="course-home-primary-label"');
     expect(courseHtml).toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\bbreak-words\b/);
@@ -1050,8 +1052,8 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect(html).not.toContain('aria-label="Flagged"');
     expect(html).toMatch(/data-testid="nav-item-0"[^>]*class="[^"]*min-h-11|class="[^"]*min-h-11[^"]*"[^>]*data-testid="nav-item-0"/);
     expect(html).toContain('border-dashed');
-    // F12: disclosure trigger has NO aria-haspopup="menu"
-    expect(html).not.toContain('aria-haspopup="menu"');
+    // F12: overflow menu button implements the WAI-ARIA Menu Button pattern
+    expect(html).toContain('aria-haspopup="menu"');
     // F13: NO unnamed role="radiogroup" inside fieldset
     expect(html).not.toContain('role="radiogroup"');
 
@@ -1069,8 +1071,8 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect(src).toContain("addEventListener('storage'");
     expect(src).toContain("addEventListener('focus'");
     expect(src).toContain("addEventListener('visibilitychange'");
-    expect(src).not.toContain('role="menu"');
-    expect(src).not.toContain('role="menuitem"');
+    expect(src).toContain('role="menu"');
+    expect(src).toContain('role="menuitem"');
   });
 });
 
@@ -1163,12 +1165,11 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
       })
     );
 
-    // Guardrail #2 & accessibility-F10: strictly ONE <h1>, and it comes BEFORE <h2> in DOM order
+    // Guardrail #2 & accessibility-F10: strictly ONE <h1> (#question-heading, aligned with TopicTestRunner) and sticky bar title uses <p>
     const h1Matches = urgentHtml.match(/<h1\b[^>]*>/g) ?? [];
     expect(h1Matches).toHaveLength(1);
-    expect(urgentHtml.indexOf('<h1')).toBeLessThan(urgentHtml.indexOf('<h2'));
-    expect(urgentHtml).toMatch(/<h1[^>]*>Mock exam 1<\/h1>/);
-    expect(urgentHtml).toMatch(/<h2[^>]*id="question-heading"/);
+    expect(urgentHtml).toMatch(/<p[^>]*>Mock exam 1<\/p>/);
+    expect(urgentHtml).toMatch(/<h1[^>]*id="question-heading"/);
 
     // Guardrail #7: <main id="main-content" tabIndex={-1}>
     expect(urgentHtml).toMatch(
@@ -1239,8 +1240,8 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
       urgentHtml.match(/<div[^>]*data-testid="mock-mobile-tabs"[^>]*>/)?.[0] ?? '';
     expect(mobileTabsBar).not.toContain('top-14');
 
-    // accessibility-F12 & F13: disclosure menu & no unnamed radiogroup
-    expect(urgentHtml).not.toContain('aria-haspopup="menu"');
+    // accessibility-F12 & F13: WAI-ARIA menu button & no unnamed radiogroup
+    expect(urgentHtml).toContain('aria-haspopup="menu"');
     expect(urgentHtml).not.toContain('role="radiogroup"');
 
     // loading-error-states-F3 & mastery-grading-F5: expired banner includes recovery actions
@@ -1306,8 +1307,8 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     expect(src).toContain("addEventListener('storage'");
     expect(src).toContain('mergeServerItemsIntoResponses');
     expect(src).toContain('reconcileSavedResponse');
-    expect(src).not.toContain('role="menu"');
-    expect(src).not.toContain('role="menuitem"');
+    expect(src).toContain('role="menu"');
+    expect(src).toContain('role="menuitem"');
   });
 });
 
@@ -1380,6 +1381,13 @@ function createHookHarness() {
         }
       };
       return [stateSlots[idx] as T, setState];
+    },
+    useId(): string {
+      const idx = cursor++;
+      if (!(idx in stateSlots)) {
+        stateSlots[idx] = `:r${idx}:`;
+      }
+      return stateSlots[idx] as string;
     },
     useRef<T>(initial: T): React.MutableRefObject<T> {
       const idx = cursor++;
@@ -1571,7 +1579,7 @@ async function withBehavioralHarness<T>(
 }
 
 describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTimerImpl boundary/interval, MockExamRunner unmount/401/retry lifecycle', () => {
-  it('accessibility & WebKit blur: TopicTestRunner and MockExamRunner overflow popover omits aria-label on plain <div> and ignores onBlur when relatedTarget is null (WebKit click)', async () => {
+  it('accessibility & WebKit blur: TopicTestRunner and MockExamRunner overflow menu renders role="menu" with aria-label and ignores onBlur when relatedTarget is null (WebKit click)', async () => {
     await withBehavioralHarness(async ({ mount, FakeNode }) => {
       const { TopicTestRunner: BehavioralTopicRunner } = await import(
         '@/components/assessments/TopicTestRunner'
@@ -1606,7 +1614,7 @@ describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTime
           )[0];
           expect(menuContainer, `${name} must render menu container with onBlur`).toBeDefined();
 
-          // Find opened plain popover <div> containing the abandon button
+          // Find opened role="menu" popover <div> containing the abandon menuitem
           const popoverDiv = findElements(
             menuContainer,
             (el) =>
@@ -1614,11 +1622,15 @@ describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTime
               el !== menuContainer &&
               findElements(el, (c) => c.props['data-testid'] === 'runner-abandon-trigger').length > 0
           )[0];
-          expect(popoverDiv, `${name} overflow popover <div> should be open`).toBeDefined();
+          expect(popoverDiv, `${name} overflow menu <div> should be open`).toBeDefined();
+          expect(
+            popoverDiv.props['role'],
+            `${name} overflow popover must declare role="menu"`
+          ).toBe('menu');
           expect(
             popoverDiv.props['aria-label'],
-            `${name} plain popover <div> must NOT have aria-label (aria-prohibited-attr)`
-          ).toBeUndefined();
+            `${name} role="menu" popover must have aria-label="Attempt options"`
+          ).toBe('Attempt options');
 
           // Attach fake container ref to test WebKit null relatedTarget vs outside Node
           const insideNode = new FakeNode();

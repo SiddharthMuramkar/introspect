@@ -163,10 +163,10 @@ describe('Shared parts of the lab forms (#138)', () => {
 
     // Valid JSON tokens still highlight properly in JSON mode.
     const validJson = html(highlightCodeLine('{ "count": 42, "ok": true, "msg": "hi" }', 'json'));
-    expect(validJson).toContain('text-role-user');
+    expect(validJson).toContain('text-code-ink');
     expect(validJson).toContain('text-role-policy');
     expect(validJson).toContain('text-role-agent');
-    expect(validJson).toContain('text-ok');
+    expect(validJson).toContain('text-ink');
   });
 
   it('renders one-line compact ResultRows automatically for 5+ rows without detail (#163)', () => {
@@ -269,10 +269,11 @@ describe('Shared parts of the lab forms (#138)', () => {
 
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
     const disabledRule = css.match(/\.choice:has\(:disabled\):not\(:has\(:checked\)\)[^{]*/)?.[0];
-    expect(disabledRule).toContain('[data-result="right"]');
-    expect(disabledRule).toContain('[data-result="wrong"]');
-    expect(disabledRule).toContain('[data-result="tried"]');
-    expect(disabledRule).toContain('[data-result="missed"]');
+    expect(disabledRule).toContain(':not([data-result])');
+    expect(css).toContain('.choice[data-result="right"]');
+    expect(css).toContain('.choice[data-result="wrong"]');
+    expect(css).toContain('.choice[data-result="tried"]');
+    expect(css).toContain('.choice[data-result="missed"]');
   });
 
   it('softens disabled checked OptionCards and TickCards with opacity-80 (#33)', () => {

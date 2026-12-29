@@ -192,7 +192,7 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
       const html = renderArchitectureHtml(compiled);
       expect(html).toContain('data-testid="architecture-diagram-widget"');
       expect(html).not.toContain('data-testid="architecture-role-legend"');
-      expect(html).toContain('before:bg-role-');
+      expect(html).not.toContain('before:bg-role-');
       expect(html).toContain('text-role-');
       expect(html).not.toMatch(/class="[^"]*\bundefined\b[^"]*"/);
       for (const node of asset.nodes) {

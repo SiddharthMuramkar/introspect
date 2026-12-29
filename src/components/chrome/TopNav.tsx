@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, User } from 'lucide-react';
@@ -17,11 +17,37 @@ const LINKS = [
   { href: '/course/overview', label: 'About the exam', sections: [], onPhone: false },
 ];
 
+function safeHidePopover(el: HTMLDivElement | null) {
+  try {
+    el?.hidePopover?.();
+  } catch {
+    // Ignore if popover is already closed or unsupported
+  }
+}
+
 export function TopNav({ learnerEmail }: TopNavProps) {
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const rawMenuId = useId();
+  const menuId = `account-menu-${rawMenuId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  useEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+    const onToggle = (event: Event) => {
+      const next = (event as ToggleEvent).newState;
+      setMenuOpen(next === 'open');
+    };
+    el.addEventListener('toggle', onToggle);
+    return () => el.removeEventListener('toggle', onToggle);
+  }, []);
+
+  const trimmedEmail = learnerEmail?.trim() || null;
+  const avatarInitial = trimmedEmail?.[0] ?? null;
+  const isOverviewActive = pathname === '/course/overview';
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -32,13 +58,13 @@ export function TopNav({ learnerEmail }: TopNavProps) {
       setSigningOut(false);
       setSignOutError(result.error ?? 'Could not sign out. Please try again.');
       try {
-        menuRef.current?.showPopover();
+        menuRef.current?.showPopover?.();
       } catch {
         // Ignore if popover is already open or unsupported
       }
       return;
     }
-    menuRef.current?.hidePopover();
+    safeHidePopover(menuRef.current);
   };
 
   return (
@@ -55,12 +81,12 @@ export function TopNav({ learnerEmail }: TopNavProps) {
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`h-full items-center border-b-2 text-ui font-medium whitespace-nowrap transition-colors ${
+                className={`relative min-h-11 items-center rounded-sm py-2 text-ui font-medium whitespace-nowrap transition-colors ${
                   onPhone ? 'inline-flex' : 'hidden sm:inline-flex'
                 } ${
                   active
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-ink-muted hover:text-ink'
+                    ? 'text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {label}
@@ -71,25 +97,43 @@ export function TopNav({ learnerEmail }: TopNavProps) {
 
         <button
           type="button"
-          popoverTarget="account-menu"
+          popoverTarget={menuId}
           aria-label="Account menu"
-          title={learnerEmail ?? undefined}
-          className="ml-auto inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-raised px-2.5 text-ui font-semibold text-accent uppercase transition-colors hover:border-ink-faint/50"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          title={trimmedEmail ?? undefined}
+          className="ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-raised px-3 text-ui font-semibold text-ink uppercase transition-colors hover:bg-raised-hover aria-expanded:border-accent aria-expanded:bg-raised-hover sm:min-h-10 sm:px-2.5"
         >
-          {learnerEmail?.[0] ?? <User aria-hidden="true" className="size-4" />}
-          <ChevronDown aria-hidden="true" className="size-3.5 text-ink-faint" />
+          {avatarInitial ?? <User aria-hidden="true" className="size-4 text-ink-muted" />}
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-3.5 transition-transform ${
+              menuOpen ? 'rotate-180 text-ink' : 'text-ink-faint'
+            }`}
+          />
         </button>
 
-        <div id="account-menu" ref={menuRef} popover="auto" className="account-menu">
-          {learnerEmail && (
+        <div
+          id={menuId}
+          ref={menuRef}
+          data-testid="account-menu"
+          popover="auto"
+          className="account-menu"
+        >
+          {trimmedEmail && (
             <p className="mb-1 border-b border-line px-3 pt-1.5 pb-2.5 text-note break-words text-ink-muted">
-              {learnerEmail}
+              {trimmedEmail}
             </p>
           )}
           <Link
             href="/course/overview"
-            onClick={() => menuRef.current?.hidePopover()}
-            className="lesson-menu-item sm:hidden"
+            aria-current={isOverviewActive ? 'page' : undefined}
+            onClick={() => safeHidePopover(menuRef.current)}
+            className={`lesson-menu-item sm:hidden ${
+              isOverviewActive
+                ? 'relative bg-raised font-semibold text-ink before:absolute before:inset-y-2 before:left-1 before:w-0.5 before:rounded-full before:bg-accent'
+                : ''
+            }`}
           >
             About the exam
           </Link>
@@ -101,8 +145,11 @@ export function TopNav({ learnerEmail }: TopNavProps) {
           >
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
-          <p role="alert" className="px-3 py-1.5 text-note text-bad empty:hidden">
-            {signOutError}
+          <p
+            role="alert"
+            className={signOutError ? 'px-3 py-1.5 text-note text-bad' : 'sr-only'}
+          >
+            {signOutError ?? ''}
           </p>
         </div>
       </div>

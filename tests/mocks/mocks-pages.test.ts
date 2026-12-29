@@ -547,11 +547,12 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
       const formId = `mock-exam-${num}`;
       const card = extractMockCard(mainHtml, formId);
 
-      // Existing card border/background tokens stay on <li>, while padding moves onto the single <Link>
+      // Flat Editorial Obsidian card surface on <li>, data-suggested="true" on suggested row, padding on the single <Link>
+      expect(card.openTag).toContain('border-line bg-surface');
       if (num === 1) {
-        expect(card.openTag).toContain('border-accent/40 bg-accent/[0.04]');
+        expect(card.openTag).toContain('data-suggested="true"');
       } else {
-        expect(card.openTag).toContain('border-line bg-surface');
+        expect(card.openTag).not.toContain('data-suggested="true"');
       }
       expect(card.openTag).not.toMatch(/\bpx-4\b/);
       expect(card.openTag).not.toMatch(/\bpy-3\.5\b/);
@@ -565,7 +566,7 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
       expect(link.openTag).toContain(`aria-label="Open mock exam ${num}"`);
       expect(link.openTag).toContain('px-4');
       expect(link.openTag).toContain('py-3.5');
-      expect(link.openTag).toContain('hover:bg-raised/40');
+      expect(link.openTag).toContain('hover:bg-raised');
       expect(link.openTag).toContain('focus-visible:outline-2');
       expect(link.openTag).toContain('focus-visible:outline-offset-2');
       expect(link.openTag).toContain('focus-visible:outline-accent');
@@ -625,9 +626,10 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
       /<details[^>]*data-testid="mock-index-area-scores-mock-exam-1"[^>]*>/
     );
 
-    // Next untaken row (Mock exam 2) keeps accent highlight on <li> and uses a single full-row link
+    // Next untaken row (Mock exam 2) marks data-suggested="true" on flat <li> and uses a single full-row link
     const nextCard = extractMockCard(mainHtml, 'mock-exam-2');
-    expect(nextCard.openTag).toContain('border-accent/40 bg-accent/[0.04]');
+    expect(nextCard.openTag).toContain('data-suggested="true"');
+    expect(nextCard.openTag).toContain('border-line bg-surface');
     expect(nextCard.openTag).not.toMatch(/\bpx-4\b/);
     const nextAnchors = extractAnchors(nextCard.innerHtml);
     expect(nextAnchors).toHaveLength(1);
@@ -672,8 +674,9 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
     );
 
     const runningCard = extractMockCard(runningUntakenMain, 'mock-exam-1');
-    expect(runningCard.openTag).toContain('border-warn/45 bg-warn/[0.04]');
+    expect(runningCard.openTag).toContain('border-line bg-surface');
     expect(runningCard.openTag).toContain('px-4 py-3.5');
+    expect(runningCard.innerHtml).toContain('tag text-warn');
     const runningAnchors = extractAnchors(runningCard.innerHtml);
     expect(runningAnchors).toHaveLength(2);
     expect(runningAnchors[0].openTag).toContain('href="/mocks/mock-exam-1"');

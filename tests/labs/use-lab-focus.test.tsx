@@ -4985,13 +4985,13 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       expect(announcement.textContent).not.toContain('undefined');
       expect(doc.querySelector('[data-testid="lab-claude-replies"]')).not.toBeNull();
 
-      // 2. Switch control to 'bad' -> clean change announcement (no "undefined")
+      // 2. Switch control to 'bad' -> clean change announcement (clears prior reply, no "undefined")
       const badInput = doc.querySelector('[data-testid="lab-option-bad"] input')!;
       await React.act(async () => {
         badInput.dispatchEvent(new MiniEvent('click', { bubbles: true, cancelable: true }));
         await nextTick();
       });
-      expect(announcement.textContent).toBe('Request updated.');
+      expect(announcement.textContent).toBe('Request updated. Reply cleared.');
       expect(announcement.textContent).not.toContain('undefined');
 
       // 3. Send API refusal row -> renders ApiErrorBox & announces "The API refuses. ..."

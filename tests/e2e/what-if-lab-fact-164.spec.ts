@@ -179,8 +179,8 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
     await authenticateLearner(page, `wos_164_mouse_${testInfo.project.name}_${Date.now()}`);
     const widget = await openStep3(page);
 
-    // Outer Quick-check box styling without Quick check header; never show internal form/kind names
-    await expect(widget).toHaveClass(/\bpanel\b/);
+    // No outer .panel wrapper (avoids nested panels), no Quick check header, never show internal form/kind names
+    await expect(widget).not.toHaveClass(/\bpanel\b/);
     await expect(widget).not.toContainText('Quick check');
     await expect(widget).not.toContainText("Doesn't count towards your score");
     await expect(widget.locator('h3')).toHaveCount(0);

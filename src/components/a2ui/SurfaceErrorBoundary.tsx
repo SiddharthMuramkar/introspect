@@ -1,6 +1,6 @@
 'use client';
 
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useId, type ErrorInfo, type ReactNode } from 'react';
 
 export interface SurfaceErrorFallbackProps {
   surfaceId: string;
@@ -17,21 +17,25 @@ export function SurfaceErrorFallback({
   onReload,
   onContinueInChat,
 }: SurfaceErrorFallbackProps) {
+  const headingId = useId();
+
   return (
-    <div
-      role="alert"
+    <section
+      aria-labelledby={headingId}
       data-testid="surface-error-fallback"
       data-surface-id={surfaceId}
-      className="panel border-bad p-5 text-ui"
+      className="panel border-y-[color:var(--ccaf-surface-border)] border-r-[color:var(--ccaf-surface-border)] border-l-2 border-l-bad bg-[var(--ccaf-surface-bg)] p-5 text-ui"
     >
-      <p className="font-medium text-ink">
-        {surfaceTitle
-          ? `${surfaceTitle} couldn't load.`
-          : "This activity couldn't load."}
-      </p>
-      <p className="mt-1 text-ink-muted">
-        Your saved edits and conversation remain intact.
-      </p>
+      <div role="alert">
+        <h3 id={headingId} className="font-semibold text-ink">
+          {surfaceTitle
+            ? `${surfaceTitle} couldn't load.`
+            : "This activity couldn't load."}
+        </h3>
+        <p className="mt-1 text-ink-muted">
+          Your saved edits and conversation remain intact.
+        </p>
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -53,10 +57,12 @@ export function SurfaceErrorFallback({
         )}
       </div>
       <details className="mt-3 text-note text-ink-faint">
-        <summary>Technical details</summary>
+        <summary className="inline-flex min-h-11 items-center rounded py-2 font-medium text-ink-muted hover:text-ink sm:min-h-6 sm:py-1">
+          Technical details
+        </summary>
         <p className="mt-1 break-words">{detail}</p>
       </details>
-    </div>
+    </section>
   );
 }
 

@@ -276,6 +276,19 @@ async function assertActButtonAndReplyCoVisible(page: Page, label: string): Prom
     .toMatchObject({ ok: true });
 }
 
+async function tabUntilFocused(
+  page: Page,
+  locator: Locator,
+  maxPresses = 12
+): Promise<void> {
+  for (let i = 0; i < maxPresses; i += 1) {
+    const isFocused = await locator.evaluate((el) => el === document.activeElement);
+    if (isFocused) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(locator).toBeFocused();
+}
+
 async function shiftTabUntilFocused(
   page: Page,
   locator: Locator,
@@ -604,8 +617,8 @@ test.describe('Ticket #160 — Request Lab (turns form, Lesson 1.1.1 Step 1)', (
     await expect(programSends.locator('[data-testid^="lab-part-"]')).toHaveCount(3);
     await expect(programSends).toContainText('10:30 is free');
 
-    // Shift+Tab to Send to Claude and press Enter -> focuses "Booked for 10:30" radio
-    await shiftTabUntilFocused(page, actBtn);
+    // Tab forward from OptionCards to Send to Claude (LabActions sits below OptionCards) and press Enter -> focuses "Booked for 10:30" radio
+    await tabUntilFocused(page, actBtn);
     await page.keyboard.press('Enter');
 
     await expect(widget.getByTestId('lab-claude-replies')).toContainText('book_slot');

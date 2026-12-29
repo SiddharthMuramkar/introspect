@@ -43,7 +43,9 @@ describe('CitationText tables and numbered lists (#147)', () => {
       ].join('\n');
 
       const html = renderTutor(md);
-      expect(html).toContain('<div class="prose-table-wrap">');
+      expect(html).toContain(
+        '<div role="region" aria-label="Data table" tabindex="0" class="prose-table-wrap">'
+      );
       expect(html).toContain('<table>');
       expect(html).toContain('<thead><tr><th>Hook</th><th>When it runs</th><th>Typical use</th></tr></thead>');
       expect(html).toContain('<tbody>');

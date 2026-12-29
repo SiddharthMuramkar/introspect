@@ -67,8 +67,9 @@ describe('Conflict banner & dryRun config validation (#151)', () => {
     expect(lessonHtml.indexOf('Keep this version')).toBeLessThan(
       lessonHtml.indexOf('Use the other version')
     );
-    expect(lessonHtml).toContain('class="btn-primary"');
     expect(lessonHtml).toContain('class="btn-secondary"');
+    expect(lessonHtml).toContain('class="btn-quiet"');
+    expect(lessonHtml).not.toContain('class="btn-primary"');
     expect(lessonHtml).not.toContain('Draft conflict detected');
     expect(lessonHtml).not.toContain('draftFiles');
 

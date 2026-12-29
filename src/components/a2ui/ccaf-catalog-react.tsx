@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties, ReactNode } from 'react';
 import {
   createBinderlessComponentImplementation,
   type ReactComponentImplementation,
@@ -7,6 +8,7 @@ import {
 import {
   Catalog,
   type ComponentApi,
+  type ComponentContext,
   type FunctionImplementation,
 } from '@a2ui/web_core/v1_0';
 import {
@@ -35,45 +37,65 @@ export {
   type WidgetCallbacksValue,
 } from './widgets/shared';
 
-const SimulationLabImpl = createBinderlessComponentImplementation(
-  SimulationLabApi,
-  ({ context }) => <SimulationLabView context={context} />
-);
+const CCAF_SURFACE_BRIDGE_STYLE = {
+  '--ccaf-surface-bg': 'var(--a2ui-color-surface, var(--color-surface))',
+  '--ccaf-surface-border': 'var(--a2ui-color-border, var(--color-line))',
+  '--ccaf-surface-text': 'var(--a2ui-color-on-surface, var(--color-ink))',
+  '--ccaf-accent': 'var(--a2ui-color-primary, var(--color-accent))',
+  '--ccaf-radius': 'var(--a2ui-border-radius, 0.75rem)',
+  color: 'var(--ccaf-surface-text)',
+} as CSSProperties;
 
-const ConceptCheckImpl = createBinderlessComponentImplementation(
-  ConceptCheckApi,
-  ({ context }) => <ConceptCheckView context={context} />
-);
+function CcafSurfaceChrome({
+  componentName,
+  children,
+}: {
+  componentName: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="ccaf-surface-chrome min-w-0"
+      data-ccaf-component={componentName}
+      style={CCAF_SURFACE_BRIDGE_STYLE}
+    >
+      {children}
+    </div>
+  );
+}
 
-const ConfigInspectorImpl = createBinderlessComponentImplementation(
-  ConfigInspectorApi,
-  ({ context }) => <ConfigInspectorView context={context} />
-);
+function createCcafComponent<T extends ComponentApi>(
+  api: T,
+  View: (props: { context: ComponentContext }) => ReactNode
+): ReactComponentImplementation {
+  return createBinderlessComponentImplementation(api, ({ context }) => (
+    <CcafSurfaceChrome componentName={api.name}>
+      <View context={context} />
+    </CcafSurfaceChrome>
+  ));
+}
 
-const ArchitectureDiagramImpl = createBinderlessComponentImplementation(
+const SimulationLabImpl = createCcafComponent(SimulationLabApi, SimulationLabView);
+
+const ConceptCheckImpl = createCcafComponent(ConceptCheckApi, ConceptCheckView);
+
+const ConfigInspectorImpl = createCcafComponent(ConfigInspectorApi, ConfigInspectorView);
+
+const ArchitectureDiagramImpl = createCcafComponent(
   ArchitectureDiagramApi,
-  ({ context }) => <ArchitectureDiagramView context={context} />
+  ArchitectureDiagramView
 );
 
-const ScenarioWalkthroughImpl = createBinderlessComponentImplementation(
+const ScenarioWalkthroughImpl = createCcafComponent(
   ScenarioWalkthroughApi,
-  ({ context }) => <ScenarioWalkthroughView context={context} />
+  ScenarioWalkthroughView
 );
 
-const DebriefSummaryImpl = createBinderlessComponentImplementation(
-  DebriefSummaryApi,
-  ({ context }) => <DebriefSummaryView context={context} />
-);
+const DebriefSummaryImpl = createCcafComponent(DebriefSummaryApi, DebriefSummaryView);
 
-const RequestLabImpl = createBinderlessComponentImplementation(
-  RequestLabApi,
-  ({ context }) => <RequestLabView context={context} />
-);
+const RequestLabImpl = createCcafComponent(RequestLabApi, RequestLabView);
 
-const WhatIfLabImpl = createBinderlessComponentImplementation(
-  WhatIfLabApi,
-  ({ context }) => <WhatIfLabView context={context} />
-);
+const WhatIfLabImpl = createCcafComponent(WhatIfLabApi, WhatIfLabView);
 
 export const CCAF_REACT_COMPONENTS: ReactComponentImplementation[] = [
   SimulationLabImpl,

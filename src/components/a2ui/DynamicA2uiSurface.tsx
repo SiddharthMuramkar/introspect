@@ -9,7 +9,7 @@ export const DynamicA2uiSurface = dynamic<A2uiSurfaceHostProps>(
     ssr: false,
     loading: () => (
       <p role="status" className="text-ui text-ink-faint">
-        Loading the exercise…
+        Loading…
       </p>
     ),
   },

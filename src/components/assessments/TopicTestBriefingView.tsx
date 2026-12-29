@@ -27,19 +27,14 @@ import type {
   AssessmentBriefingDTO,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
+import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface TopicTestBriefingViewProps {
   initialBriefing: AssessmentBriefingDTO;
   topicId: string;
 }
 
-function getAccuracyColor(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function formatTimestamp(iso: string | null): string {
+function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
   if (!iso) return '—';
   try {
     const date = new Date(iso);
@@ -50,7 +45,7 @@ function formatTimestamp(iso: string | null): string {
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-      timeZone: 'UTC',
+      ...(useLocalTimeZone ? {} : { timeZone: 'UTC' }),
       timeZoneName: 'short',
     }).format(date);
   } catch {
@@ -81,7 +76,11 @@ export function TopicTestBriefingView({
   const [checkingStartOutcome, setCheckingStartOutcome] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [wouldBePractice, setWouldBePractice] = useState(false);
+  const [useLocalTimeZone, setUseLocalTimeZone] = useState(false);
 
+  const abandonTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const abandonCancelRef = useRef<HTMLButtonElement | null>(null);
+  const abandonWasOpenRef = useRef(false);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startRecoveryAbortRef = useRef<AbortController | null>(null);
@@ -92,6 +91,30 @@ export function TopicTestBriefingView({
   waitingForTutorRef.current = waitingForTutor;
   const checkingStartOutcomeRef = useRef(checkingStartOutcome);
   checkingStartOutcomeRef.current = checkingStartOutcome;
+
+  useEffect(() => {
+    setUseLocalTimeZone(true);
+  }, []);
+
+  useEffect(() => {
+    if (abandonConfirmOpen) {
+      abandonWasOpenRef.current = true;
+      abandonCancelRef.current?.focus();
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !abandonBusy) {
+          e.preventDefault();
+          setAbandonConfirmOpen(false);
+        }
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
+    }
+
+    if (abandonWasOpenRef.current) {
+      abandonWasOpenRef.current = false;
+      abandonTriggerRef.current?.focus();
+    }
+  }, [abandonBusy, abandonConfirmOpen]);
 
   useEffect(() => {
     setBriefing(initialBriefing);
@@ -565,24 +588,19 @@ export function TopicTestBriefingView({
         data-testid="assessment-briefing-hero"
         className="mt-6 max-w-3xl"
       >
-        <p className="text-note text-accent">
-          {topicLabel}
-        </p>
-
         <h1
           id="briefing-headline"
-          className="mt-3 font-display text-display text-balance text-ink"
+          className="font-display text-display text-balance text-ink"
         >
           {initialBriefing.title}
         </h1>
 
         <div className="panel mt-7 p-5">
-          <dl className="grid grid-cols-3 gap-3 tabular-nums sm:gap-4">
+          <dl className="grid grid-cols-1 gap-4 tabular-nums sm:grid-cols-3">
             <div>
               <dt className="text-note text-ink-faint">Questions</dt>
               <dd className="mt-1 text-ui font-medium text-ink sm:text-body">
-                {initialBriefing.questionCount}{' '}
-                {initialBriefing.questionCount === 1 ? 'question' : 'questions'}
+                {initialBriefing.questionCount}
               </dd>
             </div>
             <div>
@@ -591,7 +609,7 @@ export function TopicTestBriefingView({
             </div>
             <div>
               <dt className="text-note text-ink-faint">Target</dt>
-              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">80% target</dd>
+              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">80%</dd>
             </div>
           </dl>
           <p
@@ -616,7 +634,7 @@ export function TopicTestBriefingView({
           <div
             role="alert"
             data-testid="briefing-error"
-            className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
+            className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
           >
             {errorMessage}
           </div>
@@ -627,15 +645,15 @@ export function TopicTestBriefingView({
           <section
             aria-label={isThisTestRunning ? 'Running topic test' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
-            className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
+            className="panel mt-8 border-l-2 border-l-warn p-6"
           >
             {isThisTestRunning ? (
-              <h2 className="text-body font-medium text-ink">
+              <h2 className="text-title text-ink">
                 This topic test is running.
               </h2>
             ) : (
               <>
-                <h2 className="text-body font-medium text-ink">
+                <h2 className="text-title text-ink">
                   Another test is already in progress
                 </h2>
                 <p className="mt-2 text-ui text-ink-muted">
@@ -656,6 +674,7 @@ export function TopicTestBriefingView({
               </Link>
               {!abandonConfirmOpen && (
                 <button
+                  ref={abandonTriggerRef}
                   type="button"
                   onClick={() => setAbandonConfirmOpen(true)}
                   data-testid="gate-abandon-trigger"
@@ -681,11 +700,12 @@ export function TopicTestBriefingView({
                     disabled={abandonBusy}
                     onClick={() => void handleConfirmAbandonActive()}
                     data-testid="gate-abandon-confirm"
-                    className="btn-secondary border border-bad/50 text-bad"
+                    className="btn-secondary text-bad"
                   >
                     {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
                   </button>
                   <button
+                    ref={abandonCancelRef}
                     type="button"
                     disabled={abandonBusy}
                     onClick={() => setAbandonConfirmOpen(false)}
@@ -705,9 +725,9 @@ export function TopicTestBriefingView({
           <section
             aria-label="Active Tutor reply gate"
             data-testid="tutor-active-gate"
-            className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
+            className="panel mt-8 border-l-2 border-l-warn p-6"
           >
-            <h2 className="text-body font-medium text-ink">
+            <h2 className="text-title text-ink">
               A Tutor reply is currently in progress
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
@@ -717,7 +737,7 @@ export function TopicTestBriefingView({
 
             {waitingForTutor ? (
               <div data-testid="gate-waiting-panel" className="mt-5 space-y-4">
-                <p role="status" className="text-ui text-accent">
+                <p role="status" className="text-ui text-ink-body">
                   Waiting for your Tutor reply to finish… When it completes, a manual Start now
                   button will appear (this test will never start automatically).
                 </p>
@@ -774,9 +794,9 @@ export function TopicTestBriefingView({
           <section
             aria-label="Ready to start"
             data-testid="gate-ready-panel"
-            className="panel mt-8 border-ok/45 bg-ok/[0.04] p-6"
+            className="panel mt-8 border-l-2 border-l-ok p-6"
           >
-            <h2 className="text-body font-medium text-ink">Tutor reply finished</h2>
+            <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
               No Tutor reply is running. Click Start now whenever you are ready to begin the topic
               test.
@@ -847,7 +867,7 @@ export function TopicTestBriefingView({
                     {item.accuracyPct !== null && item.correctCount !== null ? (
                       <>
                         <span
-                          className={`text-body font-semibold ${getAccuracyColor(
+                          className={`text-body font-semibold ${getScoreTextClass(
                             item.accuracyPct
                           )}`}
                         >
@@ -864,7 +884,10 @@ export function TopicTestBriefingView({
                     )}
                   </div>
                   <p className="mt-1 text-note text-ink-faint">
-                    Submitted {formatTimestamp(item.submittedAt || item.startedAt)}
+                    Submitted{' '}
+                    <time dateTime={item.submittedAt || item.startedAt || undefined}>
+                      {formatTimestamp(item.submittedAt || item.startedAt, useLocalTimeZone)}
+                    </time>
                     {item.answeredCount < item.questionCount && (
                       <span className="ml-2 text-warn tabular-nums">
                         · {item.questionCount - item.answeredCount} unanswered

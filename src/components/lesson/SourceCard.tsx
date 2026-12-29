@@ -33,10 +33,10 @@ export function SourceCard({
       id={SOURCE_CARD_ID}
       popover="auto"
       aria-labelledby="source-card-title"
-      className="source-card"
+      className="source-card max-sm:bottom-20 backdrop:bg-canvas/60 sm:backdrop:bg-transparent"
     >
       <div className="border-b border-line pb-2.5">
-        <p className="inline-flex items-center gap-1.5 text-note font-medium text-accent">
+        <p className="inline-flex items-center gap-1.5 text-note font-medium text-ink-muted">
           <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>Verified source</span>
         </p>
@@ -48,13 +48,15 @@ export function SourceCard({
       {citation && (
         <>
           {cleanedExcerpt.length > 0 && (
-            <p
-              className="mt-3 max-h-56 overflow-y-auto rounded-r-md border-l-2 border-accent/40 bg-surface/70 py-2 pr-2.5 pl-3 text-ui leading-relaxed text-ink-muted whitespace-pre-wrap break-words"
+            <div
+              role="region"
+              aria-label="Source excerpt"
+              className="mt-3 max-h-56 overflow-y-auto rounded-r-md border-l-2 border-line-strong bg-surface py-2 pr-2.5 pl-3 text-ui leading-relaxed text-ink-muted whitespace-pre-wrap break-words"
               tabIndex={0}
               data-testid="source-card-excerpt"
             >
               {cleanedExcerpt}
-            </p>
+            </div>
           )}
           {verifiedUrl && (
             <p
@@ -72,7 +74,7 @@ export function SourceCard({
             href={verifiedUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium text-accent underline decoration-accent/50 underline-offset-4 transition-colors hover:text-accent-hover hover:decoration-accent"
+            className="inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-0"
           >
             <span>Read official docs</span>
             <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />

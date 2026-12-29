@@ -1466,8 +1466,8 @@ describe('OrderView static SSR rendering (#170)', () => {
 
     // tools JSON is highlighted; plain-text parts have zero syntax-highlight spans
     const toolsCode = extractCodeInnerHtml(toolsSlice);
-    expect(toolsCode).toContain('text-role-user');
-    expect(toolsCode).toContain('text-ok');
+    expect(toolsCode).toContain('text-code-ink');
+    expect(toolsCode).toContain('text-ink');
 
     for (const plainId of ['stock', 'rules', 'care', 'question'] as const) {
       const codeHtml = extractCodeInnerHtml(extractPartSlice(html, plainId));
@@ -1572,8 +1572,8 @@ describe('OrderView static SSR rendering (#170)', () => {
 
     // Highlighting still applies only to JSON tools, never to plain-text parts
     const toolsCode = extractCodeInnerHtml(extractPartSlice(movedHtml, 'tools'));
-    expect(toolsCode).toContain('text-role-user');
-    expect(toolsCode).toContain('text-ok');
+    expect(toolsCode).toContain('text-code-ink');
+    expect(toolsCode).toContain('text-ink');
     for (const plainId of ['care', 'stock', 'rules', 'question'] as const) {
       expect(extractCodeInnerHtml(extractPartSlice(movedHtml, plainId))).not.toContain('<span');
     }
@@ -2183,8 +2183,8 @@ describe('Lesson 5.1.1 Step 4 real asset — edge cases, tutor summary, QA dryRu
     expect(extractPartOrder(openHtml)).toEqual([...REAL_PART_IDS]);
 
     const toolsCode = extractCodeInnerHtml(extractPartSlice(openHtml, 'tools'));
-    expect(toolsCode).toContain('text-role-user');
-    expect(toolsCode).toContain('text-ok');
+    expect(toolsCode).toContain('text-code-ink');
+    expect(toolsCode).toContain('text-ink');
 
     for (const plainId of ['pitches', 'rules', 'prices', 'message'] as const) {
       const codeHtml = extractCodeInnerHtml(extractPartSlice(openHtml, plainId));
@@ -2201,8 +2201,8 @@ describe('Lesson 5.1.1 Step 4 real asset — edge cases, tutor summary, QA dryRu
       actionCount: 2,
       title: asset.title,
     });
-    expect(extractCodeInnerHtml(extractPartSlice(secondHtml, 'tools'))).toContain('text-role-user');
-    expect(extractCodeInnerHtml(extractPartSlice(secondHtml, 'tools'))).toContain('text-ok');
+    expect(extractCodeInnerHtml(extractPartSlice(secondHtml, 'tools'))).toContain('text-code-ink');
+    expect(extractCodeInnerHtml(extractPartSlice(secondHtml, 'tools'))).toContain('text-ink');
     for (const plainId of ['rules', 'prices', 'pitches', 'message'] as const) {
       expect(extractCodeInnerHtml(extractPartSlice(secondHtml, plainId))).not.toContain('<span');
     }

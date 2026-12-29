@@ -16,6 +16,7 @@ import {
   MoveButtons,
   PlainLine,
   SmallLine,
+  plainLabText,
 } from './LabFrame';
 import { useLab } from './use-lab';
 
@@ -44,12 +45,16 @@ function firstEnabledMoveButton(container: HTMLElement | null): HTMLElement | nu
 
 function buildSendAnnouncement(screen: OrderScreen, draft: OrderDraft): string {
   const segments: string[] = [];
-  if (screen.sentLine) segments.push(ensureSentence(screen.sentLine));
+  if (screen.sentLine) segments.push(ensureSentence(plainLabText(screen.sentLine)));
   if (screen.reply) segments.push('Claude replied.');
   if (screen.sends === 2 && !draft.moved) {
     const visible = partsOnScreen(screen, draft);
-    const fromCache = visible.filter((part) => part.tag === 'cache').map((part) => part.name);
-    const readAgain = visible.filter((part) => part.tag === 'again').map((part) => part.name);
+    const fromCache = visible
+      .filter((part) => part.tag === 'cache')
+      .map((part) => plainLabText(part.name));
+    const readAgain = visible
+      .filter((part) => part.tag === 'again')
+      .map((part) => plainLabText(part.name));
     if (fromCache.length > 0) {
       segments.push(`Read from cache: ${fromCache.join(', ')}.`);
     } else if (readAgain.length > 0) {
@@ -59,8 +64,8 @@ function buildSendAnnouncement(screen: OrderScreen, draft: OrderDraft): string {
       segments.push(`Read again: ${readAgain.join(', ')}.`);
     }
   }
-  if (screen.reply?.why) segments.push(ensureSentence(screen.reply.why));
-  if (screen.reply?.closing) segments.push(ensureSentence(screen.reply.closing));
+  if (screen.reply?.why) segments.push(ensureSentence(plainLabText(screen.reply.why)));
+  if (screen.reply?.closing) segments.push(ensureSentence(plainLabText(screen.reply.closing)));
   return segments.join(' ');
 }
 
@@ -166,7 +171,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
     lab.setDraft(nextDraft);
     setMoveTick((tick) => tick + 1);
     lab.announce(
-      `Moved ${partName} ${by === -1 ? 'up' : 'down'} to position ${pos} of ${total}.${clearedNote}`
+      `Moved ${plainLabText(partName)} ${by === -1 ? 'up' : 'down'} to position ${pos} of ${total}.${clearedNote}`
     );
   };
 
@@ -196,7 +201,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
           }}
         >
           <MoveButtons
-            name={part.name}
+            name={plainLabText(part.name)}
             canMoveUp={movableIndex > 0}
             canMoveDown={movableIndex >= 0 && movableIndex < draft.order.length - 1}
             disabled={lab.busy}
@@ -216,8 +221,10 @@ export function OrderView({ context }: { context: ComponentContext }) {
   return (
     <LabFrame lab={lab} testId="request-lab-widget">
       <GoalLine text={screen.goal} />
-      <PlainLine text={screen.intro} />
-      <ProgramSendsBox boxRef={programSendsRef} parts={codeParts} />
+      <div className="space-y-3">
+        <PlainLine text={screen.intro} />
+        <ProgramSendsBox boxRef={programSendsRef} parts={codeParts} />
+      </div>
       <div className="space-y-2">
         <LabActions
           lab={lab}
@@ -231,15 +238,20 @@ export function OrderView({ context }: { context: ComponentContext }) {
         {!draft.moved && screen.sentLine && (
           <SmallLine testId="lab-sent-line">{screen.sentLine}</SmallLine>
         )}
+        {!canAct && (
+          <SmallLine testId="lab-order-hint">
+            Move a part up or down, or click Reset, to try another order.
+          </SmallLine>
+        )}
       </div>
       {!draft.moved && screen.reply !== null && (
-        <>
+        <div className="space-y-3">
           <ClaudeRepliesBox key={lab.actionCount} code={screen.reply.code} />
           <div ref={replyWhyRef}>
             <PlainLine text={replyExplanation} />
           </div>
           <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
-        </>
+        </div>
       )}
     </LabFrame>
   );

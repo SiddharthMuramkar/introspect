@@ -686,7 +686,7 @@ describe('Issue #80 — Plain assessment names across briefings, locks, runners,
     expect(rootNotFoundText).not.toContain('Course Home');
 
     const topicNotFoundText = stripHtml(
-      renderToStaticMarkup(React.createElement(TopicNotFoundPage))
+      renderToStaticMarkup(await TopicNotFoundPage())
     );
     expect(topicNotFoundText).toContain('Back to course');
     expect(topicNotFoundText).not.toContain('Course Home');

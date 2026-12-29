@@ -92,11 +92,8 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
   const codeSnippet = typeof ccState?.codeSnippet === 'string' ? ccState.codeSnippet : null;
   const codeLanguageMeta = useMemo(
-    () =>
-      codeSnippet
-        ? resolveSnippetLanguage(ccState?.codeLanguage ?? props.codeLanguage, codeSnippet)
-        : null,
-    [codeSnippet, ccState?.codeLanguage, props.codeLanguage]
+    () => (codeSnippet ? resolveSnippetLanguage(ccState?.codeLanguage, codeSnippet) : null),
+    [codeSnippet, ccState?.codeLanguage]
   );
   const codeLines = useMemo(
     () => (codeSnippet ? codeSnippet.replace(/\n$/, '').split('\n') : []),
@@ -206,6 +203,9 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   } | null>(null);
 
   const groupName = useId();
+  const codeSnippetId = useId();
+  const codeScrollRef = useRef<HTMLDivElement | null>(null);
+  const [isCodeScrollable, setIsCodeScrollable] = useState(false);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const discussBtnRef = useRef<HTMLButtonElement | null>(null);
   const answeredHereRef = useRef(false);
@@ -238,6 +238,24 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       clearRecheckTimer();
     };
   }, [clearRecheckTimer]);
+
+  useEffect(() => {
+    const el = codeScrollRef.current;
+    if (!el || !codeSnippet) {
+      setIsCodeScrollable(false);
+      return;
+    }
+    const updateScrollable = () => {
+      setIsCodeScrollable(
+        el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
+      );
+    };
+    updateScrollable();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateScrollable);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [codeSnippet]);
 
   // Arm 500 ms swap guard the moment "Check answer" swaps to "Discuss with tutor"
   useEffect(() => {
@@ -558,12 +576,12 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   return (
     <form
       ref={formRef}
-      aria-label="Quick check"
+      aria-label={isLessonQuiz ? 'Quiz question' : 'Quick check'}
       data-testid="concept-check-card"
       data-surface-id={surfaceId}
       data-check-kind={checkKind}
       data-attempt-state={isFinished ? 'finished' : isBetweenTries ? 'second_try' : 'unanswered'}
-      className="panel min-w-0 p-4 sm:p-5"
+      className="panel min-w-0 border-[color:var(--ccaf-surface-border)] bg-[var(--ccaf-surface-bg)] p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (!isFinished && !isBusy) void handleSubmit();
@@ -573,18 +591,18 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {!isLessonQuiz && (
-              <span className="text-note font-semibold text-accent">
+              <span className="text-note font-semibold text-ink-muted">
                 Quick check
               </span>
             )}
             {checkKind === 'multi_select' && (
-              <span className="text-note font-medium text-role-user">
+              <span className="text-note font-medium text-ink-muted">
                 Select all that apply
               </span>
             )}
             {checkKind === 'spot_the_bug' && (
-              <span className="inline-flex items-center gap-1 text-note font-medium text-role-hook">
-                <Bug className="size-3.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 text-note font-medium text-ink-muted">
+                <Bug className="size-3.5 text-ink-faint" aria-hidden="true" />
                 Spot the bug
               </span>
             )}
@@ -602,11 +620,12 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
       {codeSnippet && codeLanguageMeta && (
         <div
+          id={codeSnippetId}
           className={`${showHeaderRow ? 'mt-3 ' : ''}overflow-hidden rounded-xl border border-line bg-canvas`}
         >
           <div className="flex items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2 text-note">
             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-              <Code2 className="size-3.5 shrink-0 text-role-user" aria-hidden="true" />
+              <Code2 className="size-3.5 shrink-0 text-ink-faint" aria-hidden="true" />
               {codeLanguageMeta.label}
             </span>
             <span className="text-note text-ink-faint tabular-nums">
@@ -614,14 +633,15 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             </span>
           </div>
           <div
+            ref={codeScrollRef}
             role="region"
             data-testid="concept-check-code-snippet"
             data-code-block="true"
-            tabIndex={0}
+            tabIndex={isCodeScrollable ? 0 : undefined}
             aria-label={`${codeLanguageMeta.label} code snippet`}
-            className="max-h-72 overflow-x-auto overflow-y-auto py-2.5 font-mono text-note leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            className="max-h-72 overflow-x-auto overflow-y-auto py-2.5 font-mono text-note leading-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           >
-            <div className="w-full">
+            <div className="w-max min-w-full">
               {codeLines.map((line, lineIdx) => (
                 <div key={lineIdx} className="flex min-w-0 px-3">
                   <span
@@ -630,7 +650,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   >
                     {lineIdx + 1}
                   </span>
-                  <code className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
+                  <code className="min-w-0 flex-1 whitespace-pre text-ink">
                     {highlightCodeLine(line, codeLanguageMeta.lang)}
                   </code>
                 </div>
@@ -642,6 +662,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
       <fieldset
         disabled={isFinished || isBusy || isCheckingAgain}
+        aria-describedby={codeSnippet && codeLanguageMeta ? codeSnippetId : undefined}
         className={`${showHeaderRow || Boolean(codeSnippet && codeLanguageMeta) ? 'mt-4 ' : ''}min-w-0 w-full`}
       >
         <legend className="text-body leading-snug font-medium break-words text-ink">
@@ -672,17 +693,14 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                     ? 'tried'
                     : undefined;
 
-            const chipClass = isRightPicked
-              ? 'border-ok/50 bg-ok/20 text-ok'
-              : isMissedCorrect
-                ? 'border-ok/45 bg-ok/15 text-ok'
-                : isWrongPick
-                  ? 'border-bad/50 bg-bad/20 text-bad'
-                  : isSingleTriedLocked
-                    ? 'border-bad/40 bg-bad/12 text-bad'
-                    : !grading && isChecked
-                      ? 'border-accent/60 bg-accent/20 text-accent'
-                      : 'border-line bg-raised text-ink-faint';
+            const chipClass =
+              isRightPicked || isMissedCorrect
+                ? 'border-line bg-raised text-ok'
+                : isWrongPick || isSingleTriedLocked
+                  ? 'border-line bg-raised text-bad'
+                  : !grading && isChecked
+                    ? 'border-accent bg-raised text-ink'
+                    : 'border-line bg-raised text-ink-muted';
 
             return (
               <label
@@ -719,19 +737,19 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                     <InlineText text={opt.label} />
                   </span>
                   {isRightPicked && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/15 px-1.5 py-0.5 text-note leading-none font-semibold text-ok">
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-ok">
                       <CheckCircle2 aria-hidden="true" className="size-3.5" />
                       Correct
                     </span>
                   )}
                   {isMissedCorrect && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded border border-ok/35 bg-ok/12 px-1.5 py-0.5 text-note leading-none font-semibold text-ok">
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-ok">
                       <CheckCircle2 aria-hidden="true" className="size-3.5" />
                       {checkKind === 'multi_select' ? 'Missed correct option' : 'Correct answer'}
                     </span>
                   )}
                   {isWrongPick && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 rounded border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-note leading-none font-semibold text-bad">
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-bad">
                       <XCircle aria-hidden="true" className="size-3.5" />
                       Your selection
                     </span>
@@ -739,7 +757,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   {isSingleTriedLocked && (
                     <span
                       data-testid={`concept-check-tried-badge-${opt.id}`}
-                      className="mt-1.5 inline-flex items-center gap-1 rounded border border-bad/35 bg-bad/10 px-1.5 py-0.5 text-note leading-none font-semibold text-bad"
+                      className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-bad"
                     >
                       <XCircle aria-hidden="true" className="size-3.5" />
                       Tried
@@ -748,13 +766,13 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   {isTriedBetween && checkKind === 'multi_select' && (
                     <span
                       data-testid={`concept-check-tried-badge-${opt.id}`}
-                      className="mt-1.5 inline-flex items-center gap-1 rounded border border-line bg-raised px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+                      className="mt-1.5 inline-flex items-center text-note leading-snug font-medium text-ink-muted"
                     >
                       Tried
                     </span>
                   )}
                   {optionRationale && (
-                    <span className="mt-2 block border-t border-line/70 pt-1.5 text-note text-ink-muted">
+                    <span className="mt-2 block border-t border-line pt-1.5 text-note text-ink-muted">
                       <InlineText text={optionRationale} />
                     </span>
                   )}
@@ -772,10 +790,10 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         aria-atomic="true"
         tabIndex={-1}
         data-testid="concept-check-feedback"
-        className="outline-none"
+        className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {isBetweenTries && firstAttempt && (
-          <div className="mt-5 flex items-start gap-3 rounded-lg border border-bad/40 bg-bad/[0.08] px-4 py-3">
+          <div className="mt-5 flex items-start gap-3 rounded-lg border border-line border-l-2 border-l-bad bg-raised px-4 py-3">
             <XCircle className="mt-0.5 size-5 shrink-0 text-bad" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-bad">
@@ -790,10 +808,8 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
         {grading && (
           <div
-            className={`mt-5 flex items-start gap-3 rounded-lg border px-4 py-3 ${
-              grading.isCorrect
-                ? 'border-ok/40 bg-ok/[0.08]'
-                : 'border-bad/40 bg-bad/[0.08]'
+            className={`mt-5 flex items-start gap-3 rounded-lg border border-line border-l-2 bg-raised px-4 py-3 ${
+              grading.isCorrect ? 'border-l-ok' : 'border-l-bad'
             }`}
           >
             {grading.isCorrect ? (
@@ -838,10 +854,13 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       </div>
 
       {isCheckingAgain && (
-        <div className="mt-5">
-          <WidgetError testId="concept-check-checking-again">
-            {QUIZ_CHECKING_AGAIN_MESSAGE}
-          </WidgetError>
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="concept-check-checking-again"
+          className="mt-5 border-l-2 border-line-strong pl-4 text-ui text-ink-muted"
+        >
+          <p>{QUIZ_CHECKING_AGAIN_MESSAGE}</p>
         </div>
       )}
 

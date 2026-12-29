@@ -1,7 +1,17 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { readGitRefFileUtf8 } from './allowed-changes';
-import { LOOK_LOCK_DESIGN_TOKENS_REL_PATH, type LookLockViewportId } from './manifest';
+import {
+  assertGitRefReadable,
+  readGitRefFileUtf8,
+  type IssueBodyRevision,
+  type IssueRevisionHistory,
+} from './allowed-changes';
+import {
+  LOOK_LOCK_DESIGN_TOKEN_MIGRATION_REL_PATH,
+  LOOK_LOCK_DESIGN_TOKENS_REL_PATH,
+  type LookLockViewportId,
+} from './manifest';
 
 export const LOOK_FINISHED_MESSAGE = 'The look is finished. Undo this change.' as const;
 
@@ -497,4 +507,196 @@ export function checkDesignTokensAgainstBase(params: {
 
   const baseline = JSON.parse(baselineRaw) as DesignTokenSnapshot;
   return compareDesignTokenSnapshots(baseline, current);
+}
+
+export interface DesignTokenMigrationSpec {
+  schemaVersion: 1;
+  issueNumber: number;
+  fromBaseSha: string;
+}
+
+const TOKEN_MIGRATION_HEADING_RE = /^(#{1,6})\s+Design token migration\s*$/im;
+
+export function extractDesignTokenMigrationShasFromIssueBody(body: string): Set<string> {
+  const found = new Set<string>();
+  const headingMatch = TOKEN_MIGRATION_HEADING_RE.exec(body);
+  if (!headingMatch || headingMatch.index === undefined) return found;
+  const level = headingMatch[1].length;
+  const remainder = body.slice(headingMatch.index + headingMatch[0].length);
+  const nextHeadingRe = new RegExp(`^#{1,${level}}\\s+`, 'm');
+  const nextMatch = nextHeadingRe.exec(remainder);
+  const section =
+    nextMatch && nextMatch.index !== undefined ? remainder.slice(0, nextMatch.index) : remainder;
+  for (const m of section.toLowerCase().matchAll(/\b([0-9a-f]{40})\b/g)) {
+    if (m[1]) found.add(m[1]);
+  }
+  return found;
+}
+
+function resolveRevisionAtOrBeforeMs(
+  history: IssueRevisionHistory,
+  cutoffMs: number
+): IssueBodyRevision | null {
+  const timeline: IssueBodyRevision[] =
+    history.revisions.length > 0
+      ? [...history.revisions]
+      : [{ effectiveAt: history.createdAt, body: history.body }];
+  const sorted = timeline
+    .map((rev) => ({ rev, ms: Date.parse(rev.effectiveAt) }))
+    .filter((x) => Number.isFinite(x.ms))
+    .sort((a, b) => a.ms - b.ms);
+  let latest: IssueBodyRevision | null = null;
+  for (const item of sorted) {
+    if (item.ms <= cutoffMs) latest = item.rev;
+    else break;
+  }
+  return latest;
+}
+
+function resolveCommitSha(repoRoot: string, gitRef: string): string {
+  assertGitRefReadable(repoRoot, gitRef);
+  const resolvedRoot = path.resolve(repoRoot);
+  return execFileSync(
+    'git',
+    ['-c', `safe.directory=${resolvedRoot}`, 'rev-parse', `${gitRef}^{commit}`],
+    { cwd: resolvedRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+    .trim()
+    .toLowerCase();
+}
+
+export function readDesignTokenMigrationSpec(repoRoot: string): DesignTokenMigrationSpec | null {
+  const migrationPath = path.join(repoRoot, LOOK_LOCK_DESIGN_TOKEN_MIGRATION_REL_PATH);
+  if (!fs.existsSync(migrationPath)) return null;
+  const parsed = JSON.parse(fs.readFileSync(migrationPath, 'utf8')) as Partial<DesignTokenMigrationSpec>;
+  if (
+    parsed.schemaVersion !== 1 ||
+    typeof parsed.issueNumber !== 'number' ||
+    !Number.isInteger(parsed.issueNumber) ||
+    parsed.issueNumber <= 0 ||
+    typeof parsed.fromBaseSha !== 'string' ||
+    !/^[0-9a-f]{40}$/i.test(parsed.fromBaseSha)
+  ) {
+    throw new Error(`Invalid ${LOOK_LOCK_DESIGN_TOKEN_MIGRATION_REL_PATH}`);
+  }
+  return {
+    schemaVersion: 1,
+    issueNumber: parsed.issueNumber,
+    fromBaseSha: parsed.fromBaseSha.toLowerCase(),
+  };
+}
+
+/**
+ * PR-aware design token check that supports an explicit, pre-commit GitHub-issue-verified
+ * token migration tied strictly to `baseRef`'s exact 40-char commit SHA.
+ *
+ * - Without a matching `fromBaseSha` migration file, runs the exact standard `baseRef` lock.
+ * - Even during an authorized token migration, `layoutGeometry` remains strictly locked against
+ *   `baseRef` and all tokens/classes/counts must match HEAD's `design-tokens.baseline.json`.
+ * - Automatically becomes inert for all future PRs once merged to `main` (since `baseRef` advances).
+ */
+export async function checkDesignTokensForPr(params: {
+  repoRoot: string;
+  baseRef: string | null;
+  currentRuntime: RuntimeDesignSnapshot;
+  prFirstCommitAt: string | null;
+  fetchIssueHistory?: (issueNumber: number) => Promise<IssueRevisionHistory | null>;
+}): Promise<DesignTokenComparisonResult> {
+  const { repoRoot, baseRef, currentRuntime, prFirstCommitAt, fetchIssueHistory } = params;
+  if (!baseRef) {
+    return checkDesignTokensAgainstBase({ repoRoot, baseRef: null, currentRuntime });
+  }
+
+  const baseRaw = readGitRefFileUtf8(repoRoot, baseRef, LOOK_LOCK_DESIGN_TOKENS_REL_PATH);
+  if (baseRaw === null) {
+    return {
+      ok: true,
+      skippedInitialBaseline: true,
+      message: `Base branch "${baseRef}" has no saved design token copy yet; skipping base comparison.`,
+      violations: [],
+    };
+  }
+
+  const migration = readDesignTokenMigrationSpec(repoRoot);
+  const baseSha = resolveCommitSha(repoRoot, baseRef);
+  if (!migration || migration.fromBaseSha !== baseSha) {
+    return checkDesignTokensAgainstBase({ repoRoot, baseRef, currentRuntime });
+  }
+
+  const violations: string[] = [];
+  const prFirstCommitMs = prFirstCommitAt ? Date.parse(prFirstCommitAt) : Number.NaN;
+  if (!fetchIssueHistory) {
+    violations.push(
+      `Design token migration #${migration.issueNumber} requires GitHub issue verification.`
+    );
+  } else if (!Number.isFinite(prFirstCommitMs)) {
+    violations.push(
+      `Could not determine PR first commit timestamp to verify design token migration #${migration.issueNumber}.`
+    );
+  } else {
+    const issue = await fetchIssueHistory(migration.issueNumber);
+    if (!issue) {
+      violations.push(`Design token migration issue #${migration.issueNumber} could not be fetched.`);
+    } else {
+      const currentShas = extractDesignTokenMigrationShasFromIssueBody(issue.body);
+      const revAtFirst = resolveRevisionAtOrBeforeMs(issue, prFirstCommitMs);
+      const shasAtFirst = revAtFirst
+        ? extractDesignTokenMigrationShasFromIssueBody(revAtFirst.body)
+        : new Set<string>();
+      if (!currentShas.has(baseSha)) {
+        violations.push(
+          `Issue #${migration.issueNumber} does not name "${baseSha}" under "## Design token migration".`
+        );
+      } else if (!revAtFirst || !shasAtFirst.has(baseSha)) {
+        violations.push(
+          `Design token migration for "${baseSha}" was added to issue #${migration.issueNumber} after the PR's first commit (${prFirstCommitAt}).`
+        );
+      }
+    }
+  }
+
+  // Layout geometry remains strictly locked against baseRef even during a palette migration.
+  const baseSnap = JSON.parse(baseRaw) as DesignTokenSnapshot;
+  for (const [viewport, baseGeom] of Object.entries(baseSnap.layoutGeometry)) {
+    const curGeom = currentRuntime.layoutGeometry[viewport as LookLockViewportId];
+    if (!curGeom) {
+      violations.push(`Layout geometry for viewport "${viewport}" was removed.`);
+      continue;
+    }
+    for (const metric of [
+      'pageWidth',
+      'pageInnerWidth',
+      'lessonColumnOuterWidth',
+      'lessonColumnContentWidth',
+      'tutorWidth',
+    ] as const) {
+      if (curGeom[metric] !== baseGeom[metric]) {
+        violations.push(
+          `Layout geometry (${viewport}) ${metric} changed from ${baseGeom[metric]}px to ${curGeom[metric]}px.`
+        );
+      }
+    }
+  }
+
+  // All migrated tokens, shared classes, and outside-token counts must match HEAD baseline exactly.
+  const headCheck = checkDesignTokensAgainstBase({ repoRoot, baseRef: null, currentRuntime });
+  if (!headCheck.ok) {
+    violations.push(...headCheck.violations);
+  }
+
+  if (violations.length > 0) {
+    return {
+      ok: false,
+      skippedInitialBaseline: false,
+      message: `${LOOK_FINISHED_MESSAGE}\n${violations.map((v) => `  - ${v}`).join('\n')}`,
+      violations,
+    };
+  }
+
+  return {
+    ok: true,
+    skippedInitialBaseline: false,
+    message: `Authorized design-token migration (issue #${migration.issueNumber} from ${baseSha.slice(0, 8)}) verified; layout widths locked and HEAD baseline matches.`,
+    violations: [],
+  };
 }

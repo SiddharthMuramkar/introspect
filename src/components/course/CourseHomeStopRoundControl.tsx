@@ -1,9 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { extractClientErrorMessage } from '@/lib/http/client-error';
-import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCourseHomePostAction } from '@/components/course/CourseHomeSkipRecallControl';
 
 export interface CourseHomeStopRoundControlProps {
   roundId: string;
@@ -12,73 +10,107 @@ export interface CourseHomeStopRoundControlProps {
 export function CourseHomeStopRoundControl({
   roundId,
 }: CourseHomeStopRoundControlProps) {
-  const router = useRouter();
-  const inFlightRef = useRef(false);
-  const clickGuardRef = useRef(createDoubleClickGuard());
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const stoppedRef = useRef(false);
 
-  const handleStop = async () => {
-    if (busy || inFlightRef.current || clickGuardRef.current.isGuarded()) {
-      return;
-    }
-    inFlightRef.current = true;
-    clickGuardRef.current.arm();
-    setBusy(true);
-    setError(null);
-    let didRefresh = false;
+  const handleSuccess = useCallback(() => {
+    stoppedRef.current = true;
+    setConfirmOpen(false);
+  }, []);
 
-    try {
-      const res = await fetch(
-        `/api/fix-rounds/${encodeURIComponent(roundId)}/stop`,
-        {
-          method: 'POST',
-          credentials: 'same-origin',
+  const { isPending, error, clearError, execute } = useCourseHomePostAction({
+    endpoint: `/api/fix-rounds/${encodeURIComponent(roundId)}/stop`,
+    defaultError: 'Could not stop this round',
+    networkError: 'Unable to stop this round',
+    onSuccess: handleSuccess,
+  });
+
+  useEffect(() => {
+    if (confirmOpen) {
+      wasOpenRef.current = true;
+      cancelRef.current?.focus();
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !isPending) {
+          e.preventDefault();
+          setConfirmOpen(false);
+          clearError();
         }
-      );
-      const body = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: unknown;
-        message?: unknown;
-      } | null;
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
+    }
 
-      if (!res.ok || !body?.ok) {
-        setError(
-          extractClientErrorMessage(body, 'Could not stop this round', res.status)
-        );
-        return;
-      }
-
-      didRefresh = true;
-      router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to stop this round'
-      );
-    } finally {
-      if (!didRefresh) {
-        inFlightRef.current = false;
-        setBusy(false);
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      if (!stoppedRef.current) {
+        triggerRef.current?.focus();
       }
     }
-  };
+  }, [clearError, confirmOpen, isPending]);
 
-  return (
-    <>
+  if (!confirmOpen) {
+    return (
       <button
+        ref={triggerRef}
         type="button"
-        disabled={busy}
-        onClick={() => void handleStop()}
+        disabled={isPending}
+        aria-busy={isPending}
+        aria-expanded={false}
+        onClick={() => {
+          clearError();
+          setConfirmOpen(true);
+        }}
         data-testid="course-stop-fix-round"
         className="btn-quiet"
       >
-        Stop this round
+        {isPending ? 'Stopping…' : 'Stop this round'}
       </button>
+    );
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label="Confirm stopping this round"
+      data-testid="course-stop-fix-round-confirm-panel"
+      className="panel basis-full max-w-md border-l-2 border-l-warn p-4"
+    >
+      <p className="text-ui text-ink-muted">
+        Stopping ends this review round right away. Your lesson progress stays saved.
+      </p>
       {error && (
-        <p role="alert" className="basis-full text-note text-bad">
+        <p role="alert" className="mt-2 text-note text-bad">
           {error}
         </p>
       )}
-    </>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={isPending}
+          aria-busy={isPending}
+          onClick={() => void execute()}
+          data-testid="course-stop-fix-round-confirm"
+          className="btn-secondary text-bad"
+        >
+          {isPending ? 'Stopping…' : 'Stop round'}
+        </button>
+        <button
+          ref={cancelRef}
+          type="button"
+          disabled={isPending}
+          onClick={() => {
+            setConfirmOpen(false);
+            clearError();
+          }}
+          data-testid="course-stop-fix-round-cancel"
+          className="btn-quiet"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }

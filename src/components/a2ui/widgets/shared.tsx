@@ -3,7 +3,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { Sparkles } from 'lucide-react';
 import { SOURCE_CARD_ID } from '@/components/lesson/SourceCard';
 import type {
   CitationRecord,
@@ -96,7 +95,7 @@ export const SIGN_IN_INLINE_LINK_CLASS =
 
 /** Visual muted classes for aria-disabled Ask-Tutor buttons so keyboard focus never drops to body. */
 export const ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS =
-  'aria-disabled:cursor-not-allowed aria-disabled:border aria-disabled:border-line aria-disabled:bg-raised aria-disabled:text-ink-faint';
+  'aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-raised aria-disabled:text-ink-faint';
 
 export const ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS =
   'aria-disabled:cursor-not-allowed aria-disabled:text-ink-faint aria-disabled:no-underline';
@@ -235,54 +234,54 @@ export const WIDGET_ROLE_META: Record<WidgetRoleKey, WidgetRoleStyle> = {
   user: {
     key: 'user',
     label: 'User',
-    badgeClass: 'border-role-user/35 bg-role-user/15 text-role-user',
+    badgeClass: 'border-line bg-raised text-role-user',
     borderClass: 'border-l-role-user',
-    className: 'bg-role-user/[0.07] hover:bg-role-user/[0.11]',
+    className: 'bg-surface hover:bg-raised',
     dotClass: 'bg-role-user',
     textClass: 'text-role-user',
   },
   agent: {
     key: 'agent',
     label: 'Agent',
-    badgeClass: 'border-role-agent/35 bg-role-agent/15 text-role-agent',
+    badgeClass: 'border-line bg-raised text-role-agent',
     borderClass: 'border-l-role-agent',
-    className: 'bg-role-agent/[0.07] hover:bg-role-agent/[0.11]',
+    className: 'bg-surface hover:bg-raised',
     dotClass: 'bg-role-agent',
     textClass: 'text-role-agent',
   },
   policy: {
     key: 'policy',
     label: 'Policy',
-    badgeClass: 'border-role-policy/35 bg-role-policy/15 text-role-policy',
+    badgeClass: 'border-line bg-raised text-role-policy',
     borderClass: 'border-l-role-policy',
-    className: 'bg-role-policy/[0.07] hover:bg-role-policy/[0.11]',
+    className: 'bg-surface hover:bg-raised',
     dotClass: 'bg-role-policy',
     textClass: 'text-role-policy',
   },
   tool: {
     key: 'tool',
     label: 'Tool',
-    badgeClass: 'border-role-tool/35 bg-role-tool/15 text-role-tool',
+    badgeClass: 'border-line bg-raised text-role-tool',
     borderClass: 'border-l-role-tool',
-    className: 'bg-role-tool/[0.07] hover:bg-role-tool/[0.11]',
+    className: 'bg-surface hover:bg-raised',
     dotClass: 'bg-role-tool',
     textClass: 'text-role-tool',
   },
   hook: {
     key: 'hook',
     label: 'Hook',
-    badgeClass: 'border-role-hook/35 bg-role-hook/15 text-role-hook',
+    badgeClass: 'border-line bg-raised text-role-hook',
     borderClass: 'border-l-role-hook',
-    className: 'bg-role-hook/[0.07] hover:bg-role-hook/[0.11]',
+    className: 'bg-surface hover:bg-raised',
     dotClass: 'bg-role-hook',
     textClass: 'text-role-hook',
   },
   human: {
     key: 'human',
     label: 'Human reviewer',
-    badgeClass: 'border-role-human/35 bg-role-human/15 text-role-human',
+    badgeClass: 'border-line bg-raised text-role-human',
     borderClass: 'border-l-role-human',
-    className: 'bg-role-human/[0.07] hover:bg-role-human/[0.11]',
+    className: 'bg-surface hover:bg-raised',
     dotClass: 'bg-role-human',
     textClass: 'text-role-human',
   },
@@ -358,32 +357,32 @@ export const EDGE_KIND_META: Record<
 > = {
   data: {
     label: 'Data',
-    badgeClass: 'border-line bg-surface text-ink-muted',
+    badgeClass: 'border-line bg-raised text-ink-muted',
     borderClass: 'border-line',
     className: 'text-ink-faint',
   },
   allow: {
     label: 'Allow',
-    badgeClass: 'border-ok/40 bg-ok/[0.1] text-ok',
-    borderClass: 'border-ok/50',
+    badgeClass: 'border-line bg-raised text-ok',
+    borderClass: 'border-ok/40',
     className: 'text-ok',
   },
   deny: {
     label: 'Deny',
-    badgeClass: 'border-bad/45 bg-bad/[0.1] text-bad',
-    borderClass: 'border-bad/55',
+    badgeClass: 'border-line bg-raised text-bad',
+    borderClass: 'border-bad/45',
     className: 'text-bad',
   },
   escalate: {
     label: 'Escalate',
-    badgeClass: 'border-warn/45 bg-warn/[0.1] text-warn',
-    borderClass: 'border-warn/55',
+    badgeClass: 'border-line bg-raised text-warn',
+    borderClass: 'border-warn/45',
     className: 'text-warn',
   },
   normalize: {
     label: 'Normalize',
-    badgeClass: 'border-role-tool/45 bg-role-tool/[0.1] text-role-tool',
-    borderClass: 'border-role-tool/55',
+    badgeClass: 'border-line bg-raised text-role-tool',
+    borderClass: 'border-line-strong',
     className: 'text-role-tool',
   },
 };
@@ -416,91 +415,91 @@ export const OUTCOME_META: Record<
 > = {
   allow: {
     label: 'Allowed',
-    badgeClass: 'border-ok/35 bg-ok/12 text-ok',
+    badgeClass: 'border-line bg-raised text-ok',
     borderClass: 'border-l-ok',
     className: 'text-ok',
   },
   complete: {
     label: 'Complete',
-    badgeClass: 'border-ok/40 bg-ok/15 text-ok',
+    badgeClass: 'border-line bg-raised text-ok',
     borderClass: 'border-l-ok',
     className: 'text-ok',
   },
   deny: {
     label: 'Blocked',
-    badgeClass: 'border-role-hook/45 bg-role-hook/14 text-role-hook',
-    borderClass: 'border-l-role-hook',
-    className: 'text-role-hook',
+    badgeClass: 'border-line bg-raised text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
   },
   normalize: {
     label: 'Normalized',
-    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
-    borderClass: 'border-l-role-tool',
-    className: 'text-role-tool',
+    badgeClass: 'border-line bg-raised text-ink-muted',
+    borderClass: 'border-l-line-strong',
+    className: 'text-ink-muted',
   },
   compact: {
     label: 'Compacted',
-    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
-    borderClass: 'border-l-role-tool',
-    className: 'text-role-tool',
+    badgeClass: 'border-line bg-raised text-ink-muted',
+    borderClass: 'border-l-line-strong',
+    className: 'text-ink-muted',
   },
   escalate: {
     label: 'Escalated',
-    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
   safety_limit: {
     label: 'Stopped by the safety limit',
-    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
   retry: {
     label: 'Retried',
-    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
   tool_error: {
     label: 'Error reported',
-    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
   check_error: {
     label: 'Error reported',
-    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
   over_budget: {
     label: 'Over budget',
-    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
   api_error: {
     label: 'API error',
-    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    badgeClass: 'border-line bg-raised text-bad',
     borderClass: 'border-l-bad',
     className: 'text-bad',
   },
   bad_result: {
     label: 'Bad result',
-    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    badgeClass: 'border-line bg-raised text-bad',
     borderClass: 'border-l-bad',
     className: 'text-bad',
   },
   violation: {
     label: 'Policy violation',
-    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    badgeClass: 'border-line bg-raised text-bad',
     borderClass: 'border-l-bad',
     className: 'text-bad',
   },
   policy_violation: {
     label: 'Policy violation',
-    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    badgeClass: 'border-line bg-raised text-bad',
     borderClass: 'border-l-bad',
     className: 'text-bad',
   },
@@ -526,19 +525,19 @@ export const RISK_META: Record<
 > = {
   low: {
     label: 'Low risk',
-    badgeClass: 'border-ok/35 bg-ok/12 text-ok',
+    badgeClass: 'border-line bg-raised text-ok',
     borderClass: 'border-ok',
     className: 'bg-ok text-canvas',
   },
   medium: {
     label: 'Moderate risk',
-    badgeClass: 'border-warn/40 bg-warn/12 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-warn',
     className: 'bg-warn text-canvas',
   },
   high: {
     label: 'High risk',
-    badgeClass: 'border-bad/45 bg-bad/14 text-bad',
+    badgeClass: 'border-line bg-raised text-bad',
     borderClass: 'border-bad',
     className: 'bg-bad text-canvas',
   },
@@ -552,21 +551,21 @@ export const SEVERITY_META: Record<
 > = {
   error: {
     label: 'Error',
-    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    badgeClass: 'border-line bg-raised text-bad',
     borderClass: 'border-l-bad',
-    className: 'bg-bad/[0.11]',
+    className: 'bg-surface',
   },
   warning: {
     label: 'Warning',
-    badgeClass: 'border-warn/45 bg-warn/15 text-warn',
+    badgeClass: 'border-line bg-raised text-warn',
     borderClass: 'border-l-warn',
-    className: 'bg-warn/[0.10]',
+    className: 'bg-surface',
   },
   info: {
     label: 'Info',
-    badgeClass: 'border-role-user/40 bg-role-user/14 text-role-user',
-    borderClass: 'border-l-role-user',
-    className: 'bg-role-user/[0.09]',
+    badgeClass: 'border-line bg-raised text-ink-muted',
+    borderClass: 'border-l-line-strong',
+    className: 'bg-surface',
   },
 };
 
@@ -578,61 +577,63 @@ export interface FileKindStyle {
   language: 'json' | 'markdown' | 'typescript';
 }
 
+const NEUTRAL_FILE_BADGE = 'border-line bg-raised text-ink-muted';
+
 export const FILE_KIND_META: Record<string, FileKindStyle> = {
   claude_md: {
     label: 'Instructions',
     scopeLabel: 'Project',
-    badgeClass: 'border-role-agent/40 bg-role-agent/14 text-role-agent',
-    borderClass: 'border-role-agent/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'markdown',
   },
   rules_md: {
     label: 'Rules',
     scopeLabel: 'Path rule',
-    badgeClass: 'border-role-user/40 bg-role-user/14 text-role-user',
-    borderClass: 'border-role-user/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'markdown',
   },
   review_md: {
     label: 'Review',
     scopeLabel: 'Checklist',
-    badgeClass: 'border-role-policy/40 bg-role-policy/14 text-role-policy',
-    borderClass: 'border-role-policy/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'markdown',
   },
   settings_json: {
     label: 'Settings',
     scopeLabel: 'Policy',
-    badgeClass: 'border-role-hook/40 bg-role-hook/14 text-role-hook',
-    borderClass: 'border-role-hook/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'json',
   },
   hooks_json: {
     label: 'Hooks',
     scopeLabel: 'Policy',
-    badgeClass: 'border-role-hook/40 bg-role-hook/14 text-role-hook',
-    borderClass: 'border-role-hook/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'json',
   },
   mcp_json: {
     label: 'Tools',
     scopeLabel: 'Project',
-    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
-    borderClass: 'border-role-tool/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'json',
   },
   claude_json: {
     label: 'User config',
     scopeLabel: 'User',
-    badgeClass: 'border-role-human/40 bg-role-human/14 text-role-human',
-    borderClass: 'border-role-human/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'json',
   },
   tool_schema_json: {
     label: 'Schema',
     scopeLabel: 'Tool',
-    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
-    borderClass: 'border-role-tool/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'json',
   },
 };
@@ -645,8 +646,8 @@ export function getFileKindMeta(format: string, filePath?: string): FileKindStyl
     return {
       label: 'JSON',
       scopeLabel: 'Config',
-      badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
-      borderClass: 'border-role-tool/50',
+      badgeClass: NEUTRAL_FILE_BADGE,
+      borderClass: 'border-line-strong',
       language: 'json',
     };
   }
@@ -654,16 +655,16 @@ export function getFileKindMeta(format: string, filePath?: string): FileKindStyl
     return {
       label: 'Code',
       scopeLabel: 'Script',
-      badgeClass: 'border-role-user/40 bg-role-user/14 text-role-user',
-      borderClass: 'border-role-user/50',
+      badgeClass: NEUTRAL_FILE_BADGE,
+      borderClass: 'border-line-strong',
       language: 'typescript',
     };
   }
   return {
     label: 'Markdown',
     scopeLabel: 'Doc',
-    badgeClass: 'border-role-agent/40 bg-role-agent/14 text-role-agent',
-    borderClass: 'border-role-agent/50',
+    badgeClass: NEUTRAL_FILE_BADGE,
+    borderClass: 'border-line-strong',
     language: 'markdown',
   };
 }
@@ -689,10 +690,10 @@ export function highlightCodeLine(
 
   if (lang === 'markdown' || lang === 'md' || lang === 'yaml') {
     if (/^\s*---\s*$/.test(line)) {
-      return <span className="text-role-hook">{line}</span>;
+      return <span className="text-ink-faint">{line}</span>;
     }
     if (!inFrontmatter && lang !== 'yaml' && /^\s*#{1,6}\s/.test(line)) {
-      return <span className="text-accent">{line}</span>;
+      return <span className="text-ink">{line}</span>;
     }
     if (inFrontmatter || lang === 'yaml') {
       if (/^\s*#/.test(line)) {
@@ -704,10 +705,10 @@ export function highlightCodeLine(
         return (
           <>
             {indent}
-            <span className="text-role-user">{key}</span>
+            <span className="text-code-ink">{key}</span>
             <span className="text-ink-faint">{colon}</span>
             {space}
-            <span className="text-ok">{rest}</span>
+            <span className="text-ink-body">{rest}</span>
           </>
         );
       }
@@ -718,7 +719,7 @@ export function highlightCodeLine(
       return (
         <>
           {indent}
-          <span className="text-role-policy">{marker}</span>
+          <span className="text-ink-faint">{marker}</span>
           {space}
           {highlightInlineBackticks(rest)}
         </>
@@ -728,7 +729,7 @@ export function highlightCodeLine(
   }
 
   // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity).
-  // JSON mode highlights only JSON literals, double-quoted strings, numbers, punctuation, and comments.
+  // Neutral syntax ramp avoids misappropriating status green (`text-ok`) or primary accents.
   const tokenRegex =
     lang === 'json'
       ? /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g
@@ -751,13 +752,13 @@ export function highlightCodeLine(
       );
     } else if (token.startsWith('"') && /^\s*:/.test(line.slice(match.index + token.length))) {
       parts.push(
-        <span key={idx} className="text-role-user">
+        <span key={idx} className="text-code-ink">
           {token}
         </span>
       );
     } else if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) {
       parts.push(
-        <span key={idx} className="text-ok">
+        <span key={idx} className="text-ink">
           {token}
         </span>
       );
@@ -832,7 +833,7 @@ export function Sources({ indices }: { indices: unknown }) {
             popoverTarget={SOURCE_CARD_ID}
             data-citation-index={c.index}
             onClick={(e) => onOpenCitation?.(c.index, e.currentTarget)}
-            className="text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
+            className="inline-flex min-h-6 items-center text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
           >
             {c.docTitle}
           </button>
@@ -861,14 +862,11 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
     <section
       aria-label="Note from your tutor"
       data-testid="tutor-widget-note"
-      className="rounded-lg border border-accent/25 border-l-2 border-l-accent bg-accent/[0.06] px-4 py-3 text-ui"
+      className="rounded-lg border border-line border-l-2 border-l-accent bg-surface px-4 py-3 text-ui"
     >
-      <p className="inline-flex items-center gap-1.5 font-semibold text-accent">
-        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        From your tutor
-      </p>
+      <p className="font-semibold text-ink">From your tutor</p>
       {annotation && (
-        <p className="mt-1.5 text-ink">
+        <p className="mt-1.5 text-ink-body">
           <InlineText text={annotation} />
         </p>
       )}
@@ -878,7 +876,7 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
         </p>
       )}
       {diagnostics.length > 0 && (
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-muted marker:text-accent/70">
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-muted marker:text-ink-faint">
           {diagnostics.map((item, i) => (
             <li key={i}>
               <InlineText text={diagnosticText(item)} />

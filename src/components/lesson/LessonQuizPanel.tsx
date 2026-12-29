@@ -21,6 +21,11 @@ import type {
 } from '@/lib/contracts';
 import type { RecallQuestionMetaDTO } from '@/lib/recall/types';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
+import {
+  getScoreRailClass,
+  getScoreTagClass,
+  getScoreTextClass,
+} from '@/lib/ui/score-bands';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
   InlineText,
@@ -161,7 +166,7 @@ export function LessonQuizNavButtons({
           disabled={busy}
           onClick={() => onSelectQuestion(safeIndex - 1)}
           data-testid="quiz-prev-button"
-          className="btn-quiet gap-1.5"
+          className="btn-secondary gap-1.5"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Previous question</span>
@@ -170,7 +175,7 @@ export function LessonQuizNavButtons({
         <Link
           href="/course"
           data-testid="quiz-back-to-course-link"
-          className="btn-quiet gap-1.5"
+          className="btn-secondary gap-1.5"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Back to course</span>
@@ -181,7 +186,7 @@ export function LessonQuizNavButtons({
           disabled={busy}
           onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
           data-testid="quiz-back-to-step-button"
-          className="btn-quiet gap-1.5"
+          className="btn-secondary gap-1.5"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Back to Step {totalBeats}</span>
@@ -252,6 +257,9 @@ export interface LessonQuizPanelProps {
   renderConflictBanner: (surfaceId: string) => ReactNode;
 }
 
+const MISSED_STEP_ACTION_LINK_CLASS =
+  'inline-flex min-h-11 max-w-full min-w-0 items-center text-left text-ui font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
+
 export function LessonQuizPanel({
   mode = 'lesson',
   recallMetaByQuestionIndex,
@@ -289,6 +297,40 @@ export function LessonQuizPanel({
   const currentRecallMeta =
     mode === 'recall' ? recallMetaByQuestionIndex?.get(safeIndex) : undefined;
 
+  const missedStepCallout =
+    currentQuestion && currentGrading && !currentGrading.isCorrect
+      ? mode === 'recall'
+        ? currentRecallMeta?.lessonTitle && currentRecallMeta?.stepHref
+          ? {
+              prompt: `Need a quick refresher? This question is from ${currentRecallMeta.lessonTitle}.`,
+              action: (
+                <Link
+                  href={currentRecallMeta.stepHref}
+                  data-testid="quiz-missed-step-link"
+                  className={MISSED_STEP_ACTION_LINK_CLASS}
+                >
+                  Open the step
+                </Link>
+              ),
+            }
+          : null
+        : {
+            prompt: `Need a quick refresher? This question covers Step ${currentQuestion.coversBeatIndex + 1}.`,
+            action: (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onGoToStep(currentQuestion.coversBeatIndex)}
+                data-testid="quiz-missed-step-link"
+                className={MISSED_STEP_ACTION_LINK_CLASS}
+              >
+                Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
+                <InlineText text={currentQuestion.coversStepTitle} />
+              </button>
+            ),
+          }
+      : null;
+
   return (
     <section
       aria-label={mode === 'recall' ? 'Questions from earlier lessons' : 'Lesson quiz'}
@@ -301,7 +343,7 @@ export function LessonQuizPanel({
             ref={headingRef}
             tabIndex={-1}
             data-testid="quiz-heading"
-            className="font-display text-display text-ink outline-none"
+            className="font-display text-display text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Quiz
           </h2>
@@ -309,7 +351,7 @@ export function LessonQuizPanel({
             ref={questionProgressRef}
             tabIndex={-1}
             data-testid="quiz-progress-indicator"
-            className="tag bg-surface text-ink-muted tabular-nums outline-none focus:outline-none focus-visible:outline-none"
+            className="tag bg-surface text-ink-muted tabular-nums focus:outline-none"
           >
             Question {safeIndex + 1} of {quizQuestions.length}
             {gradedCount > 0 ? ` · ${correctCount} of ${quizQuestions.length} right` : ''}
@@ -326,13 +368,19 @@ export function LessonQuizPanel({
             const isCurrent = idx === safeIndex;
             const canJump = Boolean(g) || idx === safeIndex || idx === firstUnansweredIndex;
             const statusText = g ? (g.isCorrect ? 'Correct' : 'Incorrect') : 'Unanswered';
-            const barClass = isCurrent
-              ? 'bg-accent'
-              : g?.isCorrect
-                ? 'bg-ok/80 group-hover:bg-ok'
-                : g
-                  ? 'bg-bad/80 group-hover:bg-bad'
-                  : 'bg-[#5a667d] group-hover:bg-[#707e99]';
+            const barClass = g?.isCorrect
+              ? isCurrent
+                ? 'bg-ok ring-2 ring-accent ring-offset-1 ring-offset-canvas'
+                : 'bg-ok/80 group-hover:bg-ok'
+              : g
+                ? isCurrent
+                  ? 'bg-bad ring-2 ring-accent ring-offset-1 ring-offset-canvas'
+                  : 'bg-bad/80 group-hover:bg-bad'
+                : isCurrent
+                  ? 'bg-accent'
+                  : canJump
+                    ? 'bg-line-strong group-hover:bg-ink-muted'
+                    : 'bg-line opacity-60';
             return (
               <button
                 key={q.assetId}
@@ -342,18 +390,24 @@ export function LessonQuizPanel({
                 aria-label={`Question ${idx + 1} of ${quizQuestions.length}: ${statusText}${isCurrent ? ' (current)' : ''}`}
                 data-testid={`quiz-dot-${idx}`}
                 onClick={() => onSelectQuestion(idx)}
-                className="group flex min-h-10 min-w-0 flex-1 items-center gap-1.5 py-3 disabled:cursor-default sm:min-h-7 sm:py-1.5"
+                className={`group flex min-h-11 min-w-0 flex-1 items-center gap-1.5 py-3 disabled:cursor-default sm:min-h-7 sm:py-1.5 ${
+                  !canJump ? 'opacity-65' : ''
+                }`}
               >
                 <span className="sr-only">{statusText}</span>
                 <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
                   {g?.isCorrect ? (
-                    <Check className={`h-3 w-3 ${isCurrent ? 'text-accent' : 'text-ok'}`} />
+                    <Check className="h-3.5 w-3.5 text-ok" />
                   ) : g ? (
-                    <X className={`h-3 w-3 ${isCurrent ? 'text-accent' : 'text-bad'}`} />
+                    <X className="h-3.5 w-3.5 text-bad" />
                   ) : (
                     <span
                       className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                        isCurrent ? 'bg-accent' : 'bg-[#7d8aa3] group-hover:bg-ink-muted'
+                        isCurrent
+                          ? 'bg-accent'
+                          : canJump
+                            ? 'bg-line-strong group-hover:bg-ink-muted'
+                            : 'bg-line'
                       }`}
                     />
                   )}
@@ -405,51 +459,18 @@ export function LessonQuizPanel({
         </div>
       )}
 
-      {currentQuestion && currentGrading && !currentGrading.isCorrect &&
-        (mode === 'recall' ? (
-          currentRecallMeta?.lessonTitle && currentRecallMeta?.stepHref ? (
-            <div
-              data-testid="quiz-missed-step-callout"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 border-l-2 border-l-warn bg-warn/[0.06] px-4 py-3 text-ui"
-            >
-              <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
-                <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-                <span>
-                  Need a quick refresher? This question is from {currentRecallMeta.lessonTitle}.
-                </span>
-              </p>
-              <Link
-                href={currentRecallMeta.stepHref}
-                data-testid="quiz-missed-step-link"
-                className="btn-quiet max-w-full min-w-0 text-left text-accent"
-              >
-                Open the step
-              </Link>
-            </div>
-          ) : null
-        ) : (
-          <div
-            data-testid="quiz-missed-step-callout"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 border-l-2 border-l-warn bg-warn/[0.06] px-4 py-3 text-ui"
-          >
-            <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
-              <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-              <span>
-                Need a quick refresher? This question covers Step {currentQuestion.coversBeatIndex + 1}.
-              </span>
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onGoToStep(currentQuestion.coversBeatIndex)}
-              data-testid="quiz-missed-step-link"
-              className="btn-quiet max-w-full min-w-0 text-left text-accent"
-            >
-              Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
-              <InlineText text={currentQuestion.coversStepTitle} />
-            </button>
-          </div>
-        ))}
+      {missedStepCallout && (
+        <div
+          data-testid="quiz-missed-step-callout"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-2 border-l-warn bg-surface px-4 py-3 text-ui"
+        >
+          <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
+            <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <span>{missedStepCallout.prompt}</span>
+          </p>
+          {missedStepCallout.action}
+        </div>
+      )}
     </section>
   );
 }
@@ -604,29 +625,10 @@ export function LessonEndScreen({
       : null;
 
   const scorePct = totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 100;
-  const scoreTier = scorePct >= 80 ? 'ok' : scorePct >= 65 ? 'accent' : 'bad';
-  const scoreBanner =
-    scoreTier === 'ok'
-      ? {
-          container: 'border-ok/35 border-l-2 border-l-ok bg-ok/[0.06]',
-          eyebrow: 'text-ok',
-          badge: 'border-ok/35 bg-ok/15 text-ok',
-          Icon: CheckCircle2,
-        }
-      : scoreTier === 'accent'
-        ? {
-            container: 'border-accent/35 border-l-2 border-l-accent bg-accent/[0.06]',
-            eyebrow: 'text-accent',
-            badge: 'border-accent/35 bg-accent/15 text-accent',
-            Icon: RotateCcw,
-          }
-        : {
-            container: 'border-bad/40 border-l-2 border-l-bad bg-bad/[0.06]',
-            eyebrow: 'text-bad',
-            badge: 'border-bad/40 bg-bad/15 text-bad',
-            Icon: AlertCircle,
-          };
-  const ScoreIcon = scoreBanner.Icon;
+  const scoreRailClass = getScoreRailClass(scorePct);
+  const scoreTextClass = getScoreTextClass(scorePct);
+  const scoreTagClass = getScoreTagClass(scorePct);
+  const ScoreIcon = scorePct >= 80 ? CheckCircle2 : scorePct >= 65 ? RotateCcw : AlertCircle;
 
   const effectiveTotalBeats =
     typeof totalBeats === 'number' && totalBeats > 0
@@ -677,16 +679,16 @@ export function LessonEndScreen({
       className="flex min-w-0 flex-col gap-6"
     >
       <div className="space-y-4">
-        <div className={`space-y-2 rounded-xl border px-5 py-4 ${scoreBanner.container}`}>
+        <div
+          className={`space-y-2 rounded-xl border border-line border-l-2 ${scoreRailClass} bg-surface px-5 py-4`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${scoreBanner.eyebrow}`}>
+            <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${scoreTextClass}`}>
               <ScoreIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
               <span>{mode === 'recall' ? 'Done for today' : 'Lesson complete'}</span>
             </p>
             {totalQuestions > 0 && (
-              <span
-                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-note font-semibold tabular-nums ${scoreBanner.badge}`}
-              >
+              <span className={`${scoreTagClass} font-semibold tabular-nums`}>
                 {Math.round(scorePct)}%
               </span>
             )}
@@ -695,7 +697,7 @@ export function LessonEndScreen({
             ref={headingRef}
             tabIndex={-1}
             data-testid="lesson-quiz-score"
-            className="font-display text-display text-ink tabular-nums outline-none"
+            className="font-display text-display text-ink tabular-nums focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             You got {correctCount} out of {totalQuestions}
           </h2>
@@ -803,10 +805,8 @@ export function LessonEndScreen({
                   <div className="flex items-start gap-3">
                     <span
                       aria-hidden="true"
-                      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                        isCorrect
-                          ? 'border-ok/35 bg-ok/15 text-ok'
-                          : 'border-bad/40 bg-bad/15 text-bad'
+                      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line bg-raised ${
+                        isCorrect ? 'text-ok' : 'text-bad'
                       }`}
                     >
                       {isCorrect ? <Check className="size-3.5" /> : <X className="size-3.5" />}
@@ -833,7 +833,7 @@ export function LessonEndScreen({
                               <Link
                                 href={recallMeta.stepHref}
                                 data-testid={`end-missed-step-link-${meta.questionIndex}`}
-                                className="btn-quiet text-accent"
+                                className={MISSED_STEP_ACTION_LINK_CLASS}
                               >
                                 Open the step
                               </Link>
@@ -846,7 +846,7 @@ export function LessonEndScreen({
                               disabled={busy}
                               onClick={() => onGoToStep(meta.coversBeatIndex)}
                               data-testid={`end-missed-step-link-${meta.questionIndex}`}
-                              className="btn-quiet text-accent"
+                              className={MISSED_STEP_ACTION_LINK_CLASS}
                             >
                               Review Step {meta.coversBeatIndex + 1}:{' '}
                               <InlineText text={meta.coversStepTitle} />

@@ -435,11 +435,12 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     }
   });
 
-  it('TopNav mounts an accessible alert region inside #account-menu for sign-out errors', () => {
+  it('TopNav mounts an accessible alert region inside the account menu for sign-out errors', () => {
     const html = renderToStaticMarkup(
       React.createElement(TopNav, { learnerEmail: 'learner@example.test' })
     );
-    expect(html).toContain('id="account-menu"');
+    expect(html).toContain('data-testid="account-menu"');
+    expect(html).toMatch(/id="account-menu-[^"]+"/);
     expect(html).toContain('role="alert"');
   });
 

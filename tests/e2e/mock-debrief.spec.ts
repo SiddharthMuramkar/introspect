@@ -273,9 +273,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
       'Extra practice — does not change your progress or review suggestions'
     );
     await expect(page.getByTestId('debrief-mock-attempt-kind')).toHaveText('First attempt');
-    await expect(page.getByTestId('debrief-mock-context-budget-badge')).toContainText(
-      '6 preloaded · 54 on demand'
-    );
+    await expect(page.getByTestId('debrief-mock-context-budget-badge')).toHaveCount(0);
     await expect(page.getByTestId('debrief-mock-top-gap-cluster')).toBeVisible();
     for (const dId of ['d1', 'd2', 'd3', 'd4', 'd5']) {
       await expect(page.getByTestId(`debrief-domain-breakdown-${dId}`)).toBeVisible();

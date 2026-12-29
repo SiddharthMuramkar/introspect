@@ -476,7 +476,7 @@ describe('Ticket #65 — Rendered pages use plain glossary words and meet every 
     expect(text).toContain('Topic test 1 of 2');
     expect(text).toContain('Topic test 2 of 2');
     expect(text).toContain('Mock exams');
-    expect(text).toContain("Four full-length practice exams, for when you've done the lessons");
+    expect(text).toContain("Two full-length practice exams, for when you've done the lessons");
     expect(html).toContain('href="/mocks"');
     expect(html).not.toContain('data-testid="mock-exam-link-');
     expect(text).not.toContain('Not started');

@@ -12,12 +12,14 @@ export function FocusedItemStepLinks({
     <ul data-testid="debrief-focused-item-steps" className="space-y-1 pt-0.5">
       {item.teachingSteps.map((step) => (
         <li key={`${step.lessonId}::${step.beatId}`} className="break-words">
-          <span className="text-ink-faint">Review this:</span>{' '}
           <Link
             href={step.href}
-            className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+            className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 py-1.5 text-ui transition-colors sm:min-h-8 sm:py-0.5"
           >
-            {step.stepTitle}
+            <span className="text-ink-muted">Review this:</span>
+            <span className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover">
+              {step.stepTitle}
+            </span>
           </Link>
         </li>
       ))}

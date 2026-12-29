@@ -1,6 +1,6 @@
 # Look lock and screenshot checks
 
-The look lock protects the finished interface against accidental visual regressions. CI takes **112 screenshots** (defined in `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**, **224 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
+The look lock protects the finished interface against accidental visual regressions. CI takes **132 screenshots** (defined in `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**, **264 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
 
 All screenshots use an isolated, invented sample Course in `content/fixtures/look-lock/` so real Lessons can be reworded without breaking any picture.
 
@@ -9,8 +9,11 @@ All screenshots use an isolated, invented sample Course in `content/fixtures/loo
 Always run the suite through the one local Docker command so font rendering matches CI byte for byte. Direct screenshot runs on macOS are refused.
 
 ```bash
-# Check screenshots, design tokens, and private-content overlap
+# Check screenshots, design tokens, and private-content overlap (against HEAD baselines)
 pnpm look:check
+
+# Run the exact PR-equivalent check locally against origin/main (requires GitHub token for issue revision verification)
+GITHUB_TOKEN="$(gh auth token)" bash scripts/look-lock.sh check --base-ref origin/main
 
 # Re-capture all reference pictures and design-token snapshot
 pnpm look:update
@@ -75,16 +78,26 @@ Instead, put the isolated sample fixture under `content/fixtures/look-lock-froze
 
 The visual suite activates frozen sample releases only **after** all Course, Topic, Lesson, Topic Test, Mock Exam, and Debrief screenshots have been captured, then immediately restores the main sample Course release. Every fixture under `content/fixtures/look-lock-frozen/` is also scanned by `pnpm look:check-overlap` to ensure zero overlap with private graded items.
 
-## Design token and layout lock (cannot be allowed)
+## Design token and layout lock
 
 `tests/visual/design-tokens.baseline.json` locks:
 
-- Every `@theme` colour, font, and text size token, plus the softer `.lesson-page` overrides.
+- Every `@theme` colour, font, and text size token (plus any `.lesson-page` override block if present).
 - Tailwind's built-in spacing, corner radius, and shadow steps.
 - The resolved computed style of every shared component class (`.btn-*`, `.panel`, `.tag`, `.choice`, `.field`, `.tab`, `.code-block`, etc.).
 - The rendered `.page` width, Lesson column width (`712 px` content / `768 px` outer), and Tutor panel width (`400 px`) at both `1512×850` and `1728×990`.
 - Every outside-token text size and colour used in `src/app/` and `src/components/`, with its usage count (fewer uses are fine; new ones or increased counts fail).
 
-On pull requests, CI reads `tests/visual/design-tokens.baseline.json` from the **target branch**, so editing the baseline file in the same PR does not bypass the check. No allowlist can override this lock. Failures print:
+On pull requests, CI reads `tests/visual/design-tokens.baseline.json` from the **target branch**, so editing the baseline file in the same PR does not bypass the check. Failures print:
 
 > The look is finished. Undo this change.
+
+### Deliberate, issue-verified design-token migrations
+
+Normal feature and bug-fix PRs cannot override the design token lock. For an intentional palette or token migration approved on a GitHub issue before implementation begins, `checkDesignTokensForPr` supports a single-PR migration marker:
+
+1. **Before the PR's first commit**, add a `## Design token migration` section to the GitHub issue naming the exact 40-character commit SHA of the PR target branch (`fromBaseSha`). Edits made after the PR's first commit are rejected via issue revision history verification.
+2. Commit `tests/visual/design-token-migration.json` with `{ "schemaVersion": 1, "issueNumber": <N>, "fromBaseSha": "<40-char-sha>" }`.
+3. Regenerate `tests/visual/design-tokens.baseline.json` (and allowed screenshots) via `pnpm look:update`.
+4. Even during an authorized token migration, **`layoutGeometry` remains strictly locked** against the target branch (`pageWidth`, `pageInnerWidth`, `lessonColumnOuterWidth`, `lessonColumnContentWidth`, `tutorWidth`), and every migrated token, shared class style, and outside-token count must match HEAD's `tests/visual/design-tokens.baseline.json` exactly.
+5. Once merged, `main` advances past `fromBaseSha`, so the migration marker automatically becomes inert for all subsequent PRs.

@@ -979,7 +979,7 @@ test.describe('Look-lock visual capture suite', () => {
     const exampleLine5 = configWidget.getByTestId('config-finished-example-line-5');
     await exampleLine5.click();
     await expect(exampleLine5).toHaveAttribute('data-selected', 'true');
-    await expect(exampleLine5).toHaveAttribute('aria-pressed', 'true');
+    await expect(exampleLine5).toHaveAttribute('aria-current', 'true');
     const exampleMessage = configWidget.getByTestId('config-finished-example-message');
     await expect(exampleMessage).toContainText('mcp__books__issue_store_credit');
 
@@ -2220,7 +2220,7 @@ test.describe('Look-lock visual capture suite', () => {
     try {
       await noAnswerQc.locator('[data-testid^="concept-check-option-"]').first().click();
       await noAnswerQc.getByTestId('concept-check-submit').click();
-      await expect(noAnswerQc.locator('[role="alert"]').last()).toContainText(
+      await expect(noAnswerQc.getByTestId('concept-check-checking-again')).toContainText(
         "We don't know yet if your answer arrived. Checking again.",
         { timeout: 10_000 }
       );

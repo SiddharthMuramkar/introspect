@@ -11,30 +11,16 @@ import {
   MASTERY_BAND_LABELS,
   type MasteryBand,
 } from '@/lib/mastery/types';
+import { getMasteryTextClass, getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface TopicDetailViewProps {
   detail: TopicDetailDTO;
   learnerEmail: string | null;
 }
 
-function getScoreBandTextClass(accuracyPct: number): string {
-  if (accuracyPct >= 80) return 'text-ok';
-  if (accuracyPct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function getMasteryTextClass(band: MasteryBand): string {
-  switch (band) {
-    case 'mastered':
-      return 'text-ok';
-    case 'developing':
-      return 'text-accent';
-    case 'needs_review':
-      return 'text-bad';
-    case 'not_started':
-    default:
-      return 'text-ink-faint';
-  }
+function getTopicMasteryTextClass(band: MasteryBand): string {
+  if (band === 'not_started') return 'text-ink-faint';
+  return getMasteryTextClass(band === 'mastered' ? 'strong' : band);
 }
 
 function formatElapsedShort(totalSeconds: number): string {
@@ -202,7 +188,10 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
+              <Link
+                href="/course"
+                className="inline-flex min-h-11 items-center py-1 text-ink-muted transition-colors hover:text-ink hover:underline underline-offset-4 sm:min-h-0 sm:py-0"
+              >
                 Course
               </Link>
             </li>
@@ -213,14 +202,14 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           </ol>
         </nav>
 
-        {/* 2. Topic title + subtle area accent + summary line, and 3. One main button */}
+        {/* 2. Topic title + restrained area tag + summary line, and 3. One main button */}
         <section
           aria-labelledby="topic-detail-headline"
           data-testid="topic-detail-hero"
           className="mt-3.5 max-w-3xl"
         >
           <span
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-note font-semibold tabular-nums ${domainTheme.pillClass}`}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-note font-medium tabular-nums ${domainTheme.pillClass}`}
           >
             <span aria-hidden="true" className={`size-1.5 rounded-full ${domainTheme.dotBg}`} />
             {areaPillLabel}
@@ -249,7 +238,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                   <span
                     data-testid="topic-detail-mastery"
                     data-mastery-band={mastery.band}
-                    className={`font-medium ${getMasteryTextClass(mastery.band)}`}
+                    className={`font-medium ${getTopicMasteryTextClass(mastery.band)}`}
                   >
                     {masteryLabel}
                   </span>
@@ -271,7 +260,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             </p>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="action-row mt-4">
             <Link
               href={primaryAction.ctaHref}
               data-testid="topic-primary-cta"
@@ -315,7 +304,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           <section
             aria-labelledby="topic-review-suggestions-heading"
             data-testid="topic-review-suggestions"
-            className="panel mt-5 max-w-3xl border-warn/45 bg-warn/[0.06] px-4 py-3.5 sm:px-5"
+            className="panel mt-5 max-w-3xl border-l-2 border-l-warn px-4 py-3.5 sm:px-5"
           >
             <h2
               id="topic-review-suggestions-heading"
@@ -353,7 +342,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
                       {scoreLabel && (
                         <span
-                          className={`font-semibold ${getScoreBandTextClass(flagAccuracyPct)}`}
+                          className={`font-semibold ${getScoreTextClass(flagAccuracyPct)}`}
                         >
                           {scoreLabel}
                         </span>
@@ -361,6 +350,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       {flag.sourceAttemptId && (
                         <Link
                           href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
+                          aria-label={`Mock exam results for ${flag.taskStatementTitle}`}
                           className="btn-quiet text-note"
                         >
                           Mock exam results
@@ -409,7 +399,8 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
 
             <ul className="panel mt-2.5 divide-y divide-line px-4">
               {pastAttempts.map((attempt) => {
-                const scoreClass = getScoreBandTextClass(attempt.accuracyPct);
+                const scoreClass = getScoreTextClass(attempt.accuracyPct);
+                const attemptDate = formatAttemptDate(attempt.submittedAt);
                 return (
                   <li
                     key={attempt.attemptId}
@@ -421,8 +412,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                         {attempt.formTitle}
                       </p>
                       <p className="mt-0.5 text-note text-ink-faint tabular-nums">
-                        {formatAttemptDate(attempt.submittedAt)} ·{' '}
-                        {formatElapsedShort(attempt.elapsedSeconds)}
+                        {attemptDate} · {formatElapsedShort(attempt.elapsedSeconds)}
                         {attempt.isPractice && (
                           <span
                             data-testid={`topic-practice-tag-${attempt.attemptId}`}
@@ -445,6 +435,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       {attempt.hasDebriefSession && (
                         <Link
                           href={attempt.debriefUrl}
+                          aria-label={`Continue going over mistakes for ${attempt.formTitle} (${attemptDate})`}
                           data-testid={`topic-past-attempt-debrief-${attempt.attemptId}`}
                           className="btn-quiet text-note"
                         >
@@ -453,6 +444,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       )}
                       <Link
                         href={attempt.resultsUrl}
+                        aria-label={`Results for ${attempt.formTitle} (${attemptDate})`}
                         data-testid={`topic-past-attempt-link-${attempt.attemptId}`}
                         className="btn-quiet text-note"
                       >
@@ -475,11 +467,11 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           >
             <details
               data-testid="topic-exam-expects"
-              className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+              className="group panel transition-colors hover:border-line-strong"
             >
               <summary
                 data-testid="topic-exam-expects-summary"
-                className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-ui font-medium text-ink-muted select-none list-none transition-colors hover:bg-raised/60 hover:text-ink [&::-webkit-details-marker]:hidden"
+                className="flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
               >
                 <span>What the exam expects</span>
                 <ChevronDown
@@ -487,9 +479,9 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                   className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
                 />
               </summary>
-              <ul className="space-y-2 border-t border-line/70 px-4 py-3.5">
+              <ul className="space-y-2 border-t border-line px-4 py-3.5">
                 {taskStatements.map((ts) => (
-                  <li key={ts.taskStatementId} className="text-note text-ink-muted">
+                  <li key={ts.taskStatementId} className="text-ui text-ink-body">
                     <span className="font-medium text-ink tabular-nums">
                       {formatExamObjectiveLabel(ts.taskStatementId)}
                     </span>{' '}

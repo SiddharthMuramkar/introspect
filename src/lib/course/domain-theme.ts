@@ -2,75 +2,77 @@ export interface DomainTheme {
   areaIndex: number;
   number: string;
   shortLabel: string;
+  /** Quiet neutral badge with subtle border — avoids rainbow card washes. */
   badgeClass: string;
+  /** Alias for quiet neutral pill; pair with `dotBg` for restrained single-dot domain identity. */
   pillClass: string;
+  /** Restrained neutral border rail (no multi-hue vertical neon stripes). */
   railBg: string;
+  /** Single small equal-luminance indicator dot per domain. */
   dotBg: string;
+  /** Muted equal-luminance segment fill for proportional exam-weight bar. */
   barBg: string;
+  /** Restrained neutral left border fallback. */
   borderLeftClass: string;
-  focusedTileClass: string;
 }
+
+const NEUTRAL_BADGE = 'border-line bg-raised text-ink-muted';
 
 export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
   d1: {
     areaIndex: 1,
     number: '01',
     shortLabel: 'Agents',
-    badgeClass: 'border-role-agent/30 bg-role-agent/15 text-role-agent',
-    pillClass: 'border-role-agent/35 bg-role-agent/15 text-role-agent',
-    railBg: 'before:bg-role-agent',
+    badgeClass: NEUTRAL_BADGE,
+    pillClass: NEUTRAL_BADGE,
+    railBg: 'before:bg-line',
     dotBg: 'bg-role-agent',
-    barBg: 'bg-role-agent',
-    borderLeftClass: 'border-l-role-agent',
-    focusedTileClass: 'border-role-agent/55 bg-raised text-ink ring-1 ring-role-agent/25',
+    barBg: 'bg-role-agent/75',
+    borderLeftClass: 'border-l-line-strong',
   },
   d2: {
     areaIndex: 2,
     number: '02',
     shortLabel: 'Tools & MCP',
-    badgeClass: 'border-role-tool/30 bg-role-tool/15 text-role-tool',
-    pillClass: 'border-role-tool/35 bg-role-tool/15 text-role-tool',
-    railBg: 'before:bg-role-tool',
+    badgeClass: NEUTRAL_BADGE,
+    pillClass: NEUTRAL_BADGE,
+    railBg: 'before:bg-line',
     dotBg: 'bg-role-tool',
-    barBg: 'bg-role-tool',
-    borderLeftClass: 'border-l-role-tool',
-    focusedTileClass: 'border-role-tool/55 bg-raised text-ink ring-1 ring-role-tool/25',
+    barBg: 'bg-role-tool/75',
+    borderLeftClass: 'border-l-line-strong',
   },
   d3: {
     areaIndex: 3,
     number: '03',
     shortLabel: 'Claude Code',
-    badgeClass: 'border-role-hook/30 bg-role-hook/15 text-role-hook',
-    pillClass: 'border-role-hook/35 bg-role-hook/15 text-role-hook',
-    railBg: 'before:bg-role-hook',
+    badgeClass: NEUTRAL_BADGE,
+    pillClass: NEUTRAL_BADGE,
+    railBg: 'before:bg-line',
     dotBg: 'bg-role-hook',
-    barBg: 'bg-role-hook',
-    borderLeftClass: 'border-l-role-hook',
-    focusedTileClass: 'border-role-hook/55 bg-raised text-ink ring-1 ring-role-hook/25',
+    barBg: 'bg-role-hook/75',
+    borderLeftClass: 'border-l-line-strong',
   },
   d4: {
     areaIndex: 4,
     number: '04',
     shortLabel: 'Prompts',
-    badgeClass: 'border-role-policy/30 bg-role-policy/15 text-role-policy',
-    pillClass: 'border-role-policy/35 bg-role-policy/15 text-role-policy',
-    railBg: 'before:bg-role-policy',
+    badgeClass: NEUTRAL_BADGE,
+    pillClass: NEUTRAL_BADGE,
+    railBg: 'before:bg-line',
     dotBg: 'bg-role-policy',
-    barBg: 'bg-role-policy',
-    borderLeftClass: 'border-l-role-policy',
-    focusedTileClass: 'border-role-policy/55 bg-raised text-ink ring-1 ring-role-policy/25',
+    barBg: 'bg-role-policy/75',
+    borderLeftClass: 'border-l-line-strong',
   },
   d5: {
     areaIndex: 5,
     number: '05',
     shortLabel: 'Context',
-    badgeClass: 'border-role-user/30 bg-role-user/15 text-role-user',
-    pillClass: 'border-role-user/35 bg-role-user/15 text-role-user',
-    railBg: 'before:bg-role-user',
+    badgeClass: NEUTRAL_BADGE,
+    pillClass: NEUTRAL_BADGE,
+    railBg: 'before:bg-line',
     dotBg: 'bg-role-user',
-    barBg: 'bg-role-user',
-    borderLeftClass: 'border-l-role-user',
-    focusedTileClass: 'border-role-user/55 bg-raised text-ink ring-1 ring-role-user/25',
+    barBg: 'bg-role-user/75',
+    borderLeftClass: 'border-l-line-strong',
   },
 };
 
@@ -90,12 +92,11 @@ export function getDomainTheme(
     areaIndex,
     number: String(areaIndex).padStart(2, '0'),
     shortLabel: `Area ${areaIndex}`,
-    badgeClass: 'border-accent/30 bg-accent/15 text-accent',
-    pillClass: 'border-accent/35 bg-accent/15 text-accent',
-    railBg: 'before:bg-accent',
-    dotBg: 'bg-accent',
-    barBg: 'bg-accent',
-    borderLeftClass: 'border-l-accent',
-    focusedTileClass: 'border-accent/55 bg-raised text-ink ring-1 ring-accent/25',
+    badgeClass: NEUTRAL_BADGE,
+    pillClass: NEUTRAL_BADGE,
+    railBg: 'before:bg-line',
+    dotBg: 'bg-ink-faint',
+    barBg: 'bg-line-strong',
+    borderLeftClass: 'border-l-line-strong',
   };
 }

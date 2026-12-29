@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
@@ -18,6 +18,11 @@ import type {
   TopicTestFixRoundSummaryDTO,
 } from '@/lib/assessments/types';
 import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
+import {
+  getMasteryTextClass,
+  getScoreTagClass,
+  getScoreTextClass,
+} from '@/lib/ui/score-bands';
 import {
   formatExamObjectiveLabel,
   sanitizeHumanTitle,
@@ -59,7 +64,7 @@ export function formatElapsedTime(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function formatTimestamp(iso: string | null): string {
+function formatTimestamp(iso: string | null, useLocalTime: boolean): string {
   if (!iso) return 'Just now';
   try {
     const date = new Date(iso);
@@ -70,8 +75,7 @@ function formatTimestamp(iso: string | null): string {
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-      timeZone: 'UTC',
-      timeZoneName: 'short',
+      ...(useLocalTime ? {} : { timeZone: 'UTC', timeZoneName: 'short' }),
     }).format(date);
   } catch {
     return iso;
@@ -79,35 +83,7 @@ function formatTimestamp(iso: string | null): string {
 }
 
 function getBandTextClass(band: MasteryBand): string {
-  switch (band) {
-    case 'mastered':
-      return 'text-ok';
-    case 'developing':
-      return 'text-accent';
-    case 'needs_review':
-      return 'text-bad';
-    case 'not_started':
-    default:
-      return 'text-ink-muted';
-  }
-}
-
-function getAccuracyTextClass(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function getBelowThresholdRowClass(pct: number): string {
-  return pct < 65
-    ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-    : 'border-accent/35 border-l-2 border-l-accent bg-surface';
-}
-
-function getBelowThresholdTagClass(pct: number): string {
-  return pct < 65
-    ? 'border-bad/45 bg-bad/[0.08] text-bad'
-    : 'border-accent/40 bg-accent/[0.08] text-accent';
+  return getMasteryTextClass(band === 'mastered' ? 'strong' : band);
 }
 
 function formatMasterySnapshotInline(snap: MasterySummaryDTO): string {
@@ -130,7 +106,7 @@ function MasteryDeltaRow({
   return (
     <div
       data-testid={testId}
-      className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+      className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
     >
       <div className="min-w-0">
         <p className="text-note text-ink-faint">{label}</p>
@@ -171,9 +147,15 @@ export function TopicTestResultsView({
   const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
     initialHasExistingDebrief ?? false
   );
+  const [startingRound, setStartingRound] = useState<boolean>(false);
   const [fixRoundError, setFixRoundError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState<boolean>(false);
   const startRoundGuardRef = useRef(createDoubleClickGuard());
   const startRoundInFlightRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Lightweight read-only $0 check to update CTA label ("Resume Debrief") when a Debrief exists
   useEffect(() => {
@@ -261,6 +243,7 @@ export function TopicTestResultsView({
       }
       startRoundGuardRef.current.arm();
       startRoundInFlightRef.current = true;
+      setStartingRound(true);
       setFixRoundError(null);
       try {
         const res = await fetch('/api/fix-rounds', {
@@ -276,12 +259,14 @@ export function TopicTestResultsView({
           setFixRoundError(
             data?.message || 'Could not start the review round. Please try again.'
           );
+          setStartingRound(false);
           startRoundInFlightRef.current = false;
           return;
         }
         router.push(data.firstHref);
       } catch {
         setFixRoundError('Could not start the review round. Please try again.');
+        setStartingRound(false);
         startRoundInFlightRef.current = false;
       }
     },
@@ -327,6 +312,8 @@ export function TopicTestResultsView({
       forbiddenIds: [results.topicId],
     });
 
+  const submittedIso = results.submittedAt ?? results.gradedAt;
+
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
@@ -337,7 +324,7 @@ export function TopicTestResultsView({
         data-testid="attempt-results-view"
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page flex-1 py-10 sm:py-14 focus:outline-none"
+        className="page flex-1 py-10 sm:py-14"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -370,22 +357,19 @@ export function TopicTestResultsView({
         <section aria-labelledby="results-headline" className="mt-6">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-note">
             <span className="text-ok">
-              Submitted · {formatTimestamp(results.submittedAt ?? results.gradedAt)}
+              Submitted ·{' '}
+              <time dateTime={submittedIso ?? undefined}>
+                {formatTimestamp(submittedIso, mounted)}
+              </time>
             </span>
             {results.isPractice && (
               <span
                 data-testid="results-practice-badge"
-                className="tag"
+                className="tag text-ink-muted"
               >
                 Practice
               </span>
             )}
-            <span
-              data-testid="results-deterministic-badge"
-              className="tag"
-            >
-              {results.deterministicCostLabel}
-            </span>
           </div>
 
           <h1
@@ -405,26 +389,24 @@ export function TopicTestResultsView({
 
           <dl
             data-testid="results-score-summary"
-            className={`panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center ${
-              results.accuracyPct < 65 ? 'border-bad/40 border-l-2 border-l-bad' : ''
-            }`}
+            className="panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center"
           >
             <div className="col-span-2 border-b border-line pb-4 sm:col-span-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
               <dt className="text-note text-ink-faint">Overall score</dt>
               <dd
                 data-testid="results-accuracy-pct"
-                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getAccuracyTextClass(
+                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getScoreTextClass(
                   results.accuracyPct
                 )}`}
               >
                 {formatAccuracyPct(results.accuracyPct)}
               </dd>
-              <p
+              <dd
                 data-testid="results-correct-summary"
                 className="mt-1.5 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
-              </p>
+              </dd>
             </div>
 
             <div className="lg:col-span-3">
@@ -435,7 +417,7 @@ export function TopicTestResultsView({
               >
                 {formatElapsedTime(results.elapsedSeconds)}
               </dd>
-              <p className="mt-0.5 text-note text-ink-faint">No time limit</p>
+              <dd className="mt-0.5 text-note text-ink-faint">No time limit</dd>
             </div>
 
             <div className="lg:col-span-3">
@@ -447,21 +429,21 @@ export function TopicTestResultsView({
                 {results.answeredCount} / {results.totalItems}
               </dd>
               {results.unansweredCount > 0 ? (
-                <p
+                <dd
                   data-testid="results-unanswered-note"
                   className="mt-0.5 text-note text-warn tabular-nums"
                 >
                   {results.unansweredCount} blank (incorrect)
-                </p>
+                </dd>
               ) : (
-                <p className="mt-0.5 text-note text-ink-faint">All items answered</p>
+                <dd className="mt-0.5 text-note text-ink-faint">All items answered</dd>
               )}
             </div>
 
             <div className="col-span-2 border-t border-line pt-4 sm:col-span-1 sm:border-t-0 sm:pt-0 lg:col-span-3">
               <dt className="text-note text-ink-faint">Tutor access</dt>
               <dd className="mt-1 text-lead font-medium text-ok">Unlocked</dd>
-              <p className="mt-0.5 text-note text-ink-faint">Lessons and Tutor ready</p>
+              <dd className="mt-0.5 text-note text-ink-faint">Lessons and Tutor ready</dd>
             </div>
           </dl>
 
@@ -470,10 +452,14 @@ export function TopicTestResultsView({
             <Link
               href={primaryAction.href}
               data-testid={primaryAction.testId}
+              aria-busy={startingRound || undefined}
+              aria-disabled={startingRound || undefined}
               onClick={fixRoundPrimaryTarget?.startOnClick ? handlePrimaryFixRoundClick : undefined}
-              className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
+              className={`btn-primary btn-lg max-w-full shrink whitespace-normal text-center${
+                startingRound ? ' pointer-events-none opacity-75' : ''
+              }`}
             >
-              {primaryAction.label}
+              {startingRound ? 'Starting review…' : primaryAction.label}
             </Link>
 
             {prioritizeFirstStep ? (
@@ -490,7 +476,7 @@ export function TopicTestResultsView({
                   <Link
                     href={results.debriefUrl}
                     data-testid="results-open-debrief-cta"
-                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
                   >
                     {debriefCtaLabel}
                   </Link>
@@ -500,7 +486,7 @@ export function TopicTestResultsView({
                   <Link
                     href={results.topicUrl}
                     data-testid="results-primary-cta"
-                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
                   >
                     {primaryCtaLabel}
                   </Link>
@@ -531,7 +517,7 @@ export function TopicTestResultsView({
                 <Link
                   href={results.returnUrl}
                   data-testid="results-retake-link"
-                  className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  className="btn-quiet max-w-full shrink whitespace-normal text-center"
                 >
                   Retake topic test
                 </Link>
@@ -571,7 +557,7 @@ export function TopicTestResultsView({
                 </span>
               </div>
 
-              <div className="mt-4 space-y-3">
+              <div className="mt-3 divide-y divide-line border-t border-line">
                 {results.masteryDelta.topic && (
                   <MasteryDeltaRow
                     label="Topic"
@@ -612,34 +598,30 @@ export function TopicTestResultsView({
             {results.topicBreakdown.length > 0 && (
               <div className="mt-5">
                 <h3 className="text-note font-medium text-ink-muted">By topic</h3>
-                <ul className="mt-2.5 space-y-2">
+                <ul className="panel mt-2.5 divide-y divide-line">
                   {results.topicBreakdown.map((row) => (
                     <li
                       key={row.topicId}
                       data-testid={`topic-breakdown-${row.topicId}`}
                       data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                      className={`panel flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                        row.belowThreshold ? getBelowThresholdRowClass(row.accuracyPct) : ''
-                      }`}
+                      className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                       <div className="min-w-0">
                         <p className="text-ui font-medium text-ink break-words">{row.title}</p>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                        <span className="text-ink">
+                        <span className="text-ink-muted">
                           {row.correct} / {row.total}
                         </span>
-                        <span className={`font-semibold ${getAccuracyTextClass(row.accuracyPct)}`}>
+                        <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold ? (
-                          <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                          <span className={`tag ${getScoreTagClass(row.accuracyPct)}`}>
                             Below 80%
                           </span>
                         ) : (
-                          <span className="tag border-ok/40 bg-ok/10 text-ok">
-                            On target
-                          </span>
+                          <span className="font-medium text-ok">Strong</span>
                         )}
                       </div>
                     </li>
@@ -651,39 +633,35 @@ export function TopicTestResultsView({
             {results.taskStatementBreakdown.length > 0 && (
               <div className="mt-6">
                 <h3 className="text-note font-medium text-ink-muted">By exam objective</h3>
-                <ul className="mt-2.5 space-y-2">
+                <ul className="panel mt-2.5 divide-y divide-line">
                   {results.taskStatementBreakdown.map((row) => (
                     <li
                       key={row.taskStatementId}
                       data-testid={`ts-breakdown-${row.taskStatementId}`}
                       data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                      className={`panel flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                        row.belowThreshold ? getBelowThresholdRowClass(row.accuracyPct) : ''
-                      }`}
+                      className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className="text-note font-medium text-accent">
+                          <span className="text-note font-medium text-ink-muted">
                             {formatExamObjectiveLabel(row.taskStatementId)}
                           </span>
                           <span className="text-ui text-ink break-words">{row.title}</span>
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                        <span className="text-ink">
+                        <span className="text-ink-muted">
                           {row.correct} / {row.total}
                         </span>
-                        <span className={`font-semibold ${getAccuracyTextClass(row.accuracyPct)}`}>
+                        <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold ? (
-                          <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                          <span className={`tag ${getScoreTagClass(row.accuracyPct)}`}>
                             Below 80%
                           </span>
                         ) : (
-                          <span className="tag border-ok/40 bg-ok/10 text-ok">
-                            On target
-                          </span>
+                          <span className="font-medium text-ok">Strong</span>
                         )}
                       </div>
                     </li>
@@ -746,6 +724,10 @@ export function TopicTestResultsView({
             </div>
           </div>
 
+          <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {visibleItems.length} {visibleItems.length === 1 ? 'question' : 'questions'} shown
+          </p>
+
           {visibleItems.length === 0 ? (
             <div
               data-testid="results-filter-empty"
@@ -792,11 +774,11 @@ export function TopicTestResultsView({
                           Question {item.itemPosition + 1}
                         </span>
                         <span className="text-ink-faint">·</span>
-                        <span className="text-accent">
+                        <span className="text-ink-muted">
                           {formatExamObjectiveLabel(item.primaryTaskStatementId)}
                         </span>
                         {item.flagged && (
-                          <span className="tag gap-1 border-warn/45 bg-warn/10 text-warn">
+                          <span className="tag gap-1 text-warn">
                             <Flag aria-hidden="true" className="size-3" />
                             Flagged
                           </span>
@@ -816,7 +798,7 @@ export function TopicTestResultsView({
                       data-testid={`results-item-pick-summary-${item.itemPosition}`}
                       className="mt-4 text-ui text-ink-muted"
                     >
-                      Your answer:{' '}
+                      Your pick:{' '}
                       <span
                         className={
                           item.isCorrect
@@ -833,13 +815,18 @@ export function TopicTestResultsView({
                     </p>
 
                     {/* All Options + Pinned Per-Option Rationales */}
-                    <ul className="mt-4 space-y-3">
+                    <ul className="mt-4 divide-y divide-line border-t border-line">
                       {item.options.map((opt) => {
-                        const borderClass = opt.isCorrect
-                          ? 'border-ok/50 bg-ok/[0.06]'
+                        const railClass = opt.isCorrect
+                          ? 'border-l-2 border-l-ok'
                           : opt.isSelected
-                            ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-                            : 'border-line bg-canvas';
+                            ? 'border-l-2 border-l-bad'
+                            : 'border-l-2 border-l-transparent';
+                        const letterToneClass = opt.isCorrect
+                          ? 'text-ok'
+                          : opt.isSelected
+                            ? 'text-bad'
+                            : 'text-ink-muted';
 
                         return (
                           <li
@@ -847,11 +834,11 @@ export function TopicTestResultsView({
                             data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
                             data-is-correct={opt.isCorrect ? 'true' : 'false'}
                             data-is-selected={opt.isSelected ? 'true' : 'false'}
-                            className={`rounded-lg border p-3.5 ${borderClass}`}
+                            className={`py-3.5 pl-3.5 ${railClass}`}
                           >
                             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                               <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                                <span className="text-ui font-semibold text-accent">
+                                <span className={`text-ui font-semibold ${letterToneClass}`}>
                                   {opt.displayLetter}.
                                 </span>
                                 <div className="min-w-0 flex-1 text-ui text-ink">
@@ -863,19 +850,13 @@ export function TopicTestResultsView({
                                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
                                   {opt.isSelected && (
                                     <span
-                                      className={`tag ${
-                                        opt.isCorrect
-                                          ? 'border-ok/45 bg-ok/10 text-ok'
-                                          : 'border-bad/45 bg-bad/10 text-bad'
-                                      }`}
+                                      className={`tag ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}
                                     >
                                       Your pick
                                     </span>
                                   )}
                                   {opt.isCorrect && (
-                                    <span className="tag border-ok/45 bg-ok/10 text-ok">
-                                      Correct answer
-                                    </span>
+                                    <span className="tag text-ok">Correct answer</span>
                                   )}
                                 </div>
                               )}
@@ -884,7 +865,7 @@ export function TopicTestResultsView({
                             {opt.rationale && (
                               <div
                                 data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                                className="mt-2.5 border-t border-line pt-2.5 text-ui text-ink-muted"
+                                className="mt-2.5 pl-6 text-ui text-ink-muted"
                               >
                                 <p className="text-note font-medium text-ink-faint">Rationale</p>
                                 <PlainMarkdown text={opt.rationale} className="mt-1" />
@@ -897,9 +878,9 @@ export function TopicTestResultsView({
 
                     {/* Explanation Summary */}
                     {(item.explanationSummary || item.guideDifference) && (
-                      <div className="mt-4 rounded-lg border border-line bg-raised p-4">
+                      <div className="mt-4 border-t border-line pt-4">
                         <p className="text-note font-medium text-ink-faint">Summary</p>
-                        <div className="mt-1.5 text-ui text-ink">
+                        <div className="mt-1.5 text-ui text-ink-body">
                           {item.explanationSummary && (
                             <PlainMarkdown text={item.explanationSummary} />
                           )}
@@ -937,7 +918,7 @@ export function TopicTestResultsView({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 data-testid={`results-source-link-${item.itemPosition}`}
-                                className="inline-flex items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-all"
+                                className="inline-flex min-h-11 items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words sm:min-h-6"
                               >
                                 <span>{ref.label}</span>
                                 <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
@@ -956,7 +937,7 @@ export function TopicTestResultsView({
                           className="mt-4 border-t border-line pt-3.5"
                         >
                           {stepPlan.offerSteps.length > 0 && (
-                            <ul className="flex flex-wrap gap-2">
+                            <ul className="space-y-1">
                               {stepPlan.offerSteps.map((step) => (
                                 <li
                                   key={`${step.lessonId}::${step.beatId}`}
@@ -967,14 +948,12 @@ export function TopicTestResultsView({
                                     data-testid={`results-review-step-link-${item.itemPosition}`}
                                     data-lesson-id={step.lessonId}
                                     data-beat-id={step.beatId}
-                                    className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border border-accent/35 bg-raised px-3 py-2 text-note font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                                    className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-ui text-ink-muted transition-colors hover:text-ink sm:min-h-8"
                                   >
-                                    <BookOpen
-                                      aria-hidden="true"
-                                      className="size-3.5 shrink-0 text-accent"
-                                    />
-                                    <span className="text-accent">Review this:</span>
-                                    <span className="break-words">{step.stepTitle}</span>
+                                    <span>Review this:</span>
+                                    <span className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words">
+                                      {step.stepTitle}
+                                    </span>
                                   </Link>
                                 </li>
                               ))}

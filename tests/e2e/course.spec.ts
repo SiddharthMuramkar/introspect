@@ -32,9 +32,9 @@ interface ContrastViolation {
 }
 
 async function auditPageChromeLayoutAndContrast(page: Page): Promise<void> {
-  // 1. Dark canvas token
+  // 1. Editorial Obsidian canvas token (#0d0f12)
   const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bodyBg).toBe('rgb(12, 15, 20)');
+  expect(bodyBg).toBe('rgb(13, 15, 18)');
 
   // 2. Slim h-14 (56px) TopNav
   const header = page.locator('header').first();

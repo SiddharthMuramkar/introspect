@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { A2uiSurface, type ReactCatalogComponent } from '@a2ui/react';
 import {
   basicCatalog,
@@ -56,7 +56,8 @@ function ensureA2uiRuntimeSetup() {
     const safeRenderer = new marked.Renderer();
     safeRenderer.html = ({ text }) => escapeHtml(text);
     safeRenderer.link = ({ href, title, text }) => {
-      const safeLabel = escapeHtml(text || href || '');
+      const rawLabel = text ?? href ?? '';
+      const safeLabel = escapeHtml(rawLabel.length > 0 ? rawLabel : (href ?? ''));
       if (href && isAllowedOfficialUrl(href)) {
         const safeHref = escapeHtml(href);
         const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
@@ -64,7 +65,10 @@ function ensureA2uiRuntimeSetup() {
       }
       return safeLabel;
     };
-    safeRenderer.image = ({ text }) => escapeHtml(text || '');
+    safeRenderer.image = ({ text }) => {
+      const alt = (text ?? '').trim();
+      return alt ? ` ${escapeHtml(alt)} ` : '';
+    };
     const renderer: MarkdownRenderer = async (md: string) => {
       const parsed = await marked.parse(md, {
         async: true,
@@ -85,6 +89,15 @@ function RenderFaultTrigger({ shouldThrow, surfaceId }: { shouldThrow: boolean; 
   }
   return null;
 }
+
+const A2UI_SURFACE_BRIDGE_STYLE = {
+  '--ccaf-surface-bg': 'var(--a2ui-color-surface, var(--color-surface))',
+  '--ccaf-surface-border': 'var(--a2ui-color-border, var(--color-line))',
+  '--ccaf-surface-text': 'var(--a2ui-color-on-surface, var(--color-ink))',
+  '--ccaf-accent': 'var(--a2ui-color-primary, var(--color-accent))',
+  '--ccaf-radius': 'var(--a2ui-border-radius, 0.75rem)',
+  color: 'var(--ccaf-surface-text)',
+} as CSSProperties;
 
 export interface A2uiSurfaceHostProps {
   surface: PersistedSurfaceDTO;
@@ -146,11 +159,19 @@ export function A2uiSurfaceHostView({
   }
 
   if (!surfaceModel) {
-    return <p className="text-ui text-ink-faint">Opening…</p>;
+    return (
+      <p role="status" className="text-ui text-ink-faint">
+        Loading…
+      </p>
+    );
   }
 
   const surfaceBody = (
-    <div className="a2ui-surface a2ui-dark" data-surface-id={surfaceId}>
+    <div
+      className="a2ui-surface a2ui-dark min-w-0"
+      data-surface-id={surfaceId}
+      style={A2UI_SURFACE_BRIDGE_STYLE}
+    >
       {renderSurface ? (
         renderSurface(surfaceModel)
       ) : (

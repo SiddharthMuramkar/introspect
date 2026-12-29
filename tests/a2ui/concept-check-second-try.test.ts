@@ -387,7 +387,8 @@ describe('Issue #106: 2nd-try step Concept Checks (UI, live region, compaction h
   it('does not let the disabled-choice style hide the tried style', async () => {
     const css = await readFile(path.resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
     const disabledRule = css.match(/\.choice:has\(:disabled\):not\(:has\(:checked\)\)[^{]*/)?.[0];
-    expect(disabledRule).toContain('[data-result="tried"]');
+    expect(disabledRule).toContain(':not([data-result])');
+    expect(css).toContain('.choice[data-result="tried"]');
   });
 
   it('keeps legacy checks graded before this change showing as finished', () => {

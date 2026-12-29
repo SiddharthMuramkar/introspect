@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
@@ -21,6 +21,12 @@ import type {
   ResultsItemDTO,
 } from '@/lib/assessments/types';
 import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
+import {
+  getScoreBandLabel,
+  getScoreBarClass,
+  getScoreTagClass,
+  getScoreTextClass,
+} from '@/lib/ui/score-bands';
 import {
   formatExamDomainWeight,
   formatExamObjectiveLabel,
@@ -84,7 +90,7 @@ function formatElapsedTime(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function formatTimestamp(iso: string | null): string {
+function formatTimestamp(iso: string | null, useLocalTime: boolean): string {
   if (!iso) return 'Just now';
   try {
     const date = new Date(iso);
@@ -95,55 +101,21 @@ function formatTimestamp(iso: string | null): string {
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-      timeZone: 'UTC',
-      timeZoneName: 'short',
+      ...(useLocalTime ? {} : { timeZone: 'UTC', timeZoneName: 'short' }),
     }).format(date);
   } catch {
     return iso;
   }
 }
 
-function getAccuracyTextClass(pct: number): string {
-  if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-accent';
-  return 'text-bad';
-}
-
-function getAccuracyBarClass(pct: number): string {
-  if (pct >= 80) return 'bg-ok';
-  if (pct >= 65) return 'bg-accent';
-  return 'bg-bad';
-}
-
-function getBelowThresholdRowClass(pct: number): string {
-  return pct < 65
-    ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-    : 'border-accent/35 border-l-2 border-l-accent bg-surface';
-}
-
-function getBelowThresholdTagClass(pct: number): string {
-  return pct < 65
-    ? 'border-bad/45 bg-bad/[0.08] text-bad'
-    : 'border-accent/40 bg-accent/[0.08] text-accent';
-}
-
-function getDomainStatusMeta(pct: number): { label: string; badgeClass: string } {
-  if (pct >= 80) {
-    return {
-      label: 'Strong',
-      badgeClass: 'border-ok/45 bg-ok/10 text-ok',
-    };
-  }
-  if (pct >= 65) {
-    return {
-      label: 'Almost there',
-      badgeClass: 'border-accent/45 bg-accent/10 text-accent',
-    };
-  }
-  return {
-    label: 'Needs review',
-    badgeClass: 'border-bad/45 bg-bad/10 text-bad',
-  };
+function extractStemPreview(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_~#>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 interface MockQuestionReviewCardProps {
@@ -177,17 +149,21 @@ function MockQuestionReviewCardImpl({
     ? 'Correct'
     : item.isUnanswered
       ? 'Unanswered'
-      : 'Missed';
-  const statusBadgeClass = item.isCorrect
-    ? 'border-ok/45 bg-ok/10 text-ok'
+      : 'Incorrect';
+  const statusClass = item.isCorrect
+    ? 'text-ok'
     : item.isUnanswered
-      ? 'border-warn/45 bg-warn/10 text-warn'
-      : 'border-bad/45 bg-bad/10 text-bad';
+      ? 'text-warn'
+      : 'text-bad';
   const pickTextClass = item.isCorrect
     ? 'font-semibold text-ok'
     : item.isUnanswered
       ? 'font-semibold text-warn'
       : 'font-semibold text-bad';
+  const stemPreview = useMemo(
+    () => (collapsible && !isExpanded ? extractStemPreview(item.stemMarkdown) : ''),
+    [collapsible, isExpanded, item.stemMarkdown]
+  );
   const showBody = !collapsible || isExpanded;
 
   return (
@@ -197,7 +173,7 @@ function MockQuestionReviewCardImpl({
       data-result={
         item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
       }
-      className={collapsible ? 'panel overflow-hidden' : 'panel p-5 sm:p-6'}
+      className={collapsible ? 'panel' : 'panel p-5 sm:p-6'}
     >
       {collapsible ? (
         <button
@@ -206,7 +182,7 @@ function MockQuestionReviewCardImpl({
           aria-controls={`results-item-body-${item.itemPosition}`}
           data-testid={`results-item-toggle-${item.itemPosition}`}
           onClick={() => onToggleExpand(item.itemPosition, isExpanded)}
-          className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-raised/60 sm:px-6"
+          className="flex min-h-11 w-full flex-col gap-2 rounded-xl px-5 py-4 text-left transition-colors hover:bg-raised sm:px-6"
         >
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-note">
@@ -220,11 +196,11 @@ function MockQuestionReviewCardImpl({
                 </>
               )}
               <span className="text-ink-faint">·</span>
-              <span className="text-accent">
+              <span className="text-ink-muted">
                 {formatExamObjectiveLabel(item.primaryTaskStatementId)}
               </span>
               {item.flagged && (
-                <span className="tag gap-1 border-warn/45 bg-warn/10 text-warn">
+                <span className="tag gap-1 text-warn">
                   <Flag aria-hidden="true" className="size-3" />
                   Flagged
                 </span>
@@ -232,7 +208,7 @@ function MockQuestionReviewCardImpl({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <span className={`tag ${statusBadgeClass}`}>{statusLabel}</span>
+              <span className={`text-note font-semibold ${statusClass}`}>{statusLabel}</span>
               <ChevronDown
                 aria-hidden="true"
                 className={`size-4 text-ink-faint transition-transform ${
@@ -242,13 +218,22 @@ function MockQuestionReviewCardImpl({
             </div>
           </div>
 
+          {!isExpanded && stemPreview && (
+            <p
+              data-testid={`results-item-stem-preview-${item.itemPosition}`}
+              className="line-clamp-1 text-ui text-ink-body"
+            >
+              {stemPreview}
+            </p>
+          )}
+
           <p
             data-testid={`results-item-pick-summary-${item.itemPosition}`}
             className="text-note text-ink-muted"
           >
             Your pick:{' '}
             <span className={pickTextClass}>
-              {item.selectedDisplayLetter ?? 'Unanswered'}
+              {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
             </span>{' '}
             · Correct answer:{' '}
             <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
@@ -267,18 +252,18 @@ function MockQuestionReviewCardImpl({
               </>
             )}
             <span className="text-ink-faint">·</span>
-            <span className="text-accent">
+            <span className="text-ink-muted">
               {formatExamObjectiveLabel(item.primaryTaskStatementId)}
             </span>
             {item.flagged && (
-              <span className="tag gap-1 border-warn/45 bg-warn/10 text-warn">
+              <span className="tag gap-1 text-warn">
                 <Flag aria-hidden="true" className="size-3" />
                 Flagged
               </span>
             )}
           </div>
 
-          <span className={`tag ${statusBadgeClass}`}>{statusLabel}</span>
+          <span className={`text-note font-semibold ${statusClass}`}>{statusLabel}</span>
         </div>
       )}
 
@@ -296,7 +281,7 @@ function MockQuestionReviewCardImpl({
               data-testid={`results-item-pick-summary-${item.itemPosition}`}
               className="mt-4 text-ui text-ink-muted"
             >
-              Your answer:{' '}
+              Your pick:{' '}
               <span className={pickTextClass}>
                 {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
               </span>{' '}
@@ -305,13 +290,18 @@ function MockQuestionReviewCardImpl({
             </p>
           )}
 
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-4 divide-y divide-line border-t border-line">
             {item.options.map((opt) => {
-              const borderClass = opt.isCorrect
-                ? 'border-ok/50 bg-ok/[0.06]'
+              const railClass = opt.isCorrect
+                ? 'border-l-2 border-l-ok'
                 : opt.isSelected
-                  ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-                  : 'border-line bg-canvas';
+                  ? 'border-l-2 border-l-bad'
+                  : 'border-l-2 border-l-transparent';
+              const letterToneClass = opt.isCorrect
+                ? 'text-ok'
+                : opt.isSelected
+                  ? 'text-bad'
+                  : 'text-ink-muted';
 
               return (
                 <li
@@ -319,11 +309,11 @@ function MockQuestionReviewCardImpl({
                   data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
                   data-is-correct={opt.isCorrect ? 'true' : 'false'}
                   data-is-selected={opt.isSelected ? 'true' : 'false'}
-                  className={`rounded-lg border p-3.5 ${borderClass}`}
+                  className={`py-3.5 pl-3.5 ${railClass}`}
                 >
                   <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                     <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                      <span className="text-ui font-semibold text-accent">
+                      <span className={`text-ui font-semibold ${letterToneClass}`}>
                         {opt.displayLetter}.
                       </span>
                       <div className="min-w-0 flex-1 text-ui text-ink">
@@ -334,20 +324,12 @@ function MockQuestionReviewCardImpl({
                     {(opt.isSelected || opt.isCorrect) && (
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
                         {opt.isSelected && (
-                          <span
-                            className={`tag ${
-                              opt.isCorrect
-                                ? 'border-ok/45 bg-ok/10 text-ok'
-                                : 'border-bad/45 bg-bad/10 text-bad'
-                            }`}
-                          >
+                          <span className={`tag ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}>
                             Your pick
                           </span>
                         )}
                         {opt.isCorrect && (
-                          <span className="tag border-ok/45 bg-ok/10 text-ok">
-                            Correct answer
-                          </span>
+                          <span className="tag text-ok">Correct answer</span>
                         )}
                       </div>
                     )}
@@ -356,7 +338,7 @@ function MockQuestionReviewCardImpl({
                   {opt.rationale && (
                     <div
                       data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                      className="mt-2.5 border-t border-line pt-2.5 text-ui text-ink-muted"
+                      className="mt-2.5 pl-6 text-ui text-ink-muted"
                     >
                       <p className="text-note font-medium text-ink-faint">Rationale</p>
                       <PlainMarkdown text={opt.rationale} className="mt-1" />
@@ -368,9 +350,9 @@ function MockQuestionReviewCardImpl({
           </ul>
 
           {(item.explanationSummary || item.guideDifference) && (
-            <div className="mt-4 rounded-lg border border-line bg-raised p-4">
+            <div className="mt-4 border-t border-line pt-4">
               <p className="text-note font-medium text-ink-faint">Summary</p>
-              <div className="mt-1.5 text-ui text-ink">
+              <div className="mt-1.5 text-ui text-ink-body">
                 {item.explanationSummary && (
                   <PlainMarkdown text={item.explanationSummary} />
                 )}
@@ -407,7 +389,7 @@ function MockQuestionReviewCardImpl({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid={`results-source-link-${item.itemPosition}`}
-                      className="inline-flex items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-all"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words sm:min-h-6"
                     >
                       <span>{ref.label}</span>
                       <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
@@ -427,7 +409,7 @@ function MockQuestionReviewCardImpl({
                 className="mt-4 border-t border-line pt-3.5"
               >
                 {teachingStepPlan.offerSteps.length > 0 && (
-                  <ul className="flex flex-wrap gap-2">
+                  <ul className="space-y-1">
                     {teachingStepPlan.offerSteps.map((step) => (
                       <li
                         key={`${step.lessonId}::${step.beatId}`}
@@ -438,14 +420,12 @@ function MockQuestionReviewCardImpl({
                           data-testid={`results-review-step-link-${item.itemPosition}`}
                           data-lesson-id={step.lessonId}
                           data-beat-id={step.beatId}
-                          className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border border-accent/35 bg-raised px-3 py-2 text-note font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                          className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-ui text-ink-muted transition-colors hover:text-ink sm:min-h-8"
                         >
-                          <BookOpen
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 text-accent"
-                          />
-                          <span className="text-accent">Review this:</span>
-                          <span className="break-words">{step.stepTitle}</span>
+                          <span>Review this:</span>
+                          <span className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words">
+                            {step.stepTitle}
+                          </span>
                         </Link>
                       </li>
                     ))}
@@ -522,7 +502,12 @@ export function MockExamResultsView({
   const startRoundInFlightRef = useRef<boolean>(false);
   const [expiredUnsavedSentence, setExpiredUnsavedSentence] = useState<string | null>(null);
   const [pageChangeSeq, setPageChangeSeq] = useState<number>(0);
+  const [mounted, setMounted] = useState<boolean>(false);
   const questionListRef = useRef<HTMLOListElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleStartFixRound = useCallback(async () => {
     if (startRoundInFlightRef.current || startRoundGuardRef.current.isGuarded()) {
@@ -757,6 +742,7 @@ export function MockExamResultsView({
     () => mockMeta.reviewSuggestionsRaised.some((ev) => ev.accuracyPct < 65),
     [mockMeta.reviewSuggestionsRaised]
   );
+  const submittedIso = results.submittedAt ?? results.gradedAt;
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
@@ -770,7 +756,7 @@ export function MockExamResultsView({
         data-auto-submitted={isExpiredAutoSubmit ? 'true' : 'false'}
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page flex-1 py-10 sm:py-14 focus:outline-none"
+        className="page flex-1 py-10 sm:py-14"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -807,23 +793,15 @@ export function MockExamResultsView({
             <span
               data-testid="mock-results-attempt-kind-badge"
               data-attempt-kind={mockMeta.attemptKind}
-              className={`tag ${
-                mockMeta.isFirstAttempt
-                  ? 'border-accent text-accent'
-                  : ''
-              }`}
+              className={`tag ${mockMeta.isFirstAttempt ? 'text-ink' : 'text-ink-muted'}`}
             >
               {mockMeta.isFirstAttempt ? 'First attempt' : 'Practice'}
             </span>
             <span className={isExpiredAutoSubmit ? 'text-warn' : 'text-ok'}>
               {isExpiredAutoSubmit ? 'Expired · Auto-submitted' : 'Submitted'} ·{' '}
-              {formatTimestamp(results.submittedAt ?? results.gradedAt)}
-            </span>
-            <span
-              data-testid="results-deterministic-badge"
-              className="tag"
-            >
-              {results.deterministicCostLabel}
+              <time dateTime={submittedIso ?? undefined}>
+                {formatTimestamp(submittedIso, mounted)}
+              </time>
             </span>
           </div>
 
@@ -845,7 +823,7 @@ export function MockExamResultsView({
             <div
               role="status"
               data-testid="mock-results-expiry-notice"
-              className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
+              className="panel mt-6 border-l-2 border-l-warn p-5"
             >
               <p className="text-ui font-medium text-warn">
                 Auto-submitted when the 120-minute timer expired
@@ -868,26 +846,24 @@ export function MockExamResultsView({
 
           <dl
             data-testid="results-score-summary"
-            className={`panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center ${
-              results.accuracyPct < 65 ? 'border-bad/40 border-l-2 border-l-bad' : ''
-            }`}
+            className="panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center"
           >
             <div className="col-span-2 border-b border-line pb-4 sm:col-span-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
               <dt className="text-note text-ink-faint">Overall score</dt>
               <dd
                 data-testid="results-accuracy-pct"
-                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getAccuracyTextClass(
+                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getScoreTextClass(
                   results.accuracyPct
                 )}`}
               >
                 {formatAccuracyPct(results.accuracyPct)}
               </dd>
-              <p
+              <dd
                 data-testid="results-correct-summary"
                 className="mt-1.5 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
-              </p>
+              </dd>
             </div>
 
             <div className="lg:col-span-3">
@@ -898,7 +874,7 @@ export function MockExamResultsView({
               >
                 {formatElapsedTime(results.elapsedSeconds)}
               </dd>
-              <p className="mt-0.5 text-note text-ink-faint">120:00 limit</p>
+              <dd className="mt-0.5 text-note text-ink-faint">120:00 limit</dd>
             </div>
 
             <div className="lg:col-span-3">
@@ -910,21 +886,21 @@ export function MockExamResultsView({
                 {results.answeredCount} / {results.totalItems}
               </dd>
               {results.unansweredCount > 0 ? (
-                <p
+                <dd
                   data-testid="results-unanswered-note"
                   className="mt-0.5 text-note text-warn tabular-nums"
                 >
                   {results.unansweredCount} blank (incorrect)
-                </p>
+                </dd>
               ) : (
-                <p className="mt-0.5 text-note text-ink-faint">All items answered</p>
+                <dd className="mt-0.5 text-note text-ink-faint">All items answered</dd>
               )}
             </div>
 
             <div className="col-span-2 border-t border-line pt-4 sm:col-span-1 sm:border-t-0 sm:pt-0 lg:col-span-3">
               <dt className="text-note text-ink-faint">Topic tests</dt>
               <dd className="mt-1 text-lead font-medium text-ink">Separate</dd>
-              <p className="mt-0.5 text-note text-ink-faint">Topic progress unchanged</p>
+              <dd className="mt-0.5 text-note text-ink-faint">Topic progress unchanged</dd>
             </div>
           </dl>
 
@@ -947,32 +923,42 @@ export function MockExamResultsView({
             </Link>
 
             {prioritizeDebrief ? (
-              <Link
-                href="/course"
-                data-testid="results-course-home-link"
-                className="btn-secondary max-w-full shrink whitespace-normal text-center"
-              >
-                Back to course
-              </Link>
-            ) : (
-              debriefActionSlot ?? (
+              <>
                 <Link
-                  href={results.debriefUrl}
-                  data-testid="results-open-debrief-cta"
-                  className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  href={results.returnUrl}
+                  data-testid="results-practice-retake-link"
+                  className="btn-secondary"
                 >
-                  {debriefCtaLabel}
+                  Practice retake
                 </Link>
-              )
+                <Link
+                  href="/course"
+                  data-testid="results-course-home-link"
+                  className="btn-quiet max-w-full shrink whitespace-normal text-center"
+                >
+                  Back to course
+                </Link>
+              </>
+            ) : (
+              <>
+                {debriefActionSlot ?? (
+                  <Link
+                    href={results.debriefUrl}
+                    data-testid="results-open-debrief-cta"
+                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  >
+                    {debriefCtaLabel}
+                  </Link>
+                )}
+                <Link
+                  href={results.returnUrl}
+                  data-testid="results-practice-retake-link"
+                  className="btn-quiet"
+                >
+                  Practice retake
+                </Link>
+              </>
             )}
-
-            <Link
-              href={results.returnUrl}
-              data-testid="results-practice-retake-link"
-              className="btn-secondary"
-            >
-              Practice retake
-            </Link>
 
             <Link href="/mocks" data-testid="results-all-mocks-link" className="btn-quiet">
               All mock exams
@@ -999,28 +985,24 @@ export function MockExamResultsView({
               <span className="text-note text-ink-faint">Target: ≥ 80%</span>
             </div>
 
-            <ul className="mt-5 space-y-2.5">
+            <ul className="panel mt-5 divide-y divide-line">
               {mockMeta.domainBreakdown.map((row) => {
                 const plainLine = getExamDomainPlainLine(row.domainId);
-                const statusMeta = getDomainStatusMeta(row.accuracyPct);
                 const clampedPct = Math.max(0, Math.min(100, row.accuracyPct));
-                const rowToneClass = row.belowThreshold
-                  ? getBelowThresholdRowClass(row.accuracyPct)
-                  : '';
 
                 return (
                   <li
                     key={row.domainId}
                     data-testid={`domain-breakdown-${row.domainId}`}
                     data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                    className={`panel flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 ${rowToneClass}`}
+                    className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="text-ui font-medium text-ink break-words">
                           {row.title}
                         </span>
-                        <span className="text-note font-medium text-accent">
+                        <span className="text-note text-ink-faint tabular-nums">
                           {formatExamDomainWeight(row.weightPercent)}
                         </span>
                       </div>
@@ -1036,7 +1018,7 @@ export function MockExamResultsView({
                           className="h-1.5 w-20 overflow-hidden rounded-full bg-raised"
                         >
                           <div
-                            className={`h-full rounded-full ${getAccuracyBarClass(
+                            className={`h-full rounded-full ${getScoreBarClass(
                               row.accuracyPct
                             )}`}
                             style={{ width: `${clampedPct}%` }}
@@ -1046,15 +1028,15 @@ export function MockExamResultsView({
                           {row.correct} / {row.total}
                         </span>
                         <span
-                          className={`min-w-[3.25rem] text-right font-semibold ${getAccuracyTextClass(
+                          className={`min-w-[3.25rem] text-right font-semibold ${getScoreTextClass(
                             row.accuracyPct
                           )}`}
                         >
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                       </div>
-                      <span className={`tag ${statusMeta.badgeClass}`}>
-                        {statusMeta.label}
+                      <span className={`tag ${getScoreTagClass(row.accuracyPct)}`}>
+                        {getScoreBandLabel(row.accuracyPct)}
                       </span>
                     </div>
                   </li>
@@ -1089,15 +1071,11 @@ export function MockExamResultsView({
                 (mockMeta.isFirstAttempt && fixRoundSummary && fixRoundSummary.steps.length > 0 ? (
                   <div
                     data-testid="mock-results-raised-flags"
-                    className={`panel p-5 ${
-                      hasBadRaisedFlag
-                        ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-                        : 'border-accent/35 border-l-2 border-l-accent bg-surface'
-                    }`}
+                    className="panel p-5"
                   >
                     <p
                       data-testid="mock-results-fix-summary"
-                      className="text-note font-medium text-ink-muted"
+                      className="text-ui font-medium text-ink"
                     >
                       {formatMockFixSummaryHeader({
                         stepCount:
@@ -1161,11 +1139,12 @@ export function MockExamResultsView({
                         <button
                           type="button"
                           disabled={startingRound}
+                          aria-busy={startingRound || undefined}
                           onClick={handleStartFixRound}
                           data-testid="mock-results-fix-round-cta"
                           className="btn-secondary"
                         >
-                          Start with the first one
+                          {startingRound ? 'Starting review…' : 'Start with the first one'}
                         </button>
                       )}
 
@@ -1203,7 +1182,7 @@ export function MockExamResultsView({
                           >
                             <div className="min-w-0">
                               <p className="text-ui font-medium text-ink break-words">
-                                <span className="text-accent">
+                                <span className="text-ink-muted">
                                   {formatExamObjectiveLabel(ev.taskStatementId)}
                                 </span>{' '}
                                 · {ev.title}
@@ -1212,7 +1191,7 @@ export function MockExamResultsView({
                             </div>
                             <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
                               <span
-                                className={`font-semibold ${getAccuracyTextClass(ev.accuracyPct)}`}
+                                className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}
                               >
                                 {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                               </span>
@@ -1231,15 +1210,11 @@ export function MockExamResultsView({
                 ) : (
                   <div
                     data-testid="mock-results-raised-flags"
-                    className={`panel p-5 ${
-                      hasBadRaisedFlag
-                        ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-                        : 'border-accent/35 border-l-2 border-l-accent bg-surface'
-                    }`}
+                    className="panel p-5"
                   >
                     <p
                       className={`text-ui font-medium ${
-                        hasBadRaisedFlag ? 'text-bad' : 'text-accent'
+                        hasBadRaisedFlag ? 'text-bad' : 'text-warn'
                       }`}
                     >
                       Added or refreshed ({mockMeta.reviewSuggestionsRaised.length}{' '}
@@ -1257,7 +1232,7 @@ export function MockExamResultsView({
                         >
                           <div className="min-w-0">
                             <p className="text-ui font-medium text-ink break-words">
-                              <span className="text-accent">
+                              <span className="text-ink-muted">
                                 {formatExamObjectiveLabel(ev.taskStatementId)}
                               </span>{' '}
                               · {ev.title}
@@ -1266,7 +1241,7 @@ export function MockExamResultsView({
                           </div>
                           <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
                             <span
-                              className={`font-semibold ${getAccuracyTextClass(ev.accuracyPct)}`}
+                              className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}
                             >
                               {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                             </span>
@@ -1286,7 +1261,7 @@ export function MockExamResultsView({
               {mockMeta.reviewSuggestionsCleared.length > 0 && (
                 <div
                   data-testid="mock-results-cleared-flags"
-                  className="panel border-ok/45 bg-ok/[0.04] p-5"
+                  className="panel p-5"
                 >
                   <p className="text-ui font-medium text-ok">
                     Cleared ({mockMeta.reviewSuggestionsCleared.length} prior review{' '}
@@ -1301,7 +1276,7 @@ export function MockExamResultsView({
                         className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <p className="text-ui text-ink">
-                          <span className="text-accent">
+                          <span className="text-ink-muted">
                             {formatExamObjectiveLabel(ev.taskStatementId)}
                           </span>{' '}
                           · {ev.title}
@@ -1335,12 +1310,15 @@ export function MockExamResultsView({
             data-testid="results-breakdown"
             className="mt-14 border-t border-line pt-10"
           >
+            <h2 id="mock-ts-breakdown-heading" className="sr-only">
+              Breakdown by exam objective
+            </h2>
             <details className="group panel px-5 py-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 select-none">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 id="mock-ts-breakdown-heading" className="text-body font-medium text-ink">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 select-none [&::-webkit-details-marker]:hidden">
+                <span className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-body font-medium text-ink">
                     Breakdown by exam objective
-                  </h2>
+                  </span>
                   <span className="tag tabular-nums">
                     {results.taskStatementBreakdown.length}{' '}
                     {results.taskStatementBreakdown.length === 1 ? 'objective' : 'objectives'}
@@ -1348,35 +1326,29 @@ export function MockExamResultsView({
                   {belowThresholdObjectiveCount > 0 && (
                     <span
                       className={`tag tabular-nums ${
-                        hasBadBelowThresholdObjective
-                          ? 'border-bad/45 bg-bad/[0.08] text-bad'
-                          : 'border-accent/40 bg-accent/[0.08] text-accent'
+                        hasBadBelowThresholdObjective ? 'text-bad' : 'text-warn'
                       }`}
                     >
                       {belowThresholdObjectiveCount} below 80%
                     </span>
                   )}
-                </div>
+                </span>
                 <ChevronDown
                   aria-hidden="true"
                   className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
                 />
               </summary>
 
-              <ul className="mt-4 space-y-2 border-t border-line pt-4">
+              <ul className="mt-4 divide-y divide-line border-t border-line">
                 {results.taskStatementBreakdown.map((row) => (
                   <li
                     key={row.taskStatementId}
                     data-testid={`ts-breakdown-${row.taskStatementId}`}
                     data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                    className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                      row.belowThreshold
-                        ? getBelowThresholdRowClass(row.accuracyPct)
-                        : 'border-line bg-canvas/50'
-                    }`}
+                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                   >
                     <div className="min-w-0">
-                      <span className="text-note font-medium text-accent">
+                      <span className="text-note font-medium text-ink-muted">
                         {formatExamObjectiveLabel(row.taskStatementId)}
                       </span>{' '}
                       <span className="text-ui text-ink break-words">{row.title}</span>
@@ -1385,11 +1357,11 @@ export function MockExamResultsView({
                       <span className="text-ink-muted">
                         {row.correct} / {row.total}
                       </span>
-                      <span className={`font-semibold ${getAccuracyTextClass(row.accuracyPct)}`}>
+                      <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
                         {formatAccuracyPct(row.accuracyPct)}
                       </span>
                       {row.belowThreshold && (
-                        <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                        <span className={`tag ${getScoreTagClass(row.accuracyPct)}`}>
                           Below 80%
                         </span>
                       )}
@@ -1432,8 +1404,8 @@ export function MockExamResultsView({
                 onClick={() => handleSelectScenario('all')}
                 className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium transition-colors sm:min-h-10 sm:py-1.5 ${
                   selectedScenarioId === 'all'
-                    ? 'border-accent bg-raised text-accent'
-                    : 'border-line bg-surface text-ink-muted hover:text-ink'
+                    ? 'border-accent bg-raised text-ink'
+                    : 'border-line-strong bg-surface text-ink-muted hover:bg-raised hover:text-ink'
                 }`}
               >
                 All Scenarios ({results.totalItems})
@@ -1458,8 +1430,8 @@ export function MockExamResultsView({
                     onClick={() => handleSelectScenario(sc.scenarioId)}
                     className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-10 sm:py-1.5 ${
                       isSelected
-                        ? 'border-accent bg-raised text-accent'
-                        : 'border-line bg-surface text-ink-muted hover:text-ink'
+                        ? 'border-accent bg-raised text-ink'
+                        : 'border-line-strong bg-surface text-ink-muted hover:bg-raised hover:text-ink'
                     }`}
                   >
                     {shortName}
@@ -1504,6 +1476,10 @@ export function MockExamResultsView({
               Flagged ({scopedFlaggedCount})
             </button>
           </div>
+
+          <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+            {visibleItems.length} {visibleItems.length === 1 ? 'question' : 'questions'} shown
+          </p>
 
           {visibleItems.length === 0 ? (
             <div

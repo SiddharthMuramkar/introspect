@@ -64,13 +64,13 @@ export interface TutorStartersPanelProps {
 }
 
 const STARTER_BUTTON_CLASS =
-  'group -mx-2 flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
+  'group -mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10';
 
 const SHOW_ANOTHER_WAY_FULL_CLASS =
-  'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-ink-muted hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10';
 
 const COMPACT_ACTION_BUTTON_CLASS =
-  'inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line px-2 py-1.5 text-note font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9';
+  'inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-note font-medium text-ink-body transition-colors hover:border-ink-muted hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9';
 
 export function TutorStartersPanel({
   stepKey,
@@ -211,6 +211,7 @@ export function TutorStartersPanel({
           <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
           <div
             ref={startersContainerRef}
+            role="region"
             aria-label="Suggested questions"
             data-testid="tutor-starters"
             className="flex flex-col"
@@ -247,7 +248,7 @@ export function TutorStartersPanel({
                 <span className="min-w-0 flex-1 break-words">{prompt}</span>
                 <ArrowUpRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-ink-faint transition-colors group-hover:text-accent"
+                  className="size-4 shrink-0 text-ink-faint transition-colors group-hover:text-ink"
                 />
               </button>
             ))}
@@ -261,7 +262,7 @@ export function TutorStartersPanel({
             key="starters-toggle"
             type="button"
             aria-expanded={!isFolded}
-            aria-controls={startersRegionId}
+            aria-controls={!isFolded ? startersRegionId : undefined}
             onClick={handleToggleExpanded}
             data-testid="tutor-starters-toggle"
             className={COMPACT_ACTION_BUTTON_CLASS}
@@ -282,7 +283,7 @@ export function TutorStartersPanel({
           data-testid="show-another-way-button"
           className={showToggleRow ? COMPACT_ACTION_BUTTON_CLASS : SHOW_ANOTHER_WAY_FULL_CLASS}
         >
-          <Layers aria-hidden="true" className="size-4 shrink-0 text-accent/90" />
+          <Layers aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
           <span>Show me another way</span>
         </button>
       </div>

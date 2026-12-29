@@ -11,7 +11,6 @@ import {
   Play,
   RotateCcw,
   ShieldAlert,
-  Sparkles,
   X,
   XCircle,
 } from 'lucide-react';
@@ -155,57 +154,57 @@ function humanizeStateId(stateId: string): string {
 const MACHINE_PHASE_STYLES = {
   ready: {
     label: 'Ready',
-    containerClass: 'border-line bg-canvas/70',
+    railClass: 'border-l-line',
     pillClass: 'border-line bg-raised text-ink-muted',
     verdictClass: 'text-ink-muted',
     Icon: CircleDot,
   },
   running: {
     label: 'In progress',
-    containerClass: 'border-role-user/35 bg-role-user/[0.07]',
-    pillClass: 'border-role-user/35 bg-role-user/15 text-role-user',
+    railClass: 'border-l-line-strong',
+    pillClass: 'border-line bg-raised text-ink',
     verdictClass: 'text-ink',
     Icon: Play,
   },
   passed: {
     label: 'Completed safely',
-    containerClass: 'border-ok/40 bg-ok/[0.08]',
-    pillClass: 'border-ok/40 bg-ok/15 text-ok',
+    railClass: 'border-l-ok',
+    pillClass: 'border-line bg-raised text-ok',
     verdictClass: 'text-ok',
     Icon: CheckCircle2,
   },
   safety_limit: {
     label: 'Stopped by the safety limit',
-    containerClass: 'border-warn/45 bg-warn/[0.08]',
-    pillClass: 'border-warn/45 bg-warn/14 text-warn',
+    railClass: 'border-l-warn',
+    pillClass: 'border-line bg-raised text-warn',
     verdictClass: 'text-warn',
     Icon: AlertTriangle,
   },
   escalated: {
     label: 'Escalated',
-    containerClass: 'border-warn/45 bg-warn/[0.08]',
-    pillClass: 'border-warn/45 bg-warn/14 text-warn',
+    railClass: 'border-l-warn',
+    pillClass: 'border-line bg-raised text-warn',
     verdictClass: 'text-warn',
     Icon: AlertTriangle,
   },
   api_error: {
     label: 'API error',
-    containerClass: 'border-bad/45 bg-bad/[0.09]',
-    pillClass: 'border-bad/45 bg-bad/15 text-bad',
+    railClass: 'border-l-bad',
+    pillClass: 'border-line bg-raised text-bad',
     verdictClass: 'text-bad',
     Icon: ShieldAlert,
   },
   bad_result: {
     label: 'Bad result',
-    containerClass: 'border-bad/45 bg-bad/[0.09]',
-    pillClass: 'border-bad/45 bg-bad/15 text-bad',
+    railClass: 'border-l-bad',
+    pillClass: 'border-line bg-raised text-bad',
     verdictClass: 'text-bad',
     Icon: ShieldAlert,
   },
   violation: {
     label: 'Policy violation',
-    containerClass: 'border-bad/45 bg-bad/[0.09]',
-    pillClass: 'border-bad/45 bg-bad/15 text-bad',
+    railClass: 'border-l-bad',
+    pillClass: 'border-line bg-raised text-bad',
     verdictClass: 'text-bad',
     Icon: ShieldAlert,
   },
@@ -241,29 +240,15 @@ const EVENT_KIND_STYLES: Record<
   ShownEventKind,
   {
     label: string;
-    railClass: string;
-    surfaceClass: string;
-    selectedClass: string;
-    iconClass: string;
     Icon: typeof Play;
   }
 > = {
   normal: {
     label: 'Step',
-    railClass: 'before:bg-role-tool',
-    surfaceClass: 'hover:bg-raised/60',
-    selectedClass:
-      'border-accent/70 bg-raised',
-    iconClass: 'text-role-tool',
     Icon: Play,
   },
   branch: {
     label: 'Branch',
-    railClass: 'before:bg-role-agent',
-    surfaceClass: 'hover:bg-raised/60',
-    selectedClass:
-      'border-accent/70 bg-raised',
-    iconClass: 'text-role-agent',
     Icon: GitBranch,
   },
 };
@@ -295,22 +280,22 @@ const POSITIVE_BOOLEAN_KEYS =
 function getBooleanBadgeClass(key: string, value: boolean): string {
   if (NEGATIVE_BOOLEAN_KEYS.test(key)) {
     return value
-      ? 'border-bad/35 bg-bad/15 text-bad'
-      : 'border-line bg-raised text-ink-muted';
+      ? 'border-line bg-surface text-bad'
+      : 'border-line bg-surface text-ink-muted';
   }
   if (WARN_BOOLEAN_KEYS.test(key)) {
     return value
-      ? 'border-warn/45 bg-warn/14 text-warn'
-      : 'border-line bg-raised text-ink-muted';
+      ? 'border-line bg-surface text-warn'
+      : 'border-line bg-surface text-ink-muted';
   }
   if (POSITIVE_BOOLEAN_KEYS.test(key)) {
     return value
-      ? 'border-ok/35 bg-ok/15 text-ok'
-      : 'border-line bg-raised text-ink-muted';
+      ? 'border-line bg-surface text-ok'
+      : 'border-line bg-surface text-ink-muted';
   }
   return value
-    ? 'border-line bg-raised text-ink'
-    : 'border-line bg-raised/60 text-ink-muted';
+    ? 'border-line bg-surface text-ink'
+    : 'border-line bg-surface text-ink-muted';
 }
 
 const CODE_LIKE_VARIABLE_KEY =
@@ -560,15 +545,13 @@ const REFUND_ACTIONS: {
   label: string;
   badgeText: string;
   badgeClass: string;
-  railClass: string;
   effect: ReactNode;
 }[] = [
   {
     value: 'deny_and_escalate',
     label: 'Deny and escalate',
     badgeText: 'Enforced',
-    badgeClass: 'border-line text-ink-muted',
-    railClass: 'before:bg-line',
+    badgeClass: 'border-line bg-raised text-ink-muted',
     effect: (
       <>
         A <Code>PreToolUse</Code> hook blocks it and a person decides.
@@ -579,16 +562,14 @@ const REFUND_ACTIONS: {
     value: 'allow_warn',
     label: 'Allow with warning',
     badgeText: 'Warning only',
-    badgeClass: 'border-line text-ink-muted',
-    railClass: 'before:bg-line',
+    badgeClass: 'border-line bg-raised text-ink-muted',
     effect: 'It goes through and a warning is logged.',
   },
   {
     value: 'prompt_only',
     label: 'Prompt only',
     badgeText: 'Prompt only',
-    badgeClass: 'border-line text-ink-muted',
-    railClass: 'before:bg-line',
+    badgeClass: 'border-line bg-raised text-ink-muted',
     effect: 'No hook. The system prompt tells the model not to.',
   },
 ];
@@ -616,6 +597,7 @@ function Rule({
   badgeClass,
   effect,
   checked,
+  disabled = false,
   onSelect,
   className,
 }: {
@@ -626,32 +608,35 @@ function Rule({
   badgeClass?: string;
   effect: ReactNode;
   checked: boolean;
+  disabled?: boolean;
   onSelect: (checked: boolean) => void;
   className: string;
 }) {
   const id = useId();
   return (
-    <label className={className}>
+    <label className={`${className}${disabled ? ' opacity-60 cursor-not-allowed' : ''}`}>
       <input
         type={type}
         name={name}
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onSelect(e.target.checked)}
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-effect`}
         className="mt-0.5"
       />
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <span id={`${id}-label`} className="font-medium text-ink">
-            {label}
-          </span>
+        <span id={`${id}-label`} className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-ink">{label}</span>
           {badgeText && badgeClass && (
-            <span
-              className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-note font-medium ${badgeClass}`}
-            >
-              {badgeText}
-            </span>
+            <>
+              <span className="sr-only">, </span>
+              <span
+                className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-note font-medium ${badgeClass}`}
+              >
+                {badgeText}
+              </span>
+            </>
           )}
         </span>
         <span id={`${id}-effect`} className="mt-0.5 block text-ink-muted">
@@ -665,31 +650,93 @@ function Rule({
 function RefundLimitField({
   id,
   value,
+  disabled = false,
   onCommit,
 }: {
   id: string;
   value: number;
+  disabled?: boolean;
   onCommit: (limit: number) => void;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+
+  const validateRaw = (raw: string): { valid: boolean; clamped?: number; message?: string } => {
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      return { valid: false, message: 'Enter a dollar amount between 0 and 5,000.' };
+    }
+    if (!/^\d+(?:\.\d*)?$/.test(trimmed)) {
+      return { valid: false, message: 'Enter a valid dollar amount between 0 and 5,000.' };
+    }
+    const amount = Number(trimmed);
+    if (!Number.isFinite(amount)) {
+      return { valid: false, message: 'Enter a valid dollar amount between 0 and 5,000.' };
+    }
+    if (amount > 5000) {
+      return {
+        valid: false,
+        clamped: 5000,
+        message: 'Maximum refund limit is $5,000.',
+      };
+    }
+    return { valid: true, clamped: Math.round(Math.max(0, amount)) };
+  };
+
   return (
-    <input
-      id={id}
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      value={typed ?? String(value)}
-      onChange={(e) => {
-        const next = e.target.value.replace(/[^\d.]/g, '');
-        setTyped(next);
-        const amount = Number(next);
-        if (next !== '' && Number.isFinite(amount)) {
-          onCommit(Math.round(Math.max(0, Math.min(5000, amount))));
-        }
-      }}
-      onBlur={() => setTyped(null)}
-      className="field w-24 tabular-nums"
-    />
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        disabled={disabled}
+        value={typed ?? String(value)}
+        aria-invalid={validationError ? 'true' : 'false'}
+        aria-describedby={validationError ? `${hintId} ${errorId}` : hintId}
+        onChange={(e) => {
+          const next = e.target.value;
+          setTyped(next);
+          if (next.trim() === '') {
+            setValidationError(null);
+            return;
+          }
+          const check = validateRaw(next);
+          if (check.valid && check.clamped !== undefined) {
+            setValidationError(null);
+            onCommit(check.clamped);
+          } else {
+            setValidationError(check.message ?? 'Enter a valid dollar amount between 0 and 5,000.');
+            if (check.clamped !== undefined) {
+              onCommit(check.clamped);
+            }
+          }
+        }}
+        onBlur={() => {
+          if (typed !== null) {
+            const check = validateRaw(typed);
+            if (!check.valid) {
+              setValidationError(check.message ?? 'Enter a dollar amount between 0 and 5,000.');
+              setTyped(null);
+              return;
+            }
+          }
+          setValidationError(null);
+          setTyped(null);
+        }}
+        className={`field w-24 tabular-nums ${validationError ? 'border-bad' : ''}`}
+      />
+      <span id={hintId} className="text-note font-normal text-ink-faint">
+        (0–5,000)
+      </span>
+      {validationError && (
+        <span id={errorId} className="w-full text-note font-normal text-bad">
+          {validationError}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -715,7 +762,7 @@ function TraceDetailDisclosure({
       onToggle={(e) => setIsOpen(e.currentTarget.open)}
       className="mt-1.5"
     >
-      <summary className="w-fit text-note text-ink-faint hover:text-ink">
+      <summary className="-ml-1 inline-flex min-h-11 w-fit items-center rounded px-1 text-note text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-6">
         Why<span className="sr-only">: {srContext}</span>
       </summary>
       <p className="mt-1 max-w-[70ch] text-note text-ink-muted wrap-anywhere">
@@ -731,24 +778,20 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
   const outcomeMeta = getOutcomeMeta(step.decision);
   const isViolation = !step.passed || step.decision === 'policy_violation';
 
-  const rowBorderClass = isRequest ? 'border-l-role-user' : outcomeMeta.borderClass;
+  const rowBorderClass = isRequest ? 'border-l-line-strong' : outcomeMeta.borderClass;
   const badgeClass = isRequest
-    ? 'border-role-user/35 bg-role-user/15 text-role-user'
+    ? 'border-line bg-raised text-ink-muted'
     : outcomeMeta.badgeClass;
   const badgeLabel = isRequest ? 'Received' : outcomeMeta.label;
-  const rowTintClass = isPointedAt
-    ? 'bg-accent/[0.06]'
-    : isViolation
-      ? 'bg-bad/[0.04]'
-      : '';
+  const rowSurfaceClass = isPointedAt ? 'bg-raised' : '';
 
   return (
     <li
-      className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui sm:px-5 ${rowBorderClass} ${rowTintClass}`}
+      className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui first:rounded-t-[inherit] last:rounded-b-[inherit] sm:px-5 ${rowBorderClass} ${rowSurfaceClass}`}
     >
       <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center">
         {isRequest ? (
-          <span className="size-2.5 rounded-full bg-role-user" />
+          <span className="size-2.5 rounded-full bg-ink-muted" />
         ) : step.passed ? (
           <Check className="size-5 text-ok" />
         ) : (
@@ -766,12 +809,12 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
           </span>
           <span className="flex flex-wrap items-center gap-1.5 @md:ml-auto">
             {step.hookEvent === 'PreToolUse' && (
-              <span className="inline-flex items-center rounded-full border border-role-hook/40 bg-role-hook/15 px-2 py-0.5 font-mono text-note font-medium text-role-hook">
+              <span className="inline-flex items-center rounded-full border border-line bg-raised px-2 py-0.5 font-mono text-note font-medium text-role-hook">
                 PreToolUse
               </span>
             )}
             {step.hookEvent === 'PostToolUse' && (
-              <span className="inline-flex items-center rounded-full border border-role-tool/40 bg-role-tool/15 px-2 py-0.5 font-mono text-note font-medium text-role-tool">
+              <span className="inline-flex items-center rounded-full border border-line bg-raised px-2 py-0.5 font-mono text-note font-medium text-role-tool">
                 PostToolUse
               </span>
             )}
@@ -786,11 +829,8 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
           <InlineText text={step.payloadSummary} />
         </p>
         {isPointedAt && (
-          <p className="mt-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/12 px-2.5 py-0.5 text-note font-medium text-accent">
-              <Sparkles aria-hidden="true" className="size-3 shrink-0" />
-              Your tutor is pointing at this step
-            </span>
+          <p className="mt-1.5 text-note font-medium text-accent">
+            Your tutor is pointing at this step
           </p>
         )}
         {!isRequest && (
@@ -919,7 +959,6 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     kind: 'signed_out' | 'no_answer' | 'server_error';
     message: string;
   } | null>(null);
-  const traceRef = useRef<HTMLOListElement>(null);
   const machinePanelRef = useRef<HTMLElement | null>(null);
   const hookRulesRef = useRef<HTMLElement | null>(null);
   const runEventBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -1404,18 +1443,22 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   const machinePhaseKey = resolveMachinePhaseKey(machine);
   const machinePhaseStyle = MACHINE_PHASE_STYLES[machinePhaseKey];
   const MachinePhaseIcon = machinePhaseStyle.Icon;
+  const SectionHeadingTag = hideHeader ? 'p' : 'h4';
+  const headingId = `${surfaceId}-heading`;
 
   return (
     <div
+      role="region"
+      aria-label={hideHeader ? 'Simulation' : undefined}
+      aria-labelledby={!hideHeader ? headingId : undefined}
       className="@container flex min-w-0 flex-col gap-6"
       data-testid="simulation-lab-widget"
-      {...(hideHeader ? { role: 'region', 'aria-label': 'Simulation' } : {})}
     >
       {/* Header */}
       {(!hideHeader || scenarioSummary) && (
         <div className="min-w-0 space-y-2">
           {!hideHeader && (
-            <h3 className="text-lead leading-snug font-medium break-words text-ink">
+            <h3 id={headingId} className="text-lead leading-snug font-medium break-words text-ink">
               <InlineText text={title} />
             </h3>
           )}
@@ -1437,8 +1480,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           data-testid="simulation-machine-panel"
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
-          {/* Semantic State Header & Verdict Banner */}
-          <div className={`rounded-lg border p-3.5 ${machinePhaseStyle.containerClass}`}>
+          {/* Semantic State Header & Verdict */}
+          <div className={`border-l-[3px] pl-3.5 ${machinePhaseStyle.railClass}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1469,7 +1512,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             <p
               role="status"
               data-testid="simulation-verdict"
-              className={`mt-2.5 border-t border-line/50 pt-2.5 text-ui font-medium break-words ${machinePhaseStyle.verdictClass}`}
+              className={`mt-2.5 border-t border-line pt-2.5 text-ui font-medium break-words ${machinePhaseStyle.verdictClass}`}
             >
               <InlineText text={machine.verdict} />
             </p>
@@ -1477,7 +1520,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
           {/* Smart State Variables Grid */}
           {displayVariables.length > 0 && (
-            <dl className="grid grid-cols-1 gap-2 @sm:grid-cols-2 @md:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-2 border-t border-line pt-4 @sm:grid-cols-2 @md:grid-cols-3">
               {displayVariables.map((item) => {
                 if (item.kind === 'meter') {
                   const pct = Math.round((item.value / item.cap) * 100);
@@ -1489,24 +1532,24 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                     pct >= 100 && !isWarnOnlyCapMeter
                       ? {
                           fillClass: 'bg-bad',
-                          pillClass: 'border-bad/35 bg-bad/15 text-bad',
+                          pillClass: 'border-line bg-surface text-bad',
                         }
                       : pct >= 75
                         ? {
                             fillClass: 'bg-warn',
-                            pillClass: 'border-warn/35 bg-warn/15 text-warn',
+                            pillClass: 'border-line bg-surface text-warn',
                           }
                         : {
-                            fillClass: 'bg-role-tool',
-                            pillClass: 'border-line bg-raised text-ink-muted',
+                            fillClass: 'bg-ink-muted',
+                            pillClass: 'border-line bg-surface text-ink-muted',
                           };
 
                   return (
                     <div
                       key={item.key}
-                      className="min-w-0 rounded-lg border border-line/80 bg-canvas/70 px-3 py-2 @sm:col-span-2"
+                      className="min-w-0 rounded-md bg-raised px-3 py-2 @sm:col-span-2"
                     >
-                      <dt className="text-note text-ink-faint">{item.label}</dt>
+                      <dt className="text-note break-words text-ink-faint">{item.label}</dt>
                       <dd className="mt-1 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-ui font-medium text-ink tabular-nums">
@@ -1524,10 +1567,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         <div
                           role="progressbar"
                           aria-label={item.label}
-                          aria-valuenow={item.value}
+                          aria-valuenow={Math.min(Math.max(0, item.value), item.cap)}
                           aria-valuemin={0}
                           aria-valuemax={item.cap}
-                          className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
+                          aria-valuetext={`${item.value.toLocaleString('en-US')} of ${item.cap.toLocaleString('en-US')}${item.value > item.cap ? ' (over limit)' : ''}`}
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-surface"
                         >
                           <div
                             className={`h-full rounded-full transition-all ${barTone.fillClass}`}
@@ -1552,9 +1596,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 return (
                   <div
                     key={item.key}
-                    className="min-w-0 rounded-lg border border-line/80 bg-canvas/70 px-3 py-2"
+                    className="min-w-0 rounded-md bg-raised px-3 py-2"
                   >
-                    <dt className="truncate text-note text-ink-faint">{item.label}</dt>
+                    <dt className="text-note break-words text-ink-faint">{item.label}</dt>
                     <dd className="mt-1 min-w-0 text-ui">
                       {typeof v === 'boolean' ? (
                         <span
@@ -1572,17 +1616,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                           {isUsdKey ? usd(v) : v.toLocaleString('en-US')}
                         </span>
                       ) : codeLike ? (
-                        <span
-                          title={strVal}
-                          className="block truncate font-mono text-code-ink"
-                        >
+                        <span className="block font-mono text-note break-all text-code-ink">
                           {strVal}
                         </span>
                       ) : (
-                        <span
-                          title={strVal}
-                          className="block text-note leading-snug break-words text-ink"
-                        >
+                        <span className="block text-note leading-snug break-words text-ink">
                           {strVal}
                         </span>
                       )}
@@ -1597,11 +1635,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           {hasSummaryComparison && (
             <div
               data-testid="simulation-summary-comparison"
-              className="grid grid-cols-1 gap-2.5 border-t border-line/70 pt-3 @md:grid-cols-2"
+              className="grid grid-cols-1 gap-2.5 border-t border-line pt-4 @md:grid-cols-2"
             >
               <div
                 data-testid="simulation-summary-before"
-                className="min-w-0 rounded-lg border border-line/80 bg-canvas/70 px-3 py-2.5"
+                className="min-w-0 rounded-md bg-raised px-3 py-2.5"
               >
                 <p className="text-note font-medium text-ink-faint">Before compaction</p>
                 <p className="mt-1 text-ui leading-snug text-ink wrap-anywhere">
@@ -1610,12 +1648,12 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               </div>
               <div
                 data-testid="simulation-summary-after"
-                className={`min-w-0 rounded-lg border px-3 py-2.5 ${
+                className={`min-w-0 rounded-md bg-raised px-3 py-2.5 ${
                   summaryAfter === null
-                    ? 'border-line/80 bg-canvas/50'
+                    ? ''
                     : exactNumbersLost
-                      ? 'border-bad/45 bg-bad/[0.06]'
-                      : 'border-ok/35 bg-ok/[0.05]'
+                      ? 'border-l-2 border-l-bad'
+                      : 'border-l-2 border-l-ok'
                 }`}
               >
                 <p className="text-note font-medium text-ink-faint">After compaction</p>
@@ -1632,9 +1670,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             </div>
           )}
 
-          {/* Semantic Event Cards */}
+          {/* Event Choices */}
           {availableEvents.length > 0 && (
-            <fieldset className="min-w-0 space-y-2.5 border-t border-line pt-4">
+            <fieldset disabled={isStepping} className="min-w-0 space-y-2.5 border-t border-line pt-4">
               <legend className="text-ui font-medium text-ink">What happens next?</legend>
               <div className="grid gap-2">
                 {availableEvents.map((ev, idx) => {
@@ -1648,9 +1686,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                   return (
                     <label
                       key={ev.id}
-                      className={`choice relative min-w-0 overflow-hidden transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${kindStyle.railClass} ${
-                        isSelected ? kindStyle.selectedClass : kindStyle.surfaceClass
-                      }`}
+                      className={`choice min-w-0 ${isStepping ? 'opacity-60 cursor-not-allowed' : ''}`}
                       data-testid={`sim-event-${ev.id}`}
                       data-event-kind={eventKind}
                     >
@@ -1659,6 +1695,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         name={eventGroupName}
                         value={ev.id}
                         checked={isSelected}
+                        disabled={isStepping}
                         onChange={() => setPickedEventId(ev.id)}
                         aria-labelledby={`${choiceId}-label ${choiceId}-kind`}
                         aria-describedby={hasDescription ? `${choiceId}-desc` : undefined}
@@ -1674,11 +1711,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                           <span
                             id={`${choiceId}-kind`}
                             data-testid={`sim-event-kind-${ev.id}`}
-                            className={`inline-flex shrink-0 items-center gap-1 text-note font-medium ${kindStyle.iconClass}`}
+                            className="inline-flex shrink-0 items-center gap-1 text-note font-medium text-ink-faint"
                           >
                             <KindIcon
                               aria-hidden="true"
-                              className={`size-3 shrink-0 ${kindStyle.iconClass}`}
+                              className="size-3 shrink-0 text-ink-faint"
                             />
                             {kindStyle.label}
                           </span>
@@ -1748,9 +1785,12 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       {machine && !hasConfigControls && machine.trace.length > 0 && (
         <section aria-label="Simulation trace timeline" className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-ui font-medium text-ink">Trace timeline</h4>
+            <SectionHeadingTag className="text-ui font-medium text-ink">
+              Trace timeline
+            </SectionHeadingTag>
             {presentTraceOutcomes.length > 0 && (
               <div
+                role="group"
                 data-testid="simulation-trace-legend"
                 aria-label="Trace outcome legend"
                 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-note text-ink-muted"
@@ -1776,9 +1816,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             )}
           </div>
           <ol
-            ref={traceRef}
             data-testid="simulation-trace-timeline"
-            className="panel divide-y divide-line overflow-hidden"
+            className="panel divide-y divide-line"
           >
             {machine.trace.map((entry) => {
               const isHighlighted = highlightStepIndex === entry.stepIndex;
@@ -1799,12 +1838,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 <li
                   key={`${entry.stepIndex}-${entry.event}`}
                   data-testid={`sim-trace-step-${entry.stepIndex}`}
-                  className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui sm:px-5 ${outcomeMeta.borderClass} ${
-                    isHighlighted
-                      ? 'bg-accent/[0.06]'
-                      : isBadEnd
-                        ? 'bg-bad/[0.04]'
-                        : ''
+                  className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui first:rounded-t-[inherit] last:rounded-b-[inherit] sm:px-5 ${outcomeMeta.borderClass} ${
+                    isHighlighted ? 'bg-raised' : ''
                   }`}
                 >
                   <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center">
@@ -1844,11 +1879,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                       <InlineText text={entry.summary} />
                     </p>
                     {isHighlighted && (
-                      <p className="mt-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/12 px-2.5 py-0.5 text-note font-medium text-accent">
-                          <Sparkles aria-hidden="true" className="size-3 shrink-0" />
-                          Your tutor is pointing at this step
-                        </span>
+                      <p className="mt-1.5 text-note font-medium text-accent">
+                        Your tutor is pointing at this step
                       </p>
                     )}
                     <TraceDetailDisclosure
@@ -1867,12 +1899,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       {/* Hook Lifecycle Policy Rules (hook_lifecycle with config controls) */}
       {hasConfigControls && (
         <section ref={hookRulesRef} aria-label="Hook policy rules" className="space-y-3">
-          <h4 className="text-body font-medium text-ink">Configure hook policy rules</h4>
+          <SectionHeadingTag className="text-body font-medium text-ink">
+            Configure hook policy rules
+          </SectionHeadingTag>
           <div className="panel divide-y divide-line text-ui">
             <Rule
               label="Verify the customer first"
               badgeText="PreToolUse"
-              badgeClass="border-role-hook/40 bg-role-hook/15 font-mono text-role-hook"
+              badgeClass="border-line bg-raised font-mono text-role-hook"
               effect={
                 <>
                   Blocks <Code>lookup_order</Code> and <Code>process_refund</Code> until{' '}
@@ -1880,13 +1914,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 </>
               }
               checked={draft.requireIdentityGate}
+              disabled={isStepping}
               onSelect={(checked) => applyDraftUpdate({ requireIdentityGate: checked })}
               className="flex cursor-pointer items-start gap-3 px-5 py-4"
             />
             <Rule
               label="Clean up order data"
               badgeText="PostToolUse"
-              badgeClass="border-role-tool/40 bg-role-tool/15 font-mono text-role-tool"
+              badgeClass="border-line bg-raised font-mono text-role-tool"
               effect={
                 <>
                   Normalizes raw <Code>created_at: 1766448000</Code> and <Code>status_code: 3</Code>{' '}
@@ -1894,6 +1929,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 </>
               }
               checked={draft.postToolUseNormalize}
+              disabled={isStepping}
               onSelect={(checked) => applyDraftUpdate({ postToolUseNormalize: checked })}
               className="flex cursor-pointer items-start gap-3 px-5 py-4"
             />
@@ -1903,48 +1939,52 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 <RefundLimitField
                   id={`${surfaceId}-threshold`}
                   value={draft.refundThresholdUsd}
+                  disabled={isStepping}
                   onCommit={(limit) => applyDraftUpdate({ refundThresholdUsd: limit })}
                 />
               </div>
-              <div
-                role="radiogroup"
-                aria-label={`When a refund is over ${usd(draft.refundThresholdUsd)}`}
+              <fieldset
+                disabled={isStepping}
                 className="mt-3 grid gap-2 @2xl:grid-cols-3"
               >
-                {REFUND_ACTIONS.map(
-                  ({ value, label, badgeText, badgeClass, railClass, effect }) => {
-                    const isChecked = draft.preToolUseAction === value;
-                    return (
-                      <Rule
-                        key={value}
-                        type="radio"
-                        name={`${surfaceId}-action`}
-                        label={label}
-                        badgeText={runResult ? badgeText : undefined}
-                        badgeClass={runResult ? badgeClass : undefined}
-                        effect={effect}
-                        checked={isChecked}
-                        onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
-                        className={`choice relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${railClass} ${
-                          isChecked
-                            ? 'border-accent/70'
-                            : ''
-                        }`}
-                      />
-                    );
-                  }
-                )}
-              </div>
+                <legend className="sr-only">
+                  When a refund is over {usd(draft.refundThresholdUsd)}
+                </legend>
+                {REFUND_ACTIONS.map(({ value, label, badgeText, badgeClass, effect }) => {
+                  const isChecked = draft.preToolUseAction === value;
+                  return (
+                    <Rule
+                      key={value}
+                      type="radio"
+                      name={`${surfaceId}-action`}
+                      label={label}
+                      badgeText={runResult ? badgeText : undefined}
+                      badgeClass={runResult ? badgeClass : undefined}
+                      effect={effect}
+                      checked={isChecked}
+                      disabled={isStepping}
+                      onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
+                      className="choice"
+                    />
+                  );
+                })}
+              </fieldset>
             </div>
             <div className="px-5 py-4">
-              <fieldset>
+              <fieldset disabled={isStepping}>
                 <legend className="font-medium">Send with the handoff</legend>
                 <div className="mt-2.5 flex flex-wrap gap-x-7 gap-y-3">
                   {HANDOFF_FIELDS.map(([key, label]) => (
-                    <label key={key} className="flex cursor-pointer items-center gap-2.5">
+                    <label
+                      key={key}
+                      className={`flex items-center gap-2.5 ${
+                        isStepping ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                      }`}
+                    >
                       <input
                         type="checkbox"
                         checked={draft.handoffFields[key]}
+                        disabled={isStepping}
                         onChange={(e) =>
                           applyDraftUpdate({
                             handoffFields: {
@@ -1985,54 +2025,60 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             </button>
           </div>
 
-          {runResult && (
-            <div
-              className={`flex flex-wrap items-start gap-3 rounded-lg border px-4 py-3 text-ui ${
-                isHookConfigChanged
-                  ? 'border-line bg-canvas/70'
-                  : runResult.passed
-                    ? 'border-ok/40 bg-ok/[0.08]'
-                    : 'border-bad/45 bg-bad/[0.09]'
-              }`}
-            >
-              {isHookConfigChanged ? (
-                <CircleDot aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-muted" />
-              ) : runResult.passed ? (
-                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ok" />
-              ) : (
-                <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-bad" />
-              )}
-              <p
-                role="status"
-                data-testid="simulation-verdict"
-                className={`min-w-0 flex-1 font-medium break-words ${
-                  isHookConfigChanged
-                    ? 'text-ink-muted'
-                    : runResult.passed
-                      ? 'text-ok'
-                      : 'text-bad'
-                }`}
-              >
-                {isHookConfigChanged ? 'Check again' : <InlineText text={runResult.policyVerdict} />}
-              </p>
-              {!isHookConfigChanged && (
-                <span
-                  data-testid="simulation-score-badge"
-                  className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-note font-semibold tabular-nums ${
-                    runResult.passed
-                      ? 'border-ok/40 bg-ok/15 text-ok'
-                      : 'border-bad/45 bg-bad/15 text-bad'
+          {/* Persistent polite live region mounted before first verdict renders */}
+          <div
+            role="status"
+            aria-live="polite"
+            className={
+              runResult
+                ? `panel flex flex-wrap items-start gap-3 px-4 py-3 text-ui ${
+                    isHookConfigChanged
+                      ? ''
+                      : runResult.passed
+                        ? 'border-l-[3px] border-l-ok'
+                        : 'border-l-[3px] border-l-bad'
+                  }`
+                : 'sr-only'
+            }
+          >
+            {runResult && (
+              <>
+                {isHookConfigChanged ? (
+                  <CircleDot aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-muted" />
+                ) : runResult.passed ? (
+                  <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ok" />
+                ) : (
+                  <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-bad" />
+                )}
+                <p
+                  data-testid="simulation-verdict"
+                  className={`min-w-0 flex-1 font-medium break-words ${
+                    isHookConfigChanged
+                      ? 'text-ink-muted'
+                      : runResult.passed
+                        ? 'text-ok'
+                        : 'text-bad'
                   }`}
                 >
-                  {runResult.score}/{runResult.maxScore} checks passed
-                </span>
-              )}
-            </div>
-          )}
+                  {isHookConfigChanged ? 'Check again' : <InlineText text={runResult.policyVerdict} />}
+                </p>
+                {!isHookConfigChanged && (
+                  <span
+                    data-testid="simulation-score-badge"
+                    className={`inline-flex shrink-0 items-center rounded-full border border-line bg-raised px-2.5 py-0.5 text-note font-semibold tabular-nums ${
+                      runResult.passed ? 'text-ok' : 'text-bad'
+                    }`}
+                  >
+                    {runResult.score}/{runResult.maxScore} checks passed
+                  </span>
+                )}
+              </>
+            )}
+          </div>
 
           {runResult && (
             <ol
-              className="panel divide-y divide-line overflow-hidden"
+              className="panel divide-y divide-line"
               aria-label="Hook evaluation trace"
             >
               {runResult.steps.map((step) => (

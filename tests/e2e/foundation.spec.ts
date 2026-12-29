@@ -56,9 +56,9 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
   }) => {
     await page.goto('/');
 
-    // Visual tokens: dark canvas #0c0f14, single filled primary CTA #fce0b1 -> #0c0f14, Hanken Grotesk h1
+    // Visual tokens: Editorial Obsidian canvas #0d0f12, single filled primary CTA #eef0f4 -> #0d0f12, Hanken Grotesk h1
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bodyBg).toBe('rgb(12, 15, 20)');
+    expect(bodyBg).toBe('rgb(13, 15, 18)');
 
     const h1 = page.locator('h1');
     await expect(h1).toHaveCount(1);
@@ -83,8 +83,8 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       bg: getComputedStyle(el).backgroundColor,
       fg: getComputedStyle(el).color,
     }));
-    expect(ctaColors.bg).toBe('rgb(252, 224, 177)');
-    expect(ctaColors.fg).toBe('rgb(12, 15, 20)');
+    expect(ctaColors.bg).toBe('rgb(238, 240, 244)');
+    expect(ctaColors.fg).toBe('rgb(13, 15, 18)');
 
     // CCA-F Course content present, zero prototype model/effort selectors
     await expect(page.getByText(/CCAR-F v1\.2/i).first()).toBeVisible();
@@ -267,7 +267,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
 
     // Keyboard Escape closes the account popover and returns focus, then reopen and Sign out
     const accountBtn = page.getByRole('button', { name: 'Account' });
-    const accountMenu = page.locator('#account-menu');
+    const accountMenu = page.getByTestId('account-menu');
     await accountBtn.focus();
     await page.keyboard.press('Enter');
     await expect(accountMenu).toBeVisible();

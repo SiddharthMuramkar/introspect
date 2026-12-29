@@ -1,8 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clearAttemptOfflineBuffer } from '@/lib/assessments/offline-buffer';
+import {
+  ABANDON_NO_REPLY_MESSAGE,
+  TEST_REQUEST_TIMEOUT_MS,
+  fetchWithTimeout,
+} from '@/lib/assessments/offline-save';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 
 export interface CourseHomeAbandonControlProps {
@@ -20,18 +25,49 @@ export function CourseHomeAbandonControl({
   const [abandoned, setAbandoned] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmOpen) {
+      wasOpenRef.current = true;
+      cancelRef.current?.focus();
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !busy) {
+          e.preventDefault();
+          setConfirmOpen(false);
+          setError(null);
+        }
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
+    }
+
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      if (!abandoned) {
+        triggerRef.current?.focus();
+      }
+    }
+  }, [abandoned, busy, confirmOpen]);
+
   const handleConfirmAbandon = async () => {
     if (busy || abandoned) return;
     setBusy(true);
     setError(null);
     let didRefresh = false;
     try {
-      const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/abandon`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmed: true }),
-      });
+      const res = await fetchWithTimeout(
+        `/api/attempts/${encodeURIComponent(attemptId)}/abandon`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed: true }),
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
         error?: unknown;
@@ -48,8 +84,8 @@ export function CourseHomeAbandonControl({
       setAbandoned(true);
       setConfirmOpen(false);
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to abandon attempt');
+    } catch {
+      setError(ABANDON_NO_REPLY_MESSAGE);
     } finally {
       if (!didRefresh) {
         setBusy(false);
@@ -61,6 +97,7 @@ export function CourseHomeAbandonControl({
     <div className="inline-flex flex-col items-start gap-2">
       {!confirmOpen ? (
         <button
+          ref={triggerRef}
           type="button"
           disabled={abandoned || busy}
           onClick={() => setConfirmOpen(true)}
@@ -74,7 +111,7 @@ export function CourseHomeAbandonControl({
           role="region"
           aria-label="Confirm abandon attempt"
           data-testid="course-home-abandon-confirm-panel"
-          className="panel mt-2 max-w-md border-warn/50 bg-warn/[0.04] p-4"
+          className="panel mt-2 max-w-md border-l-2 border-l-warn p-4"
         >
           <p className="text-ui text-ink-muted">
             Abandoning ends this attempt immediately and unlocks the Tutor. No answers, history, or
@@ -91,11 +128,12 @@ export function CourseHomeAbandonControl({
               disabled={busy}
               onClick={() => void handleConfirmAbandon()}
               data-testid="course-home-abandon-confirm"
-              className="btn-secondary border border-bad/50 text-bad"
+              className="btn-secondary text-bad"
             >
               {busy ? 'Abandoning…' : 'Confirm abandon'}
             </button>
             <button
+              ref={cancelRef}
               type="button"
               disabled={busy}
               onClick={() => {

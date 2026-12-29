@@ -21,6 +21,7 @@ import {
   LabFrame,
   MoveButtons,
   PlainLine,
+  plainLabText,
 } from './LabFrame';
 import { useLab } from './use-lab';
 
@@ -29,10 +30,6 @@ interface PendingMoveFocus {
   direction: 'up' | 'down';
   fromPointer: boolean;
   expectedOrder: string;
-}
-
-function plainLabel(text: string): string {
-  return text.replace(/`/g, '');
 }
 
 /** The "build" form on screen (#161): pick pieces for the next message, order them, and send. */
@@ -68,11 +65,11 @@ export function BuildView({ context }: { context: ComponentContext }) {
       const answer = next.screen.answer;
       let announce: string | undefined;
       if (answer?.type === 'error') {
-        announce = `The API refuses. ${plainLabel(answer.why ?? answer.code)}`;
+        announce = `The API refuses. ${plainLabText(answer.why ?? answer.code)}`;
       } else if (answer?.type === 'next_round') {
-        announce = `Claude replied and started the next round.${answer.why ? ` ${plainLabel(answer.why)}` : ''}`;
+        announce = `Claude replied and started the next round.${answer.why ? ` ${plainLabText(answer.why)}` : ''}`;
       } else if (answer) {
-        announce = `Claude replied.${answer.why ? ` ${plainLabel(answer.why)}` : ''}`;
+        announce = `Claude replied.${answer.why ? ` ${plainLabText(answer.why)}` : ''}`;
       }
       return {
         reveal: [cardsRef.current, resultRef.current, whyRef.current],
@@ -120,13 +117,13 @@ export function BuildView({ context }: { context: ComponentContext }) {
       const nextPieces = draft.pieces.includes(id) ? draft.pieces : [...draft.pieces, id];
       lab.setDraft({ pieces: nextPieces });
       lab.announce(
-        `Added ${plainLabel(piece.label)} in position ${nextPieces.length} of ${nextPieces.length}.`
+        `Added ${plainLabText(piece.label)} in position ${nextPieces.length} of ${nextPieces.length}.`
       );
     } else {
       const nextPieces = draft.pieces.filter((pieceId) => pieceId !== id);
       lab.setDraft({ pieces: nextPieces });
       lab.announce(
-        `Removed ${plainLabel(piece.label)}. ${
+        `Removed ${plainLabText(piece.label)}. ${
           nextPieces.length === 0
             ? 'Next message is empty.'
             : `${nextPieces.length} ${nextPieces.length === 1 ? 'piece' : 'pieces'} left.`
@@ -179,7 +176,7 @@ export function BuildView({ context }: { context: ComponentContext }) {
     };
     lab.setDraft({ pieces: nextPieces });
     lab.announce(
-      `Moved ${plainLabel(piece.label)} ${by === -1 ? 'up' : 'down'} to position ${nextIndex + 1} of ${nextPieces.length}.`
+      `Moved ${plainLabText(piece.label)} ${by === -1 ? 'up' : 'down'} to position ${nextIndex + 1} of ${nextPieces.length}.`
     );
   };
 
@@ -209,7 +206,7 @@ export function BuildView({ context }: { context: ComponentContext }) {
         code: formatBuildPieceCode(piece.code, idx < selectedPieces.length - 1),
         actions: (
           <MoveButtons
-            name={plainLabel(piece.label)}
+            name={plainLabText(piece.label)}
             canMoveUp={idx > 0}
             canMoveDown={idx < selectedPieces.length - 1}
             disabled={locked}
@@ -247,31 +244,34 @@ export function BuildView({ context }: { context: ComponentContext }) {
         actionRef={actRef}
         resetRef={resetRef}
       />
-      {screen.answer !== null &&
-        (screen.answer.type === 'error' ? (
-          <>
-            <ApiErrorBox
-              code={screen.answer.code}
-              why={screen.answer.why ?? ''}
-              boxRef={resultRef}
-            />
-            <AskAboutButton lab={lab} prompt={ASK_ABOUT_API_ERROR} />
-          </>
-        ) : (
-          <>
-            <ClaudeRepliesBox
-              key={lab.actionCount}
-              code={screen.answer.code}
-              boxRef={resultRef}
-            />
-            {screen.answer.why && (
-              <div ref={whyRef} className="min-w-0">
-                <PlainLine text={screen.answer.why} />
-              </div>
-            )}
-            <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
-          </>
-        ))}
+      {screen.answer !== null && (
+        <div className="space-y-3">
+          {screen.answer.type === 'error' ? (
+            <>
+              <ApiErrorBox
+                code={screen.answer.code}
+                why={screen.answer.why ?? ''}
+                boxRef={resultRef}
+              />
+              <AskAboutButton lab={lab} prompt={ASK_ABOUT_API_ERROR} />
+            </>
+          ) : (
+            <>
+              <ClaudeRepliesBox
+                key={lab.actionCount}
+                code={screen.answer.code}
+                boxRef={resultRef}
+              />
+              {screen.answer.why && (
+                <div ref={whyRef} className="min-w-0">
+                  <PlainLine text={screen.answer.why} />
+                </div>
+              )}
+              <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
+            </>
+          )}
+        </div>
+      )}
     </LabFrame>
   );
 }

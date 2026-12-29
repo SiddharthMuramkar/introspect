@@ -200,6 +200,11 @@ export interface PlainMarkdownProps {
    * Defaults to `true`. Pass `false` in unassisted exam runners to disable all external links.
    */
   allowLinks?: boolean;
+  /**
+   * Base HTML heading level for `#`/`##` blocks so rendered markdown respects the
+   * surrounding document outline (e.g. `2` under a question `<h1>`, `3` under an `<h2>`).
+   */
+  headingBaseLevel?: 2 | 3 | 4;
 }
 
 /**
@@ -207,7 +212,12 @@ export interface PlainMarkdownProps {
  * allowlisted official HTTPS links (optional), and list renderer for unassisted assessment
  * stems, options, results, and debrief cards. Zero external runtime dependencies.
  */
-function PlainMarkdownImpl({ text, className = '', allowLinks = true }: PlainMarkdownProps) {
+function PlainMarkdownImpl({
+  text,
+  className = '',
+  allowLinks = true,
+  headingBaseLevel = 3,
+}: PlainMarkdownProps) {
   const normalized = text.replace(/\r\n/g, '\n').trim();
   if (!normalized) return null;
 
@@ -229,24 +239,46 @@ function PlainMarkdownImpl({ text, className = '', allowLinks = true }: PlainMar
         }
         if (block.kind === 'heading') {
           const children = renderInlineMarkdown(block.content, key, allowLinks);
-          if (block.level <= 2) {
+          const resolvedLevel = Math.min(
+            5,
+            headingBaseLevel + (block.level <= 2 ? 0 : block.level === 3 ? 1 : 2)
+          ) as 2 | 3 | 4 | 5;
+          const headingClass =
+            block.level <= 2
+              ? 'pt-1 text-body font-semibold leading-snug text-ink'
+              : 'pt-0.5 text-ui font-semibold leading-snug text-ink';
+          if (resolvedLevel === 2) {
             return (
-              <h3 key={key} className="pt-1 text-base font-semibold leading-snug text-ink">
+              <h2 key={key} className={headingClass}>
+                {children}
+              </h2>
+            );
+          }
+          if (resolvedLevel === 3) {
+            return (
+              <h3 key={key} className={headingClass}>
                 {children}
               </h3>
             );
           }
+          if (resolvedLevel === 4) {
+            return (
+              <h4 key={key} className={headingClass}>
+                {children}
+              </h4>
+            );
+          }
           return (
-            <h4 key={key} className="pt-0.5 text-ui font-semibold leading-snug text-ink">
+            <h5 key={key} className={headingClass}>
               {children}
-            </h4>
+            </h5>
           );
         }
         if (block.kind === 'blockquote') {
           return (
             <blockquote
               key={key}
-              className="rounded-r-lg border-l-2 border-accent/45 bg-surface/70 px-4 py-2.5 text-ink-muted"
+              className="rounded-r-lg border-l-2 border-line-strong bg-raised px-4 py-2.5 text-ink-muted"
             >
               {renderInlineMarkdown(block.content, key, allowLinks)}
             </blockquote>
@@ -254,12 +286,12 @@ function PlainMarkdownImpl({ text, className = '', allowLinks = true }: PlainMar
         }
         if (block.kind === 'ul') {
           return (
-            <ul key={key} className="list-disc space-y-1.5 pl-5 marker:text-accent/70">
+            <ul key={key} className="list-disc space-y-1.5 pl-5 marker:text-ink-faint">
               {block.items.map((item, j) => (
                 <li key={`${key}-li-${j}`}>
                   {renderInlineMarkdown(item.text, `${key}-li-${j}`, allowLinks)}
                   {item.children.length > 0 && (
-                    <ul className="mt-1.5 list-[circle] space-y-1.5 pl-5 marker:text-accent/70">
+                    <ul className="mt-1.5 list-[circle] space-y-1.5 pl-5 marker:text-ink-faint">
                       {item.children.map((child, k) => (
                         <li key={`${key}-li-${j}-${k}`}>
                           {renderInlineMarkdown(child, `${key}-li-${j}-${k}`, allowLinks)}
@@ -274,7 +306,7 @@ function PlainMarkdownImpl({ text, className = '', allowLinks = true }: PlainMar
         }
         if (block.kind === 'ol') {
           return (
-            <ol key={key} className="list-decimal space-y-1.5 pl-5 marker:text-accent/70">
+            <ol key={key} className="list-decimal space-y-1.5 pl-5 marker:text-ink-faint">
               {block.items.map((item, j) => (
                 <li key={`${key}-oli-${j}`}>
                   {renderInlineMarkdown(item, `${key}-oli-${j}`, allowLinks)}

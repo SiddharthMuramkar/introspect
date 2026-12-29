@@ -499,18 +499,17 @@ describe('CourseCurriculumNavigator', () => {
     });
     expect(getTextContent(getToggleBtn())).toContain('Expand all');
 
-    // Clicking an individual <summary> calls preventDefault and opens only that domain
-    const d3Summary = findElements(
+    // Toggling an individual <details> via native onToggle opens only that domain
+    const d3Details = findElements(
       inst.tree(),
-      (el) => el.props['data-testid'] === 'exam-domain-summary-d3'
+      (el) => el.type === 'details' && el.props.id === 'exam-domain-card-d3'
     )[0];
-    const preventDefault = vi.fn();
-    (d3Summary.props.onClick as (e: { preventDefault: () => void }) => void)({
-      preventDefault,
+    expect(d3Details).toBeDefined();
+    (d3Details.props.onToggle as (e: { currentTarget: { open: boolean } }) => void)({
+      currentTarget: { open: true },
     });
     inst.rerender();
 
-    expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(getOpenStateByDomain(inst.tree())).toEqual({
       d1: false,
       d2: false,

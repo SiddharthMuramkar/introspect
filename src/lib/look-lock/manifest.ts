@@ -11,6 +11,8 @@ export type LookLockViewportId = (typeof LOOK_LOCK_VIEWPORTS)[number]['id'];
 export const LOOK_LOCK_BASELINES_REL_DIR = 'tests/visual/baselines' as const;
 export const LOOK_LOCK_ALLOWED_CHANGES_REL_PATH = 'tests/visual/allowed-changes.txt' as const;
 export const LOOK_LOCK_DESIGN_TOKENS_REL_PATH = 'tests/visual/design-tokens.baseline.json' as const;
+export const LOOK_LOCK_DESIGN_TOKEN_MIGRATION_REL_PATH =
+  'tests/visual/design-token-migration.json' as const;
 export const LOOK_LOCK_SAMPLE_COURSE_REL_DIR = 'content/fixtures/look-lock' as const;
 export const LOOK_LOCK_FROZEN_SAMPLES_REL_DIR = 'content/fixtures/look-lock-frozen' as const;
 

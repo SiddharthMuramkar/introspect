@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Ellipsis, Flag } from 'lucide-react';
@@ -145,8 +145,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const [abandonBusy, setAbandonBusy] = useState<boolean>(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
 
+  const menuId = useId();
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuPanelRef = useRef<HTMLDivElement | null>(null);
   const abandonDialogRef = useRef<HTMLDivElement | null>(null);
   const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -1134,13 +1136,39 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     return () => window.removeEventListener('storage', onStorage);
   }, [attemptId, learnerId]);
 
-  // Close overflow popover on Escape or outside click
+  // Manage focus, arrow-key navigation, Escape, and outside click for overflow menu
   useEffect(() => {
     if (!menuOpen) return;
+    const getMenuItems = () =>
+      Array.from(
+        menuPanelRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not(:disabled)'
+        ) ?? []
+      );
+    const itemsList = getMenuItems();
+    itemsList[0]?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setMenuOpen(false);
         menuTriggerRef.current?.focus();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        const enabled = getMenuItems();
+        if (enabled.length === 0) return;
+        e.preventDefault();
+        const activeIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
+        let nextIdx = 0;
+        if (e.key === 'ArrowDown') {
+          nextIdx = activeIdx >= 0 ? (activeIdx + 1) % enabled.length : 0;
+        } else if (e.key === 'ArrowUp') {
+          nextIdx = activeIdx >= 0 ? (activeIdx - 1 + enabled.length) % enabled.length : enabled.length - 1;
+        } else if (e.key === 'End') {
+          nextIdx = enabled.length - 1;
+        }
+        enabled[nextIdx]?.focus();
       }
     };
     const onPointerDown = (e: MouseEvent) => {
@@ -1839,6 +1867,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const isEndedElsewhere = endedElsewhere !== null;
   const isInteractionDisabled = isVerifying || isEndedElsewhere;
+  const showSaveIssueSubBar =
+    !isEndedElsewhere &&
+    !sessionExpired &&
+    (visualSaveStatus === 'offline' || visualSaveStatus === 'failed');
+  const showHeaderStatus = !showSaveIssueSubBar && !(sessionExpired && !isEndedElsewhere);
 
   const submitButtonLabel =
     unansweredCount > 0
@@ -1874,48 +1907,21 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       </div>
       <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
         {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
-        <header className="sticky top-0 z-30 min-h-14 border-b border-line bg-canvas py-1.5">
-          <div className="mx-auto flex min-h-11 w-full max-w-3xl items-center justify-between gap-3 px-5 sm:px-8">
+        <header className="sticky top-0 z-30 min-h-14 border-b border-line bg-canvas">
+          <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-3 px-5 py-1.5 sm:px-8">
             <div className="min-w-0">
               <p className="truncate text-ui font-medium text-ink">{title}</p>
               <p className="truncate text-note text-ink-faint">No time limit · Without the Tutor</p>
             </div>
 
             <div className="flex shrink-0 items-center gap-3">
-              {!isEndedElsewhere && sessionExpired ? (
-                <button
-                  type="button"
-                  onClick={() => void retryAllPendingNow({ force: true })}
-                  data-testid="save-status"
-                  className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
-                >
-                  Sign in required
-                </button>
-              ) : !isEndedElsewhere && visualSaveStatus === 'offline' ? (
-                <button
-                  type="button"
-                  onClick={() => void retryAllPendingNow({ force: true })}
-                  data-testid="save-status"
-                  className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
-                >
-                  {formatOfflineWaitingStatus(pendingAnswerPositions.length)}
-                </button>
-              ) : !isEndedElsewhere && visualSaveStatus === 'failed' ? (
-                <button
-                  type="button"
-                  onClick={() => void retryAllPendingNow({ force: true })}
-                  data-testid="save-status"
-                  className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
-                >
-                  Not saved yet. Trying again.
-                </button>
-              ) : (
+              {showHeaderStatus && (
                 <span
                   data-testid="save-status"
                   className={`text-note ${
                     !isEndedElsewhere && visualSaveStatus === 'saving'
                       ? 'text-ink-muted'
-                      : 'text-ok'
+                      : 'text-ink-faint'
                   }`}
                 >
                   {!isEndedElsewhere && visualSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
@@ -1939,7 +1945,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   ref={menuTriggerRef}
                   type="button"
                   aria-label="Attempt options"
+                  aria-haspopup="menu"
                   aria-expanded={menuOpen}
+                  aria-controls={menuOpen ? menuId : undefined}
                   data-testid="runner-menu-trigger"
                   onClick={() => setMenuOpen((v) => !v)}
                   className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
@@ -1948,12 +1956,20 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink">
+                  <div
+                    ref={menuPanelRef}
+                    id={menuId}
+                    role="menu"
+                    aria-label="Attempt options"
+                    className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-line-strong bg-raised p-1.5 text-ui text-ink shadow-xl"
+                  >
                     <button
                       type="button"
+                      role="menuitem"
                       disabled={isEndedElsewhere || reviewLoading}
                       data-testid="menu-review-submit"
                       onClick={() => {
+                        setMenuOpen(false);
                         void requestOpenReviewScreen();
                       }}
                       className="lesson-menu-item disabled:opacity-50"
@@ -1962,6 +1978,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     </button>
                     <button
                       type="button"
+                      role="menuitem"
                       disabled={isEndedElsewhere}
                       data-testid="runner-abandon-trigger"
                       onClick={() => {
@@ -1977,17 +1994,38 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </div>
             </div>
           </div>
+
+          {showSaveIssueSubBar && (
+            <div
+              data-testid="save-status-bar"
+              className="border-t border-line bg-raised px-5 py-2 text-center"
+            >
+              <button
+                type="button"
+                onClick={() => void retryAllPendingNow({ force: true })}
+                data-testid="save-status"
+                className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4 sm:min-h-0"
+              >
+                {visualSaveStatus === 'offline'
+                  ? formatOfflineWaitingStatus(pendingAnswerPositions.length)
+                  : 'Not saved yet. Trying again.'}
+              </button>
+            </div>
+          )}
         </header>
 
         {sessionExpired && !isEndedElsewhere && (
           <div
             role="alert"
             data-testid="session-expired-banner"
-            className="border-b border-warn bg-raised px-5 py-3 text-ui text-ink"
+            className="border-b border-line bg-raised px-5 py-3 text-ui text-ink"
           >
             <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
               <p className="text-warn">
-                Your session expired. Your answers are saved in this browser.
+                <span data-testid="save-status" className="font-semibold">
+                  Sign in required
+                </span>{' '}
+                — Your session expired. Your answers are saved in this browser.
               </p>
               <Link href={signInHref} className="btn-quiet text-accent">
                 Sign in to save your answers
@@ -2000,7 +2038,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           <div
             role="alert"
             data-testid="ended-elsewhere-banner"
-            className="border-b border-bad bg-raised px-4 py-3 text-ui text-bad"
+            className="border-b border-line bg-raised px-4 py-3 text-ui text-bad"
           >
             <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
               <p>
@@ -2041,7 +2079,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     id="question-heading"
                     tabIndex={-1}
                     data-testid="question-counter"
-                    className="font-display text-title sm:text-display text-ink tabular-nums outline-none focus:outline-none focus-visible:outline-none"
+                    className="rounded-sm font-display text-title sm:text-display text-ink tabular-nums focus:outline-none"
                   >
                     Question {currentItem.itemPosition + 1} of {totalQuestions}
                   </h1>
@@ -2056,8 +2094,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     }
                     className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
                       currentResponse.flagged
-                        ? 'border-warn/60 bg-warn/10 text-warn'
-                        : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
+                        ? 'border-warn bg-raised text-warn'
+                        : 'border-line-strong text-ink-muted hover:bg-raised hover:text-ink'
                     }`}
                   >
                     <Flag aria-hidden="true" className="size-4" />
@@ -2069,8 +2107,22 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   data-testid="question-stem"
                   className="mt-5 text-body text-ink"
                 >
-                  <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
+                  <PlainMarkdown
+                    text={currentItem.stemMarkdown}
+                    allowLinks={false}
+                    headingBaseLevel={2}
+                  />
                 </div>
+
+                {isVerifying && !isEndedElsewhere && (
+                  <p
+                    role="status"
+                    data-testid="verifying-status"
+                    className="mt-4 text-note text-ink-muted"
+                  >
+                    Checking your latest saved answers…
+                  </p>
+                )}
 
                 <fieldset className="mt-6 disabled:opacity-50" disabled={isInteractionDisabled}>
                   <legend className="sr-only">
@@ -2099,11 +2151,19 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                               })
                             }
                           />
-                          <span className="text-ui font-semibold text-accent">
+                          <span
+                            className={`text-ui font-semibold ${
+                              isSelected ? 'text-ink' : 'text-ink-muted'
+                            }`}
+                          >
                             {opt.displayLetter}.
                           </span>
                           <div className="min-w-0 flex-1 text-ui text-ink">
-                            <PlainMarkdown text={opt.textMarkdown} allowLinks={false} />
+                            <PlainMarkdown
+                              text={opt.textMarkdown}
+                              allowLinks={false}
+                              headingBaseLevel={3}
+                            />
                           </div>
                         </label>
                       );
@@ -2137,6 +2197,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <button
                     type="button"
                     disabled={isEndedElsewhere || reviewLoading}
+                    aria-busy={reviewLoading || undefined}
                     data-testid="review-submit-button"
                     onClick={(e) => void requestOpenReviewScreen(e)}
                     className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
@@ -2152,9 +2213,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 data-testid="question-navigator"
                 className="panel mt-6 p-4 sm:p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line">
                   <div
-                    className="flex flex-wrap items-center gap-4"
+                    className="-mb-px flex flex-wrap items-center gap-4"
                     role="group"
                     aria-label="Filter questions"
                   >
@@ -2187,7 +2248,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     </button>
                   </div>
 
-                  <span className="text-note text-ink-faint tabular-nums">
+                  <span className="py-2 text-note text-ink-faint tabular-nums">
                     {answeredCount}/{totalQuestions} answered
                   </span>
                 </div>
@@ -2217,25 +2278,25 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                           aria-label={itemAriaLabel}
                           aria-current={isCurrent ? 'step' : undefined}
                           onClick={() => jumpToQuestion(item.itemPosition)}
-                          className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2.5 text-note font-medium tabular-nums transition-colors ${
+                          className={`inline-flex min-h-11 w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
                             isCurrent
-                              ? isFlagged
-                                ? 'border-accent bg-warn/[0.08] text-accent'
-                                : 'border-accent bg-raised text-accent'
+                              ? 'border-accent bg-raised text-ink ring-1 ring-accent'
                               : isFlagged
                                 ? isAnswered
-                                  ? 'border-warn/60 bg-warn/[0.08] text-ink hover:border-warn'
-                                  : 'border-dashed border-warn/60 bg-warn/[0.08] text-ink-muted hover:border-warn hover:text-ink'
+                                  ? 'border-warn bg-raised text-ink hover:border-ink-muted'
+                                  : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
                                 : isAnswered
-                                  ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
-                                  : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
+                                  ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
+                                  : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
                           }`}
                         >
                           <span>{item.itemPosition + 1}</span>
                           {isAnswered && (
                             <span
                               aria-hidden="true"
-                              className="size-1.5 rounded-full bg-ok"
+                              className={`size-1.5 rounded-full ${
+                                isCurrent ? 'bg-ink' : 'bg-ink-muted'
+                              }`}
                             />
                           )}
                           {isFlagged && (
@@ -2249,6 +2310,29 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     })}
                   </div>
                 )}
+
+                <div
+                  aria-hidden="true"
+                  data-testid="question-navigator-legend"
+                  className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3 text-note text-ink-faint"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-1.5 rounded-full bg-ink-muted" />
+                    Answered
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-xs border border-dashed border-line-strong bg-canvas" />
+                    Unanswered
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Flag className="size-3 text-warn" />
+                    Flagged
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-xs border border-accent bg-raised" />
+                    Current
+                  </span>
+                </div>
               </section>
             </>
           )}
@@ -2264,7 +2348,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 ref={reviewHeadingRef}
                 id="review-heading"
                 tabIndex={-1}
-                className="font-display text-display text-ink outline-none focus:outline-none focus-visible:outline-none"
+                className="rounded-sm font-display text-display text-ink focus:outline-none"
               >
                 Review before submitting
               </h1>
@@ -2278,7 +2362,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <dt className="text-note text-ink-faint">Answered</dt>
                   <dd
                     data-testid="review-answered-count"
-                    className="mt-1 text-lead font-medium text-ok tabular-nums"
+                    className="mt-1 text-lead font-medium text-ink tabular-nums"
                   >
                     {answeredCount}
                   </dd>
@@ -2332,21 +2416,21 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                         <div className="flex flex-wrap items-center gap-2 text-note tabular-nums">
                           {chosenOption ? (
-                            <span className="tag border-accent/40 bg-accent/10 text-accent">
+                            <span className="tag text-ink">
                               Selected {chosenOption.displayLetter}
                             </span>
                           ) : (
-                            <span className="tag border-warn/45 bg-warn/10 text-warn">
+                            <span className="tag text-warn">
                               Unanswered
                             </span>
                           )}
                           {isFlagged && (
-                            <span className="tag border-warn/45 bg-warn/10 text-warn">
+                            <span className="tag text-warn">
                               Flagged
                             </span>
                           )}
                           {isPendingLocal && (
-                            <span className="tag border-warn/45 bg-warn/10 text-warn">
+                            <span className="tag text-bad">
                               Not saved yet
                             </span>
                           )}
@@ -2363,7 +2447,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <div
                     role="alert"
                     data-testid="pre-submit-flush-guard"
-                    className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
+                    className="panel mt-6 border-l-2 border-l-warn p-5"
                   >
                     <h2 className="text-body font-medium text-ink">
                       Some answers are saved on this device only
@@ -2396,23 +2480,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <div
                     role="alert"
                     data-testid="submit-error"
-                    className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
+                    className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
                   >
                     {submitError}
                   </div>
                 )}
 
-                <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    disabled={submitBusy || isEndedElsewhere}
-                    data-testid="review-back-button"
-                    onClick={() => closeReviewToQuestion()}
-                    className="btn-secondary"
-                  >
-                    Back to questions
-                  </button>
-
+                <div className="action-row mt-8">
                   <button
                     type="button"
                     disabled={submitBusy || savingForSubmit || isVerifying || isEndedElsewhere}
@@ -2425,6 +2499,16 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       : savingForSubmit
                         ? 'Saving answers…'
                         : submitButtonLabel}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={submitBusy || isEndedElsewhere}
+                    data-testid="review-back-button"
+                    onClick={() => closeReviewToQuestion()}
+                    className="btn-secondary"
+                  >
+                    Back to questions
                   </button>
                 </div>
               </div>
@@ -2443,7 +2527,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           data-testid="abandon-confirm-dialog"
           className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4"
         >
-          <div className="panel w-full max-w-md border-warn/50 bg-surface p-6">
+          <div className="panel w-full max-w-md border-line-strong bg-surface p-6">
             <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
               Abandon this topic test?
             </h2>
@@ -2462,7 +2546,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 disabled={abandonBusy}
                 data-testid="abandon-confirm"
                 onClick={() => void handleConfirmAbandon()}
-                className="btn-secondary border border-bad/50 text-bad"
+                className="btn-secondary text-bad"
               >
                 {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
               </button>
