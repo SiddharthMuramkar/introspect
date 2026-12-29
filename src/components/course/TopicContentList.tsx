@@ -70,7 +70,7 @@ export function TopicContentList({
   const rowSpacingClass =
     density === 'comfortable'
       ? 'min-h-11 py-2'
-      : 'min-h-10 py-1 leading-snug sm:min-h-0 sm:py-1.5';
+      : 'min-h-11 py-1 leading-snug sm:min-h-0 sm:py-1.5';
 
   const rowHorizontalClass = isCompact ? 'px-2 sm:px-2.5' : 'px-2.5';
   const rowLayoutClass = isCompact
