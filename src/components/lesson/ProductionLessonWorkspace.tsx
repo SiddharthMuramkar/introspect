@@ -1690,13 +1690,16 @@ export function ProductionLessonWorkspace({
         }
         if (status >= 200 && status < 300 && body) {
           const sessionData = body as SessionStateResponse;
-          hydrateFromSession(sessionData, {
-            preserveLocalView: options?.preserveLocalView ?? silent,
-          });
-          setRefreshError(null);
-
           // Open the step or quiz question named by `?beat=`, `?step=`, or `?view=quiz&question=` once
           const deepLinkKey = `${lessonId}::${initialBeatId ?? ''}::${initialStepNumber ?? ''}::${initialView ?? ''}::${initialQuizQuestionNumber ?? ''}`;
+          const preserveLookupView =
+            initialFromLookup &&
+            lookupModeActiveRef.current &&
+            appliedDeepLinkKeyRef.current === deepLinkKey;
+          hydrateFromSession(sessionData, {
+            preserveLocalView: options?.preserveLocalView ?? (silent || preserveLookupView),
+          });
+          setRefreshError(null);
           const targetBeatIndex =
             silent || appliedDeepLinkKeyRef.current === deepLinkKey || initialView === 'quiz' || initialView === 'complete'
               ? null

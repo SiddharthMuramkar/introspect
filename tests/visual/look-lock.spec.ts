@@ -251,7 +251,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 129 canonical screenshots and runtime design geometry', async ({
+  test('captures all 132 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -334,7 +334,65 @@ test.describe('Look-lock visual capture suite', () => {
         await details.locator('summary').click();
       }
     }
+    // Keep "Exam words", "Where the exam guide and today's docs differ", and every inner
+    // guide-difference entry closed in `about-exam-open` (#187, #188).
+    await expect(page.getByTestId('overview-section-words')).toHaveJSProperty('open', false);
+    await expect(page.getByTestId('overview-section-differences')).toHaveJSProperty('open', false);
+    const diffEntryDetails = page.locator('[data-testid^="guide-diff-item-"]');
+    const diffEntryCount = await diffEntryDetails.count();
+    expect(diffEntryCount).toBeGreaterThan(0);
+    for (let i = 0; i < diffEntryCount; i += 1) {
+      await expect(diffEntryDetails.nth(i)).toHaveJSProperty('open', false);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
     await captureFullPage(page, captureDir, viewportId, 'about-exam-open');
+
+    // `about-exam-words` (#188): ONLY "Exam words" open (all other top-level rows closed)
+    await page.goto('/course/overview');
+    await expect(page.getByTestId('course-overview-hero')).toBeVisible();
+    await page.getByTestId('overview-section-words').locator(':scope > summary').click();
+    await expect(page.getByTestId('overview-section-words')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('overview-exam-words')).toBeVisible();
+    for (const closedId of [
+      'overview-section-areas',
+      'overview-section-objectives',
+      'overview-section-exclusions',
+      'overview-section-scoring',
+      'overview-section-logistics',
+      'overview-section-differences',
+    ]) {
+      await expect(page.getByTestId(closedId)).toHaveJSProperty('open', false);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await captureFullPage(page, captureDir, viewportId, 'about-exam-words');
+
+    // `about-exam-differences` (#187): ONLY "Where the exam guide and today's docs differ" open,
+    // with its first entry open and all other entries & top-level rows closed
+    await page.goto('/course/overview');
+    await expect(page.getByTestId('course-overview-hero')).toBeVisible();
+    await page.getByTestId('overview-section-differences').locator(':scope > summary').click();
+    await expect(page.getByTestId('overview-section-differences')).toHaveJSProperty('open', true);
+    const firstDiffEntry = page.getByTestId('guide-diff-item-diff_ll_01_stop_reason_values');
+    await firstDiffEntry.locator(':scope > summary').click();
+    await expect(firstDiffEntry).toHaveJSProperty('open', true);
+    await expect(firstDiffEntry).toContainText('Exam guide:');
+    await expect(firstDiffEntry).toContainText('Today:');
+    for (const closedId of [
+      'overview-section-areas',
+      'overview-section-objectives',
+      'overview-section-exclusions',
+      'overview-section-scoring',
+      'overview-section-logistics',
+      'overview-section-words',
+    ]) {
+      await expect(page.getByTestId(closedId)).toHaveJSProperty('open', false);
+    }
+    const allDiffEntries = page.locator('[data-testid^="guide-diff-item-"]');
+    for (let i = 1; i < (await allDiffEntries.count()); i += 1) {
+      await expect(allDiffEntries.nth(i)).toHaveJSProperty('open', false);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await captureFullPage(page, captureDir, viewportId, 'about-exam-differences');
 
     // Part-way learner: completes Lesson 1.1.1 with 1 of 3 quiz right (for #152)
     // and Lesson 3.1.1 with 3 of 3 quiz right, with NO Topic score in 65%-79%.
@@ -1167,6 +1225,7 @@ test.describe('Look-lock visual capture suite', () => {
     await freezeBrowserClock(page, ttSubmitIso);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
+    await expect(page.locator('[data-testid^="results-item-guide-diff-"]')).toHaveCount(0);
     await captureFullPage(page, captureDir, viewportId, 'test-results-pass');
 
     // Same-day practice Topic Test run (#148): test-results-practice (all right), test-start-practice, topic-practice
@@ -1330,6 +1389,7 @@ test.describe('Look-lock visual capture suite', () => {
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
     await expect(page.getByTestId('mock-exam-results-view')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid^="results-item-guide-diff-"]')).toHaveCount(0);
     await captureFullPage(page, captureDir, viewportId, 'mock-results');
 
     // `mocks-new-scenarios` (#189): Mock Exam 1 submitted, two scenarios still new
@@ -2322,6 +2382,52 @@ test.describe('Look-lock visual capture suite', () => {
     await captureFullPage(page, captureDir, viewportId, 'test-results-round-done');
 
     // =========================================================================
+    // 7e. Ticket #187 new state (1): `test-results-difference`
+    // Isolated learner submitting mock-exam-2 whose Q1 (`item_ll_m2s1_01_v1`) is the
+    // single question linked in `question-differences.yaml` and appears in no other picture.
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_187_diff_${viewportId}`,
+      email: 'visual-187-diff@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-2');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    const diffAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    // Miss Q1 (linked to diff_ll_01_stop_reason_values) and pass Q2-Q4 so the default
+    // Missed (1) filter focuses directly on Q1 with its Summary box showing Exam guide: & Today:.
+    for (let pos = 0; pos < 4; pos += 1) {
+      if (pos > 0) await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos === 0 ? 'option-B' : 'option-A').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    const diffSubmitIso = '2026-06-15T14:12:30.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: diffSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, diffSubmitIso);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(new RegExp(`/attempts/${diffAttemptId}/results$`), {
+      timeout: 15_000,
+    });
+    const diffSummaryBlock = page.getByTestId('results-item-guide-diff-0');
+    await expect(diffSummaryBlock).toBeVisible({ timeout: 15_000 });
+    await expect(diffSummaryBlock).toContainText('Exam guide:');
+    await expect(diffSummaryBlock).toContainText('Today:');
+    await captureFullPage(page, captureDir, viewportId, 'test-results-difference');
+
+    // =========================================================================
     // 8. Frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
     await signInVisualLearner(page, {
@@ -2574,7 +2680,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 129 canonical screenshots exist for this viewport
+    // Verify all 132 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);
