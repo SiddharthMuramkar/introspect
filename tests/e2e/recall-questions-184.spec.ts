@@ -112,6 +112,16 @@ test.describe('Recall questions (#184)', () => {
     }
   });
 
+  test.afterEach(async ({ page }) => {
+    const origin = page.url().startsWith('http')
+      ? new URL(page.url()).origin
+      : `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`;
+    await page.request.post('/api/tutor/test-adapter', {
+      headers: { 'content-type': 'application/json', origin },
+      data: { reset: true, fixedNowIso: null, deterministicShuffle: false },
+    });
+  });
+
   test('Day 1 miss appears on Day 2, Skip today hides until Day 3, and /questions handles leaks, Tutor, refresher, end screen, and reload', async ({
     page,
   }) => {

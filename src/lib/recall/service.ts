@@ -19,7 +19,10 @@ import { WidgetAssetSchema, type ConceptCheckAssetDocument } from '@/lib/content
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { dbQuery, getDbPool, withTransaction } from '@/lib/db/pool';
-import { getServerClock } from '@/lib/testing/adapters';
+import {
+  getServerClock,
+  isDeterministicShuffleEnabled,
+} from '@/lib/testing/adapters';
 import {
   addLocalCalendarDays,
   resolveLocalCalendarDate,
@@ -306,6 +309,18 @@ function deterministicShuffleOptions<T extends { id: string }>(
   avoidOrder?: readonly string[] | null
 ): T[] {
   if (options.length <= 1) return [...options];
+
+  if (isDeterministicShuffleEnabled()) {
+    const copy = [...options];
+    if (
+      Array.isArray(avoidOrder) &&
+      avoidOrder.length === copy.length &&
+      copy.every((opt, idx) => opt.id === avoidOrder[idx])
+    ) {
+      return [...copy.slice(1), copy[0]];
+    }
+    return copy;
+  }
 
   const rankFor = (optId: string, salt: string): string =>
     crypto.createHash('sha256').update(`${seed}:${salt}:${optId}`).digest('hex');

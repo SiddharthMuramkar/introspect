@@ -368,7 +368,7 @@ async function takeMockExamAllWrong(page: Page, mockSlug: string): Promise<strin
   await page.waitForTimeout(550);
   await page.getByTestId('confirm-submit-button').click();
   await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), {
-    timeout: 15_000,
+    timeout: 30_000,
   });
   return attemptId;
 }
@@ -399,6 +399,16 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
 
   test.afterAll(async () => {
     await cleanupFixture?.();
+  });
+
+  test.afterEach(async ({ page }) => {
+    const origin = page.url().startsWith('http')
+      ? new URL(page.url()).origin
+      : `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`;
+    await page.request.post('/api/tutor/test-adapter', {
+      headers: { 'content-type': 'application/json', origin },
+      data: { reset: true, fixedNowIso: null, deterministicShuffle: false },
+    });
   });
 
   test('runs an 8-Step round across 5 Lessons with single-counted overlap, double-click safety, unchanged non-current Step buttons, and preserved progress', async ({

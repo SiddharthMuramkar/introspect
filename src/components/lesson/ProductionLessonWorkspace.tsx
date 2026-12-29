@@ -122,6 +122,13 @@ import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
 import {
+  LESSON_BOTTOM_BAR_SHELL_CLASS,
+  MOBILE_ASK_TUTOR_BUTTON_CLASS,
+  MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS,
+  TUTOR_COMPOSER_SHELL_CLASS,
+  TUTOR_COMPOSER_TEXTAREA_CLASS,
+} from '@/components/lesson/lesson-chrome-styles';
+import {
   computeLessonQuizProgress,
   LessonEndScreen,
   LessonQuizNavButtons,
@@ -578,8 +585,7 @@ export function LessonPersistentBottomBar({
   );
   const showSeeQuizResult =
     lessonCompleted && !quizRetakeInProgress && quizQuestions.length > 0 && allQuizGraded;
-  const bottomBarShellClass =
-    'shrink-0 border-t border-line bg-surface/95 shadow-[inset_0_1px_0_rgb(252_224_177/0.09),0_-10px_24px_-12px_rgba(0,0,0,0.85)] backdrop-blur-sm';
+  const bottomBarShellClass = LESSON_BOTTOM_BAR_SHELL_CLASS;
 
   const errorBanner = progressSignedOut ? (
     <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
@@ -597,7 +603,7 @@ export function LessonPersistentBottomBar({
       type="button"
       onClick={onOpenTutorSheet}
       data-testid="open-tutor-sheet-button"
-      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-raised px-3 py-2 text-ui leading-tight font-medium whitespace-nowrap text-ink transition-colors hover:border-accent/65 hover:bg-[#232c3b] lg:hidden"
+      className={MOBILE_ASK_TUTOR_BUTTON_CLASS}
     >
       Ask the Tutor
     </button>
@@ -645,7 +651,7 @@ export function LessonPersistentBottomBar({
               type="button"
               onClick={onOpenTutorSheet}
               data-testid="open-tutor-sheet-button"
-              className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-accent/35 bg-raised px-4 py-2 text-ui leading-tight font-medium text-ink transition-colors hover:border-accent/65 hover:bg-[#232c3b]"
+              className={MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS}
             >
               Ask the Tutor
             </button>
@@ -5452,7 +5458,7 @@ export function ProductionLessonWorkspace({
                 handleSendMessage();
               }}
             >
-              <div className="flex items-end gap-2 rounded-3xl border border-[#5e6b84] bg-canvas p-1.5 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent">
+              <div className={TUTOR_COMPOSER_SHELL_CLASS}>
                 <label htmlFor="lesson-tutor-composer" className="sr-only">
                   Ask about this step
                 </label>
@@ -5474,7 +5480,7 @@ export function ProductionLessonWorkspace({
                       ? 'Tutor paused until your active test ends'
                       : 'Ask about this step'
                   }
-                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3 py-2 text-[16px] leading-normal text-ink outline-none lg:text-ui placeholder:text-ink-faint"
+                  className={TUTOR_COMPOSER_TEXTAREA_CLASS}
                 />
                 {tutorBusy ? (
                   <button

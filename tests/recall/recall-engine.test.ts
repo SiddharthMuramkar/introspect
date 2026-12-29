@@ -37,6 +37,7 @@ import {
   createInMemoryPineconeAdapter,
   mintTestSessionToken,
   resetAllTestAdapters,
+  setDeterministicShuffleForTests,
   setLithosAdapter,
   setPineconeAdapter,
   setServerClock,
@@ -1284,6 +1285,55 @@ describe('Recall questions engine (#184)', () => {
         `UPDATE lessons SET blueprint_json = $3::jsonb WHERE content_release_id = $1 AND lesson_id = $2`,
         [releaseId, 'topic-1-1-lesson-1', origBlueprintJson]
       );
+    }
+  });
+
+  it('preserves authored option order on first visit and rotates on revisit when deterministic shuffle is enabled', async () => {
+    const learner = await createTestLearner('detshuffle');
+    const clock = createFixedClock('2026-06-01T14:00:00.000Z');
+    setServerClock(clock);
+    setDeterministicShuffleForTests(true);
+    try {
+      await recordLessonQuizMiss({
+        learnerId: learner.id,
+        lessonId: 'topic-1-1-lesson-1',
+        beatId: 'beat_2_stop_checks',
+        quizAssetId: 'asset_ll_d1_quiz_3',
+        now: clock.now(),
+      });
+
+      const authoredOrder = [
+        'opt_rcd1q3c2k7m1',
+        'opt_rcd1q3d3v8n2',
+        'opt_rcd1q3d4x9p3',
+        'opt_rcd1q3d5w2q4',
+      ];
+
+      clock.set('2026-06-02T14:00:00.000Z');
+      const day2 = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+      expect(day2).not.toBeNull();
+      const orderDay2 = (day2!.surfaces[0].state as { options: Array<{ id: string }> }).options.map(
+        (o) => o.id
+      );
+      expect(orderDay2).toEqual(authoredOrder);
+
+      await recordRecallSurfaceAnswer({
+        sessionId: day2!.sessionId,
+        learnerId: learner.id,
+        surfaceId: day2!.questions[0].surfaceId,
+        isCorrect: false,
+        now: clock.now(),
+      });
+
+      clock.set('2026-06-03T14:00:00.000Z');
+      const day3 = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+      expect(day3).not.toBeNull();
+      const orderDay3 = (day3!.surfaces[0].state as { options: Array<{ id: string }> }).options.map(
+        (o) => o.id
+      );
+      expect(orderDay3).toEqual([...authoredOrder.slice(1), authoredOrder[0]]);
+    } finally {
+      setDeterministicShuffleForTests(false);
     }
   });
 });
