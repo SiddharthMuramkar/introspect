@@ -1,0 +1,136 @@
+asset_id: asset_d3_t1_l2_split_file_lab
+lesson_id: topic-3-1-lesson-2
+widget_kind: what_if_lab
+title: "Split a 230-line CLAUDE.md"
+task_statement_ids:
+  - "3.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they split a 230-line CLAUDE.md for the cooking site into tone (15 lines),
+  recipe layout (120 lines), and video subtitles (95 lines). Leaving a part in CLAUDE.md or moving
+  it to a rule file without paths still loads those lines at every start; adding paths removes
+  them from the start and loads them only for matching files. Do not reveal that rules without
+  paths still load at the start or tell them which parts to scope before they test.
+lab:
+  form: guess_and_run
+  goal: "Start with as few lines as you can, and let no task lack its rules."
+  controls:
+    - type: options
+      id: tone
+      label: "Tone (15 lines)"
+      start: claude_md
+      options:
+        - { id: claude_md, label: "Stays in `CLAUDE.md`" }
+        - { id: rule_no_paths, label: "Rule file without `paths`" }
+        - { id: rule_with_paths, label: "Rule file with `paths`: newsletter" }
+    - type: options
+      id: recipes
+      label: "How recipe files are laid out (120 lines)"
+      start: claude_md
+      options:
+        - { id: claude_md, label: "Stays in `CLAUDE.md`" }
+        - { id: rule_no_paths, label: "Rule file without `paths`" }
+        - { id: rule_with_paths, label: "Rule file with `paths`: recipes" }
+    - type: options
+      id: subtitles
+      label: "Video subtitles (95 lines)"
+      start: claude_md
+      options:
+        - { id: claude_md, label: "Stays in `CLAUDE.md`" }
+        - { id: rule_no_paths, label: "Rule file without `paths`" }
+        - { id: rule_with_paths, label: "Rule file with `paths`: subtitles" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_shorter_ok, label: "Shorter start, nothing missing" }
+      - { id: guess_shorter_missing, label: "Shorter start, something missing" }
+      - { id: guess_not_shorter, label: "No shorter start" }
+  rows:
+    - id: start_lines
+      title: "Lines at the start"
+      outcomes:
+        - when: { tone: rule_with_paths, recipes: rule_with_paths, subtitles: rule_with_paths }
+          right: true
+          text: "0 lines at the start."
+        - when: { tone: [claude_md, rule_no_paths], recipes: rule_with_paths, subtitles: rule_with_paths }
+          right: true
+          text: "15 lines at the start."
+        - when: { tone: rule_with_paths, recipes: rule_with_paths, subtitles: [claude_md, rule_no_paths] }
+          right: false
+          text: "95 lines at the start."
+        - when: { tone: [claude_md, rule_no_paths], recipes: rule_with_paths, subtitles: [claude_md, rule_no_paths] }
+          right: false
+          text: "110 lines at the start."
+        - when: { tone: rule_with_paths, recipes: [claude_md, rule_no_paths], subtitles: rule_with_paths }
+          right: false
+          text: "120 lines at the start."
+        - when: { tone: [claude_md, rule_no_paths], recipes: [claude_md, rule_no_paths], subtitles: rule_with_paths }
+          right: false
+          text: "135 lines at the start."
+        - when: { tone: rule_with_paths, recipes: [claude_md, rule_no_paths], subtitles: [claude_md, rule_no_paths] }
+          right: false
+          text: "215 lines at the start."
+        - when: { tone: [claude_md, rule_no_paths], recipes: [claude_md, rule_no_paths], subtitles: [claude_md, rule_no_paths] }
+          right: false
+          text: "230 lines at the start."
+    - id: fix_recipe
+      title: "Fix a recipe"
+      outcomes:
+        - when: { tone: [claude_md, rule_no_paths] }
+          right: true
+          text: "Has its rules."
+        - when: { tone: rule_with_paths }
+          right: false
+          text: "Lacks the tone."
+    - id: correct_subtitle
+      title: "Correct a subtitle"
+      outcomes:
+        - when: { tone: [claude_md, rule_no_paths] }
+          right: true
+          text: "Has its rules."
+        - when: { tone: rule_with_paths }
+          right: false
+          text: "Lacks the tone."
+    - id: write_newsletter
+      title: "Write the newsletter"
+      outcomes:
+        - right: true
+          text: "Has its rules."
+  results:
+    - when: { tone: [claude_md, rule_no_paths], recipes: rule_with_paths, subtitles: rule_with_paths }
+      line: "Shorter start, nothing missing: 15 lines at the start."
+      why: "Both long specialty sections carry `paths:` so they wait for their own files, while the 15-line tone loads at every start so every task has it."
+      note: "Keeping the tone in `CLAUDE.md` or in a rule file without `paths` gives the same 15-line start—both load in every session."
+    - when: { tone: rule_with_paths, recipes: rule_with_paths, subtitles: rule_with_paths }
+      line: "Shorter start, something missing: 0 lines at the start."
+      why: "Scoping the tone to the newsletter trims those 15 lines at the start, but fixing a recipe or correcting a subtitle now lacks the tone."
+    - when: { tone: rule_with_paths, recipes: rule_with_paths, subtitles: [claude_md, rule_no_paths] }
+      line: "Shorter start, something missing: 95 lines at the start."
+      why: "Video subtitles still load at every start without `paths:`, and scoping the tone to the newsletter leaves recipes and subtitles without it."
+    - when: { tone: rule_with_paths, recipes: [claude_md, rule_no_paths], subtitles: rule_with_paths }
+      line: "Shorter start, something missing: 120 lines at the start."
+      why: "Recipe layout still loads at every start without `paths:`, and scoping the tone to the newsletter leaves recipes and subtitles without it."
+    - when: { tone: rule_with_paths, recipes: [claude_md, rule_no_paths], subtitles: [claude_md, rule_no_paths] }
+      line: "Shorter start, something missing: 215 lines at the start."
+      why: "Both long sections still load at every start without `paths:`, and scoping the tone to the newsletter leaves recipes and subtitles without it."
+    - when: { tone: [claude_md, rule_no_paths], recipes: rule_with_paths, subtitles: [claude_md, rule_no_paths] }
+      line: "Shorter start, nothing missing: 110 lines at the start."
+      why: "Moving recipe layout behind `paths:` cut 120 lines, but the 95-line video subtitles still load at every start (a rule file without `paths` loads at the start too)."
+    - when: { tone: [claude_md, rule_no_paths], recipes: [claude_md, rule_no_paths], subtitles: rule_with_paths }
+      line: "Shorter start, nothing missing: 135 lines at the start."
+      why: "Moving video subtitles behind `paths:` cut 95 lines, but the 120-line recipe layout still loads at every start (a rule file without `paths` loads at the start too)."
+    - when: { tone: claude_md, recipes: claude_md, subtitles: claude_md }
+      line: "No shorter start: all 230 lines load at the start."
+      why: "All three parts stay in `CLAUDE.md`, so Claude loads recipe layout and video subtitle rules even when you only write the newsletter."
+    - when:
+        - { tone: rule_no_paths, recipes: [claude_md, rule_no_paths], subtitles: [claude_md, rule_no_paths] }
+        - { tone: claude_md, recipes: rule_no_paths, subtitles: [claude_md, rule_no_paths] }
+        - { tone: claude_md, recipes: claude_md, subtitles: rule_no_paths }
+      line: "No shorter start: all 230 lines still load at the start."
+      why: "A rule file without `paths` still loads at every start alongside `CLAUDE.md`, so moving sections there keeps the same 230-line start."

@@ -39,8 +39,9 @@ out_of_scope_guardrails:
       command hooks rather than enterprise directory sync or cloud network controls.
 
 widget_asset_ids:
-  - asset_d3_t1_l3_settings_hooks_inspector
+  - asset_d3_t1_l3_rule_place_lab
   - asset_d3_t1_l3_tiers_check
+  - asset_d3_t1_l3_settings_hooks_inspector
   - asset_d3_t1_l3_enforced_config_check
 
 quiz_asset_ids:
@@ -57,26 +58,27 @@ teaching_beats:
       a tool executes, making them mandatory for security and compliance boundaries.
     exam_traps:
       - "Adding uppercase NEVER RUN DROP TABLE warnings to CLAUDE.md instead of adding settings.json deny rules or PreToolUse hooks"
-    check_goal: "Learner separates advisory workflow norms from policies that must be enforced deterministically."
+    check_goal: "Learner places three rules across CLAUDE.md, permission rules, PreToolUse scripts, and PostToolUse scripts so all three work without blocking good edits."
     asset_ids:
-      - asset_d3_t1_l3_settings_hooks_inspector
+      - asset_d3_t1_l3_rule_place_lab
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
       - "claude-code/hooks#block-the-action-when-a-hook-fails"
       - "claude-code/hooks#other-exit-codes"
       - "claude-code/hooks#exit-code-2"
+      - "claude-code/hooks#pretooluse-decision-control"
     learner:
       title: "Move hard rules out of CLAUDE.md"
       explain: |
-        Rules in `CLAUDE.md` are suggestions Claude reads and tries to follow, so it can still bend one while debugging a hard problem. Rules in `settings.json` and **command hooks**—shell scripts Claude Code runs at fixed moments—are enforced in code every time, such as right before a tool executes.
+        Standing rules can live in four places: `CLAUDE.md` (guidance Claude reads), a `settings.json` permission rule, a `PreToolUse` script, or a `PostToolUse` script. Each behaves differently before and after a tool runs.
 
-        Suppose a checkout repo stores live payment credentials in `.env` and forbids `rm -rf`. Uppercase warnings in `CLAUDE.md` never create a hard stop. Put non-negotiable bans in `permissions.deny` or a command hook, and keep live credentials out of committed `.claude/settings.json` so secrets stay out of shared git files.
-      try_it: "QuarryDB commits the .claude/settings.json below to git. Find the entry that shouldn't reach everyone who clones the repo, remove it, and click Check my work."
-      opener: "Suppose a contractor clones the QuarryDB repo tomorrow. What would they get from `.claude/settings.json` on their first run?"
+        Even enforced checks only guard Claude's own tool calls. Blocking Claude from opening a folder stops its file tools, though a program Claude starts could still open that folder. And an index script triggered by Claude's edit tools runs after those edit tools—not after a shell command.
+      try_it: "All three rules start in CLAUDE.md. Guess how many are kept, run it, then place each rule so all three work without blocking good edits."
+      opener: "All three rules start in `CLAUDE.md`. Guess how many are kept as things stand, run it, and test which place fits each kind of rule."
       starters:
-        - "When is CLAUDE.md still the right home?"
-        - "What happens if a setting appears in two files?"
-        - "How do static rules differ from hooks?"
+        - "Why could a program Claude starts still open a blocked folder?"
+        - "Why doesn't an edit hook run after a shell command?"
+        - "What is the difference between a PreToolUse and a PostToolUse script?"
 
   - beat_id: beat_2_settings_tiers
     title: "Settings Scope Precedence Hierarchy"
@@ -96,7 +98,7 @@ teaching_beats:
     learner:
       title: "Which settings file wins?"
       explain: |
-        Claude Code reads JSON settings from five levels, ranked highest to lowest:
+        Claude Code reads JSON settings from five levels, highest to lowest:
 
         1. **Managed settings** (organization policy)
         2. **Command line** (`--settings` for one session)
@@ -104,9 +106,9 @@ teaching_beats:
         4. **Shared project** (`.claude/settings.json`, committed for the team)
         5. **User** (`~/.claude/settings.json`, personal across all projects)
 
-        Developers can't override a managed value from their own settings files or with `--settings`; an administrator has to change it.
+        Higher levels win for single-value keys, and developers can't override managed values via settings files or `--settings`—though `--model` can still change a managed default model.
 
-        When two levels set the same single-value key—such as an order-team repo's default `model`—the higher level wins, while list fields like `permissions.allow` merge across levels. Because user settings sit at level 5, personal defaults stay below team and organization rules.
+        List fields like `permissions.allow` merge across levels, and a `deny` rule wins in any settings file, your own included.
       try_it: "Trace all four settings sources in the retention-policy scenario below to predict which cleanupPeriodDays value Claude Code applies."
       opener: "Rank the four sources in the scenario before you read the options. Which one has the final say, and does this key hold a single value or a list?"
       starters:
@@ -133,9 +135,13 @@ teaching_beats:
     learner:
       title: "How deny, ask, and allow combine"
       explain: |
-        Claude Code checks `Tool(pattern)` rules in strict order across every active level: **`deny` first, then `ask`, then `allow`**. The first match decides—a project or managed `deny` like `Bash(aws *)` still blocks a local `allow` like `Bash(aws s3 ls)`.
+        Five rules govern shared `.claude/settings.json` files:
 
-        Keep `allow` narrow (such as `Bash(npm test *)`, which also matches plain `npm test` but, because of the space, not `npm test-all`), use `ask` for actions you want to approve, such as `Bash(git commit *)`, and block risky commands in `deny` (omitting the space on `Bash(git push --force*)` blocks `--force-with-lease` too). Remove wildcard `Bash(*)` and `defaultMode: "bypassPermissions"`—current Claude Code ignores `bypassPermissions` in project settings (older versions applied it anywhere), and bypass mode belongs only in disposable containers.
+        - **Order:** Claude Code checks `deny`, then `ask`, then `allow` across every file; the first match wins.
+        - **Word boundary:** a space before `*` in `Bash(npm test *)` matches `npm test` and arguments, not `npm test-all`; without a space, `Bash(git push --force*)` catches `--force-with-lease` too.
+        - **Narrow allows:** replace broad `Bash(*)` with exact safe commands, and put risky ones in `ask` or `deny`.
+        - **No bypass mode:** `defaultMode: "bypassPermissions"` in a project file has no effect today; remove it.
+        - **No secrets:** keep live API keys out of committed `.claude/settings.json`.
       try_it: "Repair QuarryDB's .claude/settings.json below (QuarryDB uses pnpm) so it allows safe read, test, and lint commands, prompts before commits, blocks destructive commands and secrets, and keeps credentials out of git. Click Check my work until zero errors and warnings remain."
       opener: "Read QuarryDB's permission lists as if you were Claude Code. Pick a few commands: what would happen to each one?"
       starters:
@@ -150,8 +156,9 @@ teaching_beats:
       protecting frozen release directories), a PreToolUse command hook reads tool input JSON from
       standard input (stdin) and exits with status code 2 to deterministically block the tool call
       and feed stderr directly to Claude as actionable feedback; exit code 0 reports no objection
-      so normal permission checks still run (unless stdout emits structured JSON decision output),
-      while other non-zero codes are non-blocking hook errors by default.
+      so normal permission checks still run (unless stdout emits structured JSON decision output
+      including hookEventName and permissionDecision), while other non-zero codes are non-blocking
+      hook errors by default.
     exam_traps:
       - "Exiting with code 1 from a PreToolUse shell script and assuming it blocks the tool call like exit code 2"
       - "Using an `echo`-only PreToolUse hook that logs a warning without exiting 2 or returning JSON deny output"
@@ -163,22 +170,23 @@ teaching_beats:
       - "claude-code/hooks#block-the-action-when-a-hook-fails"
       - "claude-code/hooks#other-exit-codes"
       - "claude-code/hooks#exit-code-2"
+      - "claude-code/hooks#pretooluse-decision-control"
     learner:
       title: "Block a call with a hook script"
       explain: |
-        Narrow patterns can miss text inside a longer command, such as `--acl public-read`, which makes a cloud file public. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`** (standard input):
+        Narrow patterns miss flags inside longer commands, such as `--acl public-read`. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`**:
 
         ```bash
         #!/bin/bash
-        cmd=$(jq -r '.tool_input.command // ""') # jq reads JSON
-        echo "$cmd" | grep -q "public-read" || exit 0 # exit 0 if no match
+        cmd=$(jq -r '.tool_input.command // ""')
+        echo "$cmd" | grep -q "public-read" || exit 0
         echo "Blocked: keep cloud files private" >&2
-        exit 2 # <-- blocks the call
+        exit 2 # blocks the call
         ```
 
-        The script's **exit code** decides what happens:
-        - **`2`**: blocks the call and feeds `stderr` (`>&2`) to Claude.
-        - **`0`**: no objection (normal checks run), unless `stdout` returns JSON `hookSpecificOutput.permissionDecision: "deny"`.
+        The **exit code** decides what happens:
+        - **`2`**: blocks the call and sends `stderr` (`>&2`) to Claude.
+        - **`0`**: no objection, unless `stdout` returns JSON with `hookSpecificOutput.hookEventName` and `permissionDecision: "deny"` (omitting `hookEventName` makes the hook fail and lets the call go on).
         - **Other non-zero (`1`)**: non-blocking error; normal checks continue.
       try_it: "Predict what happens to both commands in the subtitle-studio scenario below, then click Check answer."
       opener: "In the subtitle-studio scenario below, one guard is a permission rule and the other is a script. What has to happen for each one to actually stop Claude?"
@@ -198,20 +206,21 @@ checked_facts:
     steps:
       - beat_3_deny_ask_allow_precedence
   - id: failed_hook_lets_the_call_go_on
-    wrong_belief: "Any error in a hook script stops the tool call, so exit code 1 blocks it just like exit code 2."
-    fact: "The exam guide calls hooks a guarantee, but today a PreToolUse hook script that fails, for example with exit code 1, lets the call go on by default, while exit code 2 blocks it."
+    wrong_belief: "Any error in a hook script or JSON reply stops the tool call, so exit code 1 or JSON without hookEventName blocks it just like exit code 2."
+    fact: "The exam guide calls hooks a guarantee, but today a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2 or JSON with hookEventName blocks it."
     sources:
       - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
       - "claude-code/hooks#block-the-action-when-a-hook-fails"
       - "claude-code/hooks#other-exit-codes"
       - "claude-code/hooks#exit-code-2"
+      - "claude-code/hooks#pretooluse-decision-control"
     official_url: "https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails"
     steps:
       - beat_1_advisory_vs_enforced
       - beat_4_command_hooks_exit_2
   - id: allow_makes_no_exception_to_deny
-    wrong_belief: "A more exact allow rule, or one in a settings file with a higher rank, makes an exception to a deny rule."
-    fact: "An allow rule cannot make an exception to a deny rule, even if it is more exact or is in another settings file, because Claude Code checks all deny rules first."
+    wrong_belief: "A more exact allow rule, or one in a higher-ranked settings file, overrides a deny rule in your own settings file."
+    fact: "A deny rule in any settings file, including your own ~/.claude/settings.json, beats every ask and allow rule, while for single values higher tiers win except that --model can still change a managed default."
     sources:
       - "claude-code/permissions#manage-permissions"
       - "claude-code/permissions#settings-precedence"

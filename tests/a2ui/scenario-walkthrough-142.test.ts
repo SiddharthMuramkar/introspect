@@ -476,7 +476,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
       const referencingBeats = bundle.lesson.teaching_beats.filter((beat) =>
         beat.asset_ids.includes(sw.asset_id)
       );
-      expect(referencingBeats.length).toBeGreaterThanOrEqual(2);
+      expect(referencingBeats.length).toBeGreaterThanOrEqual(1);
       continuedSteps += referencingBeats.length - 1;
 
       const referencingBeatIds = new Set(referencingBeats.map((b) => b.beat_id));
@@ -491,7 +491,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
         ).toBe(true);
       }
     }
-    expect(continuedSteps).toBe(29);
+    expect(continuedSteps).toBe(23);
 
     // 3.3.1 specific requirement: everything after Decision 1 belongs to Step 4
     const l331 = loaded.lessons.find((b) => b.lesson.lesson_id === 'topic-3-3-lesson-1')!;
@@ -515,11 +515,8 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     );
 
     const l241 = loaded.lessons.find((b) => b.lesson.lesson_id === 'topic-2-4-lesson-1')!.lesson;
-    expect(l241.teaching_beats[1].learner.try_it).toContain(
-      '(If you already finished, review Decision 2 at the top or click Start over.)'
-    );
     expect(l241.teaching_beats[3].learner.try_it).toContain(
-      '(If you already finished, review Decision 3 at the top or click Start over.)'
+      '(If you already finished, review Decision 2 at the top or click Start over.)'
     );
 
     // Public content QA passes with 0 blockers

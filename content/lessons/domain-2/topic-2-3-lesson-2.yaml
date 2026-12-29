@@ -173,7 +173,7 @@ teaching_beats:
 checked_facts:
   - id: who_decides_resource_or_tool
     wrong_belief: "Everything that only reads must be a resource, and tools are only for changes."
-    fact: "With a resource, the app decides how it reaches Claude, for example when a person attaches it, while with a tool, Claude decides when to call it."
+    fact: "With a resource, the app decides how it reaches Claude, for example when a person attaches it, while with a tool, Claude decides when to call it. A server can send notifications when a resource changes, but it can't put a resource into a chat."
     sources:
       - "mcp/spec-server-resources#user-interaction-model"
       - "mcp/spec-server-tools#user-interaction-model"
@@ -194,10 +194,11 @@ checked_facts:
       - beat_3_resource_templates
   - id: a_tool_can_only_read
     wrong_belief: "A tool always changes something, so a job that only reads can never be a tool."
-    fact: "Not every tool changes something: some tools just read, for example a tool that queries a database."
+    fact: "Not every tool changes something: some tools just read, such as a database query, and `tools/list` is how the app finds tools rather than something sent on every turn."
     sources:
       - "claude-code/mcp#mark-tools-that-are-safe-to-call-twice"
       - "mcp/architecture-overview#primitives"
+      - "mcp/spec-server-tools#user-interaction-model"
     official_url: "https://code.claude.com/docs/en/mcp#mark-tools-that-are-safe-to-call-twice"
     steps:
       - beat_1_resources_vs_tools

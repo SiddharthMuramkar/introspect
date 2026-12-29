@@ -71,11 +71,11 @@ teaching_beats:
     learner:
       title: "When a step must never be skipped"
       explain: |
-        An agent at a domain registrar must run `check_domain_owner` before `transfer_domain`. You can write that in the **system prompt**, the instructions Claude gets with every request. Claude will usually follow it. But in a long chat with a pushy caller, a step can still get skipped.
+        A registrar's agent must run `check_domain_owner` before `transfer_domain`. Putting that in the **system prompt** (instructions sent with every request) usually works, but in a long chat with a pushy caller, a step can still be skipped.
 
-        A rule in code works every time (the exam says *deterministic*). One way to add one is a **hook**: a small piece of your code that runs at a set moment in the agent's loop.
+        A rule in code runs every time (the exam says *deterministic*). One way is a **hook**: your code running at a set moment in the loop.
 
-        A `PreToolUse` hook runs right before a tool does, and it can block the call. That makes it a **prerequisite gate**: the tool stays locked until the required check has passed. A caller's word for it doesn't count.
+        A `PreToolUse` hook runs right before a tool and can block it, acting as a **prerequisite gate** until the check passes—a caller's word doesn't count. If a hook function crashes, the call isn't blocked unless its `onFailure` setting is `"block"`.
       try_it: "Read the four rules in the question below. Pick the two that belong in code, then click Check answer."
       opener: "Take Harborline's four rules one at a time. What would happen if Claude forgot this one in a single chat out of a thousand?"
       starters:
@@ -103,11 +103,11 @@ teaching_beats:
     learner:
       title: "One hook, many chats"
       explain: |
-        A busy server handles many chats at once in one running program. Picture a clinic with 150 patients chatting at the same moment. Each must pass `confirm_patient_dob` before the agent can call `reschedule_visit`.
+        A busy server handles many chats at once in one program. Picture a clinic with 150 patients chatting together: each must pass `confirm_patient_dob` before `reschedule_visit`.
 
-        The hook that guards `reschedule_visit` remembers nothing by itself. Your program writes down each pass, and the hook reads it. Keep one record per chat, under its `session_id`, which the SDK gives the hook with each call. In one shared variable, the first patient's pass would open everyone's chat.
+        The hook guarding `reschedule_visit` remembers nothing itself. Your program records each pass, and the hook reads it. Keep one record per chat under its `session_id`, which the SDK passes to every hook call. In one shared variable, the first patient's pass would unlock everyone's chat.
 
-        Then decide what the record says, and when it ends. A design can look fine at your desk and still fail on a busy morning.
+        A pass ends when the person leaves. Decide what the record stores too—a design can look fine at your desk and fail on a busy morning.
       try_it: "Make Decision 1 below: what should Harborline's record say after a check has passed? Then stop. Decision 2 belongs to step 4."
       opener: "For each option in Decision 1, say exactly what gets written down after a successful check. Then say what the hook reads when the next call comes in."
       starters:
@@ -129,16 +129,19 @@ teaching_beats:
       new theater case, and says how the setup should change.
     asset_ids:
       - asset_d1_t3_l1_approval_check
+    pinned_source_refs:
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+      - "agent-sdk/permissions#allow-and-deny-rules"
     learner:
       title: "Pause for a person's approval"
       explain: |
-        Some actions need a person's judgment, not a fixed rule. Running `rollback_migration` on a live database is one: someone should look at that exact call before it runs.
+        Some actions need a person's judgment, not a fixed rule—like `mcp__db__rollback_migration` on a live database.
 
-        In the Claude Agent SDK, you can pass a **callback** called `canUseTool`. A callback is a function you write that the SDK calls for you. When a tool call needs approval, `canUseTool` gets the tool's name and inputs. Your code shows them to a person and returns `allow`, with the original or edited inputs, or `deny`, with a reason that Claude can read.
+        In the Claude Agent SDK, pass a `canUseTool` **callback** (a function you write that the SDK calls). When a tool needs approval, `canUseTool` receives its name and inputs, shows them to a person, and returns `allow` (with original or edited inputs) or `deny` (with a reason Claude reads).
 
-        Two settings affect which calls need approval. Tools listed in `allowedTools` are approved in advance. `permissionMode: "bypassPermissions"` turns approval prompts off for the session.
+        Two settings skip approval prompts: `allowedTools` approves most listed tools in advance, and `permissionMode: "bypassPermissions"` turns prompts off for the session. Hooks still run first, also for tools in `allowedTools`.
       try_it: "Read the theater case below, find out why the manager wasn't asked, and click Check answer."
-      opener: "In the theater case, looking at seats should run freely and canceling a show should wait for a person. Follow one `cancel_show` call through the setup. Who or what decides at each point?"
+      opener: "In the theater case, looking at seats should run freely and canceling a show should wait for a person. Follow one `mcp__theater__cancel_show` call through the setup. Who or what decides at each point?"
       starters:
         - "When would I use a hook instead of canUseTool?"
         - "What does Claude do after a deny?"
@@ -164,16 +167,16 @@ teaching_beats:
     learner:
       title: "Hand a case to a person"
       explain: |
-        A verified traveler asks for a $1,400 rebooking. The agency's agent can approve up to $600, so it passes the case to a ticketing specialist. Some actions are barred to an agent altogether, even with approval. That person can't see the chat, or has no time to read it.
+        A verified traveler asks for a $1,400 rebooking. The agent can approve up to $600, so it passes the case to a specialist; some actions are barred altogether, even with approval. The specialist can't see the chat or read it all.
 
-        A **structured handoff** is a short record with named fields, so the specialist knows where to look. Four things let them decide:
+        A **structured handoff** is a short record with named fields so they can decide:
 
-        - who and what: the verified customer and booking IDs
-        - why the agent stopped: the exact policy rule, or *root cause*
+        - who and what: verified customer and booking IDs
+        - *root cause*: what went wrong for the customer and the policy rule that stopped the agent
         - how much is at stake
         - what the agent recommends doing next
 
-        If one is missing, the specialist has to find it while the traveler waits.
+        If one is missing, the specialist hunts for it while the traveler waits.
       try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, write the traveler's handoff from the text above for the Tutor to review."
       opener: "In Decision 2, imagine you're the Harborline specialist and one of these lands on your desk. For each one, what would you do first?"
       starters:
@@ -184,7 +187,7 @@ teaching_beats:
 checked_facts:
   - id: hook_guarantee_and_failure
     wrong_belief: "A rule in a hook always holds, even when the hook itself fails."
-    fact: "The exam guide says a rule in a hook is a guarantee and a rule in the prompt is not; today's docs add that an Agent SDK hook that crashes doesn't block the tool call, unless you set it to block on failure."
+    fact: "The exam guide says a rule in a hook is a guarantee and a rule in the prompt is not; today's docs add that an Agent SDK hook function that crashes doesn't block the tool call unless `onFailure` is `\"block\"`."
     sources:
       - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
       - "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
@@ -194,7 +197,7 @@ checked_facts:
       - beat_1_deterministic_vs_probabilistic
   - id: handoff_stands_alone
     wrong_belief: "The chat, or a note that says \"escalated\", is enough for the person who takes over."
-    fact: "The person who takes over may have no access to the chat, so the handoff itself must give the customer ID, the root cause, the refund amount and the recommended action."
+    fact: "The person who takes over may have no access to the chat, so the handoff itself must give the verified IDs, the root cause (what went wrong for the customer and the policy rule), the amount and the recommended action."
     sources:
       - "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=7"

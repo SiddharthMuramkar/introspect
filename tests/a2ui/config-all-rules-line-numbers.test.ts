@@ -219,7 +219,7 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
     ruleId: 'pretooluse_credit_cap_enforced',
     makeBroken: (ref) => {
       const broken = ref.hooks_config.replace(
-        '"node scripts/enforce-credit-cap.mjs"',
+        '"node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\""',
         `"echo 'Reminder: check credit limit'"`
       );
       return {
@@ -234,7 +234,7 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
     ruleId: 'posttooluse_ledger_normalization',
     makeBroken: (ref) => {
       const broken = ref.hooks_config.replace(
-        '"node scripts/normalize-ledger-payload.mjs"',
+        '"node \\"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\\""',
         '""'
       );
       return {
@@ -1052,192 +1052,6 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
       };
     },
   },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_three_lists',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      delete parsed.permissions.ask;
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"permissions":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_no_wildcard_allow',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.allow.push('Bash(*)');
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"Bash(*)"'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_allow_read',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.allow = parsed.permissions.allow.filter((r: string) => r !== 'Read');
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"allow":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_allow_test',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.allow = parsed.permissions.allow.filter(
-        (r: string) => !r.includes('test')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"allow":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_allow_lint',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.allow = parsed.permissions.allow.filter(
-        (r: string) => !r.includes('lint')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"allow":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_allow_diff',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.allow = parsed.permissions.allow.filter(
-        (r: string) => !r.includes('git diff')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"allow":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_ask_commits',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.ask = parsed.permissions.ask.filter(
-        (r: string) => !r.includes('git commit')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"ask":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_ask_migrations',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.ask = parsed.permissions.ask.filter(
-        (r: string) => !r.includes('db:migrate')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"ask":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_deny_secrets',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.deny = parsed.permissions.deny.filter(
-        (r: string) => !r.includes('.env')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"deny":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_deny_recursive_delete',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.deny = parsed.permissions.deny.filter(
-        (r: string) => !r.includes('rm -rf')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"deny":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_deny_force_push',
-    makeBroken: (ref) => {
-      const parsed = JSON.parse(ref.meridian_settings_json);
-      parsed.permissions.deny = parsed.permissions.deny.filter(
-        (r: string) => !r.includes('git push')
-      );
-      const broken = JSON.stringify(parsed, null, 2);
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"deny":'),
-      };
-    },
-  },
-  {
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    ruleId: 'meridian_settings_working_hook',
-    makeBroken: (ref) => {
-      const broken = ref.meridian_settings_json.replace(
-        '"node scripts/hooks/check-immutable-migrations.mjs"',
-        '""'
-      );
-      return {
-        files: { ...ref, meridian_settings_json: broken },
-        expectedFileId: 'meridian_settings_json',
-        expectedLine: findLine(broken, '"command": ""'),
-      };
-    },
-  },
-
   // =========================================================================
   // 10. 3.4.2 (5 rules)
   // =========================================================================
@@ -1519,6 +1333,44 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
         broken
           .split(/\r?\n/)
           .findIndex((l, idx) => idx >= declLine - 1 && l.includes('"type": "string"')) + 1;
+      return {
+        files: { ...ref, shipment_manifest_schema: broken },
+        expectedFileId: 'shipment_manifest_schema',
+        expectedLine: typeLine,
+      };
+    },
+  },
+  {
+    assetRelPath: 'domain-4/asset_d4_t2_l3_ex3_schema_inspector.yaml',
+    ruleId: 'manifest_calculated_total_numeric',
+    makeBroken: (ref) => {
+      const parsed = JSON.parse(ref.shipment_manifest_schema);
+      parsed.input_schema.properties.calculated_total_usd.type = 'string';
+      const broken = JSON.stringify(parsed, null, 2);
+      const calcLine = findLine(broken, '"calculated_total_usd":');
+      const typeLine =
+        broken
+          .split(/\r?\n/)
+          .findIndex((l, idx) => idx >= calcLine - 1 && l.includes('"type": "string"')) + 1;
+      return {
+        files: { ...ref, shipment_manifest_schema: broken },
+        expectedFileId: 'shipment_manifest_schema',
+        expectedLine: typeLine,
+      };
+    },
+  },
+  {
+    assetRelPath: 'domain-4/asset_d4_t2_l3_ex3_schema_inspector.yaml',
+    ruleId: 'manifest_conflict_detected_boolean',
+    makeBroken: (ref) => {
+      const parsed = JSON.parse(ref.shipment_manifest_schema);
+      parsed.input_schema.properties.conflict_detected.type = 'string';
+      const broken = JSON.stringify(parsed, null, 2);
+      const confLine = findLine(broken, '"conflict_detected":');
+      const typeLine =
+        broken
+          .split(/\r?\n/)
+          .findIndex((l, idx) => idx >= confLine - 1 && l.includes('"type": "string"')) + 1;
       return {
         files: { ...ref, shipment_manifest_schema: broken },
         expectedFileId: 'shipment_manifest_schema',

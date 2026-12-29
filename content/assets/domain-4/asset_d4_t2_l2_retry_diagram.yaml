@@ -17,11 +17,13 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner through two Larkfield Schools decisions. Decision 1 (Step 1) pairs
-  stop_reason and schema checks with a check in code that compares the printed number of
-  pupils with the names in the list, using stated_pupils, counted_names and
-  conflict_detected. In Decision 2 (Step 3) a repair call fails before Claude sees it. The
-  cap counts repairs that Claude answered, the saved list stays as it is, and a person
-  comes in when the cap is reached.
+  stop_reason and schema checks with a check in code where Claude fills in both
+  `stated_pupils` and `counted_names` (plus `conflict_detected`) and code compares the
+  two numbers before saving. Note that the trip form itself had no conflict: Claude simply
+  missed a name on page 2, whereas `conflict_detected` is for forms whose own figures
+  disagree. In Decision 2 (Step 3) a repair call fails before Claude sees it. The cap
+  counts repairs that Claude answered, the saved list stays as it is, and a person comes
+  in when the cap is reached.
 stages:
   - stage_id: stage_1_two_layer_design
     beat_id: beat_1_two_layer_validation
@@ -29,8 +31,8 @@ stages:
     prompt_markdown: >
       Larkfield Schools reads trip forms into a database with a strict JSON Schema,
       and each reply fits the schema. On Friday a form said "24 pupils," but the saved
-      list held 23 names, and nobody noticed until the coach was loading. The form
-      itself was right: Claude had missed a name at the top of page 2. Which design
+      list held 23 names, and nobody noticed until the coach was loading. The trip form
+      itself had no conflict: Claude had missed a name at the top of page 2. Which design
       should Larkfield use?
     context_note: "Trip leaders print their lists from the database at any time of day."
     choices:
@@ -49,10 +51,11 @@ stages:
         summary: "Give your code fields to compare, and check them before saving."
         consequence_markdown: >
           Checking `stop_reason` and the schema catches replies that were cut off
-          or have the wrong shape. Then your code compares the printed number with
-          the names in the list. At 24 against 23, the record isn't saved. Your
-          code doesn't change either number, because it can't tell which is wrong. On
-          an invoice, too, never overwrite the stated total with the sum of its lines.
+          or have the wrong shape. Claude fills in both `stated_pupils` and
+          `counted_names`, and your code compares the two numbers before saving.
+          At 24 against 23, the record isn't saved, and your code doesn't overwrite
+          either number. Here the trip form itself had no conflict, so
+          `conflict_detected` stays false—it flags forms whose own figures disagree.
         tradeoff_note: "The schema checks the shape. Your code checks the meaning, using fields you added for that purpose."
         risk_level: low
         next_stage_id: stage_2_bounded_fallback

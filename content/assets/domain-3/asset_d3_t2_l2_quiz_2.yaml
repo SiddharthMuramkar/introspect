@@ -19,7 +19,7 @@ tutor_notes: >
   a WebSearch call. Ask which tool Claude used each time, and when the hook would have run.
 prompt_markdown: >-
   A talent agency doesn't want Claude to send its clients' names to the web. It has a `PreToolUse`
-  hook with the matcher `WebFetch`, and the script exits with `2` if a call contains a name from
+  hook with the matcher `WebFetch` (Claude Code's page-fetch tool), and the script exits with `2` if a call contains a name from
   the client list. That stops page requests with a name in them. But when Claude ran a web search
   for a client by name, the search went through. Which change closes the gap?
 options:

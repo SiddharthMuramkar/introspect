@@ -178,6 +178,10 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     const summary = widget.getByTestId('config-validation-summary');
     const liveRegion = widget.getByTestId('config-validation-live');
     await expect(widget).toBeVisible();
+    // Ticket #172: Step 3 (first ConfigInspector step in 3.1.1) opens on Finished example; switch to Learner file
+    await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
+    await widget.getByTestId('config-file-tab-root_claude_md').click();
+    await expect(editor).toBeVisible();
 
     // 1. Check untouched Step 3 -> Step 3 problems ONLY + closed Step 4 disclosure line
     await widget.getByTestId('config-inspector-validate-btn').click();
@@ -343,6 +347,10 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
 
     const widget = page.getByTestId('config-inspector-widget');
     await expect(widget).toBeVisible();
+    // Ticket #172: Step 2 (first ConfigInspector step in 2.3.1) opens on Finished example; switch to .mcp.json
+    await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
+    await widget.getByTestId('config-file-tab-project_mcp_json').click();
+    await expect(widget.getByTestId('config-inspector-editor')).toBeVisible();
     await widget.getByTestId('config-inspector-validate-btn').click();
     await expect(widget.getByTestId('config-inspector-diagnostics')).toBeVisible({
       timeout: 10_000,
@@ -387,6 +395,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     const summary = widget.getByTestId('config-validation-summary');
     const liveRegion = widget.getByTestId('config-validation-live');
     await expect(widget).toBeVisible();
+    await expect(editor).toBeVisible();
 
     const compareHooksJson = JSON.stringify(
       {
@@ -511,5 +520,191 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await schemaWidget.getByTestId('config-inspector-validate-btn').click();
     await expect(schemaSummary).toHaveText('Step 3 done.', { timeout: 10_000 });
     await expect(schemaSummary).toHaveClass(/text-ok/);
+  });
+
+  test('Ticket #172: Finished example initial open, line click & keyboard live announcement, reload persistence, Ask Tutor prompt, Learner tab switch, Step 2 auto-switch, and 4.2.1 unchanged', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    await authenticateLearner(page, `wos_e2e_172_${testInfo.project.name}_${Date.now()}`);
+
+    // Configure deterministic Tutor test adapter so "Ask Tutor about this file" returns cleanly
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'claude-code/hooks#overview#000',
+              chunkText: 'Use PreToolUse hooks with a targeted matcher to block disallowed tool calls.',
+              headingPath: 'Claude Code > Hooks',
+              sectionKey: 'claude-code/hooks#overview',
+              docSlug: 'claude-code/hooks',
+              docTitle: 'Claude Code — Hooks',
+              citationUrl: 'https://code.claude.com/docs/en/hooks',
+              docVersion: '2026-12-27',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'Explain this finished example.',
+              content:
+                'This Linden Goods hook file shows a working PreToolUse command hook with an anchored matcher and timeout [1].',
+              finishReason: 'stop',
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_143_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    // 1. Open 1.3.2 Step 1 -> starts on Finished example first in tab row, no tag, read-only, Focus-only legend
+    await page.goto('/lessons/topic-1-3-lesson-2');
+    const widget = page.getByTestId('config-inspector-widget');
+    await expect(widget).toBeVisible({ timeout: 20_000 });
+
+    const exampleTab = widget.getByTestId('config-file-tab-__finished_example__');
+    const learnerTab = widget.getByTestId('config-file-tab-hooks_config');
+    await expect(exampleTab).toBeVisible();
+    await expect(exampleTab).toHaveAttribute('aria-selected', 'true');
+    await expect(exampleTab).toHaveText('Finished example');
+    await expect(learnerTab).toHaveAttribute('aria-selected', 'false');
+
+    // Finished example tab is first in the tablist
+    const firstTabTestId = await widget
+      .getByTestId('config-inspector-file-tabs')
+      .locator('[role="tab"]')
+      .first()
+      .getAttribute('data-testid');
+    expect(firstTabTestId).toBe('config-file-tab-__finished_example__');
+
+    // Learner-only controls hidden; Focus-only legend; neutral default message box
+    await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
+    await expect(widget.getByTestId('config-finished-example-company')).toContainText('Linden Goods');
+    await expect(widget.getByTestId('config-inspector-editor')).toHaveCount(0);
+    await expect(widget.getByTestId('config-inspector-validate-btn')).toHaveCount(0);
+    await expect(widget.getByTestId('config-copy-file')).toHaveCount(0);
+    await expect(widget.getByTestId('config-reset-file')).toHaveCount(0);
+    await expect(widget.getByTestId('config-editor-legend')).toHaveText('Focus');
+    const msgBox = widget.getByTestId('config-finished-example-message');
+    await expect(msgBox).toContainText(
+      'This file is finished. Click a line with a cream number to see what happens without it. Then open your own file and repair it.'
+    );
+    await expect(widget.getByTestId('config-inspector-notes')).toBeVisible();
+
+    // 2. Click cream-numbered line 3 -> Focus highlight, message updates, polite live announcement fires
+    const line3 = widget.getByTestId('config-finished-example-line-3');
+    const line5 = widget.getByTestId('config-finished-example-line-5');
+    const liveRegion = widget.getByTestId('config-example-live');
+    await line3.click();
+    await expect(line3).toHaveAttribute('data-selected', 'true');
+    await expect(line3).toHaveAttribute('aria-pressed', 'true');
+    await expect(msgBox).toContainText('PreToolUse');
+    await expect(liveRegion).toContainText('Line 3:');
+    await expect(liveRegion).toContainText('PreToolUse');
+
+    // 3. Keyboard selection (ArrowDown -> Enter) picks line 5 and announces its sentence
+    await line3.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(line5).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(line5).toHaveAttribute('data-selected', 'true');
+    await expect(line3).not.toHaveAttribute('data-selected', 'true');
+    await expect(msgBox).toContainText('mcp__shop__apply_discount');
+    await expect(liveRegion).toContainText('Line 5:');
+    await expect(liveRegion).toContainText('mcp__shop__apply_discount');
+
+    // 4. Reload keeps Finished example open
+    await page.reload();
+    await expect(page.getByTestId('config-finished-example-panel')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('config-file-tab-__finished_example__')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+
+    // 5. "Ask Tutor about this file" sends exact "Explain this finished example."
+    const repliesBefore = await page.getByTestId('message-assistant').count();
+    const tutorReqPromise = page.waitForRequest(
+      (req) => new URL(req.url()).pathname === '/api/tutor' && req.method() === 'POST',
+      { timeout: 15_000 }
+    );
+    await page.getByTestId('config-inspector-ask-tutor').click();
+    const tutorReq = await tutorReqPromise;
+    const tutorPayload = tutorReq.postDataJSON() as {
+      messages?: Array<{ role?: string; parts?: Array<{ type?: string; text?: string }> }>;
+      surfaceProjections?: Array<{
+        widgetKind?: string;
+        summary?: Record<string, unknown>;
+      }>;
+    };
+    const lastUserMsg = [...(tutorPayload.messages ?? [])]
+      .reverse()
+      .find((m) => m.role === 'user');
+    const sentPrompt = (lastUserMsg?.parts ?? [])
+      .filter((p) => p.type === 'text' && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('');
+    expect(sentPrompt).toBe('Explain this finished example.');
+    await expect(page.getByTestId('message-user').last()).toContainText(
+      'Explain this finished example.'
+    );
+    await expect(page.getByTestId('message-assistant')).toHaveCount(repliesBefore + 1, {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    if (await page.getByTestId('tutor-sheet').isVisible()) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
+
+    // 6. Switch to Learner file tab -> editor & Check my work appear, reload keeps Learner file open
+    const switchToLearnerPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/a2ui/surfaces/') &&
+        res.status() === 200,
+      { timeout: 10_000 }
+    );
+    await page.getByTestId('config-file-tab-hooks_config').click();
+    await expect(page.getByTestId('config-inspector-editor')).toBeVisible();
+    await expect(page.getByTestId('config-inspector-validate-btn')).toBeVisible();
+    await switchToLearnerPatch;
+
+    await page.reload();
+    await expect(page.getByTestId('config-inspector-editor')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('config-file-tab-hooks_config')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+
+    // 7. Switch back to Finished example, then advance to Step 2 -> automatically opens Learner file!
+    const switchBackPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/a2ui/surfaces/') &&
+        res.status() === 200,
+      { timeout: 10_000 }
+    );
+    await page.getByTestId('config-file-tab-__finished_example__').click();
+    await expect(page.getByTestId('config-finished-example-panel')).toBeVisible();
+    await switchBackPatch;
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4', { timeout: 10_000 });
+    await expect(page.getByTestId('config-inspector-editor')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('config-file-tab-hooks_config')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+
+    // 8. Exercise intentionally without finished_example (4.2.1 Step 3) has no Finished example tab
+    await page.goto('/lessons/topic-4-2-lesson-1?step=3');
+    await expect(page.getByTestId('config-inspector-editor')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('config-file-tab-__finished_example__')).toHaveCount(0);
   });
 });

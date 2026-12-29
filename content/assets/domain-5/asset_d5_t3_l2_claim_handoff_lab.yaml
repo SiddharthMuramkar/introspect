@@ -1,0 +1,155 @@
+asset_id: asset_d5_t3_l2_claim_handoff_lab
+lesson_id: topic-5-3-lesson-2
+widget_kind: what_if_lab
+title: "Online shop claims across two subagents"
+task_statement_ids:
+  - "5.6"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "platform/citations#feature-compatibility"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through two subagents researching an online shop: one finds 58% phone buyers
+  in last month's web statistics and 41% ("an early estimate") in a survey from two years ago;
+  the other finds in the error log and support tickets that old phones fail at checkout. Do not
+  reveal the winning settings (Also quote, date, method; Returns both, marked; The coordinator,
+  before writing; One number per source) before the learner reaches the goal. Highlight why plain
+  paragraphs drop all sources, why links alone lose dates, methods, and the "early estimate"
+  caveat, why only the coordinator keeping both marked numbers preserves the dispute, and why
+  separate [1]/[2] numbering points checkout to the wrong sources while leaving 58% and 41% right.
+lab:
+  form: guess_and_run
+  goal: "Every claim has its right source, and a reader sees why the numbers differ."
+  controls:
+    - type: options
+      id: returns
+      label: "A subagent returns"
+      start: paragraph
+      options:
+        - { id: paragraph, label: "A paragraph" }
+        - { id: claim_link, label: "Claim and link" }
+        - { id: full_record, label: "Also quote, date, method" }
+    - type: options
+      id: two_numbers
+      label: "With two numbers, it"
+      joined: true
+      start: newer
+      options:
+        - { id: newer, label: "Keeps the newer" }
+        - { id: both, label: "Returns both, marked" }
+    - type: options
+      id: decider
+      label: "Who decides how both go in"
+      joined: true
+      start: writer
+      options:
+        - { id: writer, label: "The writing agent" }
+        - { id: coordinator, label: "The coordinator, before writing" }
+    - type: options
+      id: source_nums
+      label: "Source numbers"
+      joined: true
+      start: per_list
+      options:
+        - { id: per_list, label: "Each list its own" }
+        - { id: unique, label: "One number per source" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both_reason, label: "Both numbers, with the reason" }
+      - { id: both_no_reason, label: "Both numbers, no reason" }
+      - { id: only_one, label: "Only one number" }
+  rows:
+    - id: claim_58
+      title: "58% buy on a phone"
+      outcomes:
+        - when:
+            - { two_numbers: newer, returns: paragraph }
+            - { two_numbers: both, decider: writer, returns: paragraph }
+          right: false
+          text: "Agreed — source missing; no date or method."
+        - when:
+            - { two_numbers: newer, returns: claim_link }
+            - { two_numbers: both, decider: writer, returns: claim_link }
+          right: false
+          text: "Agreed — source right (web statistics); no date or method."
+        - when:
+            - { two_numbers: newer, returns: full_record }
+            - { two_numbers: both, decider: writer, returns: full_record }
+          right: false
+          text: "Agreed — source right (web statistics), with date and method."
+        - when: { two_numbers: both, decider: coordinator, returns: paragraph }
+          right: false
+          text: "Disputed — source missing; no date or method."
+        - when: { two_numbers: both, decider: coordinator, returns: claim_link }
+          right: false
+          text: "Disputed — source right (web statistics); no date or method."
+        - when: { two_numbers: both, decider: coordinator, returns: full_record }
+          right: true
+          text: "Disputed — source right (web statistics), with date and method."
+    - id: claim_41
+      title: "41% buy on a phone"
+      outcomes:
+        - when:
+            - { two_numbers: newer }
+            - { two_numbers: both, decider: writer }
+          right: false
+          text: "Left out."
+        - when: { two_numbers: both, decider: coordinator, returns: paragraph }
+          right: false
+          text: 'Disputed — source missing; no date, method, or "early estimate" note.'
+        - when: { two_numbers: both, decider: coordinator, returns: claim_link }
+          right: false
+          text: 'Disputed — source right (survey); no date, method, or "early estimate" note.'
+        - when: { two_numbers: both, decider: coordinator, returns: full_record }
+          right: true
+          text: 'Disputed — source right (survey), with date, method, and "early estimate" quote.'
+    - id: claim_checkout
+      title: "Old phones fail at checkout"
+      outcomes:
+        - when: { returns: paragraph }
+          right: false
+          text: "Agreed — source missing."
+        - when: { returns: [claim_link, full_record], source_nums: per_list }
+          right: false
+          text: "Agreed — source wrong: [1] and [2] point to web statistics and the survey."
+        - when: { returns: [claim_link, full_record], source_nums: unique }
+          right: true
+          text: "Agreed — source right (error log and support tickets)."
+  results:
+    - when:
+        - { two_numbers: newer, returns: paragraph }
+        - { two_numbers: both, decider: writer, returns: paragraph }
+      line: "Only one number, and no sources."
+      why: "Plain paragraphs dropped every source, and 41% stays only when the subagent returns both marked numbers and the coordinator decides."
+    - when:
+        - { two_numbers: newer, returns: [claim_link, full_record], source_nums: per_list }
+        - { two_numbers: both, decider: writer, returns: [claim_link, full_record], source_nums: per_list }
+      line: "Only one number, and clashing source numbers."
+      why: "41% stays only when the subagent returns both and the coordinator decides, and reusing [1] and [2] mislinked checkout."
+    - when:
+        - { two_numbers: newer, returns: [claim_link, full_record], source_nums: unique }
+        - { two_numbers: both, decider: writer, returns: [claim_link, full_record], source_nums: unique }
+      line: "Only one number."
+      why: "Unique source numbers kept checkout's links right, yet 41% stays only when the subagent returns both and the coordinator decides."
+    - when: { two_numbers: both, decider: coordinator, returns: paragraph }
+      line: "Both numbers, no reason and no sources."
+      why: "The coordinator kept both numbers disputed, yet plain paragraphs dropped every source, date, method and caveat."
+    - when: { two_numbers: both, decider: coordinator, returns: claim_link, source_nums: per_list }
+      line: "Both numbers, no reason."
+      why: 'Links alone hide why the numbers differ or that 41% was an early estimate, and reused [1] and [2] mislinked checkout.'
+    - when: { two_numbers: both, decider: coordinator, returns: claim_link, source_nums: unique }
+      line: "Both numbers, no reason."
+      why: 'Checkout has its right sources, yet links alone leave out dates, methods and the "early estimate" note.'
+    - when: { two_numbers: both, decider: coordinator, returns: full_record, source_nums: per_list }
+      line: "Both numbers, with the reason, yet checkout's sources broke."
+      why: "58% and 41% explain their gap, yet each list keeping its own [1] and [2] pointed checkout to the wrong sources."
+    - when: { two_numbers: both, decider: coordinator, returns: full_record, source_nums: unique }
+      line: "Both numbers, with the reason."
+      why: "Full claim records, unique source numbers, and the coordinator deciding before writing keep every source right and show why the numbers differ."

@@ -45,7 +45,7 @@ server_only:
   explanation_summary: >
     With `--output-format json` and `--json-schema`, check `is_error`, confirm that
     `.structured_output` is there, then read your field with `jq`. Don't fill in a default for a
-    missing field, trust exit code `0`, or search the text in `.result` for a word.
+    missing field, trust exit code `0`, or search the plain-text `.result` field for a word.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"

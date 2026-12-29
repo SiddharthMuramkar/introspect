@@ -94,6 +94,15 @@ change-a-fact-switched #164
 change-a-fact-trick #164
 change-a-fact-done #164
 landing #168
+config #172
+config-errors #172
+config-pass #172
+config-compare #172
+config-step-done #172
+config-check-again #172
+config-compare-line #172
+config-conflict #172
+config-example #172
 mock-results #165
 mock-results-blank #165
 mock-results-all-objectives #165

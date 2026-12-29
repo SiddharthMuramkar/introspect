@@ -14,7 +14,7 @@ approvals:
     adjudications: []
   - target_type: lesson
     target_id: topic-3-1-lesson-1
-    content_sha256: a5b77946979a865f988c67ff52f683f37d3e3d905f4b73aa42940ade7d882a94
+    content_sha256: 3899d4d91073e702426fab9ed915c206e5316a573cc65219a6d1f0fd858c85cd
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []

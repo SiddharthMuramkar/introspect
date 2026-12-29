@@ -76,7 +76,7 @@ teaching_beats:
 
         Which tools: a **matcher**. Tools from an MCP server (a connection to an outside system) are named `mcp__<server>__<tool>`, like `mcp__crm__delete_contact`. Use that full name, since `delete_contact` alone matches nothing, or a text pattern called a *regex*. In a regex, `.*` matches anything, `^` marks the start and `$` marks the end. So `^mcp__crm__delete_contact$` matches one tool and leaves the rest alone.
       try_it: "Repair the first hook so that it runs before `issue_account_credit`, a tool on the `billing` server, and stays out of the way of every other tool. Click Check my work."
-      opener: "Suppose Claude calls `issue_account_credit` right now. Going by the file, does the first hook run? What about a call to `lookup_customer`?"
+      opener: "Suppose Claude calls `issue_account_credit` right now. Going by the billing agent's file, does the first hook run? What about a call to `lookup_customer`?"
       starters:
         - "Can one matcher cover two tools?"
         - "In what order do two hooks on one event run?"
@@ -108,24 +108,35 @@ teaching_beats:
     learner:
       title: "Block a call, or change it"
       explain: |
-        A command hook reads the tool call as JSON and answers with an *exit code*, the number a program ends with. It can also write to `stdout` (normal output) or `stderr` (error output).
-
-        This one watches `Bash`, the tool that runs terminal commands, and shows both ways to block:
+        A command hook reads the call as JSON and answers with an *exit code*, `stdout` (normal) or `stderr` (error). On `Bash` (Claude Code's shell tool), block via exit 2 with a reason on `stderr`, or exit 0 with JSON `deny` on `stdout` (plain text with exit 0 blocks nothing):
 
         ```sh
         call=$(cat)
         case "$call" in
-        *"rm -rf"*) echo "Delete named files" >&2; exit 2;;
-        *"git push"*) echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Open a pull request"}}'; exit 0;;
+          *"rm -rf"*) echo "Delete named files" >&2; exit 2;;
+          *"git push"*) echo '{
+            "hookSpecificOutput": {
+              "hookEventName": "PreToolUse",
+              "permissionDecision": "deny",
+              "permissionDecisionReason": "Open a pull request"
+            }
+          }'; exit 0;;
         esac
         ```
 
-        First way: exit 2, with the reason on `stderr`. Second: exit 0, with a JSON `deny` on `stdout`. Plain text with exit 0 blocks nothing.
-
-        A hook can also change a call before it runs. This gives `create_ticket` the open project's ID:
+        To change `create_ticket` inputs, return `updatedInput`—it replaces the whole input:
 
         ```json
-        {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"project_id":"p_31","title":"Login fails"}}}
+        {
+          "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "allow",
+            "updatedInput": {
+              "project_id": "p_31",
+              "title": "Login fails"
+            }
+          }
+        }
         ```
       try_it: "Look at the first hook's command. Would it stop a credit that's over the limit? If not, have it run a script that could, such as one in a `scripts/` folder (you don't have to write the script). Click Check my work."
       opener: "Follow the first hook's command as if you were the computer. Does it ever look at the size of the credit? What would a script have to read to do that?"
@@ -158,7 +169,7 @@ teaching_beats:
       explain: |
         Older systems often return data that's easy to misread: a time as `1740000000` (seconds since 1970), a status as `7`, an amount in cents with no label. A hook can translate it in code before Claude reads it.
 
-        It has two ways to do that. `updatedToolOutput` replaces what the tool returned. `additionalContext` leaves it as it is and adds a note. Neither changes the inputs that the tool ran with.
+        It has two ways to do that. `updatedToolOutput` (inside `hookSpecificOutput`) replaces what the tool returned. `additionalContext` leaves it as it is and adds a note. Neither changes the inputs that the tool ran with.
 
         Two more events are worth knowing. `PostToolUseFailure` runs when a tool call fails, and `Stop` runs when Claude finishes its turn.
 
@@ -194,15 +205,11 @@ teaching_beats:
     learner:
       title: "Finish the file and check it over"
       explain: |
-        Common places for hooks:
+        Hook files: `.claude/settings.json` (this project), `~/.claude/settings.json` (your projects), and `hooks/hooks.json` (an installable Claude Code plugin).
 
-        - `.claude/settings.json`: this project's hooks
-        - `~/.claude/settings.json`: your own hooks, for all your projects
-        - `hooks/hooks.json`: hooks that come inside a plugin
+        The **handler** does the work. `"type": "command"` needs a `command`; prefix project scripts with `${CLAUDE_PROJECT_DIR}/` (the project's folder). Without `"onFailure": "block"`, a failing script lets the call through. Other types are `http` (web address), `mcp_tool` (tool call), and `prompt` or `agent` (model check). You can also set a `timeout` in seconds.
 
-        The part that does the work is the **handler**. `"type": "command"` runs a program, so it needs a `command`. Other types are `http` (sends the event to a web address), `mcp_tool` (calls a tool), and `prompt` and `agent` (ask a model to judge). You can also set a `timeout`, in seconds.
-
-        Before you ship, read each hook from top to bottom. Is the event name exact? Does the matcher pick the right tools? Is the handler complete? And is the JSON valid? One missing comma can stop your hooks from loading.
+        Before shipping, check each hook top to bottom: exact event name, narrow matcher, complete handler, and valid JSON—one missing comma stops hooks from loading.
       try_it: "Finish the file so that the billing agent also gets clean data from `fetch_ledger_entry`. Then read both hooks once more and click Check my work until no errors are left. Compare your file with the one under Reference diff."
       opener: "Read `.claude/settings.json` from top to bottom like a reviewer. If this went live today, what would happen to a credit, and what would happen to a ledger entry?"
       starters:

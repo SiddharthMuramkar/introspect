@@ -50,11 +50,12 @@ teaching_beats:
     title: "Plan-Before-Edit Boundary in Plan Mode"
     target_concept: >
       Plan Mode (entered via Shift+Tab until the status bar shows plan mode on, or started with
-      claude --permission-mode plan) tells Claude Code to explore the codebase (reading files
-      and running exploratory checks) and propose a concrete step-by-step plan before starting
-      implementation, blocking edits through Claude's file tools until you approve the edit or
-      plan (the exam guide describes Plan Mode as safe exploration before you
-      commit to changes; in practice, shell commands run during planning can still modify files).
+      claude --permission-mode plan—which works even in terminals where Shift+Tab skips Plan
+      Mode) tells Claude Code to explore the codebase (reading files and running exploratory
+      checks) and propose a concrete step-by-step plan before starting implementation, blocking
+      edits through Claude's file tools until you approve the edit or plan (the exam guide
+      describes Plan Mode as safe exploration before you commit to changes; in practice, shell
+      commands run during planning can still modify files).
     exam_traps:
       - "Assuming Plan Mode merely asks Claude to write a summary while still permitting background Edit and Write calls"
     check_goal: "Learner explains how Plan Mode prevents broken partial edits during exploratory analysis and chooses how to start a one-line change that outside customers depend on."
@@ -65,11 +66,11 @@ teaching_beats:
     learner:
       title: "What Plan Mode does"
       explain: |
-        Switch to **Plan Mode** by pressing `Shift+Tab` inside a session until the status bar shows plan mode on, or start from your terminal with `claude --permission-mode plan`.
+        Switch to **Plan Mode** with `Shift+Tab` inside a session—or start with `claude --permission-mode plan` (in some terminals `Shift+Tab` skips Plan Mode, while the flag works).
 
         In Plan Mode, Claude searches and reads your codebase and drafts a step-by-step plan before changing code. The exam guide describes it as safe exploration before you commit to changes. In practice, Claude's file-editing tools stay blocked until you approve, though shell commands run during planning can still modify files.
 
-        For example, asked to change a session-store interface, Claude in Plan Mode reads the interface and the code that calls it, then replies with an ordered list of changes and tests.
+        For example, asked to change a session-store interface, Claude reads the interface and its callers, then replies with an ordered list of changes and tests.
       try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start the session, and click Choose to see the outcome. Stop there: you'll come back for the other decisions in Step 4."
       opener: "What does Decision 1 tell you about the line that has to change, and about who reads its result?"
       starters:
@@ -80,14 +81,14 @@ teaching_beats:
   - beat_id: beat_2_when_to_plan
     title: "High-Signal Triggers for Plan Mode & Explore Subagent"
     target_concept: >
-      Enter Plan Mode when modifying unfamiliar subsystems, coordinating edits across multiple
-      packages or shared interfaces, evaluating competing architectural tradeoffs, or resolving
-      ambiguous requirements whose blast radius is unclear. When discovery itself requires reading
-      many unfamiliar files or packages, hand that search to Claude Code's built-in Explore
-      subagent (which excludes Edit, Write, and NotebookEdit while still allowing Bash and MCP
-      tools) so raw file dumps stay isolated and only a concise summary returns to the main
-      conversation context; when you already know the exact file or symbol, a direct Read or Grep
-      in the main session is simpler.
+      Enter Plan Mode when modifying unfamiliar subsystems, running a large migration (such as
+      replacing a library used in 45 files), coordinating edits across multiple packages or shared
+      interfaces, evaluating competing architectural tradeoffs, or resolving ambiguous requirements
+      whose blast radius is unclear. When discovery itself requires reading many unfamiliar files
+      or packages, hand that search to Claude Code's built-in Explore subagent (which excludes
+      Edit, Write, and NotebookEdit while still allowing Bash and MCP tools) so raw file dumps stay
+      isolated and only a concise summary returns to the main conversation context; when you
+      already know the exact file or symbol, a direct Read or Grep in the main session is simpler.
     exam_traps:
       - "Jumping straight into direct execution on a cross-service contract refactor before mapping all callers and tests"
       - "Running verbose multi-file discovery directly in the main session or expecting the Explore subagent to edit files in place"
@@ -100,9 +101,9 @@ teaching_beats:
     learner:
       title: "When to plan and when to delegate search"
       explain: |
-        Reach for **Plan Mode** when a task touches unfamiliar code, spans shared interfaces across packages, weighs competing designs, or has fuzzy requirements with wide impact.
+        Reach for **Plan Mode** when a task touches unfamiliar code, spans shared interfaces across packages, runs a large migration (such as replacing a library used in 45 files), weighs competing designs, or has wide impact.
 
-        Sometimes just finding things out means reading dozens of files, like tracing how an unfamiliar notification queue fans out across worker packages. Hand that search to the built-in **Explore** subagent, a separate helper for fast discovery. Claude often picks it itself, or you can ask for it by name. It can't use the file-changing tools `Edit`, `Write`, and `NotebookEdit`, but it has `Bash` and MCP tools. Raw output stays out of your main session; you get a short summary.
+        When discovery means reading dozens of files, hand that search to the built-in **Explore** subagent—Claude often picks it itself, or you can ask for it by name. It can't use `Edit`, `Write`, or `NotebookEdit`, but keeps `Bash` and MCP tools. Raw output stays out of your main session; you get a short summary.
 
         If you already know the exact file or symbol, a direct `Read` or `Grep` is simpler.
       try_it: "Read the four repository tasks in the quick check below, pick the one that doesn't suit the Explore subagent, and click Check answer."

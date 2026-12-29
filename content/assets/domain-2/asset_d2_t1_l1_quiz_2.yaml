@@ -12,8 +12,9 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce putting each rule where Claude reads it: a fixed set of choices as an enum, and units
-  and defaults in the description of the property they belong to.
+  Reinforce putting each rule where Claude reads it: a fixed set of choices as an enum (inside
+  items when the field is a list), units and defaults in the description of the property they
+  belong to, and strict: true when inputs must follow the schema.
 prompt_markdown: >-
   A pottery studio's `start_kiln` tool takes three inputs. `firing_type` has four valid values:
   `bisque`, `glaze`, `raku`, and `luster`. `peak_temp` is a whole number in degrees Celsius.
@@ -33,14 +34,15 @@ server_only:
   correct_option_ids:
     - opt_kx6xsfb3
   per_option_rationales:
-    opt_f6jwbkf6: "The schema would still accept `\"second firing\"`, and the rules would sit far from the fields they belong to. Claude reads each property's rules when it fills in that property."
+    opt_f6jwbkf6: "Without an `enum` on `firing_type`, the schema never lists the four valid values where Claude reads them, and the rules sit far from the fields they belong to."
     opt_j3fq6hg9: "The `enum` is right. A `pattern` applies to text, not to whole numbers, and `2232` looks as valid as `1222`. Making `hold_minutes` required means that Claude has to ask for it or guess."
     opt_935hphqg: "The first two changes are right. But a required `hold_minutes` can't be left out, so Claude has to ask each time or make up a value, and the default of 15 is never used."
-    opt_kx6xsfb3: "The `enum` allows only the four real firing types. The unit tells Claude which figure to send, and the stated default tells it that it can leave `hold_minutes` out."
+    opt_kx6xsfb3: "The `enum` lists the four real firing types so Claude knows what to send (and setting `strict: true` on the tool makes inputs follow the schema). The unit tells Claude which figure to send, and the stated default tells it that it can leave `hold_minutes` out."
   explanation_summary: >
-    Use an `enum` for a fixed set of choices, and state units and defaults in the `description`
-    of the property they belong to. Use a `pattern` for text in a fixed format, such as an ID.
-    Keep optional inputs out of `required`.
+    Use an `enum` for a fixed set of choices—inside `items` when the field is a list—and state
+    units and defaults in the `description` of the property they belong to. Use a `pattern` for
+    text in a fixed format, such as an ID, keep optional inputs out of `required`, and set
+    `strict: true` on the tool to make inputs follow the schema.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

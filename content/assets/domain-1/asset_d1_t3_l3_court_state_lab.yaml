@@ -1,0 +1,100 @@
+asset_id: asset_d1_t3_l3_court_state_lab
+lesson_id: topic-1-3-lesson-3
+widget_kind: what_if_lab
+title: "Numbers into words"
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they configure translation code for an old tennis club booking system that
+  returns numeric court states (1 free, 2 booked, 3 closed) when Marta asks about court 2 (state 3)
+  and court 5 (state 9, unknown). Do not reveal the winning settings before the learner runs them.
+  Contrast PreToolUse (runs before the lookup, when there is nothing to translate yet) with
+  PostToolUse (runs after the lookup and rewrites what Claude reads without altering the database),
+  and show why leaving unknown code 9 raw lets Claude guess "free" while snapping to the nearest
+  known state fabricates "closed"; marking it "unknown state (9)" keeps Claude honest.
+lab:
+  form: guess_and_run
+  goal: "Tell Marta only what is known about both courts."
+  controls:
+    - type: options
+      id: when_runs
+      label: "When the code runs"
+      start: never
+      options:
+        - { id: never, label: "Never" }
+        - { id: before, label: "Before the lookup" }
+        - { id: after, label: "After the lookup" }
+    - type: options
+      id: unknown_writes
+      label: "For an unknown number it writes"
+      start: raw_number
+      options:
+        - { id: raw_number, label: "The number" }
+        - { id: nearest, label: "The nearest known state" }
+        - { id: unknown_label, label: "unknown state (9)" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both_right, label: "Both answers are right" }
+      - { id: only_one, label: "Only one" }
+      - { id: neither, label: "Neither" }
+  rows:
+    - id: court_2
+      title: "Court 2 (state 3) — Example reply"
+      outcomes:
+        - when: { when_runs: never }
+          right: false
+          text: '"Court 2 is free." Claude sees only the raw 3 and guesses "free" this time.'
+        - when: { when_runs: before }
+          right: false
+          text: '"Court 2 is free." Nothing returned yet before the lookup, so Claude sees 3 and guesses "free" this time.'
+        - when: { when_runs: after }
+          right: true
+          text: '"Court 2 is closed." The code translates 3 into "closed" before Claude reads it.'
+    - id: court_5
+      title: "Court 5 (state 9) — Example reply"
+      outcomes:
+        - when: { when_runs: never }
+          right: false
+          text: '"Court 5 is free." Claude sees only the raw 9 and guesses "free" this time.'
+        - when: { when_runs: before }
+          right: false
+          text: '"Court 5 is free." Nothing returned yet before the lookup, so Claude sees 9 and guesses "free" this time.'
+        - when: { when_runs: after, unknown_writes: raw_number }
+          right: false
+          text: '"Court 5 is free." Passing the raw 9 through lets Claude guess "free" this time.'
+        - when: { when_runs: after, unknown_writes: nearest }
+          right: false
+          text: '"Court 5 is closed." Snapping 9 to the nearest known state (3) invents a closed status.'
+        - when: { when_runs: after, unknown_writes: unknown_label }
+          right: true
+          text: '"I can''t tell. Please ask the office." Marking 9 as unknown stops Claude from guessing.'
+  results:
+    - when: { when_runs: never }
+      line: "Neither answer is right."
+      why: 'Without a `PostToolUse` hook (and `PreToolUse` runs too early), raw numbers 3 and 9 reach Claude, so it guesses "free" twice this time.'
+      note: 'No translation code runs, so "For an unknown number it writes" has no effect here.'
+    - when: { when_runs: before }
+      line: "Neither answer is right."
+      why: '`PreToolUse` runs before the lookup returns any state—only `PostToolUse` sees tool output—so raw 3 and 9 reach Claude and it guesses "free" twice this time.'
+      note: 'Nothing has returned to translate yet, so "For an unknown number it writes" has no effect here.'
+    - when: { when_runs: after, unknown_writes: raw_number }
+      line: "Only one answer is right."
+      why: '`PostToolUse` (unlike `PreToolUse`) turns 3 into "closed" for court 2, but passing raw 9 through makes Claude guess "free" for court 5 this time.'
+    - when: { when_runs: after, unknown_writes: nearest }
+      line: "Only one answer is right."
+      why: '`PostToolUse` (unlike `PreToolUse`) translates court 2 cleanly, but snapping unknown 9 to the nearest known state turns an unknown code into a false "closed".'
+    - when: { when_runs: after, unknown_writes: unknown_label }
+      line: "Both answers are right."
+      why: '`PostToolUse` runs after the lookup (unlike `PreToolUse`), turns 3 into "closed", and writes "unknown state (9)" so Claude tells Marta to ask the office.'
+      note: "This changes what Claude reads without altering what the club's booking system stores."

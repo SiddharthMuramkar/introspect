@@ -142,3 +142,36 @@ reference_solution:
         ]
       }
     }
+finished_example:
+  company_line: "Finished example for Cloverleaf Bookshop, an online bookshop."
+  path: ".claude/settings.json"
+  file_kind: settings_json
+  language: json
+  content: |
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "^mcp__books__issue_store_credit$",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node scripts/check-credit-cap.mjs",
+                "timeout": 5
+              }
+            ]
+          }
+        ]
+      }
+    }
+  annotations:
+    - line: 3
+      note: "Without the exact `PreToolUse` event name, this hook never runs before the tool call to block it."
+    - line: 5
+      note: "Without `matcher`, this hook runs on every tool call instead of only `mcp__books__issue_store_credit`."
+    - line: 8
+      note: "Without `\"type\": \"command\"`, Claude Code rejects the handler because it does not know how to run it."
+    - line: 9
+      note: "Without a real script in `command`, nothing checks the credit amount or exits 2 to block it."
+    - line: 10
+      note: "Without `timeout`, a hung hook script can wait up to the default limit before failing."

@@ -146,10 +146,32 @@ export function compileAuthoredWidgetAsset(params: {
   citationIndices: number[];
   fallbackTaskStatement?: string;
   maxAttempts?: 1 | 2;
+  openingBeatId?: string;
 }): CompiledAuthoredWidget {
   const { asset, sessionId, citationIndices } = params;
 
   if (asset.widget_kind === 'config_inspector') {
+    const finishedExample = asset.finished_example
+      ? {
+          companyLine: asset.finished_example.company_line,
+          path: asset.finished_example.path,
+          fileKind: asset.finished_example.file_kind,
+          ...(asset.finished_example.language
+            ? { language: asset.finished_example.language }
+            : {}),
+          content: asset.finished_example.content,
+          annotations: asset.finished_example.annotations.map((ann) => ({
+            line: ann.line,
+            note: ann.note,
+          })),
+        }
+      : undefined;
+    const firstExerciseBeatId = asset.steps?.[0]?.beat_id;
+    const openingOnLaterStep =
+      Boolean(finishedExample) &&
+      Boolean(firstExerciseBeatId) &&
+      Boolean(params.openingBeatId) &&
+      params.openingBeatId !== firstExerciseBeatId;
     const compiled = compileConfigInspectorSurface({
       surfaceId: asset.asset_id,
       useStagePrefix: true,
@@ -167,6 +189,8 @@ export function compileAuthoredWidgetAsset(params: {
         referenceContent: tab.reference_content,
         summary: tab.summary,
       })),
+      ...(finishedExample ? { finishedExample } : {}),
+      ...(openingOnLaterStep && asset.tabs[0] ? { activeTab: asset.tabs[0].id } : {}),
       referenceFiles: asset.reference_solution,
       validationRules: asset.validation_rules,
       exerciseSteps: asset.steps,
@@ -412,6 +436,7 @@ export async function ensureStepWidgetsOpened(params: {
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
         maxAttempts: 2,
+        openingBeatId: beat.beatId,
       });
 
       await upsertProductionSurface({

@@ -78,16 +78,18 @@ export function OptionCards({
   onChange,
   disabled = false,
   oneRow = false,
+  stacked = false,
 }: {
   options: readonly OptionCard[];
   value: string | null;
   onChange: (id: string) => void;
   disabled?: boolean;
   oneRow?: boolean;
+  stacked?: boolean;
 }) {
   const name = useId();
   return (
-    <div className={`mt-3 grid gap-2 ${cardColumns(options.length, oneRow)}`}>
+    <div className={`mt-3 grid gap-2 ${cardColumns(options.length, oneRow, stacked)}`}>
       {options.map((option) => {
         const checked = option.id === value;
         return (
@@ -156,7 +158,9 @@ function CardLabel({ text }: { text: string }) {
   );
 }
 
-function cardColumns(count: number, oneRow: boolean): string {
+function cardColumns(count: number, oneRow: boolean, stacked = false): string {
+  if (stacked) return 'grid-cols-1';
+  if (count === 5) return '@2xl:grid-cols-3';
   if (count === 4 && oneRow) return '@md:grid-cols-2 @2xl:grid-cols-4';
   return count === 3 ? '@2xl:grid-cols-3' : '@md:grid-cols-2';
 }
@@ -363,6 +367,7 @@ function ControlInput({
         value={typeof value === 'string' ? value : null}
         disabled={disabled}
         oneRow={control.one_row}
+        stacked={control.stacked}
         onChange={onChange}
       />
     ) : (

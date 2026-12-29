@@ -1,0 +1,144 @@
+asset_id: asset_d4_t4_l1_shop_move_request
+lesson_id: topic-4-4-lesson-1
+widget_kind: request_lab
+title: "Shop site move plan review"
+task_statement_ids:
+  - "4.6"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-customize"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Shop site move plan review with no size line. One conversation planned moving a shop's
+  site to a new server and left out the mail forms because "the team knows". Do NOT tell
+  the learner which controls to pick or mention the mail forms before they see the list or
+  a reply naming them. Only a new conversation given the plan and the list of all that the
+  old site does—and WITHOUT the writer's reasons—catches the missing mail forms. The same
+  conversation keeps its earlier turns and approves regardless of what is ticked. Passing
+  the writer's reasons often pulls even a new conversation into accepting the author's
+  excuses, and without the list a new conversation has nothing to compare the plan against.
+  Use "often", not "always", when explaining why shared history or writer reasons bias a
+  reviewer. Connect back to code review: pass the raw diff (changed lines), shared data
+  types, and `REVIEW.md` read from the base branch, leaving out the writer's reasons.
+lab:
+  form: size
+  goal: "Find what the plan forgot before the site moves."
+  controls:
+    - type: options
+      id: reviewer
+      label: "Who checks"
+      start: same
+      options:
+        - { id: same, label: "The same conversation" }
+        - { id: fresh, label: "A new conversation" }
+    - type: ticks
+      id: given
+      label: "What it gets"
+      ticks:
+        - { id: plan, label: "The plan", start: true }
+        - { id: site_list, label: "A list of all that the old site does", start: false }
+        - { id: reasons, label: "The writer's reasons", start: false }
+  parts:
+    - id: prior_user
+      name: "Earlier in this conversation"
+      when: { reviewer: same }
+      pieces:
+        - { text: '{"role":"user","content":"Plan the move of our shop site to the new server."}' }
+    - id: prior_assistant
+      name: "Earlier reply (the draft)"
+      when: { reviewer: same }
+      pieces:
+        - { text: '{"role":"assistant","content":"Move catalog, checkout, search, order emails."}' }
+    - id: ask
+      name: "Review request"
+      pieces:
+        - { text: '{"role":"user","content":"Check what the move plan forgot before launch."}' }
+    - id: plan_part
+      name: "The plan"
+      when: { plan: true }
+      pieces:
+        - { text: '{"plan":["Move catalog","Move checkout","Move search","Move order emails"]}' }
+    - id: site_list_part
+      name: "A list of all that the old site does"
+      when: { site_list: true }
+      pieces:
+        - { text: '{"old_site":["Catalog","Checkout","Mail forms","Search","Order emails"]}' }
+    - id: reasons_part
+      name: "The writer's reasons"
+      when: { reasons: true }
+      pieces:
+        - { text: '{"writer_notes":"Left out routine items the team already knows …"}' }
+  results:
+    - id: same_with_list
+      when: { reviewer: same, site_list: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The plan covers what matters for the move. Approved." }
+          ]
+        }
+      why: "Even with the old site's list, the same conversation still sees its own earlier reasoning and often defends what it already wrote."
+    - id: same_no_list
+      when: { reviewer: same, site_list: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The move plan looks solid and ready for launch. Approved." }
+          ]
+        }
+      why: "The same conversation still has its earlier turns in view, so it often backs up its own plan instead of questioning what it left out."
+    - id: fresh_no_plan
+      when: { reviewer: fresh, plan: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "I don't see the move plan in this request. Please send the plan so I can check it." }
+          ]
+        }
+      why: "A new conversation has no memory of the earlier chat, so you have to send the plan you want it to check."
+    - id: fresh_plan_list_goal
+      when: { reviewer: fresh, plan: true, site_list: true, reasons: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The mail forms are on the list, but not in the plan." }
+          ]
+        }
+      why: "A new conversation given the plan and the old site's list—and leaving out the writer's reasons—checks the work straight against the facts and spots what was missed."
+    - id: fresh_plan_reasons_with_list
+      when: { reviewer: fresh, plan: true, site_list: true, reasons: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The team knows about the mail forms. Approved." }
+          ]
+        }
+      why: "Sending the writer's reasons often pulls even a new conversation into accepting the same excuses—leave the writer's reasons out so the reviewer judges the plan against the list."
+    - id: fresh_plan_reasons_no_list
+      when: { reviewer: fresh, plan: true, site_list: false, reasons: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The team knows about the mail forms. Approved." }
+          ]
+        }
+      why: "Sending the writer's reasons often makes even a new conversation repeat the writer's excuses, and without the old site's list it has no facts to check against—leave the writer's reasons out and send the list instead."
+    - id: fresh_plan_only
+      when: { reviewer: fresh, plan: true, site_list: false, reasons: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The plan looks complete." }
+          ]
+        }
+      why: "A new conversation has no hidden knowledge of the old site—without the list of what it does, it often approves an incomplete plan because it has nothing to compare against."

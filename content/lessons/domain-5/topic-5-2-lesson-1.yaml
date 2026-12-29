@@ -7,7 +7,7 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Design explicit escalation criteria for policy exceptions, explicit human requests, and
-  irreconcilable ambiguity, distinguish clarifying questions from human handoffs, and
+  no meaningful progress, distinguish clarifying questions from human handoffs, and
   enforce interactive approval gates through Claude Agent SDK canUseTool callbacks.
 summary: >
   Deciding by explicit written rules when an agent must ask the user to clarify ambiguous
@@ -47,8 +47,8 @@ out_of_scope_guardrails:
       to in-agent deterministic escalation policies and Agent SDK canUseTool approval callbacks.
 
 widget_asset_ids:
+  - asset_d5_t2_l1_handover_lab
   - asset_d5_t2_l1_escalation_walkthrough
-  - asset_d5_t2_l1_escalation_concept_check
 
 quiz_asset_ids:
   - asset_d5_t2_l1_quiz_1
@@ -59,60 +59,59 @@ teaching_beats:
   - beat_id: beat_1_deterministic_escalation_triggers
     title: "Explicit Policy Triggers vs. Sentiment-Based Escalation"
     target_concept: >
-      Reliable escalation relies on objective, documented criteria: policy exceptions or gaps
-      beyond delegated authority, irreversible high-impact mutations, missing required
-      evidence, or explicit customer requests for a human (which must be honored immediately
-      even on tasks the agent could complete). Customer tone or politeness alone is neither a
-      safe escalation filter nor a reason to grant policy exceptions. Write the criteria into
-      the system prompt with a few short examples, some handed over and some resolved by the
-      agent. When an upset customer hasn't asked for a person and the agent can fix the
-      problem, acknowledge the frustration and offer the fix, then hand over if they still
-      want a person.
+      Reliable escalation relies on objective, written criteria in the system prompt paired
+      with examples of both kinds (cases handed over and cases resolved by the agent). The
+      exam guide's three core triggers—discovered interactively in the widget rather than
+      spoiled in the prose—are an explicit customer request for a person, policy silence or
+      exceptions outside delegated authority, and repeated attempts making no meaningful
+      progress; customer tone and self-reported confidence do not decide. Teams may also add
+      domain triggers such as missing required proof or irreversible actions, and enforce
+      concrete triggers (paths, amounts, policy areas) directly in code.
     exam_traps:
-      - "Escalating based primarily on negative sentiment while letting polite requests bypass policy limits"
+      - "Escalating based primarily on negative sentiment or self-reported confidence while letting polite requests bypass policy limits"
       - "Attempting to resolve a routine task before honoring an explicit customer request for a human"
-      - "Allowing an agent to resolve policy gaps autonomously to maximize ticket deflection metrics"
-    check_goal: "Learner separates explicit written authority boundaries and direct human requests from subjective sentiment cues."
+      - "Looping endlessly on repeated failed attempts instead of handing over when making no meaningful progress"
+    check_goal: "Learner discovers in Maya's case which three facts trigger an immediate handover to a person and why anger and self-reported confidence do not."
     asset_ids:
-      - asset_d5_t2_l1_escalation_concept_check
+      - asset_d5_t2_l1_handover_lab
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
     learner:
       title: "When written rules require a person"
       explain: |
-        Decide when to bring in a person from written rules. Put them in the system prompt with a few short examples: some handed over, some solved by the agent.
+        Decide when an agent should bring in a person from clear written rules rather than guesswork. Put the handover reasons straight into the system prompt, backed by a few short examples of both kinds: cases the agent should hand over right away, and cases it should handle itself.
 
-        Four triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking for a human. That last one holds even when the agent could finish the task: hand over right away.
-
-        Tone isn't on the list. A shopper who politely asks for a price match the policy doesn't cover needs a person. When a shopper is upset but the agent can help, acknowledge the frustration and offer the fix. If they then want a person, hand over.
-      try_it: "Read the three campsite messages below, pick the plan that follows the written rules, and click Check answer. Then tell the Tutor which of the three you'd put in the system prompt as examples, and what each would teach the agent."
-      opener: "Look at the three messages in this step. For each guest, what decides whether the agent handles it or hands it to a person?"
+        Beyond the core handover reasons you'll test below, a team can add its own, such as missing proof before approving a claim or an action that can't be undone. Where a rule turns on a concrete fact—like which file path, dollar amount, or policy area a request touches—your own code can check it directly instead of leaving it to the prompt alone.
+      try_it: "Read Maya's case below, click the sentence that decides the best answer, and work through each switch until you can test any fact freely."
+      opener: "Read the five sentences in Maya's case below. Only one of them decides why B is marked best at the start—which one do you think it is?"
       starters:
-        - "What if no person is available right now?"
-        - "How should the agent reply while transferring?"
-        - "When should an escalation rule be in code instead?"
+        - "How many examples should I put in the system prompt?"
+        - "Which handover rules belong in code instead of the prompt?"
+        - "What should the agent say while handing a case to a person?"
 
   - beat_id: beat_2_resolving_ambiguity
     title: "Clarifying Ambiguous User Intent Without Guessing"
     target_concept: >
-      When a user request maps to multiple distinct entities or actions—such as sharing a
-      file with "Priya" when two contacts have that name—do not infer the most likely target. Present the concrete matched options
-      and ask one targeted clarifying question before any state-changing tool runs. When no
-      record matches exactly, never act on a near match; ask for one more identifier.
+      When a user request maps to multiple distinct live entities or actions—such as sharing a
+      file with "Priya" when two contacts have that name—do not infer the most likely target.
+      Present the concrete matched options and ask one targeted clarifying question before any
+      state-changing tool runs. If one record clearly fits within delegated authority, do it
+      and say what you changed. When no record matches exactly, never act on a near match;
+      ask for one more identifier.
     exam_traps:
       - "Guessing the most recently created or smallest target to save a conversational turn"
       - "Escalating a simple target ambiguity directly to human operations before asking the user to clarify"
-    check_goal: "Learner decides when to ask the user directly versus guessing or escalating to human operations."
+    check_goal: "Learner decides when to ask the user directly versus acting on one clear fit, guessing, or escalating to human operations."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
       title: "When a request could mean several things"
       explain: |
-        Sometimes a user's goal is clear, yet more than one record matches. Suppose a team member says, "Share the budget with Priya," and your read-only lookup finds two people with that name: one in Finance, and one at an outside supplier.
+        Sometimes a user's goal is clear, yet several records match. Suppose a teammate says, "Share the budget with Priya," and your read-only lookup finds two people with that name: one in Finance, and one at an outside supplier.
 
-        The person who asked knows which one they mean. Before running any tool that changes data, list the matching options with enough detail to tell them apart, and ask one clear question. Once the user confirms the target, the agent can go ahead on the next turn.
+        Before running any tool that changes data, list the matching options with enough detail to tell them apart, and ask one clear question. Once they confirm, go ahead on the next turn.
 
-        If no record matches exactly, don't act on a near match. Ask for one more detail, such as an email address.
+        If one record clearly fits, do it and say what you changed. If no record matches exactly, don't act on a near match—ask for one more detail, such as an email address.
       try_it: "Read Decision 1 in the vet clinic walkthrough below, choose how the assistant should respond first, click Choose, and stop after Decision 1."
       opener: "Look at Decision 1. The lookup found no Milo, but it did find something. What could go wrong with each of the three ways the assistant might respond?"
       starters:
@@ -126,12 +125,14 @@ teaching_beats:
       The Claude Agent SDK canUseTool callback intercepts proposed unapproved tool calls at
       runtime, shows the exact request and inputs to a person, and waits for their decision:
       approve as-is, approve with optional input adjustments, or deny with a clear reason fed
-      back to Claude. Tools pre-approved via allowedTools or bypassPermissions, or run in
-      headless dontAsk mode, skip canUseTool and require a PreToolUse hook for hard caps.
+      back to Claude. allowedTools skips canUseTool for most tools, not all (for example, ask
+      rules or tools that always require interaction still invoke it), and modes such as
+      bypassPermissions or dontAsk skip it too. Put strict limits in a PreToolUse hook, and
+      set onFailure to "block" because a crashed hook lets the call go on otherwise.
     exam_traps:
-      - "Relying only on system prompt warnings to stop irreversible mutations, or pre-approving risky tools in allowedTools or bypassPermissions so canUseTool is skipped"
-      - "Denying a tool call in canUseTool without returning an informative explanation so Claude loops"
-    check_goal: "Learner identifies how canUseTool pauses for human approval with structured feedback and when PreToolUse is needed."
+      - "Relying only on system prompt warnings to stop irreversible mutations, or assuming allowedTools skips every tool without exception"
+      - "Assuming a crashed PreToolUse hook blocks by default instead of setting onFailure to block"
+    check_goal: "Learner identifies how canUseTool pauses for human approval with structured feedback and when PreToolUse with onFailure block is needed."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     pinned_source_refs:
@@ -142,11 +143,11 @@ teaching_beats:
     learner:
       title: "When a tool call needs a person's yes"
       explain: |
-        Some tool calls need a person's yes before they run. In an app built with the Claude Agent SDK (the toolkit for running your own Claude agents), you can supply a function called `canUseTool` for this.
+        Some tool calls need a person's yes before they run. In an app built with the Claude Agent SDK, you can supply a `canUseTool` callback for this.
 
-        When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message to Claude.
+        When Claude proposes an unapproved tool, the call pauses. Your function shows a person the tool and its inputs, then waits: they can allow it, allow it with edited inputs, or deny it with a reason to Claude.
 
-        Tools listed in `allowedTools` skip this function, as do some permission modes, such as `bypassPermissions` (run without asking) and `dontAsk` (refuse instead of asking). A limit that must always hold belongs in a `PreToolUse` hook, code that runs before each tool call.
+        `allowedTools` skips `canUseTool` for most tools, not all—and modes like `bypassPermissions` or `dontAsk` skip it too. Put a strict limit in a `PreToolUse` hook, and set `onFailure` to `"block"` so a crashed hook doesn't let the call go on.
       try_it: "Continue to Decision 2 in the walkthrough below, pick the change that makes sure the vet is asked, click Choose, and stop after Decision 2."
       opener: "Continue to Decision 2. Claude wants to run `cancel_surgery` again. Under each of the three changes, what happens next?"
       starters:
@@ -157,21 +158,25 @@ teaching_beats:
   - beat_id: beat_4_structured_escalation_packets
     title: "Structured Handoff Packets for Unresolvable Exceptions"
     target_concept: >
-      When escalation is triggered, package verified entity identifiers, exact policy clauses
-      in conflict, checks and actions already completed, and concrete decision options so the
-      receiving human operator can act immediately without repeating discovery.
+      When escalation is triggered, send the handoff to whoever has authority to decide (even
+      if another team owns the software) and package the guide's full handover list: customer
+      ID, root cause (what went wrong and the rule that stopped the agent), amount, what is
+      already done, recommended action, and concrete decision options so the human reviewer
+      can act immediately without repeating discovery.
     exam_traps:
-      - "Forwarding an unedited chat dump with no summary of verified IDs or policy conflict"
-      - "Omitting attempted tool checks or completed actions so the human reviewer re-runs redundant lookups"
+      - "Forwarding an unedited chat dump with no summary of customer ID, root cause, amount, or recommended action"
+      - "Omitting completed checks or routing to a software-owner team without decision authority"
     check_goal: "Learner specifies the required structured fields of a high-signal escalation handoff."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
       title: "Package what a human reviewer needs to decide"
       explain: |
-        Once an agent determines a person must step in, the handoff should let that reviewer decide in seconds without repeating earlier lookups. Send it to whoever has the authority to decide, even if another team runs the software involved. Build a concise, structured **handoff packet** with four parts: verified account or record IDs, the exact policy rule or limit versus what was requested, checks and actions already completed, and concrete decision options for the reviewer.
+        When a person must step in, the handoff should let them decide in seconds without repeating lookups. Send it to whoever has authority to decide, even if another team runs the software involved.
 
-        For example, when escalating a $900 freight-damage claim above a $300 cap, include the verified shipment ID, the $300 limit versus the $900 claim, confirmation that carrier photos were already checked, and clear approve, partial-credit, or deny choices.
+        Build a short **handoff packet** extending Domain 1's four core fields: customer ID, root cause (what went wrong and the rule that stopped the agent), amount, what is already done, a recommended action, and clear options.
+
+        For a $900 freight-damage claim, include customer ID `CUST-418`, shipment `SHP-902`, root cause (crushed pallet; $900 exceeds the $300 agent cap), amount `$900`, carrier photos already verified, recommended action (approve partial $300 credit), and approve, partial-credit, or deny choices.
       try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the surgeon, and click Choose."
       opener: "Look at Decision 3. Imagine you're the surgeon and this message is all you get. What would you do first with each version?"
       starters:
@@ -181,25 +186,25 @@ teaching_beats:
 
 checked_facts:
   - id: failed_hook_lets_the_call_go_on
-    wrong_belief: "A rule in a hook always holds, even when the code of the hook crashes."
-    fact: "The exam guide says that a hook enforces a rule for certain and a prompt does not, but today, if a PreToolUse hook in the Agent SDK (your code that runs before a tool call) crashes, the call still goes on to the normal permission checks, unless you set the hook to block on failure."
+    wrong_belief: "A rule in a PreToolUse hook always blocks the tool call, even when the hook code crashes."
+    fact: "The exam guide says a hook enforces a rule reliably, but in the Agent SDK a crashed PreToolUse hook lets the tool call go on to normal permission checks unless you set onFailure to block."
     sources:
       - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
       - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     official_url: "https://code.claude.com/docs/en/agent-sdk/hooks#block-the-action-when-a-callback-fails"
     steps:
       - beat_3_can_use_tool_gates
-  - id: customer_who_asks_for_a_person_gets_one
-    wrong_belief: "The agent should first finish an easy task, and only upset customers need a person."
-    fact: "When a customer clearly asks for a person, the agent hands over at once, even if it could solve the problem itself."
+  - id: handover_follows_three_written_reasons
+    wrong_belief: "An agent should hand over whenever a customer sounds angry or the agent feels unsure, and finish easy fixes before honoring a request for a person."
+    fact: "Hand over to a person when a customer asks for one, the written rules don't cover the case, or repeated tries make no progress—not because of customer tone or a self-reported confidence score."
     sources:
       - "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
     official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=21"
     steps:
       - beat_1_deterministic_escalation_triggers
-  - id: canusetool_does_not_see_every_call
-    wrong_belief: "canUseTool runs before every tool call, so it is a safe place for a strict limit."
-    fact: "canUseTool does not see every tool call: it runs only when no earlier check has already allowed or refused the call, and tools listed in allowedTools are normally allowed before it."
+  - id: canusetool_skips_most_allowed_tools
+    wrong_belief: "canUseTool runs before every tool call, or allowedTools skips canUseTool for every tool without exception."
+    fact: "canUseTool only sees calls not already decided by earlier checks, and allowedTools skips canUseTool for most tools though not all (such as explicit ask rules or tools that always require interaction)."
     sources:
       - "agent-sdk/permissions#how-permissions-are-evaluated"
       - "agent-sdk/permissions#allow-and-deny-rules"

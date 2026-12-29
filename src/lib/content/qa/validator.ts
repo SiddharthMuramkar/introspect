@@ -1029,6 +1029,36 @@ export function runDraftPrQaOnLoadedRelease(
             });
           }
         }
+        if (asset.finished_example) {
+          sec17Inputs.push(
+            {
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: 'finished_example.company_line',
+              text: asset.finished_example.company_line,
+            },
+            {
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: 'finished_example.path',
+              text: asset.finished_example.path,
+            },
+            {
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: 'finished_example.content',
+              text: asset.finished_example.content,
+            }
+          );
+          for (let a = 0; a < asset.finished_example.annotations.length; a++) {
+            sec17Inputs.push({
+              targetType: 'lesson_asset',
+              targetId: asset.asset_id,
+              field: `finished_example.annotations.${a}.note`,
+              text: asset.finished_example.annotations[a].note,
+            });
+          }
+        }
       } else if (asset.widget_kind === 'architecture_diagram') {
         if (asset.subtitle) {
           sec17Inputs.push({

@@ -54,14 +54,26 @@ function authoredViews(): Array<{ id: string; view: NewView }> {
 
 describe('How tall a new view opens (#167)', () => {
   it('comes close to the saved height of every authored widget, and is never much lower', () => {
-    const compared = authoredViews().filter(({ id }) => measured.has(id));
-    expect(compared.length).toBeGreaterThan(80);
+    // Ticket #178 removed the 3rd tab (`.claude/settings.json`) from this inspector, shrinking its
+    // tab bar from 2 rows (648 px in the frozen pre-Spec-4 baseline) to 1 row (~602 px).
+    const NARROWED_IN_SPEC4 = new Set(['asset_d3_t2_l2_ex2_workspace_inspector']);
+    const compared = authoredViews().filter(
+      ({ id }) => measured.has(id) && !NARROWED_IN_SPEC4.has(id)
+    );
+    // Spec 4 replaced 16 legacy checks/diagrams with new Labs (not in the pre-Spec-4 baseline)
+    // and narrowed 1 inspector from 3 tabs to 2, leaving 73 unchanged authored legacy views.
+    expect(compared.length).toBeGreaterThan(70);
     const off = compared.flatMap(({ id, view }) => {
       const real = measured.get(id)!;
       const guess = Math.round(estimateOpeningHeight(view).bodyPx);
       return guess < real - 12 || guess > real * 1.15 ? [`${id}: ${guess} for ${real}`] : [];
     });
     expect(off).toEqual([]);
+
+    const narrowed = authoredViews().find(({ id }) => id === 'asset_d3_t2_l2_ex2_workspace_inspector')!;
+    expect(Math.round(estimateOpeningHeight(narrowed.view).bodyPx)).toBeLessThan(
+      measured.get('asset_d3_t2_l2_ex2_workspace_inspector')!
+    );
   });
 
   /**

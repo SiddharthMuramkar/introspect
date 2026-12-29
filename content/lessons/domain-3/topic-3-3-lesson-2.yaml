@@ -148,12 +148,14 @@ teaching_beats:
     target_concept: >
       When Claude drifts onto a wrong architecture or accumulates multiple failed fix attempts,
       interrupt immediately with Esc, use /rewind to roll back failed file edits or conversation
-      state (after two failed
-      corrections, undo the edits first if the approach itself is failing, then /clear), and re-prompt with concrete examples and
-      clarified constraints instead of piling patches onto polluted conversation history.
+      state (automatic checkpoints track files Claude edited with its file tools—including later
+      shell changes to those files—but not files changed only by Bash; after two failed
+      corrections, undo the edits first if the approach itself is failing, then /clear), and
+      re-prompt with concrete examples and clarified constraints instead of piling patches onto
+      polluted conversation history.
     exam_traps:
       - "Letting Claude burn five consecutive repair turns on a fundamentally flawed regex parser while failed stack traces crowd context"
-    check_goal: "Learner undoes a wrong turn with the tool that covers it (/rewind for Claude's file tools, git for shell commands), then sequences remaining interacting and independent tasks cleanly in the walkthrough."
+    check_goal: "Learner undoes a wrong turn with the tool that covers it (/rewind for files Claude edited with its file tools, git for files changed only by shell commands), then sequences remaining interacting and independent tasks cleanly in the walkthrough."
     asset_ids:
       - asset_d3_t3_l2_refinement_walkthrough
     learner:
@@ -161,10 +163,10 @@ teaching_beats:
       explain: |
         Watch the first minute of each turn. If Claude heads the wrong way, like hand-writing a date parser when the repo already has one, press `Esc` to stop it and redirect.
 
-        - `/rewind` (or `Esc` twice on an empty prompt) rolls back Claude's file edits, the conversation, or both. Its automatic checkpoints cover files changed with Claude's file tools, not by Bash commands, so they don't replace git commits.
+        - `/rewind` (or `Esc` twice on an empty prompt) rolls back file edits, the conversation, or both. Its checkpoints track files Claude edited with its file tools—including later shell changes to those files—but not files changed only by Bash, so they don't replace git commits.
         - `/clear` empties the conversation but leaves files alone.
 
-        After two failed fixes on the same bug, start fresh. If the approach itself is failing, `/rewind` the edits first, so the new start isn't built on them. Then `/clear` and send one prompt with concrete test cases and what you learned.
+        After two failed fixes, start fresh: `/rewind` bad edits if the approach failed, then `/clear` and send concrete test cases.
       try_it: "Complete Stages 2 and 3 of the Bramble Commerce walkthrough below to decide how to recover mid-stream and finish the remaining backlog. If you already finished them, click Start over."
       opener: "Look at Stage 2 below. Which files changed after your last request, and what changed them?"
       starters:

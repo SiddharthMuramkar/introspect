@@ -37,9 +37,10 @@ stages:
         label: "Set `inheritParentConversation` on `state_researcher`, so it reads both of the analyst's messages"
         summary: "The brief can stay short, and later changes will carry over as well."
         consequence_markdown: >
-          `AgentDefinition` has no `inheritParentConversation` setting. A new subagent starts
-          with a clean context window on purpose, so it can focus on its brief. It would still
-          work with the old 50 kW limit.
+          Subagent definitions (`AgentDefinition`, covered in step 2) have no
+          `inheritParentConversation` setting. A new subagent starts with a clean context
+          window on purpose, so it can focus on its brief. It would still work with the old
+          50 kW limit.
         tradeoff_note: "Relies on a setting that doesn't exist, so the old limit stays in place."
         risk_level: high
         next_stage_id: stage_2_parallelism

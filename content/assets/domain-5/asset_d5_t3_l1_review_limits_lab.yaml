@@ -1,0 +1,651 @@
+asset_id: asset_d5_t3_l1_review_limits_lab
+lesson_id: topic-5-3-lesson-1
+widget_kind: what_if_lab
+title: "Start times from emails, PDFs and photos"
+task_statement_ids:
+  - "5.5"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they set separate review limits for emails (600 entries), PDFs (300
+  entries), and photos of posters (100 entries) using numbers measured on 1,000 checked older
+  entries from an events website. Below a type's limit, a person checks the start time. Do not
+  reveal the winning combination (emails 90, PDFs 90, photos Check all: 240 checks and 10 wrong
+  times) before the learner discovers it. Help them notice that one shared cutoff fails because
+  photo scores stay overconfident even at 95, whereas checking all 100 photos gives the highest
+  error reduction per extra human check.
+lab:
+  form: guess_and_run
+  goal: "At most 10 wrong times online, with at most 250 checks."
+  controls:
+    - type: options
+      id: emails
+      label: "Limit for emails"
+      one_row: true
+      start: s90
+      options:
+        - { id: s80, label: "80" }
+        - { id: s90, label: "90" }
+        - { id: s95, label: "95" }
+        - { id: all, label: "Check all" }
+    - type: options
+      id: pdfs
+      label: "Limit for PDFs"
+      joined: true
+      one_row: true
+      start: s90
+      options:
+        - { id: s80, label: "80" }
+        - { id: s90, label: "90" }
+        - { id: s95, label: "95" }
+        - { id: all, label: "Check all" }
+    - type: options
+      id: photos
+      label: "Limit for photos"
+      joined: true
+      one_row: true
+      start: s90
+      options:
+        - { id: s80, label: "80" }
+        - { id: s90, label: "90" }
+        - { id: s95, label: "95" }
+        - { id: all, label: "Check all" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both, label: "Both fit" }
+      - { id: one, label: "Only one fits" }
+      - { id: neither, label: "Neither fits" }
+  rows:
+    - id: checks
+      title: "Checks by people"
+      outcomes:
+        - when: { emails: s80, pdfs: s80, photos: s80 }
+          right: true
+          text: "Emails 20, PDFs 20, photos 10: 50 in all."
+        - when: { emails: s80, pdfs: s80, photos: s90 }
+          right: true
+          text: "Emails 20, PDFs 20, photos 25: 65 in all."
+        - when: { emails: s80, pdfs: s80, photos: s95 }
+          right: true
+          text: "Emails 20, PDFs 20, photos 50: 90 in all."
+        - when: { emails: s80, pdfs: s80, photos: all }
+          right: true
+          text: "Emails 20, PDFs 20, photos 100: 140 in all."
+        - when: { emails: s80, pdfs: s90, photos: s80 }
+          right: true
+          text: "Emails 20, PDFs 60, photos 10: 90 in all."
+        - when: { emails: s80, pdfs: s90, photos: s90 }
+          right: true
+          text: "Emails 20, PDFs 60, photos 25: 105 in all."
+        - when: { emails: s80, pdfs: s90, photos: s95 }
+          right: true
+          text: "Emails 20, PDFs 60, photos 50: 130 in all."
+        - when: { emails: s80, pdfs: s90, photos: all }
+          right: true
+          text: "Emails 20, PDFs 60, photos 100: 180 in all."
+        - when: { emails: s80, pdfs: s95, photos: s80 }
+          right: true
+          text: "Emails 20, PDFs 140, photos 10: 170 in all."
+        - when: { emails: s80, pdfs: s95, photos: s90 }
+          right: true
+          text: "Emails 20, PDFs 140, photos 25: 185 in all."
+        - when: { emails: s80, pdfs: s95, photos: s95 }
+          right: true
+          text: "Emails 20, PDFs 140, photos 50: 210 in all."
+        - when: { emails: s80, pdfs: s95, photos: all }
+          right: false
+          text: "Emails 20, PDFs 140, photos 100: 260 in all."
+        - when: { emails: s80, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 20, PDFs 300, photos 10: 330 in all."
+        - when: { emails: s80, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 20, PDFs 300, photos 25: 345 in all."
+        - when: { emails: s80, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 20, PDFs 300, photos 50: 370 in all."
+        - when: { emails: s80, pdfs: all, photos: all }
+          right: false
+          text: "Emails 20, PDFs 300, photos 100: 420 in all."
+        - when: { emails: s90, pdfs: s80, photos: s80 }
+          right: true
+          text: "Emails 80, PDFs 20, photos 10: 110 in all."
+        - when: { emails: s90, pdfs: s80, photos: s90 }
+          right: true
+          text: "Emails 80, PDFs 20, photos 25: 125 in all."
+        - when: { emails: s90, pdfs: s80, photos: s95 }
+          right: true
+          text: "Emails 80, PDFs 20, photos 50: 150 in all."
+        - when: { emails: s90, pdfs: s80, photos: all }
+          right: true
+          text: "Emails 80, PDFs 20, photos 100: 200 in all."
+        - when: { emails: s90, pdfs: s90, photos: s80 }
+          right: true
+          text: "Emails 80, PDFs 60, photos 10: 150 in all."
+        - when: { emails: s90, pdfs: s90, photos: s90 }
+          right: true
+          text: "Emails 80, PDFs 60, photos 25: 165 in all."
+        - when: { emails: s90, pdfs: s90, photos: s95 }
+          right: true
+          text: "Emails 80, PDFs 60, photos 50: 190 in all."
+        - when: { emails: s90, pdfs: s90, photos: all }
+          right: true
+          text: "Emails 80, PDFs 60, photos 100: 240 in all."
+        - when: { emails: s90, pdfs: s95, photos: s80 }
+          right: true
+          text: "Emails 80, PDFs 140, photos 10: 230 in all."
+        - when: { emails: s90, pdfs: s95, photos: s90 }
+          right: true
+          text: "Emails 80, PDFs 140, photos 25: 245 in all."
+        - when: { emails: s90, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 80, PDFs 140, photos 50: 270 in all."
+        - when: { emails: s90, pdfs: s95, photos: all }
+          right: false
+          text: "Emails 80, PDFs 140, photos 100: 320 in all."
+        - when: { emails: s90, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 80, PDFs 300, photos 10: 390 in all."
+        - when: { emails: s90, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 80, PDFs 300, photos 25: 405 in all."
+        - when: { emails: s90, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 80, PDFs 300, photos 50: 430 in all."
+        - when: { emails: s90, pdfs: all, photos: all }
+          right: false
+          text: "Emails 80, PDFs 300, photos 100: 480 in all."
+        - when: { emails: s95, pdfs: s80, photos: s80 }
+          right: true
+          text: "Emails 200, PDFs 20, photos 10: 230 in all."
+        - when: { emails: s95, pdfs: s80, photos: s90 }
+          right: true
+          text: "Emails 200, PDFs 20, photos 25: 245 in all."
+        - when: { emails: s95, pdfs: s80, photos: s95 }
+          right: false
+          text: "Emails 200, PDFs 20, photos 50: 270 in all."
+        - when: { emails: s95, pdfs: s80, photos: all }
+          right: false
+          text: "Emails 200, PDFs 20, photos 100: 320 in all."
+        - when: { emails: s95, pdfs: s90, photos: s80 }
+          right: false
+          text: "Emails 200, PDFs 60, photos 10: 270 in all."
+        - when: { emails: s95, pdfs: s90, photos: s90 }
+          right: false
+          text: "Emails 200, PDFs 60, photos 25: 285 in all."
+        - when: { emails: s95, pdfs: s90, photos: s95 }
+          right: false
+          text: "Emails 200, PDFs 60, photos 50: 310 in all."
+        - when: { emails: s95, pdfs: s90, photos: all }
+          right: false
+          text: "Emails 200, PDFs 60, photos 100: 360 in all."
+        - when: { emails: s95, pdfs: s95, photos: s80 }
+          right: false
+          text: "Emails 200, PDFs 140, photos 10: 350 in all."
+        - when: { emails: s95, pdfs: s95, photos: s90 }
+          right: false
+          text: "Emails 200, PDFs 140, photos 25: 365 in all."
+        - when: { emails: s95, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 200, PDFs 140, photos 50: 390 in all."
+        - when: { emails: s95, pdfs: s95, photos: all }
+          right: false
+          text: "Emails 200, PDFs 140, photos 100: 440 in all."
+        - when: { emails: s95, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 200, PDFs 300, photos 10: 510 in all."
+        - when: { emails: s95, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 200, PDFs 300, photos 25: 525 in all."
+        - when: { emails: s95, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 200, PDFs 300, photos 50: 550 in all."
+        - when: { emails: s95, pdfs: all, photos: all }
+          right: false
+          text: "Emails 200, PDFs 300, photos 100: 600 in all."
+        - when: { emails: all, pdfs: s80, photos: s80 }
+          right: false
+          text: "Emails 600, PDFs 20, photos 10: 630 in all."
+        - when: { emails: all, pdfs: s80, photos: s90 }
+          right: false
+          text: "Emails 600, PDFs 20, photos 25: 645 in all."
+        - when: { emails: all, pdfs: s80, photos: s95 }
+          right: false
+          text: "Emails 600, PDFs 20, photos 50: 670 in all."
+        - when: { emails: all, pdfs: s80, photos: all }
+          right: false
+          text: "Emails 600, PDFs 20, photos 100: 720 in all."
+        - when: { emails: all, pdfs: s90, photos: s80 }
+          right: false
+          text: "Emails 600, PDFs 60, photos 10: 670 in all."
+        - when: { emails: all, pdfs: s90, photos: s90 }
+          right: false
+          text: "Emails 600, PDFs 60, photos 25: 685 in all."
+        - when: { emails: all, pdfs: s90, photos: s95 }
+          right: false
+          text: "Emails 600, PDFs 60, photos 50: 710 in all."
+        - when: { emails: all, pdfs: s90, photos: all }
+          right: false
+          text: "Emails 600, PDFs 60, photos 100: 760 in all."
+        - when: { emails: all, pdfs: s95, photos: s80 }
+          right: false
+          text: "Emails 600, PDFs 140, photos 10: 750 in all."
+        - when: { emails: all, pdfs: s95, photos: s90 }
+          right: false
+          text: "Emails 600, PDFs 140, photos 25: 765 in all."
+        - when: { emails: all, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 600, PDFs 140, photos 50: 790 in all."
+        - when: { emails: all, pdfs: s95, photos: all }
+          right: false
+          text: "Emails 600, PDFs 140, photos 100: 840 in all."
+        - when: { emails: all, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 600, PDFs 300, photos 10: 910 in all."
+        - when: { emails: all, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 600, PDFs 300, photos 25: 925 in all."
+        - when: { emails: all, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 600, PDFs 300, photos 50: 950 in all."
+        - when: { emails: all, pdfs: all, photos: all }
+          right: false
+          text: "Emails 600, PDFs 300, photos 100: 1,000 in all."
+    - id: wrong
+      title: "Wrong times online"
+      outcomes:
+        - when: { emails: s80, pdfs: s80, photos: s80 }
+          right: false
+          text: "Emails 8, PDFs 12, photos 31: 51 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s80, photos: s90 }
+          right: false
+          text: "Emails 8, PDFs 12, photos 24: 44 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s80, photos: s95 }
+          right: false
+          text: "Emails 8, PDFs 12, photos 15: 35 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s80, photos: all }
+          right: false
+          text: "Emails 8, PDFs 12, photos 0: 20 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: s80, pdfs: s90, photos: s80 }
+          right: false
+          text: "Emails 8, PDFs 6, photos 31: 45 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s90, photos: s90 }
+          right: false
+          text: "Emails 8, PDFs 6, photos 24: 38 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s90, photos: s95 }
+          right: false
+          text: "Emails 8, PDFs 6, photos 15: 29 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s90, photos: all }
+          right: false
+          text: "Emails 8, PDFs 6, photos 0: 14 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: s80, pdfs: s95, photos: s80 }
+          right: false
+          text: "Emails 8, PDFs 2, photos 31: 41 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s95, photos: s90 }
+          right: false
+          text: "Emails 8, PDFs 2, photos 24: 34 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 8, PDFs 2, photos 15: 25 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: s95, photos: all }
+          right: true
+          text: "Emails 8, PDFs 2, photos 0: 10 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: s80, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 8, PDFs 0, photos 31: 39 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 8, PDFs 0, photos 24: 32 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 8, PDFs 0, photos 15: 23 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s80, pdfs: all, photos: all }
+          right: true
+          text: "Emails 8, PDFs 0, photos 0: 8 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: s90, pdfs: s80, photos: s80 }
+          right: false
+          text: "Emails 4, PDFs 12, photos 31: 47 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s80, photos: s90 }
+          right: false
+          text: "Emails 4, PDFs 12, photos 24: 40 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s80, photos: s95 }
+          right: false
+          text: "Emails 4, PDFs 12, photos 15: 31 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s80, photos: all }
+          right: false
+          text: "Emails 4, PDFs 12, photos 0: 16 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: s90, pdfs: s90, photos: s80 }
+          right: false
+          text: "Emails 4, PDFs 6, photos 31: 41 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s90, photos: s90 }
+          right: false
+          text: "Emails 4, PDFs 6, photos 24: 34 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s90, photos: s95 }
+          right: false
+          text: "Emails 4, PDFs 6, photos 15: 25 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s90, photos: all }
+          right: true
+          text: "Emails 4, PDFs 6, photos 0: 10 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: s90, pdfs: s95, photos: s80 }
+          right: false
+          text: "Emails 4, PDFs 2, photos 31: 37 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s95, photos: s90 }
+          right: false
+          text: "Emails 4, PDFs 2, photos 24: 30 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 4, PDFs 2, photos 15: 21 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: s95, photos: all }
+          right: true
+          text: "Emails 4, PDFs 2, photos 0: 6 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: s90, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 4, PDFs 0, photos 31: 35 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 4, PDFs 0, photos 24: 28 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 4, PDFs 0, photos 15: 19 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s90, pdfs: all, photos: all }
+          right: true
+          text: "Emails 4, PDFs 0, photos 0: 4 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: s95, pdfs: s80, photos: s80 }
+          right: false
+          text: "Emails 2, PDFs 12, photos 31: 45 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s80, photos: s90 }
+          right: false
+          text: "Emails 2, PDFs 12, photos 24: 38 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s80, photos: s95 }
+          right: false
+          text: "Emails 2, PDFs 12, photos 15: 29 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s80, photos: all }
+          right: false
+          text: "Emails 2, PDFs 12, photos 0: 14 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: s95, pdfs: s90, photos: s80 }
+          right: false
+          text: "Emails 2, PDFs 6, photos 31: 39 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s90, photos: s90 }
+          right: false
+          text: "Emails 2, PDFs 6, photos 24: 32 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s90, photos: s95 }
+          right: false
+          text: "Emails 2, PDFs 6, photos 15: 23 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s90, photos: all }
+          right: true
+          text: "Emails 2, PDFs 6, photos 0: 8 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: s95, pdfs: s95, photos: s80 }
+          right: false
+          text: "Emails 2, PDFs 2, photos 31: 35 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s95, photos: s90 }
+          right: false
+          text: "Emails 2, PDFs 2, photos 24: 28 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 2, PDFs 2, photos 15: 19 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: s95, photos: all }
+          right: true
+          text: "Emails 2, PDFs 2, photos 0: 4 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: s95, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 2, PDFs 0, photos 31: 33 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 2, PDFs 0, photos 24: 26 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 2, PDFs 0, photos 15: 17 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: s95, pdfs: all, photos: all }
+          right: true
+          text: "Emails 2, PDFs 0, photos 0: 2 in all. Wrong email: Book swap, 10:00, should be 11:00, score 96."
+        - when: { emails: all, pdfs: s80, photos: s80 }
+          right: false
+          text: "Emails 0, PDFs 12, photos 31: 43 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s80, photos: s90 }
+          right: false
+          text: "Emails 0, PDFs 12, photos 24: 36 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s80, photos: s95 }
+          right: false
+          text: "Emails 0, PDFs 12, photos 15: 27 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s80, photos: all }
+          right: false
+          text: "Emails 0, PDFs 12, photos 0: 12 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: all, pdfs: s90, photos: s80 }
+          right: false
+          text: "Emails 0, PDFs 6, photos 31: 37 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s90, photos: s90 }
+          right: false
+          text: "Emails 0, PDFs 6, photos 24: 30 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s90, photos: s95 }
+          right: false
+          text: "Emails 0, PDFs 6, photos 15: 21 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s90, photos: all }
+          right: true
+          text: "Emails 0, PDFs 6, photos 0: 6 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: all, pdfs: s95, photos: s80 }
+          right: false
+          text: "Emails 0, PDFs 2, photos 31: 33 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s95, photos: s90 }
+          right: false
+          text: "Emails 0, PDFs 2, photos 24: 26 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s95, photos: s95 }
+          right: false
+          text: "Emails 0, PDFs 2, photos 15: 17 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: s95, photos: all }
+          right: true
+          text: "Emails 0, PDFs 2, photos 0: 2 in all. Wrong PDF: Film club, 19:00, should be 19:30, score 96."
+        - when: { emails: all, pdfs: all, photos: s80 }
+          right: false
+          text: "Emails 0, PDFs 0, photos 31: 31 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: all, photos: s90 }
+          right: false
+          text: "Emails 0, PDFs 0, photos 24: 24 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: all, photos: s95 }
+          right: false
+          text: "Emails 0, PDFs 0, photos 15: 15 in all. Wrong photo: Jazz night, 8:00, should be 20:00, score 97."
+        - when: { emails: all, pdfs: all, photos: all }
+          right: true
+          text: "Emails 0, PDFs 0, photos 0: 0 in all."
+  results:
+    - when: { emails: s80, pdfs: s80, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s80, pdfs: s80, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s80, pdfs: s80, photos: s95 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s80, pdfs: s80, photos: all }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "40 more checks for PDFs find 6 wrong times."
+    - when: { emails: s80, pdfs: s90, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s80, pdfs: s90, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s80, pdfs: s90, photos: s95 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s80, pdfs: s90, photos: all }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "60 more checks for emails find 4 wrong times."
+    - when: { emails: s80, pdfs: s95, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s80, pdfs: s95, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s80, pdfs: s95, photos: s95 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s80, pdfs: s95, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "60 more checks for emails find 4 wrong times."
+    - when: { emails: s80, pdfs: all, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s80, pdfs: all, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s80, pdfs: all, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s80, pdfs: all, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "60 more checks for emails find 4 wrong times."
+    - when: { emails: s90, pdfs: s80, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s90, pdfs: s80, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s90, pdfs: s80, photos: s95 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s90, pdfs: s80, photos: all }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "40 more checks for PDFs find 6 wrong times."
+    - when: { emails: s90, pdfs: s90, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s90, pdfs: s90, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s90, pdfs: s90, photos: s95 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s90, pdfs: s90, photos: all }
+      line: "Both fit."
+      why: "80 more checks for PDFs find 4 wrong times."
+      note: "Each type needs its own cutoff: checking all 100 photos clears their errors while emails and PDFs stay at 90."
+    - when: { emails: s90, pdfs: s95, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s90, pdfs: s95, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s90, pdfs: s95, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s90, pdfs: s95, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "120 more checks for emails find 2 wrong times."
+    - when: { emails: s90, pdfs: all, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s90, pdfs: all, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s90, pdfs: all, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s90, pdfs: all, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "120 more checks for emails find 2 wrong times."
+    - when: { emails: s95, pdfs: s80, photos: s80 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s95, pdfs: s80, photos: s90 }
+      line: "Only one fits: checks fit, wrong times don't."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s95, pdfs: s80, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s95, pdfs: s80, photos: all }
+      line: "Neither fits."
+      why: "40 more checks for PDFs find 6 wrong times."
+    - when: { emails: s95, pdfs: s90, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s95, pdfs: s90, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s95, pdfs: s90, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s95, pdfs: s90, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "80 more checks for PDFs find 4 wrong times."
+    - when: { emails: s95, pdfs: s95, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s95, pdfs: s95, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s95, pdfs: s95, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s95, pdfs: s95, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "400 more checks for emails find 2 wrong times."
+    - when: { emails: s95, pdfs: all, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: s95, pdfs: all, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: s95, pdfs: all, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: s95, pdfs: all, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "400 more checks for emails find 2 wrong times."
+    - when: { emails: all, pdfs: s80, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: all, pdfs: s80, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: all, pdfs: s80, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: all, pdfs: s80, photos: all }
+      line: "Neither fits."
+      why: "40 more checks for PDFs find 6 wrong times."
+    - when: { emails: all, pdfs: s90, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: all, pdfs: s90, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: all, pdfs: s90, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: all, pdfs: s90, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "80 more checks for PDFs find 4 wrong times."
+    - when: { emails: all, pdfs: s95, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: all, pdfs: s95, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: all, pdfs: s95, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: all, pdfs: s95, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "160 more checks for PDFs find 2 wrong times."
+    - when: { emails: all, pdfs: all, photos: s80 }
+      line: "Neither fits."
+      why: "15 more checks for photos find 7 wrong times."
+    - when: { emails: all, pdfs: all, photos: s90 }
+      line: "Neither fits."
+      why: "25 more checks for photos find 9 wrong times."
+    - when: { emails: all, pdfs: all, photos: s95 }
+      line: "Neither fits."
+      why: "50 more checks for photos find 15 wrong times."
+    - when: { emails: all, pdfs: all, photos: all }
+      line: "Only one fits: wrong times fit, checks don't."
+      why: "The scores save no work."

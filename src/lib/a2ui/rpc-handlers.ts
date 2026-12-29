@@ -26,6 +26,7 @@ import {
   type ScenarioStageInput,
 } from './scenario-walkthrough';
 import {
+  FINISHED_EXAMPLE_TAB_ID,
   applyRpcResultToSurface,
   extractSurfaceState,
   type ConceptCheckServerSecrets,
@@ -525,6 +526,12 @@ function handleValidateConfig(params: {
     }
     const validatedOverlay: Record<string, string> = {};
     for (const [fileId, content] of entries) {
+      if (fileId === FINISHED_EXAMPLE_TAB_ID) {
+        throw new RpcValidationError(
+          `ConfigInspector tab "${FINISHED_EXAMPLE_TAB_ID}" is read-only and cannot be validated`,
+          400
+        );
+      }
       if (declaredTabIds.size > 0 && !declaredTabIds.has(fileId)) {
         throw new RpcValidationError(`Unknown ConfigInspector file id "${fileId}" in args.files`, 400);
       }
@@ -552,6 +559,12 @@ function handleValidateConfig(params: {
           : typeof currentState.activeFileId === 'string' && currentState.activeFileId.trim()
             ? currentState.activeFileId.trim()
             : tabs[0]?.id ?? '';
+    if (requestedFileId === FINISHED_EXAMPLE_TAB_ID) {
+      throw new RpcValidationError(
+        `ConfigInspector tab "${FINISHED_EXAMPLE_TAB_ID}" is read-only and cannot be reset`,
+        400
+      );
+    }
     const targetTab = tabs.find((t) => t.id === requestedFileId);
     if (!targetTab) {
       throw new RpcValidationError(
@@ -647,10 +660,19 @@ function handleValidateConfig(params: {
     nowIso,
   });
 
+  const requestedActiveFileId =
+    typeof args.activeFileId === 'string' &&
+    args.activeFileId.trim() &&
+    args.activeFileId.trim() !== FINISHED_EXAMPLE_TAB_ID &&
+    (declaredTabIds.size === 0 || declaredTabIds.has(args.activeFileId.trim()))
+      ? args.activeFileId.trim()
+      : undefined;
+
   const nextCreateSurfaceMessage = applyRpcResultToSurface(
     surface.publicSnapshot,
     'config_inspector',
-    result
+    result,
+    requestedActiveFileId ? { activeFileId: requestedActiveFileId } : undefined
   );
   const nextState = extractSurfaceState(nextCreateSurfaceMessage);
   return { result, nextCreateSurfaceMessage, nextState };

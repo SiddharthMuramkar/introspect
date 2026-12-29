@@ -32,14 +32,18 @@ export type Part = (typeof PARTS)[number];
 export const EXIT = { noResult: 1, questions: 2, conversations: 4, views: 8, sources: 16, limits: 32, brokenControl: 64 };
 
 /**
- * Pre-#171 hash of the 100 core questions before wording-only on-screen alignment for Spec 3
- * Lessons 1.1.1, 2.2.1, and 5.1.1 (d1-01, d2-12, d5-01, d5-02, d5-04, and the d5-02 follow-up).
+ * Historical hashes of the 100 core questions before wording-only on-screen alignments:
+ * - aa911bb0... : pre-Spec-3 (#171) hash before aligning Lessons 1.1.1, 2.2.1, and 5.1.1.
+ * - b6525625... : pre-Spec-4 (#183) hash before aligning 12 questions (d1-20, d2-01, d2-04,
+ *                 d2-08, d2-20, d3-03, d4-12, d4-16, d5-05, d5-07, d5-09, d5-16) and the
+ *                 d4-02 follow-up to Spec 4 on-screen copy and updated checked_facts.
  * All 100 core question IDs, misconceptions, 10 follow-ups, 12 views, and 91 answerable passages
- * stayed the same, so historical baselines recorded under this hash remain comparable to runs
+ * stayed the same, so historical baselines recorded under these hashes remain comparable to runs
  * collected with the updated wording until a fresh baseline is saved.
  */
 export const COMPATIBLE_BASELINE_QUESTIONS_SHA256: readonly string[] = [
   'aa911bb003276130690d7660bb42f935e94dfa63dd7fa7748fa0070b928fd018',
+  'b65256253d2911bb8b758cb09357ab1b9e2a9471be7e9b0786da0fe083199a63',
 ];
 
 /** Whether a saved baseline's question hash is valid for comparing against a run's question hash. */

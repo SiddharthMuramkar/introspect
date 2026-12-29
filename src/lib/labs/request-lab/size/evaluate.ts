@@ -22,6 +22,7 @@ export function buildSizeRequest(screen: SizeScreen, draft: SizeDraft): SizeRequ
   const values = settingsToValues(screen.controls, cleanedDraft.settings);
   if (!values) return { parts: [], totalTokens: 0 };
 
+  const hasLimit = screen.limitTokens !== undefined;
   const parts: SizeRequest['parts'] = [];
   for (const part of screen.parts) {
     if (!conditionHolds(part.when, values)) continue;
@@ -30,7 +31,9 @@ export function buildSizeRequest(screen: SizeScreen, draft: SizeDraft): SizeRequ
       id: part.id,
       name: part.name,
       code: activePieces.map((piece) => piece.text).join(''),
-      tokens: activePieces.reduce((sum, piece) => sum + piece.tokens, 0),
+      ...(hasLimit
+        ? { tokens: activePieces.reduce((sum, piece) => sum + (piece.tokens ?? 0), 0) }
+        : {}),
     });
   }
 
@@ -40,12 +43,12 @@ export function buildSizeRequest(screen: SizeScreen, draft: SizeDraft): SizeRequ
         id: added.id,
         name: added.name,
         code: added.code,
-        tokens: added.tokens,
+        ...(hasLimit && added.tokens !== undefined ? { tokens: added.tokens } : {}),
       });
     }
   }
 
-  const totalTokens = parts.reduce((sum, part) => sum + part.tokens, 0);
+  const totalTokens = hasLimit ? parts.reduce((sum, part) => sum + (part.tokens ?? 0), 0) : 0;
   return { parts, totalTokens };
 }
 

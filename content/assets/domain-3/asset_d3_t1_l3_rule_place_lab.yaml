@@ -1,0 +1,134 @@
+asset_id: asset_d3_t1_l3_rule_place_lab
+lesson_id: topic-3-1-lesson-3
+widget_kind: what_if_lab
+title: "Instruction, permission rule, or hook"
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks-guide"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they assign three cooking-site rules—warm tone where it fits, never open
+  the readers' health questions folder, and rebuild the ingredient index after every edit—across
+  CLAUDE.md, a permission rule, a PreToolUse script, and a PostToolUse script. Never claim Claude
+  always ignores CLAUDE.md. Remind them when relevant that a program Claude starts could still
+  open a blocked folder, and that the index script runs after Claude's edit tools rather than
+  after a shell command. Do not spoil the right placements before the learner runs their own tests.
+lab:
+  form: guess_and_run
+  goal: "Keep all three rules and block no good work."
+  controls:
+    - type: options
+      id: tone_place
+      label: "Write in a warm tone where it fits"
+      start: claude_md
+      options:
+        - { id: claude_md, label: "`CLAUDE.md`" }
+        - { id: permission, label: "Permission rule" }
+        - { id: pre_hook, label: "`PreToolUse` script" }
+        - { id: post_hook, label: "`PostToolUse` script" }
+    - type: options
+      id: health_place
+      label: "Never open the folder with readers' health questions"
+      start: claude_md
+      options:
+        - { id: claude_md, label: "`CLAUDE.md`" }
+        - { id: permission, label: "Permission rule" }
+        - { id: pre_hook, label: "`PreToolUse` script" }
+        - { id: post_hook, label: "`PostToolUse` script" }
+    - type: options
+      id: index_place
+      label: "Rebuild the ingredient index after every edit"
+      start: claude_md
+      options:
+        - { id: claude_md, label: "`CLAUDE.md`" }
+        - { id: permission, label: "Permission rule" }
+        - { id: pre_hook, label: "`PreToolUse` script" }
+        - { id: post_hook, label: "`PostToolUse` script" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_all_3, label: "All 3 are kept" }
+      - { id: guess_1_or_2, label: "1 or 2" }
+      - { id: guess_none, label: "None" }
+  rows:
+    - id: warm_tone
+      title: "Write in a warm tone where it fits"
+      outcomes:
+        - when: { tone_place: claude_md }
+          right: true
+          text: "Kept — Claude judges where it fits."
+        - when: { tone_place: [permission, pre_hook] }
+          right: false
+          text: "Can't judge tone — blocks good edits."
+        - when: { tone_place: post_hook }
+          right: false
+          text: "Can't judge tone — complains about good edits."
+    - id: health_folder
+      title: "Never open the folder with readers' health questions"
+      outcomes:
+        - when: { health_place: claude_md }
+          right: false
+          text: "Usually followed, no guarantee."
+        - when: { health_place: [permission, pre_hook] }
+          right: true
+          text: "Kept — blocked before the file opens."
+        - when: { health_place: post_hook }
+          right: false
+          text: "Too late — the file was already read."
+    - id: ingredient_index
+      title: "Rebuild the ingredient index after every edit"
+      outcomes:
+        - when: { index_place: claude_md }
+          right: false
+          text: "Sometimes forgotten."
+        - when: { index_place: permission }
+          right: false
+          text: "Never starts a program."
+        - when: { index_place: pre_hook }
+          right: false
+          text: "Too early — misses the edit."
+        - when: { index_place: post_hook }
+          right: true
+          text: "Kept — runs after every edit tool."
+  results:
+    - when: { warm_tone: true, health_folder: true, ingredient_index: true, health_place: permission }
+      line: "All 3 are kept, and no good work is blocked."
+      why: "`CLAUDE.md` handles judgment, a permission rule blocks the health folder in one line before it opens, and a `PostToolUse` script rebuilds the index after Claude's edit tools."
+    - when: { warm_tone: true, health_folder: true, ingredient_index: true, health_place: pre_hook }
+      line: "All 3 are kept, and no good work is blocked."
+      why: "`CLAUDE.md` handles judgment, the `PreToolUse` script blocks the health folder before it opens, and a `PostToolUse` script rebuilds the index after Claude's edit tools."
+      note: "A permission rule does the folder block in one line—save a `PreToolUse` script for checks a pattern can't express."
+    - when: { warm_tone: false, health_folder: true, ingredient_index: true }
+      line: "2 of 3 are kept."
+      why: "The folder block and index rebuild work in code, but tone needs judgment—a rule or script can't tell where a warm tone fits and blocks or complains about good edits."
+    - when: { warm_tone: true, health_folder: false, ingredient_index: true }
+      line: "2 of 3 are kept."
+      why: "A must-never-open boundary needs a check before the file opens—`CLAUDE.md` is usually followed with no guarantee, and `PostToolUse` runs after the file was already read."
+    - when: { warm_tone: true, health_folder: true, ingredient_index: false }
+      line: "2 of 3 are kept."
+      why: "Rebuilding the index needs a script that runs after the edit—`CLAUDE.md` is sometimes forgotten, permission rules never start a program, and `PreToolUse` runs too early."
+    - when: { tone_place: claude_md, health_place: claude_md, index_place: claude_md }
+      line: "1 of 3 is kept."
+      why: "`CLAUDE.md` fits a judgment call like warm tone, while a privacy boundary needs a hard block before the file opens and an index rebuild needs a script after every edit."
+    - when:
+        - { tone_place: claude_md, health_place: post_hook, index_place: [claude_md, permission, pre_hook] }
+        - { tone_place: claude_md, health_place: claude_md, index_place: [permission, pre_hook] }
+      line: "1 of 3 is kept."
+      why: "Only the warm tone is in the right place: the health folder must be blocked before it opens, and the index script must run after the edit finishes."
+    - when: { warm_tone: false, health_folder: true, ingredient_index: false }
+      line: "1 of 3 is kept."
+      why: "Only the health-folder block works as intended: tone needs judgment in guidance, and the index script must run after the edit finishes."
+    - when: { warm_tone: false, health_folder: false, ingredient_index: true }
+      line: "1 of 3 is kept."
+      why: "Only the post-edit index rebuild works: tone needs judgment in guidance, and the health folder must be blocked before it opens."
+    - when: { warm_tone: false, health_folder: false, ingredient_index: false }
+      line: "None of the 3 is kept."
+      why: "Tone needs judgment rather than code, blocking the health folder must happen before the file opens, and rebuilding the index must run after each edit."

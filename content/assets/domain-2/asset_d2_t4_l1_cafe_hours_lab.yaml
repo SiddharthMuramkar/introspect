@@ -1,0 +1,99 @@
+asset_id: asset_d2_t4_l1_cafe_hours_lab
+lesson_id: topic-2-4-lesson-1
+widget_kind: what_if_lab
+title: "Update a café's closing time"
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to spot which fact in the café closing-time case decides the best way to
+  change the file WITHOUT quoting or singling out the deciding sentence before they click it,
+  and WITHOUT naming which fact to switch in an unsolved round. Once they have tested a round,
+  connect the four answers back to how `Edit` and `Write` work: plain `Edit` when the line is
+  unique, `Edit` with nearby lines when the line repeats and one block changes, `Read` then
+  `Write` when repeated blocks have no unique lines around the match, and `Edit` with
+  `replace_all: true` when every match should change. Keep the exam-guide vs current-docs note
+  clear if asked: in the exam, if `Edit` fails because the text isn't unique, answer `Read` then
+  `Write` as the exam guide does.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides."
+  sentences:
+    - id: file_layout
+      text: "A settings file has a block of eight lines for each of five cafés. Only names and closing times differ."
+      reply: "True, that explains how the blocks are shaped, but all four answers could still fit depending on the rest of the case."
+    - id: goal_change
+      text: "The third café will close at 17:00, not 18:00, and Claude needs the simplest way that works."
+      reply: "True, that states the goal, but it doesn't say how many lines match or which cafés change."
+    - id: matches
+      text: "`closes: 18:00` is in the file once."
+      other: "`closes: 18:00` is in the file five times."
+      decides: true
+      reply: "Because `closes: 18:00` appears only once, `Edit` with that single line is already unique and the simplest way that works—so A is best on its own."
+    - id: scope
+      text: "The other cafés stay as they are."
+      other: "Every café that closes at 18:00 changes."
+      reply: "True, only one café changes here, but three of the four answers can change a single café—this sentence doesn't decide alone."
+    - id: names_place
+      text: "Each block starts with the café's name, two lines above the closing time."
+      other: "The names are only in a comment at the top, in the order of the blocks."
+      reply: "True, that tells you what sits near the closing time, but it doesn't settle which way is simplest on its own."
+  answers:
+    - id: edit_line
+      text: "`Edit` with this line"
+      fits: "`closes: 18:00` is in the file once."
+    - id: edit_context
+      text: "`Edit` with this line and the two lines above it"
+      fits: "`closes: 18:00` is in the file five times, the other cafés stay as they are, and each block starts with the café's name two lines above."
+    - id: read_write
+      text: "`Read` the whole file, then `Write` it"
+      fits: "`closes: 18:00` is in the file five times, the other cafés stay as they are, and the names are only in a comment at the top."
+    - id: edit_all
+      text: "`Edit` with this line and `replace_all: true`"
+      fits: "`closes: 18:00` is in the file five times and every café that closes at 18:00 changes."
+  results:
+    - when: { matches: start, scope: start }
+      best: edit_line
+      why: "`closes: 18:00` appears only once in the file, so plain `Edit` on that single line is already unique and the simplest way that works."
+    - when: { matches: start, scope: other }
+      best: edit_line
+      why: "`closes: 18:00` appears only once, so plain `Edit` on that line already updates every café closing at 18:00—no `replace_all` needed."
+    - when: { matches: other, scope: start, names_place: start }
+      best: edit_context
+      why: "`closes: 18:00` appears five times, so `Edit` rejects that line alone. Adding the two lines above brings in the café's name, making the text unique for only the third café."
+    - when: { matches: other, scope: start, names_place: other }
+      best: read_write
+      why: "With names only in a comment at the top and all five closing times at 18:00, all five blocks are identical—even with the two lines above. `Read` the whole file, then `Write` it with only the third block changed."
+    - when: { matches: other, scope: other }
+      best: edit_all
+      why: "Every café that closes at 18:00 should change, so `Edit` with `replace_all: true` updates all five matches in one call—where the names live doesn't matter."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: edit_context
+      replies:
+        matches: "Now `closes: 18:00` appears five times while the other cafés stay as they are. Including the café's name two lines above makes `Edit` unique, so B becomes the best answer."
+        scope: "`closes: 18:00` is still in the file only once, so plain `Edit` already changes every matching café—A stays the best answer."
+        names_place: "`closes: 18:00` is still in the file only once, so moving the names changes nothing—A stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: read_write
+      replies:
+        matches: "Now `closes: 18:00` appears only once again, so plain `Edit` on that line works and A becomes the best answer."
+        scope: "Now every café closing at 18:00 changes, so `Edit` with `replace_all: true` updates all five at once and D becomes the best answer."
+        names_place: "With names only in a top comment and all five blocks identical, the two lines above repeat five times too—so `Read` the whole file, then `Write` it (C) becomes the best answer."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: edit_all
+      replies:
+        matches: "Now `closes: 18:00` appears only once, so plain `Edit` on that line works and A becomes the best answer."
+        scope: "Now every café closing at 18:00 changes, so `Edit` with `replace_all: true` updates all five matches in one call and D becomes the best answer."
+        names_place: "Moving the names back into each block gives `Edit` a unique anchor two lines above, so B becomes the best answer."
+    - type: trick
+      task: "Each block now starts with the café's name again, two lines above the closing time. Which answer is best now?"
+      switches: names_place
+      reply: "Every café that closes at 18:00 still changes, so `Edit` with `replace_all: true` updates all five matches in one call whether the names are inside the blocks or not—D stays the best answer."
+  free_task: "Now switch any fact you like."

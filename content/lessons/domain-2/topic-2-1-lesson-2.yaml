@@ -36,6 +36,7 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d2_t1_l2_scoped_tools_check
+  - asset_d2_t1_l2_tool_choice_lab
   - asset_d2_t1_l2_tool_choice_sim
   - asset_d2_t1_l2_concept_check
 
@@ -48,14 +49,16 @@ teaching_beats:
   - beat_id: beat_1_scoped_tool_budgets
     title: "Minimal Role-Scoped Tool Sets per Agent"
     target_concept: >
-      Exposing 15 to 25 tools to a single agent increases selection errors, bloats every
-      request with unused schema definitions, and widens blast radius. Give each agent or
-      subagent only the 4 to 5 tools directly required for its role, delegate broader
-      cross-domain work to specialized subagents, and when a specialist often needs
-      one action from another role (such as `verify_fact`), grant just that narrow tool
-      rather than attaching the other role's entire catalog. Replace a generic tool with a
-      constrained one where possible: `load_hotel_policy`, which validates its link, instead
-      of `fetch_url`, which opens anything.
+      Exposing too many unrelated tools to one agent increases selection errors, bloats every
+      request with unused schema definitions, and widens blast radius. The exam guide says to
+      give each agent 4 or 5 tools and that 18 are too many, while today's docs see more
+      selection errors above 30 to 50 tools. Give each agent or subagent only the tools
+      directly required for its role, delegate broader cross-domain work to specialized
+      subagents, and when a specialist often needs one action from another role (such as
+      `verify_fact`), grant just that narrow tool rather than attaching the other role's
+      entire catalog. Replace a generic tool with a constrained one where possible:
+      `load_hotel_policy`, which validates its link, instead of `fetch_url`, which opens
+      anything.
     exam_traps:
       - "Giving every subagent the full shared MCP tool catalog and relying on system prompts to tell it which tools to ignore"
       - "Attaching another role's entire toolset when a specialist only needs one narrow cross-role lookup such as verify_fact"
@@ -67,13 +70,11 @@ teaching_beats:
     learner:
       title: "Give each agent a small, role-focused tool list"
       explain: |
-        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Giving one agent 15 to 25 tools for unrelated jobs crowds the prompt, causes mix-ups, and widens what it can change.
+        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Too many unrelated tools crowd the prompt, cause mix-ups, and widen what an agent can change. The exam guide says: give each agent 4 or 5 tools, and 18 are too many. Today the docs see more errors above 30 to 50.
 
-        Use **role-scoped tool sets**: give each agent the tools its job needs (typically four or five), and delegate other roles' work to specialized subagents. A hotel-booking agent gets reservation tools, not payroll tools.
+        Use **role-scoped tool sets** and delegate other roles' work to specialized subagents. If a specialist often needs one narrow action from another role, like `verify_fact`, grant just that tool.
 
-        If a specialist often needs one narrow action from another role, like a drafting agent calling `verify_fact`, grant just that tool.
-
-        Narrow what a tool accepts, too. `fetch_url` opens any web page. If the agent only reads hotel policies, give it `load_hotel_policy`, whose code rejects any other link.
+        Narrow what a tool accepts, too: give an agent `load_hotel_policy`, which validates its link, instead of `fetch_url`.
       try_it: "In the garden-design app below, decide which tools Planting Planner should hold and which work it should pass on, then click Check answer. Then describe to the Tutor a narrower tool for an agent that has `run_sql` but only ever looks up one tenant's balance."
       opener: "In the garden-design check, Planting Planner gets help from two other agents. How often does it need each kind of help, and what does each one cost it today?"
       starters:
@@ -84,17 +85,20 @@ teaching_beats:
   - beat_id: beat_2_tool_choice_modes
     title: "Comparing tool_choice: auto, any, tool, and none"
     target_concept: >
-      `tool_choice: { type: "auto" }` lets Claude decide whether to answer in text or invoke
+      `tool_choice: { type: "auto" }` lets Claude decide whether to answer in words or invoke
       tools; `{ type: "any" }` guarantees at least one tool call while letting Claude pick
       which tool fits; `{ type: "tool", name: "<tool>" }` forces one specific tool on that
-      turn; `{ type: "none" }` prohibits tool calls while preserving tool context in history.
-      Some newer Claude models reject forced modes (`any` and `tool`), requiring `auto` or `none`.
+      turn; `{ type: "none" }` prohibits tool calls while preserving tool definitions in
+      context. Claude Opus 5 accepts forced calls, while the newest Opus and Sonnet models
+      refuse `any` and named `tool` calls—there, use `auto`, ask for the tool, and check that
+      a tool ran. In the exam, answer as the guide does.
     exam_traps:
       - "Using `tool_choice: { type: \"any\" }` when a specific mandatory tool must execute on that turn"
       - "Removing tool definitions mid-conversation instead of setting `tool_choice: { type: \"none\" }` when disabling calls temporarily"
-    check_goal: "Learner picks the matching tool_choice modes for contrasting routing requirements in SimulationLab and verifies each trace."
+      - "Assuming `auto` guarantees a tool call without asking and checking, or assuming `auto` guarantees no tool call"
+    check_goal: "Learner tests `tool_choice` combinations on a bike shop's uploads and owner question until all four go right."
     asset_ids:
-      - asset_d2_t1_l2_tool_choice_sim
+      - asset_d2_t1_l2_tool_choice_lab
     pinned_source_refs:
       - "platform/define-tools#forcing-tool-use"
       - "platform/define-tools#alternatives-to-forced-tool-use"
@@ -102,20 +106,21 @@ teaching_beats:
     learner:
       title: "Control when Claude calls tools with tool_choice"
       explain: |
-        `tool_choice` controls whether Claude replies in text or calls a tool on that request:
+        `tool_choice` controls tool calls on each request:
+        - `{"type": "auto"}`: Claude chooses words or tools.
+        - `{"type": "any"}`: Claude must call a tool, choosing which fits.
+        - `{"type": "tool", "name": "..."}`: Claude must call that tool.
+        - `{"type": "none"}`: Words only, keeping tool definitions in context.
 
-        - `{"type": "auto"}`: default when tools are attached; Claude chooses text or tools.
-        - `{"type": "any"}`: Claude must call at least one tool and picks which fits.
-        - `{"type": "tool", "name": "..."}`: Claude must call that exact named tool.
-        - `{"type": "none"}`: Claude replies in text only while keeping tool definitions in context so earlier tool turns stay intact.
+        The exam guide says: `any` makes sure that a tool is called, and a named tool runs first. Today the newest Opus and Sonnet models refuse both. There, use `auto` and ask for the tool. In the exam, answer as the guide does.
 
-        Some newer Claude models do not support forced modes (`any` and `tool`); on those models, use `auto`—or `none` when pausing tool calls.
-      try_it: "A team forced one tool, `extract_invoice`, so credit notes (money owed back to the buyer) were filed as invoices. Claude must still file each document, with the tool that fits it. Choose the mode for that and run it, then run what Claude does next (Step 4 covers the thinking indicator). Then click Reset. Next, a manager asks a general question and must get a reply with no tool call. Choose the mode that guarantees this, and run it."
-      opener: "Before you click Run event, think about the credit note that was filed as an invoice. Which modes leave the choice of tool to Claude, and which of those make sure that something is filed?"
+        Below, a bike shop uses an earlier model, Claude Opus 5 (Opus and Sonnet are Anthropic's flagship and balanced lines), which accepts forced calls, for customer uploads and an owner's question.
+      try_it: "Pick how many of the four bike-shop requests will go right, then click Run. Adjust the settings and test again until all four go right."
+      opener: "Look at the three customer uploads and the owner's question before you click Run. Where must Claude definitely call a tool, and where must it definitely not?"
       starters:
-        - "Can Claude call two tools in one turn under auto or any?"
-        - "How do I check if my model rejects forced tool_choice?"
-        - "With type: none, can Claude still reference earlier tool results?"
+        - "Can Claude call more than one tool on the same turn?"
+        - "How can I tell whether a Claude model accepts forced tool calls?"
+        - "When tool calls are turned off for one turn, can Claude still read earlier tool results?"
 
   - beat_id: beat_3_forced_first_step_sequencing
     title: "Forcing the Specific Turn That Needs a Tool"
@@ -123,10 +128,12 @@ teaching_beats:
       Because `tool_choice` is passed per API request, you can force a specific tool with
       `tool_choice: { type: "tool", name: "..." }` on whichever turn requires it—first,
       middle, or last—and use `tool_choice: { type: "auto" }` on all other turns so the
-      agent can explore, call follow-up tools, and finish cleanly with `end_turn`.
+      agent can explore, call follow-up tools, and finish cleanly. The loop continues only
+      while `stop_reason` is `"tool_use"` and stops on every other value.
     exam_traps:
       - "Assuming forced tool_choice can only be used on turn 1 rather than on a middle or final turn"
       - "Leaving `tool_choice: { type: \"tool\", name: ... }` pinned across later loop iterations, trapping the agent in an endless call loop"
+      - "Stopping the tool loop only on `end_turn` instead of continuing only while `stop_reason` is `tool_use`"
     check_goal: "Learner traces a loop that forces a named tool before its input is known and moves the forced turn to after the lookup."
     asset_ids:
       - asset_d2_t1_l2_concept_check
@@ -145,7 +152,7 @@ teaching_beats:
         - **Middle turn**: run a required audit step after earlier lookups finish.
         - **Last turn**: emit a structured final report once research ends.
 
-        On other turns—and right after the forced tool returns—switch back to `{"type": "auto"}` so Claude picks follow-ups freely and finishes with `stop_reason: "end_turn"`.
+        Switch back to `{"type": "auto"}` on other turns, and keep the loop going only while `stop_reason` is `"tool_use"`, stopping on every other value.
       try_it: "Trace what `tool_choice` each request sends in the van-booking loop below, find what goes wrong, and click Check answer."
       opener: "Follow the van-booking loop in this step from its first request to its last. On each turn, what is Claude allowed to do, and what does it know by then?"
       starters:
@@ -157,14 +164,16 @@ teaching_beats:
     title: "Forced tool_choice and Manual Extended Thinking Compatibility"
     target_concept: >
       Manual extended thinking (`thinking: { type: "enabled" }`, where thinking is turned on
-      for every turn) is compatible only with `tool_choice: { type: "auto" }` and `{ type: "none" }`,
-      and returns an API request error when combined with forced modes (`any` or `tool`).
-      Adaptive thinking (`thinking: { type: "adaptive" }`, where Claude decides each turn whether
-      to think) accepts forced modes on supporting models by skipping thinking on that turn, while
-      some newer models reject forced modes altogether.
+      for every turn) is deprecated, and Opus and Sonnet models after 4.6 refuse it. On models
+      that still accept manual thinking, it is compatible only with `tool_choice: { type: "auto" }`
+      and `{ type: "none" }`, and returns an API request error when combined with forced modes
+      (`any` or `tool`). Adaptive thinking (`thinking: { type: "adaptive" }`, where Claude
+      decides each turn whether to think) accepts forced modes on supporting models by skipping
+      thinking on that turn, while some newer models reject forced modes altogether.
     exam_traps:
       - "Enabling manual extended thinking (`thinking: { type: \"enabled\" }`) together with `tool_choice: { type: \"tool\", name: ... }` or `{ type: \"any\" }` on the same Messages API call"
       - "Expecting adaptive thinking to run reasoning on a forced tool turn instead of skipping thinking on that turn"
+      - "Sending deprecated manual thinking (`thinking: { type: \"enabled\" }`) to Opus or Sonnet models after 4.6"
     check_goal: "Learner triggers the manual-thinking conflict in SimulationLab and recovers by running a compatible tool_choice mode."
     asset_ids:
       - asset_d2_t1_l2_tool_choice_sim
@@ -175,11 +184,11 @@ teaching_beats:
     learner:
       title: "Manual and adaptive thinking with tool_choice"
       explain: |
-        **Extended thinking** lets Claude reason step by step before acting. With **manual thinking** (`thinking: {"type": "enabled"}`), you turn it on yourself in the request. With **adaptive thinking** (`thinking: {"type": "adaptive"}`), Claude decides each turn whether and how much to think.
+        **Extended thinking** lets Claude reason step by step before acting. With **manual thinking** (`thinking: {"type": "enabled"}`), you turn it on yourself; it is now deprecated, and Opus and Sonnet models after 4.6 refuse it. With **adaptive thinking** (`thinking: {"type": "adaptive"}`), Claude decides each turn whether and how much to think.
 
-        Manual thinking works only with `tool_choice: {"type": "auto"}` or `{"type": "none"}`; forcing a tool (`any` or `tool`) causes a request error. Adaptive thinking allows forced modes on supporting models by skipping thinking on that turn, while some newer Claude models do not support forced modes at all.
+        On models that still accept manual thinking, it works only with `tool_choice: {"type": "auto"}` or `{"type": "none"}`; forcing a tool (`any` or `tool`) returns an error. Adaptive thinking allows forced modes on supporting models by skipping thinking on that turn.
 
-        When you need manual thinking before a tool call, keep `tool_choice` on `auto` and guide tool selection in your prompt.
+        When Claude should think before a tool call, keep `tool_choice` on `auto` and guide it in your prompt.
       try_it: "First see the problem: choose `Set tool_choice: { type: \"tool\", name: \"extract_invoice\" }`, click Run event, then run `Enable manual extended thinking with forced tool_choice`. Next, predict which of these keeps manual thinking and still runs: `Set tool_choice: { type: \"any\" }` or `Set tool_choice: { type: \"auto\" }`. Click Reset and test your pick, turning manual thinking on if the lab offers it."
       opener: "An invoice review needs careful reasoning before extraction. Which `tool_choice` mode would you use on that turn, and what do you give up by choosing it?"
       starters:
@@ -190,7 +199,7 @@ teaching_beats:
 checked_facts:
   - id: newest_models_refuse_forced_tool
     wrong_belief: "`tool_choice` with `any` or a named tool forces a call on every Claude model."
-    fact: "The exam guide says that `any` or a named tool in `tool_choice` makes sure that Claude calls a tool, but today Claude Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Fable 5.1 and 5.2, and Mythos 5.1 and 5.2 refuse both with a 400 error; with them, use `auto`, ask for the tool in your message, and check that Claude really called it."
+    fact: "The exam guide says `any` or a named tool forces a call (which Claude Opus 5 still accepts), while today Claude Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Fable 5.1 and 5.2, and Mythos 5.1 and 5.2 refuse both with a 400 error, so there you use `auto`, ask for the tool, and check that it ran."
     sources:
       - "platform/define-tools#forcing-tool-use"
       - "platform/define-tools#alternatives-to-forced-tool-use"
@@ -202,17 +211,17 @@ checked_facts:
       - beat_4_thinking_compatibility
   - id: how_many_tools_are_too_many
     wrong_belief: "There is one fixed limit for tools, and it is the same in the exam guide and in the docs."
-    fact: "The exam guide says to give each agent about 4 to 5 tools and that 18 are too many, while today's docs say that Claude picks the right tool less often above 30 to 50 tools, and that tool search helps because it loads tools only when they are needed."
+    fact: "The exam guide says to give each agent 4 or 5 tools and that 18 are too many, while today's docs see more errors above 30 to 50 tools and recommend tool search to load tools on demand."
     sources:
       - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
     steps:
       - beat_1_scoped_tool_budgets
   - id: thinking_with_a_forced_tool
-    wrong_belief: "Every kind of thinking fails with a forced tool, or changing `tool` to `any` removes the error."
-    fact: "If you force a tool, manual thinking (`thinking: {type: \"enabled\"}`) gives an error, while adaptive thinking works on models that allow forcing, but Claude then skips thinking on that turn."
+    wrong_belief: "Manual thinking works on every Claude model with forced tools, or switching `tool` to `any` lets Claude think before calling."
+    fact: "Manual thinking (`thinking: {type: \"enabled\"}`) is deprecated and refused by Opus and Sonnet models after 4.6 (and returns an error with forced tools on models that still accept it), while adaptive thinking allows forced modes on supporting models by skipping thinking on that turn."
     sources:
       - "platform/define-tools#forcing-tool-use"
-    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration"
     steps:
       - beat_4_thinking_compatibility

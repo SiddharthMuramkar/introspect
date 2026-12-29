@@ -11,11 +11,12 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner across three steps without giving away exact text to type. In Step 1 they
-  find and delete the one everyday project rule that belongs in CLAUDE.md; do not name it. In
-  Step 2 guide them to add Important vs Nit severity rules and scope/skip boundaries. In Step 3
-  guide them to remove noisy formatting and catch-all rules and add concrete file:line evidence
-  guardrails and linter delegation until all errors and warnings clear.
+  Guide the learner across Step 1 and Step 3 without giving away exact text to type. In Step 1
+  they find and delete the one everyday project rule that belongs in CLAUDE.md, leaving the other
+  flagged lines for Step 3; do not name the line. In Step 3 guide them to define Important vs Nit
+  severity criteria, add scope/skip rules for `services/billing/` and `packages/generated/`,
+  remove noisy formatting and catch-all rules, and add concrete file:line evidence guardrails and
+  linter delegation until all errors and warnings clear.
 tabs:
   - id: repo_review_md
     label: "REVIEW.md"
@@ -48,14 +49,11 @@ tabs:
 steps:
   - beat_id: beat_1_review_md_purpose
     step_number: 1
-  - beat_id: beat_2_severity_and_scope_boundaries
-    step_number: 2
-    format_checks:
-      - code: REVIEW_MD_MISSING_SEVERITY_CRITERIA
-      - code: REVIEW_MD_MISSING_SCOPE_BOUNDARIES
   - beat_id: beat_3_false_positive_guardrails
     step_number: 3
     format_checks:
+      - code: REVIEW_MD_MISSING_SEVERITY_CRITERIA
+      - code: REVIEW_MD_MISSING_SCOPE_BOUNDARIES
       - code: REVIEW_MD_MISSING_FALSE_POSITIVE_GUARDRAILS
       - code: REVIEW_MD_NOISY_REVIEW_RULE
 validation_rules:
@@ -71,7 +69,6 @@ validation_rules:
     type: meaning_check
     file_id: repo_review_md
     beat_ids:
-      - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
     section_heading_pattern: 'severity|priority|priorities|blocking|tier|level|criteria'
     min_section_chars: 30
@@ -90,7 +87,6 @@ validation_rules:
     type: meaning_check
     file_id: repo_review_md
     beat_ids:
-      - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
     section_heading_pattern: 'scope|skip|ignore|exclu|out[- ]of[- ]scope|boundar|files'
     min_section_chars: 25
@@ -159,3 +155,38 @@ reference_solution:
     - Require a specific `file:line` citation in the diff and referenced callers before reporting any behavior claim—do not infer defects from naming alone.
     - Do not flag formatting, import ordering, or style nits already enforced by Prettier and ESLint in CI.
     - Verify before flagging missing validation whether an upstream schema boundary already enforces the invariant.
+finished_example:
+  company_line: "Finished example for Copper Kettle Roasters, a coffee subscription shop."
+  path: "REVIEW.md"
+  file_kind: review_md
+  language: markdown
+  content: |
+    # Copper Kettle Roasters Review
+
+    ## What Important means here
+    - Mark double charges, wrong tax math, or leaked emails as Important.
+    - Keep naming tweaks and small cleanup suggestions as Nit at most.
+
+    ## Cap the nits
+    - Post at most five Nits on any single pull request.
+
+    ## Do not report
+    - Anything CI already catches, such as spellcheck or type errors.
+    - Printed label SVGs under `assets/labels/` or test-only seed files.
+
+    ## Always check
+    - Paused plans in `roastery/subscriptions/` keep the next ship date.
+    - Rate changes in `roastery/shipping/` include a unit test.
+  annotations:
+    - line: 4
+      note: "Without defining `Important` for your repo, Code Review uses its default bar instead of your team's real risks."
+    - line: 5
+      note: "Without capping minor suggestions as `Nit`, cleanup comments can be flagged too loudly and distract reviewers."
+    - line: 8
+      note: "Without a `Nit` cap, Code Review can post long lists of minor comments that bury real bugs."
+    - line: 11
+      note: "Without skipping checks CI already runs, Code Review can duplicate build errors and add noise to the pull request."
+    - line: 12
+      note: "Without excluding low-value folders, Code Review can waste time commenting on label assets and test seeds."
+    - line: 15
+      note: "Without adding a repo-specific check, Code Review cannot know business rules unique to your subscription code."

@@ -126,11 +126,24 @@ teaching_beats:
     learner:
       title: "Separate examples and use fake IDs"
       explain: |
-        When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary and answer the last example instead of the message.
+        Plain-text examples beside a real diff let Claude blur the boundary and answer an example instead. Wrap demonstrations in nested XML tags, put the live case in its own tag, and use unmistakable fake IDs so a copied value stands out:
 
-        Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, so a copied one is easy to spot. Show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
+        ```xml
+        Review <live_pr>. Flag missing tests for logic changes only.
+        <examples>
+          <example>
+            <input>EXAMPLE-PR-01: edits cart.ts:42 tax math; no tests.</input>
+            <output>location: cart.ts:42 | issue: missing_test | severity: high</output>
+          </example>
+          <example>
+            <input>EXAMPLE-PR-02: fixes typo in docs/faq.md; no tests.</input>
+            <output>location: null | issue: null | severity: none</output>
+          </example>
+        </examples>
+        <live_pr>…</live_pr>
+        ```
 
-        Give every example's output the same parts in the same order, because Claude copies the pattern. A code reviewer's examples might each show a location (`cart.ts:42`), an issue, a severity, and a suggested fix.
+        Give every output the same parts in the same order, and show `null` when a field does not apply so gaps stay clear.
       try_it: "Continue the walkthrough below to Decision 2 and choose how the toy library should update its prompt."
       opener: "In Decision 2, one returned toy sometimes gets five labels. Where do the other four come from, and what would each fix change?"
       starters:
@@ -155,7 +168,7 @@ teaching_beats:
       explain: |
         Examples work best for tone, consistent labels, and gray-area judgment, such as whether a damaged parcel needs a manual check. If your written rules never cover a case, decide the rule first.
 
-        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text that programs can parse) and breaks on a missing comma, an extra key, or a wrong field type. Lock the shape with **structured outputs** or strict tool use (`strict: true`), which hold replies to your schema (a description of the allowed fields).
+        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text programs parse) and breaks on a missing comma, extra key, or wrong type. Lock Claude's reply with **structured outputs** (a JSON Schema on replies, next lesson), or lock a tool's input with `strict: true` (it shapes the tool's input, not the reply).
 
         Neither one enforces text length, and neither can hold a policy rule that must never be bypassed. Check those in your own program code.
       try_it: "Read the bike-shop check below and choose the change that addresses both faults."
@@ -182,6 +195,7 @@ checked_facts:
     official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
     steps:
       - beat_1_boundary_examples
+      - beat_3_xml_example_structure
   - id: empty_answer_example
     wrong_belief: "Only examples that contain a real problem are useful."
     fact: "Show Claude acceptable code next to real problems: the exam guide says that such examples reduce false alarms, and the docs say that examples should vary enough that Claude does not pick up a pattern you did not intend."

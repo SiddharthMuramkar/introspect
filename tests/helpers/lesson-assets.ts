@@ -18,3 +18,4 @@ export function readLessonAssetIds(lessonFile: string): string[] {
 }
 
 export const LESSON_111_ASSET_IDS = readLessonAssetIds('domain-1/topic-1-1-lesson-1.yaml');
+export const LESSON_112_ASSET_IDS = readLessonAssetIds('domain-1/topic-1-1-lesson-2.yaml');

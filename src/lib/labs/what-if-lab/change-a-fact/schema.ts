@@ -119,11 +119,11 @@ export const ChangeAFactLabSchema = z
     };
     const everBest = new Set(listCombinations(domains).map(bestFor));
     lab.answers.forEach((answer, i) => {
-      if (everBest.has(answer.id) !== Boolean(answer.fits)) {
+      if (everBest.has(answer.id) && !answer.fits) {
         ctx.addIssue({
           code: 'custom',
           path: ['answers', i, 'fits'],
-          message: 'Needed for each answer that can be the best one, and only for those',
+          message: 'Needed for each answer that can be the best one',
         });
       }
     });
@@ -161,11 +161,14 @@ export const ChangeAFactLabSchema = z
         });
       }
       const solving = factIds.filter((id) => bestFor(flip(id)) === round.target);
-      if (solving.length !== 1) {
+      const isLastRound = i === lab.rounds.length - 1;
+      if (isLastRound ? solving.length < 1 : solving.length !== 1) {
         ctx.addIssue({
           code: 'custom',
           path: at,
-          message: `${solving.length} switches solve this round, it must be exactly one`,
+          message: isLastRound
+            ? `${solving.length} switches solve this round, it must be at least one`
+            : `${solving.length} switches solve this round, it must be exactly one`,
         });
         return;
       }

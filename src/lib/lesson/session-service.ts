@@ -608,6 +608,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
             citationIndices,
             fallbackTaskStatement: newTaskStatementIds[0],
             maxAttempts: newQuizAssetIdSet.has(asset.asset_id) ? 1 : 2,
+            openingBeatId: newBeats[txState.migratedBeatIndex]?.beatId,
           });
 
           if (insertedSurfaceIds.has(compiled.surfaceId)) continue;
@@ -1790,9 +1791,19 @@ export async function applyLessonProgressActionForLearner(params: {
                     beat: beats[txState.nextBeatIndex] ?? beats[0],
                     now: txState.now,
                   });
+                  const firstBeatIndexByAssetId: Record<string, number> = {};
+                  for (const beat of beats) {
+                    for (const assetId of beat.assetIds) {
+                      if (!(assetId in firstBeatIndexByAssetId)) {
+                        firstBeatIndexByAssetId[assetId] = beat.beatIndex;
+                      }
+                    }
+                  }
                   await clearConfigInspectorValidationInTx(client, {
                     sessionId: session.id,
                     now: txState.now,
+                    nextBeatIndex: txState.nextBeatIndex,
+                    firstBeatIndexByAssetId,
                   });
                 }
               }

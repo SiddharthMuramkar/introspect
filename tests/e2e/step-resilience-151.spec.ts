@@ -285,6 +285,8 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     await page.goto('/lessons/topic-2-1-lesson-1');
     const cfg = page.getByTestId('config-inspector-widget');
     await expect(cfg).toBeVisible({ timeout: 20_000 });
+    await cfg.getByTestId('config-file-tab-cancel_pickup').click();
+    await expect(cfg.getByTestId('config-inspector-editor')).toBeVisible({ timeout: 10_000 });
     const checkWorkBtn = cfg.getByTestId('config-inspector-validate-btn');
 
     rpcCount = 0;
@@ -326,7 +328,7 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     // -------------------------------------------------------------------------
     // 4. Quick check Check answer: drop request (locks -> checking again -> unlocks with "Your answer wasn't checked. Try again."), then drop reply (locks -> checking again -> grades WITH THAT PICK!)
     // -------------------------------------------------------------------------
-    await page.goto('/lessons/topic-4-2-lesson-1?step=1');
+    await page.goto('/lessons/topic-3-1-lesson-1?step=1');
     const qc = page.getByTestId('concept-check-card').first();
     await expect(qc).toBeVisible({ timeout: 20_000 });
     const qcOptions = qc.locator('[data-testid^="concept-check-option-"]');
@@ -667,7 +669,17 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     await page.goto('/lessons/topic-2-1-lesson-1');
     const cfg = page.getByTestId('config-inspector-widget');
     await expect(cfg).toBeVisible({ timeout: 20_000 });
+    const learnerTabPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/a2ui/surfaces/') &&
+        res.status() === 200,
+      { timeout: 10_000 }
+    );
+    await cfg.getByTestId('config-file-tab-cancel_pickup').click();
     const editor = cfg.getByTestId('config-inspector-editor');
+    await expect(editor).toBeVisible({ timeout: 10_000 });
+    await learnerTabPatch;
 
     let dropOnePatchReply = true;
     const slowPatchHandler = async (route: Route) => {
@@ -702,7 +714,7 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     await page.unroute('**/api/a2ui/surfaces/*', slowPatchHandler);
 
     // Quick quiz pick changes under 2s delay + 1 lost reply -> ZERO conflict
-    await page.goto('/lessons/topic-4-2-lesson-1?step=1');
+    await page.goto('/lessons/topic-3-1-lesson-1?step=1');
     const qc = page.getByTestId('concept-check-card').first();
     await expect(qc).toBeVisible({ timeout: 20_000 });
     dropOnePatchReply = true;
@@ -894,6 +906,8 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     expect(afterSkipSpace).toBeGreaterThan(0);
 
     // 2. Config exercise: Check my work & Reset keep focus on Check my work; Ask Tutor keeps focus on button
+    await page.getByTestId('config-file-tab-cancel_pickup').click();
+    await expect(page.getByTestId('config-inspector-editor')).toBeVisible({ timeout: 10_000 });
     const checkBtn = page.getByTestId('config-inspector-validate-btn');
     await checkBtn.focus();
     await page.keyboard.press('Enter');
@@ -1017,8 +1031,17 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     // 2. Signed out on Step 2 with unsaved config edit -> Next step shows signed-out message + Sign in link -> returns to Step 2 with edit intact
     await page.goto('/lessons/topic-2-1-lesson-1?step=2');
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4', { timeout: 20_000 });
+    const step2TabPatch = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'PATCH' &&
+        res.url().includes('/api/a2ui/surfaces/') &&
+        res.status() === 200,
+      { timeout: 10_000 }
+    );
+    await page.getByTestId('config-file-tab-issue_freight_credit').click();
     const editor = page.getByTestId('config-inspector-editor');
     await expect(editor).toBeVisible({ timeout: 20_000 });
+    await step2TabPatch;
     const beforeSignOutText = await editor.inputValue();
     const unsavedEdit = `${beforeSignOutText}\n// unsaved before sign-out 151`;
 

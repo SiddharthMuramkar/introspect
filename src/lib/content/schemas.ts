@@ -1,4 +1,14 @@
 import { z } from 'zod';
+import {
+  FINISHED_EXAMPLE_MAX_ANNOTATIONS,
+  FINISHED_EXAMPLE_MAX_LINES,
+  FINISHED_EXAMPLE_MAX_LINE_LENGTH,
+  FINISHED_EXAMPLE_MAX_NOTE_WORDS,
+  FINISHED_EXAMPLE_MIN_ANNOTATIONS,
+  FINISHED_EXAMPLE_TAB_ID,
+  countFinishedExampleWords,
+  splitFinishedExampleLines,
+} from '@/lib/a2ui/finished-example';
 import { RequestLabSchema, WhatIfLabSchema } from '@/lib/labs/lab-schemas';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 
@@ -539,6 +549,43 @@ export const ConfigExerciseStepSchema = z
 
 export type ConfigExerciseStepDocument = z.infer<typeof ConfigExerciseStepSchema>;
 
+export const ConfigFinishedExampleSchema = z
+  .object({
+    company_line: z
+      .string()
+      .trim()
+      .min(1)
+      .max(160)
+      .refine((s) => !s.includes('\n') && !s.includes('\r'), { message: 'Must be one line' }),
+    path: z.string().trim().min(1).max(160),
+    file_kind: z.enum([
+      'mcp_json',
+      'claude_md',
+      'rules_md',
+      'claude_json',
+      'hooks_json',
+      'settings_json',
+      'review_md',
+      'tool_schema_json',
+    ]),
+    language: z.enum(['json', 'markdown', 'yaml', 'text']).optional(),
+    content: z.string().min(1),
+    annotations: z
+      .array(
+        z
+          .object({
+            line: z.number().int().min(1),
+            note: z.string().trim().min(1),
+          })
+          .strict()
+      )
+      .min(FINISHED_EXAMPLE_MIN_ANNOTATIONS)
+      .max(FINISHED_EXAMPLE_MAX_ANNOTATIONS),
+  })
+  .strict();
+
+export type ConfigFinishedExampleDocument = z.infer<typeof ConfigFinishedExampleSchema>;
+
 export const ConfigInspectorAssetSchema = z
   .object({
     ...WidgetAssetBaseFields,
@@ -570,11 +617,83 @@ export const ConfigInspectorAssetSchema = z
           .strict()
       )
       .min(1),
+    finished_example: ConfigFinishedExampleSchema.optional(),
     steps: z.array(ConfigExerciseStepSchema).min(1).optional(),
     validation_rules: z.array(ConfigValidationRuleSchema).default([]),
     reference_solution: z.record(z.string(), z.string()).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    for (let i = 0; i < val.tabs.length; i++) {
+      if (val.tabs[i].id === FINISHED_EXAMPLE_TAB_ID) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tabs', i, 'id'],
+          message: `Tab id "${FINISHED_EXAMPLE_TAB_ID}" is reserved for finished_example`,
+        });
+      }
+    }
+
+    const fe = val.finished_example;
+    if (!fe) return;
+
+    if (fe.content.trim().length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['finished_example', 'content'],
+        message: 'finished_example.content must not be blank',
+      });
+      return;
+    }
+
+    const lines = splitFinishedExampleLines(fe.content);
+    if (lines.length < 1 || lines.length > FINISHED_EXAMPLE_MAX_LINES) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['finished_example', 'content'],
+        message: `finished_example.content must be between 1 and ${FINISHED_EXAMPLE_MAX_LINES} lines (got ${lines.length})`,
+      });
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].length > FINISHED_EXAMPLE_MAX_LINE_LENGTH) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['finished_example', 'content'],
+          message: `finished_example.content line ${i + 1} exceeds ${FINISHED_EXAMPLE_MAX_LINE_LENGTH} characters (${lines[i].length})`,
+        });
+      }
+    }
+
+    const seenLines = new Set<number>();
+    for (let j = 0; j < fe.annotations.length; j++) {
+      const ann = fe.annotations[j];
+      if (ann.line < 1 || ann.line > lines.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['finished_example', 'annotations', j, 'line'],
+          message: `Annotation line ${ann.line} is out of range (1..${lines.length})`,
+        });
+      } else if (seenLines.has(ann.line)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['finished_example', 'annotations', j, 'line'],
+          message: `Duplicate annotation for line ${ann.line}`,
+        });
+      } else {
+        seenLines.add(ann.line);
+      }
+
+      const words = countFinishedExampleWords(ann.note);
+      if (words > FINISHED_EXAMPLE_MAX_NOTE_WORDS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['finished_example', 'annotations', j, 'note'],
+          message: `Annotation note must be at most ${FINISHED_EXAMPLE_MAX_NOTE_WORDS} words (got ${words})`,
+        });
+      }
+    }
+  });
 
 export const ArchitectureDiagramAssetSchema = z
   .object({

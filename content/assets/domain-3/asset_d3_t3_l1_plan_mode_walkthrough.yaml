@@ -50,7 +50,7 @@ stages:
         risk_level: low
         next_stage_id: stage_2_plan_review
       - choice_id: choice_explore_then_edit
-        label: "Start in normal edit mode, have the Explore subagent list what reads the file, and let Claude edit from that list"
+        label: "Start in normal edit mode, have the Explore subagent (Claude's built-in read-only search helper) list what reads the file, and let Claude edit from that list"
         consequence_markdown: >
           Explore finds the invoice job and the tracking page, and Claude starts to edit from the
           list. But the list covers only this repo. Nobody has decided what the 40 customers will
