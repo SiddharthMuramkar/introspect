@@ -657,6 +657,10 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
       timeout: 15_000,
     });
     await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    if (await page.getByTestId('tutor-sheet').isVisible()) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
 
     // 6. Switch to Learner file tab -> editor & Check my work appear, reload keeps Learner file open
     const switchToLearnerPatch = page.waitForResponse(

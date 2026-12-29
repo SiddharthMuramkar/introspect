@@ -53,13 +53,17 @@ async function createPublicLessonsFixture(): Promise<{
     const lessonPath = path.join(dir, 'lessons', relLesson);
     const doc = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
       widget_asset_ids: string[];
-      teaching_beats: Array<{ asset_ids?: string[] }>;
+      teaching_beats: Array<{ asset_ids?: string[]; another_way_simulators?: string[] }>;
     };
     if (!doc.widget_asset_ids.includes(assetId)) {
       doc.widget_asset_ids.push(assetId);
     }
     for (const stepNumber of stepNumbers) {
-      doc.teaching_beats[stepNumber - 1].asset_ids = [assetId];
+      const beat = doc.teaching_beats[stepNumber - 1];
+      beat.asset_ids = [assetId];
+      // Clear another_way_simulators so the beat never re-lists the same simulator archetype
+      // that this fixture now mounts directly on the Step.
+      delete beat.another_way_simulators;
     }
     await fs.writeFile(lessonPath, stringifyYaml(doc), 'utf8');
   }
