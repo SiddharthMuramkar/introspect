@@ -41,7 +41,7 @@ entries:
 - id: api
   word: API (Claude API)
   plain_sentence: The stateless web service your program calls to send messages and tools to Claude (an AI model) and get structured replies.
-  web_dev_comparison: Anthropic calls this endpoint the Messages API; like any stateless REST API, your client sends conversation state on every request.
+  web_dev_comparison: Like any stateless REST API, your client sends conversation state to Anthropic's HTTP endpoint on every request.
   lesson_id: topic-1-1-lesson-1
   lesson_title: How an agent knows when to stop
   beat_id: beat_1_loop_structure
@@ -73,7 +73,7 @@ entries:
   doc_url: https://code.claude.com/docs/en/tools-reference
 - id: case-facts-block
   word: Case facts block (context extraction)
-  plain_sentence: A separate list of exact IDs, amounts, and dates sent every turn so repeated summaries (progressive summarization) never drop critical facts.
+  plain_sentence: A separate list of exact IDs, amounts, and dates sent every turn so summarizing older messages again never drops critical facts.
   web_dev_comparison: Like pinning a small structured state object in memory while compressing the verbose activity log.
   lesson_id: topic-5-1-lesson-2
   lesson_title: Shrink a long chat without losing the facts
@@ -126,7 +126,7 @@ entries:
   doc_url: https://code.claude.com/docs/en/settings
 - id: claude-skills-and-commands
   word: .claude/skills/ (SKILL.md) and .claude/commands/
-  plain_sentence: 'Saved workflows you run with /name (slash commands) in Claude Code: .claude/skills/ (SKILL.md, loading full instructions on demand—progressive disclosure) and .claude/commands/.'
+  plain_sentence: 'Saved workflows you run by typing /name in Claude Code: .claude/skills/ (SKILL.md files that load full instructions only when needed) and .claude/commands/.'
   web_dev_comparison: Like saved npm scripts or local CLI plugins you invoke by name whenever needed.
   lesson_id: topic-3-2-lesson-1
   lesson_title: Slash command or skill?
@@ -195,7 +195,7 @@ entries:
   doc_url: https://code.claude.com/docs/en/agent-sdk/subagents
 - id: custom-id
   word: custom_id (and JSONL)
-  plain_sentence: A unique label on each batch request matching out-of-order JSONL result lines back to source records once status checks report ended.
+  plain_sentence: A unique label per item in a queued group of requests, matching out-of-order JSONL (line-by-line JSON) results back to source records once finished.
   web_dev_comparison: Like a correlation ID linking async queue outputs back to the database row that queued them.
   lesson_id: topic-4-3-lesson-1
   lesson_title: When a 24-hour batch is the right choice
@@ -316,7 +316,7 @@ entries:
   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting
 - id: fork-session
   word: Fork (session)
-  plain_sentence: Branching a saved session into a new one using fork_session (or forkSession) to test another approach without changing the original conversation.
+  plain_sentence: Branching a saved session into a new one with this option to test another approach without changing the original conversation.
   web_dev_comparison: Like cutting a new git branch from a commit to compare an alternative design safely.
   lesson_id: topic-1-4-lesson-2
   lesson_title: Resume, fork or restart a session
@@ -402,7 +402,7 @@ entries:
   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
 - id: json-schema
   word: JSON Schema (and input_schema)
-  plain_sentence: A blueprint of allowed JSON keys, types, and required fields; Claude tools declare it under input_schema (called inputSchema in MCP).
+  plain_sentence: A blueprint of allowed JSON keys, types, and required fields defining the tool's input schema, declared under input_schema in Claude (and similarly in MCP).
   web_dev_comparison: Like a Zod schema or TypeScript interface defining the exact shape of a JSON object.
   lesson_id: topic-2-1-lesson-1
   lesson_title: Write tools Claude can't mix up
@@ -491,7 +491,7 @@ entries:
   doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting
 - id: output-format-json-schema
   word: --output-format json and --json-schema
-  plain_sentence: CLI flags making unattended runs return JSON matching a JSON Schema inside a structured_output field so scripts parse results reliably.
+  plain_sentence: CLI flags making unattended runs return validated data matching a JSON Schema in the final JSON field so scripts parse results reliably.
   web_dev_comparison: Like passing --json to a CLI so a build pipeline reads exact fields instead of scraping prose.
   lesson_id: topic-3-4-lesson-1
   lesson_title: Run Claude Code in your CI pipeline
@@ -614,7 +614,7 @@ entries:
   doc_url: https://code.claude.com/docs/en/best-practices
 - id: semantic-validation
   word: Semantic validation
-  plain_sentence: Checking meaning in code—like comparing totals (stated_total vs. calculated_total) or flagging contradictions (conflict_detected)—because valid JSON can still hold wrong facts.
+  plain_sentence: Checking meaning in code—using fields like stated total, calculated total, and a mismatch flag—because valid JSON can still hold wrong facts.
   web_dev_comparison: Like checking business logic and math after JSON.parse and schema validation succeed.
   lesson_id: topic-4-2-lesson-2
   lesson_title: Check the answer, then retry with a reason
@@ -737,7 +737,7 @@ entries:
   doc_url: https://code.claude.com/docs/en/cli-reference
 - id: task-tool
   word: Task tool
-  plain_sentence: The tool the exam guide uses to start a subagent; today it is called Agent and no longer needs to be listed first.
+  plain_sentence: The tool the exam guide uses to start a subagent; today it goes by the newer tool name and is enabled automatically.
   lesson_id: topic-1-2-lesson-2
   lesson_title: Give each subagent exactly what it needs
   beat_id: beat_2_agent_definition_contract
