@@ -420,3 +420,115 @@ export function learnerMessageWasSaved(
     ).length;
   return count(after) > count(before);
 }
+
+export interface ResolveStepPrimaryButtonInput {
+  /** Current lesson view (`'step'` is the normal Step view; fix-round button only applies on `'step'`). */
+  lessonView: 'step' | 'quiz' | 'complete';
+  /** 0-based index of the current Step. */
+  currentBeatIndex: number;
+  /** Total number of Steps in this Lesson (e.g. 4). */
+  totalBeats: number;
+  /** Present when the current Step is the active Step of an open Fix Round (#165). */
+  fixStepAction: {
+    label: string;
+    isLastFix: boolean;
+    busy?: boolean;
+  } | null;
+  /** True when the Lesson's quiz was finished and graded, and no retake is in progress (#152). */
+  hasFinishedQuiz: boolean;
+  progressBusy?: boolean;
+  assessmentLocked?: boolean;
+}
+
+export type StepPrimaryButtonAction =
+  | {
+      kind: 'fix_round';
+      label: string;
+      testId: 'step-next-fix-button';
+      isLastFix: boolean;
+      disabled: boolean;
+      showAssessmentLockHelper: false;
+    }
+  | {
+      kind: 'see_quiz_result';
+      label: 'See your quiz result';
+      testId: 'take-quiz-button';
+      quizAction: 'see-result';
+      disabled: boolean;
+      showAssessmentLockHelper: boolean;
+    }
+  | {
+      kind: 'next_step';
+      label: 'Next step';
+      testId: 'step-next-button';
+      disabled: boolean;
+      showAssessmentLockHelper: false;
+    }
+  | {
+      kind: 'take_quiz';
+      label: 'Take the quiz';
+      testId: 'take-quiz-button';
+      quizAction: 'take-quiz';
+      disabled: boolean;
+      showAssessmentLockHelper: boolean;
+    };
+
+/**
+ * Pure 3-entry priority resolver for the single bottom-right primary button on a Step (#190):
+ * 1. In the Step of the current fix -> the button of the round (#165)
+ * 2. On the last Step (Step 4) after a finished quiz -> "See your quiz result" (#152)
+ * 3. "Next step" (Steps 1..N-1) or "Take the quiz" (last Step)
+ *
+ * Always resolves to strictly one primary button action.
+ */
+export function resolveStepPrimaryButtonAction(
+  input: ResolveStepPrimaryButtonInput
+): StepPrimaryButtonAction {
+  const progressBusy = Boolean(input.progressBusy);
+  const assessmentLocked = Boolean(input.assessmentLocked);
+  const isLastStep = input.currentBeatIndex >= Math.max(1, input.totalBeats) - 1;
+
+  // 1. In the Step of the current fix, the button of the round (#165)
+  if (input.lessonView === 'step' && input.fixStepAction) {
+    return {
+      kind: 'fix_round',
+      label: input.fixStepAction.label,
+      testId: 'step-next-fix-button',
+      isLastFix: input.fixStepAction.isLastFix,
+      disabled: progressBusy || Boolean(input.fixStepAction.busy) || assessmentLocked,
+      showAssessmentLockHelper: false,
+    };
+  }
+
+  // 2. On Step 4 (last Step) after a finished quiz, "See your quiz result" (#152)
+  if (isLastStep && input.hasFinishedQuiz) {
+    return {
+      kind: 'see_quiz_result',
+      label: 'See your quiz result',
+      testId: 'take-quiz-button',
+      quizAction: 'see-result',
+      disabled: progressBusy || assessmentLocked,
+      showAssessmentLockHelper: assessmentLocked,
+    };
+  }
+
+  // 3. "Next step" (Steps 1..N-1) or "Take the quiz" (last Step), as today
+  if (!isLastStep) {
+    return {
+      kind: 'next_step',
+      label: 'Next step',
+      testId: 'step-next-button',
+      disabled: progressBusy,
+      showAssessmentLockHelper: false,
+    };
+  }
+
+  return {
+    kind: 'take_quiz',
+    label: 'Take the quiz',
+    testId: 'take-quiz-button',
+    quizAction: 'take-quiz',
+    disabled: progressBusy || assessmentLocked,
+    showAssessmentLockHelper: assessmentLocked,
+  };
+}

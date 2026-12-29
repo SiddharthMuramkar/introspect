@@ -1701,8 +1701,19 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
     expect(s3.kind).toBe('review_topic');
     expect(s3.topicId).toBe('topic-2-1');
 
-    // 4. Review suggestion beats due Topic Test, next Lesson, next Mock Exam
+    // 3b. Under #190, a Topic scored 65%-79% (< 80%) also triggers Priority 6 until its Step is opened or score reaches >= 80%
     examDomains[1].topics[0].mastery = makeMastery('developing', 70, 4, 6, 6);
+    const s3b = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      openReviewFlags: [openFlag],
+    });
+    expect(s3b.kind).toBe('review_topic');
+    expect(s3b.topicId).toBe('topic-2-1');
+
+    // 4. Once that Topic reaches >= 80% (or its Step is opened), Review suggestion beats due Topic Test, next Lesson, next Mock Exam
+    examDomains[1].topics[0].mastery = makeMastery('mastered', 83.3, 5, 6, 6);
     const s4 = resolveCourseHomePrimaryAction({
       examDomains,
       mockExams,
@@ -1743,8 +1754,8 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
       topicId: 'topic-1-2',
     });
 
-    // 7. Once EVERY Topic Test has been taken (even with 70% developing scores, 0 Domains Mastered),
-    // next Mock Exam is suggested
+    // 7. Once EVERY Topic Test has been taken (even with 70% developing scores, 0 Domains Mastered)
+    // and their < 80% review Steps have been opened (#190), next Mock Exam is suggested
     const allTestIds = new Set<string>();
     for (const d of examDomains) {
       d.mastery = makeMastery('developing', 70, 4, 6, 6);
@@ -1753,6 +1764,7 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
         for (const l of t.lessons) l.status = 'completed';
         for (const tt of t.topicTests) {
           tt.completed = true;
+          tt.mostMissedStepOpenedAfterTest = true;
           allTestIds.add(tt.formId);
         }
       }
@@ -1902,7 +1914,7 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
     expect(html).toContain('href="/lessons/topic-1-2-lesson-2"');
   });
 
-  it('handles a Learner who fails every Topic Test: Needs Review beats due tests/mocks (<65%), while taking all tests without Mastery (>=65% or unbanded) suggests Mock Exam 1', () => {
+  it('handles a Learner who fails every Topic Test: below-80% review beats due tests/mocks until opened (#190), while taking all tests without Mastery (once reviewed) suggests Mock Exam 1', () => {
     const { examDomains, mockExams } = makeSplitCourseFixture();
     const allTestIds = new Set<string>();
 
@@ -1925,7 +1937,7 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
       inProgressLessonsByRecency: [],
       completedTopicTestFormIds: allTestIds,
     });
-    // Per AC #2, Needs Review Topic precedes due Topic Test, next Lesson, and next Mock Exam
+    // Per AC #2 & #190, below-80% Topic review precedes due Topic Test, next Lesson, and next Mock Exam
     expect(allFailedNeedsReview).toMatchObject({
       kind: 'review_topic',
       topicId: 'topic-1-1',
@@ -1938,6 +1950,27 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
         t.mastery = makeMastery('developing', 66.7, 4, 6, 6);
         for (const tt of t.topicTests) {
           tt.latestAccuracyPct = 66.7;
+        }
+      }
+    }
+    // Under #190, 66.7% (< 80%) still triggers Priority 6 until the review Step has been opened
+    expect(
+      resolveCourseHomePrimaryAction({
+        examDomains,
+        mockExams,
+        inProgressLessonsByRecency: [],
+        completedTopicTestFormIds: allTestIds,
+      })
+    ).toMatchObject({
+      kind: 'review_topic',
+      topicId: 'topic-1-1',
+    });
+
+    // Once the review Steps have been opened after the tests, Mock Exam 1 is suggested even with 0 Domains Mastered
+    for (const d of examDomains) {
+      for (const t of d.topics) {
+        for (const tt of t.topicTests) {
+          tt.mostMissedStepOpenedAfterTest = true;
         }
       }
     }
