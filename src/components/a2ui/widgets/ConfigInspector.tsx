@@ -2284,7 +2284,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           {otherStepDiagnostics.length > 0 && (
             <details
               data-testid="config-other-steps-details"
-              className="group px-4 py-1.5 sm:py-2"
+              className="group px-4 py-0 sm:py-2"
             >
               <summary
                 data-testid="config-other-steps-summary"

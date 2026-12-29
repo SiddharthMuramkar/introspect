@@ -1965,6 +1965,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   );
 
   const handleRunnerClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
+      return;
+    }
     if (!reviewSwapGuardRef.current.isGuarded()) {
       reviewClickSpotRef.current = null;
       return;
@@ -2960,6 +2963,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                         data-testid="runner-abandon-trigger"
                         onClick={() => {
                           setMenuOpen(false);
+                          reviewClickSpotRef.current = null;
                           setAbandonDialogOpen(true);
                         }}
                         className="lesson-menu-item text-bad disabled:opacity-50"
@@ -3141,7 +3145,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             tabIndex={-1}
             className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:py-6 focus:outline-none"
           >
-            {/* Scenario Brief Pane — Desktop col-span-5 with dynamic sticky offset & scroll; Mobile Scenario tab scrolls document naturally */}
+            {/* Scenario Brief Pane — Desktop col-span-5 with dynamic sticky offset & scroll; Mobile Scenario tab with scroll preservation */}
             <section
               ref={scenarioPaneRef}
               id="mock-scenario-pane"
@@ -3157,7 +3161,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 if (!isDesktopSplit && mobileTab !== 'scenario') return;
                 scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
               }}
-              className={`panel p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
+              className={`panel max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
                 mobileTab === 'scenario' ? 'block' : 'hidden'
               }`}
             >

@@ -70,12 +70,18 @@ export function TopicContentList({
   const rowSpacingClass =
     density === 'comfortable'
       ? 'min-h-11 py-2'
-      : 'min-h-11 py-2 leading-snug sm:min-h-0 sm:py-1.5';
+      : 'min-h-10 py-1 leading-snug sm:min-h-0 sm:py-1.5';
 
   const rowHorizontalClass = isCompact ? 'px-2 sm:px-2.5' : 'px-2.5';
+  const rowLayoutClass = isCompact
+    ? 'flex items-center justify-between gap-2 sm:gap-2.5'
+    : 'flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5';
+  const rowMetaClass = isCompact
+    ? 'inline-flex shrink-0 items-center gap-2'
+    : 'inline-flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-5 sm:pl-0';
   const titleInnerGapClass = isCompact ? 'gap-2' : 'gap-2';
   const firstTestDividerClass = isCompact
-    ? 'mt-1.5 border-t border-dashed border-line pt-1.5'
+    ? 'mt-1 border-t border-dashed border-line pt-1 sm:mt-1.5 sm:pt-1.5'
     : 'mt-1.5 border-t border-dashed border-line pt-1.5';
 
   const listLabel = topicTitle ? `${topicTitle} lessons and topic tests` : 'Lessons and topic tests';
@@ -86,7 +92,7 @@ export function TopicContentList({
       aria-label={listLabel}
       data-testid={`topic-content-list-${topicId}`}
       className={
-        density === 'comfortable' ? 'space-y-0.5' : 'mt-1.5 space-y-0.5'
+        density === 'comfortable' ? 'space-y-0.5' : 'mt-1 space-y-px sm:mt-1.5 sm:space-y-0.5'
       }
     >
       {sequence.map((entry) => {
@@ -111,7 +117,7 @@ export function TopicContentList({
                 href={href}
                 data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
                 aria-current={isNext ? 'step' : undefined}
-                className={`group/row flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5 ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+                className={`group/row ${rowLayoutClass} ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
                   isNext
                     ? 'border-l-2 border-accent bg-raised text-ink font-medium'
                     : 'text-ink-muted hover:bg-raised hover:text-ink'
@@ -140,7 +146,7 @@ export function TopicContentList({
                 {(isLab || hasStatus) && (
                   <>
                     {' '}
-                    <span className="inline-flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-5 sm:pl-0">
+                    <span className={rowMetaClass}>
                       {isLab && (
                         <span
                           className={`inline-flex shrink-0 items-center rounded border border-line px-1.5 py-0.5 text-note font-medium leading-tight text-ink-muted ${
@@ -219,7 +225,7 @@ export function TopicContentList({
               href={href}
               data-testid={`${testLinkTestIdPrefix}${test.formId}`}
               aria-current={isHighlighted ? 'step' : undefined}
-              className={`group/row flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5 ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+              className={`group/row ${rowLayoutClass} ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
                 isActive
                   ? 'border-l-2 border-warn bg-raised text-ink font-medium'
                   : isNext
@@ -247,7 +253,7 @@ export function TopicContentList({
               {(hasQuestionCount || hasStatus) && (
                 <>
                   {' '}
-                  <span className="inline-flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-5 sm:pl-0">
+                  <span className={rowMetaClass}>
                     {hasQuestionCount && (
                       <span className="shrink-0 text-note text-ink-faint tabular-nums">
                         {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'}

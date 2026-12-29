@@ -391,7 +391,7 @@ export function CourseCurriculumNavigator({
         </div>
       )}
 
-      <div className="mt-3 space-y-2 sm:mt-5 sm:space-y-2.5">
+      <div className="mt-2.5 space-y-1.5 sm:mt-5 sm:space-y-2.5">
         {examDomains.map((domain, index) => {
           const isOpen = openDomainIds.has(domain.domainId);
           const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
@@ -429,7 +429,7 @@ export function CourseCurriculumNavigator({
               <summary
                 id={`exam-domain-summary-${domain.domainId}`}
                 data-testid={`exam-domain-summary-${domain.domainId}`}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3.5 py-2 select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
               >
                 <span className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
                   <span className="mt-[3px] flex shrink-0 items-center gap-1.5">
@@ -535,7 +535,7 @@ export function CourseCurriculumNavigator({
               </summary>
 
               {domain.hasPublishedContent ? (
-                <div className="grid grid-cols-1 gap-4 border-t border-line px-3.5 py-3.5 sm:px-5 sm:py-4 md:grid-cols-2 md:gap-x-8 md:gap-y-5">
+                <div className="grid grid-cols-1 gap-2.5 border-t border-line px-3.5 py-2.5 sm:px-5 sm:py-4 md:grid-cols-2 md:gap-x-8 md:gap-y-5">
                   {domain.topics.map((topic) => {
                     const topicCounts = formatTopicCountsLine(
                       topic.lessons.length,
@@ -546,14 +546,14 @@ export function CourseCurriculumNavigator({
                       <div
                         key={topic.topicId}
                         data-testid={`course-topic-${topic.topicId}`}
-                        className="flex min-w-0 flex-col border-t border-line pt-3 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
+                        className="flex min-w-0 flex-col border-t border-line pt-2.5 first:border-t-0 first:pt-0 sm:pt-3 md:border-t-0 md:pt-0"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <h3 className="min-w-0 text-ui font-semibold leading-snug text-ink">
                             <Link
                               href={topic.href}
                               data-testid={`topic-link-${topic.topicId}`}
-                              className="group/topic inline-flex min-h-11 items-center gap-1.5 py-1 transition-colors hover:text-accent sm:min-h-0 sm:py-0.5"
+                              className="group/topic inline-flex min-h-10 items-center gap-1.5 py-0.5 transition-colors hover:text-accent sm:min-h-0 sm:py-0.5"
                             >
                               <span className="group-hover/topic:underline underline-offset-4">
                                 {topic.title}
@@ -591,7 +591,7 @@ export function CourseCurriculumNavigator({
                         </div>
 
                         {topicCounts && (
-                          <p className="mt-0.5 text-note text-ink-faint tabular-nums">
+                          <p className="mt-0.5 hidden text-note text-ink-faint tabular-nums sm:block">
                             {topicCounts}
                           </p>
                         )}

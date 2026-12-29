@@ -1732,6 +1732,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   );
 
   const handleRunnerClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
+      return;
+    }
     if (!reviewSwapGuardRef.current.isGuarded()) {
       reviewClickSpotRef.current = null;
       return;
@@ -1983,6 +1986,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       data-testid="runner-abandon-trigger"
                       onClick={() => {
                         setMenuOpen(false);
+                        reviewClickSpotRef.current = null;
                         setAbandonDialogOpen(true);
                       }}
                       className="lesson-menu-item text-bad disabled:opacity-50"
