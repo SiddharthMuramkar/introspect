@@ -125,6 +125,16 @@ test.describe('Issues #187 & #188 — Exam words lookup and Exam guide vs. today
     await seedSpec5Release();
   });
 
+  test.afterEach(async ({ page }) => {
+    const origin = page.url().startsWith('http')
+      ? new URL(page.url()).origin
+      : `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`;
+    await page.request.post('/api/tutor/test-adapter', {
+      headers: { 'content-type': 'application/json', origin },
+      data: { reset: true, fixedNowIso: null, deterministicShuffle: false },
+    });
+  });
+
   test('renders both rows closed in exact order on /course/overview, enforces visitor gating with zero /sign-in traps, and opens Exam words & Guide differences cleanly', async ({
     page,
   }) => {

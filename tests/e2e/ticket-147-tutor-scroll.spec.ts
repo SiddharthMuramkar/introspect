@@ -118,6 +118,15 @@ async function createTicket147Fixture(): Promise<{
   const pubManifest = parseYaml(
     await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'release-manifest.yaml'), 'utf8')
   ) as Record<string, unknown>;
+  const {
+    guide_differences: _guideDiffs,
+    exam_words: _examWords,
+    question_differences: _questionDiffs,
+    ...basePubManifest
+  } = pubManifest;
+  void _guideDiffs;
+  void _examWords;
+  void _questionDiffs;
   const m1Manifest = parseYaml(
     await fs.readFile(path.join(MILESTONE_1_DIR, 'release-manifest.yaml'), 'utf8')
   ) as {
@@ -127,7 +136,7 @@ async function createTicket147Fixture(): Promise<{
   await fs.writeFile(
     path.join(dir, 'release-manifest.yaml'),
     stringifyYaml({
-      ...pubManifest,
+      ...basePubManifest,
       pinecone_namespace: NAMESPACE,
       topic_tests: m1Manifest.topic_tests ?? [],
       mock_exams: m1Manifest.mock_exams ?? [],

@@ -349,7 +349,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     expect(courseHomeText).not.toMatch(/\bD[1-5]\b/);
     expect((courseHomeText.match(/CCAR-F v1\.2/gi) ?? []).length).toBeLessThanOrEqual(1);
 
-    // 2. Navigate to "About the exam" (/course/overview — Issue #85 folded Q&A + 5 details)
+    // 2. Navigate to "About the exam" (/course/overview — Issue #85 folded Q&A + 7 details incl. #187/#188)
     await page.goto('/course/overview');
     await expect(page).toHaveURL(/\/course\/overview$/);
     await auditPageChromeLayoutAndContrast(page);
@@ -366,8 +366,8 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await expect(page.getByTestId('overview-exam-qa')).toContainText('720 out of 1000');
 
     const overviewDetails = page.locator('main details');
-    await expect(overviewDetails).toHaveCount(5);
-    for (let i = 0; i < 5; i += 1) {
+    await expect(overviewDetails).toHaveCount(7);
+    for (let i = 0; i < 7; i += 1) {
       await expect(overviewDetails.nth(i)).toHaveJSProperty('open', false);
     }
 
