@@ -206,7 +206,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
     }
   });
 
-  test('verifies all 21 Lessons and 29 continued Steps at 1512x850 and 1728x990 for scroll-into-view (right & wrong), direct open decision, closed heights <= 1,140px and outcome+open <= 1,400px', async ({
+  test('verifies all 21 Lessons and 23 continued Steps at 1512x850 and 1728x990 for scroll-into-view (right & wrong), direct open decision, closed heights <= 1,140px and outcome+open <= 1,400px', async ({
     page,
   }, testInfo) => {
     test.setTimeout(240_000);
@@ -308,7 +308,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
           const widget = page.getByTestId('scenario-walkthrough-widget');
           await expect(widget).toBeVisible({ timeout: 15_000 });
 
-          // AC 2: On all 29 continued Steps, the open decision comes directly under the progress dots!
+          // AC 2: On all 23 continued Steps (Spec 4 replaced 6 of the original 29 with interactive Labs), the open decision comes directly under the progress dots!
           if (sawFirstWalkthroughStep) {
             continuedStepsVerified += 1;
             await expect(
@@ -390,7 +390,8 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
       }
 
       if (!isMobile) {
-        expect(continuedStepsVerified).toBe(29);
+        // Spec 4 (#139) replaced 6 continued walkthrough Steps with interactive Labs (29 -> 23).
+        expect(continuedStepsVerified).toBe(23);
       }
     }
   });
