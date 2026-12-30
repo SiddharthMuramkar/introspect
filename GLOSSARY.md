@@ -33,7 +33,7 @@ _Learner label_: (never shown)
 _Avoid_: Source course, parent course, original track
 
 **Hidden Course**:
-A published **Course** whose live timestamp (`live_since`) is empty. Only accounts granted hidden-course preview access by the owner can open it; visitors and ordinary learners see zero trace that it exists.
+A published **Course** whose live timestamp (`live_since`) is empty. Only accounts granted hidden-course preview access by an authorized release identity can open it; visitors and ordinary learners see zero trace that it exists.
 _Learner label_: (never shown)
 _Avoid_: Draft, beta, preview course
 

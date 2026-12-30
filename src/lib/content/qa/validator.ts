@@ -452,7 +452,7 @@ export function isNegativeStem(stem: string): boolean {
 
 /**
  * Runs all deterministic Draft PR QA checks on an already-loaded ContentRelease
- * without requiring human approvals yet. Reused by both `validate` CLI and `publish` release gates.
+ * without requiring independent reviewer approvals yet. Reused by both `validate` CLI and `publish` release gates.
  */
 export function runDraftPrQaOnLoadedRelease(
   loaded: LoadedContentRelease,
@@ -1472,7 +1472,7 @@ export function runDraftPrQaOnLoadedRelease(
           category: 'section_17',
           targetType: v.targetType,
           targetId: v.targetId,
-          message: `§17 boundary note detected on ${key} (${v.field}, rule=${v.ruleId}); requires written human section_17_scope adjudication before publish`,
+          message: `§17 boundary note detected on ${key} (${v.field}, rule=${v.ruleId}); requires written independent reviewer section_17_scope adjudication before publish`,
           detail: { ruleId: v.ruleId, field: v.field },
         });
       }
@@ -1579,7 +1579,7 @@ export function runDraftPrQaOnLoadedRelease(
       category: 'editorial',
       targetType: 'item',
       targetId: nd.itemA,
-      message: `Near-duplicate stems between "${nd.itemA}" and "${nd.itemB}" (Jaccard=${nd.similarity}); requires human adjudication before publish`,
+      message: `Near-duplicate stems between "${nd.itemA}" and "${nd.itemB}" (Jaccard=${nd.similarity}); requires independent reviewer adjudication before publish`,
       detail: { itemA: nd.itemA, itemB: nd.itemB, similarity: nd.similarity },
     });
   }
@@ -1924,7 +1924,7 @@ export async function resolveSampleFingerprints(options: {
 
 /**
  * Full Draft PR deterministic QA entry point (`pnpm content:cli validate`).
- * Runs fast without requiring human approvals yet; catches schema/YAML/loader issues
+ * Runs fast without requiring independent reviewer approvals yet; catches schema/YAML/loader issues
  * cleanly into structured `blockers` so callers receive actionable JSON & Markdown reports.
  */
 export async function validateContentRelease(

@@ -947,7 +947,14 @@ server_only:
   - Architect Foundations domain content tests (`tests/lesson/domain-1-content-open.test.ts`, `tests/content/domain-2-lessons-open.test.ts`, `tests/lesson/domain-5-content.test.ts`) — enforce the `60`–`120` word `explain` window and domain-specific bans.
   - `pnpm heights:check` — verifies opening widget height `<= 1,140 px` (also check tallest post-action/error state in E2E).
   - `pnpm look:check-overlap` — verifies frozen samples have zero overlap with the private graded bank.
-  - Manual review — spoiler audit and line-by-line comparison of every reply/error against official docs.
+  - Independent review — spoiler audit, line-by-line comparison of every reply/error against official docs, and exact-revision approval/adjudication sign-off (see below).
+
+#### Independent exact-revision review and adjudication (ADR-0003, ADR-0004)
+
+- **Independent reviewer sign-off:** Exact-revision approvals (`approvals/approvals.yaml` in the private content workflow) and written adjudications require an **independent reviewer** separate from the author—either a qualified human reviewer or a qualified, fresh AI review agent—recording its auditable identity, timestamp, exact `content_sha256` hash, and written evidence.
+- **Preserved fail-closed gates:** Deterministic checks, private Exam Guide sample fingerprints, key-free blind solves, matching adjudications, and contract-driven release counts must all pass before publish; missing or invalid approval or adjudication evidence remains release-blocking.
+- **Adjudication and blind-solve rules:** Use scoped, evidence-backed adjudication for resolvable near-duplicate (`near_duplicate` with matching `related_target_id`) and scope-boundary (`section_17_scope` with matching `rule_id`) flags. When a key-free blind solve disagrees with the authored answer key, rewrite the item and rerun independent blind solves, leaving the item blocked if any ambiguity remains.
+- **Mastery carry-forward (`equivalent_refresh`):** An independent reviewer may confirm an `equivalent_refresh` (`confirmed_by` and `confirmed_at` plus a written `equivalent_refresh` adjudication) only with an audit record naming both exact revisions, confirming the same assessed **Task Statement** objective, and explaining why prior grading remains valid. Without that evidence, carry-forward stays blocked; `objective_changed` and `invalid_key` replacements never inherit **Mastery** evidence.
 
 ---
 

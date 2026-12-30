@@ -1156,14 +1156,14 @@ export const SupersedesSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['confirmed_by'],
-          message: 'equivalent_refresh requires explicit human reviewer confirmed_by',
+          message: 'equivalent_refresh requires explicit independent reviewer confirmed_by',
         });
       }
       if (!val.confirmed_at) {
         ctx.addIssue({
           code: 'custom',
           path: ['confirmed_at'],
-          message: 'equivalent_refresh requires explicit human reviewer confirmed_at ISO timestamp',
+          message: 'equivalent_refresh requires explicit independent reviewer confirmed_at ISO timestamp',
         });
       }
     }
