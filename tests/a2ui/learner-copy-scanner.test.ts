@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LAB_CHANGED_ELSEWHERE_MESSAGE } from '@/lib/labs/shared/form';
@@ -7,9 +8,13 @@ import {
   REPO_ROOT,
   checkLearnerStringForBannedTerms,
   extractLearnerLibStringsFromSource,
+  extractLearnerStringsFromAssetYaml,
   extractLearnerStringsFromSyllabusYaml,
+  extractUiStringsFromSource,
   scanAllLearnerVisibleStrings,
+  scanLessonYamlForBannedTerms,
 } from '../helpers/learner-copy-scanner';
+import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 
 /**
  * Ticket #64 AC 1 — App-wide learner-visible banned-string scanner.
@@ -314,5 +319,418 @@ topics:
         `Found ${result.violations.length} banned learner-visible string(s):\n${formatted}`
       );
     }
+  });
+});
+
+describe('Ticket #202 — Split token-concept copy check (strict UI vs API-economics content)', () => {
+  const API_ECONOMICS_ALLOWED_PHRASES = [
+    'Plan your token budget before adding long tool outputs.',
+    'Track token usage across multi-turn requests.',
+    'Stay under the context token limit for each request.',
+    'Prompt caching lowers token cost on repeated system prompts.',
+    'Input tokens cost less than output tokens on the Messages API.',
+    'Compare tokens used before and after trimming old tool logs.',
+    'Measure tokens per request when sizing a batch job.',
+    'Trimming tool output cuts tokens per turn in half.',
+    'Each completion token counts toward max_tokens.',
+    'Cap completion tokens with max_tokens.',
+    'Full repair history (12,000 tokens) crowds out recent facts.',
+  ] as const;
+
+  const STRICT_REJECTED_TOKEN_PHRASES = [
+    'Plan your token budget before adding long tool outputs.',
+    'Track token usage across multi-turn requests.',
+    'Stay under the context token limit for each request.',
+    'Prompt caching lowers token cost on repeated system prompts.',
+    'Input tokens cost less than output tokens on the Messages API.',
+    'Compare tokens used before and after trimming old tool logs.',
+    'Trimming tool output cuts tokens per turn in half.',
+    'Each completion token counts toward max_tokens.',
+    'Cap completion tokens with max_tokens.',
+    'Full repair history (12,000 tokens) crowds out recent facts.',
+    'Step simulation ($0 tokens)',
+    'Preview runs use 0 tokens.',
+    'Zero tokens billed on your account.',
+    'No tokens spent in practice mode.',
+    'Prevent infinite token burn on our servers.',
+    'You reached your daily token quota.',
+  ] as const;
+
+  const ALWAYS_REJECTED_TOKEN_CASES: ReadonlyArray<{ text: string; expectedRules: string[] }> = [
+    { text: 'Step simulation ($0 tokens)', expectedRules: ['$0', 'tokens-as-cost'] },
+    { text: 'Preview runs use 0 tokens.', expectedRules: ['tokens-as-cost'] },
+    { text: 'Zero tokens billed on your account.', expectedRules: ['tokens-as-cost'] },
+    { text: 'No tokens spent in practice mode.', expectedRules: ['tokens-as-cost'] },
+    { text: 'Prevent infinite token burn on our servers.', expectedRules: ['tokens-as-cost'] },
+    { text: 'You reached your daily token quota.', expectedRules: ['tokens-as-cost'] },
+    { text: 'Billed tokens appear in the app footer.', expectedRules: ['tokens-as-cost'] },
+    { text: 'Burn tokens in the sandbox.', expectedRules: ['tokens-as-cost'] },
+    { text: 'Quota tokens reset nightly.', expectedRules: ['tokens-as-cost'] },
+  ];
+
+  const INTERNAL_JARGON_CASES: ReadonlyArray<{ text: string; expectedRule: string }> = [
+    { text: 'Step simulation ($0)', expectedRule: '$0' },
+    { text: 'Failed to load A2UI surface', expectedRule: 'A2UI' },
+    { text: 'Covers Task Statement 1.1', expectedRule: 'Task Statement' },
+    { text: 'Review TS 1.1 before moving on', expectedRule: 'TS 1.' },
+    { text: 'Concept Check: stop reasons', expectedRule: 'Concept Check' },
+    { text: 'Open the Request Lab below', expectedRule: 'internal-widget-class' },
+    { text: 'Try the What-if Lab now', expectedRule: 'internal-widget-class' },
+    { text: 'Edit ConfigInspector tabs', expectedRule: 'internal-widget-class' },
+    { text: 'Walk through ScenarioWalkthrough', expectedRule: 'internal-widget-class' },
+    { text: 'Pick archetype A1', expectedRule: 'archetype' },
+    { text: 'Widget v1.0.0', expectedRule: 'widget-version' },
+    { text: 'Topic Tests remain open.', expectedRule: 'title-cased-assessment-plural' },
+    { text: 'Mock Exams stay timed.', expectedRule: 'title-cased-assessment-plural' },
+    { text: 'Use a deterministic hook.', expectedRule: 'deterministic' },
+    { text: 'Prompts are probabilistic.', expectedRule: 'probabilistic' },
+    { text: 'Keep branches orthogonal.', expectedRule: 'orthogonal' },
+    { text: 'Avoid brittle string matching.', expectedRule: 'brittle' },
+    { text: 'Inspect the DAG layout.', expectedRule: 'DAG' },
+  ];
+
+  function withTempRepo(
+    files: Record<string, string>,
+    fn: (repoRoot: string) => void
+  ): void {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-copy-scan-202-'));
+    try {
+      for (const [relPath, content] of Object.entries(files)) {
+        const absPath = path.join(tmpDir, relPath);
+        fs.mkdirSync(path.dirname(absPath), { recursive: true });
+        fs.writeFileSync(absPath, content, 'utf8');
+      }
+      fn(tmpDir);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  it('aligns TOKENS_AS_COST_RE with the API-economics rule (accepts API sizing/cost phrasing, rejects billing/quota/burn/$0/0 tokens)', () => {
+    for (const allowed of [
+      ...API_ECONOMICS_ALLOWED_PHRASES,
+      'fetched the gas heater guide (+3,500 tokens)',
+      'What is max_tokens for?',
+      'Healthy context window (6,400 / 32,768 tokens)',
+    ]) {
+      expect(TOKENS_AS_COST_RE.test(allowed), `TOKENS_AS_COST_RE should accept: ${allowed}`).toBe(
+        false
+      );
+    }
+
+    for (const { text } of ALWAYS_REJECTED_TOKEN_CASES) {
+      expect(TOKENS_AS_COST_RE.test(text), `TOKENS_AS_COST_RE should reject: ${text}`).toBe(true);
+    }
+  });
+
+  it('applies the API-economics rule in scanLessonYamlForBannedTerms while still rejecting app-cost tokens, $0, internal jargon, and unexplained exam words', () => {
+    const passingLessonYaml = `
+learner_title: "Plan your token budget and token limit"
+teaching_beats:
+  - beat_id: beat_1
+    learner:
+      title: "Track token usage and token cost"
+      explain: >-
+        Input tokens cost less than output tokens on the Messages API.
+        Compare tokens used, tokens per request, and tokens per turn after trimming tool logs.
+      try_it: "Check how each completion token and completion tokens affect (12,000 tokens) in context."
+      opener: "How does your token budget change when you trim tool output?"
+      starters:
+        - "Why do input tokens cost less?"
+        - "How do completion tokens count toward max_tokens?"
+        - "How many tokens per request does this prompt send?"
+`;
+    const passScan = scanLessonYamlForBannedTerms(
+      'content/lessons/synthetic-api-economics.yaml',
+      passingLessonYaml
+    );
+    expect(passScan.stringsScanned).toBeGreaterThanOrEqual(7);
+    expect(passScan.violations).toEqual([]);
+
+    for (const { text, expectedRules } of ALWAYS_REJECTED_TOKEN_CASES) {
+      const badYaml = `
+learner_title: "Sizing requests"
+teaching_beats:
+  - beat_id: beat_1
+    learner:
+      title: "Watch the limit"
+      explain: ${JSON.stringify(text)}
+`;
+      const res = scanLessonYamlForBannedTerms('content/lessons/synthetic-bad-token.yaml', badYaml);
+      expect(
+        res.violations.map((v) => v.rule),
+        `Lesson scan should reject ${JSON.stringify(text)}`
+      ).toEqual(expect.arrayContaining(expectedRules));
+    }
+
+    for (const { text, expectedRule } of INTERNAL_JARGON_CASES) {
+      const badYaml = `
+learner_title: "Sizing requests"
+teaching_beats:
+  - beat_id: beat_1
+    learner:
+      title: "Watch the limit"
+      explain: ${JSON.stringify(text)}
+`;
+      const res = scanLessonYamlForBannedTerms(
+        'content/lessons/synthetic-bad-jargon.yaml',
+        badYaml
+      );
+      expect(
+        res.violations.map((v) => v.rule),
+        `Lesson scan should reject ${JSON.stringify(text)}`
+      ).toContain(expectedRule);
+    }
+  });
+
+  it('applies the API-economics rule on the widget-asset YAML path of scanAllLearnerVisibleStrings (over extractLearnerStringsFromAssetYaml)', () => {
+    const cleanAssetYaml = `
+asset_id: asset_ccdvf_t1_l1_budget_check
+widget_kind: concept_check
+prompt: ${JSON.stringify(API_ECONOMICS_ALLOWED_PHRASES.slice(0, 4).join(' '))}
+options:
+  - id: opt_a
+    label: ${JSON.stringify(API_ECONOMICS_ALLOWED_PHRASES.slice(4, 8).join(' '))}
+  - id: opt_b
+    label: ${JSON.stringify(API_ECONOMICS_ALLOWED_PHRASES.slice(8).join(' '))}
+explanation_summary: "Compare token budget, token usage, token limit, token cost, tokens cost, tokens used, tokens per request, tokens per turn, completion token, completion tokens, and (12,000 tokens)."
+finished_example:
+  company_line: "Northwind API team"
+  path: "src/client.ts"
+  content: "const maxTokens = 4096;"
+  annotations:
+    - line: 1
+      note: "Caps completion tokens to keep tokens per turn inside the token budget (12,000 tokens)."
+`;
+    const extracted = extractLearnerStringsFromAssetYaml(
+      'content/assets/synthetic_budget_check.yaml',
+      cleanAssetYaml
+    );
+    expect(extracted.length).toBeGreaterThanOrEqual(5);
+
+    withTempRepo(
+      { 'content/assets/synthetic_budget_check.yaml': cleanAssetYaml },
+      (repoRoot) => {
+        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        expect(result.filesScanned).toBe(1);
+        expect(result.stringsScanned).toBe(extracted.length);
+        expect(result.violations).toEqual([]);
+      }
+    );
+
+    const rejectedCases: ReadonlyArray<{ text: string; expectedRules: string[] }> = [
+      ...ALWAYS_REJECTED_TOKEN_CASES,
+      ...INTERNAL_JARGON_CASES.map(({ text, expectedRule }) => ({
+        text,
+        expectedRules: [expectedRule],
+      })),
+    ];
+
+    for (const { text, expectedRules } of rejectedCases) {
+      const badAssetYaml = `
+asset_id: asset_ccdvf_bad
+widget_kind: concept_check
+prompt: ${JSON.stringify(text)}
+`;
+      withTempRepo({ 'content/assets/bad_asset.yaml': badAssetYaml }, (repoRoot) => {
+        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        expect(
+          result.violations.map((v) => v.rule),
+          `Asset YAML path in scanAllLearnerVisibleStrings should reject ${JSON.stringify(text)}`
+        ).toEqual(expect.arrayContaining(expectedRules));
+      });
+    }
+  });
+
+  it('applies the API-economics rule on the syllabus YAML path of scanAllLearnerVisibleStrings (over extractLearnerStringsFromSyllabusYaml)', () => {
+    const cleanSyllabusYaml = `
+exam_domains:
+  - domain_id: d1
+    title: "Token budget, token usage, token limit, and token cost"
+  - domain_id: d2
+    title: "How tokens cost, tokens used, and tokens per request scale"
+topics:
+  - topic_id: topic-1-1
+    title: "Internal title"
+    learner_title: "Trimming tokens per turn and completion token caps"
+  - topic_id: topic-1-2
+    title: "Internal title"
+    learner_title: "Controlling completion tokens in context (12,000 tokens)"
+`;
+    const extracted = extractLearnerStringsFromSyllabusYaml(
+      'content/syllabus.yaml',
+      cleanSyllabusYaml
+    );
+    expect(extracted).toHaveLength(4);
+
+    withTempRepo({ 'content/syllabus.yaml': cleanSyllabusYaml }, (repoRoot) => {
+      const result = scanAllLearnerVisibleStrings({ repoRoot });
+      expect(result.filesScanned).toBe(1);
+      expect(result.stringsScanned).toBe(4);
+      expect(result.violations).toEqual([]);
+    });
+
+    const rejectedCases: ReadonlyArray<{ text: string; expectedRules: string[] }> = [
+      ...ALWAYS_REJECTED_TOKEN_CASES,
+      ...INTERNAL_JARGON_CASES.map(({ text, expectedRule }) => ({
+        text,
+        expectedRules: [expectedRule],
+      })),
+    ];
+
+    for (const { text, expectedRules } of rejectedCases) {
+      const badSyllabusYaml = `
+exam_domains:
+  - domain_id: d1
+    title: ${JSON.stringify(text)}
+topics:
+  - topic_id: topic-1-1
+    learner_title: "Clean topic title"
+`;
+      withTempRepo({ 'content/syllabus.yaml': badSyllabusYaml }, (repoRoot) => {
+        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        expect(
+          result.violations.map((v) => v.rule),
+          `Syllabus YAML path in scanAllLearnerVisibleStrings should reject ${JSON.stringify(text)}`
+        ).toEqual(expect.arrayContaining(expectedRules));
+      });
+    }
+  });
+
+  it('keeps checkLearnerStringForBannedTerms strictly rejecting every app-UI token and jargon pattern by default', () => {
+    for (const phrase of STRICT_REJECTED_TOKEN_PHRASES) {
+      const rules = checkLearnerStringForBannedTerms({
+        text: phrase,
+        followedByInterpolation: false,
+      });
+      expect(
+        rules,
+        `Default strict checkLearnerStringForBannedTerms should reject: ${phrase}`
+      ).toContain('tokens-as-cost');
+    }
+
+    expect(
+      checkLearnerStringForBannedTerms({
+        text: 'Step simulation ($0 tokens)',
+        followedByInterpolation: false,
+      })
+    ).toEqual(expect.arrayContaining(['$0', 'tokens-as-cost']));
+
+    for (const { text, expectedRule } of INTERNAL_JARGON_CASES) {
+      expect(
+        checkLearnerStringForBannedTerms({ text, followedByInterpolation: false }),
+        `Default strict checkLearnerStringForBannedTerms should reject: ${text}`
+      ).toContain(expectedRule);
+    }
+  });
+
+  it('keeps extractUiStringsFromSource and UI/Tutor chrome scans strictly rejecting all banned token and jargon patterns', () => {
+    const allStrictUiCases: ReadonlyArray<{ text: string; expectedRules: string[] }> = [
+      ...STRICT_REJECTED_TOKEN_PHRASES.map((text) => ({
+        text,
+        expectedRules: text.includes('$0') ? ['$0', 'tokens-as-cost'] : ['tokens-as-cost'],
+      })),
+      ...INTERNAL_JARGON_CASES.map(({ text, expectedRule }) => ({
+        text,
+        expectedRules: [expectedRule],
+      })),
+    ];
+
+    for (const { text, expectedRules } of allStrictUiCases) {
+      const uiSource = `
+export function TutorChromeBanner() {
+  const hint = ${JSON.stringify(text)};
+  return <aside><p>{hint}</p></aside>;
+}
+`;
+      const extracted = extractUiStringsFromSource('src/components/TutorChromeBanner.tsx', uiSource);
+      expect(extracted.map((e) => e.text)).toContain(text);
+      const directRules = extracted.flatMap((entry) => checkLearnerStringForBannedTerms(entry));
+      expect(
+        directRules,
+        `extractUiStringsFromSource + strict check should reject ${JSON.stringify(text)}`
+      ).toEqual(expect.arrayContaining(expectedRules));
+
+      withTempRepo({ 'src/components/TutorChromeBanner.tsx': uiSource }, (repoRoot) => {
+        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        expect(
+          result.violations.map((v) => v.rule),
+          `UI path in scanAllLearnerVisibleStrings should reject ${JSON.stringify(text)}`
+        ).toEqual(expect.arrayContaining(expectedRules));
+      });
+    }
+
+    // Also verify direct JSX text and template literals inside UI components / Tutor chrome
+    const jsxAndTemplateSource = `
+export function TutorUsageFooter({ remaining }: { remaining: number }) {
+  const detail = \`Token usage left: \${remaining} completion tokens (12,000 tokens)\`;
+  return (
+    <footer>
+      <span>Daily token budget</span>
+      <span>{detail}</span>
+    </footer>
+  );
+}
+`;
+    const extractedJsx = extractUiStringsFromSource(
+      'src/components/TutorUsageFooter.tsx',
+      jsxAndTemplateSource
+    );
+    expect(extractedJsx.map((e) => e.text)).toContain('Daily token budget');
+    expect(
+      extractedJsx.flatMap((entry) => checkLearnerStringForBannedTerms(entry))
+    ).toContain('tokens-as-cost');
+  });
+
+  it('keeps extractLearnerLibStringsFromSource and learner-facing lib scans strictly rejecting all banned token and jargon patterns', () => {
+    const libRelPath = 'src/lib/tutor/message-limits.ts';
+    expect(LEARNER_FACING_LIB_FILES).toContain(libRelPath);
+
+    const allStrictLibCases: ReadonlyArray<{ text: string; expectedRules: string[] }> = [
+      ...STRICT_REJECTED_TOKEN_PHRASES.map((text) => ({
+        text,
+        expectedRules: text.includes('$0') ? ['$0', 'tokens-as-cost'] : ['tokens-as-cost'],
+      })),
+      ...INTERNAL_JARGON_CASES.map(({ text, expectedRule }) => ({
+        text,
+        expectedRules: [expectedRule],
+      })),
+    ];
+
+    for (const { text, expectedRules } of allStrictLibCases) {
+      const libSource = `
+export function buildLimitNotice() {
+  return {
+    message: ${JSON.stringify(text)},
+  };
+}
+`;
+      const extracted = extractLearnerLibStringsFromSource(libRelPath, libSource);
+      expect(extracted.map((e) => e.text)).toContain(text);
+      const directRules = extracted.flatMap((entry) => checkLearnerStringForBannedTerms(entry));
+      expect(
+        directRules,
+        `extractLearnerLibStringsFromSource + strict check should reject ${JSON.stringify(text)}`
+      ).toEqual(expect.arrayContaining(expectedRules));
+
+      withTempRepo({ [libRelPath]: libSource }, (repoRoot) => {
+        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        expect(
+          result.violations.map((v) => v.rule),
+          `Learner lib path in scanAllLearnerVisibleStrings should reject ${JSON.stringify(text)}`
+        ).toEqual(expect.arrayContaining(expectedRules));
+      });
+    }
+
+    // Also verify format* helper template returns in learner-facing UI libs remain strict
+    const formatHelperSource = `
+export function formatTutorCap(limit: number) {
+  return \`Remaining token limit: \${limit} tokens per turn\`;
+}
+`;
+    const extractedFormat = extractLearnerLibStringsFromSource(libRelPath, formatHelperSource);
+    expect(
+      extractedFormat.flatMap((entry) => checkLearnerStringForBannedTerms(entry))
+    ).toContain('tokens-as-cost');
   });
 });

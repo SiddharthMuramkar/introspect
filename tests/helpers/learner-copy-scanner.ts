@@ -8,6 +8,7 @@ import {
   type ExamWordTextSlice,
 } from '@/lib/content/qa/exam-words';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
+import { TOKENS_AS_COST_RE } from './price-tokens';
 
 /**
  * Shared AST + YAML scanner helper for Ticket #64 AC 1 & Glossary plain-words gates.
@@ -22,6 +23,8 @@ import { collectLabTexts } from '@/lib/labs/lab-schemas';
  *   7. `TS 1.`–`TS 5.` (including dynamic `TS {id}` / ``TS ${id}`` prefixes)
  *   8. `Task Statement` / `Task Statements`
  *   9. `tokens` used as a cost / billing / metering metric
+ *      (strict by default for app UI & learner-facing libs; API-economics rule in Lesson,
+ *      widget-asset, and syllabus YAML — #202)
  *  10. `archetype` (case-insensitive)
  *  11. `Ex N Lab` / `Ex N Concept Check` / `Concept Check`
  *  12. `A2UI` and internal widget class names (`ConfigInspector`, `ScenarioWalkthrough`)
@@ -156,10 +159,22 @@ export interface BannedViolation {
   text: string;
 }
 
+export type TokenCopyPolicy = 'strict' | 'api-economics';
+
+export interface CheckLearnerStringOptions {
+  /**
+   * Defaults to `'strict'` (app UI, learner-facing UI libraries, and Tutor chrome).
+   * Pass `'api-economics'` only for Lesson, widget-asset, and syllabus YAML (#202).
+   */
+  tokenPolicy?: TokenCopyPolicy;
+}
+
 export function checkLearnerStringForBannedTerms(
-  entry: Pick<ExtractedString, 'text' | 'followedByInterpolation' | 'interpolationHint'>
+  entry: Pick<ExtractedString, 'text' | 'followedByInterpolation' | 'interpolationHint'>,
+  options?: CheckLearnerStringOptions
 ): string[] {
   const { text, followedByInterpolation, interpolationHint } = entry;
+  const tokenPolicy = options?.tokenPolicy ?? 'strict';
   const rules: string[] = [];
 
   if (/(?<!\w)\$0(?![\d,])/.test(text)) {
@@ -217,12 +232,15 @@ export function checkLearnerStringForBannedTerms(
     rules.push('title-cased-assessment-plural');
   }
 
-  if (
-    /\b(?:\$0|0)\s+tokens?\b/i.test(text) ||
-    /\btokens?\s+(?:cost|burn|used|spent|billed|per\s+turn|quota|budget)\b/i.test(text) ||
-    /\b(?:cost|burn|quota|budget|billed|completion)\s+tokens?\b/i.test(text) ||
-    /\bcompletion\s+token\b/i.test(text) ||
-    /\btoken\s+(?:cost|burn|quota|budget|limit|usage)\b/i.test(text) ||
+  if (tokenPolicy === 'api-economics') {
+    if (TOKENS_AS_COST_RE.test(text)) {
+      rules.push('tokens-as-cost');
+    }
+  } else if (
+    TOKENS_AS_COST_RE.test(text) ||
+    /\btokens?\s+(?:cost|used|per\s+turn|budget)\b/i.test(text) ||
+    /\b(?:cost|budget|completion)\s+tokens?\b/i.test(text) ||
+    /\btoken\s+(?:cost|budget|limit|usage)\b/i.test(text) ||
     /\([+-]?\d[\d,]*\s+tokens?\)/i.test(text)
   ) {
     rules.push('tokens-as-cost');
@@ -360,7 +378,7 @@ function isInsideIgnoredUiContext(node: ts.Node): boolean {
   return false;
 }
 
-function extractUiStringsFromSource(file: string, sourceText: string): ExtractedString[] {
+export function extractUiStringsFromSource(file: string, sourceText: string): ExtractedString[] {
   const sf = ts.createSourceFile(
     file,
     sourceText,
@@ -628,15 +646,15 @@ export function extractLearnerLibStringsFromSource(
   return out;
 }
 
-function collectUiFiles(dirRel: string): string[] {
-  const absDir = path.join(REPO_ROOT, dirRel);
+function collectUiFiles(dirRel: string, repoRoot: string = REPO_ROOT): string[] {
+  const absDir = path.join(repoRoot, dirRel);
   if (!fs.existsSync(absDir)) return [];
   const results: string[] = [];
 
   function walk(dir: string): void {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      const rel = path.relative(REPO_ROOT, full).replace(/\\/g, '/');
+      const rel = path.relative(repoRoot, full).replace(/\\/g, '/');
       if (entry.isDirectory()) {
         if (
           rel === 'src/app/api' ||
@@ -659,15 +677,15 @@ function collectUiFiles(dirRel: string): string[] {
   return results.sort();
 }
 
-function collectYamlFiles(dirRel: string): string[] {
-  const absDir = path.join(REPO_ROOT, dirRel);
+function collectYamlFiles(dirRel: string, repoRoot: string = REPO_ROOT): string[] {
+  const absDir = path.join(repoRoot, dirRel);
   if (!fs.existsSync(absDir)) return [];
   const results: string[] = [];
 
   function walk(dir: string): void {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      const rel = path.relative(REPO_ROOT, full).replace(/\\/g, '/');
+      const rel = path.relative(repoRoot, full).replace(/\\/g, '/');
       if (entry.isDirectory()) {
         walk(full);
       } else if (entry.isFile() && rel.endsWith('.yaml')) {
@@ -788,10 +806,13 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
 }
 
 /**
- * Scans a single Lesson YAML file's learner-facing strings, applying #104's exam-word rule:
- * each exam word (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`) is
- * allowed at most once per Lesson when paired with a plain-English explanation; used alone
- * or twice+ in the same Lesson, it produces a violation. All other banned rules remain strict.
+ * Scans a single Lesson YAML file's learner-facing strings, applying:
+ *   - #104's exam-word rule: each exam word (`deterministic`, `probabilistic`, `orthogonal`,
+ *     `brittle`, `DAG`) is allowed at most once per Lesson when paired with a plain-English
+ *     explanation; used alone or twice+ in the same Lesson, it produces a violation.
+ *   - #202's API-economics token rule: Claude API token-economics terms are allowed while
+ *     app running-cost/billing/quota phrasing (`$0`, `$0 tokens`, `0 tokens`, `tokens billed`,
+ *     `tokens spent`, `token burn`, `token quota`) and all internal jargon remain strictly banned.
  */
 export function scanLessonYamlForBannedTerms(
   file: string,
@@ -849,9 +870,12 @@ export function scanLessonYamlForBannedTerms(
 
   const violations: BannedViolation[] = [];
 
-  // 1. Strictly enforce all non-exam-word banned patterns on every Lesson field
+  // 1. Enforce all non-exam-word banned patterns on every Lesson field, applying #202's
+  //    API-economics token rule so Lessons can teach Claude API token sizing and cost.
   for (const slice of slices) {
-    for (const rule of checkLearnerStringForBannedTerms(slice.entry)) {
+    for (const rule of checkLearnerStringForBannedTerms(slice.entry, {
+      tokenPolicy: 'api-economics',
+    })) {
       if (isExamWordRule(rule)) continue;
       violations.push({ file, line: 1, rule, text: slice.text });
     }
@@ -899,22 +923,27 @@ export function extractLearnerStringsFromSyllabusYaml(
   return out;
 }
 
-export function scanAllLearnerVisibleStrings(): {
+export function scanAllLearnerVisibleStrings(options?: { repoRoot?: string }): {
   filesScanned: number;
   stringsScanned: number;
   violations: BannedViolation[];
 } {
-  const uiFiles = [...collectUiFiles('src/components'), ...collectUiFiles('src/app')];
-  const assetFiles = collectYamlFiles('content/assets');
-  const lessonFiles = collectYamlFiles('content/lessons');
+  const repoRoot = options?.repoRoot ?? REPO_ROOT;
+  const uiFiles = [
+    ...collectUiFiles('src/components', repoRoot),
+    ...collectUiFiles('src/app', repoRoot),
+  ];
+  const assetFiles = collectYamlFiles('content/assets', repoRoot);
+  const lessonFiles = collectYamlFiles('content/lessons', repoRoot);
   const syllabusRel = 'content/syllabus.yaml';
-  const syllabusAbs = path.join(REPO_ROOT, syllabusRel);
+  const syllabusAbs = path.join(repoRoot, syllabusRel);
   const hasSyllabus = fs.existsSync(syllabusAbs);
   const violations: BannedViolation[] = [];
   let stringsScanned = 0;
+  let libFilesScanned = 0;
 
   for (const rel of uiFiles) {
-    const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const src = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     const extracted = extractUiStringsFromSource(rel, src);
     stringsScanned += extracted.length;
     for (const item of extracted) {
@@ -925,8 +954,9 @@ export function scanAllLearnerVisibleStrings(): {
   }
 
   for (const rel of LEARNER_FACING_LIB_FILES) {
-    const abs = path.join(REPO_ROOT, rel);
+    const abs = path.join(repoRoot, rel);
     if (!fs.existsSync(abs)) continue;
+    libFilesScanned += 1;
     const src = fs.readFileSync(abs, 'utf8');
     const extracted = extractLearnerLibStringsFromSource(rel, src);
     stringsScanned += extracted.length;
@@ -938,18 +968,20 @@ export function scanAllLearnerVisibleStrings(): {
   }
 
   for (const rel of assetFiles) {
-    const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const raw = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     const extracted = extractLearnerStringsFromAssetYaml(rel, raw);
     stringsScanned += extracted.length;
     for (const item of extracted) {
-      for (const rule of checkLearnerStringForBannedTerms(item)) {
+      for (const rule of checkLearnerStringForBannedTerms(item, {
+        tokenPolicy: 'api-economics',
+      })) {
         violations.push({ file: item.file, line: item.line, rule, text: item.text });
       }
     }
   }
 
   for (const rel of lessonFiles) {
-    const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const raw = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     const lessonScan = scanLessonYamlForBannedTerms(rel, raw);
     stringsScanned += lessonScan.stringsScanned;
     violations.push(...lessonScan.violations);
@@ -960,7 +992,9 @@ export function scanAllLearnerVisibleStrings(): {
     const extracted = extractLearnerStringsFromSyllabusYaml(syllabusRel, raw);
     stringsScanned += extracted.length;
     for (const item of extracted) {
-      for (const rule of checkLearnerStringForBannedTerms(item)) {
+      for (const rule of checkLearnerStringForBannedTerms(item, {
+        tokenPolicy: 'api-economics',
+      })) {
         violations.push({ file: item.file, line: item.line, rule, text: item.text });
       }
     }
@@ -969,7 +1003,7 @@ export function scanAllLearnerVisibleStrings(): {
   return {
     filesScanned:
       uiFiles.length +
-      LEARNER_FACING_LIB_FILES.length +
+      libFilesScanned +
       assetFiles.length +
       lessonFiles.length +
       (hasSyllabus ? 1 : 0),
