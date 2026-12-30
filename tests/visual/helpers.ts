@@ -116,6 +116,9 @@ export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): 
            OR id LIKE 'resv_ll_%'`
     );
     await pool.query(`DELETE FROM guest_ip_creations`);
+    // Clear any leftover non-Architect active_release rows from earlier multi-exam runs
+    // before activating the single-course look-lock fixture.
+    await pool.query(`DELETE FROM active_release WHERE singleton_id <> 1`);
   } finally {
     await pool.end();
   }

@@ -388,6 +388,15 @@ export async function seedSingleCourseBaselineRelease(
     const verifiedLoaded = await loadContentRelease({ dir: tmpDir, requireApprovals: true });
     const releaseId = `${SINGLE_COURSE_BASELINE_RELEASE_ID}-${verifiedLoaded.manifestHash.slice(0, 10)}`;
 
+    // Clear any leftover non-Architect active_release rows from earlier multi-exam runs
+    // before activating the single-course Architect Foundations baseline fixture.
+    const cleanupPool = new Pool({ connectionString });
+    try {
+      await cleanupPool.query(`DELETE FROM active_release WHERE singleton_id <> 1`);
+    } finally {
+      await cleanupPool.end();
+    }
+
     await publishRelease({
       dir: tmpDir,
       releaseId,
