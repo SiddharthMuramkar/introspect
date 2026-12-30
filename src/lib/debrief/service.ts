@@ -941,17 +941,8 @@ async function hydrateDebriefContext(params: {
       `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
       [session.pinnedContentReleaseId]
     );
-    const rawExamId = relRes.rows[0]?.exam_id;
-    if (rawExamId) {
-      try {
-        resolvedExamCode = normalizeExamCode(rawExamId);
-        return resolvedExamCode;
-      } catch {
-        resolvedExamCode = 'ccar-f';
-        return resolvedExamCode;
-      }
-    }
-    resolvedExamCode = 'ccar-f';
+    const rawExamId = relRes.rows[0]?.exam_id?.trim();
+    resolvedExamCode = rawExamId ? normalizeExamCode(rawExamId) : 'ccar-f';
     return resolvedExamCode;
   };
 
@@ -993,12 +984,8 @@ async function hydrateDebriefContext(params: {
       : Promise.resolve<StoredMessageRow[] | null>(null),
   ]);
 
-  if (!resolvedExamCode && mockFormRow?.exam_id) {
-    try {
-      resolvedExamCode = normalizeExamCode(mockFormRow.exam_id);
-    } catch {
-      resolvedExamCode = 'ccar-f';
-    }
+  if (!resolvedExamCode && mockFormRow?.exam_id?.trim()) {
+    resolvedExamCode = normalizeExamCode(mockFormRow.exam_id);
   }
   const effectiveExamCode: ExamCode = resolvedExamCode ?? 'ccar-f';
 

@@ -1073,13 +1073,8 @@ export async function getSuggestedNextMockForLearner(
   // Route `mock_results` reads through `getLearnerMockResultsByForm` in `src/lib/mocks/service.ts`
   // (zero direct `mock_results` SQL inside Fix Rounds), passing the exam_id so results are
   // strictly isolated per exam.
-  const normalizeExamForMockSummary = (rawExamId: string): ExamCode => {
-    try {
-      return normalizeExamCode(rawExamId);
-    } catch {
-      return rawExamId.trim() as ExamCode;
-    }
-  };
+  const normalizeExamForMockSummary = (rawExamId: string): ExamCode =>
+    normalizeExamCode(rawExamId);
 
   const explicitExamId = options?.examId?.trim() || null;
   let formsRes: Awaited<ReturnType<typeof queryForms>>;

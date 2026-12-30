@@ -13,6 +13,7 @@ import {
   type CourseOutlineDTO,
   type DbQueryable,
 } from '@/lib/content/projections';
+import { isNeonOutageError } from '@/lib/limits/degradation';
 
 export interface CourseReleaseExamMeta {
   readonly examCode: ExamCode;
@@ -144,17 +145,28 @@ export async function loadCourseReleaseExamMeta(
         LIMIT 1`,
       [releaseId]
     );
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNeonOutageError(err)) throw err;
+    const pgCode =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+    if (pgCode === '42P01' || pgCode === '42703') {
+      return null;
+    }
+    throw err;
   }
 
   const row = res?.rows?.[0];
   if (!row) return null;
 
-  const examCode =
-    safeNormalizeExamCode(row.exam_id) ??
-    safeNormalizeExamCode(row.exam_code) ??
-    'ccar-f';
+  const rawExamId =
+    typeof row.exam_id === 'string' && row.exam_id.trim().length > 0
+      ? row.exam_id
+      : typeof row.exam_code === 'string' && row.exam_code.trim().length > 0
+        ? row.exam_code
+        : null;
+  const examCode: ExamCode = rawExamId ? normalizeExamCode(rawExamId) : 'ccar-f';
   const examGuideVersion = normalizeGuideVersionString(row.exam_guide_version);
   const topicStudyOrder = parseTopicStudyOrder(row.topic_study_order_json);
 

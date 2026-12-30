@@ -122,7 +122,7 @@ export interface StepSourceIndex {
   searchDocs(params: SearchDocsParams): Promise<{ chunks: RetrievedChunk[] }>;
   fetchCoreLessonSources(
     refs: SourceRef[],
-    options: { namespace: string; maxChunks: number }
+    options: { namespace: string; maxChunks: number; examCode?: string }
   ): Promise<{ chunks: RetrievedChunk[] }>;
 }
 
@@ -374,12 +374,17 @@ export async function selectStepSources(
         .filter((key) => !isSectionKeyFromDisallowedGuide(key, otherGuideDocSlugs))
     ),
   ];
+  const forwardExamCode = Boolean(options?.examCode || options?.contract);
   const { chunks } = await index.fetchCoreLessonSources(
     [
       { type: 'page', docSlug: guideDocSlug },
       ...pinnedKeys.map((sectionKey) => ({ type: 'section' as const, sectionKey })),
     ],
-    { namespace: resolvedNamespace, maxChunks: Number.POSITIVE_INFINITY }
+    {
+      namespace: resolvedNamespace,
+      maxChunks: Number.POSITIVE_INFINITY,
+      ...(forwardExamCode ? { examCode } : {}),
+    }
   );
   const usable = chunks.filter(isUsable);
   const pinnable = Map.groupBy(usable, (chunk) => chunk.sectionKey);
@@ -407,7 +412,6 @@ export async function selectStepSources(
     }
   }
 
-  const forwardExamCode = Boolean(options?.examCode || options?.contract);
   const selected: SelectedStepSources[] = [];
   let next = 0;
   const work = async () => {

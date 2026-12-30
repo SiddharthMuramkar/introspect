@@ -54,6 +54,7 @@ export async function GET(
       }
       const detail = await getTopicDetailForLearner(pool, learner.learnerId, cleanTopicId, {
         releaseId: examCtx.releaseId,
+        examCode: examCtx.examCode,
       });
       if (!detail) {
         return NextResponse.json({ error: 'Topic not found' }, { status: 404 });

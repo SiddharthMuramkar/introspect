@@ -21,7 +21,7 @@ import {
   listProductionSurfacesInternalInTx,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
-import { getExamContract } from '@/lib/content/exam-contracts';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import {
   examOfId,
   normalizeExamCode,
@@ -565,15 +565,7 @@ async function applySharedLessonAddressOverlay(params: {
   const addressContract =
     addressExam?.contract ??
     openExams?.find((e) => e.examCode === addressExamId)?.contract ??
-    (addressExamId === 'demo-f'
-      ? (() => {
-          try {
-            return getExamContract('demo-f', '1.0');
-          } catch {
-            return undefined;
-          }
-        })()
-      : undefined);
+    listRegisteredExamContracts().find((c) => c.examCode === addressExamId);
 
   const policy = buildAddressExamCitationPolicy({
     addressExamCode: addressExamId,

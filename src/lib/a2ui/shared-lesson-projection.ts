@@ -1,6 +1,5 @@
 import {
-  getDefaultCcarFContract,
-  getExamContract,
+  resolveHomeGuideMetadata,
   type ExamContract,
 } from '@/lib/content/exam-contracts';
 import type { ExamCode } from '@/lib/content/exam-registry';
@@ -113,25 +112,11 @@ function resolveGuideMetaForExam(
   examCode: ExamCode,
   explicitContract?: ExamContract | null
 ): { docSlug?: string; url?: string } {
-  if (explicitContract) {
-    return {
-      docSlug: explicitContract.guide.docSlug,
-      url: explicitContract.guide.url,
-    };
-  }
-  if (examCode === 'ccar-f') {
-    const c = getDefaultCcarFContract();
-    return { docSlug: c.guide.docSlug, url: c.guide.url };
-  }
-  if (examCode === 'demo-f') {
-    try {
-      const c = getExamContract('demo-f', '1.0');
-      return { docSlug: c.guide.docSlug, url: c.guide.url };
-    } catch {
-      return {};
-    }
-  }
-  return {};
+  const meta = resolveHomeGuideMetadata(examCode, undefined, explicitContract);
+  return {
+    docSlug: meta.docSlug,
+    ...(meta.url ? { url: meta.url } : {}),
+  };
 }
 
 export function buildAddressExamCitationPolicy(params: {

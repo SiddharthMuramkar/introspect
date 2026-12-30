@@ -848,13 +848,9 @@ async function runProductionTutorTurnRegistered(
       `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
       [pinnedContentReleaseId]
     );
-    const rawExamId = relRes.rows[0]?.exam_id;
+    const rawExamId = relRes.rows[0]?.exam_id?.trim();
     if (!rawExamId) return 'ccar-f';
-    try {
-      return normalizeExamCode(rawExamId);
-    } catch {
-      return 'ccar-f';
-    }
+    return normalizeExamCode(rawExamId);
   };
   let resolvedRecallExamCode: ExamCode = params.examContext?.examCode ?? params.examCode ?? 'ccar-f';
   const fallbackActiveExamCode: ExamCode = params.examContext?.examCode ?? params.examCode ?? 'ccar-f';

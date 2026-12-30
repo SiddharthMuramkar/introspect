@@ -409,11 +409,7 @@ function parseStoredUiMessage(row: RawMessageRow): UIMessage {
 
 function normalizeStoredTurnExamId(raw: string | null | undefined): ExamCode {
   if (typeof raw !== 'string' || raw.trim().length === 0) return 'ccar-f';
-  try {
-    return normalizeExamCode(raw);
-  } catch {
-    return 'ccar-f';
-  }
+  return normalizeExamCode(raw);
 }
 
 function mapStoredMessageRow(row: RawMessageRow): StoredMessageRow {

@@ -10,9 +10,8 @@ import {
 } from '@/lib/a2ui/surface-store';
 import { extractRawTeachingStepRefs } from '@/lib/assessments/teaching-steps';
 import {
-  getDefaultCcarFContract,
-  getExamContract,
   listRegisteredExamContracts,
+  resolveHomeGuideMetadata,
 } from '@/lib/content/exam-contracts';
 import {
   normalizeExamCode,
@@ -558,12 +557,8 @@ function resolveTargetExamCode(
 }
 
 function parseRowExamCode(raw: string | null | undefined, fallback: ExamCode = 'ccar-f'): ExamCode {
-  if (!raw) return fallback;
-  try {
-    return normalizeExamCode(raw);
-  } catch {
-    return fallback;
-  }
+  if (typeof raw !== 'string' || raw.trim().length === 0) return fallback;
+  return normalizeExamCode(raw);
 }
 
 interface RawRecallItemRow {
@@ -845,15 +840,8 @@ export async function materializeDueFinishedLessons(params: {
         `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
         [params.contentReleaseId]
       );
-      let examCode: ExamCode = 'ccar-f';
-      const rawExamId = relRes.rows[0]?.exam_id;
-      if (rawExamId) {
-        try {
-          examCode = normalizeExamCode(rawExamId);
-        } catch {
-          examCode = 'ccar-f';
-        }
-      }
+      const rawExamId = relRes.rows[0]?.exam_id?.trim();
+      const examCode: ExamCode = rawExamId ? normalizeExamCode(rawExamId) : 'ccar-f';
       addressExam = {
         examCode,
         releaseId: params.contentReleaseId,
@@ -1990,21 +1978,8 @@ function resolveHomeGuideMeta(homeExamId: string): {
   homeGuideDocSlug: string;
   homeGuideUrl: string | null;
 } {
-  try {
-    const code = normalizeExamCode(homeExamId);
-    if (code === 'ccar-f') {
-      const c = getDefaultCcarFContract();
-      return { homeGuideDocSlug: c.guide.docSlug, homeGuideUrl: c.guide.url };
-    }
-    if (code === 'demo-f') {
-      const c = getExamContract('demo-f', '1.0');
-      return { homeGuideDocSlug: c.guide.docSlug, homeGuideUrl: c.guide.url };
-    }
-  } catch {
-    // Fall back to default Architect guide metadata.
-  }
-  const fallback = getDefaultCcarFContract();
-  return { homeGuideDocSlug: fallback.guide.docSlug, homeGuideUrl: fallback.guide.url };
+  const meta = resolveHomeGuideMetadata(normalizeExamCode(homeExamId));
+  return { homeGuideDocSlug: meta.docSlug, homeGuideUrl: meta.url };
 }
 
 export async function getRecallQuestionContextForTutor(params: {
