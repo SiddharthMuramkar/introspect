@@ -21,3 +21,8 @@ Separately, active **Topic Tests** and **Mock Exams** run on a plain determinist
 - Server code owns every A2UI `v1.0` envelope, strict `RendererState.commit` validation, UAX #31 identifier, `ConceptCheck` answer key, `DebriefSummary` metric, and server-resolved citation URL, keeping client widgets presentation-only and guaranteeing TypeScript/Python parity during the stack benchmark.
 - **Topic Tests** and **Mock Exams** enforce the unassisted assessment invariant at the API and runtime boundary; A2UI activates only in **Lessons** and post-submission **Debriefs**.
 - Ad-hoc free-form A2UI Express layouts remain deferred past v1 unless typed **Interactive Widgets** prove too rigid.
+
+## Amended by [ADR-0010](./0010-four-exam-architecture.md) (2026-12-30, [#200](https://github.com/SiddharthMuramkar/introspect/issues/200) / [#202](https://github.com/SiddharthMuramkar/introspect/issues/202))
+
+- Register the Scenario-miss **Debrief** strategy tool (`load_scenario_misses`) only when the attempt's **Mock Exam** has **Scenarios**; omit it for flat **Mock Exams**.
+- Permit **Multiple-Response Questions** in graded assessments where the **Exam** contract allows them (still with no A2UI and no **Tutor** during active attempts).

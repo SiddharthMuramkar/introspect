@@ -16,3 +16,10 @@ In v1, all authored **Course** content (38 **Lessons**, authored A2UI **Interact
 - Runtime **Tutor** turns resolve Neon's active `(content_release_id, pinecone_namespace)` pair once per turn and query that exact Pinecone namespace (`ADR-0002`); resumed **Lessons** and **Debriefs** render historical `[n]` citations from saved Neon evidence while routing new `search_docs` queries to the active namespace; prior `(content_release_id, pinecone_namespace)` pairs remain retained through the rollback window and until in-flight reads finish for one-transaction rollback.
 - Every graded attempt pins to its starting `content_release_id`, grades against opaque non-hinting `option_id`s with answer keys and rationales strictly server-side, and preserves historical scores, rationales, and **Debriefs** across content refreshes.
 - **Neon** schema design must model versioned content releases, the atomic `(content_release_id, pinecone_namespace)` active pointer, immutable versioned `item_id`s with `supersedes.reason` metadata, stable `slot_id`s, and per-attempt revision pinning.
+
+## Amended by [ADR-0010](./0010-four-exam-architecture.md) (2026-12-30, [#200](https://github.com/SiddharthMuramkar/introspect/issues/200) / [#202](https://github.com/SiddharthMuramkar/introspect/issues/202))
+
+- Replace the single site-wide active-release pointer with one live release row per **Exam**, keeping row 1 permanently reserved for Architect Foundations (`ccar-f`) so older deploys stay safe.
+- Completeness counts and gates read from each **Exam**'s contract.
+- **Shared Lessons** copy unchanged into each target **Exam**'s release; membership, target **Task Statements**, and exact sentence/fact replacements live outside the home **Lesson** under a separate `shared_lesson` approval so home hashes and approvals stay valid.
+- Optional **Study Order** (`topic_study_order`) is stored in **Course** release metadata.
