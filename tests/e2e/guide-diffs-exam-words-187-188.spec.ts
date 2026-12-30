@@ -229,6 +229,8 @@ test.describe('Issues #187 & #188 — Exam words lookup and Exam guide vs. today
     const guestWordLink = wordsContainer.locator(
       'a[href="/lessons/topic-1-1-lesson-1?beat=beat_2_stop_checks&from=lookup"]'
     ).first();
+    const minimumTargetHeight = page.viewportSize()!.width < 640 ? 44 : 40;
+    expect((await guestWordLink.boundingBox())!.height).toBeGreaterThanOrEqual(minimumTargetHeight);
     await guestWordLink.click();
     await expect(page).toHaveURL(
       /\/lessons\/topic-1-1-lesson-1\?beat=beat_2_stop_checks&from=lookup$/,
@@ -275,7 +277,12 @@ test.describe('Issues #187 & #188 — Exam words lookup and Exam guide vs. today
 
     // Open entry 1 (topic-1-1-lesson-1): visitor gets Lesson Step link + official doc link (target=_blank)
     const entry1 = page.getByTestId('guide-diff-item-diff_ll_01_stop_reason_values');
-    await entry1.locator('summary').click();
+    const firstDifferenceSummary = entry1.locator('summary');
+    expect((await firstDifferenceSummary.boundingBox())!.height).toBeGreaterThanOrEqual(
+      minimumTargetHeight
+    );
+    await firstDifferenceSummary.focus();
+    await page.keyboard.press('Enter');
     await expect(entry1).toHaveJSProperty('open', true);
     await expect(entry1).toContainText(`Exam guide: ${EXPECTED_DIFF_EXAM_GUIDE}`);
     await expect(entry1).toContainText(`Today: ${EXPECTED_DIFF_TODAY}`);

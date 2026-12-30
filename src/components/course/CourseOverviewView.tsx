@@ -115,10 +115,10 @@ const LOGISTICS_ITEMS = [
 ] as const;
 
 const SUMMARY_CLASS =
-  'flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 sm:px-5 text-ui sm:text-body font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden';
+  'flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui font-medium text-ink transition-colors hover:bg-raised group-open:bg-surface focus-visible:outline-offset-[-2px] sm:min-h-10 sm:px-3 sm:text-body [&::-webkit-details-marker]:hidden';
 
 const INLINE_LINK_CLASS =
-  'text-accent underline underline-offset-4 transition-colors hover:text-accent-hover';
+  'inline-flex min-h-11 items-center py-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-10';
 
 export function CourseOverviewView({
   learnerEmail = null,
@@ -195,12 +195,12 @@ export function CourseOverviewView({
 
           <dl
             data-testid="overview-exam-qa"
-            className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2"
+            className="mt-5 grid grid-cols-2 border-y border-line"
           >
             {EXAM_QA.map((item) => (
-              <div key={item.question} className="panel px-4 py-3.5">
+              <div key={item.question} className="min-w-0 border-line px-2 py-2.5 odd:border-r nth-[-n+2]:border-b sm:px-3 sm:py-3">
                 <dt className="text-note font-medium text-ink-faint">{item.question}</dt>
-                <dd className="mt-1 text-ui font-medium text-ink">{item.answer}</dd>
+                <dd className="mt-1 break-words text-ui font-medium tabular-nums text-ink">{item.answer}</dd>
               </div>
             ))}
           </dl>
@@ -209,7 +209,7 @@ export function CourseOverviewView({
             <Link
               href={cta.href}
               data-testid="overview-primary-cta"
-              className="btn-primary btn-lg shrink-0"
+              className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
               {cta.ctaLabel}
             </Link>
@@ -227,25 +227,25 @@ export function CourseOverviewView({
         <section
           aria-labelledby="overview-details-heading"
           data-testid="overview-details-list"
-          className="mt-7 max-w-3xl space-y-2.5"
+          className="mt-7 max-w-3xl divide-y divide-line border-y border-line"
         >
           <h2 id="overview-details-heading" className="sr-only">
             Exam details
           </h2>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-areas"
           >
             <summary className={SUMMARY_CLASS}>
               <span>The five areas and how much each counts</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
             <div
-              className="border-t border-line px-4 pt-3.5 pb-5 sm:px-5"
+              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
               data-testid="overview-exam-format"
             >
               <p className="text-ui text-ink-muted">
@@ -287,14 +287,14 @@ export function CourseOverviewView({
                         </div>
                         <span
                           data-testid={`overview-domain-weight-${domain.domainId}`}
-                          className="tag shrink-0"
+                          className="text-note font-medium tabular-nums text-ink-muted"
                         >
                           {formatExamDomainWeight(domain.weightPercent)}
                         </span>
                       </div>
 
                       {topics.length > 0 && (
-                        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 pl-9 text-note text-ink-muted">
+                        <ul className="mt-2 flex flex-wrap gap-x-4 pl-9 text-note text-ink-muted">
                           {topics.map((topic) => (
                             <li key={topic.topicId}>
                               {isSignedIn ? (
@@ -319,17 +319,17 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-objectives"
           >
             <summary className={SUMMARY_CLASS}>
               <span>All 30 exam objectives</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
-            <div className="space-y-5 border-t border-line px-4 pt-3.5 pb-5 sm:px-5">
+            <div className="space-y-5 border-t border-line px-2 pt-3 pb-4 sm:px-3">
               {domains.map((domain, index) => {
                 const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
                 const objectives = domainObjectives?.[domain.domainId] ?? [];
@@ -369,18 +369,18 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-exclusions"
           >
             <summary className={SUMMARY_CLASS}>
               <span>What isn&apos;t on the exam</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
             <div
-              className="border-t border-line px-4 pt-3.5 pb-5 sm:px-5"
+              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
               data-testid="overview-exclusions"
             >
               <p className="text-ui text-ink-muted">
@@ -390,7 +390,7 @@ export function CourseOverviewView({
               <ul className="mt-3 divide-y divide-line border-t border-line">
                 {CCAR_F_SECTION_17_EXCLUSIONS.map((item) => (
                   <li key={item.id} className="py-3 last:pb-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4">
                       <h3 className="text-ui font-medium text-ink">{item.title}</h3>
                       <span className="text-note text-ink-faint">{item.reference}</span>
                     </div>
@@ -402,14 +402,14 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-scoring"
           >
             <summary className={SUMMARY_CLASS}>
               <span>How we score your practice</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
             <div
@@ -462,18 +462,18 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-logistics"
           >
             <summary className={SUMMARY_CLASS}>
               <span>Booking, fees and retakes</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
             <div
-              className="space-y-4 border-t border-line px-4 pt-3.5 pb-5 sm:px-5"
+              className="space-y-4 border-t border-line px-2 pt-3 pb-4 sm:px-3"
               data-testid="overview-cpn-pearson"
             >
               <dl className="divide-y divide-line">
@@ -509,18 +509,18 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-words"
           >
             <summary className={SUMMARY_CLASS}>
               <span>Exam words</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
             <div
-              className="border-t border-line px-4 pt-3.5 pb-5 sm:px-5"
+              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
               data-testid="overview-exam-words"
             >
               <ul className="divide-y divide-line">
@@ -529,7 +529,7 @@ export function CourseOverviewView({
                   const stepLabel = `Explained in ${entry.lessonTitle}, Step ${entry.stepNumber}`;
                   return (
                     <li key={entry.wordId} className="py-3 first:pt-0 last:pb-0">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4">
                         <span className="text-ui font-medium text-ink">{entry.word}</span>
                         <span className="text-note text-ink-muted">
                           {canLink ? (
@@ -557,18 +557,18 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group panel transition-colors hover:border-line-strong"
+            className="group"
             data-testid="overview-section-differences"
           >
             <summary className={SUMMARY_CLASS}>
               <span>Where the exam guide and today&apos;s docs differ</span>
               <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
             <div
-              className="border-t border-line px-4 pt-3.5 pb-5 sm:px-5"
+              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
               data-testid="overview-guide-differences"
             >
               <p className="text-ui text-ink-muted">
@@ -589,7 +589,7 @@ export function CourseOverviewView({
                           </span>
                           <span>{domain.title}</span>
                         </h3>
-                        <div className="mt-2.5 space-y-1 border-l border-line pl-4">
+                        <div className="mt-2 divide-y divide-line border-y border-line">
                           {entries.map((diff) => {
                             const canLink = isSignedIn || diff.lessonId === GUEST_LESSON_ID;
                             const learnLabel = `Learn it in ${diff.lessonTitle}, Step ${diff.stepNumber}`;
@@ -599,14 +599,14 @@ export function CourseOverviewView({
                                 className="group/diff"
                                 data-testid={`guide-diff-item-${diff.diffId}`}
                               >
-                                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-md px-2 py-2 -mx-2 text-ui text-ink select-none transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-9 [&::-webkit-details-marker]:hidden">
+                                <summary className="flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 [&::-webkit-details-marker]:hidden">
                                   <span>{diff.situation}</span>
                                   <ChevronDown
                                     aria-hidden="true"
-                                    className="size-3.5 shrink-0 text-ink-faint transition-transform group-open/diff:rotate-180"
+                                    className="size-3.5 shrink-0 text-ink-faint group-open/diff:rotate-180 motion-safe:transition-transform"
                                   />
                                 </summary>
-                                <div className="space-y-1.5 pt-1 pb-2.5 text-ui text-ink-muted">
+                                <div className="space-y-2 px-2 pt-1 pb-2 text-ui text-ink-muted">
                                   <p>
                                     <span className="font-medium text-ink">Exam guide:</span>{' '}
                                     {diff.examGuideSays}
@@ -615,7 +615,7 @@ export function CourseOverviewView({
                                     <span className="font-medium text-ink">Today:</span>{' '}
                                     {diff.todaySays}
                                   </p>
-                                  <p className="pt-0.5 text-note">
+                                  <p className="flex flex-wrap items-center gap-x-3 text-note tabular-nums">
                                     {canLink ? (
                                       <Link
                                         href={buildLookupLessonHref(diff.lessonId, diff.beatId)}
@@ -628,7 +628,6 @@ export function CourseOverviewView({
                                     ) : (
                                       <span>{learnLabel}</span>
                                     )}
-                                    {' · '}
                                     <a
                                       href={diff.docUrl}
                                       target="_blank"

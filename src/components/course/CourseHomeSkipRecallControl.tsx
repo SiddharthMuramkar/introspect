@@ -105,7 +105,7 @@ export function CourseHomeSkipRecallControl() {
         aria-busy={isPending}
         onClick={() => void execute()}
         data-testid="course-skip-recall-today"
-        className="btn-quiet"
+        className="btn-quiet min-h-11 sm:min-h-10"
       >
         {isPending ? 'Skipping…' : 'Skip today'}
       </button>

@@ -467,6 +467,9 @@ describe('Issue #82 — Fold the Course into five plain rows', () => {
     expect(extractByTestId(html, 'exam-domain-status-d4')).toBe('7 lessons');
     expect(extractByTestId(html, 'exam-domain-status-d5')).toBe('6 lessons');
 
+    const firstSummary = extractByTestId(html, 'exam-domain-summary-d1');
+    expect(firstSummary?.match(/10 lessons/g)).toHaveLength(1);
+
     // 5. ZERO "Not started" anywhere on the page
     expect(text).not.toMatch(/not started/i);
 
