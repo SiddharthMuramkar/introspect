@@ -4,7 +4,11 @@ import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { formatSourceCardExcerpt } from '@/lib/lesson/source-card-excerpt';
 import { contentWords, endsSentence, haveWordInCommon, markKey } from '@/lib/lesson/source-words';
 import type { TutorProseFilter } from './prose-filters';
-import type { CitationPassages } from './turn-sources';
+import {
+  isCitationAllowedForTurn,
+  type CitationPassages,
+  type TurnCitationFilterOptions,
+} from './turn-sources';
 
 /** The source card of one mark starts at another place than usual. */
 export interface MarkExcerptFound {
@@ -56,17 +60,30 @@ interface SettledGroup {
   end: number;
 }
 
-/**
- * Takes out every mark whose passage doesn't exist or has no word in common with its sentence, and
- * finds where the source card starts for the marks that stay. A mark whose passage text isn't
- * known stays as it is. Text waits only behind a mark that doesn't fit so far, until its sentence
- * ends, so the first words aren't delayed.
- */
-export function createSourceMarkFilter(ctx: {
+export interface SourceMarkFilterContext {
   getCitations(): readonly CitationRecord[];
   getPassages(): CitationPassages;
   log: SourceMarkLog;
-}): TutorProseFilter {
+  /**
+   * Optional active exam code for Part 2 allowed-documents filtering (#211, #212).
+   * When omitted (and `citationFilter` / `isCitationAllowed` are omitted), keeps Part 1
+   * `isAllowedOfficialUrl` filtering unchanged for single-course `ccar-f` Home Course turns.
+   */
+  examCode?: string;
+  /** Optional full Part 2 citation filter options (takes precedence over `examCode`). */
+  citationFilter?: TurnCitationFilterOptions | null;
+  /** Optional explicit citation allowlist predicate (takes precedence over `citationFilter` / `examCode`). */
+  isCitationAllowed?: (citation: CitationRecord) => boolean;
+}
+
+/**
+ * Takes out every mark whose passage doesn't exist, fails the active exam's citation policy, or has
+ * no word in common with its sentence, and finds where the source card starts for the marks that
+ * stay. A mark whose passage text isn't known stays as it is (provided its citation is allowed).
+ * Text waits only behind a mark that doesn't fit so far, until its sentence ends, so the first
+ * words aren't delayed.
+ */
+export function createSourceMarkFilter(ctx: SourceMarkFilterContext): TutorProseFilter {
   let buffer = ''; // from the start of the current sentence
   let shownLength = 0; // how much of this sentence's output is already out
   let settled = new Map<number, SettledGroup>(); // mark groups of this sentence, by position
@@ -75,6 +92,23 @@ export function createSourceMarkFilter(ctx: {
   let inFence = false;
   const wordsByParts = new WeakMap<object, Set<string>>();
 
+  const activeCitationFilter: TurnCitationFilterOptions | null =
+    ctx.citationFilter !== undefined
+      ? ctx.citationFilter
+      : ctx.examCode
+        ? { examCode: ctx.examCode }
+        : null;
+
+  const isAllowedCitation = (citation: CitationRecord): boolean => {
+    if (ctx.isCitationAllowed) {
+      return ctx.isCitationAllowed(citation);
+    }
+    if (activeCitationFilter) {
+      return isCitationAllowedForTurn(citation, activeCitationFilter);
+    }
+    return isAllowedOfficialUrl(citation.citationUrl);
+  };
+
   const send = (text: string) => {
     ctx.log.append(text);
     return text;
@@ -82,7 +116,7 @@ export function createSourceMarkFilter(ctx: {
 
   const passageOf = (index: number): 'missing' | 'unknown' | readonly { text: string }[] => {
     const citation = ctx.getCitations().find((c) => c.index === index);
-    if (!citation || !isAllowedOfficialUrl(citation.citationUrl)) return 'missing';
+    if (!citation || !isAllowedCitation(citation)) return 'missing';
     const parts = ctx.getPassages().get(index);
     return parts?.some((part) => part.text.trim()) ? parts : 'unknown';
   };
