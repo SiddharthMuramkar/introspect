@@ -1,0 +1,36 @@
+asset_id: demof_quiz_stream_events
+lesson_id: demof-core-requests-lesson-1
+widget_kind: concept_check
+title: "Quiz 3: Reading Final Stream Stop Reason"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+check_id: chk_demof_quiz_3
+check_kind: single_choice
+covers_beat_id: step_streaming_flow
+prompt_markdown: "During Messages API streaming, which event delivers the final stop_reason before the stream closes?"
+options:
+  - option_id: opt_n8q5v1m3
+    label: "The opening message_start metadata event."
+  - option_id: opt_d2w7k4r9
+    label: "The first content_block_delta text chunk."
+  - option_id: opt_s6j9x3b5
+    label: "A custom ping event sent between turns."
+  - option_id: opt_v4t2f8c7
+    label: "The closing message_delta event right before message_stop."
+server_only:
+  correct_option_ids:
+    - opt_v4t2f8c7
+  per_option_rationales:
+    opt_n8q5v1m3: "message_start opens the turn before generation finishes, so stop_reason is still null there."
+    opt_d2w7k4r9: "content_block_delta carries incremental text chunks rather than the final stop_reason."
+    opt_s6j9x3b5: "Ping events only keep the connection alive and do not carry stop metadata."
+    opt_v4t2f8c7: "message_delta reports the final stop_reason and output usage right before message_stop."
+  explanation_summary: "Wait for message_delta and message_stop to inspect the final stop_reason of a streamed turn."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard

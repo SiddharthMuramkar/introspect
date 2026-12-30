@@ -1,0 +1,42 @@
+asset_id: demof_stream_events_diagram
+lesson_id: demof-core-requests-lesson-1
+widget_kind: architecture_diagram
+title: "Streamed Reply Sequence"
+subtitle: "From message_start to message_stop"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+layout: sequence
+nodes:
+  - id: ev_start
+    label: "message_start"
+    detail: "Opens streamed response"
+    role: agent
+  - id: ev_delta
+    label: "content_block_delta"
+    detail: "Streams text increments"
+    role: tool
+  - id: ev_msg_delta
+    label: "message_delta"
+    detail: "Delivers final stop_reason"
+    role: policy
+  - id: ev_stop
+    label: "message_stop"
+    detail: "Marks stream completion"
+    role: user
+edges:
+  - from: ev_start
+    to: ev_delta
+    label: "Emits chunks"
+    kind: data
+  - from: ev_delta
+    to: ev_msg_delta
+    label: "Closes blocks"
+    kind: data
+  - from: ev_msg_delta
+    to: ev_stop
+    label: "Finishes turn"
+    kind: allow
