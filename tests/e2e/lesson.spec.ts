@@ -371,8 +371,10 @@ async function assertSourcesStripGeometry(page: Page, isMobile: boolean): Promis
     expect(btn.scrollWidth - btn.clientWidth, `Text clipped inside button: ${btn.text}`).toBeLessThanOrEqual(
       2
     );
-    if (isMobile && btn.testId === 'lesson-sources-more-toggle') {
-      expect(btn.height, 'Toggle touch target height at 390px').toBeGreaterThanOrEqual(24);
+    if (btn.testId === 'lesson-sources-more-toggle') {
+      const minimum = isMobile ? 44 : 40;
+      expect(btn.width, 'Toggle touch target width').toBeGreaterThanOrEqual(minimum);
+      expect(btn.height, 'Toggle touch target height').toBeGreaterThanOrEqual(minimum);
     }
   }
 }

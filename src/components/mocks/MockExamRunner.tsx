@@ -3256,7 +3256,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     aria-busy={reviewLoading || undefined}
                     data-testid="review-submit-button"
                     onClick={(e) => void requestOpenReviewScreen(e)}
-                    className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
+                    className={`${isNextDisabled ? 'btn-primary' : 'btn-secondary'} min-w-0 max-w-full text-center wrap-anywhere`}
                   >
                     Review &amp; submit
                   </button>

@@ -276,6 +276,9 @@ test.describe('Recall questions (#184)', () => {
       await openTutor.click();
       const sheet = page.locator('dialog:modal[data-testid="tutor-sheet"]');
       await expect(sheet).toBeVisible({ timeout: 10_000 });
+      const closeTarget = (await sheet.getByTestId('tutor-sheet-close').boundingBox())!;
+      expect(closeTarget.width).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.height).toBeGreaterThanOrEqual(44);
       await expect(sheet.locator('[data-testid^="message-"]')).toHaveCount(0);
       await sheet.locator('#recall-tutor-composer').fill('Can you give me a hint?');
       await sheet.getByTestId('tutor-send-button').click();

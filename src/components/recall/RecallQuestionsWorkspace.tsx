@@ -840,7 +840,7 @@ export function RecallQuestionsWorkspace({
             type="button"
             onClick={closeTutorSheet}
             data-testid="tutor-sheet-close"
-            className="btn-quiet shrink-0"
+            className="btn-quiet min-h-11 min-w-11 shrink-0 justify-center"
           >
             Close
           </button>
