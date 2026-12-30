@@ -24,6 +24,10 @@ export interface AuthenticatedLearner {
   authMethod: 'cookie' | 'bearer_jwt' | 'test_cookie' | 'test_bearer' | 'guest_cookie';
   sessionId: string | null;
   isGuest?: boolean;
+  /** Hidden-course preview access (`learners.can_open_hidden_courses`). Always `false` for guests. */
+  canOpenHiddenCourses?: boolean;
+  /** Read-only saved Chosen Exam preference (`learners.chosen_exam_id`; unused until #201). */
+  chosenExamId?: string | null;
 }
 
 interface JwkKey {
@@ -550,6 +554,8 @@ async function finalizeAuthenticatedLearner(
     email: learnerRow.email,
     authMethod: identity.authMethod,
     sessionId: identity.sessionId,
+    canOpenHiddenCourses: learnerRow.canOpenHiddenCourses,
+    chosenExamId: learnerRow.chosenExamId,
   };
 }
 
