@@ -31,7 +31,7 @@ export function Alert({
       tabIndex={message ? tabIndex : undefined}
       className={
         message
-          ? `rounded-lg border-y border-r border-line border-l-2 bg-surface px-3.5 py-2.5 text-ui text-ink ${
+          ? `border-l-2 bg-surface px-3 py-2.5 text-ui text-ink ${
               isSuccess ? 'border-l-ok' : 'border-l-bad'
             }`
           : 'sr-only'
@@ -55,7 +55,7 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
     <p id={id} data-testid={id} className="text-note text-bad">
-      {message}
+      <strong className="font-semibold">Error:</strong> {message}
     </p>
   );
 }
@@ -123,12 +123,14 @@ export function PasswordField({
   const describedBy = [props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-4">
-        <label htmlFor={fieldId} className="text-ui font-medium text-ink">
-          {label}
-        </label>
-        {action}
-      </div>
+      <label htmlFor={fieldId} className="text-ui font-medium text-ink">
+        {label}
+      </label>
+      {hint && (
+        <p id={hintId} className="text-note text-pretty text-ink-muted">
+          {hint}
+        </p>
+      )}
       <div className="relative">
         <input
           name="password"
@@ -149,17 +151,13 @@ export function PasswordField({
           aria-pressed={visible}
           aria-label={visible ? 'Hide password' : 'Show password'}
           onClick={() => setVisible((value) => !value)}
-          className="absolute inset-y-0 right-0 inline-flex min-w-11 items-center justify-center rounded-r-lg px-3 text-note font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-2px]"
+          className="absolute inset-y-0 right-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-r-lg px-3 text-note font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-2px]"
         >
           {visible ? 'Hide' : 'Show'}
         </button>
       </div>
       {errorId && <FieldError id={errorId} message={error} />}
-      {hint && (
-        <p id={hintId} className="text-note text-ink-faint">
-          {hint}
-        </p>
-      )}
+      {action && <div className="flex justify-end">{action}</div>}
     </div>
   );
 }
