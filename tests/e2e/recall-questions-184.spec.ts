@@ -45,9 +45,23 @@ async function configureAdapter(page: Page, fixedNowIso: string): Promise<void> 
       replies: [
         {
           matchUserText: 'hint',
-          content:
-            'Look closely at which structured API field tells the runner whether a tool call was requested instead of relying on prose [1].',
-          finishReason: 'stop',
+          steps: [
+            {
+              toolCalls: [
+                {
+                  id: 'call_r184_search',
+                  name: 'search_docs',
+                  args: { query: 'agent loop stop_reason tool_use' },
+                },
+              ],
+              finishReason: 'tool_calls',
+            },
+            {
+              content:
+                'Look closely at which structured API field tells the runner whether a tool call was requested instead of relying on prose [1].',
+              finishReason: 'stop',
+            },
+          ],
         },
       ],
     },
