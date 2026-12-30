@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { IDLE_AUTH_STATE, type AuthFormState } from '@/lib/auth/form-state';
 import {
   requestPasswordResetAction,
@@ -11,7 +11,7 @@ import {
   verifyEmailAction,
 } from '../actions';
 import { Alert, EmailField, FieldError, invalidProps, PasswordField, SubmitButton } from './fields';
-import { FooterLink, Heading } from './parts';
+import { AUTH_LINK_CLASS, FooterLink, Heading } from './parts';
 
 const FORM = 'flex flex-col gap-4';
 const STACK = 'flex flex-col gap-6';
@@ -64,9 +64,15 @@ function useAuthFormFeedback(state: AuthFormState) {
   const [clientAnnouncement, setClientAnnouncement] = useState('');
   const alertRef = useRef<HTMLDivElement | null>(null);
   const statusRef = useRef<HTMLDivElement | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ target: HTMLInputElement } | null>(null);
   const announceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeServerState = dismissedState === state ? IDLE_AUTH_STATE : state;
+
+  useLayoutEffect(() => {
+    // Focus after the field's accessible description has been updated.
+    focusRequest?.target.focus();
+  }, [focusRequest]);
 
   useEffect(() => {
     if (state.status === 'error') {
@@ -101,7 +107,7 @@ function useAuthFormFeedback(state: AuthFormState) {
   function reportClientErrors(target: HTMLInputElement | null, errors: Array<string | null>) {
     const messages = errors.filter((msg): msg is string => Boolean(msg));
     const alreadyFocused = typeof document !== 'undefined' && document.activeElement === target;
-    target?.focus();
+    if (target) setFocusRequest({ target });
 
     if (alreadyFocused || messages.length > 1) {
       const text =
@@ -207,7 +213,6 @@ export function SignInForm({ returnTo, notice }: { returnTo: string; notice: str
       <ClientValidationAnnouncer message={clientAnnouncement} />
       <EmailField
         ref={emailRef}
-        autoComplete="email"
         defaultValue={state.email}
         enterKeyHint="next"
         error={fieldErrors.email}
@@ -232,7 +237,7 @@ export function SignInForm({ returnTo, notice }: { returnTo: string; notice: str
         action={
           <Link
             href="/forgot-password"
-            className="inline-flex min-h-11 items-center -my-1.5 text-note text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline sm:my-0 sm:min-h-6"
+            className={`${AUTH_LINK_CLASS} text-note`}
           >
             Forgot password?
           </Link>
@@ -309,7 +314,6 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
       <ClientValidationAnnouncer message={clientAnnouncement} />
       <EmailField
         ref={emailRef}
-        autoComplete="email"
         defaultValue={state.email}
         enterKeyHint="next"
         error={fieldErrors.email}

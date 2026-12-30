@@ -1,17 +1,13 @@
-import { Logo } from '@/components/chrome/Logo';
+import { BrandHeader } from '@/components/chrome/BrandHeader';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 
 export default function AuthLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <div className="mx-auto flex w-full max-w-[26rem] flex-1 flex-col gap-8 px-5 pt-8 pb-16 sm:pt-20">
-        <header className="flex justify-center">
-          <Logo alwaysShowWordmark />
-        </header>
-        <main id="main-content" tabIndex={-1} className="flex flex-col gap-6">
-          {children}
-        </main>
-      </div>
+      <BrandHeader />
+      <main id="main-content" tabIndex={-1} className="page flex-1 py-9 sm:py-16">
+        <div className="mx-auto flex w-full max-w-[23rem] flex-col gap-6">{children}</div>
+      </main>
       <SiteFooter />
     </div>
   );

@@ -21,11 +21,14 @@ async function expectOneHeadingAndNoOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-async function expectEmailField(page: Page): Promise<void> {
+async function expectEmailField(page: Page, autocomplete: 'email' | 'username'): Promise<void> {
   const email = page.locator('input[type="email"]');
   await expect(email).toHaveCount(1);
   await expect(email).toHaveAccessibleName(/email/i);
-  await expect(email).toHaveAttribute('autocomplete', /\b(email|username)\b/);
+  await expect(email).toHaveAttribute('autocomplete', autocomplete);
+  await expect(email).toHaveAttribute('autocapitalize', 'none');
+  await expect(email).toHaveAttribute('autocorrect', 'off');
+  await expect(email).toHaveAttribute('spellcheck', 'false');
 }
 
 async function expectPasswordToggle(
@@ -50,14 +53,14 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
     await openWithoutWorkOs(page, '/sign-in');
     await expect(page).toHaveURL(/\/sign-in$/);
     await expectOneHeadingAndNoOverflow(page);
-    await expectEmailField(page);
+    await expectEmailField(page, 'username');
     await expectPasswordToggle(page, 'current-password');
   });
 
   test('forgot-password has a labelled email field and no WorkOS request', async ({ page }) => {
     await openWithoutWorkOs(page, '/forgot-password');
     await expectOneHeadingAndNoOverflow(page);
-    await expectEmailField(page);
+    await expectEmailField(page, 'email');
   });
 
   test('reset-password has labelled new-password fields, a working toggle and no WorkOS request', async ({
@@ -66,6 +69,34 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
     await openWithoutWorkOs(page, '/reset-password?token=x');
     await expectOneHeadingAndNoOverflow(page);
     await expectPasswordToggle(page, 'new-password');
+  });
+
+  test('new password guidance stays above the input, and validation focuses and clears the field error', async ({
+    page,
+  }) => {
+    await openWithoutWorkOs(page, '/reset-password?token=x');
+    const password = page.getByLabel('New password', { exact: true });
+    const hint = page.getByText('At least 8 characters — avoid common words or your email.');
+    const submit = page.getByRole('button', { name: 'Set new password' });
+    await expect(password).toHaveAccessibleDescription(await hint.innerText());
+    await expect(password).toHaveAttribute('aria-invalid', 'false');
+    await expect(page.getByText('Enter a new password.')).toHaveCount(0);
+    const hintBox = await hint.boundingBox();
+    const passwordBox = await password.boundingBox();
+    expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(passwordBox!.y);
+
+    await submit.click();
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAttribute('aria-invalid', 'true');
+    await expect(password).toHaveAccessibleDescription(/Error: Enter a new password\./);
+    await expect(page.getByText('Error: Enter a new password.')).toBeVisible();
+    await submit.click();
+    await expect(password).toBeFocused();
+
+    await password.fill('correct horse battery staple');
+    await expect(password).toHaveAttribute('aria-invalid', 'false');
+    await expect(password).toHaveAccessibleDescription(await hint.innerText());
+    await expect(page.getByText('Error: Enter a new password.')).toHaveCount(0);
   });
 
   test('closed sign-up shows no form, ?mode=sign-up lands there and unknown errors are not echoed', async ({
@@ -80,6 +111,20 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
     await page.goto(`/sign-in?error=${probe}`);
     await expectOneHeadingAndNoOverflow(page);
     await expect(page.locator('body')).not.toContainText(probe, { useInnerText: true });
+  });
+
+  test('expired recovery links offer a way to start again without exposing a form', async ({ page }) => {
+    await openWithoutWorkOs(page, '/reset-password');
+    await expect(page.getByRole('heading', { name: 'Reset link expired' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Request a new link' })).toHaveAttribute(
+      'href', '/forgot-password'
+    );
+    await expect(page.locator('form')).toHaveCount(0);
+    await openWithoutWorkOs(page, '/verify-email');
+    await expect(page.getByRole('heading', { name: 'Verification code expired' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/sign-in');
+    await expect(page.locator('form')).toHaveCount(0);
+    await expectOneHeadingAndNoOverflow(page);
   });
 
   test('signed-in logo click from /course lands on the home page with a Go to Course link', async ({
