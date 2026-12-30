@@ -11,6 +11,7 @@ import type {
   ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { normalizeExamCode } from '@/lib/content/exam-registry';
 import { isAllowedIndexedCorpusUrl } from '@/lib/content/exam-url-policy';
 import { activeReleaseForExam } from '@/lib/content/exam-visibility';
@@ -95,6 +96,7 @@ interface RawPinnedOutcomeItemRow {
   domain_id: string;
   topic_id: string | null;
   primary_task_statement_id: string;
+  primary_task_statement_title: string | null;
   scenario_id: string | null;
   selected_option_id: string | null;
   selected_display_letter: DisplayLetter | null;
@@ -110,11 +112,15 @@ interface RawPinnedOutcomeItemRow {
 }
 
 // Read through to_jsonb because the database may not have migration 0018's column yet.
-const TEACHING_STEP_COLUMNS_SQL = `COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json`;
+const TEACHING_STEP_COLUMNS_SQL = `ts.title AS primary_task_statement_title,
+             COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json`;
 const TEACHING_STEP_JOINS_SQL = `JOIN attempts a
              ON a.id = aoi.attempt_id
             AND a.learner_id = aoi.learner_id
             AND a.status IN ('submitted', 'expired')
+           LEFT JOIN task_statements ts
+             ON ts.content_release_id = a.pinned_content_release_id
+            AND ts.task_statement_id = aoi.primary_task_statement_id
            LEFT JOIN items i
              ON i.content_release_id = a.pinned_content_release_id
             AND i.item_id = aoi.item_id`;
@@ -248,6 +254,15 @@ function mapPinnedOutcomeRowToItem(
   );
   const sc = row.scenario_id ? scenarioById.get(row.scenario_id) : undefined;
   const pos = Number(row.item_position);
+  const officialSkillTitle =
+    examCode !== 'ccar-f'
+      ? (row.primary_task_statement_title?.trim() ||
+          listRegisteredExamContracts()
+            .find((c) => c.examCode === examCode)
+            ?.taskStatements.find((ts) => ts.taskStatementId === row.primary_task_statement_id)
+            ?.title?.trim() ||
+          null)
+      : null;
 
   return {
     itemPosition: pos,
@@ -258,6 +273,7 @@ function mapPinnedOutcomeRowToItem(
     domainId: row.domain_id,
     topicId: row.topic_id,
     primaryTaskStatementId: row.primary_task_statement_id,
+    ...(officialSkillTitle ? { primaryTaskStatementTitle: officialSkillTitle } : {}),
     scenarioId: sc?.scenarioId ?? row.scenario_id ?? null,
     scenarioNumber: sc?.scenarioNumber ?? null,
     scenarioTitle: sc?.title ?? null,
@@ -679,6 +695,15 @@ export function buildMockDebriefExtraTools(
 ): Record<string, Tool> {
   const boundLearnerId = context.session.learnerId;
   const boundAttemptId = context.results.attemptId;
+  const totalItems = Math.max(
+    1,
+    context.results.totalItems || context.debriefSummary.overallScore.totalItems || 60
+  );
+  const maxItemPosition = Math.max(0, totalItems - 1);
+  const scenarioCount = context.mockMeta
+    ? context.mockMeta.scenarios.length
+    : (context.debriefSummary.mockSummary?.scenarioBreakdown.length ?? 0);
+  const hasScenarios = scenarioCount > 0;
   const isCourseOpen = context.results.isCourseOpen !== false;
   const openLessonIds = !isCourseOpen
     ? new Set<string>([
@@ -694,83 +719,84 @@ export function buildMockDebriefExtraTools(
       return parts.length > 0 ? { ...citation, loadedText: joinPassage(parts) } : citation;
     });
 
-  return {
-    load_attempt_item: tool({
-      description:
-        'Load a single pinned question (stem, options, learner selection, official pinned rationales, explanation summary, verified official sources, and pinned Scenario context) lazily from THIS learner\'s own submitted/expired Mock Exam attempt.',
-      inputSchema: z.object({
-        attemptId: z
-          .string()
-          .max(120)
-          .optional()
-          .describe(
-            'Optional attemptId guard. Must omit or match this Debrief session attemptId; cross-attempt IDs are rejected.'
-          ),
-        questionNumber: z
-          .number()
-          .int()
-          .min(1)
-          .max(500)
-          .optional()
-          .describe('1-indexed question number (e.g. 1..60).'),
-        itemPosition: z
-          .number()
-          .int()
-          .min(0)
-          .max(500)
-          .optional()
-          .describe('0-indexed item position (e.g. 0..59).'),
-        itemId: z
-          .string()
-          .min(1)
-          .max(120)
-          .optional()
-          .describe('Pinned item_id within this attempt.'),
-      }),
-      execute: async (input, { toolCallId }) => {
-        if (hooks?.abortSignal?.aborted) {
-          return {
-            ok: false as const,
-            denied: true,
-            status: 499,
-            error: 'turn_aborted',
-            message: 'Debrief turn was stopped before loading the item.',
-          };
-        }
-        const result = await loadAttemptItemForDebrief({
-          learnerId: boundLearnerId,
-          boundAttemptId,
-          requestedAttemptId: input.attemptId,
-          questionNumber: input.questionNumber,
-          itemPosition: input.itemPosition,
-          itemId: input.itemId,
-          isCourseOpen,
-          openLessonIds,
-        });
-
-        if (!result.ok) {
-          return {
-            ok: false as const,
-            denied: true,
-            status: result.status,
-            error: result.error,
-            message: result.message,
-          };
-        }
-
-        const verifiedCitations = await hydrateCitationsForLoadedItems(
-          context,
-          [result.item],
-          hooks,
-          (text) => textByCall.set(toolCallId, text)
-        );
-
+  const loadAttemptItemTool = tool({
+    description: hasScenarios
+      ? "Load a single pinned question (stem, options, learner selection, official pinned rationales, explanation summary, verified official sources, and pinned Scenario context) lazily from THIS learner's own submitted/expired Mock Exam attempt."
+      : "Load a single pinned question (stem, options, learner selection, official pinned rationales, explanation summary, and verified official sources) lazily from THIS learner's own submitted/expired Mock Exam attempt.",
+    inputSchema: z.object({
+      attemptId: z
+        .string()
+        .max(120)
+        .optional()
+        .describe(
+          'Optional attemptId guard. Must omit or match this Debrief session attemptId; cross-attempt IDs are rejected.'
+        ),
+      questionNumber: z
+        .number()
+        .int()
+        .min(1)
+        .max(totalItems)
+        .optional()
+        .describe(`1-indexed question number (1..${totalItems}).`),
+      itemPosition: z
+        .number()
+        .int()
+        .min(0)
+        .max(maxItemPosition)
+        .optional()
+        .describe(`0-indexed item position (0..${maxItemPosition}).`),
+      itemId: z
+        .string()
+        .min(1)
+        .max(120)
+        .optional()
+        .describe('Pinned item_id within this attempt.'),
+    }),
+    execute: async (input, { toolCallId }) => {
+      if (hooks?.abortSignal?.aborted) {
         return {
-          ok: true as const,
-          attemptId: result.attemptId,
-          pinnedContentReleaseId: result.pinnedContentReleaseId,
-          item: result.item,
-          scenario: result.scenario
+          ok: false as const,
+          denied: true,
+          status: 499,
+          error: 'turn_aborted',
+          message: 'Debrief turn was stopped before loading the item.',
+        };
+      }
+      const result = await loadAttemptItemForDebrief({
+        learnerId: boundLearnerId,
+        boundAttemptId,
+        requestedAttemptId: input.attemptId,
+        questionNumber: input.questionNumber,
+        itemPosition: input.itemPosition,
+        itemId: input.itemId,
+        isCourseOpen,
+        openLessonIds,
+      });
+
+      if (!result.ok) {
+        return {
+          ok: false as const,
+          denied: true,
+          status: result.status,
+          error: result.error,
+          message: result.message,
+        };
+      }
+
+      const verifiedCitations = await hydrateCitationsForLoadedItems(
+        context,
+        [result.item],
+        hooks,
+        (text) => textByCall.set(toolCallId, text)
+      );
+
+      return {
+        ok: true as const,
+        attemptId: result.attemptId,
+        pinnedContentReleaseId: result.pinnedContentReleaseId,
+        item: result.item,
+        scenario:
+          hasScenarios && result.scenario
             ? {
                 scenarioId: result.scenario.scenarioId,
                 scenarioNumber: result.scenario.scenarioNumber,
@@ -780,20 +806,29 @@ export function buildMockDebriefExtraTools(
                 artifacts: result.scenario.artifacts.slice(0, 4),
               }
             : null,
-          verifiedCitations,
-        };
-      },
-      toModelOutput: ({ toolCallId, output }) => ({
-        type: 'json',
-        value: (output.ok
-          ? { ...output, verifiedCitations: withText(toolCallId, output.verifiedCitations) }
-          : output) as JSONValue,
-      }),
+        verifiedCitations,
+      };
+    },
+    toModelOutput: ({ toolCallId, output }) => ({
+      type: 'json',
+      value: (output.ok
+        ? { ...output, verifiedCitations: withText(toolCallId, output.verifiedCitations) }
+        : output) as JSONValue,
     }),
+  });
+
+  if (!hasScenarios) {
+    return {
+      load_attempt_item: loadAttemptItemTool,
+    };
+  }
+
+  return {
+    load_attempt_item: loadAttemptItemTool,
 
     load_scenario_misses: tool({
       description:
-        'Load a pinned Mock Exam Scenario brief and all missed (plus optionally flagged-correct) questions in that Scenario lazily from THIS learner\'s own submitted/expired Mock Exam attempt.',
+        "Load a pinned Mock Exam Scenario brief and all missed (plus optionally flagged-correct) questions in that Scenario lazily from THIS learner's own submitted/expired Mock Exam attempt.",
       inputSchema: z.object({
         attemptId: z
           .string()
@@ -812,9 +847,9 @@ export function buildMockDebriefExtraTools(
           .number()
           .int()
           .min(1)
-          .max(20)
+          .max(scenarioCount)
           .optional()
-          .describe('1-indexed Scenario number (e.g. 1..4).'),
+          .describe(`1-indexed Scenario number (1..${scenarioCount}).`),
         includeFlaggedCorrect: z
           .boolean()
           .default(true)
@@ -922,11 +957,12 @@ export function buildMockDebriefExtraTools(
  */
 export const MOCK_EXAM_DEBRIEF_STRATEGY: DebriefStrategy = {
   formKind: 'mock_exam',
-  selectPreloadedItems({ results, mockMeta, timeLimitMinutes }) {
+  selectPreloadedItems({ results, mockMeta, timeLimitMinutes, examCode }) {
     const selected = selectMockExamPreloadedItems({
       results,
       mockMeta: mockMeta ?? results.mockMeta ?? null,
       timeLimitMinutes,
+      examCode,
     });
     return {
       items: selected.items,

@@ -183,10 +183,29 @@ async function loadReleaseLessonsForDebrief(
 
 async function loadOutOfScopeRulesForRelease(
   releaseId: string,
-  dbOverride?: DbQueryable
+  dbOverride?: DbQueryable,
+  examCode: ExamCode = 'ccar-f'
 ): Promise<OutOfScopeRuleSummary[]> {
   const db = dbOverride ?? (await getDbPool());
-  return getReleaseOutOfScopeRules(db, releaseId);
+  return getReleaseOutOfScopeRules(db, releaseId, examCode);
+}
+
+function formatRecommendedLessonSkillLabel(
+  ts: { taskStatementId: string; title: string },
+  examCode: ExamCode
+): string {
+  if (examCode === 'ccar-f') {
+    return `Exam objective ${ts.taskStatementId}`;
+  }
+  const explicit = ts.title.trim();
+  if (explicit && explicit !== ts.taskStatementId && !/^Exam\s+objectives?\b/i.test(explicit)) {
+    return explicit;
+  }
+  const fromContract = listRegisteredExamContracts()
+    .find((c) => c.examCode === examCode)
+    ?.taskStatements.find((entry) => entry.taskStatementId === ts.taskStatementId)
+    ?.title?.trim();
+  return fromContract && fromContract.length > 0 ? fromContract : 'Exam skill';
 }
 
 /**
@@ -199,11 +218,12 @@ async function loadRecommendedLessonsForAttempt(
   results: AttemptResultsDTO,
   mockMeta: MockResultMetadataDTO | null = null,
   prefetchedReleaseLessons?: RawReleaseLessonRow[],
-  openLessonIds?: ReadonlySet<string> | null
+  openLessonIds?: ReadonlySet<string> | null,
+  examCode: ExamCode = 'ccar-f'
 ): Promise<DebriefRecommendedLessonDTO[]> {
   const topCluster =
     results.formKind === 'mock_exam'
-      ? computeTopRecurringGapCluster(results, mockMeta)
+      ? computeTopRecurringGapCluster(results, mockMeta, { examCode })
       : null;
 
   const prioritizedTopicIds: string[] = [];
@@ -288,13 +308,19 @@ async function loadRecommendedLessonsForAttempt(
     if (clusterTopicIds.has(row.topic_id) && weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
-        .map((ts) => `Exam objective ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .map(
+          (ts) =>
+            `${formatRecommendedLessonSkillLabel(ts, examCode)} (${formatAccuracyPct(ts.accuracyPct)})`
+        )
         .join(', ');
       reason = `Top gap cluster review for ${tsSummary}`;
     } else if (weakTs.length > 0) {
       const tsSummary = weakTs
         .slice(0, 2)
-        .map((ts) => `Exam objective ${ts.taskStatementId} (${formatAccuracyPct(ts.accuracyPct)})`)
+        .map(
+          (ts) =>
+            `${formatRecommendedLessonSkillLabel(ts, examCode)} (${formatAccuracyPct(ts.accuracyPct)})`
+        )
         .join(', ');
       reason = `Targeted review for ${tsSummary}`;
     } else if (topicRow && topicRow.belowThreshold) {
@@ -326,6 +352,8 @@ export function buildDebriefSummaryDTO(
   options?: {
     mockMeta?: MockResultMetadataDTO | null;
     preloadedItems?: DebriefPreloadedItemDTO[];
+    examCode?: ExamCode;
+    timeLimitMinutes?: number | null;
   }
 ): DebriefSummaryDTO {
   const mockMeta = options?.mockMeta ?? results.mockMeta ?? null;
@@ -377,6 +405,8 @@ export function buildDebriefSummaryDTO(
           results,
           mockMeta,
           preloadedItemPositions: (options?.preloadedItems ?? []).map((i) => i.itemPosition),
+          examCode: options?.examCode,
+          timeLimitMinutes: options?.timeLimitMinutes,
         })
       : null;
 
@@ -751,7 +781,11 @@ export async function loadDebriefSessionById(params: {
       listTutorSessionMessages(session.id),
       listProductionSurfaces(session.id),
       listTutorSessionCitations(session.id),
-      loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+      loadOutOfScopeRulesForRelease(
+        session.pinnedContentReleaseId,
+        pool,
+        params.examCode ?? 'ccar-f'
+      ),
       forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
       forTutorTurn
         ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
@@ -841,9 +875,17 @@ function resolveFocusForTurn(params: {
   cardPosition: number | null;
   learnerText: string | null;
   messages: readonly StoredMessageRow[];
+  examCode?: ExamCode;
+  timeLimitMinutes?: number | null;
 }): number | null {
   const { results, mockMeta, messages } = params;
-  const preloaded = selectDebriefItemsForAttempt({ results, focusItemPosition: null, mockMeta });
+  const preloaded = selectDebriefItemsForAttempt({
+    results,
+    focusItemPosition: null,
+    mockMeta,
+    examCode: params.examCode,
+    timeLimitMinutes: params.timeLimitMinutes,
+  });
   const missed = results.items.filter((i) => !i.isCorrect);
   const missedPositions = [
     ...preloaded.items.filter((i) => !i.isCorrect).map((i) => i.itemPosition),
@@ -911,7 +953,7 @@ async function hydrateDebriefContext(params: {
     return resolvedExamCode;
   };
 
-  const [mockMeta, prefetchedActivePair, coldTurnMessages] = await Promise.all([
+  const [mockMeta, mockFormRow, prefetchedActivePair, coldTurnMessages] = await Promise.all([
     results.formKind === 'mock_exam'
       ? getMockResultMetadataForAttempt(
           pool,
@@ -920,6 +962,20 @@ async function hydrateDebriefContext(params: {
           results.pinnedContentReleaseId,
           results.formId
         )
+      : Promise.resolve(null),
+    results.formKind === 'mock_exam'
+      ? pool
+          .query<{ time_limit_seconds: number | null; exam_id: string }>(
+            `SELECT af.time_limit_seconds, cr.exam_id
+               FROM assessment_forms af
+               JOIN content_releases cr
+                 ON cr.id = af.content_release_id
+              WHERE af.content_release_id = $1
+                AND af.form_id = $2
+              LIMIT 1`,
+            [results.pinnedContentReleaseId, results.formId]
+          )
+          .then((res) => res.rows[0] ?? null)
       : Promise.resolve(null),
     needsActivePairFetch
       ? resolveEffectiveExamCodeForActivePair().then((examCode) =>
@@ -935,11 +991,34 @@ async function hydrateDebriefContext(params: {
       : Promise.resolve<StoredMessageRow[] | null>(null),
   ]);
 
+  if (!resolvedExamCode && mockFormRow?.exam_id) {
+    try {
+      resolvedExamCode = normalizeExamCode(mockFormRow.exam_id);
+    } catch {
+      resolvedExamCode = 'ccar-f';
+    }
+  }
+  const effectiveExamCode: ExamCode = resolvedExamCode ?? 'ccar-f';
+
   const activeReleasePair = prefetchedActivePair;
 
   const enrichedResults: AttemptResultsDTO = mockMeta
     ? { ...results, mockMeta }
     : results;
+
+  const formTimeLimitMinutes =
+    typeof mockFormRow?.time_limit_seconds === 'number' &&
+    Number.isFinite(mockFormRow.time_limit_seconds) &&
+    mockFormRow.time_limit_seconds > 0
+      ? Math.round(mockFormRow.time_limit_seconds / 60)
+      : null;
+  const contractTimeLimitMinutes =
+    listRegisteredExamContracts().find((c) => c.examCode === effectiveExamCode)?.mockShape
+      .timeLimitMinutes ?? null;
+  const effectiveTimeLimitMinutes =
+    results.formKind === 'mock_exam'
+      ? (formTimeLimitMinutes ?? contractTimeLimitMinutes)
+      : null;
 
   // In a Tutor turn the question is the one the message means, and the card only the fallback.
   const normalizedFocus = forTutorTurn
@@ -949,13 +1028,10 @@ async function hydrateDebriefContext(params: {
         cardPosition,
         learnerText: params.learnerText ?? null,
         messages: prefetched?.messages ?? coldTurnMessages ?? [],
+        examCode: effectiveExamCode,
+        timeLimitMinutes: effectiveTimeLimitMinutes,
       })
     : cardPosition;
-
-  const contractTimeLimitMinutes = resolvedExamCode
-    ? (listRegisteredExamContracts().find((c) => c.examCode === resolvedExamCode)
-        ?.mockShape.timeLimitMinutes ?? null)
-    : null;
 
   // Select missed / flagged / focused items via formKind strategy (bounded cluster on Mock Exams!)
   const { items: preloadedItems, triageSummaryLines, focusedItem } =
@@ -963,11 +1039,12 @@ async function hydrateDebriefContext(params: {
       results: enrichedResults,
       focusItemPosition: normalizedFocus,
       mockMeta,
-      timeLimitMinutes: contractTimeLimitMinutes,
+      timeLimitMinutes: effectiveTimeLimitMinutes,
+      examCode: effectiveExamCode,
     });
 
   let focusedScenario: DebriefFocusedScenarioDTO | null = null;
-  if (focusedItem && mockMeta) {
+  if (focusedItem && mockMeta && mockMeta.scenarios.length > 0) {
     const scId =
       focusedItem.scenarioId ??
       mockMeta.itemScenarioByPosition[focusedItem.itemPosition] ??
@@ -992,12 +1069,15 @@ async function hydrateDebriefContext(params: {
     enrichedResults,
     mockMeta,
     canReuseReleaseLessons ? prefetched.releaseLessons : undefined,
-    params.openLessonIds
+    params.openLessonIds,
+    effectiveExamCode
   );
 
   const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {
     mockMeta,
     preloadedItems,
+    examCode: effectiveExamCode,
+    timeLimitMinutes: effectiveTimeLimitMinutes,
   });
 
   // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab).
@@ -1079,7 +1159,14 @@ async function hydrateDebriefContext(params: {
     runningTurn = prefetched.runningTurn;
     latestIncompleteTurn = prefetched.latestIncompleteTurn;
     unfinishedTurns = prefetched.unfinishedTurns;
-    outOfScopeRules = prefetched.outOfScopeRules;
+    outOfScopeRules =
+      effectiveExamCode !== (params.examCode ?? 'ccar-f')
+        ? await loadOutOfScopeRulesForRelease(
+            session.pinnedContentReleaseId,
+            pool,
+            effectiveExamCode
+          )
+        : prefetched.outOfScopeRules;
   } else {
     let unfinishedState: { latestIncompleteTurn: TurnSummaryDTO | null; unfinishedTurns: TurnSummaryDTO[] };
     [messages, citations, runningTurn, unfinishedState, outOfScopeRules] =
@@ -1092,7 +1179,7 @@ async function hydrateDebriefContext(params: {
         forTutorTurn
           ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
           : getSessionUnfinishedTurns(session.id),
-        loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+        loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool, effectiveExamCode),
       ]);
     latestIncompleteTurn = unfinishedState.latestIncompleteTurn;
     unfinishedTurns = unfinishedState.unfinishedTurns;
@@ -1103,6 +1190,7 @@ async function hydrateDebriefContext(params: {
     context: {
       session,
       isNew,
+      examCode: effectiveExamCode,
       results: enrichedResults,
       mockMeta,
       debriefSummary,

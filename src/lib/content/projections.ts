@@ -297,6 +297,8 @@ export interface PublicLessonDTO {
    */
   homeExamId?: string;
   courseFitJson?: unknown;
+  /** Official guide skill names (`task_statements.title`) keyed by `task_statement_id` for this release. */
+  taskStatementTitles?: Record<string, string>;
   blueprint: Record<string, unknown>;
   sourceRefs: PublicSourceRefDTO[];
   widgetAssets: Array<{
@@ -962,6 +964,7 @@ export async function getPublicLesson(
     content_sha256: string;
     home_exam_id: string | null;
     course_fit_json: unknown;
+    task_statement_titles_json: Record<string, unknown> | null;
     lesson_refs_json: RawSourceRefJson[];
     assets_json: RawAssetJson[];
     after_lesson_test_json: RawTopicTestJson;
@@ -998,6 +1001,14 @@ export async function getPublicLesson(
        -- Read through to_jsonb so pages keep working on a database without migration 0034.
        to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
        to_jsonb(l) -> 'course_fit_json' AS course_fit_json,
+       COALESCE(
+         (
+           SELECT json_object_agg(ts.task_statement_id, ts.title)
+           FROM task_statements ts
+           WHERE ts.content_release_id = l.content_release_id
+         ),
+         '{}'::json
+       ) AS task_statement_titles_json,
        COALESCE(
          (
            SELECT json_agg(
@@ -1237,6 +1248,19 @@ export async function getPublicLesson(
     };
   }
 
+  const taskStatementTitles: Record<string, string> = {};
+  if (
+    lessonRow.task_statement_titles_json &&
+    typeof lessonRow.task_statement_titles_json === 'object' &&
+    !Array.isArray(lessonRow.task_statement_titles_json)
+  ) {
+    for (const [tsId, rawTitle] of Object.entries(lessonRow.task_statement_titles_json)) {
+      if (typeof rawTitle === 'string' && rawTitle.trim().length > 0) {
+        taskStatementTitles[tsId] = rawTitle.trim();
+      }
+    }
+  }
+
   const dto: PublicLessonDTO = {
     contentReleaseId: targetReleaseId,
     lessonId: lessonRow.lesson_id,
@@ -1256,6 +1280,7 @@ export async function getPublicLesson(
           courseFitJson: lessonRow.course_fit_json ?? null,
         }
       : {}),
+    ...(Object.keys(taskStatementTitles).length > 0 ? { taskStatementTitles } : {}),
     blueprint: stripConceptCheckSecrets(lessonRow.blueprint_json),
     sourceRefs: lessonRefs.map((r) => ({
       refType: r.ref_type,
@@ -1300,16 +1325,20 @@ export async function getPublicLesson(
 }
 
 /**
- * Returns immutable §17 out-of-scope rules for a published `content_release_id`.
- * Memoized per Pool instance since published Content Releases are immutable (ADR-0004).
+ * Returns immutable out-of-scope rules for a published `(content_release_id, exam_id)` pair.
+ * Joins `content_releases` so `content_releases.exam_id = $2` strictly scopes the release
+ * whenever `examId` is supplied, memoized per Pool instance by `(releaseId, examId)` (ADR-0004).
  */
 export async function getReleaseOutOfScopeRules(
   db: DbQueryable,
-  releaseId: string
+  releaseId: string,
+  examId?: ExamCode | string
 ): Promise<ReleaseOutOfScopeRuleDTO[]> {
+  const normalizedExamId = examId !== undefined ? normalizeExamCode(examId) : null;
+  const cacheKey = `${releaseId}\0${normalizedExamId ?? '*'}`;
   const poolHandle = isPoolInstance(db) ? db : null;
   if (poolHandle) {
-    const cached = outOfScopeRulesPoolCache.get(poolHandle)?.get(releaseId);
+    const cached = outOfScopeRulesPoolCache.get(poolHandle)?.get(cacheKey);
     if (cached) {
       return structuredClone(cached);
     }
@@ -1318,12 +1347,15 @@ export async function getReleaseOutOfScopeRules(
   const res = await db.query<{
     out_of_scope_rules_json: Array<Record<string, unknown>> | null;
   }>(
-    `SELECT out_of_scope_rules_json
-       FROM courses
-      WHERE content_release_id = $1
-      ORDER BY course_id ASC
+    `SELECT c.out_of_scope_rules_json
+       FROM courses c
+       JOIN content_releases cr
+         ON cr.id = c.content_release_id
+      WHERE c.content_release_id = $1
+        AND ($2::text IS NULL OR cr.exam_id = $2)
+      ORDER BY c.course_id ASC
       LIMIT 1`,
-    [releaseId]
+    [releaseId, normalizedExamId]
   );
   if (res.rows.length === 0) return [];
   const rawRules = res.rows[0]?.out_of_scope_rules_json;
@@ -1331,7 +1363,12 @@ export async function getReleaseOutOfScopeRules(
     ? rawRules.map((raw) => ({
         ruleId: String(raw.rule_id ?? ''),
         title: String(raw.title ?? ''),
-        sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
+        sectionRef:
+          typeof raw.section_ref === 'string'
+            ? raw.section_ref
+            : raw.section_ref === null || raw.section_ref === undefined
+              ? ''
+              : String(raw.section_ref),
         description: String(raw.description ?? ''),
         redirectConcept: String(raw.redirect_concept ?? ''),
         keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
@@ -1341,7 +1378,7 @@ export async function getReleaseOutOfScopeRules(
   if (poolHandle) {
     setBoundedCacheEntry(
       getPoolScopedMap(outOfScopeRulesPoolCache, poolHandle),
-      releaseId,
+      cacheKey,
       structuredClone(rules)
     );
   }

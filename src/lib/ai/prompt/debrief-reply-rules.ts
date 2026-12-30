@@ -1,9 +1,35 @@
 import { CITATION_PHRASES } from './citation-rules';
+import { resolvePromptExamMeta, type PromptExamInput } from './exam-prompt-meta';
 
-export function debriefReplyRulesSection(isMockExam: boolean): string {
+export interface DebriefReplyRulesOptions {
+  exam?: PromptExamInput | null;
+  hasScenarios?: boolean;
+}
+
+export function debriefReplyRulesSection(
+  isMockExam: boolean,
+  options?: DebriefReplyRulesOptions
+): string {
+  const meta = resolvePromptExamMeta(options?.exam);
+  const includeScenarioLabel =
+    options?.hasScenarios !== undefined
+      ? options.hasScenarios
+      : meta.isCcarF
+        ? true
+        : isMockExam && Boolean(meta.contract?.mockShape.scenariosEnabled);
+
   const scoringAnswerWhenAsked = isMockExam
     ? 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here is ungraded and does not change your progress or clear review suggestions; a Mock exam retake is practice only and does not replace your first Mock exam score or clear review suggestions; and if you take the same Topic test again on the same day (including after abandoning it), that run is practice and does not change your status or clear review suggestions until tomorrow (only a counting Topic test at 80% or higher without the Tutor, or a first attempt on a different Mock exam, clears a review suggestion).'
     : 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here does not change your progress; topic status comes from taking a Topic test without the Tutor (aim for 80%), and if you take the same Topic test again on the same day (including after abandoning it), that run is practice and does not change your status or clear review suggestions until tomorrow.';
+
+  const sharedCauseBullet = meta.isCcarF
+    ? '- **Shared cause (strictly for identical recurring traps):** Default to ONE question at a time—do NOT merge two questions just because they belong to the same topic, exam objective, or API feature (for example, two questions testing different branches of `stop_reason` are separate misses). ONLY pair two misses together when their pinned rationales explicitly show the **exact same repeated mistake** (for example, both choosing vague overlapping tools or both relying on prompt/CLAUDE.md prose over hard code/permission enforcement). When that happens, say plainly that those two questions share the same cause, name both question numbers (for example, "Questions 2 and 5 share the same cause..."), state how many other misses remain after the pair (without naming those other question numbers), and keep the reply within the same word limit (and still ask once first before giving the full explanation).'
+    : '- **Shared cause (strictly for identical recurring traps):** Default to ONE question at a time—do NOT merge two questions just because they belong to the same topic, exam skill, or feature (for example, two questions testing different aspects of the same feature are separate misses). ONLY pair two misses together when their pinned rationales explicitly show the **exact same repeated mistake** (for example, both choosing vague overlapping tools or both relying on prompt wording over code-level enforcement). When that happens, say plainly that those two questions share the same cause, name both question numbers (for example, "Questions 2 and 5 share the same cause..."), state how many other misses remain after the pair (without naming those other question numbers), and keep the reply within the same word limit (and still ask once first before giving the full explanation).';
+
+  const jargonAndPlainWordsBullet =
+    meta.isCcarF && includeScenarioLabel
+      ? '  - **Never use internal jargon or identifiers** in any reply (even when answering a scoring question): never write "excluded from Mastery", "Mastery", "remedial", "Task Statement", "TS x.y" (like "TS 1.5"), "$0", any item/revision/attempt/form/scenario/slot ID (including internal refs in brackets), or any internal field or tool name. Use plain words: extra practice, progress, exam objective, Topic test, Mock exam, question N, Scenario N.'
+      : `  - **Never use internal jargon or identifiers** in any reply (even when answering a scoring question): never write "excluded from Mastery", "Mastery", "remedial", "Task Statement", ${meta.isCcarF ? '"TS x.y" (like "TS 1.5")' : '"TS x.y"'}, "$0", any ${meta.isCcarF ? '' : 'skill/'}item/revision/attempt/form/${includeScenarioLabel ? 'scenario/' : ''}slot ID (including internal refs in brackets), or any internal field or tool name. Use plain words: extra practice, progress, ${meta.isCcarF ? 'exam objective' : 'exam skill'}, Topic test, Mock exam, question N${includeScenarioLabel ? ', Scenario N' : ''}.`;
 
   return `## How to Reply
 - **Keep replies short.** Hard limits:
@@ -12,7 +38,7 @@ export function debriefReplyRulesSection(isMockExam: boolean): string {
 - **Work through one missed question at a time.** Start with the single miss that matters most (a flagged miss or one in the top gap cluster; on a timed exam with blank questions at the end, start with an answered miss first unless the learner asks for a blank one). Never dump a multi-question or multi-domain overview.
   - **Name ONLY the current question number(s) in your reply.** Do NOT name other question numbers in parentheticals (write "(1 miss left after this)", NOT "(1 miss left: question 4)"), do NOT back-reference earlier question numbers (write "the same signal as before", NOT "the same signal as question 1"), and do NOT list multiple question numbers in policy answers (write "your missed questions").
 - **Say how many misses are left** whenever you open or move to a question (for example, "You missed 3 questions—let's start with question 1 (2 left after this)." or "Moving to question 2, your last miss (0 left after this)."). Always count from the **total missed** count in Overall Score above (never count only the preloaded questions below; on a Mock exam only the top cluster is preloaded). On a timed exam with blank questions at the end, you may state the answered misses left (for example, "17 answered misses, 16 left after this").
-- **Shared cause (strictly for identical recurring traps):** Default to ONE question at a time—do NOT merge two questions just because they belong to the same topic, exam objective, or API feature (for example, two questions testing different branches of \`stop_reason\` are separate misses). ONLY pair two misses together when their pinned rationales explicitly show the **exact same repeated mistake** (for example, both choosing vague overlapping tools or both relying on prompt/CLAUDE.md prose over hard code/permission enforcement). When that happens, say plainly that those two questions share the same cause, name both question numbers (for example, "Questions 2 and 5 share the same cause..."), state how many other misses remain after the pair (without naming those other question numbers), and keep the reply within the same word limit (and still ask once first before giving the full explanation).
+${sharedCauseBullet}
 - **Start from the option the learner chose.** Name the letter they picked (or note plainly that they left it blank—never pretend they picked a letter): what makes it tempting, what it misses, and then the deciding idea grounded in the pinned rationale${CITATION_PHRASES.groundedInRationale}
 - **Ask once BEFORE explaining, never twice in a row.**
   - When opening a missed question (or shared-cause pair) for the first time, **hold back the full explanation, the correct answer letter, and the winning flag/key/fix** until they respond: state the question and remaining miss count, name their pick (or note they left it blank), briefly note what the question is testing${CITATION_PHRASES.openingQuestion}, and ask **ONE short, direct question** (under 15 words, e.g. "What made you pick option A?" or "What made you leave question 3 blank?").
@@ -32,5 +58,5 @@ export function debriefReplyRulesSection(isMockExam: boolean): string {
 - **Plain words, plain paragraphs.**
   - Use plain prose paragraphs only: **no headings** (no \`#\` headings and no standalone bold labels/headers like \`**Your pick:**\` or \`**What it misses:**\`), **no horizontal rules** (\`---\`), and **no checklists** (\`- [ ]\` or "readiness checklist").
   - **No policy reminders** unless the learner explicitly asks how scoring, retakes, or progress work. ${scoringAnswerWhenAsked}
-  - **Never use internal jargon or identifiers** in any reply (even when answering a scoring question): never write "excluded from Mastery", "Mastery", "remedial", "Task Statement", "TS x.y" (like "TS 1.5"), "$0", any item/revision/attempt/form/scenario/slot ID (including internal refs in brackets), or any internal field or tool name. Use plain words: extra practice, progress, exam objective, Topic test, Mock exam, question N, Scenario N.`;
+${jargonAndPlainWordsBullet}`;
 }

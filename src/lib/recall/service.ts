@@ -12,6 +12,7 @@ import { extractRawTeachingStepRefs } from '@/lib/assessments/teaching-steps';
 import {
   getDefaultCcarFContract,
   getExamContract,
+  listRegisteredExamContracts,
 } from '@/lib/content/exam-contracts';
 import {
   normalizeExamCode,
@@ -1968,6 +1969,10 @@ export interface RecallTutorContext {
   beatIndex: number;
   lessonTitle: string;
   stepTitle: string;
+  /** Resolved Task Statement / exam skill ID for this question (never shown pre-answer). */
+  taskStatementId?: string | null;
+  /** Official guide skill name (`task_statements.title`) for post-answer non-`ccar-f` prompts. */
+  skillTitle?: string | null;
   twinAssetId: string;
   twinPromptMarkdown: string;
   twinTutorNotes: string;
@@ -2062,6 +2067,7 @@ export async function getRecallQuestionContextForTutor(params: {
       home_exam_id: string | null;
       course_fit_json: unknown;
       source_refs_json: unknown;
+      task_statement_titles_json: Record<string, unknown> | null;
     }>(
       `SELECT l.blueprint_json,
               to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
@@ -2080,7 +2086,13 @@ export async function getRecallQuestionContextForTutor(params: {
                    AND sr.owner_type = 'lesson'
                    AND sr.owner_id = l.lesson_id),
                 '[]'::json
-              ) AS source_refs_json
+              ) AS source_refs_json,
+              COALESCE(
+                (SELECT json_object_agg(ts.task_statement_id, ts.title)
+                   FROM task_statements ts
+                  WHERE ts.content_release_id = l.content_release_id),
+                '{}'::json
+              ) AS task_statement_titles_json
          FROM lessons l
         WHERE l.content_release_id = $1
           AND l.lesson_id = $2
@@ -2282,6 +2294,69 @@ export async function getRecallQuestionContextForTutor(params: {
     for (const r of lessonSourceRefsRaw) pushRef(r.refType ?? r.ref_type, r.refValue ?? r.ref_value, r.scopeConstraint ?? r.scope_constraint);
   }
 
+  const rawAssetTaskStatementIds = Array.isArray(rawAsset?.task_statement_ids)
+    ? rawAsset.task_statement_ids
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter(Boolean)
+    : [];
+  const rawAssetTaskStatementId =
+    typeof rawAsset?.task_statement_id === 'string' && rawAsset.task_statement_id.trim().length > 0
+      ? rawAsset.task_statement_id.trim()
+      : typeof rawAsset?.primary_task_statement_id === 'string' &&
+          rawAsset.primary_task_statement_id.trim().length > 0
+        ? rawAsset.primary_task_statement_id.trim()
+        : rawAssetTaskStatementIds[0] ?? null;
+  const beatTaskStatementIds = Array.isArray(beatObj?.task_statement_ids)
+    ? beatObj.task_statement_ids
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter(Boolean)
+    : [];
+  const blueprintTaskStatementIds = Array.isArray(bp.task_statement_ids)
+    ? bp.task_statement_ids
+        .filter((v): v is string => typeof v === 'string')
+        .map((v) => v.trim())
+        .filter(Boolean)
+    : [];
+
+  let resolvedTaskStatementId: string | null = null;
+  if (isSharedCopy && courseFit && courseFit.skills.length > 0) {
+    const assetCandidate = [
+      ...(rawAssetTaskStatementId ? [rawAssetTaskStatementId] : []),
+      ...rawAssetTaskStatementIds,
+    ].find((id) => courseFit.skills.includes(id));
+    resolvedTaskStatementId = assetCandidate ?? courseFit.skills[0] ?? null;
+  } else {
+    resolvedTaskStatementId =
+      rawAssetTaskStatementId ??
+      beatTaskStatementIds[0] ??
+      blueprintTaskStatementIds[0] ??
+      null;
+  }
+
+  let skillTitle: string | null = null;
+  if (resolvedTaskStatementId) {
+    const dbTitles =
+      lessonRow?.task_statement_titles_json &&
+      typeof lessonRow.task_statement_titles_json === 'object' &&
+      !Array.isArray(lessonRow.task_statement_titles_json)
+        ? lessonRow.task_statement_titles_json
+        : null;
+    const rawDbTitle = dbTitles?.[resolvedTaskStatementId];
+    if (typeof rawDbTitle === 'string' && rawDbTitle.trim().length > 0) {
+      skillTitle = rawDbTitle.trim();
+    } else {
+      const contractTitle = listRegisteredExamContracts()
+        .find((c) => c.examCode === targetExamCode)
+        ?.taskStatements.find((ts) => ts.taskStatementId === resolvedTaskStatementId)
+        ?.title?.trim();
+      if (contractTitle) {
+        skillTitle = contractTitle;
+      }
+    }
+  }
+
   return {
     dailySessionId: dailyRow.id,
     contentReleaseId: dailyRow.content_release_id,
@@ -2294,6 +2369,8 @@ export async function getRecallQuestionContextForTutor(params: {
     beatIndex: item.beatIndex,
     lessonTitle: item.lessonTitle,
     stepTitle: item.stepTitle,
+    ...(resolvedTaskStatementId ? { taskStatementId: resolvedTaskStatementId } : {}),
+    ...(skillTitle ? { skillTitle } : {}),
     twinAssetId: item.twinAssetId,
     twinPromptMarkdown:
       typeof rawAsset?.prompt_markdown === 'string' ? rawAsset.prompt_markdown : '',
