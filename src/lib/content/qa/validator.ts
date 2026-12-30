@@ -1,6 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/surface-ids';
+import {
+  getExamContract,
+  hasExamContract,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import {
   ContentValidationError,
@@ -25,7 +30,9 @@ import {
   isAllowedOfficialUrl,
 } from '@/lib/lesson/official-urls';
 import {
+  CANONICAL_EXAM_GUIDE_SAMPLE_COUNT,
   detectDuplicateAndSampleMatches,
+  getDefaultSampleFingerprintRelPaths,
   loadSampleFingerprintsFile,
   validateCanonicalSampleFingerprints,
   type FingerprintCandidateItem,
@@ -148,6 +155,10 @@ function scanNonCcarFScopeExclusions(
 export interface ValidateContentReleaseOptions {
   publicDir: string;
   privateDir?: string;
+  /** Optional expected exam code/alias (`--exam`). Normalized via registry; syllabus mismatch fails validation. */
+  exam?: string;
+  /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f` contract). */
+  examContractOverride?: ExamContract;
   fingerprintsFile?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
   nearDuplicateThreshold?: number;
@@ -578,6 +589,8 @@ export function runDraftPrQaOnLoadedRelease(
     strictGateModes?: boolean;
     /** Activation only: the release predates the guessing, teaching-step and config-rule checks, so they warn. */
     publishedBeforeChecks?: boolean;
+    /** Optional test-only exam contract override DI. */
+    examContractOverride?: ExamContract;
   }
 ): DraftPrQaReport {
   const blockers: QaFinding[] = [];
@@ -605,7 +618,26 @@ export function runDraftPrQaOnLoadedRelease(
   const isCcarF = examCode === 'ccar-f';
 
   if (options?.releaseMode) {
-    const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints);
+    const guideVersion = loaded.syllabus.exam_guide_version.trim();
+    const contract =
+      examCode &&
+      options.examContractOverride &&
+      options.examContractOverride.examCode === examCode &&
+      options.examContractOverride.guideVersion === guideVersion
+        ? options.examContractOverride
+        : examCode && hasExamContract(examCode, guideVersion)
+          ? getExamContract(examCode, guideVersion)
+          : null;
+    const requiredCount =
+      contract?.sampleFingerprintCount ?? CANONICAL_EXAM_GUIDE_SAMPLE_COUNT;
+    const label =
+      examCode === 'ccar-f' || !examCode
+        ? 'Exam Guide v1.2'
+        : `${examCode} Exam Guide v${guideVersion}`;
+    const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints, {
+      requiredCount,
+      label,
+    });
     if (!fpCheck.ok) {
       for (const errMsg of fpCheck.errors) {
         blockers.push({
@@ -2008,12 +2040,14 @@ export function runDraftPrQaOnLoadedRelease(
 }
 
 /**
- * Resolves Exam Guide v1.2 sample fingerprints from explicit options, manifest reference,
- * or default private-dir path (`fingerprints/exam-guide-v1.2-samples.yaml` / `.json`).
+ * Resolves Exam Guide sample fingerprints from explicit options, manifest reference,
+ * or default private-dir path (`fingerprints/exam-guide-v1.2-samples.{yaml,json}` for `ccar-f`,
+ * or `fingerprints/exam-guide-<code>-samples.{yaml,json}` for non-`ccar-f` exams).
  */
 export async function resolveSampleFingerprints(options: {
   publicDir: string;
   privateDir?: string;
+  examCode?: ExamCode;
   fingerprintsFile?: string;
   manifestFingerprints?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
@@ -2112,10 +2146,7 @@ export async function resolveSampleFingerprints(options: {
 
   // Auto-discover standard private fingerprints path if present (strictly contained in privateDir)
   if (options.privateDir) {
-    for (const relName of [
-      path.join('fingerprints', 'exam-guide-v1.2-samples.yaml'),
-      path.join('fingerprints', 'exam-guide-v1.2-samples.json'),
-    ]) {
+    for (const relName of getDefaultSampleFingerprintRelPaths(options.examCode ?? 'ccar-f')) {
       const candidate = path.resolve(options.privateDir, relName);
       if (await fileExists(candidate)) {
         const contained = await assertPathStrictlyContained(
@@ -2153,6 +2184,9 @@ export async function validateContentRelease(
       '--public-only cannot be combined with --private-dir'
     );
   }
+
+  const expectedExam: ExamCode | undefined =
+    options.exam !== undefined ? normalizeExamCode(options.exam) : undefined;
 
   let loaded: LoadedContentRelease;
   try {
@@ -2219,12 +2253,68 @@ export async function validateContentRelease(
     };
   }
 
+  let loadedExamCode: ExamCode | null = null;
+  try {
+    loadedExamCode = normalizeExamCode(loaded.syllabus.exam_code);
+  } catch {
+    loadedExamCode = null;
+  }
+
+  if (expectedExam && loadedExamCode !== expectedExam) {
+    const mismatchMsg = loadedExamCode
+      ? `Syllabus exam_code "${loaded.syllabus.exam_code}" (normalized "${loadedExamCode}") does not match requested --exam "${expectedExam}"`
+      : `Syllabus exam_code "${loaded.syllabus.exam_code}" is not a registered exam matching requested --exam "${expectedExam}"`;
+    return {
+      ok: false,
+      evaluatedAt: new Date().toISOString(),
+      publicDir,
+      ...(privateDir ? { privateDir } : {}),
+      summary: {
+        syllabusScope: loaded.syllabus.syllabus_scope,
+        examDomains: loaded.syllabus.exam_domains.length,
+        taskStatements: loaded.syllabus.task_statements.length,
+        topics: loaded.syllabus.topics.length,
+        lessons: loaded.lessons.length,
+        widgetAssets: loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0),
+        topicTests: loaded.topicTests.length,
+        topicTestItems: loaded.topicTests.reduce((sum, t) => sum + t.items.length, 0),
+        mockExams: loaded.mockExams.length,
+        scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
+        mockExamItems: loaded.mockExams.reduce(
+          (sum, m) => sum + m.scenarios.reduce((sSum, s) => sSum + s.items.length, 0),
+          0
+        ),
+        totalItems: loaded.itemHashes.size,
+        widgetDryRunsExecuted: 0,
+        sampleFingerprintsChecked: 0,
+        blockerCount: 1,
+        warningCount: 0,
+      },
+      blockers: [
+        {
+          code: 'EXAM_CODE_MISMATCH',
+          severity: 'blocker',
+          category: 'schema',
+          targetType: 'syllabus',
+          targetId: loaded.syllabus.course_id,
+          message: mismatchMsg,
+        },
+      ],
+      warnings: [],
+      adjudicationFlags: {
+        nearDuplicates: [],
+        section17BoundaryFlags: [],
+      },
+    };
+  }
+
   let sampleFingerprints: SampleQuestionFingerprint[] = [];
   if (!options.publicOnly) {
     try {
       sampleFingerprints = await resolveSampleFingerprints({
         publicDir,
         privateDir,
+        examCode: expectedExam ?? loadedExamCode ?? 'ccar-f',
         fingerprintsFile: options.fingerprintsFile,
         manifestFingerprints: loaded.manifest.fingerprints,
         sampleFingerprints: options.sampleFingerprints,
@@ -2283,5 +2373,6 @@ export async function validateContentRelease(
     publicOnly: options.publicOnly,
     guessingGateOverrides: options.guessingGateOverrides,
     teachingStepGateOverrides: options.teachingStepGateOverrides,
+    examContractOverride: options.examContractOverride,
   });
 }

@@ -92,10 +92,12 @@ export interface DraftPrQaReport {
   guessingCheck?: GuessingCheckReport;
 }
 
+export type ReleaseProfile = 'full_course' | 'hidden_course' | 'fixture_slice';
+
 export interface ReleaseGatesReport {
   ok: boolean;
   evaluatedAt: string;
-  releaseProfile: 'full_course' | 'fixture_slice';
+  releaseProfile: ReleaseProfile;
   namespace: string;
   gates: {
     privatePrerequisites?: {

@@ -125,10 +125,38 @@ export interface ReleaseHashInput {
   question_differences?: ReadonlyArray<ReleaseHashQuestionDifferenceInput>;
 }
 
+function stripLearnerLabelsFromSyllabus(syllabus: unknown): unknown {
+  if (!syllabus || typeof syllabus !== 'object' || Array.isArray(syllabus)) {
+    return syllabus;
+  }
+  const rec = syllabus as Record<string, unknown>;
+  if (!Array.isArray(rec.task_statements)) {
+    return syllabus;
+  }
+  const hasAnyLearnerLabel = rec.task_statements.some(
+    (ts) => ts && typeof ts === 'object' && !Array.isArray(ts) && 'learner_label' in ts
+  );
+  if (!hasAnyLearnerLabel) {
+    return syllabus;
+  }
+  return {
+    ...rec,
+    task_statements: rec.task_statements.map((ts) => {
+      if (!ts || typeof ts !== 'object' || Array.isArray(ts) || !('learner_label' in ts)) {
+        return ts;
+      }
+      const { learner_label: _ignored, ...rest } = ts as Record<string, unknown>;
+      return rest;
+    }),
+  };
+}
+
 /**
  * Computes the deterministic release manifest_hash across all validated Course,
  * Lesson/asset, assessment, and approval content (excluding deployment-specific
- * pinecone_namespace so the same content release can pair cleanly via release_pairs).
+ * pinecone_namespace so the same content release can pair cleanly via release_pairs,
+ * and excluding task_statements[].learner_label so #207's learner-facing label column
+ * sits outside manifest_hash while ccar-f stays byte-identical).
  */
 export function computeReleaseManifestHash(input: ReleaseHashInput): string {
   const sortedLessons = [...input.lessons]
@@ -191,7 +219,7 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
 
   return computeCanonicalSha256({
     version_label: input.version_label,
-    syllabus: input.syllabus,
+    syllabus: stripLearnerLabelsFromSyllabus(input.syllabus),
     lessons: sortedLessons,
     topic_tests: sortedTopicTests,
     mock_exams: sortedMockExams,
