@@ -14,13 +14,13 @@ covers_beat_id: step_request_anatomy
 prompt_markdown: "Where should unchanging policy rules live when sending a multi-turn conversation to the Messages API?"
 options:
   - option_id: opt_m4x9v2k7
-    label: "Inside an assistant turn prepended at index zero."
+    label: "Inside a starting assistant turn."
   - option_id: opt_p8d3q6n2
-    label: "In the top-level system field outside messages."
+    label: "In the top level system field outside messages."
   - option_id: opt_t5h1w7c9
-    label: "Inside a custom HTTP header named X-Policy."
+    label: "Inside an X-Policy custom HTTP request header."
   - option_id: opt_y2l6s4r8
-    label: "Repeated at the bottom of every content block."
+    label: "Repeated inside every user block, and echoed in every assistant reply."
 server_only:
   correct_option_ids:
     - opt_p8d3q6n2

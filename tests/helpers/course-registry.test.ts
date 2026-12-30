@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CCAR_F_COURSE_SWEEP_ENTRY,
+  DEMO_F_COURSE_SWEEP_ENTRY,
+  getSweepCourseByCode,
+  isCourseRegistryTestAdapterEnabled,
+  listRegisteredSweepCourses,
+  readCourseManifestFileList,
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  walkCourseYamlFiles,
+} from './course-registry';
+
+describe('Shared multi-exam course-list registry (tests/helpers/course-registry.ts)', () => {
+  it('pins ccar-f to exact 38 Lessons, 152 Steps, and 114 recall twins with expectsRealPrivateFiles=true', () => {
+    expect(CCAR_F_COURSE_SWEEP_ENTRY.examCode).toBe('ccar-f');
+    expect(CCAR_F_COURSE_SWEEP_ENTRY.expectedLessonCount).toBe(38);
+    expect(CCAR_F_COURSE_SWEEP_ENTRY.expectedStepCount).toBe(152);
+    expect(CCAR_F_COURSE_SWEEP_ENTRY.expectedTwinCount).toBe(114);
+    expect(CCAR_F_COURSE_SWEEP_ENTRY.expectsRealPrivateFiles).toBe(true);
+    expect(CCAR_F_COURSE_SWEEP_ENTRY.isTestOnly).toBe(false);
+
+    const manifest = readCourseManifestFileList(CCAR_F_COURSE_SWEEP_ENTRY);
+    expect(manifest.lessons).toHaveLength(38);
+    const { lessonsDir } = resolveCourseSweepPaths(CCAR_F_COURSE_SWEEP_ENTRY);
+    expect(walkCourseYamlFiles(lessonsDir)).toHaveLength(38);
+  });
+
+  it('registers demo-f only when test-adapter gate is enabled and never in production or preview', () => {
+    expect(isCourseRegistryTestAdapterEnabled({ NODE_ENV: 'test' })).toBe(true);
+    expect(
+      isCourseRegistryTestAdapterEnabled({ NODE_ENV: 'development', INTROSPECT_TEST_ADAPTERS: '1' })
+    ).toBe(true);
+    expect(isCourseRegistryTestAdapterEnabled({ NODE_ENV: 'development' })).toBe(false);
+    expect(
+      isCourseRegistryTestAdapterEnabled({ NODE_ENV: 'production', INTROSPECT_TEST_ADAPTERS: '1' })
+    ).toBe(false);
+    expect(
+      isCourseRegistryTestAdapterEnabled({
+        NODE_ENV: 'test',
+        VERCEL_ENV: 'production',
+        INTROSPECT_TEST_ADAPTERS: '1',
+      })
+    ).toBe(false);
+    expect(
+      isCourseRegistryTestAdapterEnabled({
+        NODE_ENV: 'test',
+        VERCEL_ENV: 'preview',
+        INTROSPECT_TEST_ADAPTERS: '1',
+      })
+    ).toBe(false);
+
+    expect(
+      listRegisteredSweepCourses({ env: { NODE_ENV: 'test' } }).map((c) => c.examCode)
+    ).toEqual(['ccar-f', 'demo-f']);
+    expect(
+      listRegisteredSweepCourses({ env: { NODE_ENV: 'development' } }).map((c) => c.examCode)
+    ).toEqual(['ccar-f']);
+    expect(
+      listRegisteredSweepCourses({
+        env: { NODE_ENV: 'development', INTROSPECT_TEST_ADAPTERS: '1' },
+      }).map((c) => c.examCode)
+    ).toEqual(['ccar-f', 'demo-f']);
+
+    expect(DEMO_F_COURSE_SWEEP_ENTRY.expectsRealPrivateFiles).toBe(false);
+    expect(DEMO_F_COURSE_SWEEP_ENTRY.isHidden).toBe(true);
+    expect(DEMO_F_COURSE_SWEEP_ENTRY.isTestOnly).toBe(true);
+    expect(DEMO_F_COURSE_SWEEP_ENTRY.expectedTwinCount).toBe(
+      3 * DEMO_F_COURSE_SWEEP_ENTRY.expectedLessonCount
+    );
+  });
+
+  it('filters courses via EXAM_CODE / aliases, excludes test-only courses on update mode, and fails closed on unknown codes', () => {
+    expect(
+      resolveSweepCourses({ env: { NODE_ENV: 'test', EXAM_CODE: 'CCA-F' } }).map((c) => c.examCode)
+    ).toEqual(['ccar-f']);
+    expect(
+      resolveSweepCourses({ env: { NODE_ENV: 'test', EXAM_CODE: 'DEMO-F' } }).map((c) => c.examCode)
+    ).toEqual(['demo-f']);
+    expect(
+      resolveSweepCourses({ env: { NODE_ENV: 'test' }, excludeTestOnly: true }).map(
+        (c) => c.examCode
+      )
+    ).toEqual(['ccar-f']);
+    expect(
+      resolveSweepCourses({
+        env: { NODE_ENV: 'test' },
+        examCode: 'demo-f',
+        excludeTestOnly: true,
+      })
+    ).toEqual([]);
+
+    expect(getSweepCourseByCode('ccar-f-v1.2', { env: { NODE_ENV: 'production' } }).examCode).toBe(
+      'ccar-f'
+    );
+    expect(() =>
+      resolveSweepCourses({ env: { NODE_ENV: 'development' }, examCode: 'demo-f' })
+    ).toThrow(/unknown or unregistered/i);
+    expect(() =>
+      resolveSweepCourses({ env: { NODE_ENV: 'test', EXAM_CODE: 'nonexistent-exam' } })
+    ).toThrow(/unknown or unregistered/i);
+  });
+});

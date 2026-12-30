@@ -57,6 +57,11 @@ import { createNotStartedMastery, type MasterySummaryDTO } from '@/lib/mastery/t
 import { getOpenReviewFlagsForLearner } from '@/lib/mocks/review-flags';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
 import type { DbQueryable } from '@/lib/content/projections';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  walkCourseYamlFiles,
+} from '../helpers/course-registry';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -1510,54 +1515,55 @@ describe('Issue #81 AC #5 — ActiveMockCountdown live ticking, serverNow drift 
 });
 
 describe('Issue #81 — Longest live Lesson title renders cleanly without button duplication', () => {
-  it('wraps the longest actual Lesson title from content/lessons/ cleanly in the hero headline and keeps the button short', () => {
-    const lessonsRoot = path.join(REPO_ROOT, 'content/lessons');
-    const yamlFiles: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.isFile() && entry.name.endsWith('.yaml')) yamlFiles.push(full);
-      }
-    };
-    walk(lessonsRoot);
-    expect(yamlFiles.length).toBeGreaterThanOrEqual(38);
+  it('wraps the longest actual Lesson title from every registered course cleanly in the hero headline and keeps the button short', () => {
+    const courses = resolveSweepCourses();
+    expect(courses.length).toBeGreaterThan(0);
 
-    let longestTitle = '';
-    for (const file of yamlFiles) {
-      const parsed = parseYaml(fs.readFileSync(file, 'utf8')) as {
-        title?: string;
-        learner_title?: string;
-      };
-      const effective = formatLearnerTitle(parsed.title ?? '', parsed.learner_title);
-      if (effective.length > longestTitle.length) {
-        longestTitle = effective;
+    for (const course of courses) {
+      const paths = resolveCourseSweepPaths(course);
+      const yamlFiles = walkCourseYamlFiles(paths.lessonsDir);
+      expect(yamlFiles, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
+      );
+
+      let longestTitle = '';
+      for (const file of yamlFiles) {
+        const parsed = parseYaml(fs.readFileSync(file, 'utf8')) as {
+          title?: string;
+          learner_title?: string;
+        };
+        const effective = formatLearnerTitle(parsed.title ?? '', parsed.learner_title);
+        if (effective.length > longestTitle.length) {
+          longestTitle = effective;
+        }
       }
+      expect(longestTitle.length, `${course.examCode} longest title`).toBeGreaterThan(
+        course.examCode === 'ccar-f' ? 30 : 10
+      );
+
+      const { examDomains, mockExams } = makeCourseFixture();
+      examDomains[0].topics[0].lessons[0].title = longestTitle;
+
+      const action = resolveCourseHomePrimaryAction({
+        examDomains,
+        mockExams,
+        inProgressLessonsByRecency: [],
+      });
+
+      expect(action.headline).toBe(longestTitle);
+      expect(action.ctaLabel).toBe('Start lesson');
+
+      const html = renderToStaticMarkup(
+        React.createElement(CourseHomeView, {
+          data: makeCourseHomeDto(action, examDomains, mockExams),
+          learnerEmail: 'learner@example.com',
+        })
+      );
+      expect(extractElementTextById(html, 'course-home-headline')).toBe(longestTitle);
+      expect(html).toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\bbreak-words\b/);
+      expect(html).not.toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\btruncate\b/);
+      expect(extractElementTextByTestId(html, 'primary-action-cta')).toBe('Start lesson');
     }
-    expect(longestTitle.length).toBeGreaterThan(30);
-
-    const { examDomains, mockExams } = makeCourseFixture();
-    examDomains[0].topics[0].lessons[0].title = longestTitle;
-
-    const action = resolveCourseHomePrimaryAction({
-      examDomains,
-      mockExams,
-      inProgressLessonsByRecency: [],
-    });
-
-    expect(action.headline).toBe(longestTitle);
-    expect(action.ctaLabel).toBe('Start lesson');
-
-    const html = renderToStaticMarkup(
-      React.createElement(CourseHomeView, {
-        data: makeCourseHomeDto(action, examDomains, mockExams),
-        learnerEmail: 'learner@example.com',
-      })
-    );
-    expect(extractElementTextById(html, 'course-home-headline')).toBe(longestTitle);
-    expect(html).toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\bbreak-words\b/);
-    expect(html).not.toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\btruncate\b/);
-    expect(extractElementTextByTestId(html, 'primary-action-cta')).toBe('Start lesson');
   });
 });
 

@@ -1,0 +1,37 @@
+asset_id: demof_quiz_stop_rules_twin
+lesson_id: demof-core-requests-lesson-1
+widget_kind: concept_check
+title: "Twin 2: Fixing a Rejected Minimal Request"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/demo-f-v1.0"
+    scope_constraint: standard
+check_id: chk_demof_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: step_switching_facts
+twin_of_asset_id: demof_quiz_stop_rules
+prompt_markdown: "An internal script sends model, top-level system guidance, a single user message, and an extra debug header, but leaves out max_tokens. Which change unblocks the call?"
+options:
+  - option_id: opt_b9v4x2m6
+    label: "Strip the extra debug header from the request, and resend the same body."
+  - option_id: opt_l3n8d5k1
+    label: "Add a positive integer max_tokens value to JSON."
+  - option_id: opt_q7s2h6p9
+    label: "Split the prompt into two turns."
+  - option_id: opt_e6f1w9r3
+    label: "Move the model string inside the first text content block."
+server_only:
+  correct_option_ids:
+    - opt_l3n8d5k1
+  per_option_rationales:
+    opt_b9v4x2m6: "Removing an optional debug header does not supply the missing required max_tokens parameter."
+    opt_l3n8d5k1: "Messages API requests always require an integer max_tokens cap in the top-level JSON body."
+    opt_q7s2h6p9: "Splitting user text does not satisfy the missing max_tokens requirement."
+    opt_e6f1w9r3: "The model identifier belongs at the top level of the request body rather than in content blocks."
+  explanation_summary: "Adding an explicit integer max_tokens field resolves the rejection because every Messages API call requires it."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "exam-guide/demo-f-v1.0"
+      scope_constraint: standard

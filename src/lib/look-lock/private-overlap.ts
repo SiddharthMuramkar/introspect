@@ -3,6 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import {
+  PRODUCTION_EXAM_CODES,
+  TEST_ONLY_EXAM_CODES,
+  normalizeExamCode,
+  type ExamCode,
+} from '@/lib/content/exam-registry';
+import {
   computeShingleHashes,
   computeTextFingerprint,
   normalizeQaText,
@@ -11,6 +17,26 @@ import {
   LOOK_LOCK_FROZEN_SAMPLES_REL_DIR,
   LOOK_LOCK_SAMPLE_COURSE_REL_DIR,
 } from './manifest';
+
+/**
+ * Committed test-only `demo-f` public fixture directory (#204, #210).
+ * Always included UNCONDITIONALLY on the public side of overlap checks (never gated behind
+ * `INTROSPECT_TEST_ADAPTERS` or `NODE_ENV`) so normal-shell runs and the `look-lock` CI job
+ * always check it for private graded wording overlap.
+ */
+export const DEMO_F_PUBLIC_FIXTURE_REL_DIR = 'tests/fixtures/demo-f' as const;
+
+/**
+ * Dedicated second-Exam content fixture directory reserved for #214.
+ * Included unconditionally on the public side whenever present on disk.
+ */
+export const SECOND_EXAM_CONTENT_FIXTURE_REL_DIR = 'content/fixtures/demo-f' as const;
+
+const NON_CCAR_F_EXAM_SUBFOLDERS = new Set<string>(
+  [...PRODUCTION_EXAM_CODES, ...TEST_ONLY_EXAM_CODES]
+    .filter((code) => code !== 'ccar-f')
+    .map((code) => code.toLowerCase())
+);
 
 export interface PrivateOverlapFinding {
   kind: 'exact_text_match' | 'phrase_shingle_match' | 'high_similarity';
@@ -25,10 +51,14 @@ export interface PrivateOverlapFinding {
 export interface PrivateOverlapReport {
   ok: boolean;
   skipped: boolean;
+  examCode: ExamCode | null;
   privateDirUsed: string | null;
+  sampleDirsScanned: string[];
   sampleTextsScanned: number;
+  privateFilesScanned: number;
   privateTextsScanned: number;
   overlaps: PrivateOverlapFinding[];
+  error?: string;
 }
 
 interface TextRecord {
@@ -45,6 +75,26 @@ interface TextRecord {
 const MIN_WORDS_FOR_COMPARISON = 6;
 const JACCARD_THRESHOLD = 0.25;
 const CONTAINMENT_THRESHOLD = 0.4;
+
+/**
+ * Returns the default public-side directories scanned by `checkPrivateContentOverlap`:
+ * - `content/fixtures/look-lock`
+ * - `tests/visual/fixtures`
+ * - `tests/fixtures/demo-f` (always included unconditionally, never test-adapter gated)
+ * - `content/fixtures/demo-f` (included unconditionally once present on disk in #214)
+ */
+export function resolveDefaultOverlapSampleDirs(repoRoot: string): string[] {
+  const dirs = [
+    path.join(repoRoot, LOOK_LOCK_SAMPLE_COURSE_REL_DIR),
+    path.join(repoRoot, LOOK_LOCK_FROZEN_SAMPLES_REL_DIR),
+    path.join(repoRoot, DEMO_F_PUBLIC_FIXTURE_REL_DIR),
+  ];
+  const secondExamContentDir = path.join(repoRoot, SECOND_EXAM_CONTENT_FIXTURE_REL_DIR);
+  if (fs.existsSync(secondExamContentDir)) {
+    dirs.push(secondExamContentDir);
+  }
+  return dirs;
+}
 
 function walkYamlFiles(dir: string): string[] {
   const out: string[] = [];
@@ -64,7 +114,34 @@ function walkYamlFiles(dir: string): string[] {
   return out.sort();
 }
 
-function makeTextRecord(file: string, itemId: string, field: string, rawText: string): TextRecord | null {
+/**
+ * Aligns with #205's private-root layout:
+ * - `topic-tests/` and `mock-exams/` sit at the top of the private repository.
+ * - Architect Foundations (`ccar-f`) owns top-level files/subfolders under `topic-tests/` and
+ *   `mock-exams/` outside any non-`ccar-f` per-exam `<code>/` subfolder.
+ * - Every other exam `<code>` (`ccdv-f`, `ccar-p`, `ccdv-p`, `demo-f`) owns files under
+ *   `topic-tests/<code>/` and `mock-exams/<code>/`.
+ */
+export function matchesExamPrivateRelPath(relPath: string, examCode: ExamCode): boolean {
+  const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const parts = normalized.split('/');
+  if (parts.length < 2) return false;
+  const top = parts[0];
+  if (top !== 'topic-tests' && top !== 'mock-exams') return false;
+
+  const second = parts[1].toLowerCase();
+  if (examCode === 'ccar-f') {
+    return !NON_CCAR_F_EXAM_SUBFOLDERS.has(second);
+  }
+  return second === examCode.toLowerCase();
+}
+
+function makeTextRecord(
+  file: string,
+  itemId: string,
+  field: string,
+  rawText: string
+): TextRecord | null {
   const normalized = normalizeQaText(rawText);
   if (!normalized) return null;
   const words = normalized.split(' ').filter(Boolean);
@@ -106,7 +183,8 @@ function parseGradedYamlDoc(relFile: string, rawYaml: string, records: TextRecor
     for (let i = 0; i < doc.artifacts.length; i += 1) {
       const art = doc.artifacts[i] as Record<string, unknown> | null;
       if (art && typeof art.content === 'string') {
-        const artId = typeof art.artifact_id === 'string' ? art.artifact_id : `${baseId}:artifact_${i}`;
+        const artId =
+          typeof art.artifact_id === 'string' ? art.artifact_id : `${baseId}:artifact_${i}`;
         const rec = makeTextRecord(relFile, artId, 'artifact.content', art.content);
         if (rec) records.push(rec);
       }
@@ -139,7 +217,12 @@ function parseGradedYamlDoc(relFile: string, rawYaml: string, records: TextRecor
       const ak = item.answer_key as Record<string, unknown> | undefined;
       if (ak && typeof ak === 'object') {
         if (typeof ak.explanation_summary === 'string') {
-          const rec = makeTextRecord(relFile, itemId, 'answer_key.explanation_summary', ak.explanation_summary);
+          const rec = makeTextRecord(
+            relFile,
+            itemId,
+            'answer_key.explanation_summary',
+            ak.explanation_summary
+          );
           if (rec) records.push(rec);
         }
         const rationales = ak.per_option_rationales as Record<string, unknown> | undefined;
@@ -156,8 +239,18 @@ function parseGradedYamlDoc(relFile: string, rawYaml: string, records: TextRecor
   }
 }
 
-function extractPrivateGradedTextsFromGitRefs(privateDir: string): TextRecord[] {
-  if (!fs.existsSync(path.join(privateDir, '.git'))) return [];
+interface ExtractedPrivateGraded {
+  fileCount: number;
+  records: TextRecord[];
+}
+
+function extractPrivateGradedTextsFromGitRefs(
+  privateDir: string,
+  examCode?: ExamCode | null
+): ExtractedPrivateGraded {
+  if (!fs.existsSync(path.join(privateDir, '.git'))) {
+    return { fileCount: 0, records: [] };
+  }
   const records: TextRecord[] = [];
   let refsOut = '';
   try {
@@ -167,7 +260,7 @@ function extractPrivateGradedTextsFromGitRefs(privateDir: string): TextRecord[] 
       { cwd: privateDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
     );
   } catch {
-    return [];
+    return { fileCount: 0, records: [] };
   }
 
   const refs = refsOut
@@ -182,6 +275,7 @@ function extractPrivateGradedTextsFromGitRefs(privateDir: string): TextRecord[] 
   ];
 
   const seenBlobs = new Set<string>();
+  let fileCount = 0;
   for (const ref of orderedRefs) {
     let treeOut = '';
     try {
@@ -202,7 +296,9 @@ function extractPrivateGradedTextsFromGitRefs(privateDir: string): TextRecord[] 
       const relFile = line.slice(tabIdx + 1).trim();
       const blobSha = meta[2];
       if (!blobSha || !/\.(?:ya?ml)$/i.test(relFile) || seenBlobs.has(blobSha)) continue;
+      if (examCode && !matchesExamPrivateRelPath(relFile, examCode)) continue;
       seenBlobs.add(blobSha);
+      fileCount += 1;
 
       try {
         const raw = execFileSync('git', ['cat-file', '-p', blobSha], {
@@ -217,10 +313,13 @@ function extractPrivateGradedTextsFromGitRefs(privateDir: string): TextRecord[] 
       }
     }
   }
-  return records;
+  return { fileCount, records };
 }
 
-function extractPrivateGradedTexts(privateDir: string): TextRecord[] {
+function extractPrivateGradedTexts(
+  privateDir: string,
+  examCode?: ExamCode | null
+): ExtractedPrivateGraded {
   const records: TextRecord[] = [];
   const subdirs = ['topic-tests', 'mock-exams'];
   const yamlFiles: string[] = [];
@@ -229,15 +328,20 @@ function extractPrivateGradedTexts(privateDir: string): TextRecord[] {
     yamlFiles.push(...walkYamlFiles(path.join(privateDir, sub)));
   }
 
+  let matchedFileCount = 0;
   for (const absFile of yamlFiles) {
     const relFile = path.relative(privateDir, absFile).replace(/\\/g, '/');
+    if (examCode && !matchesExamPrivateRelPath(relFile, examCode)) {
+      continue;
+    }
+    matchedFileCount += 1;
     parseGradedYamlDoc(relFile, fs.readFileSync(absFile, 'utf8'), records);
   }
 
-  if (records.length === 0) {
-    return extractPrivateGradedTextsFromGitRefs(privateDir);
+  if (matchedFileCount === 0 && records.length === 0) {
+    return extractPrivateGradedTextsFromGitRefs(privateDir, examCode);
   }
-  return records;
+  return { fileCount: matchedFileCount, records };
 }
 
 const IGNORED_SAMPLE_KEYS = new Set([
@@ -255,7 +359,10 @@ function extractSampleTexts(sampleDirs: readonly string[], repoRoot: string): Te
   for (const dir of sampleDirs) {
     const yamlFiles = walkYamlFiles(dir);
     for (const absFile of yamlFiles) {
-      if (path.basename(absFile) === 'approvals.yaml' || path.basename(absFile) === 'release-manifest.yaml') {
+      if (
+        path.basename(absFile) === 'approvals.yaml' ||
+        path.basename(absFile) === 'release-manifest.yaml'
+      ) {
         continue;
       }
       const relFile = path.relative(repoRoot, absFile).replace(/\\/g, '/');
@@ -294,19 +401,22 @@ function extractSampleTexts(sampleDirs: readonly string[], repoRoot: string): Te
 }
 
 export function resolvePrivateContentDir(repoRoot: string, explicitDir?: string | null): string | null {
-  const candidates: string[] = [];
   if (explicitDir && explicitDir.trim().length > 0) {
-    candidates.push(path.resolve(explicitDir));
-  } else if (process.env.INTROSPECT_PRIVATE_CONTENT_DIR?.trim()) {
-    candidates.push(path.resolve(process.env.INTROSPECT_PRIVATE_CONTENT_DIR.trim()));
-  } else {
-    candidates.push(
-      path.join(repoRoot, 'content-private'),
-      path.resolve(repoRoot, '..', 'introspect-content'),
-      // When running from `.claude/worktrees/<name>`, sibling of main repo root is 4 levels up
-      path.resolve(repoRoot, '..', '..', '..', '..', 'introspect-content')
-    );
+    const resolved = path.resolve(explicitDir);
+    return fs.existsSync(resolved) ? resolved : null;
   }
+
+  if (process.env.INTROSPECT_PRIVATE_CONTENT_DIR?.trim()) {
+    const resolved = path.resolve(process.env.INTROSPECT_PRIVATE_CONTENT_DIR.trim());
+    return fs.existsSync(resolved) ? resolved : null;
+  }
+
+  const candidates = [
+    path.join(repoRoot, 'content-private'),
+    path.resolve(repoRoot, '..', 'introspect-content'),
+    // When running from `.claude/worktrees/<name>`, sibling of main repo root is 4 levels up
+    path.resolve(repoRoot, '..', '..', '..', '..', 'introspect-content'),
+  ];
 
   for (const candidate of candidates) {
     if (
@@ -320,21 +430,51 @@ export function resolvePrivateContentDir(repoRoot: string, explicitDir?: string 
   return null;
 }
 
-/**
- * Compares all sample Course / frozen-sample YAML text against the private graded bank
- * when available. Emits ONLY file paths, item IDs, and numeric similarity scores —
- * NEVER any private graded wording.
- */
-export async function checkPrivateContentOverlap(params?: {
+export interface CheckPrivateContentOverlapParams {
   repoRoot?: string;
   sampleDirs?: readonly string[];
   privateDir?: string | null;
-}): Promise<PrivateOverlapReport> {
+  /**
+   * Optional explicit Exam code (e.g. from `--exam <code>`).
+   * Validated via `normalizeExamCode(...)` so unknown codes and test-only `demo-f`
+   * outside the test-adapter gate fail closed.
+   */
+  examCode?: string | null;
+  /**
+   * Exam codes that MUST have at least one private graded file when auto-scanning a present
+   * private directory without an explicit `examCode` (`expectsRealPrivateFiles: true`).
+   * Defaults to `['ccar-f']`; test-only `demo-f` has `expectsRealPrivateFiles: false` and
+   * never causes auto-scan failures against the real private repository.
+   */
+  requiredPrivateExamCodes?: readonly ExamCode[];
+}
+
+/**
+ * Compares all public sample / fixture YAML text (including `tests/fixtures/demo-f`
+ * unconditionally on the public side) against the private graded bank when available.
+ *
+ * Emits ONLY file paths, item IDs, counts, and numeric similarity scores — NEVER any
+ * private graded wording.
+ *
+ * Fails closed when a private directory is supplied and either:
+ * - an explicit `examCode` target has zero private graded files/texts, OR
+ * - an auto-scan exam with `expectsRealPrivateFiles` (default `['ccar-f']`) has zero
+ *   private graded files/texts.
+ */
+export async function checkPrivateContentOverlap(
+  params?: CheckPrivateContentOverlapParams
+): Promise<PrivateOverlapReport> {
   const repoRoot = params?.repoRoot ?? process.cwd();
-  const sampleDirs = params?.sampleDirs ?? [
-    path.join(repoRoot, LOOK_LOCK_SAMPLE_COURSE_REL_DIR),
-    path.join(repoRoot, LOOK_LOCK_FROZEN_SAMPLES_REL_DIR),
-  ];
+  const sampleDirs = params?.sampleDirs ?? resolveDefaultOverlapSampleDirs(repoRoot);
+  const sampleDirsScanned = sampleDirs.map((dir) => {
+    const rel = path.relative(repoRoot, dir).replace(/\\/g, '/');
+    return rel || '.';
+  });
+
+  const targetExamCode: ExamCode | null =
+    params?.examCode !== undefined && params.examCode !== null && params.examCode.trim().length > 0
+      ? normalizeExamCode(params.examCode)
+      : null;
 
   const resolvedPrivateDir =
     params?.privateDir !== undefined
@@ -347,15 +487,77 @@ export async function checkPrivateContentOverlap(params?: {
     return {
       ok: true,
       skipped: true,
+      examCode: targetExamCode,
       privateDirUsed: null,
+      sampleDirsScanned,
       sampleTextsScanned: 0,
+      privateFilesScanned: 0,
       privateTextsScanned: 0,
       overlaps: [],
     };
   }
 
-  const privateRecords = extractPrivateGradedTexts(resolvedPrivateDir);
   const sampleRecords = extractSampleTexts(sampleDirs, repoRoot);
+
+  let privateFilesScanned = 0;
+  let privateRecords: TextRecord[] = [];
+
+  if (targetExamCode !== null) {
+    const extracted = extractPrivateGradedTexts(resolvedPrivateDir, targetExamCode);
+    privateFilesScanned = extracted.fileCount;
+    privateRecords = extracted.records;
+    if (privateFilesScanned === 0 || privateRecords.length === 0) {
+      return {
+        ok: false,
+        skipped: false,
+        examCode: targetExamCode,
+        privateDirUsed: path.basename(resolvedPrivateDir),
+        sampleDirsScanned,
+        sampleTextsScanned: sampleRecords.length,
+        privateFilesScanned,
+        privateTextsScanned: privateRecords.length,
+        overlaps: [],
+        error: `No private graded files found for exam "${targetExamCode}" in private directory "${path.basename(resolvedPrivateDir)}".`,
+      };
+    }
+  } else {
+    const requiredExams = params?.requiredPrivateExamCodes ?? (['ccar-f'] as const);
+    for (const reqExam of requiredExams) {
+      const reqExtracted = extractPrivateGradedTexts(resolvedPrivateDir, reqExam);
+      if (reqExtracted.fileCount === 0 || reqExtracted.records.length === 0) {
+        return {
+          ok: false,
+          skipped: false,
+          examCode: null,
+          privateDirUsed: path.basename(resolvedPrivateDir),
+          sampleDirsScanned,
+          sampleTextsScanned: sampleRecords.length,
+          privateFilesScanned: reqExtracted.fileCount,
+          privateTextsScanned: reqExtracted.records.length,
+          overlaps: [],
+          error: `No private graded files found for required exam "${reqExam}" in private directory "${path.basename(resolvedPrivateDir)}".`,
+        };
+      }
+    }
+
+    const allExtracted = extractPrivateGradedTexts(resolvedPrivateDir, null);
+    privateFilesScanned = allExtracted.fileCount;
+    privateRecords = allExtracted.records;
+    if (privateFilesScanned === 0 || privateRecords.length === 0) {
+      return {
+        ok: false,
+        skipped: false,
+        examCode: null,
+        privateDirUsed: path.basename(resolvedPrivateDir),
+        sampleDirsScanned,
+        sampleTextsScanned: sampleRecords.length,
+        privateFilesScanned,
+        privateTextsScanned: privateRecords.length,
+        overlaps: [],
+        error: `No private graded files found in private directory "${path.basename(resolvedPrivateDir)}".`,
+      };
+    }
+  }
 
   // Build inverted indices on exact fingerprints and 7-word shingles for O(1) lookup,
   // plus 3-word shingle inverted index for Jaccard/containment similarity.
@@ -455,8 +657,11 @@ export async function checkPrivateContentOverlap(params?: {
   return {
     ok: overlaps.length === 0,
     skipped: false,
+    examCode: targetExamCode,
     privateDirUsed: path.basename(resolvedPrivateDir),
+    sampleDirsScanned,
     sampleTextsScanned: sampleRecords.length,
+    privateFilesScanned,
     privateTextsScanned: privateRecords.length,
     overlaps,
   };

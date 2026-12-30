@@ -1199,6 +1199,7 @@ const DEMO_F_V1_0_CONTRACT: ExamContract = {
     'exam-guide/demo-f-v1.0',
     'platform/how-tool-use-works',
     'platform/structured-outputs',
+    'platform/streaming',
   ],
   sampleFingerprintCount: 3,
   goldenRetrievalQueries: [
@@ -1246,7 +1247,7 @@ const CONTRACT_BY_KEY: ReadonlyMap<string, ExamContract> = new Map(
  * Looks up the immutable server-only contract for `(examCode, guideVersion)`.
  *
  * - Normalizes `examCode` via `normalizeExamCode` (accepts canonical codes and aliases;
- *   rejects unknown codes and `demo-f` outside `NODE_ENV === 'test'`).
+ *   rejects unknown codes and `demo-f` whenever `isTestExamEnvironment()` is false).
  * - Throws `UnknownExamContractError` if no contract is registered for `(examCode, guideVersion)`
  *   (e.g., unregistered real exams `ccdv-f`, `ccar-p`, `ccdv-p` until their specs add contracts).
  */

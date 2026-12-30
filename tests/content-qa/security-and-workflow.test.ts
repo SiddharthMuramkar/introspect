@@ -22,6 +22,10 @@ import {
 import { clearNonArchitectActiveReleases } from '../../scripts/look-lock-verify';
 import { seedMultiDomainCourseRelease } from '../course/seed-fixtures';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+} from '../helpers/course-registry';
 import { seedFullMockExamCourseRelease } from '../mocks/mock-fixture';
 import { seedLookLockCourse } from '../visual/helpers';
 import { createFullCourseFixture, type FullCourseFixtureHandle } from './full-course-fixture';
@@ -1197,26 +1201,40 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       ).rejects.toThrow(/GATE0_MISSING_PRIVATE_GRADED_BANK|item_keys/i);
     });
 
-    it('validates real public content/ cleanly with --public-only and rejects combining --public-only with --release-mode', async () => {
-      const publicContentDir = path.resolve(process.cwd(), 'content');
-      const report = await validateContentRelease({
-        publicDir: publicContentDir,
-        publicOnly: true,
-      });
-      expect(report.ok, JSON.stringify(report.blockers)).toBe(true);
-      expect(report.blockers).toHaveLength(0);
-      expect(report.warnings.filter((w) => !w.code.startsWith('GUESSING_'))).toHaveLength(0);
-      expect(report.summary.lessons).toBe(38);
-      expect(report.summary.widgetAssets).toBeGreaterThanOrEqual(79);
-      expect(report.summary.widgetDryRunsExecuted).toBe(report.summary.widgetAssets);
+    it('validates real public courses cleanly with --public-only and rejects combining --public-only with --release-mode', async () => {
+      const courses = resolveSweepCourses();
+      expect(courses.length).toBeGreaterThan(0);
 
-      await expect(
-        validateContentRelease({
-          publicDir: publicContentDir,
+      for (const course of courses) {
+        const { contentDir } = resolveCourseSweepPaths(course);
+        const report = await validateContentRelease({
+          publicDir: contentDir,
           publicOnly: true,
-          releaseMode: true,
-        })
-      ).rejects.toThrow(/public-only.*release-mode|cannot be combined/i);
+        });
+        expect(report.ok, `${course.examCode}: ${JSON.stringify(report.blockers)}`).toBe(true);
+        expect(report.blockers, `${course.examCode} blockers`).toHaveLength(0);
+        expect(
+          report.warnings.filter((w) => !w.code.startsWith('GUESSING_')),
+          `${course.examCode} warnings`
+        ).toHaveLength(0);
+        expect(report.summary.lessons, `${course.examCode} lessons`).toBe(
+          course.expectedLessonCount
+        );
+        if (course.examCode === 'ccar-f') {
+          expect(report.summary.widgetAssets).toBeGreaterThanOrEqual(79);
+        } else if (course.examCode === 'demo-f') {
+          expect(report.summary.widgetAssets).toBe(10);
+        }
+        expect(report.summary.widgetDryRunsExecuted).toBe(report.summary.widgetAssets);
+
+        await expect(
+          validateContentRelease({
+            publicDir: contentDir,
+            publicOnly: true,
+            releaseMode: true,
+          })
+        ).rejects.toThrow(/public-only.*release-mode|cannot be combined/i);
+      }
     });
   });
 

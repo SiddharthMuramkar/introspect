@@ -1,19 +1,33 @@
-import path from 'node:path';
 import { loadContentRelease } from '@/lib/content/loader';
 import type { LessonDocument, WidgetAssetDocument } from '@/lib/content/schemas';
+import {
+  CCAR_F_COURSE_SWEEP_ENTRY,
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  type CourseSweepEntry,
+} from './course-registry';
 
 type Asset<K extends WidgetAssetDocument['widget_kind']> = Extract<
   WidgetAssetDocument,
   { widget_kind: K }
 >;
 
-/** Every public Lesson and Interactive Widget, as the authors wrote them. */
-export async function loadPublicCourse(): Promise<{
+export interface LoadedPublicCourseInputs {
+  course: CourseSweepEntry;
+  lessons: LessonDocument[];
+  assets: WidgetAssetDocument[];
+}
+
+/** Every public Lesson and Interactive Widget for one registered Course, as the authors wrote them. */
+export async function loadPublicCourse(
+  course: CourseSweepEntry = CCAR_F_COURSE_SWEEP_ENTRY
+): Promise<{
   lessons: LessonDocument[];
   assets: WidgetAssetDocument[];
 }> {
+  const { contentDir } = resolveCourseSweepPaths(course);
   const release = await loadContentRelease({
-    dir: path.resolve(process.cwd(), 'content'),
+    dir: contentDir,
     publicOnly: true,
     requireApprovals: false,
   });
@@ -21,6 +35,19 @@ export async function loadPublicCourse(): Promise<{
     lessons: release.lessons.map((bundle) => bundle.lesson),
     assets: release.lessons.flatMap((bundle) => bundle.assets.map(({ asset }) => asset)),
   };
+}
+
+/** Every public Lesson and Interactive Widget across all registered Courses (respecting EXAM_CODE). */
+export async function loadPublicCourses(options?: {
+  examCode?: string | null;
+}): Promise<LoadedPublicCourseInputs[]> {
+  const courses = resolveSweepCourses({ examCode: options?.examCode });
+  const results: LoadedPublicCourseInputs[] = [];
+  for (const course of courses) {
+    const loaded = await loadPublicCourse(course);
+    results.push({ course, ...loaded });
+  }
+  return results;
 }
 
 export function assetsOfKind<K extends WidgetAssetDocument['widget_kind']>(

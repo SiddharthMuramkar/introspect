@@ -12,6 +12,9 @@ widget_assets:
   - assets/demof_quiz_request_blocks.yaml
   - assets/demof_quiz_stop_rules.yaml
   - assets/demof_quiz_stream_events.yaml
+  - assets/demof_quiz_request_blocks_twin.yaml
+  - assets/demof_quiz_stop_rules_twin.yaml
+  - assets/demof_quiz_stream_events_twin.yaml
 topic_tests: []
 mock_exams: []
 approvals: approvals.yaml

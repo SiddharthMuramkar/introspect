@@ -1236,7 +1236,7 @@ describe('Test-only demo-f fixture outside content/ (#204)', () => {
     });
     expect(report.blockers).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.summary.widgetDryRunsExecuted).toBe(7);
+    expect(report.summary.widgetDryRunsExecuted).toBe(10);
   });
 });
 

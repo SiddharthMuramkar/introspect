@@ -9,12 +9,20 @@ import {
 } from '@/lib/ai/another-way-simulators';
 import type { LessonDocument, WidgetAssetDocument } from '@/lib/content/schemas';
 import { compileAuthoredWidgetAsset } from '@/lib/lesson/step-widgets';
-import { loadPublicCourse } from '../helpers/new-view-inputs';
+import {
+  loadPublicCourse,
+  loadPublicCourses,
+  type LoadedPublicCourseInputs,
+} from '../helpers/new-view-inputs';
 
 let lessons: LessonDocument[];
 let assets: WidgetAssetDocument[];
+let allCourses: LoadedPublicCourseInputs[];
 beforeAll(async () => {
-  ({ lessons, assets } = await loadPublicCourse());
+  [{ lessons, assets }, allCourses] = await Promise.all([
+    loadPublicCourse(),
+    loadPublicCourses(),
+  ]);
 });
 
 /** A made-up list. The real one is content, and it is judged in its own step of #167. */
@@ -80,10 +88,23 @@ describe('Which simulator may open on a Step (#167)', () => {
     expect(openableSimulators(step({ allowed: undefined }), assets)).toEqual([]);
   });
 
-  it('finds no Step in the Course that could open a simulator without a list', () => {
-    for (const lesson of lessons) {
-      for (const beat of lesson.teaching_beats) {
-        expect(openableSimulators({ assetIds: beat.asset_ids }, assets)).toEqual([]);
+  it('finds no Step in any registered Course that could open a simulator without a list or has simulator list problems', () => {
+    expect(allCourses.length).toBeGreaterThan(0);
+    for (const { course, lessons: courseLessons, assets: courseAssets } of allCourses) {
+      expect(courseLessons, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
+      );
+      for (const lesson of courseLessons) {
+        expect(
+          findSimulatorListProblems(lesson.teaching_beats, courseAssets),
+          `${course.examCode}:${lesson.lesson_id} simulator list problems`
+        ).toEqual([]);
+        for (const beat of lesson.teaching_beats) {
+          expect(
+            openableSimulators({ assetIds: beat.asset_ids }, courseAssets),
+            `${course.examCode}:${lesson.lesson_id}:${beat.beat_id}`
+          ).toEqual([]);
+        }
       }
     }
   });

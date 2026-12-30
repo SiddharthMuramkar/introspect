@@ -9,7 +9,11 @@ import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
-import type { CheckedFactDocument } from '@/lib/content/schemas';
+import { CheckedFactSchema, type CheckedFactDocument } from '@/lib/content/schemas';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+} from '../helpers/course-registry';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import {
@@ -201,6 +205,45 @@ describe('the checked facts of a Lesson in the Tutor', () => {
     const { system } = await maya.ask(sessionId);
     expect(system).toContain(facts[0].fact);
     expect((await maya.open()).pinnedContentReleaseId).toBe('without-facts');
+  });
+  it('verifies authored checked_facts across all registered courses parse cleanly and point to real Lesson Steps (#210)', async () => {
+    const courses = resolveSweepCourses();
+    expect(courses.length).toBeGreaterThan(0);
+
+    for (const course of courses) {
+      const paths = resolveCourseSweepPaths(course);
+      const loaded = await loadContentRelease({
+        dir: paths.contentDir,
+        publicOnly: true,
+        requireApprovals: false,
+      });
+      expect(loaded.lessons, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
+      );
+
+      for (const { lesson } of loaded.lessons) {
+        const authoredFacts = lesson.checked_facts ?? [];
+        if (course.examCode === 'demo-f') {
+          expect(authoredFacts, `${course.examCode}:${lesson.lesson_id}`).toHaveLength(3);
+        }
+        const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
+        const seenFactIds = new Set<string>();
+        for (const entry of authoredFacts) {
+          expect(
+            CheckedFactSchema.safeParse(entry).success,
+            `${course.examCode}:${lesson.lesson_id}:${entry.id}`
+          ).toBe(true);
+          expect(seenFactIds.has(entry.id)).toBe(false);
+          seenFactIds.add(entry.id);
+          for (const stepId of entry.steps) {
+            expect(
+              beatIds.has(stepId),
+              `${course.examCode}:${lesson.lesson_id}:${entry.id} -> ${stepId}`
+            ).toBe(true);
+          }
+        }
+      }
+    }
   });
 });
 
