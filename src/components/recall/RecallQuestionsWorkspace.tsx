@@ -8,9 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import Link from 'next/link';
 import type { UIMessage } from 'ai';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   CitationRecord,
   LessonQuizQuestionMetaDTO,
@@ -46,16 +44,18 @@ import { TopNav } from '@/components/chrome/TopNav';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import {
+  LESSON_BOTTOM_BAR_NAV_CLASS,
+  LESSON_BOTTOM_BAR_ROW_CLASS,
   LESSON_BOTTOM_BAR_SHELL_CLASS,
-  MOBILE_ASK_TUTOR_BUTTON_CLASS,
-  MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS,
+  LESSON_SCROLL_PADDING_CLASS,
   TUTOR_COMPOSER_SHELL_CLASS,
   TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
+import { LessonMobileTutorButton } from '@/components/lesson/LessonMobileTutorButton';
 import {
   LessonEndScreen,
+  LessonQuizNavButtons,
   LessonQuizPanel,
-  computeLessonQuizProgress,
 } from '@/components/lesson/LessonQuizPanel';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
@@ -138,6 +138,7 @@ export function RecallQuestionsWorkspace({
 
   const [isDesktop, setIsDesktop] = useState(true);
   const [tutorSheetOpen, setTutorSheetOpen] = useState(false);
+  const [mobileTutorUnreadCount, setMobileTutorUnreadCount] = useState(0);
 
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const quizHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -251,6 +252,7 @@ export function RecallQuestionsWorkspace({
   );
 
   const openTutorSheet = useCallback(() => {
+    setMobileTutorUnreadCount(0);
     setTutorSheetOpen(true);
   }, []);
 
@@ -633,6 +635,9 @@ export function RecallQuestionsWorkspace({
             }
             if (assistantMsg) {
               setLiveAnnouncement(assistantText.slice(0, 280));
+              if (!stateRef.current.isDesktop && !stateRef.current.tutorSheetOpen) {
+                setMobileTutorUnreadCount((count) => count + 1);
+              }
             }
           } else if (result.errorText) {
             failure = result.errorText;
@@ -754,30 +759,25 @@ export function RecallQuestionsWorkspace({
 
   const sheetCoversContent = !isDesktop && tutorSheetOpen;
   const canSendTutorMessage = Boolean(composerInput.trim() && sessionId && !tutorBusy);
-  const bottomBarShellClass = LESSON_BOTTOM_BAR_SHELL_CLASS;
-  const { safeIndex, currentGrading, firstUnansweredIndex, allGraded, isLastQuestion } =
-    computeLessonQuizProgress(quizQuestions, questionIndex, surfaces);
 
   const errorBanner = navSignedOut ? (
-    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
       <SignedOutInlineMessage signInHref="/sign-in?returnTo=%2Fquestions" />
     </p>
   ) : navError ? (
-    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
       {navError}
     </p>
   ) : null;
 
   const mobileAskTutorButton = (
-    <button
-      ref={openTutorSheetBtnRef}
-      type="button"
-      onClick={openTutorSheet}
-      data-testid="open-tutor-sheet-button"
-      className={MOBILE_ASK_TUTOR_BUTTON_CLASS}
-    >
-      Ask the Tutor
-    </button>
+    <LessonMobileTutorButton
+      buttonRef={openTutorSheetBtnRef}
+      onOpen={openTutorSheet}
+      replying={tutorBusy}
+      unreadCount={mobileTutorUnreadCount}
+      fullWidth={completed}
+    />
   );
 
   const tutorInner = (
@@ -1128,7 +1128,7 @@ export function RecallQuestionsWorkspace({
                 ref={lessonScrollRef}
                 tabIndex={-1}
                 data-testid="lesson-teaching-pane"
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+                className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${LESSON_SCROLL_PADDING_CLASS}`}
               >
                 <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 pb-8 sm:px-7 sm:pt-5 sm:pb-8">
                   <header className="border-b border-line pb-3">
@@ -1184,104 +1184,39 @@ export function RecallQuestionsWorkspace({
                 </div>
               </div>
 
-              {completed ? (
-                <div
-                  data-testid="lesson-bottom-bar"
-                  className={`${bottomBarShellClass} ${navError || navSignedOut ? '' : 'lg:hidden'}`}
-                >
-                  <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7">
+              <div
+                data-testid="lesson-bottom-bar"
+                className={`${LESSON_BOTTOM_BAR_SHELL_CLASS} ${completed && !errorBanner ? 'lg:hidden' : ''}`}
+              >
+                {completed ? (
+                  <div className={LESSON_BOTTOM_BAR_NAV_CLASS}>
                     {errorBanner}
-                    <div className="flex items-center justify-end lg:hidden">
-                      <button
-                        ref={openTutorSheetBtnRef}
-                        type="button"
-                        onClick={openTutorSheet}
-                        data-testid="open-tutor-sheet-button"
-                        className={MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS}
-                      >
-                        Ask the Tutor
-                      </button>
+                    <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} lg:hidden`}>
+                      {mobileAskTutorButton}
                     </div>
                   </div>
-                </div>
-              ) : (
-                <div data-testid="lesson-bottom-bar" className={bottomBarShellClass}>
+                ) : (
                   <nav
                     aria-label="Questions navigation"
                     data-testid="quiz-navigation"
-                    className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
+                    className={LESSON_BOTTOM_BAR_NAV_CLASS}
                   >
                     {errorBanner}
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                      {safeIndex > 0 ? (
-                        <button
-                          type="button"
-                          disabled={navBusy}
-                          onClick={() => void handleSelectQuestion(safeIndex - 1)}
-                          data-testid="quiz-prev-button"
-                          className="btn-secondary gap-1.5"
-                        >
-                          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-                          <span>Previous question</span>
-                        </button>
-                      ) : (
-                        <Link
-                          href="/course"
-                          data-testid="quiz-back-to-course-link"
-                          className="btn-secondary gap-1.5"
-                        >
-                          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-                          <span>Back to course</span>
-                        </Link>
-                      )}
-
-                      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        {mobileAskTutorButton}
-
-                        {currentGrading &&
-                          (!isLastQuestion ? (
-                            <button
-                              type="button"
-                              disabled={navBusy}
-                              onClick={() => void handleSelectQuestion(safeIndex + 1)}
-                              data-testid="quiz-next-button"
-                              className="btn-primary gap-1.5"
-                            >
-                              <span>Next question</span>
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            </button>
-                          ) : allGraded ? (
-                            <button
-                              type="button"
-                              disabled={navBusy}
-                              onClick={() => void handleFinishQuiz()}
-                              data-testid="quiz-finish-button"
-                              className="btn-primary gap-1.5"
-                            >
-                              <span>Finish recall</span>
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={navBusy}
-                              onClick={() =>
-                                void handleSelectQuestion(
-                                  firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0
-                                )
-                              }
-                              data-testid="quiz-next-button"
-                              className="btn-primary gap-1.5"
-                            >
-                              <span>Answer remaining question</span>
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            </button>
-                          ))}
-                      </div>
-                    </div>
+                    <LessonQuizNavButtons
+                      mode="recall"
+                      quizQuestions={quizQuestions}
+                      questionIndex={questionIndex}
+                      surfaces={surfaces}
+                      totalBeats={0}
+                      busy={navBusy}
+                      onSelectQuestion={handleSelectQuestion}
+                      onGoToStep={() => {}}
+                      onFinishQuiz={handleFinishQuiz}
+                      mobileSlot={mobileAskTutorButton}
+                    />
                   </nav>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {isDesktop ? (

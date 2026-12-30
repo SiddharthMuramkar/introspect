@@ -952,6 +952,62 @@
   }
 }
 
+.lesson-navigation-controls.glass-chrome {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-inline-size: 100%;
+  padding: 1px 0.1875rem;
+  border-radius: 0.75rem;
+
+  > :is(button, a) {
+    flex-shrink: 1;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width < 64rem) {
+    inline-size: 100%;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+
+    > :is(button, a) {
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+      padding: 0.125rem 0.5rem;
+      line-height: 1.2;
+    }
+
+    > :is(button, a) > svg {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > :is(button, a) {
+      transition: none;
+    }
+  }
+
+  @media (width >= 64rem) and (prefers-reduced-motion: reduce) and (forced-colors: none) {
+    background-color: var(--color-glass-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-mobile-tutor-button {
+    transition: none;
+  }
+}
+
 @media (forced-colors: active) {
   :is(.glass-chrome, .lesson-menu, .account-menu, .source-card, .side-panel, dialog:modal) {
     border-color: ButtonBorder;

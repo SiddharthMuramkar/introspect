@@ -2,6 +2,7 @@ import path from 'node:path';
 import { Pool } from 'pg';
 import { expect, test, type Page } from '@playwright/test';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
+import { assertCompactLessonNavigation } from '../helpers/lesson-navigation';
 
 const LOOK_LOCK_FIXTURE_DIR = path.resolve(process.cwd(), 'content/fixtures/look-lock');
 const TEST_DB_URL =
@@ -224,6 +225,7 @@ test.describe('Recall questions (#184)', () => {
     await expect(page.locator('[data-testid^="step-menu"]')).toHaveCount(0);
     await expect(page.getByTestId('quiz-back-to-course-link')).toHaveText('Back to course');
     await expect(page.getByTestId('quiz-back-to-course-link')).toHaveAttribute('href', '/course');
+    await assertCompactLessonNavigation(page, 'quiz-navigation', isMobile);
 
     // Verify ZERO pre-answer Topic/Lesson/Step origin leaks in visible text or HTML
     const forbiddenOrigins = [
@@ -350,6 +352,7 @@ test.describe('Recall questions (#184)', () => {
     await expect(q2Card.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('quiz-missed-step-callout')).toHaveCount(0);
 
+    await assertCompactLessonNavigation(page, 'quiz-navigation', isMobile);
     await page.getByTestId('quiz-finish-button').click();
     const endScreen = page.getByTestId('lesson-end-screen');
     await expect(endScreen).toBeVisible({ timeout: 15_000 });
@@ -357,6 +360,11 @@ test.describe('Recall questions (#184)', () => {
     await expect(page.getByTestId('lesson-quiz-score')).toHaveText('You got 1 out of 2');
     await expect(endScreen).toContainText('The one you missed comes back tomorrow.');
     await expect(page.getByTestId('lesson-end-next-cta')).toHaveText('Back to course');
+    if (isMobile) {
+      await expect(page.getByTestId('open-tutor-sheet-button')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('lesson-bottom-bar')).toBeHidden();
+    }
     await expect(page.getByTestId('lesson-quiz-retake-button')).toHaveCount(0);
     await expect(page.getByTestId('lesson-end-uncovered-steps')).toHaveCount(0);
     await expect(page.getByTestId('end-missed-step-link-0')).toHaveText('Open the step');

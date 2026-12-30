@@ -20,6 +20,10 @@ import type {
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
 import type { RecallQuestionMetaDTO } from '@/lib/recall/types';
+import {
+  LESSON_BOTTOM_BAR_ROW_CLASS,
+  LESSON_NAVIGATION_CONTROLS_CLASS,
+} from './lesson-chrome-styles';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 import {
   getScoreRailClass,
@@ -159,41 +163,40 @@ export function LessonQuizNavButtons({
     computeLessonQuizProgress(quizQuestions, questionIndex, surfaces);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      {safeIndex > 0 ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onSelectQuestion(safeIndex - 1)}
-          data-testid="quiz-prev-button"
-          className="btn-secondary gap-1.5"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>Previous question</span>
-        </button>
-      ) : mode === 'recall' ? (
-        <Link
-          href="/course"
-          data-testid="quiz-back-to-course-link"
-          className="btn-secondary gap-1.5"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>Back to course</span>
-        </Link>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
-          data-testid="quiz-back-to-step-button"
-          className="btn-secondary gap-1.5"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>Back to Step {totalBeats}</span>
-        </button>
-      )}
-
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+    <div className={LESSON_BOTTOM_BAR_ROW_CLASS}>
+      <div className={LESSON_NAVIGATION_CONTROLS_CLASS}>
+        {safeIndex > 0 ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSelectQuestion(safeIndex - 1)}
+            data-testid="quiz-prev-button"
+            className="btn-secondary gap-1.5"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Previous question</span>
+          </button>
+        ) : mode === 'recall' ? (
+          <Link
+            href="/course"
+            data-testid="quiz-back-to-course-link"
+            className="btn-secondary gap-1.5"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Back to course</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
+            data-testid="quiz-back-to-step-button"
+            className="btn-secondary gap-1.5"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Back to Step {totalBeats}</span>
+          </button>
+        )}
         {mobileSlot}
 
         {currentGrading &&
@@ -216,7 +219,7 @@ export function LessonQuizNavButtons({
               data-testid="quiz-finish-button"
               className="btn-primary gap-1.5"
             >
-              <span>Finish quiz</span>
+              <span>{mode === 'recall' ? 'Finish recall' : 'Finish quiz'}</span>
               <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
             </button>
           ) : (
