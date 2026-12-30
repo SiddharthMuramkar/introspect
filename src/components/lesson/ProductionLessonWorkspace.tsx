@@ -60,6 +60,7 @@ import {
   buildOrderedTutorTranscript,
   createSurfaceSaveSerializer,
   describeRequestError,
+  extractAssessmentLockFrom403,
   extractDegradationNotice as readDegradationNotice,
   getMaxKnownMessageSeq,
   readTutorStream,
@@ -85,7 +86,6 @@ import {
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
 import { InlineText, SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
-import { extractAssessmentLockFrom403 } from '@/lib/assessments/lock-response';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveFixRoundDTO,

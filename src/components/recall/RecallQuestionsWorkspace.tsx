@@ -24,6 +24,7 @@ import {
   TutorStreamSilenceError,
   buildOrderedTutorTranscript,
   describeRequestError,
+  extractAssessmentLockFrom403,
   extractDegradationNotice,
   readTutorStream,
   type DegradationNoticeState,
@@ -60,7 +61,6 @@ import {
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import { TutorMobileSheet } from '@/components/lesson/TutorMobileSheet';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
-import { extractAssessmentLockFrom403 } from '@/lib/assessments/lock-response';
 import type { ActiveAssessmentAttemptSummary, AssessmentGateStatusDTO } from '@/lib/assessments/types';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import type {
