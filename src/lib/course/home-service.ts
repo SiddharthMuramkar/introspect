@@ -13,6 +13,10 @@ import type {
 import type { ExamContract } from '@/lib/content/exam-contracts';
 import type { ExamCode } from '@/lib/content/exam-registry';
 import {
+  openExams as loadOpenExams,
+  type ExamViewer,
+} from '@/lib/content/exam-visibility';
+import {
   assertNoSecretFields,
   getActiveReleasePair,
   getCourseOutline,
@@ -26,6 +30,7 @@ import {
   resolveAuthoritativeTxNow,
 } from '@/lib/db/learner-lock';
 import { parseWorkedByExam } from '@/lib/lesson/progress';
+import type { SharedLessonExamSlice } from '@/lib/lesson/release-resolution';
 import { extractStepOpenerBeatId } from '@/lib/lesson/visible-tutor-messages';
 import {
   computeLearnerMastery,
@@ -42,6 +47,7 @@ import {
   resolveLocalCalendarDate,
   type ClientCalendarContext,
 } from '@/lib/recall/calendar';
+import { buildRecallQuestionsHref } from '@/lib/recall/links';
 import { getCourseHomeRecallSummary } from '@/lib/recall/service';
 import type { RecallCourseHomeSummaryDTO } from '@/lib/recall/types';
 import { analyzeMockExamScenarios } from '@/lib/mocks/scenarios';
@@ -380,6 +386,8 @@ export interface ResolvePrimaryActionInput {
   hasAnyMockResults?: boolean;
   practicedScenarioArchetypes?: readonly string[];
   examCode?: ExamCode;
+  openExamCount?: number;
+  requestedOpenExam?: boolean;
   topicStudyOrder?: readonly string[] | null;
   contractDomainCount?: number;
   fallbackMockQuestionCount?: number;
@@ -1164,19 +1172,29 @@ function buildContinueLessonPrimaryAction(
 
 function applyRecallQuestions(
   fallback: CourseHomePrimaryActionDTO,
-  recallSummary: RecallCourseHomeSummaryDTO | null | undefined
+  recallSummary: RecallCourseHomeSummaryDTO | null | undefined,
+  options?: {
+    examCode?: ExamCode;
+    openExamCount?: number;
+    requestedOpenExam?: boolean;
+  }
 ): CourseHomePrimaryActionDTO {
   if (
     !recallSummary ||
     recallSummary.dueCount <= 0 ||
+    recallSummary.remainingCount <= 0 ||
     recallSummary.completedToday ||
     recallSummary.skippedToday
   ) {
     return fallback;
   }
-  const count =
-    recallSummary.remainingCount > 0 ? recallSummary.remainingCount : recallSummary.dueCount;
+  const count = recallSummary.remainingCount;
   const preservedListNextStep = deriveListNextStep(fallback);
+  const ctaHref = buildRecallQuestionsHref({
+    examId: options?.examCode ?? 'ccar-f',
+    openExamCount: options?.openExamCount,
+    requestedOpenExam: options?.requestedOpenExam,
+  });
   return {
     kind: 'recall_questions',
     isBrandNewLearner: false,
@@ -1187,7 +1205,7 @@ function applyRecallQuestions(
         : `${count} questions from earlier lessons`,
     description: 'The same ideas in new cases',
     ctaLabel: count === 1 ? 'Answer 1 question' : `Answer ${count} questions`,
-    ctaHref: '/questions',
+    ctaHref,
     lessonId: fallback.lessonId,
     topicId: fallback.topicId,
     attemptId: null,
@@ -1272,9 +1290,13 @@ export function resolveCourseHomePrimaryAction(
     );
   }
 
-  // 4. Questions from earlier, unless skipped or completed today (#184)
+  // 4. Questions from earlier, unless skipped or completed today (#184/#209)
   // 5..11. Fallback priority table resolved by `resolveFallbackCourseHomePrimaryAction`
-  return applyRecallQuestions(fallbackPrimaryAction, input.recallSummary);
+  return applyRecallQuestions(fallbackPrimaryAction, input.recallSummary, {
+    examCode: input.examCode,
+    openExamCount: input.openExamCount,
+    requestedOpenExam: input.requestedOpenExam,
+  });
 }
 
 function resolveFallbackCourseHomePrimaryAction(
@@ -2626,6 +2648,9 @@ export async function getCourseHomeForLearner(
     examCode?: ExamCode;
     examGuideVersion?: string | null;
     topicStudyOrder?: readonly string[] | null;
+    openExams?: readonly SharedLessonExamSlice[];
+    viewer?: ExamViewer;
+    requestedOpenExam?: boolean;
   }
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
@@ -2661,6 +2686,12 @@ export async function getCourseHomeForLearner(
 
   const initialExamCode: ExamCode =
     options?.examCode ?? releaseMeta?.examCode ?? 'ccar-f';
+  const resolvedOpenExams =
+    options?.openExams !== undefined
+      ? options.openExams
+      : options?.viewer !== undefined
+        ? await loadOpenExams(options.viewer, db)
+        : undefined;
 
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
@@ -2717,11 +2748,23 @@ export async function getCourseHomeForLearner(
   const queryMastery = () =>
     computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined);
 
-  const queryRecallSummary = () =>
+  const queryRecallSummary = (examCode: ExamCode) =>
     getCourseHomeRecallSummary({
       learnerId,
+      examId: examCode,
       contentReleaseId: releaseId ?? null,
       calendarCtx: options?.calendarCtx ?? null,
+      ...(releaseId
+        ? {
+            addressExam: {
+              examCode,
+              releaseId,
+              namespace: '',
+            },
+          }
+        : {}),
+      ...(resolvedOpenExams !== undefined ? { openExams: resolvedOpenExams } : {}),
+      ...(options?.viewer !== undefined ? { viewer: options.viewer } : {}),
       now,
       db,
     });
@@ -2744,7 +2787,7 @@ export async function getCourseHomeForLearner(
         getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         getActiveFixRoundForLearner(db, learnerId),
-        queryRecallSummary(),
+        queryRecallSummary(initialExamCode),
       ])
     : [
         await getCourseOutline(db, releaseId),
@@ -2754,7 +2797,7 @@ export async function getCourseHomeForLearner(
         await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         await getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         await getActiveFixRoundForLearner(db, learnerId),
-        await queryRecallSummary(),
+        await queryRecallSummary(initialExamCode),
       ];
 
   const effectiveExamCode: ExamCode =
@@ -2763,11 +2806,15 @@ export async function getCourseHomeForLearner(
     resolveExamCodeFromOutline(outline) ??
     'ccar-f';
   if (effectiveExamCode !== initialExamCode) {
-    mockResultsSummary = await getLearnerMockResultsByForm(
-      db,
-      learnerId,
-      effectiveExamCode
-    );
+    [mockResultsSummary, recallSummary] = canParallelize
+      ? await Promise.all([
+          getLearnerMockResultsByForm(db, learnerId, effectiveExamCode),
+          queryRecallSummary(effectiveExamCode),
+        ])
+      : [
+          await getLearnerMockResultsByForm(db, learnerId, effectiveExamCode),
+          await queryRecallSummary(effectiveExamCode),
+        ];
   }
   const effectiveGuideVersion =
     options?.examGuideVersion ??
@@ -2934,6 +2981,10 @@ export async function getCourseHomeForLearner(
     hasAnyMockResults: mockResultsSummary.hasAnyMockResult,
     practicedScenarioArchetypes: mockResultsSummary.practicedScenarioArchetypes,
     examCode: effectiveExamCode,
+    ...(resolvedOpenExams !== undefined ? { openExamCount: resolvedOpenExams.length } : {}),
+    ...(options?.requestedOpenExam !== undefined
+      ? { requestedOpenExam: options.requestedOpenExam }
+      : {}),
     topicStudyOrder,
     contractDomainCount:
       effectiveExamCode === 'ccar-f'

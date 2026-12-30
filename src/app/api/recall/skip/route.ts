@@ -96,6 +96,7 @@ export async function POST(request: Request) {
       const calendarCtx = readCalendarContextFromRequest(request);
       const result = await skipRecallForToday({
         learnerId: learner.learnerId,
+        examId: examCtx?.examCode ?? 'ccar-f',
         calendarCtx,
       });
       return NextResponse.json({ ok: true, ...result }, { status: 200 });

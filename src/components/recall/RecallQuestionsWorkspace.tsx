@@ -60,6 +60,7 @@ import {
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
+import { normalizeRecallExamId } from '@/lib/recall/links';
 import type {
   RecallAnswerRevealDTO,
   RecallQuestionMetaDTO,
@@ -78,6 +79,8 @@ export interface RecallQuestionsWorkspaceProps {
   initialMessageStatuses?: Record<string, StoredMessageStatus>;
   initialCitations: CitationRecord[];
   learnerEmail: string | null;
+  examId?: string;
+  courseHref?: string;
 }
 
 function makeClientId(prefix: string): string {
@@ -102,7 +105,10 @@ export function RecallQuestionsWorkspace({
   initialMessageStatuses = {},
   initialCitations,
   learnerEmail,
+  examId,
+  courseHref = '/course',
 }: RecallQuestionsWorkspaceProps) {
+  const resolvedExamId = normalizeRecallExamId(examId ?? initialSession.examId);
   const [sessionId] = useState(initialSession.sessionId);
   const [questions, setQuestions] = useState<RecallQuestionMetaDTO[]>(initialSession.questions);
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>(initialSession.surfaces);
@@ -261,7 +267,7 @@ export function RecallQuestionsWorkspace({
 
   const refreshRecallSession = useCallback(async (): Promise<PersistedSurfaceDTO[] | null> => {
     try {
-      const res = await fetch('/api/recall/session', {
+      const res = await fetch(`/api/recall/session?exam=${encodeURIComponent(resolvedExamId)}`, {
         method: 'GET',
         cache: 'no-store',
         credentials: 'same-origin',
@@ -283,7 +289,7 @@ export function RecallQuestionsWorkspace({
     } catch {
       return null;
     }
-  }, []);
+  }, [resolvedExamId]);
 
   const handleRefreshSurfaceState = useCallback(
     async (surfaceId: string): Promise<PersistedSurfaceDTO | null> => {
@@ -320,6 +326,7 @@ export function RecallQuestionsWorkspace({
             sessionId,
             action: 'go_to_question',
             questionIndex: targetIdx,
+            exam: resolvedExamId,
           }),
         });
         if (res.status === 401) {
@@ -337,7 +344,7 @@ export function RecallQuestionsWorkspace({
         setNavError("Couldn't switch questions. Try again.");
       }
     },
-    [questions.length, navBusy, sessionId]
+    [questions.length, navBusy, sessionId, resolvedExamId]
   );
 
   const handleFinishQuiz = useCallback(async () => {
@@ -354,6 +361,7 @@ export function RecallQuestionsWorkspace({
         body: JSON.stringify({
           sessionId,
           action: 'complete',
+          exam: resolvedExamId,
         }),
       });
       if (res.status === 401) {
@@ -378,7 +386,7 @@ export function RecallQuestionsWorkspace({
     } finally {
       setNavBusy(false);
     }
-  }, [navBusy, sessionId]);
+  }, [navBusy, sessionId, resolvedExamId]);
 
   const handleSubmitConceptCheck = useCallback(
     async (
@@ -401,6 +409,7 @@ export function RecallQuestionsWorkspace({
               ? { selectedOptionIds: selected }
               : { selectedOptionId: selected },
             submissionId: effectiveSubmissionId,
+            exam: resolvedExamId,
           }),
         });
       } catch {
@@ -481,7 +490,7 @@ export function RecallQuestionsWorkspace({
         );
       }
     },
-    [sessionId, refreshRecallSession]
+    [sessionId, refreshRecallSession, resolvedExamId]
   );
 
   const sendTutorTurn = useCallback(
@@ -556,6 +565,7 @@ export function RecallQuestionsWorkspace({
             quizQuestionIndex: curIdx,
             ...(projections.length > 0 ? { surfaceProjections: projections } : {}),
             messages: [userMsg],
+            exam: resolvedExamId,
           }),
         });
         if (preHeaderTimer) {
@@ -683,7 +693,7 @@ export function RecallQuestionsWorkspace({
         }
       }
     },
-    [sessionId, applyTutorUsage]
+    [sessionId, applyTutorUsage, resolvedExamId]
   );
 
   const handleStopTurn = useCallback(async () => {
@@ -700,10 +710,11 @@ export function RecallQuestionsWorkspace({
           sessionId,
           turnId: active.turnId,
           logicalTurnId: active.logicalTurnId,
+          exam: resolvedExamId,
         }),
       }).catch(() => {});
     }
-  }, [sessionId]);
+  }, [sessionId, resolvedExamId]);
 
   const handleContinueInChat = useCallback(() => {
     if (!stateRef.current.isDesktop) {
@@ -1149,7 +1160,7 @@ export function RecallQuestionsWorkspace({
                         surfaces={surfaces}
                         nextStep={{
                           kind: 'course_home',
-                          href: '/course',
+                          href: courseHref,
                           label: 'Back to course',
                           title: 'Course',
                         }}
@@ -1226,7 +1237,7 @@ export function RecallQuestionsWorkspace({
                         </button>
                       ) : (
                         <Link
-                          href="/course"
+                          href={courseHref}
                           data-testid="quiz-back-to-course-link"
                           className="btn-secondary gap-1.5"
                         >

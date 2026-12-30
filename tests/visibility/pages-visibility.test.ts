@@ -991,7 +991,13 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
-        { calendarCtx: null, releaseId: REL_CCARF }
+        expect.objectContaining({
+          calendarCtx: null,
+          releaseId: REL_CCARF,
+          examCode: 'ccar-f',
+          viewer: previewLearner,
+          requestedOpenExam: false,
+        })
       );
       expect(hoisted.activeReleaseQueries).toBe(1);
 
@@ -1112,24 +1118,28 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       await RecallQuestionsPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) });
       expect(hoisted.getOrCreateDailyRecallSession).toHaveBeenLastCalledWith({
         learnerId: ordinaryLearner.learnerId,
+        examId: 'ccar-f',
         calendarCtx: null,
         examContext: {
           examCode: 'ccar-f',
           releaseId: REL_CCARF,
           namespace: 'ns-pages-ccarf',
         },
+        openExams: expect.arrayContaining([expect.objectContaining({ examCode: 'ccar-f' })]),
         viewer: ordinaryLearner,
       });
 
       await RecallQuestionsPage({ searchParams: Promise.resolve({ exam: 'bogus' }) });
       expect(hoisted.getOrCreateDailyRecallSession).toHaveBeenLastCalledWith({
         learnerId: ordinaryLearner.learnerId,
+        examId: 'ccar-f',
         calendarCtx: null,
         examContext: {
           examCode: 'ccar-f',
           releaseId: REL_CCARF,
           namespace: 'ns-pages-ccarf',
         },
+        openExams: expect.arrayContaining([expect.objectContaining({ examCode: 'ccar-f' })]),
         viewer: ordinaryLearner,
       });
 
@@ -1141,20 +1151,30 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(previewHtml).toContain('rec_sess_1');
       expect(hoisted.getOrCreateDailyRecallSession).toHaveBeenLastCalledWith({
         learnerId: previewLearner.learnerId,
+        examId: 'demo-f',
         calendarCtx: null,
         examContext: {
           examCode: 'demo-f',
           releaseId: REL_DEMOF,
           namespace: 'ns-pages-demof',
         },
+        openExams: expect.arrayContaining([
+          expect.objectContaining({ examCode: 'ccar-f' }),
+          expect.objectContaining({ examCode: 'demo-f' }),
+        ]),
         viewer: previewLearner,
       });
 
-      // Existing (learner_id, todayLocalDate) row for closed or different exam -> service returns null -> redirects to /course
+      // Existing (learner_id, todayLocalDate) row for closed or different exam -> service returns null -> redirects using ?exam= rule
       hoisted.currentLearner = ordinaryLearner;
       hoisted.getOrCreateDailyRecallSession.mockResolvedValueOnce(null);
       await expect(
         RecallQuestionsPage({ searchParams: Promise.resolve({ exam: 'ccar-f' }) })
+      ).rejects.toMatchObject({ url: '/course?exam=ccar-f' });
+
+      hoisted.getOrCreateDailyRecallSession.mockResolvedValueOnce(null);
+      await expect(
+        RecallQuestionsPage({ searchParams: Promise.resolve({}) })
       ).rejects.toMatchObject({ url: '/course' });
     });
   });

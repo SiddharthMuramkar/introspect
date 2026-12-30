@@ -55,9 +55,42 @@ export interface RecallSessionItemInternal {
   answeredAt: string | null;
 }
 
+export const RECALL_DAILY_SESSION_CONFLICT_ERROR_CODE =
+  'recall_daily_session_conflict' as const;
+
+export const RECALL_DAILY_SESSION_CONFLICT_MESSAGE =
+  "Another course's daily questions are already open for today. Come back tomorrow, or return to your course.";
+
+/**
+ * Thrown when creating a second same-day recall session for another exam hits one of the
+ * pre-#219 legacy single-session-per-day unique constraints (`uq_tutor_sessions_learner_recall_date`
+ * or `recall_daily_sessions_learner_id_local_date_key`). Never names the other exam.
+ */
+export class RecallDailySessionConflictError extends Error {
+  readonly code = RECALL_DAILY_SESSION_CONFLICT_ERROR_CODE;
+  readonly constraint: string | null;
+
+  constructor(options?: { constraint?: string | null; message?: string }) {
+    super(options?.message ?? RECALL_DAILY_SESSION_CONFLICT_MESSAGE);
+    this.name = 'RecallDailySessionConflictError';
+    this.constraint = options?.constraint ?? null;
+  }
+}
+
+export function isRecallDailySessionConflictError(
+  err: unknown
+): err is RecallDailySessionConflictError {
+  if (err instanceof RecallDailySessionConflictError) return true;
+  if (err instanceof Error && err.name === 'RecallDailySessionConflictError') {
+    return true;
+  }
+  return false;
+}
+
 export interface RecallSessionStateDTO {
   dailySessionId: string;
   sessionId: string;
+  examId: string;
   localDate: string;
   contentReleaseId: string;
   currentQuestionIndex: number;

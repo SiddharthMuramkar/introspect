@@ -197,6 +197,17 @@ export async function PATCH(
         if (!examCtx) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
+        if (requestedExam !== null) {
+          const bodyExam = await requireExam(
+            learner,
+            { exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!bodyExam || bodyExam.examCode !== examCtx.examCode) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+        }
       } else {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
       }

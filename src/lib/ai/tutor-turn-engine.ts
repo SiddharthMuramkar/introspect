@@ -47,9 +47,11 @@ import {
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import { loadLessonFacts, loadLessonGuideDifferences } from '@/lib/content/lesson-facts';
-import type { ExamCode } from '@/lib/content/exam-registry';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import {
   getActiveReleasePair,
+  getReleasePairMetadata,
   type ActiveReleasePairDTO,
 } from '@/lib/content/projections';
 import type {
@@ -728,6 +730,24 @@ async function runProductionTutorTurnRegistered(
     { ok: true }
   >['context'] | null = null;
 
+  const resolveRecallExamId = async (
+    pinnedContentReleaseId: string
+  ): Promise<ExamCode> => {
+    if (params.examCode) return params.examCode;
+    const pool = await getDbPool();
+    const relRes = await pool.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [pinnedContentReleaseId]
+    );
+    const rawExamId = relRes.rows[0]?.exam_id;
+    if (!rawExamId) return 'ccar-f';
+    try {
+      return normalizeExamCode(rawExamId);
+    } catch {
+      return 'ccar-f';
+    }
+  };
+
   if (hasVerifiedSession && params.existingSession) {
     sessionRow = params.existingSession;
     const isDebrief = sessionRow.sessionKind === 'debrief';
@@ -735,14 +755,24 @@ async function runProductionTutorTurnRegistered(
     const resolvedActivePairPromise =
       params.activeReleasePair !== undefined
         ? Promise.resolve(params.activeReleasePair)
-        : getDbPool().then((pool) => getActiveReleasePair(pool));
+        : isRecallInit
+          ? resolveRecallExamId(sessionRow.pinnedContentReleaseId).then(async (examId) => {
+              const pool = await getDbPool();
+              const active = await activeReleaseForExam(examId, pool);
+              return active
+                ? getReleasePairMetadata(pool, active.releaseId, active.namespace)
+                : null;
+            })
+          : getDbPool().then((pool) => getActiveReleasePair(pool));
 
     if (isRecallInit) {
+      const recallExamId = await resolveRecallExamId(sessionRow.pinnedContentReleaseId);
       const [loadedRecall, loadedMessages, loadedSurfaces, loadedCitations, resolvedPair, hasUserMsg] =
         await Promise.all([
           getRecallQuestionContextForTutor({
             sessionId,
             learnerId,
+            examId: recallExamId,
             surfaceId: requestBody.widgetEvent?.surfaceId ?? null,
             questionIndex:
               typeof requestBody.quizQuestionIndex === 'number'
@@ -886,11 +916,19 @@ async function runProductionTutorTurnRegistered(
     }
 
     if (sessionRow.sessionKind === 'recall') {
+      const recallExamId = await resolveRecallExamId(sessionRow.pinnedContentReleaseId);
+      if (params.activeReleasePair === undefined) {
+        const active = await activeReleaseForExam(recallExamId, pool);
+        activePair = active
+          ? await getReleasePairMetadata(pool, active.releaseId, active.namespace)
+          : null;
+      }
       const [loadedRecall, loadedMessages, loadedSurfaces, loadedCitations] =
         await Promise.all([
           getRecallQuestionContextForTutor({
             sessionId,
             learnerId,
+            examId: recallExamId,
             surfaceId: requestBody.widgetEvent?.surfaceId ?? null,
             questionIndex:
               typeof requestBody.quizQuestionIndex === 'number'
@@ -1642,6 +1680,17 @@ async function runProductionTutorTurnRegistered(
       messageSources.stepSources.length > 0
         ? stepSourcesLines(messageSources.stepSources)
         : [];
+    const stepNoteLines = recallContext.stepNotes
+      ? [
+          ...(recallContext.stepNotes.targetConcept
+            ? [`- Target concept: ${recallContext.stepNotes.targetConcept}`]
+            : []),
+          ...(recallContext.stepNotes.checkGoal
+            ? [`- Check goal: ${recallContext.stepNotes.checkGoal}`]
+            : []),
+          ...recallContext.stepNotes.examTraps.map((trap) => `- Common trap: ${trap}`),
+        ]
+      : [];
     const immutableSystemPrompt = [
       'You are Introclaude, a concise, encouraging tutor helping the Learner review a question from an earlier lesson.',
       'Only the `search_docs` tool is available in this review view. Do not promise interactive widgets.',
@@ -1652,6 +1701,13 @@ async function runProductionTutorTurnRegistered(
       lessonCitationRulesSection(),
       ...(recallContext.answered && recallContext.twinTutorNotes
         ? ['', 'Author tutor notes (explain in your own words):', recallContext.twinTutorNotes]
+        : []),
+      ...(stepNoteLines.length > 0
+        ? [
+            '',
+            'Step teaching notes for this course (private notes; never reveal Lesson or Step names before the Learner answers):',
+            ...stepNoteLines,
+          ]
         : []),
       ...(factLines.length > 0
         ? [

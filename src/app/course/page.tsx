@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
 import { getCurrentLearner } from '@/lib/auth/session';
-import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { getDbPool } from '@/lib/db/pool';
 import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
@@ -37,22 +37,30 @@ export default async function CourseHomePage(props?: {
   const pool = await getDbPool();
   const cookieStore = await cookies();
   const calendarCtx = readCalendarContextFromCookies(cookieStore);
-  const data = await withExamVisibilityCache(async () => {
+  const { data, resolvedExamCode } = await withExamVisibilityCache(async () => {
+    const openExamList = await openExams(learner, pool);
     const requestedCtx = requestedExam
       ? await requireExam(learner, { exam: requestedExam }, pool)
       : null;
     const examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
-    return getCourseHomeForLearner(pool, learner.learnerId, {
+    const homeData = await getCourseHomeForLearner(pool, learner.learnerId, {
       calendarCtx,
-      ...(examCtx ? { releaseId: examCtx.releaseId } : {}),
+      ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
+      openExams: openExamList,
+      viewer: learner,
+      requestedOpenExam: Boolean(requestedCtx),
     });
+    return {
+      data: homeData,
+      resolvedExamCode: examCtx?.examCode ?? 'ccar-f',
+    };
   });
 
   const renderId = crypto.randomUUID();
   return (
     <>
       <RefreshOnBackNavigation renderId={renderId} />
-      <CourseHomeView data={data} learnerEmail={learner.email} />
+      <CourseHomeView data={data} learnerEmail={learner.email} examId={resolvedExamCode} />
     </>
   );
 }

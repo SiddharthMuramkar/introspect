@@ -21,11 +21,27 @@ import {
   type MasteryBand,
 } from '@/lib/mastery/types';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
+import { normalizeRecallExamId } from '@/lib/recall/links';
 import { getMasteryTextClass, getScoreTagClass } from '@/lib/ui/score-bands';
 
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
   learnerEmail: string | null;
+  examId?: string;
+}
+
+function deriveRecallExamIdFromCourseHome(data: CourseHomeDTO): string {
+  const ctaHref = data.primaryAction.ctaHref;
+  if (ctaHref) {
+    const queryIdx = ctaHref.indexOf('?');
+    if (queryIdx !== -1) {
+      const param = new URLSearchParams(ctaHref.slice(queryIdx + 1)).get('exam');
+      if (param && param.trim()) {
+        return normalizeRecallExamId(param);
+      }
+    }
+  }
+  return normalizeRecallExamId(data.course.examCode);
 }
 
 export interface ExamDomainRowStatus {
@@ -246,8 +262,11 @@ function formatTopicReviewFlagStatus(flags: readonly OpenReviewFlagDTO[]): strin
   return scorePart ? `Review suggested · ${scorePart}${suffix}` : `Review suggested${suffix}`;
 }
 
-export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
+export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
+  const resolvedExamId = normalizeRecallExamId(
+    examId ?? deriveRecallExamIdFromCourseHome(data)
+  );
   const heroLabel = primaryAction.label?.trim() || getDefaultPrimaryActionLabel(primaryAction);
   const showActiveMockCountdown =
     primaryAction.kind === 'resume_attempt' &&
@@ -431,7 +450,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                   >
                     {primaryAction.ctaLabel}
                   </Link>
-                  <CourseHomeSkipRecallControl />
+                  <CourseHomeSkipRecallControl examId={resolvedExamId} />
                 </div>
               ) : (
                 <div>
