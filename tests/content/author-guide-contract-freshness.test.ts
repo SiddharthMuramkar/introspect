@@ -763,12 +763,24 @@ describe('Author guide generated contract reference freshness (#204)', () => {
     const ccarf = getDefaultCcarFContract();
     expect(listProductionExamContracts()).toEqual([ccarf]);
     expect(generated).toContain(ccarf.blueprintLabel);
+    expect(generated).toContain(ccarf.courseSummary);
     expect(generated).toContain(ccarf.guide.docSlug);
     expect(generated).toContain(ccarf.guide.checkedDate);
     expect(generated).toContain(`$${ccarf.feeUsd}`);
+    for (const mock of ccarf.plannedMocks) {
+      expect(generated).toContain(`\`${mock.formId}\` (${mock.title})`);
+    }
+    for (const coldId of ccarf.coldBaselineFormIds) {
+      expect(generated).toContain(`\`${coldId}\``);
+    }
     for (const domain of ccarf.examDomains) {
       expect(generated).toContain(`\`${domain.domainId}\``);
+      expect(generated).toContain(`\`${domain.code}\``);
       expect(generated).toContain(`${domain.weightPercent}%`);
+      expect(generated).toContain(`| ${domain.plannedTopicCount} |`);
+      if (domain.taskStatementRange) {
+        expect(generated).toContain(`\`${domain.taskStatementRange}\``);
+      }
     }
     for (const ts of ccarf.taskStatements) {
       expect(generated).toContain(`\`${ts.taskStatementId}\``);

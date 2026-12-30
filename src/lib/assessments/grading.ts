@@ -2,7 +2,6 @@ import type { Pool, PoolClient } from 'pg';
 import {
   getExamContract,
   hasExamContract,
-  listRegisteredExamContracts,
 } from '@/lib/content/exam-contracts';
 import {
   listRegisteredExams,
@@ -28,7 +27,10 @@ import {
   registerImmutableReleaseCacheClearer,
   type DbQueryable,
 } from '@/lib/content/projections';
-import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import {
+  resolveExamContractForCourse,
+  safeNormalizeExamCode,
+} from '@/lib/course/exam-meta';
 import {
   formatAssessmentName,
   formatLearnerTitle,
@@ -75,19 +77,17 @@ const MANIFEST_BY_SLUG = new Map<string, CuratedDocEntry>(
   CURATED_CORPUS_MANIFEST.map((entry) => [entry.docSlug, entry])
 );
 
-const CANONICAL_DOMAIN_WEIGHT_BY_ID = new Map<string, number>(
-  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d.weightPercent])
-);
-
-function lookupFallbackDomainWeight(domainId: string | null): number {
+function lookupFallbackDomainWeightForExam(
+  examId: string | null | undefined,
+  examGuideVersion: string | null | undefined,
+  domainId: string | null
+): number {
   if (!domainId) return 0;
-  const canonical = CANONICAL_DOMAIN_WEIGHT_BY_ID.get(domainId);
-  if (canonical !== undefined) return canonical;
-  for (const contract of listRegisteredExamContracts()) {
-    const match = contract.examDomains.find((d) => d.domainId === domainId);
-    if (match) return match.weightPercent;
-  }
-  return 0;
+  const normalizedExam = safeNormalizeExamCode(examId);
+  if (!normalizedExam) return 0;
+  const contract = resolveExamContractForCourse(normalizedExam, examGuideVersion);
+  if (!contract) return 0;
+  return contract.examDomains.find((d) => d.domainId === domainId)?.weightPercent ?? 0;
 }
 
 const MAX_CACHED_TEACHING_CATALOG_RELEASES = 16;
@@ -123,6 +123,8 @@ export async function loadReleaseLessonTeachingCatalog(
     curriculum_order: number | string;
     domain_id: string | null;
     domain_weight_percent: number | string;
+    release_exam_id: string | null;
+    exam_guide_version: string | null;
   }>(
     `SELECT
        l.lesson_id,
@@ -138,8 +140,12 @@ export async function loadReleaseLessonTeachingCatalog(
          ELSE (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0))
        END AS curriculum_order,
        d.domain_id,
-       COALESCE(d.weight_percent, 0) AS domain_weight_percent
+       COALESCE(d.weight_percent, 0) AS domain_weight_percent,
+       cr.exam_id AS release_exam_id,
+       c.exam_guide_version AS exam_guide_version
      FROM lessons l
+     LEFT JOIN content_releases cr
+       ON cr.id = l.content_release_id
      LEFT JOIN topics t
        ON t.content_release_id = l.content_release_id
       AND t.topic_id = l.topic_id
@@ -170,7 +176,11 @@ export async function loadReleaseLessonTeachingCatalog(
     const domainWeightPercent =
       Number.isFinite(rawWeight) && rawWeight > 0
         ? rawWeight
-        : lookupFallbackDomainWeight(row.domain_id);
+        : lookupFallbackDomainWeightForExam(
+            row.release_exam_id,
+            row.exam_guide_version,
+            row.domain_id
+          );
     catalog.set(
       row.lesson_id,
       buildLessonTeachingCatalogEntry({

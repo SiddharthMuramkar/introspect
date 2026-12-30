@@ -2007,8 +2007,13 @@ async function runProductionTutorTurnRegistered(
   } else if (lessonLoadedContext) {
     const activeGuideVersion =
       lessonGuideDifferences.length > 0 && activePair?.contentReleaseId
-        ? (await getCourseOutline(await getDbPool(), activePair.contentReleaseId))?.course
-            .examGuideVersion
+        ? (
+            await getCourseOutline(
+              await getDbPool(),
+              activePair.contentReleaseId,
+              activeExamCode
+            )
+          )?.course.examGuideVersion
         : undefined;
     const systemPromptParams = {
       lesson: lessonLoadedContext.lesson,

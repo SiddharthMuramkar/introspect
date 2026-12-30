@@ -1046,18 +1046,30 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       // Visitor with closed ?exam=demo-f vs unknown ?exam=bogus -> both fall back to ccar-f
       hoisted.currentLearner = null;
       await CourseOverviewPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) });
-      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(expect.anything(), REL_CCARF);
+      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
+        expect.anything(),
+        REL_CCARF,
+        'ccar-f'
+      );
       expect(hoisted.getExamWords).toHaveBeenLastCalledWith(expect.anything(), REL_CCARF);
       expect(hoisted.getGuideDifferences).toHaveBeenLastCalledWith(expect.anything(), REL_CCARF);
       expect(hoisted.getCourseHomeForLearner).not.toHaveBeenCalled();
 
       await CourseOverviewPage({ searchParams: Promise.resolve({ exam: 'bogus' }) });
-      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(expect.anything(), REL_CCARF);
+      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
+        expect.anything(),
+        REL_CCARF,
+        'ccar-f'
+      );
 
       // Preview learner with omitted ?exam= still defaults to ccar-f (never chosen_exam_id)
       hoisted.currentLearner = previewLearner;
       await CourseOverviewPage();
-      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(expect.anything(), REL_CCARF);
+      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
+        expect.anything(),
+        REL_CCARF,
+        'ccar-f'
+      );
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
@@ -1077,7 +1089,11 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
 
       // Preview learner with ?exam=demo-f opens hidden release
       await CourseOverviewPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) });
-      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(expect.anything(), REL_DEMOF);
+      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
+        expect.anything(),
+        REL_DEMOF,
+        'demo-f'
+      );
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
@@ -1099,7 +1115,11 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       await setDemoLiveSince(new Date('2026-12-15T00:00:00Z'));
       hoisted.currentLearner = null;
       await CourseOverviewPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) });
-      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(expect.anything(), REL_DEMOF);
+      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
+        expect.anything(),
+        REL_DEMOF,
+        'demo-f'
+      );
       expect(hoisted.getExamWords).toHaveBeenLastCalledWith(expect.anything(), REL_DEMOF);
       expect(hoisted.getGuideDifferences).toHaveBeenLastCalledWith(expect.anything(), REL_DEMOF);
     });

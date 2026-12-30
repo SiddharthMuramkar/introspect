@@ -226,6 +226,7 @@ export interface CourseOutlineDTO {
     taskStatements: Array<{
       taskStatementId: string;
       title: string;
+      learnerLabel?: string | null;
       description: string;
       examGuideVersion: string;
       isV12Addition: boolean;
@@ -502,25 +503,34 @@ export async function getActiveReleasePair(
 
 /**
  * Returns the public Course outline (domains, task statements, topics, lesson summaries,
- * topic test summaries, and mock exam summaries) for the active or pinned content_release_id.
+ * topic test summaries, and mock exam summaries) for a published `(content_release_id, exam_id)` pair.
+ *
+ * App callers supply both `releaseId` and `examId`; mismatches return `null` without caching.
+ * Legacy test calls that omit `examId` derive the exam from the selected release's `content_releases.exam_id`
+ * (or the active `'ccar-f'` release when both arguments are omitted).
  */
 export async function getCourseOutline(
   db: DbQueryable,
-  releaseId?: string
+  releaseId?: string,
+  examId?: ExamCode | string
 ): Promise<CourseOutlineDTO | null> {
-  const poolHandle = isPoolInstance(db) ? db : null;
-  if (releaseId && poolHandle) {
-    const cached = courseOutlinePoolCache.get(poolHandle)?.get(releaseId);
-    if (cached) {
-      return structuredClone(cached);
-    }
-  }
+  const expectedExamCode: ExamCode | null =
+    examId !== undefined ? normalizeExamCode(examId) : null;
+  const effectiveExpectedExam: ExamCode | null =
+    expectedExamCode ?? (!releaseId ? 'ccar-f' : null);
 
-  const targetReleaseId = releaseId ?? (await resolveTargetReleaseId(db, undefined));
+  let targetReleaseId = releaseId;
+  if (!targetReleaseId) {
+    const active = await activeReleaseForExam(effectiveExpectedExam ?? 'ccar-f', db);
+    targetReleaseId = active?.releaseId;
+  }
   if (!targetReleaseId) return null;
 
-  if (!releaseId && poolHandle) {
-    const cached = courseOutlinePoolCache.get(poolHandle)?.get(targetReleaseId);
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (poolHandle && effectiveExpectedExam !== null) {
+    const cached = courseOutlinePoolCache
+      .get(poolHandle)
+      ?.get(`${targetReleaseId}\0${effectiveExpectedExam}`);
     if (cached) {
       return structuredClone(cached);
     }
@@ -534,17 +544,38 @@ export async function getCourseOutline(
     summary: string;
     out_of_scope_rules_json: Array<Record<string, unknown>>;
     metadata_json: Record<string, unknown> | null;
+    release_exam_id: string;
   }>(
-    `SELECT course_id, title, exam_code, exam_guide_version, summary,
-            out_of_scope_rules_json, metadata_json
-       FROM courses
-      WHERE content_release_id = $1
-      ORDER BY course_id ASC
+    `SELECT c.course_id, c.title, c.exam_code, c.exam_guide_version, c.summary,
+            c.out_of_scope_rules_json, c.metadata_json, cr.exam_id AS release_exam_id
+       FROM courses c
+       JOIN content_releases cr
+         ON cr.id = c.content_release_id
+      WHERE c.content_release_id = $1
+        AND ($2::text IS NULL OR cr.exam_id = $2)
       LIMIT 1`,
-    [targetReleaseId]
+    [targetReleaseId, effectiveExpectedExam]
   );
   const courseRow = courseRes.rows[0];
   if (!courseRow) return null;
+
+  const resolvedExamId: ExamCode =
+    effectiveExpectedExam ??
+    (() => {
+      try {
+        return normalizeExamCode(courseRow.release_exam_id);
+      } catch {
+        return normalizeExamCode(courseRow.exam_code);
+      }
+    })();
+
+  const cacheKey = `${targetReleaseId}\0${resolvedExamId}`;
+  if (poolHandle && effectiveExpectedExam === null) {
+    const cached = courseOutlinePoolCache.get(poolHandle)?.get(cacheKey);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
 
   const rawTopicLearnerTitles =
     courseRow.metadata_json &&
@@ -598,12 +629,15 @@ export async function getCourseOutline(
       task_statement_id: string;
       domain_id: string;
       title: string;
+      learner_label: string | null;
       description: string;
       exam_guide_version: string;
       is_v1_2_addition: boolean;
       display_order: number;
     }>(
-      `SELECT task_statement_id, domain_id, title, description, exam_guide_version,
+      `SELECT task_statement_id, domain_id, title,
+              NULLIF(BTRIM(to_jsonb(task_statements) ->> 'learner_label'), '') AS learner_label,
+              description, exam_guide_version,
               is_v1_2_addition, display_order
          FROM task_statements
         WHERE content_release_id = $1
@@ -744,6 +778,7 @@ export async function getCourseOutline(
     list.push({
       taskStatementId: row.task_statement_id,
       title: row.title,
+      ...(row.learner_label ? { learnerLabel: row.learner_label } : {}),
       description: row.description,
       examGuideVersion: row.exam_guide_version,
       isV12Addition: row.is_v1_2_addition,
@@ -883,7 +918,7 @@ export async function getCourseOutline(
   if (poolHandle) {
     setBoundedCacheEntry(
       getPoolScopedMap(courseOutlinePoolCache, poolHandle),
-      targetReleaseId,
+      cacheKey,
       structuredClone(outline)
     );
   }
@@ -1353,7 +1388,6 @@ export async function getReleaseOutOfScopeRules(
          ON cr.id = c.content_release_id
       WHERE c.content_release_id = $1
         AND ($2::text IS NULL OR cr.exam_id = $2)
-      ORDER BY c.course_id ASC
       LIMIT 1`,
     [releaseId, normalizedExamId]
   );

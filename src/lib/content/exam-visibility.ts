@@ -329,7 +329,6 @@ async function fetchActiveReleaseRowsUncached(
        SELECT exam_guide_version
          FROM courses
         WHERE content_release_id = ar.content_release_id
-        ORDER BY course_id ASC
         LIMIT 1
      ) c ON TRUE
      ORDER BY ar.singleton_id ASC`
@@ -629,7 +628,6 @@ export async function examOfAttempt(
        SELECT exam_guide_version
          FROM courses
         WHERE content_release_id = a.pinned_content_release_id
-        ORDER BY course_id ASC
         LIMIT 1
      ) c ON TRUE
      WHERE a.id = $1
@@ -720,4 +718,36 @@ export async function activeReleaseForExam(
     releaseId: matchingRow.contentReleaseId,
     namespace: matchingRow.pineconeNamespace,
   };
+}
+
+/**
+ * Checks whether `releaseId` is currently the active live release in `active_release`
+ * (optionally constrained to `examCode`), routing through the sole request-path
+ * `active_release` reader (#206, #212, #213).
+ */
+export async function isReleaseActiveForExam(
+  releaseId: string,
+  examCode?: string,
+  db?: VisibilityDbQueryable,
+  options?: ExamVisibilityOptions
+): Promise<boolean> {
+  const trimmedReleaseId = releaseId.trim();
+  if (!trimmedReleaseId) {
+    return false;
+  }
+
+  let normalizedCode: ExamCode | null = null;
+  if (examCode !== undefined) {
+    normalizedCode = tryNormalizeExamCode(examCode);
+    if (normalizedCode === null) {
+      return false;
+    }
+  }
+
+  const rows = await loadActiveReleaseRows(db, options);
+  return rows.some(
+    (row) =>
+      row.contentReleaseId === trimmedReleaseId &&
+      (normalizedCode === null || row.examId === normalizedCode)
+  );
 }

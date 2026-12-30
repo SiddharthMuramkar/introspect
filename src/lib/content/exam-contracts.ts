@@ -38,10 +38,35 @@ export interface ExamGuideMetadata {
 
 export interface ExamContractDomain {
   readonly domainId: string;
+  /**
+   * Short display code (e.g., `'D1'`). Always present on registered contracts (`RegisteredExamContractDomain`).
+   */
+  readonly code?: string;
   readonly title: string;
   readonly weightPercent: number;
   readonly plainLabel: string;
   readonly displayOrder: number;
+  /**
+   * Planned Topic count for this domain in the exam contract. Always present on registered contracts (`RegisteredExamContractDomain`).
+   */
+  readonly plannedTopicCount?: number;
+  readonly taskStatementRange?: string;
+}
+
+export interface RegisteredExamContractDomain extends ExamContractDomain {
+  readonly code: string;
+  readonly plannedTopicCount: number;
+}
+
+export interface ExamContractPlannedMock {
+  readonly formId: string;
+  readonly stableFormId: string;
+  readonly title: string;
+  readonly timeLimitSeconds: number;
+  readonly scenarioCount: number;
+  readonly itemCount: number;
+  readonly displayOrder: number;
+  readonly description: string;
 }
 
 export interface ExamContractTaskStatement {
@@ -176,6 +201,11 @@ export interface ExamContract {
   readonly fullName: string;
   readonly shortName: string;
   readonly blueprintLabel: string;
+  /**
+   * Fallback course summary used when the release `courses.summary` is empty (#213).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly courseSummary?: string;
   readonly prerequisiteExamCode: ExamCode | null;
   readonly guestLessonId: string;
   readonly guide: ExamGuideMetadata;
@@ -183,6 +213,16 @@ export interface ExamContract {
   readonly taskStatements: readonly ExamContractTaskStatement[];
   readonly inventory: ExamInventoryCounts;
   readonly mockShape: ExamMockShape;
+  /**
+   * Planned Mock Exam slots (populated for Architect Foundations; empty for flat-mock exams) (#213).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly plannedMocks?: readonly ExamContractPlannedMock[];
+  /**
+   * Stable/form IDs treated as optional cold-baseline practice mocks (`['mock-exam-1']` for Architect Foundations; `[]` for flat-mock exams) (#213).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly coldBaselineFormIds?: readonly string[];
   readonly feeUsd: number;
   readonly cognitiveMix: ExamCognitiveMix;
   readonly minGradedItemsPerTaskStatement: number;
@@ -211,6 +251,10 @@ export interface ExamContract {
  * `corpusManifest` (reconciled with `allowedDocSlugs`) and `examWordPatterns`.
  */
 export interface RegisteredExamContract extends ExamContract {
+  readonly courseSummary: string;
+  readonly examDomains: readonly RegisteredExamContractDomain[];
+  readonly plannedMocks: readonly ExamContractPlannedMock[];
+  readonly coldBaselineFormIds: readonly string[];
   readonly corpusManifest: readonly CuratedDocEntry[];
   readonly examWordPatterns: readonly ExamWordPatternSpec[];
 }
@@ -350,6 +394,7 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
   fullName: 'Claude Certified Architect – Foundations',
   shortName: 'Architect – Foundations',
   blueprintLabel: 'CCAR-F v1.2',
+  courseSummary: 'Interactive preparation course covering all five exam areas.',
   prerequisiteExamCode: null,
   guestLessonId: 'topic-1-1-lesson-1',
   guide: {
@@ -361,38 +406,53 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
   examDomains: [
     {
       domainId: 'd1',
+      code: 'D1',
       title: 'Agentic Architecture & Orchestration',
       weightPercent: 27,
       plainLabel: 'How agents work, alone and in teams',
       displayOrder: 1,
+      plannedTopicCount: 4,
+      taskStatementRange: '1.1–1.7',
     },
     {
       domainId: 'd2',
+      code: 'D2',
       title: 'Tool Design & MCP Integration',
       weightPercent: 18,
       plainLabel: 'Giving Claude tools it can use without mistakes',
       displayOrder: 2,
+      plannedTopicCount: 4,
+      taskStatementRange: '2.1–2.5',
     },
     {
       domainId: 'd3',
+      code: 'D3',
       title: 'Claude Code Configuration & Workflows',
       weightPercent: 20,
       plainLabel: 'Setting up Claude Code for a real project',
       displayOrder: 3,
+      plannedTopicCount: 4,
+      taskStatementRange: '3.1–3.6',
     },
     {
       domainId: 'd4',
+      code: 'D4',
       title: 'Prompt Engineering & Structured Output',
       weightPercent: 20,
       plainLabel: 'Asking clearly and getting answers you can use',
       displayOrder: 4,
+      plannedTopicCount: 4,
+      taskStatementRange: '4.1–4.6',
     },
     {
       domainId: 'd5',
+      code: 'D5',
       title: 'Context Management & Reliability',
       weightPercent: 15,
       plainLabel: 'Keeping long tasks on track',
       displayOrder: 5,
+      plannedTopicCount: 3,
+      taskStatementRange: '5.1–5.6',
     },
   ],
   taskStatements: [
@@ -642,6 +702,53 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
     allowsMultipleResponse: false,
     requiredTaskStatementsPerMock: ['3.1', '3.6', '5.1'],
   },
+  plannedMocks: [
+    {
+      formId: 'mock-exam-1',
+      stableFormId: 'mock-exam-1',
+      title: 'Mock exam 1',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 1,
+      description:
+        'Optional baseline or full-length timed mock exam across 4 enterprise scenarios.',
+    },
+    {
+      formId: 'mock-exam-2',
+      stableFormId: 'mock-exam-2',
+      title: 'Mock exam 2',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 2,
+      description:
+        'Original 60-question, 120-minute mock exam without the Tutor across 4 enterprise scenarios.',
+    },
+    {
+      formId: 'mock-exam-3',
+      stableFormId: 'mock-exam-3',
+      title: 'Mock exam 3',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 3,
+      description:
+        'Original 60-question, 120-minute mock exam without the Tutor covering all 5 exam areas.',
+    },
+    {
+      formId: 'mock-exam-4',
+      stableFormId: 'mock-exam-4',
+      title: 'Mock exam 4',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 4,
+      description:
+        'Final full-length mock exam without the Tutor covering all 30 exam objectives.',
+    },
+  ],
+  coldBaselineFormIds: ['mock-exam-1'],
   feeUsd: 125,
   cognitiveMix: {
     foundational: 0.2,
@@ -1162,6 +1269,7 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
   fullName: 'Claude Certified Demo – Foundations',
   shortName: 'Demo – Foundations',
   blueprintLabel: 'DEMO-F v1.0',
+  courseSummary: 'Interactive preparation course for Claude Certified Demo – Foundations.',
   prerequisiteExamCode: null,
   guestLessonId: 'topic-1-1-lesson-1',
   guide: {
@@ -1173,59 +1281,75 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
   examDomains: [
     {
       domainId: 'demof-d1',
+      code: 'D1',
       title: 'Demo Foundations Core Requests',
       weightPercent: 14,
       plainLabel: 'Sending your first structured requests',
       displayOrder: 1,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d2',
+      code: 'D2',
       title: 'Demo Prompt Clarity & Framing',
       weightPercent: 12,
       plainLabel: 'Writing instructions Claude follows cleanly',
       displayOrder: 2,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d3',
+      code: 'D3',
       title: 'Demo Tool Definitions & Results',
       weightPercent: 14,
       plainLabel: 'Defining safe tools and handling replies',
       displayOrder: 3,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d4',
+      code: 'D4',
       title: 'Demo Structured Output Schemas',
       weightPercent: 12,
       plainLabel: 'Getting reliable JSON back every time',
       displayOrder: 4,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d5',
+      code: 'D5',
       title: 'Demo Streaming & Interactive Loops',
       weightPercent: 12,
       plainLabel: 'Handling incremental replies and events',
       displayOrder: 5,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d6',
+      code: 'D6',
       title: 'Demo Context Sizing & Caching',
       weightPercent: 12,
       plainLabel: 'Keeping long conversations fast and lean',
       displayOrder: 6,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d7',
+      code: 'D7',
       title: 'Demo Evaluation & Error Recovery',
       weightPercent: 12,
       plainLabel: 'Checking outputs and handling edge cases',
       displayOrder: 7,
+      plannedTopicCount: 1,
     },
     {
       domainId: 'demof-d8',
+      code: 'D8',
       title: 'Demo Deployment & Guardrails',
       weightPercent: 12,
       plainLabel: 'Running safely in production apps',
       displayOrder: 8,
+      plannedTopicCount: 1,
     },
   ],
   taskStatements: [
@@ -1319,6 +1443,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
     allowsMultipleResponse: true,
     requiredTaskStatementsPerMock: [],
   },
+  plannedMocks: [],
+  coldBaselineFormIds: [],
   feeUsd: 125,
   cognitiveMix: {
     foundational: 0.2,

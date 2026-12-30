@@ -451,7 +451,7 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     const text = stripHtml(html);
 
     expect(mockedRedirect).not.toHaveBeenCalled();
-    expect(mockedContent.getCourseOutline).toHaveBeenCalledWith(fakePool);
+    expect(mockedContent.getCourseOutline).toHaveBeenCalledWith(fakePool, undefined, 'ccar-f');
     expect(mockedCourseHome.getCourseHomeForLearner).not.toHaveBeenCalled();
     expect(html).toContain('href="/sign-in"');
     expect(html).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
