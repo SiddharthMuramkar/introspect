@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { z } from 'zod';
+import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/surface-ids';
+import { normalizeExamCode, type ExamCode } from './exam-registry';
 import {
   computeCanonicalSha256,
   computeItemContentSha256,
@@ -21,7 +23,10 @@ import {
   SyllabusSchema,
   TopicTestSchema,
   WidgetAssetSchema,
+  validateEntityIdForExam,
+  validateWidgetSurfaceKeyLength,
   type BlindSolveRecordDocument,
+  type ClosedEntityIdKind,
   type ContentApprovalDocument,
   type ExamWordEntryDocument,
   type GuideDifferenceEntryDocument,
@@ -300,6 +305,7 @@ export async function loadContentRelease(
   // 1. Syllabus
   const syllabusPath = await resolveContentFilePath(manifest.syllabus, publicDir, privateDir, false);
   const syllabus = await readAndParseYaml(syllabusPath, SyllabusSchema, manifest.syllabus);
+  const examCode: ExamCode = normalizeExamCode(syllabus.exam_code);
 
   const topicById = new Map(syllabus.topics.map((t) => [t.topic_id, t]));
   const taskStatementById = new Map(
@@ -309,7 +315,20 @@ export async function loadContentRelease(
 
   // 2. Widget assets
   const assetsById = new Map<string, LoadedWidgetAsset>();
+  const stageSurfaceKeyOwner = new Map<string, string>();
+  const inlineSurfaceKeyOwner = new Map<string, string>();
   const crossIssues: string[] = [];
+
+  const checkClosedEntityId = (
+    kind: ClosedEntityIdKind,
+    id: string,
+    context: string
+  ) => {
+    const err = validateEntityIdForExam(kind, id, examCode);
+    if (err) {
+      crossIssues.push(`${context}: ${err}`);
+    }
+  };
 
   for (const relAssetPath of manifest.widget_assets) {
     const assetPath = await resolveContentFilePath(relAssetPath, publicDir, privateDir, false);
@@ -318,7 +337,46 @@ export async function loadContentRelease(
       crossIssues.push(`Duplicate widget asset_id "${asset.asset_id}"`);
       continue;
     }
+
+    checkClosedEntityId('widget_asset', asset.asset_id, `Widget asset "${asset.asset_id}"`);
+    checkClosedEntityId('lesson', asset.lesson_id, `Widget asset "${asset.asset_id}" lesson_id`);
+    if (asset.widget_kind === 'concept_check' && asset.twin_of_asset_id) {
+      checkClosedEntityId(
+        'widget_asset',
+        asset.twin_of_asset_id,
+        `Widget asset "${asset.asset_id}" twin_of_asset_id`
+      );
+    }
+
+    const surfaceLenErr = validateWidgetSurfaceKeyLength(asset.asset_id);
+    if (surfaceLenErr) {
+      crossIssues.push(surfaceLenErr);
+    }
+    const stageKey = makeStageSurfaceId(asset.asset_id);
+    const prevStageOwner = stageSurfaceKeyOwner.get(stageKey);
+    if (prevStageOwner && prevStageOwner !== asset.asset_id) {
+      crossIssues.push(
+        `Widget surface key collision: "${asset.asset_id}" and "${prevStageOwner}" both map to stage key "${stageKey}"`
+      );
+    } else {
+      stageSurfaceKeyOwner.set(stageKey, asset.asset_id);
+    }
+    const inlineKey = makeInlineSurfaceId(asset.asset_id);
+    const prevInlineOwner = inlineSurfaceKeyOwner.get(inlineKey);
+    if (prevInlineOwner && prevInlineOwner !== asset.asset_id) {
+      crossIssues.push(
+        `Widget surface key collision: "${asset.asset_id}" and "${prevInlineOwner}" both map to inline key "${inlineKey}"`
+      );
+    } else {
+      inlineSurfaceKeyOwner.set(inlineKey, asset.asset_id);
+    }
+
     for (const tsId of asset.task_statement_ids) {
+      checkClosedEntityId(
+        'task_statement',
+        tsId,
+        `Widget asset "${asset.asset_id}" task_statement_ids`
+      );
       if (!taskStatementById.has(tsId)) {
         crossIssues.push(
           `Widget asset "${asset.asset_id}" references unknown task_statement_id "${tsId}"`
@@ -343,6 +401,9 @@ export async function loadContentRelease(
     const lessonPath = await resolveContentFilePath(relLessonPath, publicDir, privateDir, false);
     const lesson = await readAndParseYaml(lessonPath, LessonSchema, relLessonPath);
 
+    checkClosedEntityId('lesson', lesson.lesson_id, `Lesson "${lesson.lesson_id}"`);
+    checkClosedEntityId('topic', lesson.topic_id, `Lesson "${lesson.lesson_id}" topic_id`);
+
     if (lessonIds.has(lesson.lesson_id)) {
       crossIssues.push(`Duplicate lesson_id "${lesson.lesson_id}"`);
     }
@@ -359,9 +420,37 @@ export async function loadContentRelease(
       crossIssues.push(`Lesson "${lesson.lesson_id}" references unknown topic_id "${lesson.topic_id}"`);
     }
     for (const tsId of lesson.task_statement_ids) {
+      checkClosedEntityId(
+        'task_statement',
+        tsId,
+        `Lesson "${lesson.lesson_id}" task_statement_ids`
+      );
       if (!taskStatementById.has(tsId)) {
         crossIssues.push(
           `Lesson "${lesson.lesson_id}" references unknown task_statement_id "${tsId}"`
+        );
+      }
+    }
+    for (const aid of lesson.widget_asset_ids) {
+      checkClosedEntityId(
+        'widget_asset',
+        aid,
+        `Lesson "${lesson.lesson_id}" widget_asset_ids`
+      );
+    }
+    for (const qid of lesson.quiz_asset_ids) {
+      checkClosedEntityId(
+        'widget_asset',
+        qid,
+        `Lesson "${lesson.lesson_id}" quiz_asset_ids`
+      );
+    }
+    for (const beat of lesson.teaching_beats) {
+      for (const aid of beat.asset_ids) {
+        checkClosedEntityId(
+          'widget_asset',
+          aid,
+          `Lesson "${lesson.lesson_id}" beat "${beat.beat_id}" asset_ids`
         );
       }
     }
@@ -571,6 +660,41 @@ export async function loadContentRelease(
     contextLabel: string,
     allowedTopicTaskStatements?: Set<string>
   ) => {
+    checkClosedEntityId('item', item.item_id, `${contextLabel} item_id`);
+    if (item.supersedes) {
+      checkClosedEntityId(
+        'item',
+        item.supersedes.item_id,
+        `${contextLabel} item "${item.item_id}" supersedes.item_id`
+      );
+    }
+    if (item.slot_id) {
+      checkClosedEntityId(
+        'slot',
+        item.slot_id,
+        `${contextLabel} item "${item.item_id}" slot_id`
+      );
+    }
+    checkClosedEntityId(
+      'task_statement',
+      item.primary_task_statement_id,
+      `${contextLabel} item "${item.item_id}" primary_task_statement_id`
+    );
+    for (const secId of item.secondary_task_statement_ids) {
+      checkClosedEntityId(
+        'task_statement',
+        secId,
+        `${contextLabel} item "${item.item_id}" secondary_task_statement_ids`
+      );
+    }
+    for (const step of item.teaching_steps ?? []) {
+      checkClosedEntityId(
+        'lesson',
+        step.lesson_id,
+        `${contextLabel} item "${item.item_id}" teaching_steps.lesson_id`
+      );
+    }
+
     if (globalItemIds.has(item.item_id)) {
       crossIssues.push(`Duplicate item_id "${item.item_id}" (${contextLabel})`);
     }
@@ -603,6 +727,21 @@ export async function loadContentRelease(
   for (const relTestPath of publicOnly ? [] : manifest.topic_tests) {
     const testPath = await resolveContentFilePath(relTestPath, publicDir, privateDir, true);
     const tt = await readAndParseYaml(testPath, TopicTestSchema, relTestPath);
+
+    checkClosedEntityId('topic_test', tt.form_id, `Topic Test "${tt.form_id}" form_id`);
+    checkClosedEntityId(
+      'topic_test',
+      tt.stable_form_id,
+      `Topic Test "${tt.form_id}" stable_form_id`
+    );
+    checkClosedEntityId('topic', tt.topic_id, `Topic Test "${tt.form_id}" topic_id`);
+    if (tt.after_lesson_id !== undefined) {
+      checkClosedEntityId(
+        'lesson',
+        tt.after_lesson_id,
+        `Topic Test "${tt.form_id}" after_lesson_id`
+      );
+    }
 
     if (formIds.has(tt.form_id)) crossIssues.push(`Duplicate form_id "${tt.form_id}"`);
     formIds.add(tt.form_id);
@@ -648,6 +787,13 @@ export async function loadContentRelease(
     const mockPath = await resolveContentFilePath(relMockPath, publicDir, privateDir, true);
     const mockManifest = await readAndParseYaml(mockPath, MockExamManifestSchema, relMockPath);
 
+    checkClosedEntityId('mock_exam', mockManifest.form_id, `Mock Exam "${mockManifest.form_id}" form_id`);
+    checkClosedEntityId(
+      'mock_exam',
+      mockManifest.stable_form_id,
+      `Mock Exam "${mockManifest.form_id}" stable_form_id`
+    );
+
     if (formIds.has(mockManifest.form_id)) {
       crossIssues.push(`Duplicate form_id "${mockManifest.form_id}"`);
     }
@@ -687,6 +833,11 @@ export async function loadContentRelease(
         scenario = scenarioRef;
       }
 
+      checkClosedEntityId(
+        'scenario',
+        scenario.scenario_id,
+        `Mock Exam "${mockManifest.form_id}" scenario_id`
+      );
       if (scenarioIds.has(scenario.scenario_id)) {
         crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
       }
@@ -730,10 +881,41 @@ export async function loadContentRelease(
     );
     guideDifferences = diffDoc.differences;
 
+    for (const domainEntry of diffDoc.domains ?? []) {
+      checkClosedEntityId(
+        'domain',
+        domainEntry.domain_id,
+        `Guide differences domains entry "${domainEntry.domain_id}"`
+      );
+    }
+    for (const watched of diffDoc.new_watched_urls ?? []) {
+      for (const diffId of watched.diff_ids) {
+        checkClosedEntityId(
+          'guide_difference',
+          diffId,
+          `Guide differences new_watched_urls diff_id "${diffId}"`
+        );
+      }
+    }
+
     for (const diff of guideDifferences) {
-      if (!taskStatementById.has(diff.exam_objective)) {
+      checkClosedEntityId('guide_difference', diff.id, `Guide difference "${diff.id}" id`);
+      checkClosedEntityId('domain', diff.domain_id, `Guide difference "${diff.id}" domain_id`);
+      checkClosedEntityId(
+        'task_statement',
+        diff.exam_objective,
+        `Guide difference "${diff.id}" exam_objective`
+      );
+      checkClosedEntityId('lesson', diff.lesson_id, `Guide difference "${diff.id}" lesson_id`);
+
+      const objectiveTs = taskStatementById.get(diff.exam_objective);
+      if (!objectiveTs) {
         crossIssues.push(
           `Guide difference "${diff.id}" references unknown exam_objective "${diff.exam_objective}"`
+        );
+      } else if (diff.domain_id !== objectiveTs.domain_id) {
+        crossIssues.push(
+          `Guide difference "${diff.id}" declares domain_id "${diff.domain_id}" but exam_objective "${diff.exam_objective}" belongs to "${objectiveTs.domain_id}"`
         );
       }
       const lesson = lessonById.get(diff.lesson_id);
@@ -772,6 +954,8 @@ export async function loadContentRelease(
     examWords = wordsDoc.entries;
 
     for (const entry of examWords) {
+      checkClosedEntityId('exam_word', entry.id, `Exam word "${entry.id}" id`);
+      checkClosedEntityId('lesson', entry.lesson_id, `Exam word "${entry.id}" lesson_id`);
       const lesson = lessonById.get(entry.lesson_id);
       if (!lesson) {
         crossIssues.push(
@@ -825,6 +1009,12 @@ export async function loadContentRelease(
       questionDifferences = qDiffDoc.item_to_diff;
       const diffIdSet = new Set(guideDifferences.map((d) => d.id));
       for (const [itemId, diffId] of Object.entries(questionDifferences)) {
+        checkClosedEntityId('item', itemId, `Question difference mapping item_id "${itemId}"`);
+        checkClosedEntityId(
+          'guide_difference',
+          diffId,
+          `Question difference mapping diff_id "${diffId}"`
+        );
         if (!diffIdSet.has(diffId)) {
           crossIssues.push(
             `Question difference mapping for "${itemId}" references unknown diff_id "${diffId}"`

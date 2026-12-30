@@ -1,0 +1,36 @@
+asset_id: demof_quiz_stop_rules
+lesson_id: demof-core-requests-lesson-1
+widget_kind: concept_check
+title: "Quiz 2: Required Token Limit"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/demo-f-v1.0"
+    scope_constraint: standard
+check_id: chk_demof_quiz_2
+check_kind: single_choice
+covers_beat_id: step_switching_facts
+prompt_markdown: "A developer builds a valid payload with model, system, and messages, plus a local trace header, but omits max_tokens. What should they fix first?"
+options:
+  - option_id: opt_g6n2r9v4
+    label: "Remove the local trace header before calling the endpoint."
+  - option_id: opt_j3k8m5w1
+    label: "Move system text into the first user turn."
+  - option_id: opt_z7b4p2x6
+    label: "Add an integer max_tokens cap to the request body."
+  - option_id: opt_f9c1h6t3
+    label: "Wrap the model name inside an array of strings."
+server_only:
+  correct_option_ids:
+    - opt_z7b4p2x6
+  per_option_rationales:
+    opt_g6n2r9v4: "Optional local trace headers do not fix a missing required max_tokens parameter."
+    opt_j3k8m5w1: "Moving system rules into a user turn weakens separation and still leaves max_tokens missing."
+    opt_z7b4p2x6: "Every Messages API call requires an explicit integer max_tokens limit to succeed."
+    opt_f9c1h6t3: "The model parameter must be a single string identifier, not an array."
+  explanation_summary: "Messages API requests reject calls missing max_tokens, so adding an explicit integer cap comes first."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "exam-guide/demo-f-v1.0"
+      scope_constraint: standard

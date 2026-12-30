@@ -1,0 +1,42 @@
+asset_id: demof_request_blocks_diagram
+lesson_id: demof-core-requests-lesson-1
+widget_kind: architecture_diagram
+title: "Messages Request Map"
+subtitle: "Top-level fields and message content blocks"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/demo-f-v1.0"
+    scope_constraint: standard
+layout: dag_lr
+nodes:
+  - id: req_root
+    label: "Request Body"
+    detail: "model + max_tokens"
+    role: user
+  - id: sys_field
+    label: "system"
+    detail: "Top-level steady rules"
+    role: policy
+  - id: msg_list
+    label: "messages[]"
+    detail: "Alternating user/assistant turns"
+    role: agent
+  - id: content_blocks
+    label: "content[]"
+    detail: "Typed text or tool blocks"
+    role: tool
+edges:
+  - from: req_root
+    to: sys_field
+    label: "Sets policy"
+    kind: data
+  - from: req_root
+    to: msg_list
+    label: "Holds turns"
+    kind: data
+  - from: msg_list
+    to: content_blocks
+    label: "Contains blocks"
+    kind: data

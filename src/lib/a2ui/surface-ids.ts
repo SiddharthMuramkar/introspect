@@ -8,6 +8,8 @@
 export const CCAF_CATALOG_ID =
   'https://introspect.app/catalogs/ccaf/v1/catalog.json' as const;
 
+export const MAX_SURFACE_ID_LENGTH = 60 as const;
+
 /** Same pattern as `isValidUax31Identifier` in `@a2ui/web_core`; a test compares the two. */
 const UAX31_IDENTIFIER = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 

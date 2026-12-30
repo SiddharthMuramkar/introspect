@@ -1,0 +1,35 @@
+asset_id: demof_request_shape_check
+lesson_id: demof-core-requests-lesson-1
+widget_kind: concept_check
+title: "Valid Messages API Request Shape"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/demo-f-v1.0"
+    scope_constraint: standard
+check_id: chk_demof_request_shape
+check_kind: single_choice
+prompt_markdown: "Which top-level layout sends steady policy guidance and a user prompt cleanly in a Messages API call?"
+options:
+  - option_id: opt_k7m2p9x4
+    label: "Set system at the top level, include max_tokens, and put the prompt in messages."
+  - option_id: opt_r3v8n5q1
+    label: "Place a role system entry inside messages and omit max_tokens."
+  - option_id: opt_w9c4j2t6
+    label: "Send only a messages array without model or max_tokens fields."
+  - option_id: opt_b6f1z8h3
+    label: "Put the model name inside a text block inside messages."
+server_only:
+  correct_option_ids:
+    - opt_k7m2p9x4
+  per_option_rationales:
+    opt_k7m2p9x4: "The Messages API expects system, model, and max_tokens at the top level alongside the messages array."
+    opt_r3v8n5q1: "The messages array only accepts user and assistant roles, and max_tokens is a required field."
+    opt_w9c4j2t6: "Both model and max_tokens are required top-level parameters on every Messages API request."
+    opt_b6f1z8h3: "The model identifier is a top-level request field rather than a content block inside messages."
+  explanation_summary: "Place system, model, and max_tokens at the top level of the request body and keep conversation turns in messages."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "exam-guide/demo-f-v1.0"
+      scope_constraint: standard

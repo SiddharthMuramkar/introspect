@@ -71,6 +71,15 @@ export interface SubtreeCheckResult {
   reason?: string;
 }
 
+export interface OutOfScopeSubtreeCheckOptions {
+  /**
+   * When `false`, skips exam-scoped `ccar-f` §17 URL-subtree rules and enforces ONLY
+   * site-wide rules (`authored_content_forbidden`).
+   * Defaults to `true` so existing callers and direct tests keep `ccar-f` strictness unchanged.
+   */
+  includeExamScopedRules?: boolean;
+}
+
 function isExactExamGuidePdfUrl(parsed: URL): boolean {
   return (
     `${parsed.origin}${parsed.pathname}` === EXAM_GUIDE_V1_2_PDF_URL &&
@@ -111,8 +120,10 @@ const UNSAFE_DECODED_PATH_CHAR_RE = /[\s\p{Cc}\\?#]/u;
  */
 export function detectOutOfScopeSubtree(
   rawUrl: string,
-  docSlug?: string
+  docSlug?: string,
+  options?: OutOfScopeSubtreeCheckOptions
 ): SubtreeCheckResult {
+  const includeExamScopedRules = options?.includeExamScopedRules ?? true;
   let pathToInspect = rawUrl;
   try {
     const parsed = new URL(rawUrl.trim());
@@ -129,6 +140,9 @@ export function detectOutOfScopeSubtree(
   const decodedSlug = docSlug ? decodePercentEncoding(docSlug).decoded : undefined;
 
   for (const rule of OUT_OF_SCOPE_SUBTREE_RULES) {
+    if (!includeExamScopedRules && rule.ruleId !== 'authored_content_forbidden') {
+      continue;
+    }
     if (rule.pattern.test(pathToInspect) || rule.pattern.test(decodedPath)) {
       return {
         excluded: true,
@@ -200,9 +214,12 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
  * fully percent-decoded, or that decodes to unexpected delimiters, is never allowed, because
  * the subtree rules cannot inspect it reliably.
  */
-export function isAllowedOfficialUrl(rawUrl: string | null | undefined): boolean {
+export function isAllowedOfficialUrl(
+  rawUrl: string | null | undefined,
+  options?: OutOfScopeSubtreeCheckOptions
+): boolean {
   if (typeof rawUrl !== 'string' || !isAllowedOfficialHostUrl(rawUrl)) return false;
   const { decoded, complete } = decodePercentEncoding(new URL(rawUrl.trim()).pathname);
   if (!complete || UNSAFE_DECODED_PATH_CHAR_RE.test(decoded)) return false;
-  return !detectOutOfScopeSubtree(rawUrl).excluded;
+  return !detectOutOfScopeSubtree(rawUrl, undefined, options).excluded;
 }

@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/surface-ids';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import {
   ContentValidationError,
   assertPathStrictlyContained,
@@ -10,6 +12,7 @@ import {
 import {
   hasValidAdjudication,
   validateOpaqueOptionId,
+  validateWidgetSurfaceKeyLength,
   type MockExamItemDocument,
   type SourceRefInput,
   type TopicTestItemDocument,
@@ -17,8 +20,10 @@ import {
 import { findSimulatorListProblems } from '@/lib/ai/another-way-simulators';
 import { listAuthoredTutorRefs } from '@/lib/content/authored-tutor-refs';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
-import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
+import {
+  detectOutOfScopeSubtree,
+  isAllowedOfficialUrl,
+} from '@/lib/lesson/official-urls';
 import {
   detectDuplicateAndSampleMatches,
   loadSampleFingerprintsFile,
@@ -32,7 +37,12 @@ import { runLessonFactsCheck } from './lesson-facts-check';
 import { TEACHING_STEP_CHECK_MODE, resolveReleaseGateMode, type QaGateMode } from './gate-config';
 import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
-import { scanSection17Exclusions, type Section17ScanInput } from './section17-scanner';
+import {
+  scanSection17Exclusions,
+  type Section17ScanInput,
+  type Section17Violation,
+  type SyllabusOutOfScopeRuleLike,
+} from './section17-scanner';
 import { runTeachingStepCheck } from './teaching-step-check';
 import type {
   DraftPrQaReport,
@@ -55,6 +65,85 @@ const NEGATIVE_STEM_UPPERCASE_RE = /\b(?:NOT|EXCEPT|LEAST|FALSE)\b/;
 const NEGATIVE_STEM_PHRASE_RE =
   /\b(?:which\b[^?.!]*\b(?:not|except|least|false)|all of the following[^?.!]*except|least likely|least effective|least appropriate|is false|are false)\b/i;
 const SIMULATION_LAB_STALE_NEXT_RE = /\bclick\s+["'“”‘`]?next\b(?!\s+step\b)/i;
+const URL_IN_TEXT_RE = /https?:\/\/[^\s"'<>)\]]+/gi;
+
+function escapeRegExpForScope(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Scope scanner for non-`ccar-f` exams in draft validation:
+ * skips built-in `ccar-f` §17 text patterns and exam-scoped URL-subtree rules while
+ * still enforcing site-wide `authored_content_forbidden` URLs in text and every
+ * syllabus-declared `out_of_scope_rules` keyword.
+ */
+function scanNonCcarFScopeExclusions(
+  inputs: ReadonlyArray<Section17ScanInput>,
+  syllabusRules: ReadonlyArray<SyllabusOutOfScopeRuleLike> = []
+): Section17Violation[] {
+  const violations: Section17Violation[] = [];
+  const seenKeys = new Set<string>();
+
+  const dynamicKeywordRules: Array<{ ruleId: string; title: string; keyword: string; regex: RegExp }> = [];
+  for (const rule of syllabusRules) {
+    for (const kw of rule.keywords) {
+      const trimmed = kw.trim();
+      if (trimmed.length < 3) continue;
+      dynamicKeywordRules.push({
+        ruleId: rule.rule_id,
+        title: rule.title,
+        keyword: trimmed,
+        regex: new RegExp(`(?<![a-z0-9_])${escapeRegExpForScope(trimmed)}(?![a-z0-9_])`, 'i'),
+      });
+    }
+  }
+
+  const record = (v: Section17Violation) => {
+    const key = `${v.targetType}:${v.targetId}:${v.field}:${v.ruleId}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    violations.push(v);
+  };
+
+  for (const input of inputs) {
+    if (!input.text || !input.text.trim()) continue;
+
+    // 1. Site-wide authored_content_forbidden URLs in text (skipping ccar-f exam-scoped rules)
+    const urls = input.text.match(URL_IN_TEXT_RE) ?? [];
+    for (const rawUrl of urls) {
+      const subtree = detectOutOfScopeSubtree(rawUrl, undefined, {
+        includeExamScopedRules: false,
+      });
+      if (subtree.excluded) {
+        record({
+          targetType: input.targetType,
+          targetId: input.targetId,
+          field: input.field,
+          ruleId: subtree.ruleId ?? 'authored_content_forbidden',
+          matchedText: '[redacted_url]',
+          reason: `References forbidden authored-content URL path (${subtree.ruleId ?? 'authored_content_forbidden'})`,
+        });
+      }
+    }
+
+    // 2. Syllabus-declared out_of_scope_rules keywords
+    for (const kwRule of dynamicKeywordRules) {
+      const match = kwRule.regex.exec(input.text);
+      if (match) {
+        record({
+          targetType: input.targetType,
+          targetId: input.targetId,
+          field: input.field,
+          ruleId: kwRule.ruleId,
+          matchedText: match[0],
+          reason: `Matches syllabus out_of_scope_rule "${kwRule.ruleId}" (${kwRule.title}) keyword "${kwRule.keyword}"`,
+        });
+      }
+    }
+  }
+
+  return violations;
+}
 
 export interface ValidateContentReleaseOptions {
   publicDir: string;
@@ -205,6 +294,24 @@ export function runGuideDifferencesAndExamWordsQaCheck(
     loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts])
   );
 
+  let examCode: ExamCode | null = null;
+  try {
+    examCode = normalizeExamCode(loaded.syllabus.exam_code);
+  } catch (err) {
+    findings.push({
+      code: 'UNKNOWN_EXAM_CODE',
+      severity: 'blocker',
+      category: 'schema',
+      targetType: 'syllabus',
+      targetId: loaded.syllabus.course_id,
+      message:
+        err instanceof Error
+          ? err.message
+          : `Unknown syllabus exam_code "${loaded.syllabus.exam_code}"`,
+    });
+  }
+  const isCcarF = examCode === 'ccar-f';
+
   const guideDifferences = loaded.guideDifferences ?? [];
   const examWords = loaded.examWords ?? [];
   const questionDifferences = loaded.questionDifferences ?? {};
@@ -232,19 +339,8 @@ export function runGuideDifferencesAndExamWordsQaCheck(
         countQaWords(diff.exam_guide_says) +
         countQaWords(diff.today_says);
 
-      const expectedDomain = `d${diff.exam_objective.split('.')[0]}`;
-      if (diff.domain_id !== expectedDomain) {
-        findings.push({
-          code: 'GUIDE_DIFFERENCE_DOMAIN_MISMATCH',
-          severity: 'blocker',
-          category: 'guide_differences',
-          targetType: 'guide_differences',
-          targetId: diff.id,
-          message: `Guide difference "${diff.id}" declares domain_id "${diff.domain_id}" but exam_objective "${diff.exam_objective}" belongs to "${expectedDomain}"`,
-        });
-      }
-
-      if (tsById.size > 0 && !tsById.has(diff.exam_objective)) {
+      const objectiveTs = tsById.get(diff.exam_objective);
+      if (!objectiveTs) {
         findings.push({
           code: 'GUIDE_DIFFERENCE_UNKNOWN_OBJECTIVE',
           severity: 'blocker',
@@ -252,6 +348,15 @@ export function runGuideDifferencesAndExamWordsQaCheck(
           targetType: 'guide_differences',
           targetId: diff.id,
           message: `Guide difference "${diff.id}" references unknown exam_objective "${diff.exam_objective}"`,
+        });
+      } else if (diff.domain_id !== objectiveTs.domain_id) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_DOMAIN_MISMATCH',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Guide difference "${diff.id}" declares domain_id "${diff.domain_id}" but exam_objective "${diff.exam_objective}" belongs to "${objectiveTs.domain_id}"`,
         });
       }
 
@@ -288,7 +393,7 @@ export function runGuideDifferencesAndExamWordsQaCheck(
         }
       }
 
-      if (!isAllowedOfficialUrl(diff.doc_url)) {
+      if (!isAllowedOfficialUrl(diff.doc_url, { includeExamScopedRules: isCcarF })) {
         findings.push({
           code: 'GUIDE_DIFFERENCE_UNOFFICIAL_URL',
           severity: 'blocker',
@@ -392,7 +497,7 @@ export function runGuideDifferencesAndExamWordsQaCheck(
         }
       }
 
-      if (!isAllowedOfficialUrl(entry.doc_url)) {
+      if (!isAllowedOfficialUrl(entry.doc_url, { includeExamScopedRules: isCcarF })) {
         findings.push({
           code: 'EXAM_WORD_UNOFFICIAL_URL',
           severity: 'blocker',
@@ -480,6 +585,24 @@ export function runDraftPrQaOnLoadedRelease(
   const section17BoundaryFlags: Section17BoundaryFlag[] = [];
   const sampleFingerprints = options?.sampleFingerprints ?? [];
   const strictGateModes = options?.strictGateModes ?? options?.releaseMode ?? false;
+
+  let examCode: ExamCode | null = null;
+  try {
+    examCode = normalizeExamCode(loaded.syllabus.exam_code);
+  } catch (err) {
+    blockers.push({
+      code: 'UNKNOWN_EXAM_CODE',
+      severity: 'blocker',
+      category: 'schema',
+      targetType: 'syllabus',
+      targetId: loaded.syllabus.course_id,
+      message:
+        err instanceof Error
+          ? err.message
+          : `Unknown syllabus exam_code "${loaded.syllabus.exam_code}"`,
+    });
+  }
+  const isCcarF = examCode === 'ccar-f';
 
   if (options?.releaseMode) {
     const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints);
@@ -1028,12 +1151,69 @@ export function runDraftPrQaOnLoadedRelease(
   // ============================================================================
   let widgetDryRunsExecuted = 0;
   const totalWidgetAssets = loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0);
+  const stageSurfaceKeyOwner = new Map<string, string>();
+  const inlineSurfaceKeyOwner = new Map<string, string>();
 
   for (const bundle of loaded.lessons) {
     const topic = topicById.get(bundle.lesson.topic_id);
-    const examDomain = topic?.domain_id ?? 'd1';
 
     for (const loadedAsset of bundle.assets) {
+      const assetId = loadedAsset.asset.asset_id;
+      const surfaceKeyLenErr = validateWidgetSurfaceKeyLength(assetId);
+      if (surfaceKeyLenErr) {
+        blockers.push({
+          code: 'WIDGET_SURFACE_KEY_TOO_LONG',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: assetId,
+          message: surfaceKeyLenErr,
+        });
+      }
+      const stageKey = makeStageSurfaceId(assetId);
+      const prevStageOwner = stageSurfaceKeyOwner.get(stageKey);
+      if (prevStageOwner && prevStageOwner !== assetId) {
+        blockers.push({
+          code: 'WIDGET_SURFACE_KEY_COLLISION',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: assetId,
+          message: `Widget surface key collision: "${assetId}" and "${prevStageOwner}" both map to stage key "${stageKey}"`,
+        });
+      } else {
+        stageSurfaceKeyOwner.set(stageKey, assetId);
+      }
+      const inlineKey = makeInlineSurfaceId(assetId);
+      const prevInlineOwner = inlineSurfaceKeyOwner.get(inlineKey);
+      if (prevInlineOwner && prevInlineOwner !== assetId) {
+        blockers.push({
+          code: 'WIDGET_SURFACE_KEY_COLLISION',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: assetId,
+          message: `Widget surface key collision: "${assetId}" and "${prevInlineOwner}" both map to inline key "${inlineKey}"`,
+        });
+      } else {
+        inlineSurfaceKeyOwner.set(inlineKey, assetId);
+      }
+
+      const primaryTsId = loadedAsset.asset.task_statement_ids[0];
+      const examDomain =
+        (primaryTsId ? tsById.get(primaryTsId)?.domain_id : undefined) ?? topic?.domain_id;
+      if (!examDomain) {
+        blockers.push({
+          code: 'UNKNOWN_ASSET_EXAM_DOMAIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: assetId,
+          message: `Cannot resolve examDomain for widget asset "${assetId}" (topic_id="${bundle.lesson.topic_id}", primary task_statement_id="${primaryTsId ?? ''}")`,
+        });
+        continue;
+      }
+
       widgetDryRunsExecuted += 1;
       const dryRun = runWidgetAssetQaDryRun(loadedAsset.asset, examDomain);
       if (!dryRun.ok) {
@@ -1080,7 +1260,9 @@ export function runDraftPrQaOnLoadedRelease(
   ) => {
     for (const ref of refs) {
       const docSlug = ref.ref_value.split('#')[0];
-      const subtree = detectOutOfScopeSubtree(ref.ref_value, docSlug);
+      const subtree = detectOutOfScopeSubtree(ref.ref_value, docSlug, {
+        includeExamScopedRules: isCcarF,
+      });
       if (subtree.excluded) {
         blockers.push({
           code: 'SECTION_17_EXCLUSION_VIOLATION',
@@ -1088,7 +1270,7 @@ export function runDraftPrQaOnLoadedRelease(
           category: 'section_17',
           targetType,
           targetId,
-          message: `Excluded §17 source_ref subtree on ${targetType}:${targetId} (${field}, rule=${subtree.ruleId ?? 'sec17_excluded_subtree'}): ${subtree.reason ?? 'out-of-scope documentation subtree'}`,
+          message: `Excluded source_ref subtree on ${targetType}:${targetId} (${field}, rule=${subtree.ruleId ?? 'sec17_excluded_subtree'}): ${subtree.reason ?? 'out-of-scope documentation subtree'}`,
           detail: { ruleId: subtree.ruleId ?? 'sec17_excluded_subtree', field },
         });
       }
@@ -1104,6 +1286,27 @@ export function runDraftPrQaOnLoadedRelease(
     for (const { field, ref } of listAuthoredTutorRefs(lesson)) {
       if (field !== 'excluded_source_refs') {
         checkOutOfScopeSourceRefs('lesson', lesson.lesson_id, field, [ref]);
+      }
+    }
+    for (const fact of lesson.checked_facts ?? []) {
+      if (fact.official_url) {
+        const subtree = detectOutOfScopeSubtree(fact.official_url, undefined, {
+          includeExamScopedRules: isCcarF,
+        });
+        if (subtree.excluded) {
+          blockers.push({
+            code: 'SECTION_17_EXCLUSION_VIOLATION',
+            severity: 'blocker',
+            category: 'section_17',
+            targetType: 'lesson',
+            targetId: lesson.lesson_id,
+            message: `Excluded checked_facts official_url on lesson:${lesson.lesson_id} (checked_facts.${fact.id}.official_url, rule=${subtree.ruleId ?? 'sec17_excluded_subtree'}): ${subtree.reason ?? 'out-of-scope documentation subtree'}`,
+            detail: {
+              ruleId: subtree.ruleId ?? 'sec17_excluded_subtree',
+              field: `checked_facts.${fact.id}.official_url`,
+            },
+          });
+        }
       }
     }
     sec17Inputs.push(
@@ -1432,7 +1635,9 @@ export function runDraftPrQaOnLoadedRelease(
     }
   }
 
-  const sec17Matches = scanSection17Exclusions(sec17Inputs, loaded.syllabus.out_of_scope_rules);
+  const sec17Matches = isCcarF
+    ? scanSection17Exclusions(sec17Inputs, loaded.syllabus.out_of_scope_rules)
+    : scanNonCcarFScopeExclusions(sec17Inputs, loaded.syllabus.out_of_scope_rules);
   for (const v of sec17Matches) {
     const key = `${v.targetType}:${v.targetId}`;
     const hasBoundaryNote = boundaryNoteTargets.has(key);
@@ -1457,7 +1662,10 @@ export function runDraftPrQaOnLoadedRelease(
           requireRuleId: true,
         });
 
-    if (hasBoundaryNote || hasSection17Adjudication) {
+    if (
+      v.ruleId !== 'authored_content_forbidden' &&
+      (hasBoundaryNote || hasSection17Adjudication)
+    ) {
       section17BoundaryFlags.push({
         targetType: v.targetType,
         targetId: v.targetId,
@@ -1753,8 +1961,10 @@ export function runDraftPrQaOnLoadedRelease(
     for (const scen of mock.scenarios) {
       for (const item of scen.items) {
         if (item.status !== 'active') continue;
-        const d = `d${item.primary_task_statement_id.split('.')[0]}` as keyof typeof split;
-        if (d in split) split[d] += 1;
+        const domainId = tsById.get(item.primary_task_statement_id)?.domain_id;
+        if (domainId && domainId in split) {
+          split[domainId as keyof typeof split] += 1;
+        }
       }
     }
     mockDomainSplits[mock.form_id] = split;

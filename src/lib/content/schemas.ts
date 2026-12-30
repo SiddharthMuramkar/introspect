@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_SURFACE_ID_LENGTH } from '@/lib/a2ui/surface-ids';
 import {
   FINISHED_EXAMPLE_MAX_ANNOTATIONS,
   FINISHED_EXAMPLE_MAX_LINES,
@@ -11,6 +12,15 @@ import {
 } from '@/lib/a2ui/finished-example';
 import { RequestLabSchema, WhatIfLabSchema } from '@/lib/labs/lab-schemas';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import {
+  examOfId,
+  findReservedExamPrefix,
+  getExamRegistryEntry,
+  hasReservedExamPrefix,
+  listRegisteredExams,
+  normalizeExamCode,
+  type ExamCode,
+} from './exam-registry';
 import { SCENARIO_ARCHETYPES, type ScenarioArchetype } from './scenario-archetypes';
 
 /**
@@ -74,10 +84,199 @@ export const CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS = [
   '5.1', '5.2', '5.3', '5.4', '5.5', '5.6',
 ] as const;
 
+// ============================================================================
+// Entity-ID Grammar, Prefixed Rules & 60-Character Widget Surface Key Cap (#204)
+// ============================================================================
+
+export const CCAR_F_DOMAIN_ID_RE = /^d[1-5]$/;
+export const CCAR_F_TASK_STATEMENT_ID_RE = /^[1-5]\.[1-9]$/;
+export const NON_CCAR_F_DOMAIN_SUFFIX_RE = /^d[1-8]$/;
+export const NON_CCAR_F_HYPHEN_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const NON_CCAR_F_WIDGET_SLUG_RE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+export const NON_CCAR_F_DIGITS_NN_RE = /^[0-9]{2,}$/;
+export const NON_CCAR_F_POSITIVE_INT_N_RE = /^[1-9][0-9]*$/;
+const NON_CCAR_F_ITEM_SUFFIX_RE = /^q-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{2,}$/;
+const NON_CCAR_F_SLOT_SUFFIX_RE = /^slot-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{2,}$/;
+
+export const WIDGET_SURFACE_KEY_MAX_LENGTH = MAX_SURFACE_ID_LENGTH;
+
+export type ClosedEntityIdKind =
+  | 'domain'
+  | 'task_statement'
+  | 'topic'
+  | 'lesson'
+  | 'exam_word'
+  | 'guide_difference'
+  | 'topic_test'
+  | 'mock_exam'
+  | 'item'
+  | 'slot'
+  | 'widget_asset'
+  | 'scenario';
+
+/**
+ * Ensures neither `stage_<asset_id>` nor `inline_<asset_id>` exceeds the 60-character
+ * A2UI surface-key cap. Returns an error message on failure, or `null` when valid.
+ */
+export function validateWidgetSurfaceKeyLength(assetId: string): string | null {
+  const trimmed = assetId.trim();
+  const stageKey = `stage_${trimmed}`;
+  const inlineKey = `inline_${trimmed}`;
+  if (stageKey.length > WIDGET_SURFACE_KEY_MAX_LENGTH) {
+    return `Widget asset_id "${trimmed}" produces stage key "${stageKey}" (${stageKey.length} chars), exceeding the ${WIDGET_SURFACE_KEY_MAX_LENGTH}-character limit`;
+  }
+  if (inlineKey.length > WIDGET_SURFACE_KEY_MAX_LENGTH) {
+    return `Widget asset_id "${trimmed}" produces inline key "${inlineKey}" (${inlineKey.length} chars), exceeding the ${WIDGET_SURFACE_KEY_MAX_LENGTH}-character limit`;
+  }
+  return null;
+}
+
+/**
+ * Validates a closed-list entity ID against the exact format, prefix, and clash rules
+ * for `examCode`. Returns an error message on failure, or `null` when valid.
+ */
+export function validateEntityIdForExam(
+  kind: ClosedEntityIdKind,
+  rawId: string,
+  examCode: ExamCode
+): string | null {
+  const id = rawId.trim();
+  if (!id) {
+    return `${kind} ID cannot be empty`;
+  }
+
+  const entry = getExamRegistryEntry(examCode);
+
+  if (examCode === 'ccar-f') {
+    const reservedPrefix = findReservedExamPrefix(id);
+    if (reservedPrefix) {
+      return `ccar-f ${kind} ID "${id}" must not begin with reserved exam prefix "${reservedPrefix}"`;
+    }
+    if (kind === 'domain' && !CCAR_F_DOMAIN_ID_RE.test(id)) {
+      return `ccar-f domain_id "${id}" must be d1..d5`;
+    }
+    if (kind === 'task_statement' && !CCAR_F_TASK_STATEMENT_ID_RE.test(id)) {
+      return `ccar-f task_statement_id "${id}" must match <domain>.<number> (1.1..5.9)`;
+    }
+    if (kind === 'widget_asset') {
+      return validateWidgetSurfaceKeyLength(id);
+    }
+    return null;
+  }
+
+  let owner: ExamCode;
+  try {
+    owner = examOfId(id);
+  } catch (err) {
+    return `${examCode} ${kind} ID "${id}" uses an unregistered exam prefix (${
+      err instanceof Error ? err.message : String(err)
+    })`;
+  }
+  if (owner !== examCode) {
+    const expectedPrefix = kind === 'widget_asset' ? entry.widgetPrefix : entry.idPrefix;
+    return `${examCode} ${kind} ID "${id}" belongs to exam "${owner}" (expected prefix "${expectedPrefix}")`;
+  }
+
+  if (kind === 'widget_asset') {
+    const widgetPrefix = entry.widgetPrefix!;
+    if (!id.startsWith(widgetPrefix)) {
+      return `${examCode} widget asset_id "${id}" must begin with lowercase underscore prefix "${widgetPrefix}"`;
+    }
+    const slug = id.slice(widgetPrefix.length);
+    if (!NON_CCAR_F_WIDGET_SLUG_RE.test(slug)) {
+      return `${examCode} widget asset_id "${id}" must match ${widgetPrefix}<slug> using lowercase letters, digits, and single underscores only (no hyphens)`;
+    }
+    return validateWidgetSurfaceKeyLength(id);
+  }
+
+  const idPrefix = entry.idPrefix!;
+  if (!id.startsWith(idPrefix)) {
+    return `${examCode} ${kind} ID "${id}" must begin with lowercase prefix "${idPrefix}"`;
+  }
+  const rest = id.slice(idPrefix.length);
+
+  switch (kind) {
+    case 'domain':
+      if (!NON_CCAR_F_DOMAIN_SUFFIX_RE.test(rest)) {
+        return `${examCode} domain_id "${id}" must match ${idPrefix}d1..${idPrefix}d8`;
+      }
+      return null;
+    case 'task_statement':
+    case 'topic':
+    case 'lesson':
+    case 'exam_word':
+    case 'guide_difference':
+    case 'scenario':
+      if (!NON_CCAR_F_HYPHEN_SLUG_RE.test(rest)) {
+        return `${examCode} ${kind} ID "${id}" must match ${idPrefix}<slug> using lowercase letters, digits, and single hyphens`;
+      }
+      return null;
+    case 'topic_test':
+      if (!rest.startsWith('tt-') || !NON_CCAR_F_HYPHEN_SLUG_RE.test(rest.slice(3))) {
+        return `${examCode} topic_test ID "${id}" must match ${idPrefix}tt-<slug>`;
+      }
+      return null;
+    case 'mock_exam':
+      if (!rest.startsWith('mock-') || !NON_CCAR_F_POSITIVE_INT_N_RE.test(rest.slice(5))) {
+        return `${examCode} mock_exam ID "${id}" must match ${idPrefix}mock-<N> (positive integer N >= 1, no leading zeros)`;
+      }
+      return null;
+    case 'item':
+      if (!NON_CCAR_F_ITEM_SUFFIX_RE.test(rest)) {
+        return `${examCode} item_id "${id}" must match ${idPrefix}q-<slug>-<NN> (two or more zero-padded digits)`;
+      }
+      return null;
+    case 'slot':
+      if (!NON_CCAR_F_SLOT_SUFFIX_RE.test(rest)) {
+        return `${examCode} slot_id "${id}" must match ${idPrefix}slot-<slug>-<NN> (two or more zero-padded digits)`;
+      }
+      return null;
+  }
+}
+
+function isValidActivePrefixedDomainId(id: string): boolean {
+  for (const entry of listRegisteredExams()) {
+    if (entry.idPrefix && id.startsWith(entry.idPrefix)) {
+      return NON_CCAR_F_DOMAIN_SUFFIX_RE.test(id.slice(entry.idPrefix.length));
+    }
+  }
+  return false;
+}
+
+function isValidActivePrefixedTaskStatementId(id: string): boolean {
+  for (const entry of listRegisteredExams()) {
+    if (entry.idPrefix && id.startsWith(entry.idPrefix)) {
+      return NON_CCAR_F_HYPHEN_SLUG_RE.test(id.slice(entry.idPrefix.length));
+    }
+  }
+  return false;
+}
+
+export const ExamDomainIdSchema = z
+  .string()
+  .trim()
+  .superRefine((val, ctx) => {
+    if (CCAR_F_DOMAIN_ID_RE.test(val) || isValidActivePrefixedDomainId(val)) {
+      return;
+    }
+    ctx.addIssue({
+      code: 'custom',
+      message: `domain_id "${val}" must be d1..d5 (ccar-f) or <p>-d1..<p>-d8 for an active registered exam`,
+    });
+  });
+
 export const TaskStatementIdSchema = z
   .string()
   .trim()
-  .regex(/^[1-5]\.[1-9]$/, 'Task Statement ID must match <domain>.<number> (e.g. 1.4, 5.6)');
+  .superRefine((val, ctx) => {
+    if (CCAR_F_TASK_STATEMENT_ID_RE.test(val) || isValidActivePrefixedTaskStatementId(val)) {
+      return;
+    }
+    ctx.addIssue({
+      code: 'custom',
+      message: `Task Statement ID "${val}" must match <domain>.<number> (1.1..5.9) or <p>-<slug> for an active registered exam`,
+    });
+  });
 
 export const Sha256HexSchema = z
   .string()
@@ -184,7 +383,7 @@ export const OutOfScopeRuleSchema = z
 
 export const ExamDomainSchema = z
   .object({
-    domain_id: z.string().trim().regex(/^d[1-5]$/, 'domain_id must be d1..d5'),
+    domain_id: ExamDomainIdSchema,
     title: z.string().trim().min(1),
     weight_percent: z.number().int().min(1).max(100),
     display_order: z.number().int().min(1),
@@ -194,8 +393,17 @@ export const ExamDomainSchema = z
 export const TaskStatementSchema = z
   .object({
     task_statement_id: TaskStatementIdSchema,
-    domain_id: z.string().trim().regex(/^d[1-5]$/),
+    domain_id: ExamDomainIdSchema,
     title: z.string().trim().min(1),
+    learner_label: z
+      .string()
+      .refine(
+        (s) => !s.includes('\n') && !s.includes('\r'),
+        'learner_label must be single-line (no line breaks)'
+      )
+      .transform((s) => s.trim())
+      .refine((s) => s.length > 0, 'learner_label must be non-empty')
+      .optional(),
     description: z.string().trim().min(1),
     exam_guide_version: z.string().trim().min(1),
     is_v1_2_addition: z.boolean().default(false),
@@ -206,7 +414,7 @@ export const TaskStatementSchema = z
 export const TopicDefinitionSchema = z
   .object({
     topic_id: z.string().trim().min(1),
-    domain_id: z.string().trim().regex(/^d[1-5]$/),
+    domain_id: ExamDomainIdSchema,
     title: z.string().trim().min(1),
     learner_title: z.string().trim().min(1).max(120).optional(),
     summary: z.string().trim().min(1),
@@ -226,14 +434,43 @@ export const SyllabusSchema = z
     exam_domains: z.array(ExamDomainSchema).min(1),
     task_statements: z.array(TaskStatementSchema).min(1),
     topics: z.array(TopicDefinitionSchema).min(1),
-    out_of_scope_rules: z.array(OutOfScopeRuleSchema).min(1),
+    topic_study_order: z.array(z.string().trim().min(1)).min(1).optional(),
+    out_of_scope_rules: z.array(OutOfScopeRuleSchema),
   })
   .strict()
   .superRefine((val, ctx) => {
+    let examCode: ExamCode;
+    try {
+      examCode = normalizeExamCode(val.exam_code);
+    } catch (err) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['exam_code'],
+        message: err instanceof Error ? err.message : `Unknown exam_code "${val.exam_code}"`,
+      });
+      return;
+    }
+
+    if (examCode === 'ccar-f' && val.out_of_scope_rules.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['out_of_scope_rules'],
+        message: 'ccar-f syllabus requires at least one out_of_scope_rules entry',
+      });
+    }
+
     const domainIds = new Set<string>();
     let weightSum = 0;
     for (let i = 0; i < val.exam_domains.length; i++) {
       const d = val.exam_domains[i];
+      const domainIdErr = validateEntityIdForExam('domain', d.domain_id, examCode);
+      if (domainIdErr) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['exam_domains', i, 'domain_id'],
+          message: domainIdErr,
+        });
+      }
       if (domainIds.has(d.domain_id)) {
         ctx.addIssue({
           code: 'custom',
@@ -246,11 +483,11 @@ export const SyllabusSchema = z
     }
 
     if (val.syllabus_scope === 'full') {
-      if (val.exam_domains.length !== 5) {
+      if (examCode === 'ccar-f' && val.exam_domains.length !== 5) {
         ctx.addIssue({
           code: 'custom',
           path: ['exam_domains'],
-          message: `Full syllabus requires exactly 5 Exam Domains, got ${val.exam_domains.length}`,
+          message: `Full ccar-f syllabus requires exactly 5 Exam Domains, got ${val.exam_domains.length}`,
         });
       }
       if (weightSum !== 100) {
@@ -271,6 +508,22 @@ export const SyllabusSchema = z
     const tsMap = new Map<string, string>();
     for (let i = 0; i < val.task_statements.length; i++) {
       const ts = val.task_statements[i];
+      const tsIdErr = validateEntityIdForExam('task_statement', ts.task_statement_id, examCode);
+      if (tsIdErr) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['task_statements', i, 'task_statement_id'],
+          message: tsIdErr,
+        });
+      }
+      const tsDomainErr = validateEntityIdForExam('domain', ts.domain_id, examCode);
+      if (tsDomainErr) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['task_statements', i, 'domain_id'],
+          message: tsDomainErr,
+        });
+      }
       if (tsMap.has(ts.task_statement_id)) {
         ctx.addIssue({
           code: 'custom',
@@ -285,18 +538,26 @@ export const SyllabusSchema = z
           message: `Task Statement "${ts.task_statement_id}" references unknown domain_id "${ts.domain_id}"`,
         });
       }
-      const expectedDomain = `d${ts.task_statement_id.split('.')[0]}`;
-      if (ts.domain_id !== expectedDomain) {
+      if (examCode === 'ccar-f') {
+        const expectedDomain = `d${ts.task_statement_id.split('.')[0]}`;
+        if (ts.domain_id !== expectedDomain) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['task_statements', i, 'domain_id'],
+            message: `Task Statement "${ts.task_statement_id}" must belong to domain "${expectedDomain}", got "${ts.domain_id}"`,
+          });
+        }
+      } else if (!ts.learner_label || ts.learner_label.trim().length === 0) {
         ctx.addIssue({
           code: 'custom',
-          path: ['task_statements', i, 'domain_id'],
-          message: `Task Statement "${ts.task_statement_id}" must belong to domain "${expectedDomain}", got "${ts.domain_id}"`,
+          path: ['task_statements', i, 'learner_label'],
+          message: `Non-ccar-f Task Statement "${ts.task_statement_id}" requires a non-empty single-line learner_label`,
         });
       }
       tsMap.set(ts.task_statement_id, ts.domain_id);
     }
 
-    if (val.syllabus_scope === 'full') {
+    if (val.syllabus_scope === 'full' && examCode === 'ccar-f') {
       if (val.task_statements.length !== 30) {
         ctx.addIssue({
           code: 'custom',
@@ -318,6 +579,22 @@ export const SyllabusSchema = z
     const topicIds = new Set<string>();
     for (let i = 0; i < val.topics.length; i++) {
       const topic = val.topics[i];
+      const topicIdErr = validateEntityIdForExam('topic', topic.topic_id, examCode);
+      if (topicIdErr) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['topics', i, 'topic_id'],
+          message: topicIdErr,
+        });
+      }
+      const topicDomainErr = validateEntityIdForExam('domain', topic.domain_id, examCode);
+      if (topicDomainErr) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['topics', i, 'domain_id'],
+          message: topicDomainErr,
+        });
+      }
       if (topicIds.has(topic.topic_id)) {
         ctx.addIssue({
           code: 'custom',
@@ -333,7 +610,16 @@ export const SyllabusSchema = z
           message: `Topic "${topic.topic_id}" references unknown domain_id "${topic.domain_id}"`,
         });
       }
-      for (const tsId of topic.task_statement_ids) {
+      for (let j = 0; j < topic.task_statement_ids.length; j++) {
+        const tsId = topic.task_statement_ids[j];
+        const tsIdErr = validateEntityIdForExam('task_statement', tsId, examCode);
+        if (tsIdErr) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topics', i, 'task_statement_ids', j],
+            message: tsIdErr,
+          });
+        }
         const tsDomain = tsMap.get(tsId);
         if (!tsDomain) {
           ctx.addIssue({
@@ -346,6 +632,44 @@ export const SyllabusSchema = z
             code: 'custom',
             path: ['topics', i, 'task_statement_ids'],
             message: `Topic "${topic.topic_id}" (${topic.domain_id}) cannot include Task Statement "${tsId}" from domain "${tsDomain}"`,
+          });
+        }
+      }
+    }
+
+    if (val.topic_study_order !== undefined) {
+      const seenOrder = new Set<string>();
+      for (let i = 0; i < val.topic_study_order.length; i++) {
+        const tid = val.topic_study_order[i];
+        const orderIdErr = validateEntityIdForExam('topic', tid, examCode);
+        if (orderIdErr) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topic_study_order', i],
+            message: orderIdErr,
+          });
+        }
+        if (seenOrder.has(tid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topic_study_order', i],
+            message: `Duplicate topic_id "${tid}" in topic_study_order`,
+          });
+        } else if (!topicIds.has(tid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topic_study_order', i],
+            message: `topic_study_order references unknown topic_id "${tid}"`,
+          });
+        }
+        seenOrder.add(tid);
+      }
+      for (const tid of topicIds) {
+        if (!seenOrder.has(tid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['topic_study_order'],
+            message: `topic_study_order is missing topic_id "${tid}" (must list every topic_id once)`,
           });
         }
       }
@@ -371,8 +695,38 @@ export type SyllabusDocument = z.infer<typeof SyllabusSchema>;
 // Interactive Widget Asset Schemas
 // ============================================================================
 
+const WidgetAssetIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .superRefine((val, ctx) => {
+    const lengthErr = validateWidgetSurfaceKeyLength(val);
+    if (lengthErr) {
+      ctx.addIssue({ code: 'custom', message: lengthErr });
+    }
+    if (hasReservedExamPrefix(val)) {
+      let owner: ExamCode;
+      try {
+        owner = examOfId(val);
+      } catch (err) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            err instanceof Error
+              ? err.message
+              : `Widget asset_id "${val}" uses an unregistered exam prefix`,
+        });
+        return;
+      }
+      const idErr = validateEntityIdForExam('widget_asset', val, owner);
+      if (idErr) {
+        ctx.addIssue({ code: 'custom', message: idErr });
+      }
+    }
+  });
+
 const WidgetAssetBaseFields = {
-  asset_id: z.string().trim().min(1),
+  asset_id: WidgetAssetIdSchema,
   lesson_id: z.string().trim().min(1),
   title: z.string().trim().min(1),
   task_statement_ids: z.array(TaskStatementIdSchema).min(1),
@@ -978,7 +1332,10 @@ export const CheckedFactSchema = z
     official_url: z
       .string()
       .trim()
-      .refine(isAllowedOfficialUrl, 'official_url must be a page of the official docs')
+      .refine(
+        (url) => isAllowedOfficialUrl(url, { includeExamScopedRules: false }),
+        'official_url must be a page of the official docs'
+      )
       .optional(),
     /** The Steps where the fact matters. */
     steps: uniqueList(z.string().trim().min(1)),
@@ -1668,37 +2025,46 @@ const IsoDateOnlySchema = z
   .trim()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be an ISO calendar date YYYY-MM-DD');
 
-const GuideDiffDomainIdInputSchema = z.enum([
-  'd1',
-  'd2',
-  'd3',
-  'd4',
-  'd5',
-  'domain-1',
-  'domain-2',
-  'domain-3',
-  'domain-4',
-  'domain-5',
-]);
-
-export function normalizeGuideDifferenceDomainId(
-  raw: string
-): 'd1' | 'd2' | 'd3' | 'd4' | 'd5' {
-  const trimmed = raw.trim().toLowerCase();
-  const match = /^(?:domain-|d)([1-5])$/.exec(trimmed);
-  if (match) {
-    return `d${match[1]}` as 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+/**
+ * Normalizes a guide-difference `domain_id` without any silent `'d1'` fallback:
+ * - `d1`..`d5` and `domain-1`..`domain-5` -> `'d1'`..`'d5'`
+ * - Active prefixed `<p>-d1`..`<p>-d8` -> verbatim `domain_id`
+ * - Anything else throws an Error.
+ */
+export function normalizeGuideDifferenceDomainId(raw: string): string {
+  const trimmed = raw.trim();
+  const ccarMatch = /^(?:domain-|d)([1-5])$/i.exec(trimmed);
+  if (ccarMatch) {
+    return `d${ccarMatch[1]}`;
   }
-  return 'd1';
+  if (isValidActivePrefixedDomainId(trimmed)) {
+    return trimmed;
+  }
+  throw new Error(
+    `Unknown guide difference domain_id "${raw}" (expected d1..d5, domain-1..domain-5, or <p>-d1..<p>-d8 for an active registered exam)`
+  );
 }
+
+const GuideDiffDomainIdInputSchema = z
+  .string()
+  .trim()
+  .superRefine((val, ctx) => {
+    try {
+      normalizeGuideDifferenceDomainId(val);
+    } catch (err) {
+      ctx.addIssue({
+        code: 'custom',
+        message: err instanceof Error ? err.message : `Invalid guide difference domain_id "${val}"`,
+      });
+    }
+  })
+  .transform((val) => normalizeGuideDifferenceDomainId(val));
 
 export const GuideDifferenceEntrySchema = z
   .object({
     id: z.string().trim().min(1),
     source_comment_row: z.number().int().positive().optional(),
-    domain_id: GuideDiffDomainIdInputSchema.transform((val) =>
-      normalizeGuideDifferenceDomainId(val)
-    ),
+    domain_id: GuideDiffDomainIdInputSchema,
     exam_objective: TaskStatementIdSchema,
     situation: z.string().trim().min(1),
     exam_guide_says: z.string().trim().min(1),
@@ -1729,9 +2095,7 @@ export const GuideDifferencesDocumentSchema = z
       .array(
         z
           .object({
-            domain_id: GuideDiffDomainIdInputSchema.transform((val) =>
-              normalizeGuideDifferenceDomainId(val)
-            ),
+            domain_id: GuideDiffDomainIdInputSchema,
             title: z.string().trim().min(1),
           })
           .strict()

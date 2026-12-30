@@ -1,0 +1,36 @@
+asset_id: demof_quiz_request_blocks
+lesson_id: demof-core-requests-lesson-1
+widget_kind: concept_check
+title: "Quiz 1: Separating System Instructions"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/demo-f-v1.0"
+    scope_constraint: standard
+check_id: chk_demof_quiz_1
+check_kind: single_choice
+covers_beat_id: step_request_anatomy
+prompt_markdown: "Where should unchanging policy rules live when sending a multi-turn conversation to the Messages API?"
+options:
+  - option_id: opt_m4x9v2k7
+    label: "Inside an assistant turn prepended at index zero."
+  - option_id: opt_p8d3q6n2
+    label: "In the top-level system field outside messages."
+  - option_id: opt_t5h1w7c9
+    label: "Inside a custom HTTP header named X-Policy."
+  - option_id: opt_y2l6s4r8
+    label: "Repeated at the bottom of every content block."
+server_only:
+  correct_option_ids:
+    - opt_p8d3q6n2
+  per_option_rationales:
+    opt_m4x9v2k7: "Assistant turns represent model replies rather than steady top-level system guidance."
+    opt_p8d3q6n2: "The top-level system parameter keeps unchanging policy instructions cleanly separated from turns."
+    opt_t5h1w7c9: "Custom HTTP headers are not interpreted by the Messages API as model instructions."
+    opt_y2l6s4r8: "Duplicating policy text across every block wastes tokens and mixes instructions with user input."
+  explanation_summary: "Unchanging policy guidance belongs in the top-level system parameter rather than inside turn messages or headers."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "exam-guide/demo-f-v1.0"
+      scope_constraint: standard
