@@ -360,6 +360,11 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
             await widget.getByTestId('scenario-commit-choice').click();
             await rpcDone;
 
+            // AC 6: The current outcome is announced when the widget commits its scroll update.
+            const liveStatus = widget.getByTestId('scenario-status-live');
+            await expect(liveStatus).toContainText(`${stageDef.title}: ${targetChoice.label}.`);
+            await expect(liveStatus).not.toContainText(/Outcomes for all/i);
+
             // AC 1: Outcome heading & first line visible without manual scroll (for both right & wrong, including last decision!)
             const outcomeBox = widget.getByTestId('scenario-latest-outcome');
             await expectOutcomeTopVisibleInPane(
@@ -367,11 +372,6 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
               outcomeBox,
               `${vp.id} ${lesson.lesson_id} ${currentStageId} (${vp.pickKind})`
             );
-
-            // AC 6: Live region announces outcome and never says "Outcomes for all ... options are now shown"
-            const liveText = (await widget.getByTestId('scenario-status-live').textContent()) ?? '';
-            expect(liveText).toContain(targetChoice.label);
-            expect(liveText).not.toMatch(/Outcomes for all/i);
 
             // AC 3 (desktop): Closed height after commit <= 1,400 when outcome+open decision shown, <= 1,140 when completed
             if (!isMobile) {
