@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { listRegisteredExams } from '@/lib/content/exam-registry';
 import {
   activeReleaseForExam,
@@ -66,6 +67,17 @@ const CANONICAL_DOMAIN_WEIGHT_BY_ID = new Map<string, number>(
   CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d.weightPercent])
 );
 
+function lookupFallbackDomainWeight(domainId: string | null): number {
+  if (!domainId) return 0;
+  const canonical = CANONICAL_DOMAIN_WEIGHT_BY_ID.get(domainId);
+  if (canonical !== undefined) return canonical;
+  for (const contract of listRegisteredExamContracts()) {
+    const match = contract.examDomains.find((d) => d.domainId === domainId);
+    if (match) return match.weightPercent;
+  }
+  return 0;
+}
+
 const MAX_CACHED_TEACHING_CATALOG_RELEASES = 16;
 const releaseTeachingCatalogPoolCache = new WeakMap<
   Pool,
@@ -105,7 +117,14 @@ export async function loadReleaseLessonTeachingCatalog(
        l.title,
        NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
        COALESCE(l.blueprint_json->'teaching_beats', '[]'::jsonb) AS teaching_beats,
-       (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order,
+       CASE
+         WHEN tso.topic_study_rank IS NOT NULL
+           THEN (tso.topic_study_rank * 100 + COALESCE(l.display_order, 0))
+         WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+           AND jsonb_array_length(c.metadata_json->'topic_study_order') > 0
+           THEN (1000000 + COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0))
+         ELSE (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0))
+       END AS curriculum_order,
        d.domain_id,
        COALESCE(d.weight_percent, 0) AS domain_weight_percent
      FROM lessons l
@@ -115,6 +134,20 @@ export async function loadReleaseLessonTeachingCatalog(
      LEFT JOIN exam_domains d
        ON d.content_release_id = t.content_release_id
       AND d.domain_id = t.domain_id
+     LEFT JOIN courses c
+       ON c.content_release_id = d.content_release_id
+      AND c.course_id = d.course_id
+     LEFT JOIN LATERAL (
+       SELECT MIN(ord.ordinality)::int AS topic_study_rank
+         FROM jsonb_array_elements_text(
+           CASE
+             WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+               THEN c.metadata_json->'topic_study_order'
+             ELSE '[]'::jsonb
+           END
+         ) WITH ORDINALITY AS ord(topic_id, ordinality)
+        WHERE BTRIM(ord.topic_id) = l.topic_id
+     ) tso ON TRUE
     WHERE l.content_release_id = $1`,
     [releaseId]
   );
@@ -125,9 +158,7 @@ export async function loadReleaseLessonTeachingCatalog(
     const domainWeightPercent =
       Number.isFinite(rawWeight) && rawWeight > 0
         ? rawWeight
-        : row.domain_id
-          ? (CANONICAL_DOMAIN_WEIGHT_BY_ID.get(row.domain_id) ?? 0)
-          : 0;
+        : lookupFallbackDomainWeight(row.domain_id);
     catalog.set(
       row.lesson_id,
       buildLessonTeachingCatalogEntry({
@@ -506,12 +537,13 @@ export async function gradeAttemptInTx(
   //    concurrent Content Release cutover can NEVER mix two releases and we never repeat
   //    static release/lineage queries under `learners FOR UPDATE`.
   let pinnedActiveMasteryReleaseId: string | null = null;
+  let attemptExamId: string | null = null;
   if (appliesToMastery) {
     const relExamRes = await client.query<{ exam_id: string }>(
       `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
       [ctx.pinnedContentReleaseId]
     );
-    const attemptExamId = relExamRes.rows[0]?.exam_id ?? null;
+    attemptExamId = relExamRes.rows[0]?.exam_id ?? null;
     const sameExamActive = attemptExamId
       ? await activeReleaseForExam(attemptExamId, client)
       : null;
@@ -521,7 +553,9 @@ export async function gradeAttemptInTx(
 
   const releaseMasteryContext =
     appliesToMastery && pinnedActiveMasteryReleaseId
-      ? await loadReleaseMasteryContext(client, pinnedActiveMasteryReleaseId)
+      ? await loadReleaseMasteryContext(client, pinnedActiveMasteryReleaseId, {
+          ...(attemptExamId ? { examId: attemptExamId } : {}),
+        })
       : null;
 
   const preMastery = releaseMasteryContext
@@ -1302,6 +1336,7 @@ export interface AttemptResultsVisibilityOptions {
   readonly activeReleaseId: string | null;
   readonly isCourseOpen: boolean;
   readonly openLessonIds: ReadonlySet<string> | null;
+  readonly includeExamParam: boolean;
 }
 
 /**
@@ -1324,6 +1359,8 @@ export async function resolveAttemptResultsVisibilityOptions(
     options
   );
   const activeReleaseId = sameExamActive?.releaseId ?? resolution.exam.releaseId;
+  const openCourses = await openExams(viewer, db, options);
+  const includeExamParam = openCourses.length > 1;
 
   if (resolution.isCourseOpen) {
     return {
@@ -1331,16 +1368,17 @@ export async function resolveAttemptResultsVisibilityOptions(
       activeReleaseId,
       isCourseOpen: true,
       openLessonIds: null,
+      includeExamParam,
     };
   }
 
-  const openCourses = await openExams(viewer, db, options);
   if (openCourses.length === 0) {
     return {
       resolution,
       activeReleaseId,
       isCourseOpen: false,
       openLessonIds: new Set<string>(),
+      includeExamParam,
     };
   }
 
@@ -1357,6 +1395,7 @@ export async function resolveAttemptResultsVisibilityOptions(
     activeReleaseId,
     isCourseOpen: false,
     openLessonIds: new Set(lessonsRes.rows.map((r) => r.lesson_id)),
+    includeExamParam,
   };
 }
 

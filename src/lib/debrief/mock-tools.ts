@@ -919,10 +919,11 @@ export function buildMockDebriefExtraTools(
  */
 export const MOCK_EXAM_DEBRIEF_STRATEGY: DebriefStrategy = {
   formKind: 'mock_exam',
-  selectPreloadedItems({ results, mockMeta }) {
+  selectPreloadedItems({ results, mockMeta, timeLimitMinutes }) {
     const selected = selectMockExamPreloadedItems({
       results,
       mockMeta: mockMeta ?? results.mockMeta ?? null,
+      timeLimitMinutes,
     });
     return {
       items: selected.items,

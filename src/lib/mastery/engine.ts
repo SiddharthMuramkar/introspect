@@ -80,37 +80,63 @@ export function computeTopicMasteryBand(params: {
   };
 }
 
+export interface DomainContributingTopicSlice {
+  topicId: string;
+  requiredSlots: number;
+  coveredSlots: number;
+  correctSlots: number;
+}
+
 /**
  * Pure ADR-0003 Exam Domain Mastery band calculator.
  *
  * Precedence:
  * 1. Not Started: coveredSlots === 0 across Domain
  * 2. Needs Review: coveredSlots > 0 && domainAccuracy < 65% (even on partial coverage!)
- * 3. Mastered: all constituent Topics with required Topic Tests have full slot coverage,
- *    domainAccuracy >= 80%, AND every constituent Topic has accuracy >= 65%!
+ * 3. Mastered: all contributing Topic slices for this Domain have full slot coverage,
+ *    domainAccuracy >= 80%, AND every contributing Topic's slice of this Domain has
+ *    accuracy >= 65%!
  * 4. Developing: coveredSlots > 0 && domainAccuracy >= 65% && not Mastered
+ *
+ * When `contributingTopicSlices` is omitted (single-domain Topics / legacy unit calls),
+ * each constituent Topic's totals act as its slice of this Domain.
  */
 export function computeDomainMasteryBand(params: {
   domainId: string;
   title: string;
   displayOrder: number;
   constituentTopics: readonly TopicMasteryDTO[];
+  contributingTopicSlices?: readonly DomainContributingTopicSlice[];
 }): DomainMasteryDTO {
   const { domainId, title, displayOrder, constituentTopics } = params;
 
-  const topicsWithRequiredTests = constituentTopics.filter((t) => t.requiredSlots > 0);
-  const requiredSlots = constituentTopics.reduce((sum, t) => sum + t.requiredSlots, 0);
-  const coveredSlots = constituentTopics.reduce((sum, t) => sum + t.coveredSlots, 0);
-  const correctSlots = constituentTopics.reduce((sum, t) => sum + t.correctSlots, 0);
+  const slices: readonly DomainContributingTopicSlice[] =
+    params.contributingTopicSlices ??
+    constituentTopics.map((t) => ({
+      topicId: t.topicId,
+      requiredSlots: t.requiredSlots,
+      coveredSlots: t.coveredSlots,
+      correctSlots: t.correctSlots,
+    }));
+
+  const slicesWithRequiredTests = slices.filter((s) => s.requiredSlots > 0);
+  const requiredSlots = slices.reduce((sum, s) => sum + s.requiredSlots, 0);
+  const coveredSlots = slices.reduce((sum, s) => sum + s.coveredSlots, 0);
+  const correctSlots = slices.reduce((sum, s) => sum + s.correctSlots, 0);
+
+  const uniqueTopicIds = new Set<string>();
+  for (const t of constituentTopics) uniqueTopicIds.add(t.topicId);
+  for (const s of slices) uniqueTopicIds.add(s.topicId);
+  const topicCount = uniqueTopicIds.size;
 
   const allTopicsFullyCovered =
-    topicsWithRequiredTests.length > 0 &&
-    topicsWithRequiredTests.every((t) => t.coveredSlots === t.requiredSlots);
+    slicesWithRequiredTests.length > 0 &&
+    slicesWithRequiredTests.every((s) => s.coveredSlots === s.requiredSlots);
 
   const everyConstituentTopicAtLeast65 =
-    topicsWithRequiredTests.length > 0 &&
-    topicsWithRequiredTests.every(
-      (t) => t.coveredSlots > 0 && t.correctSlots * 100 >= 65 * t.coveredSlots
+    slicesWithRequiredTests.length > 0 &&
+    slicesWithRequiredTests.every(
+      (s) => s.coveredSlots > 0 && s.correctSlots * 100 >= 65 * s.coveredSlots
     );
 
   if (coveredSlots <= 0) {
@@ -124,8 +150,8 @@ export function computeDomainMasteryBand(params: {
       coveredSlots: 0,
       requiredSlots,
       correctSlots: 0,
-      topicCount: constituentTopics.length,
-      topicsWithRequiredTests: topicsWithRequiredTests.length,
+      topicCount,
+      topicsWithRequiredTests: slicesWithRequiredTests.length,
       allTopicsFullyCovered: false,
       everyConstituentTopicAtLeast65: false,
     };
@@ -156,11 +182,26 @@ export function computeDomainMasteryBand(params: {
     coveredSlots,
     requiredSlots,
     correctSlots,
-    topicCount: constituentTopics.length,
-    topicsWithRequiredTests: topicsWithRequiredTests.length,
+    topicCount,
+    topicsWithRequiredTests: slicesWithRequiredTests.length,
     allTopicsFullyCovered,
     everyConstituentTopicAtLeast65,
   };
+}
+
+/**
+ * Checks whether every Exam Domain of an exam is Mastered (never hardcoded to 5 domains).
+ * When `expectedDomainIds` is provided (e.g. from the exam contract), missing/unpublished
+ * domains cause this check to return `false` so partial releases never flip true early.
+ */
+export function areAllExamDomainsMastered(
+  domainsById: Readonly<Record<string, Pick<DomainMasteryDTO, 'band'>>>,
+  expectedDomainIds?: readonly string[]
+): boolean {
+  const domainIds =
+    expectedDomainIds !== undefined ? expectedDomainIds : Object.keys(domainsById);
+  if (domainIds.length === 0) return false;
+  return domainIds.every((domainId) => domainsById[domainId]?.band === 'mastered');
 }
 
 interface RawActiveDomainRow {
@@ -223,27 +264,69 @@ export interface ReleaseMasterySlotContext {
 
 export interface ReleaseMasteryContext {
   contentReleaseId: string;
+  examId: string;
   domains: readonly RawActiveDomainRow[];
   topics: readonly RawActiveTopicRow[];
   resolvedSlots: readonly ReleaseMasterySlotContext[];
 }
 
-// Per-Pool bounded cache for strictly release-immutable (domains, topics, activeSlots) rows.
+// Per-Pool bounded cache for strictly release-immutable (domains, topics, activeSlots) rows,
+// keyed by `(releaseId, examId)` so exams never share cached release metadata.
 // NEVER caches cross-release lineageRes because later releases/rollbacks can introduce new
 // supersession edges even when activeReleaseId rolls back to an earlier release.
 const MAX_MASTERY_RELEASE_CACHE_ENTRIES = 64;
 const staticReleaseMasteryCache = new WeakMap<Pool, Map<string, StaticReleaseMasteryMeta>>();
+const releaseExamIdCache = new WeakMap<Pool, Map<string, string>>();
 registerImmutableReleaseCacheClearer((pool) => {
   staticReleaseMasteryCache.delete(pool);
+  releaseExamIdCache.delete(pool);
 });
+
+function makeMasteryReleaseCacheKey(releaseId: string, examId: string): string {
+  return `${releaseId}\0${examId}`;
+}
+
+async function resolveExamIdForRelease(
+  db: DbQueryable,
+  contentReleaseId: string,
+  explicitExamId?: string
+): Promise<string> {
+  const trimmed = explicitExamId?.trim();
+  if (trimmed) return trimmed;
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (poolHandle) {
+    const cached = releaseExamIdCache.get(poolHandle)?.get(contentReleaseId);
+    if (cached) return cached;
+  }
+  const res = await db.query<{ exam_id: string }>(
+    `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+    [contentReleaseId]
+  );
+  const resolved = res.rows[0]?.exam_id ?? 'ccar-f';
+  if (poolHandle && res.rows[0]?.exam_id) {
+    let map = releaseExamIdCache.get(poolHandle);
+    if (!map) {
+      map = new Map<string, string>();
+      releaseExamIdCache.set(poolHandle, map);
+    }
+    if (map.size >= MAX_MASTERY_RELEASE_CACHE_ENTRIES && !map.has(contentReleaseId)) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) map.delete(oldestKey);
+    }
+    map.set(contentReleaseId, resolved);
+  }
+  return resolved;
+}
 
 async function queryStaticReleaseMasteryMeta(
   db: DbQueryable,
-  activeReleaseId: string
+  activeReleaseId: string,
+  examId: string
 ): Promise<StaticReleaseMasteryMeta> {
   const poolHandle = isPoolInstance(db) ? db : null;
+  const cacheKey = makeMasteryReleaseCacheKey(activeReleaseId, examId);
   if (poolHandle) {
-    const cached = staticReleaseMasteryCache.get(poolHandle)?.get(activeReleaseId);
+    const cached = staticReleaseMasteryCache.get(poolHandle)?.get(cacheKey);
     if (cached) {
       return cached;
     }
@@ -251,11 +334,14 @@ async function queryStaticReleaseMasteryMeta(
 
   const queryDomains = () =>
     db.query<RawActiveDomainRow>(
-      `SELECT domain_id, title, display_order
-         FROM exam_domains
-        WHERE content_release_id = $1
-        ORDER BY display_order ASC, domain_id ASC`,
-      [activeReleaseId]
+      `SELECT ed.domain_id, ed.title, ed.display_order
+         FROM exam_domains ed
+         JOIN content_releases cr
+           ON cr.id = ed.content_release_id
+        WHERE ed.content_release_id = $1
+          AND cr.exam_id = $2
+        ORDER BY ed.display_order ASC, ed.domain_id ASC`,
+      [activeReleaseId, examId]
     );
   const queryTopics = () =>
     db.query<RawActiveTopicRow>(
@@ -264,6 +350,8 @@ async function queryStaticReleaseMasteryMeta(
               t.display_order,
               ed.display_order AS domain_display_order
          FROM topics t
+         JOIN content_releases cr
+           ON cr.id = t.content_release_id
          JOIN exam_domains ed
            ON ed.content_release_id = t.content_release_id
           AND ed.domain_id = t.domain_id
@@ -271,34 +359,41 @@ async function queryStaticReleaseMasteryMeta(
            ON c.content_release_id = ed.content_release_id
           AND c.course_id = ed.course_id
         WHERE t.content_release_id = $1
+          AND cr.exam_id = $2
         ORDER BY ed.display_order ASC, t.display_order ASC, t.topic_id ASC`,
-      [activeReleaseId]
+      [activeReleaseId, examId]
     );
+  // Resolve each active Topic Test slot's Exam Domain via its primary Task Statement
+  // in the same release so cross-area Topics contribute to the tested skill's Domain
+  // while Topic Mastery stays grouped by the form's Topic (`af.topic_id`).
   const queryActiveSlots = () =>
     db.query<RawActiveSlotRow>(
       `SELECT DISTINCT ON (i.slot_id)
               i.slot_id,
               i.item_id,
               af.topic_id,
-              t.domain_id
+              ts.domain_id
          FROM assessment_forms af
+         JOIN content_releases cr
+           ON cr.id = af.content_release_id
          JOIN form_items fi
            ON fi.content_release_id = af.content_release_id
           AND fi.form_id = af.form_id
          JOIN items i
            ON i.content_release_id = fi.content_release_id
           AND i.item_id = fi.item_id
-         JOIN topics t
-           ON t.content_release_id = af.content_release_id
-          AND t.topic_id = af.topic_id
+         JOIN task_statements ts
+           ON ts.content_release_id = i.content_release_id
+          AND ts.task_statement_id = i.primary_task_statement_id
         WHERE af.content_release_id = $1
+          AND cr.exam_id = $2
           AND af.form_kind = 'topic_test'
           AND af.topic_id IS NOT NULL
           AND i.item_kind = 'topic_test'
           AND i.status = 'active'
           AND i.slot_id IS NOT NULL
         ORDER BY i.slot_id ASC, af.display_order ASC, fi.display_order ASC`,
-      [activeReleaseId]
+      [activeReleaseId, examId]
     );
 
   let domainsRes: Awaited<ReturnType<typeof queryDomains>>;
@@ -329,20 +424,25 @@ async function queryStaticReleaseMasteryMeta(
       map = new Map<string, StaticReleaseMasteryMeta>();
       staticReleaseMasteryCache.set(poolHandle, map);
     }
-    if (map.size >= MAX_MASTERY_RELEASE_CACHE_ENTRIES && !map.has(activeReleaseId)) {
+    if (map.size >= MAX_MASTERY_RELEASE_CACHE_ENTRIES && !map.has(cacheKey)) {
       const oldestKey = map.keys().next().value;
       if (oldestKey !== undefined) map.delete(oldestKey);
     }
-    map.set(activeReleaseId, meta);
+    map.set(cacheKey, meta);
   }
 
   return meta;
 }
 
-function queryTopicTestSupersessionLineage(db: DbQueryable, activeReleaseId: string) {
-  // Filter to non-rolled-back, activated-or-active releases with supersedes_item_id IS NOT NULL.
-  // Keep `OR NOT EXISTS (SELECT 1 FROM release_activation_history)` so test fixtures that
-  // activate directly into `active_release` without writing history continue to resolve lineage.
+function queryTopicTestSupersessionLineage(
+  db: DbQueryable,
+  activeReleaseId: string,
+  examId: string
+) {
+  // Filter to non-rolled-back, activated-or-active releases of the same exam with
+  // supersedes_item_id IS NOT NULL. Keep `OR NOT EXISTS (SELECT 1 FROM release_activation_history)`
+  // so test fixtures that activate directly into `active_release` without writing history
+  // continue to resolve lineage.
   return db.query<RawLineageRow>(
     `SELECT
        i.content_release_id,
@@ -356,10 +456,11 @@ function queryTopicTestSupersessionLineage(db: DbQueryable, activeReleaseId: str
        i.supersedes_confirmed_at,
        cr.published_at
      FROM items i
-     LEFT JOIN content_releases cr
+     JOIN content_releases cr
        ON cr.id = i.content_release_id
     WHERE i.item_kind = 'topic_test'
       AND i.supersedes_item_id IS NOT NULL
+      AND cr.exam_id = $2
       AND COALESCE(cr.status, 'published') <> 'rolled_back'
       AND (
         i.content_release_id = $1
@@ -370,13 +471,17 @@ function queryTopicTestSupersessionLineage(db: DbQueryable, activeReleaseId: str
         )
         OR NOT EXISTS (SELECT 1 FROM release_activation_history)
       )`,
-    [activeReleaseId]
+    [activeReleaseId, examId]
   );
 }
 
-function queryLearnerTopicTestOutcomes(db: DbQueryable, learnerId: string) {
-  // Strictly ONLY counting submitted Topic Tests — NEVER same-day practice runs,
-  // Mock Exams, abandoned, or in_progress attempts!
+function queryLearnerTopicTestOutcomes(
+  db: DbQueryable,
+  learnerId: string,
+  examId: string
+) {
+  // Strictly ONLY counting submitted Topic Tests for `examId` — NEVER same-day practice runs,
+  // Mock Exams, abandoned, in_progress, or another exam's attempts!
   return db.query<RawTopicTestOutcomeItemRow>(
     `SELECT
        aoi.attempt_id,
@@ -387,14 +492,17 @@ function queryLearnerTopicTestOutcomes(db: DbQueryable, learnerId: string) {
      FROM attempt_outcome_items aoi
      JOIN attempts a
        ON a.id = aoi.attempt_id
+     JOIN content_releases cr
+       ON cr.id = a.pinned_content_release_id
     WHERE aoi.learner_id = $1
+      AND cr.exam_id = $2
       AND aoi.form_kind = 'topic_test'
       AND a.form_kind = 'topic_test'
       AND a.status = 'submitted'
       AND NOT a.is_practice
       AND aoi.slot_id IS NOT NULL
     ORDER BY aoi.graded_at DESC, COALESCE(a.submitted_at, aoi.graded_at) DESC, aoi.attempt_id DESC`,
-    [learnerId]
+    [learnerId, examId]
   );
 }
 
@@ -451,6 +559,7 @@ function assembleMasterySnapshot(
 
   const slots: SlotEvidenceDTO[] = [];
   const slotsByTopicId = new Map<string, SlotEvidenceDTO[]>();
+  const slotsByDomainAndTopic = new Map<string, Map<string, SlotEvidenceDTO[]>>();
 
   for (const activeSlot of ctx.resolvedSlots) {
     const candidates = outcomesBySlotId.get(activeSlot.slotId) ?? [];
@@ -473,6 +582,15 @@ function assembleMasterySnapshot(
     const topicSlots = slotsByTopicId.get(activeSlot.topicId) ?? [];
     topicSlots.push(evidence);
     slotsByTopicId.set(activeSlot.topicId, topicSlots);
+
+    let domainSlices = slotsByDomainAndTopic.get(activeSlot.domainId);
+    if (!domainSlices) {
+      domainSlices = new Map<string, SlotEvidenceDTO[]>();
+      slotsByDomainAndTopic.set(activeSlot.domainId, domainSlices);
+    }
+    const sliceSlots = domainSlices.get(activeSlot.topicId) ?? [];
+    sliceSlots.push(evidence);
+    domainSlices.set(activeSlot.topicId, sliceSlots);
   }
 
   const topicsById: Record<string, TopicMasteryDTO> = {};
@@ -510,11 +628,26 @@ function assembleMasterySnapshot(
   const domainsById: Record<string, DomainMasteryDTO> = {};
   for (const domainRow of ctx.domains) {
     const constituentTopics = topicsByDomainId.get(domainRow.domain_id) ?? [];
+    const domainSliceMap = slotsByDomainAndTopic.get(domainRow.domain_id);
+    const contributingTopicSlices: DomainContributingTopicSlice[] = [];
+    if (domainSliceMap) {
+      for (const [topicId, sliceSlots] of domainSliceMap.entries()) {
+        contributingTopicSlices.push({
+          topicId,
+          requiredSlots: sliceSlots.length,
+          coveredSlots: sliceSlots.filter((s) => s.hasValidEvidence).length,
+          correctSlots: sliceSlots.filter(
+            (s) => s.hasValidEvidence && s.latestOutcomeIsCorrect === true
+          ).length,
+        });
+      }
+    }
     domainsById[domainRow.domain_id] = computeDomainMasteryBand({
       domainId: domainRow.domain_id,
       title: domainRow.title,
       displayOrder: Number(domainRow.display_order),
       constituentTopics,
+      contributingTopicSlices,
     });
   }
 
@@ -534,23 +667,26 @@ function assembleMasterySnapshot(
  */
 export async function loadReleaseMasteryContext(
   db: DbQueryable,
-  contentReleaseId: string
+  contentReleaseId: string,
+  options?: { examId?: string }
 ): Promise<ReleaseMasteryContext> {
+  const examId = await resolveExamIdForRelease(db, contentReleaseId, options?.examId);
   let meta: StaticReleaseMasteryMeta;
   let lineageRes: Awaited<ReturnType<typeof queryTopicTestSupersessionLineage>>;
 
   if (isPoolInstance(db)) {
     [meta, lineageRes] = await Promise.all([
-      queryStaticReleaseMasteryMeta(db, contentReleaseId),
-      queryTopicTestSupersessionLineage(db, contentReleaseId),
+      queryStaticReleaseMasteryMeta(db, contentReleaseId, examId),
+      queryTopicTestSupersessionLineage(db, contentReleaseId, examId),
     ]);
   } else {
-    meta = await queryStaticReleaseMasteryMeta(db, contentReleaseId);
-    lineageRes = await queryTopicTestSupersessionLineage(db, contentReleaseId);
+    meta = await queryStaticReleaseMasteryMeta(db, contentReleaseId, examId);
+    lineageRes = await queryTopicTestSupersessionLineage(db, contentReleaseId, examId);
   }
 
   return {
     contentReleaseId,
+    examId,
     domains: meta.domains,
     topics: meta.topics,
     resolvedSlots: buildResolvedSlots(contentReleaseId, meta.activeSlots, lineageRes.rows),
@@ -565,7 +701,7 @@ export async function computeLearnerMasteryWithContext(
   learnerId: string,
   ctx: ReleaseMasteryContext
 ): Promise<LearnerMasterySnapshot> {
-  const outcomesRes = await queryLearnerTopicTestOutcomes(db, learnerId);
+  const outcomesRes = await queryLearnerTopicTestOutcomes(db, learnerId, ctx.examId);
   return assembleMasterySnapshot(learnerId, ctx, outcomesRes.rows);
 }
 
@@ -581,34 +717,18 @@ export async function computeLearnerMasteryWithContext(
 export async function computeLearnerMastery(
   db: DbQueryable,
   learnerId: string,
-  options?: { contentReleaseId?: string; skipLegacyBackfill?: boolean }
+  options?: { contentReleaseId?: string; examId?: string; skipLegacyBackfill?: boolean }
 ): Promise<LearnerMasterySnapshot> {
-  if (!options?.skipLegacyBackfill) {
-    // Fast-path check: only invoke legacy pre-0007 backfill when an owned submitted/expired
-    // Topic Test attempt has no immutable attempt_outcomes row yet (upgrade compatibility).
-    const missingLegacyRes = await db.query<{ id: string }>(
-      `SELECT a.id
-         FROM attempts a
-         LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
-        WHERE a.learner_id = $1
-          AND a.form_kind = 'topic_test'
-          AND a.status IN ('submitted', 'expired')
-          AND ao.attempt_id IS NULL
-        LIMIT 1`,
-      [learnerId]
-    );
-    if (missingLegacyRes.rows.length > 0) {
-      const { backfillLegacyTopicTestOutcomesForLearner } = await import(
-        '@/lib/assessments/grading'
-      );
-      await backfillLegacyTopicTestOutcomesForLearner(db, learnerId);
-    }
-  }
-
   let activeReleaseId = options?.contentReleaseId ?? null;
+  let examId = options?.examId?.trim() || null;
+
   if (!activeReleaseId) {
-    const active = await activeReleaseForExam('ccar-f', db);
+    const requestedExamId = examId ?? 'ccar-f';
+    const active = await activeReleaseForExam(requestedExamId, db);
     activeReleaseId = active?.releaseId ?? null;
+    examId = active?.examCode ?? requestedExamId;
+  } else {
+    examId = await resolveExamIdForRelease(db, activeReleaseId, examId ?? undefined);
   }
 
   if (!activeReleaseId) {
@@ -621,6 +741,30 @@ export async function computeLearnerMastery(
     };
   }
 
+  if (!options?.skipLegacyBackfill) {
+    // Fast-path check: only invoke legacy pre-0007 backfill when an owned submitted/expired
+    // Topic Test attempt for this exam has no immutable attempt_outcomes row yet.
+    const missingLegacyRes = await db.query<{ id: string }>(
+      `SELECT a.id
+         FROM attempts a
+         JOIN content_releases cr ON cr.id = a.pinned_content_release_id
+         LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
+        WHERE a.learner_id = $1
+          AND cr.exam_id = $2
+          AND a.form_kind = 'topic_test'
+          AND a.status IN ('submitted', 'expired')
+          AND ao.attempt_id IS NULL
+        LIMIT 1`,
+      [learnerId, examId]
+    );
+    if (missingLegacyRes.rows.length > 0) {
+      const { backfillLegacyTopicTestOutcomesForLearner } = await import(
+        '@/lib/assessments/grading'
+      );
+      await backfillLegacyTopicTestOutcomesForLearner(db, learnerId);
+    }
+  }
+
   // Parallelize independent read queries ONLY when `db` is a Pool; run sequentially on PoolClient.
   let meta: StaticReleaseMasteryMeta;
   let lineageRes: Awaited<ReturnType<typeof queryTopicTestSupersessionLineage>>;
@@ -628,18 +772,19 @@ export async function computeLearnerMastery(
 
   if (isPoolInstance(db)) {
     [meta, lineageRes, outcomesRes] = await Promise.all([
-      queryStaticReleaseMasteryMeta(db, activeReleaseId),
-      queryTopicTestSupersessionLineage(db, activeReleaseId),
-      queryLearnerTopicTestOutcomes(db, learnerId),
+      queryStaticReleaseMasteryMeta(db, activeReleaseId, examId),
+      queryTopicTestSupersessionLineage(db, activeReleaseId, examId),
+      queryLearnerTopicTestOutcomes(db, learnerId, examId),
     ]);
   } else {
-    meta = await queryStaticReleaseMasteryMeta(db, activeReleaseId);
-    lineageRes = await queryTopicTestSupersessionLineage(db, activeReleaseId);
-    outcomesRes = await queryLearnerTopicTestOutcomes(db, learnerId);
+    meta = await queryStaticReleaseMasteryMeta(db, activeReleaseId, examId);
+    lineageRes = await queryTopicTestSupersessionLineage(db, activeReleaseId, examId);
+    outcomesRes = await queryLearnerTopicTestOutcomes(db, learnerId, examId);
   }
 
   const ctx: ReleaseMasteryContext = {
     contentReleaseId: activeReleaseId,
+    examId,
     domains: meta.domains,
     topics: meta.topics,
     resolvedSlots: buildResolvedSlots(activeReleaseId, meta.activeSlots, lineageRes.rows),

@@ -2,8 +2,9 @@ import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import type { LessonNextStepDTO } from '@/lib/contracts';
 import { formatLearnerTitle, formatTopicTestName } from '@/lib/course/learner-copy';
 import { isLabWidgetKind } from '@/lib/labs/kinds';
-import type { ExamCode } from './exam-registry';
-import { activeReleaseForExam } from './exam-visibility';
+import { getExamContract, listRegisteredExamContracts } from './exam-contracts';
+import { normalizeExamCode, type ExamCode } from './exam-registry';
+import { activeReleaseForExam, normalizeGuideVersion } from './exam-visibility';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -215,6 +216,7 @@ export interface CourseOutlineDTO {
     examGuideVersion: string;
     summary: string;
     outOfScopeRules: Array<Record<string, unknown>>;
+    topicStudyOrder?: string[];
   };
   examDomains: Array<{
     domainId: string;
@@ -551,6 +553,31 @@ export async function getCourseOutline(
       ? (courseRow.metadata_json.topic_learner_titles as Record<string, unknown>)
       : null;
 
+  const rawTopicStudyOrder =
+    courseRow.metadata_json &&
+    typeof courseRow.metadata_json === 'object' &&
+    Array.isArray(courseRow.metadata_json.topic_study_order)
+      ? courseRow.metadata_json.topic_study_order
+          .filter((entry): entry is string => typeof entry === 'string')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0)
+      : [];
+
+  let contractMockTimeLimitSeconds = 7200;
+  try {
+    const normalizedCode = normalizeExamCode(courseRow.exam_code);
+    const normalizedVersion = normalizeGuideVersion(courseRow.exam_guide_version);
+    const contract =
+      normalizedVersion !== null
+        ? getExamContract(normalizedCode, normalizedVersion)
+        : listRegisteredExamContracts().find((c) => c.examCode === normalizedCode) ?? null;
+    if (contract && contract.mockShape.timeLimitMinutes > 0) {
+      contractMockTimeLimitSeconds = contract.mockShape.timeLimitMinutes * 60;
+    }
+  } catch {
+    contractMockTimeLimitSeconds = 7200;
+  }
+
   const queryDomains = () =>
     db.query<{
       domain_id: string;
@@ -797,7 +824,7 @@ export async function getCourseOutline(
         stableFormId: form.stable_form_id,
         title: form.title,
         slug: form.slug,
-        timeLimitSeconds: form.time_limit_seconds ?? 7200,
+        timeLimitSeconds: form.time_limit_seconds ?? contractMockTimeLimitSeconds,
         displayOrder: form.display_order,
         description: form.description,
         scenarioCount: Number(form.scenario_count),
@@ -837,6 +864,7 @@ export async function getCourseOutline(
       examGuideVersion: courseRow.exam_guide_version,
       summary: courseRow.summary,
       outOfScopeRules: courseRow.out_of_scope_rules_json,
+      ...(rawTopicStudyOrder.length > 0 ? { topicStudyOrder: rawTopicStudyOrder } : {}),
     },
     examDomains: domainsRes.rows.map((d) => ({
       domainId: d.domain_id,

@@ -176,12 +176,17 @@ export async function recordApprovedMakeGood(
 
   const pool = params.pool ?? (await getDbPool());
 
-  const incRes = await pool.query<RawIncidentRow>(
-    `SELECT id, attempt_id, learner_id, incident_kind, original_expires_at,
-            approved_make_good_attempt_id, approved_by, notes, created_at
-       FROM assessment_incidents
-      WHERE id = $1
-        AND learner_id = $2
+  const incRes = await pool.query<RawIncidentRow & { original_exam_id: string }>(
+    `SELECT inc.id, inc.attempt_id, inc.learner_id, inc.incident_kind, inc.original_expires_at,
+            inc.approved_make_good_attempt_id, inc.approved_by, inc.notes, inc.created_at,
+            orig_cr.exam_id AS original_exam_id
+       FROM assessment_incidents inc
+       JOIN attempts orig_a
+         ON orig_a.id = inc.attempt_id
+       JOIN content_releases orig_cr
+         ON orig_cr.id = orig_a.pinned_content_release_id
+      WHERE inc.id = $1
+        AND inc.learner_id = $2
       LIMIT 1`,
     [params.incidentId, params.learnerId]
   );
@@ -201,11 +206,14 @@ export async function recordApprovedMakeGood(
     id: string;
     learner_id: string;
     form_kind: string;
+    exam_id: string;
   }>(
-    `SELECT id, learner_id, form_kind
-       FROM attempts
-      WHERE id = $1
-        AND learner_id = $2
+    `SELECT a.id, a.learner_id, a.form_kind, cr.exam_id
+       FROM attempts a
+       JOIN content_releases cr
+         ON cr.id = a.pinned_content_release_id
+      WHERE a.id = $1
+        AND a.learner_id = $2
       LIMIT 1`,
     [params.approvedMakeGoodAttemptId, params.learnerId]
   );
@@ -215,6 +223,11 @@ export async function recordApprovedMakeGood(
   }
   if (freshAttemptRes.rows[0].form_kind !== 'mock_exam') {
     throw new Error('Make-good attempt must be a mock_exam attempt');
+  }
+  if (freshAttemptRes.rows[0].exam_id !== existing.original_exam_id) {
+    throw new Error(
+      'Make-good attempt must belong to the same exam as the interrupted Mock Exam attempt.'
+    );
   }
 
   const safeNotes =

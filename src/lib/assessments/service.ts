@@ -4,8 +4,20 @@ import {
   getActiveTurnVisibleSnapshot,
   waitForActiveTurnSettlement,
 } from '@/lib/ai/tutor-turn-engine';
-import { examOfId, UnknownExamCodeError } from '@/lib/content/exam-registry';
-import { activeReleaseForExam, type ExamContext } from '@/lib/content/exam-visibility';
+import {
+  getExamContract,
+  listRegisteredExamContracts,
+} from '@/lib/content/exam-contracts';
+import {
+  examOfId,
+  normalizeExamCode,
+  UnknownExamCodeError,
+} from '@/lib/content/exam-registry';
+import {
+  activeReleaseForExam,
+  normalizeGuideVersion,
+  type ExamContext,
+} from '@/lib/content/exam-visibility';
 import {
   assertNoSecretFields,
   getPublicAssessmentForm,
@@ -63,6 +75,44 @@ function buildReturnUrl(topicId: string | null, formId: string, formKind: Assess
     return `/mocks/${encodeURIComponent(formId)}`;
   }
   return '/course';
+}
+
+async function resolveFallbackMockTimeLimitMinutes(
+  db: DbQueryable,
+  contentReleaseId: string
+): Promise<number> {
+  try {
+    const res = await db.query<{
+      exam_id: string;
+      exam_code: string | null;
+      exam_guide_version: string | null;
+    }>(
+      `SELECT cr.exam_id, c.exam_code, c.exam_guide_version
+         FROM content_releases cr
+         LEFT JOIN courses c
+           ON c.content_release_id = cr.id
+        WHERE cr.id = $1
+        ORDER BY c.course_id ASC NULLS LAST
+        LIMIT 1`,
+      [contentReleaseId]
+    );
+    const row = res.rows[0];
+    if (!row) return 120;
+    const examCode = normalizeExamCode(row.exam_code ?? row.exam_id);
+    const guideVersion = row.exam_guide_version
+      ? normalizeGuideVersion(row.exam_guide_version)
+      : null;
+    const contract =
+      guideVersion !== null
+        ? getExamContract(examCode, guideVersion)
+        : listRegisteredExamContracts().find((c) => c.examCode === examCode) ?? null;
+    if (contract && contract.mockShape.timeLimitMinutes > 0) {
+      return contract.mockShape.timeLimitMinutes;
+    }
+  } catch {
+    // fall back to 120 when no contract matches
+  }
+  return 120;
 }
 
 async function queryActiveTutorTurn(
@@ -253,10 +303,11 @@ export async function getAssessmentBriefing(
   }));
 
   const isMock = form.formKind === 'mock_exam';
-  const timeLimitMinutes =
-    isMock && typeof form.timeLimitSeconds === 'number'
+  const timeLimitMinutes = isMock
+    ? typeof form.timeLimitSeconds === 'number' && form.timeLimitSeconds > 0
       ? Math.round(form.timeLimitSeconds / 60)
-      : null;
+      : await resolveFallbackMockTimeLimitMinutes(pool, form.contentReleaseId)
+    : null;
 
   const topicRow = topicRes.rows[0];
   const questionCount = form.items.length;
@@ -369,7 +420,9 @@ export async function startAssessmentAttempt(params: {
   formId: string;
   action?: 'start' | 'stop_tutor_and_start';
   clientCalendar?: ClientCalendarContext;
-  examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'>;
+  examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'> & {
+    contract?: ExamContext['contract'];
+  };
 }): Promise<StartAssessmentResult> {
   const cleanFormId = params.formId.trim();
   const action = params.action ?? 'start';
@@ -567,9 +620,15 @@ export async function startAssessmentAttempt(params: {
 
       // 5. Create attempts row pinned to (content_release_id, pinecone_namespace)
       const mockLimitSeconds =
-        typeof form.timeLimitSeconds === 'number' && form.timeLimitSeconds > 0
-          ? form.timeLimitSeconds
-          : 7200;
+        form.formKind === 'mock_exam'
+          ? typeof form.timeLimitSeconds === 'number' && form.timeLimitSeconds > 0
+            ? form.timeLimitSeconds
+            : (params.examContext?.contract?.mockShape.timeLimitMinutes ??
+                (await resolveFallbackMockTimeLimitMinutes(
+                  client,
+                  activePair.contentReleaseId
+                ))) * 60
+          : 0;
       const expiresAt =
         form.formKind === 'mock_exam'
           ? new Date(now.getTime() + mockLimitSeconds * 1000)

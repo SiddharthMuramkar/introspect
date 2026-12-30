@@ -330,6 +330,7 @@ export function selectDebriefItemsForAttempt(params: {
   results: AttemptResultsDTO;
   focusItemPosition: number | null;
   mockMeta?: MockResultMetadataDTO | null;
+  timeLimitMinutes?: number | null;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];

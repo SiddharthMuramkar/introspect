@@ -12,7 +12,8 @@ import type {
   ActiveAssessmentAttemptSummary,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
-import type { ExamCode } from '@/lib/content/exam-registry';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import {
   getActiveReleasePair,
   getReleaseLessonsSummary,
@@ -889,6 +890,27 @@ async function hydrateDebriefContext(params: {
     !prefetched && params.activeReleasePairOverride === undefined;
   const needsColdTurnMessages = !prefetched && forTutorTurn;
 
+  let resolvedExamCode: ExamCode | undefined = params.examCode;
+  const resolveEffectiveExamCodeForActivePair = async (): Promise<ExamCode> => {
+    if (resolvedExamCode) return resolvedExamCode;
+    const relRes = await pool.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [session.pinnedContentReleaseId]
+    );
+    const rawExamId = relRes.rows[0]?.exam_id;
+    if (rawExamId) {
+      try {
+        resolvedExamCode = normalizeExamCode(rawExamId);
+        return resolvedExamCode;
+      } catch {
+        resolvedExamCode = 'ccar-f';
+        return resolvedExamCode;
+      }
+    }
+    resolvedExamCode = 'ccar-f';
+    return resolvedExamCode;
+  };
+
   const [mockMeta, prefetchedActivePair, coldTurnMessages] = await Promise.all([
     results.formKind === 'mock_exam'
       ? getMockResultMetadataForAttempt(
@@ -900,7 +922,9 @@ async function hydrateDebriefContext(params: {
         )
       : Promise.resolve(null),
     needsActivePairFetch
-      ? getActiveReleasePair(pool, params.examCode ?? 'ccar-f')
+      ? resolveEffectiveExamCodeForActivePair().then((examCode) =>
+          getActiveReleasePair(pool, examCode)
+        )
       : Promise.resolve(
           prefetched
             ? prefetched.activeReleasePair
@@ -928,12 +952,18 @@ async function hydrateDebriefContext(params: {
       })
     : cardPosition;
 
+  const contractTimeLimitMinutes = resolvedExamCode
+    ? (listRegisteredExamContracts().find((c) => c.examCode === resolvedExamCode)
+        ?.mockShape.timeLimitMinutes ?? null)
+    : null;
+
   // Select missed / flagged / focused items via formKind strategy (bounded cluster on Mock Exams!)
   const { items: preloadedItems, triageSummaryLines, focusedItem } =
     selectDebriefItemsForAttempt({
       results: enrichedResults,
       focusItemPosition: normalizedFocus,
       mockMeta,
+      timeLimitMinutes: contractTimeLimitMinutes,
     });
 
   let focusedScenario: DebriefFocusedScenarioDTO | null = null;
