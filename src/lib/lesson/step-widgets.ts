@@ -432,6 +432,7 @@ export async function ensureStepWidgetsOpened(params: {
   existingSurfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   surfaces: PersistedSurfaceDTO[];
@@ -501,6 +502,7 @@ export async function ensureStepWidgetsOpened(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        taskStatementToDomain: params.taskStatementToDomain,
         maxAttempts: 2,
         openingBeatId: beat.beatId,
       });

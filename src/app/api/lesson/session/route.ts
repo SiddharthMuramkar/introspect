@@ -162,12 +162,15 @@ async function handleLessonSession(
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
 
-        const examCtx = await requireExam(
-          learner,
-          { lessonId: prodSession.lessonId, exam: requestedExam },
-          pool,
-          { request }
-        );
+        const [availableOpenExams, examCtx] = await Promise.all([
+          openExams(learner, pool, { request }),
+          requireExam(
+            learner,
+            { lessonId: prodSession.lessonId, exam: requestedExam },
+            pool,
+            { request }
+          ),
+        ]);
         if (!examCtx) {
           return NextResponse.json(
             { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
@@ -186,6 +189,8 @@ async function handleLessonSession(
             sessionId: requestedSessionId,
             existingSession: prodSession,
             activeReleasePair: activePair,
+            addressExam: examCtx,
+            openExams: availableOpenExams,
             ensureBeatId: requestedBeatId,
             ensureBeatIndex: requestedBeatIndex,
             fromQuestions,
@@ -259,6 +264,8 @@ async function handleLessonSession(
           learnerId: learner.learnerId,
           lessonId: targetLessonId,
           activeReleasePair: activePair,
+          addressExam: examCtx,
+          openExams: availableOpenExams,
           ensureBeatId: requestedBeatId,
           ensureBeatIndex: requestedBeatIndex,
           fromQuestions,

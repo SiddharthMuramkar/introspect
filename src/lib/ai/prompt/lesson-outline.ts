@@ -1,15 +1,27 @@
 import { PRODUCT_NAME } from '@/lib/brand';
 import type { PublicLessonDTO } from '@/lib/content/projections';
+import { CourseFitJsonSchema } from '@/lib/content/shared-lessons';
 import type { TeachingBeatDTO } from '@/lib/contracts';
 
 export function lessonIdentitySection(lesson: PublicLessonDTO): string {
   const blueprint = lesson.blueprint;
   const learningGoal =
     typeof blueprint.learning_goal === 'string' ? blueprint.learning_goal.trim() : '';
-  const summary = typeof blueprint.summary === 'string' ? blueprint.summary.trim() : '';
-  const taskStatements = Array.isArray(blueprint.task_statement_ids)
-    ? blueprint.task_statement_ids.map(String).join(', ')
-    : '';
+  const isSharedCopy = Boolean(lesson.homeExamId);
+  const parsedFit =
+    isSharedCopy && lesson.courseFitJson
+      ? CourseFitJsonSchema.safeParse(lesson.courseFitJson)
+      : null;
+  const summary = isSharedCopy
+    ? ''
+    : typeof blueprint.summary === 'string'
+      ? blueprint.summary.trim()
+      : '';
+  const taskStatements = parsedFit?.success
+    ? parsedFit.data.skills.join(', ')
+    : Array.isArray(blueprint.task_statement_ids)
+      ? blueprint.task_statement_ids.map(String).join(', ')
+      : '';
 
   return `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lesson.title}".
 Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${taskStatements ? ` | Task Statements: ${taskStatements}` : ''}.

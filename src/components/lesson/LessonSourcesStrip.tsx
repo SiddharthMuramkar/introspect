@@ -9,6 +9,8 @@ export interface LessonSourcesStripProps {
   visibleSources: CitationRecord[];
   foldedSources: CitationRecord[];
   onOpenCitation: (index: number, triggerEl: HTMLElement) => void;
+  /** Optional direct CitationRecord handler used when Step sources are decoupled from `citations` (#207). */
+  onOpenSource?: (source: CitationRecord, triggerEl: HTMLElement) => void;
   initialExpanded?: boolean;
 }
 
@@ -23,6 +25,7 @@ export function LessonSourcesStrip({
   visibleSources,
   foldedSources,
   onOpenCitation,
+  onOpenSource,
   initialExpanded,
 }: LessonSourcesStripProps) {
   const moreRegionId = useId();
@@ -55,7 +58,11 @@ export function LessonSourcesStrip({
             data-testid="lesson-source-link"
             data-citation-index={source.index}
             data-doc-slug={source.docSlug}
-            onClick={(e) => onOpenCitation(source.index, e.currentTarget)}
+            onClick={(e) =>
+              onOpenSource
+                ? onOpenSource(source, e.currentTarget)
+                : onOpenCitation(source.index, e.currentTarget)
+            }
             className={SOURCE_LINK_CLASS}
           >
             {source.docTitle}

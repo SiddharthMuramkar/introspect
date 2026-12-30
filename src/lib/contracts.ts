@@ -519,6 +519,12 @@ export interface SessionStateResponse {
   messages: UIMessage[];
   surfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
+  /**
+   * Decoupled address-exam Step sources (`lesson_step_sources`, with allowed preload fallback)
+   * populated ONLY for non-home Shared Lesson copies (`addressExamId !== homeExamId`).
+   * Omitted on Home Lessons (including `ccar-f`) so existing `citations`-backed behavior stays identical.
+   */
+  stepSources?: CitationRecord[];
   telemetry?: TelemetryEntry[];
   preloadPineconeMs?: number;
   preloadPending?: boolean;

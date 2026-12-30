@@ -188,7 +188,7 @@ export function TopicTestResultsView({
   }, [activeFilter, results.items]);
 
   const firstMissedStep = useMemo(
-    () => selectTopicTestPrimaryStepCta(results),
+    () => selectTopicTestPrimaryStepCta(results, results.lessonOrderById),
     [results]
   );
   const itemTeachingStepPlan = useMemo(

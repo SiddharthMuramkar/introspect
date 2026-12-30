@@ -28,6 +28,7 @@ import {
   compileAuthoredWidgetAsset,
   resolveAssetCitationIndices,
   type RawLessonAssetRow,
+  type TaskStatementDomainLookup,
 } from './step-widgets';
 
 export function extractLessonQuizAssetIds(blueprint: Record<string, unknown>): string[] {
@@ -154,6 +155,7 @@ export async function ensureQuizSurfacesOpened(params: {
   existingSurfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   surfaces: PersistedSurfaceDTO[];
@@ -216,6 +218,7 @@ export async function ensureQuizSurfacesOpened(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        taskStatementToDomain: params.taskStatementToDomain,
         maxAttempts: 1,
       });
 
@@ -309,6 +312,7 @@ export async function compileQuizSurfacesForRetake(params: {
   quizAssetIds: ReadonlyArray<string>;
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   compiledItems: CompiledQuizRetakeItem[];
@@ -368,6 +372,7 @@ export async function compileQuizSurfacesForRetake(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        taskStatementToDomain: params.taskStatementToDomain,
         maxAttempts: 1,
       });
       if (priorOrder && asset.options.length > 1) {
@@ -379,6 +384,8 @@ export async function compileQuizSurfacesForRetake(params: {
             sessionId: params.sessionId,
             citationIndices,
             fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+            taskStatementToDomain: params.taskStatementToDomain,
+            maxAttempts: 1,
           });
         }
       }
@@ -481,6 +488,7 @@ export async function resetQuizSurfacesForRetake(params: {
   quizAssetIds: ReadonlyArray<string>;
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   surfaces: PersistedSurfaceDTO[];
@@ -494,6 +502,7 @@ export async function resetQuizSurfacesForRetake(params: {
     quizAssetIds: params.quizAssetIds,
     citations: params.citations,
     lessonTaskStatementIds: params.lessonTaskStatementIds,
+    taskStatementToDomain: params.taskStatementToDomain,
     pool: params.pool,
   });
 

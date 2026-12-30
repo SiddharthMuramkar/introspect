@@ -10,6 +10,15 @@ import {
 } from '@/lib/a2ui/surface-store';
 import { extractRawTeachingStepRefs } from '@/lib/assessments/teaching-steps';
 import {
+  getDefaultCcarFContract,
+  getExamContract,
+} from '@/lib/content/exam-contracts';
+import {
+  normalizeExamCode,
+  type ExamCode,
+} from '@/lib/content/exam-registry';
+import {
+  openExams as loadOpenExams,
   requireExam,
   type ExamContext,
   type ExamViewer,
@@ -21,9 +30,24 @@ import {
   type DbQueryable,
 } from '@/lib/content/projections';
 import { WidgetAssetSchema, type ConceptCheckAssetDocument } from '@/lib/content/schemas';
+import {
+  CopyCheckedFactSchema,
+  CourseFitJsonSchema,
+  applySentencesToRuntimeBeats,
+  applySentencesToRuntimeFacts,
+  isGuideSectionKey,
+  stripHomeGuideFromCheckedFacts,
+  type CopyCheckedFactDocument,
+} from '@/lib/content/shared-lessons';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { dbQuery, getDbPool, withTransaction } from '@/lib/db/pool';
+import {
+  batchLoadLessonReleasePresence,
+  resolveSharedLessonContentRelease,
+  type SharedLessonExamSlice,
+  type SharedLessonSessionPin,
+} from '@/lib/lesson/release-resolution';
 import {
   getServerClock,
   isDeterministicShuffleEnabled,
@@ -656,13 +680,21 @@ export async function recordLessonFinishedInTx(
 
 /**
  * Materializes due mistake-free Lesson review items once twins exist for the Lesson.
- * If a Lesson has 0 twins in the active release, `materialized_at` stays NULL so it
+ * If a Lesson has 0 twins in the resolved release, `materialized_at` stays NULL so it
  * surfaces automatically once twins publish.
+ *
+ * When `openExams` is supplied, resolves each pending Lesson's release through the shared
+ * `#207` version-resolution helper (finished Lesson WITH `tutor_sessions` row stays pinned;
+ * finished Lesson WITHOUT `tutor_sessions` row resolves to Home's open release else address
+ * exam's live release) and loads `loadRecallReleaseCatalog` per distinct resolved release.
+ * When `openExams` is omitted, keeps existing single-release behavior on `contentReleaseId`.
  */
 export async function materializeDueFinishedLessons(params: {
   learnerId: string;
   todayLocalDate: string;
   contentReleaseId: string;
+  addressExam?: SharedLessonExamSlice;
+  openExams?: readonly SharedLessonExamSlice[];
   now?: Date;
   db?: DbQueryable;
 }): Promise<number> {
@@ -685,7 +717,126 @@ export async function materializeDueFinishedLessons(params: {
 
   if (pendingRes.rows.length === 0) return 0;
 
-  const catalog = await loadRecallReleaseCatalog(db, params.contentReleaseId);
+  const resolvedReleaseByLessonId = new Map<string, string>();
+  const catalogByReleaseId = new Map<string, RecallReleaseCatalog>();
+
+  if (params.openExams !== undefined) {
+    const openExamsList = params.openExams;
+    let addressExam: SharedLessonExamSlice | undefined =
+      params.addressExam ??
+      openExamsList.find((exam) => exam.releaseId === params.contentReleaseId);
+
+    if (!addressExam) {
+      const relRes = await db.query<{ exam_id: string }>(
+        `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+        [params.contentReleaseId]
+      );
+      let examCode: ExamCode = 'ccar-f';
+      const rawExamId = relRes.rows[0]?.exam_id;
+      if (rawExamId) {
+        try {
+          examCode = normalizeExamCode(rawExamId);
+        } catch {
+          examCode = 'ccar-f';
+        }
+      }
+      addressExam = {
+        examCode,
+        releaseId: params.contentReleaseId,
+        namespace: '',
+      };
+    }
+
+    const pendingLessonIds = pendingRes.rows.map((row) => row.lesson_id);
+    const candidateReleaseIds = [
+      ...new Set([
+        addressExam.releaseId,
+        ...openExamsList.map((exam) => exam.releaseId),
+      ]),
+    ];
+
+    const [sessionsRes, presenceSet] = isPoolInstance(db)
+      ? await Promise.all([
+          db.query<{
+            lesson_id: string;
+            pinned_content_release_id: string;
+            pinned_corpus_namespace: string;
+          }>(
+            `SELECT lesson_id, pinned_content_release_id, pinned_corpus_namespace
+               FROM tutor_sessions
+              WHERE learner_id = $1
+                AND session_kind = 'lesson'
+                AND lesson_id = ANY($2::text[])`,
+            [params.learnerId, pendingLessonIds]
+          ),
+          batchLoadLessonReleasePresence(db, candidateReleaseIds, pendingLessonIds),
+        ])
+      : [
+          await db.query<{
+            lesson_id: string;
+            pinned_content_release_id: string;
+            pinned_corpus_namespace: string;
+          }>(
+            `SELECT lesson_id, pinned_content_release_id, pinned_corpus_namespace
+               FROM tutor_sessions
+              WHERE learner_id = $1
+                AND session_kind = 'lesson'
+                AND lesson_id = ANY($2::text[])`,
+            [params.learnerId, pendingLessonIds]
+          ),
+          await batchLoadLessonReleasePresence(db, candidateReleaseIds, pendingLessonIds),
+        ];
+
+    const sessionByLessonId = new Map<string, SharedLessonSessionPin>();
+    for (const sRow of sessionsRes.rows) {
+      if (!sessionByLessonId.has(sRow.lesson_id)) {
+        sessionByLessonId.set(sRow.lesson_id, {
+          pinnedContentReleaseId: sRow.pinned_content_release_id,
+          pinnedCorpusNamespace: sRow.pinned_corpus_namespace,
+        });
+      }
+    }
+
+    const distinctReleaseIds = new Set<string>();
+    for (const row of pendingRes.rows) {
+      const existingSession = sessionByLessonId.get(row.lesson_id) ?? null;
+      const resolution = await resolveSharedLessonContentRelease({
+        lessonId: row.lesson_id,
+        addressExam,
+        openExams: openExamsList,
+        existingSession,
+        progressStatus: 'completed',
+        releaseHasLesson: (releaseId, lessonId) =>
+          presenceSet.has(`${releaseId}\0${lessonId}`),
+      });
+      resolvedReleaseByLessonId.set(row.lesson_id, resolution.contentReleaseId);
+      distinctReleaseIds.add(resolution.contentReleaseId);
+    }
+
+    const releaseIdList = [...distinctReleaseIds];
+    const catalogs = isPoolInstance(db)
+      ? await Promise.all(
+          releaseIdList.map((relId) => loadRecallReleaseCatalog(db, relId))
+        )
+      : await (async () => {
+          const out: RecallReleaseCatalog[] = [];
+          for (const relId of releaseIdList) {
+            out.push(await loadRecallReleaseCatalog(db, relId));
+          }
+          return out;
+        })();
+
+    releaseIdList.forEach((relId, i) => {
+      catalogByReleaseId.set(relId, catalogs[i]);
+    });
+  } else {
+    const singleCatalog = await loadRecallReleaseCatalog(db, params.contentReleaseId);
+    catalogByReleaseId.set(params.contentReleaseId, singleCatalog);
+    for (const row of pendingRes.rows) {
+      resolvedReleaseByLessonId.set(row.lesson_id, params.contentReleaseId);
+    }
+  }
+
   const existingStepsRes = await db.query<{ lesson_id: string; beat_id: string }>(
     `SELECT DISTINCT lesson_id, beat_id
        FROM recall_items
@@ -700,6 +851,11 @@ export async function materializeDueFinishedLessons(params: {
 
   const runOnClient = async (client: PoolClient) => {
     for (const row of pendingRes.rows) {
+      const targetReleaseId =
+        resolvedReleaseByLessonId.get(row.lesson_id) ?? params.contentReleaseId;
+      const catalog = catalogByReleaseId.get(targetReleaseId);
+      if (!catalog) continue;
+
       const candidateSteps: RecallStepCatalogEntry[] = [];
       for (const step of catalog.stepsByKey.values()) {
         if (step.lessonId === row.lesson_id && step.twins.length > 0) {
@@ -776,6 +932,9 @@ export async function getCourseHomeRecallSummary(params: {
   learnerId: string;
   contentReleaseId?: string | null;
   calendarCtx?: ClientCalendarContext | null;
+  addressExam?: SharedLessonExamSlice;
+  openExams?: readonly SharedLessonExamSlice[];
+  viewer?: ExamViewer;
   now?: Date;
   db?: DbQueryable;
 }): Promise<RecallCourseHomeSummaryDTO> {
@@ -790,10 +949,18 @@ export async function getCourseHomeRecallSummary(params: {
   }
 
   if (releaseId) {
+    const resolvedOpenExams =
+      params.openExams !== undefined
+        ? params.openExams
+        : params.viewer !== undefined
+          ? await loadOpenExams(params.viewer, db)
+          : undefined;
     await materializeDueFinishedLessons({
       learnerId: params.learnerId,
       todayLocalDate,
       contentReleaseId: releaseId,
+      ...(params.addressExam ? { addressExam: params.addressExam } : {}),
+      ...(resolvedOpenExams !== undefined ? { openExams: resolvedOpenExams } : {}),
       now,
       db,
     });
@@ -980,6 +1147,7 @@ export async function getOrCreateDailyRecallSession(params: {
   calendarCtx?: ClientCalendarContext | null;
   now?: Date;
   examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'>;
+  openExams?: readonly SharedLessonExamSlice[];
   viewer?: ExamViewer;
 }): Promise<RecallSessionStateDTO | null> {
   const now = params.now ?? getServerClock().now();
@@ -1050,10 +1218,19 @@ export async function getOrCreateDailyRecallSession(params: {
       : await getActiveReleasePair(client);
     if (!activePair) return null;
 
+    const resolvedOpenExams =
+      params.openExams !== undefined
+        ? params.openExams
+        : params.viewer !== undefined
+          ? await loadOpenExams(params.viewer, client)
+          : undefined;
+
     await materializeDueFinishedLessons({
       learnerId: params.learnerId,
       todayLocalDate,
       contentReleaseId: activePair.contentReleaseId,
+      ...(params.examContext ? { addressExam: params.examContext } : {}),
+      ...(resolvedOpenExams !== undefined ? { openExams: resolvedOpenExams } : {}),
       now,
       db: client,
     });
@@ -1476,6 +1653,33 @@ export interface RecallTutorContext {
   twinTutorNotes: string;
   sourceRefs: Array<{ refType: string; refValue: string; scopeConstraint: string }>;
   checkedFacts: unknown[];
+  /** Applied Step Tutor notes populated only on copied Shared Lessons (`home_exam_id IS NOT NULL`). */
+  stepNotes?: {
+    targetConcept: string;
+    checkGoal: string;
+    examTraps: string[];
+  };
+}
+
+function resolveHomeGuideMeta(homeExamId: string): {
+  homeGuideDocSlug: string;
+  homeGuideUrl: string | null;
+} {
+  try {
+    const code = normalizeExamCode(homeExamId);
+    if (code === 'ccar-f') {
+      const c = getDefaultCcarFContract();
+      return { homeGuideDocSlug: c.guide.docSlug, homeGuideUrl: c.guide.url };
+    }
+    if (code === 'demo-f') {
+      const c = getExamContract('demo-f', '1.0');
+      return { homeGuideDocSlug: c.guide.docSlug, homeGuideUrl: c.guide.url };
+    }
+  } catch {
+    // Fall back to default Architect guide metadata.
+  }
+  const fallback = getDefaultCcarFContract();
+  return { homeGuideDocSlug: fallback.guide.docSlug, homeGuideUrl: fallback.guide.url };
 }
 
 export async function getRecallQuestionContextForTutor(params: {
@@ -1532,9 +1736,13 @@ export async function getRecallQuestionContextForTutor(params: {
     ),
     db.query<{
       blueprint_json: Record<string, unknown> | null;
+      home_exam_id: string | null;
+      course_fit_json: unknown;
       source_refs_json: unknown;
     }>(
       `SELECT l.blueprint_json,
+              to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
+              to_jsonb(l) -> 'course_fit_json' AS course_fit_json,
               COALESCE(
                 (SELECT json_agg(
                    json_build_object(
@@ -1564,19 +1772,161 @@ export async function getRecallQuestionContextForTutor(params: {
     ? lessonRow.blueprint_json
     : {};
   const rawBeats = Array.isArray(bp.teaching_beats) ? bp.teaching_beats : [];
-  const beatObj = rawBeats[item.beatIndex] as Record<string, unknown> | undefined;
+  const beatObj =
+    (rawBeats.find(
+      (b) => b && typeof b === 'object' && (b as Record<string, unknown>).beat_id === item.beatId
+    ) as Record<string, unknown> | undefined) ??
+    (rawBeats[item.beatIndex] as Record<string, unknown> | undefined);
   const rawCheckedFacts = Array.isArray(bp.checked_facts) ? bp.checked_facts : [];
-  const stepCheckedFacts = rawCheckedFacts.filter((entry) => {
-    if (!entry || typeof entry !== 'object') return false;
-    const obj = entry as Record<string, unknown>;
-    const rawSteps = Array.isArray(obj.steps)
-      ? obj.steps
-      : Array.isArray(obj.beat_ids)
-        ? obj.beat_ids
-        : null;
-    if (!rawSteps || rawSteps.length === 0) return true;
-    return rawSteps.includes(item.beatId);
-  });
+
+  const isSharedCopy = Boolean(lessonRow?.home_exam_id);
+  const parsedCourseFit =
+    isSharedCopy && lessonRow?.course_fit_json
+      ? CourseFitJsonSchema.safeParse(lessonRow.course_fit_json)
+      : null;
+  const courseFit = parsedCourseFit?.success ? parsedCourseFit.data : null;
+  const homeGuideMeta =
+    isSharedCopy && lessonRow?.home_exam_id
+      ? resolveHomeGuideMeta(lessonRow.home_exam_id)
+      : null;
+
+  let stepCheckedFacts: unknown[];
+  let stepNotes: RecallTutorContext['stepNotes'] | undefined;
+
+  if (isSharedCopy && homeGuideMeta) {
+    // Copy-aware checked_facts parsing: strip Home-guide sources/official_url (keeping passage-less
+    // facts valid) and apply `course_fit_json.sentences` fact replacements/leave_out with fallback warning.
+    const parsedFacts: CopyCheckedFactDocument[] = [];
+    for (const raw of rawCheckedFacts) {
+      const check = CopyCheckedFactSchema.safeParse(raw);
+      if (check.success) {
+        parsedFacts.push(check.data);
+      } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const obj = raw as Record<string, unknown>;
+        if (typeof obj.id === 'string' && typeof obj.fact === 'string') {
+          parsedFacts.push({
+            id: obj.id,
+            wrong_belief:
+              typeof obj.wrong_belief === 'string'
+                ? obj.wrong_belief
+                : typeof obj.wrongBelief === 'string'
+                  ? obj.wrongBelief
+                  : '',
+            fact: obj.fact,
+            sources: Array.isArray(obj.sources) ? obj.sources.map(String) : [],
+            ...(typeof obj.official_url === 'string'
+              ? { official_url: obj.official_url }
+              : {}),
+            steps: Array.isArray(obj.steps)
+              ? obj.steps.map(String)
+              : Array.isArray(obj.beat_ids)
+                ? obj.beat_ids.map(String)
+                : [item.beatId],
+          });
+        }
+      }
+    }
+
+    const strippedFacts = stripHomeGuideFromCheckedFacts(parsedFacts, homeGuideMeta);
+    const runtimeFactInput = strippedFacts.map((f) => ({
+      id: f.id,
+      wrongBelief: f.wrong_belief,
+      fact: f.fact,
+      sources: f.sources,
+      officialUrl: f.official_url,
+      steps: f.steps,
+    }));
+
+    const appliedFacts = courseFit
+      ? applySentencesToRuntimeFacts(
+          item.lessonId,
+          runtimeFactInput,
+          courseFit.sentences,
+          {
+            onWarning: (message) => {
+              console.warn('[recall/service] shared-lesson fact fallback:', message);
+            },
+          }
+        ).facts
+      : runtimeFactInput;
+
+    stepCheckedFacts = appliedFacts
+      .filter((f) => f.steps.length === 0 || f.steps.includes(item.beatId))
+      .map((f) => ({
+        id: f.id,
+        wrong_belief: f.wrongBelief,
+        fact: f.fact,
+        sources: f.sources,
+        ...(f.officialUrl !== undefined ? { official_url: f.officialUrl } : {}),
+        steps: f.steps,
+      }));
+
+    if (beatObj) {
+      const rawLearner =
+        beatObj.learner && typeof beatObj.learner === 'object' && !Array.isArray(beatObj.learner)
+          ? (beatObj.learner as Record<string, unknown>)
+          : null;
+      const runtimeBeat = {
+        beatId:
+          typeof beatObj.beat_id === 'string' && beatObj.beat_id.trim()
+            ? beatObj.beat_id.trim()
+            : item.beatId,
+        targetConcept:
+          typeof beatObj.target_concept === 'string' ? beatObj.target_concept : '',
+        checkGoal: typeof beatObj.check_goal === 'string' ? beatObj.check_goal : '',
+        examTraps: Array.isArray(beatObj.exam_traps) ? beatObj.exam_traps.map(String) : [],
+        ...(rawLearner
+          ? {
+              learner: {
+                title: typeof rawLearner.title === 'string' ? rawLearner.title : item.stepTitle,
+                explain: typeof rawLearner.explain === 'string' ? rawLearner.explain : '',
+                tryIt: typeof rawLearner.try_it === 'string' ? rawLearner.try_it : '',
+                opener: typeof rawLearner.opener === 'string' ? rawLearner.opener : '',
+                starters: Array.isArray(rawLearner.starters)
+                  ? rawLearner.starters.map(String)
+                  : [],
+              },
+            }
+          : {}),
+      };
+      const beatSentencesForStep = (courseFit?.sentences ?? []).filter(
+        (s) => 'step' in s && s.step === runtimeBeat.beatId
+      );
+      const appliedBeats =
+        beatSentencesForStep.length > 0
+          ? applySentencesToRuntimeBeats(
+              item.lessonId,
+              [runtimeBeat],
+              beatSentencesForStep,
+              {
+                onWarning: (message) => {
+                  console.warn('[recall/service] shared-lesson step fallback:', message);
+                },
+              }
+            ).beats
+          : [runtimeBeat];
+      const nextBeat = appliedBeats[0];
+      if (nextBeat) {
+        stepNotes = {
+          targetConcept: nextBeat.targetConcept,
+          checkGoal: nextBeat.checkGoal,
+          examTraps: nextBeat.examTraps,
+        };
+      }
+    }
+  } else {
+    stepCheckedFacts = rawCheckedFacts.filter((entry) => {
+      if (!entry || typeof entry !== 'object') return false;
+      const obj = entry as Record<string, unknown>;
+      const rawSteps = Array.isArray(obj.steps)
+        ? obj.steps
+        : Array.isArray(obj.beat_ids)
+          ? obj.beat_ids
+          : null;
+      if (!rawSteps || rawSteps.length === 0) return true;
+      return rawSteps.includes(item.beatId);
+    });
+  }
 
   const stepSourceRefsRaw = Array.isArray(beatObj?.source_refs)
     ? (beatObj.source_refs as Array<Record<string, unknown>>)
@@ -1590,12 +1940,16 @@ export async function getRecallQuestionContextForTutor(params: {
   const seenRefs = new Set<string>();
   const pushRef = (refType: unknown, refValue: unknown, scopeConstraint: unknown) => {
     if (typeof refType !== 'string' || typeof refValue !== 'string' || !refValue.trim()) return;
-    const key = `${refType}:${refValue.trim()}`;
+    const trimmedVal = refValue.trim();
+    if (homeGuideMeta && isGuideSectionKey(trimmedVal, homeGuideMeta.homeGuideDocSlug)) {
+      return;
+    }
+    const key = `${refType}:${trimmedVal}`;
     if (seenRefs.has(key)) return;
     seenRefs.add(key);
     sourceRefs.push({
       refType,
-      refValue: refValue.trim(),
+      refValue: trimmedVal,
       scopeConstraint: typeof scopeConstraint === 'string' ? scopeConstraint : 'standard',
     });
   };
@@ -1624,6 +1978,7 @@ export async function getRecallQuestionContextForTutor(params: {
       typeof rawAsset?.tutor_notes === 'string' ? rawAsset.tutor_notes : '',
     sourceRefs,
     checkedFacts: stepCheckedFacts,
+    ...(stepNotes ? { stepNotes } : {}),
   };
 }
 

@@ -714,6 +714,7 @@ export function buildConfigAskTutorPrompt(params: {
   formatLabel: string;
   diagnosticCount: number;
   isFinishedExample?: boolean;
+  isNonHomeSharedLesson?: boolean;
   diag?: {
     severity: string;
     code: string;
@@ -726,7 +727,10 @@ export function buildConfigAskTutorPrompt(params: {
     return FINISHED_EXAMPLE_ASK_TUTOR_PROMPT;
   }
   if (params.diag) {
-    const body = `me fix ${params.diag.severity} ${params.diag.code} at ${params.diag.filePath}:${params.diag.line} ("${params.diag.message}"). Explain the CCA-F rule without overwriting my file edits.`;
+    const ruleSentence = params.isNonHomeSharedLesson
+      ? 'Explain the rule without overwriting my file edits.'
+      : 'Explain the CCA-F rule without overwriting my file edits.';
+    const body = `me fix ${params.diag.severity} ${params.diag.code} at ${params.diag.filePath}:${params.diag.line} ("${params.diag.message}"). ${ruleSentence}`;
     return params.hideHeader ? `Help ${body}` : `In "${params.title}", help ${body}`;
   }
   const body = `${params.targetFile} (${params.formatLabel})${
@@ -1507,6 +1511,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       formatLabel: FORMAT_BADGES[targetFormat] ?? targetFormat,
       diagnosticCount: diagnostics.length,
       isFinishedExample: askingAboutExample,
+      isNonHomeSharedLesson: Boolean(callbacks.isNonHomeSharedLesson),
       diag,
     });
 

@@ -176,6 +176,7 @@ export default async function LessonPage(props: {
       initialQuizQuestionNumber={initialQuizQuestionNumber}
       initialFromQuestions={initialFromQuestions}
       initialFromLookup={initialFromLookup}
+      initialExam={requestedExam}
     />
   );
 }

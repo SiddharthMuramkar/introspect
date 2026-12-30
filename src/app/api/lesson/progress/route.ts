@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
-import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { getLessonProgress, getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
@@ -214,12 +214,15 @@ export async function POST(request: Request) {
       }
 
       const pool = await getDbPool();
-      const examCtx = await requireExam(
-        learner,
-        { lessonId: ownedSession.lessonId, exam: data.exam ?? null },
-        pool,
-        { request }
-      );
+      const [availableOpenExams, examCtx] = await Promise.all([
+        openExams(learner, pool, { request }),
+        requireExam(
+          learner,
+          { lessonId: ownedSession.lessonId, exam: data.exam ?? null },
+          pool,
+          { request }
+        ),
+      ]);
       if (!examCtx) {
         return NextResponse.json(
           { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
@@ -231,6 +234,8 @@ export async function POST(request: Request) {
         sessionId: data.sessionId,
         learnerId: learner.learnerId,
         mutation,
+        addressExam: examCtx,
+        openExams: availableOpenExams,
         calendarCtx: readCalendarContextFromRequest(request),
         isGuest: learner.isGuest,
         fromQuestions: data.action === 'go_to_beat' ? Boolean(data.fromQuestions) : false,
@@ -255,6 +260,9 @@ export async function POST(request: Request) {
         ...(result.quizQuestions !== undefined ? { quizQuestions: result.quizQuestions } : {}),
         ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
         ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
+        ...('stepSources' in result && result.stepSources !== undefined
+          ? { stepSources: result.stepSources }
+          : {}),
         ...(result.messages !== undefined ? { messages: result.messages } : {}),
         ...('messageSeqs' in result && result.messageSeqs
           ? { messageSeqs: result.messageSeqs }

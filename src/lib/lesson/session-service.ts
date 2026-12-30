@@ -4,6 +4,13 @@ import { getActiveFixRoundForLearner } from '@/lib/assessments/fix-rounds';
 import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
+  buildAddressExamCitationPolicy,
+  filterAllowedCitationsForAddressExam,
+  isCitationAllowedForAddressExam,
+  projectSurfacesForSharedLesson,
+  type AddressExamCitationPolicy,
+} from '@/lib/a2ui/shared-lesson-projection';
+import {
   ReleaseChangedError,
   backfillSurfaceAuthoredMetadataInTx,
   clearConfigInspectorValidationInTx,
@@ -15,14 +22,30 @@ import {
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import {
+  buildTaskStatementDomainMap,
+  getExamContract,
+} from '@/lib/content/exam-contracts';
+import {
+  examOfId,
+  normalizeExamCode,
+  type ExamCode,
+} from '@/lib/content/exam-registry';
+import type { ExamContext } from '@/lib/content/exam-visibility';
+import {
   getActiveReleasePair,
   getPublicLesson,
   getReleaseOutOfScopeRules,
+  getReleasePairMetadata,
   type ActiveReleasePairDTO,
   type DbQueryable,
   type PublicLessonDTO,
 } from '@/lib/content/projections';
 import { WidgetAssetSchema } from '@/lib/content/schemas';
+import {
+  CourseFitJsonSchema,
+  applySentencesToRuntimeBeats,
+} from '@/lib/content/shared-lessons';
+import { getStepSources, type StepSource } from '@/lib/content/step-sources';
 import type {
   CitationRecord,
   LessonNextStepDTO,
@@ -70,6 +93,11 @@ import {
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources, getServerClock } from '@/lib/testing/adapters';
+import { makeSafeExcerpt } from './citations';
+import {
+  createDbReleaseHasLessonChecker,
+  resolveSharedLessonContentRelease,
+} from './release-resolution';
 import {
   appendStepOpenerMessageInTx,
   ensureInitialStepOpenerMessage,
@@ -89,6 +117,7 @@ import {
   loadLessonAssetsForRelease,
   resolveAssetCitationIndices,
   type RawLessonAssetRow,
+  type TaskStatementDomainLookup,
 } from './step-widgets';
 
 export interface OutOfScopeRuleSummary {
@@ -100,6 +129,12 @@ export interface OutOfScopeRuleSummary {
   keywords: string[];
 }
 
+export interface SharedLessonProjectionContext {
+  addressExamCode: ExamCode;
+  homeExamCode: ExamCode;
+  policy: AddressExamCitationPolicy;
+}
+
 export interface LoadedTutorSessionContext {
   session: TutorSessionRow;
   lesson: PublicLessonDTO;
@@ -108,6 +143,13 @@ export interface LoadedTutorSessionContext {
   messages: StoredMessageRow[];
   surfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
+  /**
+   * Decoupled address-exam Step sources (`lesson_step_sources`, with allowed preload fallback),
+   * populated ONLY for non-home Shared Lesson copies (`addressExamId !== homeExamId`).
+   */
+  stepSources?: CitationRecord[];
+  /** Present ONLY for non-home Shared Lesson copies so response projection strips Home-only data. */
+  sharedLessonProjection?: SharedLessonProjectionContext;
   activeReleasePair: ActiveReleasePairDTO | null;
   outOfScopeRules: OutOfScopeRuleSummary[];
   runningTurn: TurnSummaryDTO | null;
@@ -213,6 +255,353 @@ async function loadOutOfScopeRulesForRelease(
 ): Promise<OutOfScopeRuleSummary[]> {
   const db = dbOverride ?? (await getDbPool());
   return getReleaseOutOfScopeRules(db, releaseId);
+}
+
+function extractTaskStatementIdsFromBlueprint(
+  blueprint: Record<string, unknown>
+): string[] {
+  return Array.isArray(blueprint.task_statement_ids)
+    ? blueprint.task_statement_ids.map(String)
+    : [];
+}
+
+function resolveTaskStatementToDomainForExam(
+  examCode: ExamCode,
+  openExamsList?: readonly ExamContext[]
+): TaskStatementDomainLookup | undefined {
+  if (examCode === 'ccar-f') return undefined;
+  const fromOpen = openExamsList?.find((e) => e.examCode === examCode)?.contract;
+  if (fromOpen) return buildTaskStatementDomainMap(fromOpen);
+  if (examCode === 'demo-f') {
+    try {
+      return buildTaskStatementDomainMap(getExamContract('demo-f', '1.0'));
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function buildFallbackReleasePair(
+  contentReleaseId: string,
+  pineconeNamespace: string
+): ActiveReleasePairDTO {
+  return {
+    contentReleaseId,
+    pineconeNamespace,
+    corpusVersion: null,
+    versionLabel: contentReleaseId,
+    manifestHash: '',
+    activatedBy: null,
+    activatedAt: new Date(0).toISOString(),
+  };
+}
+
+function mapStepSourceToCitationRecord(
+  source: StepSource,
+  index: number
+): CitationRecord {
+  const closestPart =
+    source.parts.find((p) => p.chunkId === source.closestChunkId) ?? source.parts[0];
+  return {
+    index,
+    chunkId: source.closestChunkId,
+    ...(closestPart?.contentSha256 ? { contentSha256: closestPart.contentSha256 } : {}),
+    docSlug: source.docSlug,
+    sectionKey: source.sectionKey,
+    docTitle: source.docTitle,
+    headingPath: source.headingPath,
+    citationUrl: source.citationUrl,
+    scopeStatus: source.scopeStatus,
+    excerpt: closestPart ? makeSafeExcerpt(closestPart.text) : '',
+    corpusVersion: source.corpusVersion,
+    sourceStage: 'step_source',
+  };
+}
+
+async function loadAddressExamStepSources(params: {
+  pool: DbQueryable;
+  addressReleaseId: string;
+  addressNamespace: string;
+  lessonId: string;
+  beatId: string;
+  policy: AddressExamCitationPolicy;
+  sessionCitations: readonly CitationRecord[];
+}): Promise<CitationRecord[]> {
+  const stored = await getStepSources(params.pool, {
+    contentReleaseId: params.addressReleaseId,
+    pineconeNamespace: params.addressNamespace,
+    lessonId: params.lessonId,
+    beatId: params.beatId,
+  });
+
+  if (stored.length > 0) {
+    const mapped = stored
+      .map((src, idx) => mapStepSourceToCitationRecord(src, idx + 1))
+      .filter((rec) => isCitationAllowedForAddressExam(rec, params.policy));
+    if (mapped.length > 0) {
+      return mapped;
+    }
+  }
+
+  return filterAllowedCitationsForAddressExam(
+    params.sessionCitations.filter((c) => c.sourceStage === 'preload'),
+    params.policy
+  );
+}
+
+async function resolveExamCodeForRelease(
+  pool: DbQueryable,
+  releaseId: string,
+  fallback: ExamCode
+): Promise<ExamCode> {
+  const res = await pool.query<{ exam_id: string }>(
+    `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+    [releaseId]
+  );
+  const raw = res.rows[0]?.exam_id;
+  if (!raw) return fallback;
+  try {
+    return normalizeExamCode(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+interface AppliedSharedLessonOverlay {
+  isCopy: boolean;
+  lesson: PublicLessonDTO;
+  beats: TeachingBeatDTO[];
+  nextStep: LessonNextStepDTO | null;
+  outOfScopeRules: OutOfScopeRuleSummary[];
+  homeExamId: ExamCode;
+  addressExamId: ExamCode;
+  homeTaskStatementIds: string[];
+  homeTaskStatementToDomain: TaskStatementDomainLookup | undefined;
+  projection?: SharedLessonProjectionContext;
+}
+
+async function applySharedLessonAddressOverlay(params: {
+  pool: DbQueryable;
+  contentLesson: PublicLessonDTO;
+  addressExam?: ExamContext;
+  activeReleasePair: ActiveReleasePairDTO | null;
+  openExams?: readonly ExamContext[];
+  contentOutOfScopeRules: OutOfScopeRuleSummary[];
+}): Promise<AppliedSharedLessonOverlay> {
+  const { contentLesson, addressExam, activeReleasePair, openExams } = params;
+  const homeExamId = examOfId(contentLesson.lessonId);
+  const homeTaskStatementIds = extractTaskStatementIdsFromBlueprint(contentLesson.blueprint);
+  const homeTaskStatementToDomain = resolveTaskStatementToDomainForExam(homeExamId, openExams);
+
+  const addressReleaseId =
+    addressExam?.releaseId ?? activeReleasePair?.contentReleaseId ?? null;
+  const explicitlySameExam = Boolean(addressExam && addressExam.examCode === homeExamId);
+
+  let addressLesson: PublicLessonDTO | null = null;
+  if (!explicitlySameExam) {
+    if (addressReleaseId && addressReleaseId !== contentLesson.contentReleaseId) {
+      addressLesson = await getPublicLesson(
+        params.pool,
+        contentLesson.lessonId,
+        addressReleaseId
+      );
+    } else if (contentLesson.homeExamId) {
+      addressLesson = contentLesson;
+    }
+  }
+
+  const isCopy = Boolean(
+    (addressExam && addressExam.examCode !== homeExamId) || addressLesson?.homeExamId
+  );
+
+  if (!isCopy) {
+    return {
+      isCopy: false,
+      lesson: contentLesson,
+      beats: parseTeachingBeats(contentLesson.blueprint),
+      nextStep: contentLesson.nextStep ?? null,
+      outOfScopeRules: params.contentOutOfScopeRules,
+      homeExamId,
+      addressExamId: addressExam?.examCode ?? homeExamId,
+      homeTaskStatementIds,
+      homeTaskStatementToDomain,
+    };
+  }
+
+  const effectiveAddressReleaseId =
+    addressLesson?.contentReleaseId ?? addressReleaseId ?? contentLesson.contentReleaseId;
+  const addressExamId =
+    addressExam?.examCode ??
+    (await resolveExamCodeForRelease(params.pool, effectiveAddressReleaseId, homeExamId));
+
+  const parsedFit = addressLesson?.courseFitJson
+    ? CourseFitJsonSchema.safeParse(addressLesson.courseFitJson)
+    : null;
+  const courseFit = parsedFit?.success ? parsedFit.data : null;
+
+  const effectiveBlueprint: Record<string, unknown> = {
+    ...contentLesson.blueprint,
+    ...(courseFit ? { task_statement_ids: [...courseFit.skills] } : {}),
+  };
+  delete effectiveBlueprint.summary;
+
+  const effectiveLesson: PublicLessonDTO = {
+    ...contentLesson,
+    ...(addressLesson
+      ? {
+          topicId: addressLesson.topicId,
+          ...(addressLesson.topicTitle ? { topicTitle: addressLesson.topicTitle } : {}),
+          ...(addressLesson.lessonPositionInTopic !== undefined
+            ? { lessonPositionInTopic: addressLesson.lessonPositionInTopic }
+            : {}),
+          ...(addressLesson.topicLessonCount !== undefined
+            ? { topicLessonCount: addressLesson.topicLessonCount }
+            : {}),
+          displayOrder: addressLesson.displayOrder,
+          nextStep: addressLesson.nextStep ?? null,
+          homeExamId: addressLesson.homeExamId ?? homeExamId,
+          courseFitJson: addressLesson.courseFitJson,
+        }
+      : {
+          homeExamId,
+        }),
+    blueprint: effectiveBlueprint,
+  };
+
+  const baseBeats = parseTeachingBeats(contentLesson.blueprint);
+  const appliedBeats =
+    courseFit && courseFit.sentences.length > 0
+      ? applySentencesToRuntimeBeats(
+          contentLesson.lessonId,
+          baseBeats,
+          courseFit.sentences,
+          {
+            onWarning: (message) => {
+              console.warn('[lesson/session-service] shared-lesson sentence fallback:', message);
+            },
+          }
+        ).beats
+      : baseBeats;
+
+  const effectiveOutOfScopeRules =
+    effectiveAddressReleaseId !== contentLesson.contentReleaseId
+      ? await loadOutOfScopeRulesForRelease(effectiveAddressReleaseId, params.pool)
+      : params.contentOutOfScopeRules;
+
+  const addressContract =
+    addressExam?.contract ??
+    openExams?.find((e) => e.examCode === addressExamId)?.contract ??
+    (addressExamId === 'demo-f'
+      ? (() => {
+          try {
+            return getExamContract('demo-f', '1.0');
+          } catch {
+            return undefined;
+          }
+        })()
+      : undefined);
+
+  const policy = buildAddressExamCitationPolicy({
+    addressExamCode: addressExamId,
+    homeExamCode: homeExamId,
+    addressContract,
+    homeContract: openExams?.find((e) => e.examCode === homeExamId)?.contract,
+  });
+
+  return {
+    isCopy: true,
+    lesson: effectiveLesson,
+    beats: appliedBeats,
+    nextStep: effectiveLesson.nextStep ?? null,
+    outOfScopeRules: effectiveOutOfScopeRules,
+    homeExamId,
+    addressExamId,
+    homeTaskStatementIds,
+    homeTaskStatementToDomain,
+    projection: {
+      addressExamCode: addressExamId,
+      homeExamCode: homeExamId,
+      policy,
+    },
+  };
+}
+
+async function resolveMigrationTargetPair(params: {
+  pool: DbQueryable;
+  session: TutorSessionRow;
+  progress: LessonProgressDTO | null;
+  runningTurn: TurnSummaryDTO | null;
+  activePair: ActiveReleasePairDTO | null;
+  addressExam?: ExamContext;
+  openExams?: readonly ExamContext[];
+}): Promise<ActiveReleasePairDTO | null> {
+  const { session, progress, runningTurn, activePair, addressExam, openExams } = params;
+  if (session.sessionKind !== 'lesson' || !session.lessonId) return null;
+  if (progress?.status === 'completed') return null;
+  if (runningTurn) return null;
+
+  if (addressExam) {
+    const homeExamId = examOfId(session.lessonId);
+    // Non-copy fast path: Home IS addressExam (already verified by requireExam to hold lessonId).
+    if (addressExam.examCode === homeExamId) {
+      if (
+        addressExam.releaseId === session.pinnedContentReleaseId &&
+        addressExam.namespace === session.pinnedCorpusNamespace
+      ) {
+        return null;
+      }
+      if (
+        activePair &&
+        activePair.contentReleaseId === addressExam.releaseId &&
+        activePair.pineconeNamespace === addressExam.namespace
+      ) {
+        return activePair;
+      }
+      return (
+        (await getReleasePairMetadata(
+          params.pool,
+          addressExam.releaseId,
+          addressExam.namespace
+        )) ?? buildFallbackReleasePair(addressExam.releaseId, addressExam.namespace)
+      );
+    }
+
+    const openExamsList = openExams ?? [addressExam];
+    const knownPresent = new Set<string>([
+      `${addressExam.releaseId}\0${session.lessonId}`,
+    ]);
+    const resolution = await resolveSharedLessonContentRelease({
+      lessonId: session.lessonId,
+      addressExam,
+      openExams: openExamsList,
+      existingSession: session,
+      progressStatus: progress?.status ?? null,
+      releaseHasLesson: createDbReleaseHasLessonChecker(params.pool, knownPresent),
+    });
+    if (!resolution.shouldMigrate) {
+      return null;
+    }
+    if (
+      activePair &&
+      activePair.contentReleaseId === resolution.contentReleaseId &&
+      activePair.pineconeNamespace === resolution.corpusNamespace
+    ) {
+      return activePair;
+    }
+    return (
+      (await getReleasePairMetadata(
+        params.pool,
+        resolution.contentReleaseId,
+        resolution.corpusNamespace
+      )) ??
+      buildFallbackReleasePair(resolution.contentReleaseId, resolution.corpusNamespace)
+    );
+  }
+
+  return shouldAttemptReleaseMigration(session, activePair, progress, runningTurn)
+    ? activePair
+    : null;
 }
 
 function lessonNeedsPreload(session: TutorSessionRow): boolean {
@@ -442,13 +831,17 @@ function resolveAuthoredAssetIdForSurface(
 async function migrateAndLoadUnfinishedLessonContext(params: {
   session: TutorSessionRow;
   oldLesson: PublicLessonDTO | null;
-  activePair: ActiveReleasePairDTO;
+  targetContentPair: ActiveReleasePairDTO;
+  addressReleasePair: ActiveReleasePairDTO | null;
+  addressExam?: ExamContext;
+  openExams?: readonly ExamContext[];
   learnerId: string;
   pool: Awaited<ReturnType<typeof getDbPool>>;
   ensureBeatId?: string | null;
   ensureBeatIndex?: number | null;
+  fromLookup?: boolean;
 }): Promise<LoadedTutorSessionContext | null> {
-  const { session, activePair, learnerId, pool } = params;
+  const { session, targetContentPair: activePair, learnerId, pool } = params;
   const lessonId = session.lessonId;
   if (!lessonId) return null;
 
@@ -461,9 +854,11 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   const newBeats = parseTeachingBeats(newLesson.blueprint);
   const newQuizAssetIdSet = new Set(extractLessonQuizAssetIds(newLesson.blueprint));
   const newReferencedAssetIds = collectLessonReferencedAssetIds(newLesson.blueprint, newBeats);
-  const newTaskStatementIds = Array.isArray(newLesson.blueprint.task_statement_ids)
-    ? newLesson.blueprint.task_statement_ids.map(String)
-    : [];
+  const newTaskStatementIds = extractTaskStatementIdsFromBlueprint(newLesson.blueprint);
+  const homeTaskStatementToDomain = resolveTaskStatementToDomainForExam(
+    examOfId(lessonId),
+    params.openExams
+  );
 
   // Load authored asset rows and fetch new-release Pinecone preload chunks OUTSIDE the DB lock
   // (ADR-0005: never hold Postgres locks across network/Pinecone calls).
@@ -611,6 +1006,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
             sessionId: txState.session.id,
             citationIndices,
             fallbackTaskStatement: newTaskStatementIds[0],
+            taskStatementToDomain: homeTaskStatementToDomain,
             maxAttempts: newQuizAssetIdSet.has(asset.asset_id) ? 1 : 2,
             openingBeatId: newBeats[txState.migratedBeatIndex]?.beatId,
           });
@@ -692,14 +1088,13 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   }
 
   const finalSession = migrated.session;
-  const effectiveLesson =
+  const contentLesson =
     finalSession.pinnedContentReleaseId === activePair.contentReleaseId
       ? newLesson
       : finalSession.pinnedContentReleaseId === params.oldLesson?.contentReleaseId
         ? params.oldLesson
         : ((await getPublicLesson(pool, lessonId, finalSession.pinnedContentReleaseId)) ??
           newLesson);
-  const effectiveBeats = parseTeachingBeats(effectiveLesson.blueprint);
 
   const [
     messages,
@@ -708,7 +1103,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     existingProgress,
     runningTurn,
     unfinishedState,
-    outOfScopeRules,
+    contentOutOfScopeRules,
     activeFixRound,
   ] = await Promise.all([
     listTutorSessionMessages(finalSession.id),
@@ -716,7 +1111,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     listTutorSessionCitations(finalSession.id),
     migrated.progress
       ? Promise.resolve(migrated.progress)
-      : getLessonProgress(learnerId, effectiveLesson.lessonId),
+      : getLessonProgress(learnerId, contentLesson.lessonId),
     getRunningTurnForSession(finalSession.id),
     getSessionUnfinishedTurns(finalSession.id),
     loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
@@ -724,32 +1119,39 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
+  const effectiveActivePair = params.addressReleasePair ?? activePair;
+  const overlay = await applySharedLessonAddressOverlay({
+    pool,
+    contentLesson,
+    addressExam: params.addressExam,
+    activeReleasePair: effectiveActivePair,
+    openExams: params.openExams,
+    contentOutOfScopeRules,
+  });
+
   const progress = buildLessonProgress({
     learnerId,
-    lessonId: effectiveLesson.lessonId,
+    lessonId: overlay.lesson.lessonId,
     session: finalSession,
-    totalBeats: effectiveBeats.length,
+    totalBeats: overlay.beats.length,
     existingProgress,
   });
 
-  const lessonTaskStatementIds = Array.isArray(effectiveLesson.blueprint.task_statement_ids)
-    ? effectiveLesson.blueprint.task_statement_ids.map(String)
-    : [];
-
-  const currentBeat = effectiveBeats[progress.currentBeatIndex] ?? effectiveBeats[0];
-  const quizQuestions = buildLessonQuizQuestionsMeta(effectiveLesson, effectiveBeats);
+  const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
+  const quizQuestions = buildLessonQuizQuestionsMeta(overlay.lesson, overlay.beats);
   const quizAssetIds = quizQuestions.map((q) => q.assetId);
 
   const [opened, seededMessages] = await Promise.all([
     ensureStepWidgetsOpened({
       sessionId: finalSession.id,
       learnerId,
-      lessonId: effectiveLesson.lessonId,
+      lessonId: overlay.lesson.lessonId,
       pinnedContentReleaseId: finalSession.pinnedContentReleaseId,
       beat: currentBeat,
       existingSurfaces: surfaces,
       citations,
-      lessonTaskStatementIds,
+      lessonTaskStatementIds: overlay.homeTaskStatementIds,
+      taskStatementToDomain: overlay.homeTaskStatementToDomain,
       pool,
     }),
     ensureInitialStepOpenerMessage({
@@ -758,7 +1160,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
       existingMessages: messages,
     }),
   ]);
-  const nextStep = effectiveLesson.nextStep ?? null;
+  const nextStep = overlay.nextStep;
 
   let finalSurfaces = opened.surfaces;
   const widgetErrors = [...migrationWidgetErrors];
@@ -772,13 +1174,14 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     ensureBeatId: params.ensureBeatId,
     ensureBeatIndex: params.ensureBeatIndex,
     currentBeat,
-    beats: effectiveBeats,
+    beats: overlay.beats,
     session: finalSession,
     learnerId,
-    lessonId: effectiveLesson.lessonId,
+    lessonId: overlay.lesson.lessonId,
     existingSurfaces: finalSurfaces,
     citations,
-    lessonTaskStatementIds,
+    lessonTaskStatementIds: overlay.homeTaskStatementIds,
+    taskStatementToDomain: overlay.homeTaskStatementToDomain,
     pool,
   });
   finalSurfaces = ensuredRequested.surfaces;
@@ -792,12 +1195,13 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     const openedQuiz = await ensureQuizSurfacesOpened({
       sessionId: finalSession.id,
       learnerId,
-      lessonId: effectiveLesson.lessonId,
+      lessonId: overlay.lesson.lessonId,
       pinnedContentReleaseId: finalSession.pinnedContentReleaseId,
       quizAssetIds,
       existingSurfaces: finalSurfaces,
       citations,
-      lessonTaskStatementIds,
+      lessonTaskStatementIds: overlay.homeTaskStatementIds,
+      taskStatementToDomain: overlay.homeTaskStatementToDomain,
       pool,
     });
     finalSurfaces = openedQuiz.surfaces;
@@ -808,16 +1212,33 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     }
   }
 
+  const stepSources =
+    overlay.isCopy && overlay.projection && currentBeat
+      ? await loadAddressExamStepSources({
+          pool,
+          addressReleaseId:
+            params.addressExam?.releaseId ?? effectiveActivePair.contentReleaseId,
+          addressNamespace:
+            params.addressExam?.namespace ?? effectiveActivePair.pineconeNamespace,
+          lessonId: overlay.lesson.lessonId,
+          beatId: currentBeat.beatId,
+          policy: overlay.projection.policy,
+          sessionCitations: citations,
+        })
+      : undefined;
+
   return {
     session: finalSession,
-    lesson: effectiveLesson,
-    beats: effectiveBeats,
+    lesson: overlay.lesson,
+    beats: overlay.beats,
     progress,
     messages: seededMessages,
     surfaces: finalSurfaces,
     citations,
-    activeReleasePair: activePair,
-    outOfScopeRules,
+    ...(stepSources !== undefined ? { stepSources } : {}),
+    ...(overlay.projection ? { sharedLessonProjection: overlay.projection } : {}),
+    activeReleasePair: effectiveActivePair,
+    outOfScopeRules: overlay.outOfScopeRules,
     runningTurn,
     latestIncompleteTurn,
     unfinishedTurns,
@@ -836,6 +1257,10 @@ interface StartOrResumeLessonSessionParams {
   sessionId?: string;
   existingSession?: TutorSessionRow;
   activeReleasePair?: ActiveReleasePairDTO | null;
+  /** Verified address exam resolved by `requireExam(viewer, { lessonId, exam })` (#207). */
+  addressExam?: ExamContext;
+  /** Open exams for `viewer` from `openExams(viewer)` (#207). */
+  openExams?: readonly ExamContext[];
   forTutorTurn?: boolean;
   deferPreload?: boolean;
   /** Optional on-screen beat to ensure authored widgets are opened for (e.g. post-test tab focus). */
@@ -858,8 +1283,13 @@ async function maybeEnsureRequestedBeatWidgets(params: {
   existingSurfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
   lessonTaskStatementIds: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool: Awaited<ReturnType<typeof getDbPool>>;
-}): Promise<{ surfaces: PersistedSurfaceDTO[]; widgetErrors: StepWidgetLoadErrorDTO[] }> {
+}): Promise<{
+  surfaces: PersistedSurfaceDTO[];
+  widgetErrors: StepWidgetLoadErrorDTO[];
+  requestedBeat?: TeachingBeatDTO;
+}> {
   const hasExplicitBeat =
     (typeof params.ensureBeatId === 'string' && params.ensureBeatId.trim().length > 0) ||
     (typeof params.ensureBeatIndex === 'number' && Number.isInteger(params.ensureBeatIndex));
@@ -880,13 +1310,13 @@ async function maybeEnsureRequestedBeatWidgets(params: {
     requestedBeat = params.beats[params.ensureBeatIndex];
   }
   if (!requestedBeat || requestedBeat.beatId === params.currentBeat?.beatId) {
-    return { surfaces: params.existingSurfaces, widgetErrors: [] };
+    return { surfaces: params.existingSurfaces, widgetErrors: [], requestedBeat };
   }
 
   // Only open authored widgets for an explicit non-current on-screen Step when no assessment is open.
   const activeLock = await getActiveAssessmentAttempt(params.learnerId);
   if (activeLock) {
-    return { surfaces: params.existingSurfaces, widgetErrors: [] };
+    return { surfaces: params.existingSurfaces, widgetErrors: [], requestedBeat };
   }
 
   const opened = await ensureStepWidgetsOpened({
@@ -898,9 +1328,10 @@ async function maybeEnsureRequestedBeatWidgets(params: {
     existingSurfaces: params.existingSurfaces,
     citations: params.citations,
     lessonTaskStatementIds: params.lessonTaskStatementIds,
+    taskStatementToDomain: params.taskStatementToDomain,
     pool: params.pool,
   });
-  return { surfaces: opened.surfaces, widgetErrors: opened.widgetErrors };
+  return { surfaces: opened.surfaces, widgetErrors: opened.widgetErrors, requestedBeat };
 }
 
 /**
@@ -985,18 +1416,30 @@ async function loadLessonSession(
       ]);
       const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
-      if (
-        !forTutorTurn &&
-        shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
-      ) {
+      const migrationTarget = forTutorTurn
+        ? null
+        : await resolveMigrationTargetPair({
+            pool,
+            session,
+            progress: existingProgress,
+            runningTurn,
+            activePair: resolvedActivePair,
+            addressExam: params.addressExam,
+            openExams: params.openExams,
+          });
+      if (migrationTarget) {
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
           session,
           oldLesson: fetchedLesson,
-          activePair: resolvedActivePair,
+          targetContentPair: migrationTarget,
+          addressReleasePair: resolvedActivePair,
+          addressExam: params.addressExam,
+          openExams: params.openExams,
           learnerId: params.learnerId,
           pool,
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
+          fromLookup: params.fromLookup,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1011,21 +1454,26 @@ async function loadLessonSession(
         };
       }
 
-      const beats = parseTeachingBeats(fetchedLesson.blueprint);
+      const overlay = await applySharedLessonAddressOverlay({
+        pool,
+        contentLesson: fetchedLesson,
+        addressExam: params.addressExam,
+        activeReleasePair: resolvedActivePair,
+        openExams: params.openExams,
+        contentOutOfScopeRules: outOfScopeRules,
+      });
+
       const progress = buildLessonProgress({
         learnerId: params.learnerId,
-        lessonId: fetchedLesson.lessonId,
+        lessonId: overlay.lesson.lessonId,
         session,
-        totalBeats: beats.length,
+        totalBeats: overlay.beats.length,
         existingProgress,
       });
 
-      const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
-      const quizQuestions = buildLessonQuizQuestionsMeta(fetchedLesson, beats);
+      const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
+      const quizQuestions = buildLessonQuizQuestionsMeta(overlay.lesson, overlay.beats);
       const quizAssetIds = quizQuestions.map((q) => q.assetId);
-      const lessonTaskStatementIds = Array.isArray(fetchedLesson.blueprint.task_statement_ids)
-        ? fetchedLesson.blueprint.task_statement_ids.map(String)
-        : [];
       const [opened, seededMessages] = forTutorTurn
         ? [
             { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 },
@@ -1035,12 +1483,13 @@ async function loadLessonSession(
             ensureStepWidgetsOpened({
               sessionId: session.id,
               learnerId: params.learnerId,
-              lessonId: fetchedLesson.lessonId,
+              lessonId: overlay.lesson.lessonId,
               pinnedContentReleaseId: session.pinnedContentReleaseId,
               beat: currentBeat,
               existingSurfaces: surfaces,
               citations,
-              lessonTaskStatementIds,
+              lessonTaskStatementIds: overlay.homeTaskStatementIds,
+              taskStatementToDomain: overlay.homeTaskStatementToDomain,
               pool,
             }),
             params.fromLookup
@@ -1051,55 +1500,82 @@ async function loadLessonSession(
                   existingMessages: messages,
                 }),
           ]);
-      const nextStep = fetchedLesson.nextStep ?? null;
+      const nextStep = overlay.nextStep;
 
       let finalSurfaces = opened.surfaces;
       const widgetErrors = [...opened.widgetErrors];
+      let beatForStepSources = currentBeat;
       if (!forTutorTurn) {
         const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
           currentBeat,
-          beats,
+          beats: overlay.beats,
           session,
           learnerId: params.learnerId,
-          lessonId: fetchedLesson.lessonId,
+          lessonId: overlay.lesson.lessonId,
           existingSurfaces: finalSurfaces,
           citations,
-          lessonTaskStatementIds,
+          lessonTaskStatementIds: overlay.homeTaskStatementIds,
+          taskStatementToDomain: overlay.homeTaskStatementToDomain,
           pool,
         });
         finalSurfaces = ensuredRequested.surfaces;
         widgetErrors.push(...ensuredRequested.widgetErrors);
+        if (params.fromLookup && ensuredRequested.requestedBeat) {
+          beatForStepSources = ensuredRequested.requestedBeat;
+        }
       }
       if (!forTutorTurn && session.lessonView === 'quiz' && quizAssetIds.length > 0) {
         const openedQuiz = await ensureQuizSurfacesOpened({
           sessionId: session.id,
           learnerId: params.learnerId,
-          lessonId: fetchedLesson.lessonId,
+          lessonId: overlay.lesson.lessonId,
           pinnedContentReleaseId: session.pinnedContentReleaseId,
           quizAssetIds,
           existingSurfaces: finalSurfaces,
           citations,
-          lessonTaskStatementIds,
+          lessonTaskStatementIds: overlay.homeTaskStatementIds,
+          taskStatementToDomain: overlay.homeTaskStatementToDomain,
           pool,
         });
         finalSurfaces = openedQuiz.surfaces;
         widgetErrors.push(...openedQuiz.widgetErrors);
       }
 
+      const stepSources =
+        !forTutorTurn &&
+        overlay.isCopy &&
+        overlay.projection &&
+        beatForStepSources &&
+        (params.addressExam || resolvedActivePair)
+          ? await loadAddressExamStepSources({
+              pool,
+              addressReleaseId:
+                params.addressExam?.releaseId ?? resolvedActivePair!.contentReleaseId,
+              addressNamespace:
+                params.addressExam?.namespace ?? resolvedActivePair!.pineconeNamespace,
+              lessonId: overlay.lesson.lessonId,
+              beatId: beatForStepSources.beatId,
+              policy: overlay.projection.policy,
+              sessionCitations: citations,
+            })
+          : undefined;
+
       return {
         ok: true,
         context: {
           session,
-          lesson: fetchedLesson,
-          beats,
+          lesson: overlay.lesson,
+          beats: overlay.beats,
           progress,
           messages: seededMessages,
           surfaces: finalSurfaces,
           citations,
+          ...(stepSources !== undefined ? { stepSources } : {}),
+          ...(overlay.projection ? { sharedLessonProjection: overlay.projection } : {}),
           activeReleasePair: resolvedActivePair,
-          outOfScopeRules,
+          outOfScopeRules: overlay.outOfScopeRules,
           runningTurn,
           latestIncompleteTurn,
           unfinishedTurns,
@@ -1122,18 +1598,30 @@ async function loadLessonSession(
         getRunningTurnForSession(session.id),
       ]);
       activePair = resolvedActivePair;
-      if (
-        !params.fromLookup &&
-        shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
-      ) {
+      const migrationTarget = params.fromLookup
+        ? null
+        : await resolveMigrationTargetPair({
+            pool,
+            session,
+            progress: existingProgress,
+            runningTurn,
+            activePair: resolvedActivePair,
+            addressExam: params.addressExam,
+            openExams: params.openExams,
+          });
+      if (migrationTarget) {
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
           session,
           oldLesson,
-          activePair: resolvedActivePair,
+          targetContentPair: migrationTarget,
+          addressReleasePair: resolvedActivePair,
+          addressExam: params.addressExam,
+          openExams: params.openExams,
           learnerId: params.learnerId,
           pool,
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
+          fromLookup: params.fromLookup,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1195,17 +1683,31 @@ async function loadLessonSession(
         ]);
         const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
-        if (
-          !forTutorTurn &&
-          !params.fromLookup &&
-          shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
-        ) {
+        const migrationTarget =
+          forTutorTurn || params.fromLookup
+            ? null
+            : await resolveMigrationTargetPair({
+                pool,
+                session,
+                progress: existingProgress,
+                runningTurn,
+                activePair: resolvedActivePair,
+                addressExam: params.addressExam,
+                openExams: params.openExams,
+              });
+        if (migrationTarget) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
             session,
             oldLesson: fetchedLesson,
-            activePair: resolvedActivePair,
+            targetContentPair: migrationTarget,
+            addressReleasePair: resolvedActivePair,
+            addressExam: params.addressExam,
+            openExams: params.openExams,
             learnerId: params.learnerId,
             pool,
+            ensureBeatId: params.ensureBeatId,
+            ensureBeatIndex: params.ensureBeatIndex,
+            fromLookup: params.fromLookup,
           });
           if (migratedContext) {
             return { ok: true, context: migratedContext };
@@ -1220,12 +1722,20 @@ async function loadLessonSession(
           };
         }
 
-        const beats = parseTeachingBeats(fetchedLesson.blueprint);
+        const overlay = await applySharedLessonAddressOverlay({
+          pool,
+          contentLesson: fetchedLesson,
+          addressExam: params.addressExam,
+          activeReleasePair: resolvedActivePair,
+          openExams: params.openExams,
+          contentOutOfScopeRules: outOfScopeRules,
+        });
+
         const progress = buildLessonProgress({
           learnerId: params.learnerId,
-          lessonId: fetchedLesson.lessonId,
+          lessonId: overlay.lesson.lessonId,
           session,
-          totalBeats: beats.length,
+          totalBeats: overlay.beats.length,
           existingProgress,
         });
         if (
@@ -1243,17 +1753,14 @@ async function loadLessonSession(
               WHERE learner_id = $1
                 AND lesson_id = $2
                 AND status = 'not_started'`,
-            [params.learnerId, fetchedLesson.lessonId, startedAt]
+            [params.learnerId, overlay.lesson.lessonId, startedAt]
           );
           progress.status = 'in_progress';
         }
 
-        const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
-        const quizQuestions = buildLessonQuizQuestionsMeta(fetchedLesson, beats);
+        const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
+        const quizQuestions = buildLessonQuizQuestionsMeta(overlay.lesson, overlay.beats);
         const quizAssetIds = quizQuestions.map((q) => q.assetId);
-        const lessonTaskStatementIds = Array.isArray(fetchedLesson.blueprint.task_statement_ids)
-          ? fetchedLesson.blueprint.task_statement_ids.map(String)
-          : [];
         const [opened, seededMessages] = forTutorTurn
           ? [
               { surfaces, widgetErrors: [] as StepWidgetLoadErrorDTO[], openedCount: 0 },
@@ -1263,12 +1770,13 @@ async function loadLessonSession(
               ensureStepWidgetsOpened({
                 sessionId: session.id,
                 learnerId: params.learnerId,
-                lessonId: fetchedLesson.lessonId,
+                lessonId: overlay.lesson.lessonId,
                 pinnedContentReleaseId: session.pinnedContentReleaseId,
                 beat: currentBeat,
                 existingSurfaces: surfaces,
                 citations,
-                lessonTaskStatementIds,
+                lessonTaskStatementIds: overlay.homeTaskStatementIds,
+                taskStatementToDomain: overlay.homeTaskStatementToDomain,
                 pool,
               }),
               params.fromLookup
@@ -1279,55 +1787,82 @@ async function loadLessonSession(
                     existingMessages: messages,
                   }),
             ]);
-        const nextStep = fetchedLesson.nextStep ?? null;
+        const nextStep = overlay.nextStep;
 
         let finalSurfaces = opened.surfaces;
         const widgetErrors = [...opened.widgetErrors];
+        let beatForStepSources = currentBeat;
         if (!forTutorTurn) {
           const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
             ensureBeatId: params.ensureBeatId,
             ensureBeatIndex: params.ensureBeatIndex,
             currentBeat,
-            beats,
+            beats: overlay.beats,
             session,
             learnerId: params.learnerId,
-            lessonId: fetchedLesson.lessonId,
+            lessonId: overlay.lesson.lessonId,
             existingSurfaces: finalSurfaces,
             citations,
-            lessonTaskStatementIds,
+            lessonTaskStatementIds: overlay.homeTaskStatementIds,
+            taskStatementToDomain: overlay.homeTaskStatementToDomain,
             pool,
           });
           finalSurfaces = ensuredRequested.surfaces;
           widgetErrors.push(...ensuredRequested.widgetErrors);
+          if (params.fromLookup && ensuredRequested.requestedBeat) {
+            beatForStepSources = ensuredRequested.requestedBeat;
+          }
         }
         if (!forTutorTurn && session.lessonView === 'quiz' && quizAssetIds.length > 0) {
           const openedQuiz = await ensureQuizSurfacesOpened({
             sessionId: session.id,
             learnerId: params.learnerId,
-            lessonId: fetchedLesson.lessonId,
+            lessonId: overlay.lesson.lessonId,
             pinnedContentReleaseId: session.pinnedContentReleaseId,
             quizAssetIds,
             existingSurfaces: finalSurfaces,
             citations,
-            lessonTaskStatementIds,
+            lessonTaskStatementIds: overlay.homeTaskStatementIds,
+            taskStatementToDomain: overlay.homeTaskStatementToDomain,
             pool,
           });
           finalSurfaces = openedQuiz.surfaces;
           widgetErrors.push(...openedQuiz.widgetErrors);
         }
 
+        const stepSources =
+          !forTutorTurn &&
+          overlay.isCopy &&
+          overlay.projection &&
+          beatForStepSources &&
+          (params.addressExam || resolvedActivePair)
+            ? await loadAddressExamStepSources({
+                pool,
+                addressReleaseId:
+                  params.addressExam?.releaseId ?? resolvedActivePair!.contentReleaseId,
+                addressNamespace:
+                  params.addressExam?.namespace ?? resolvedActivePair!.pineconeNamespace,
+                lessonId: overlay.lesson.lessonId,
+                beatId: beatForStepSources.beatId,
+                policy: overlay.projection.policy,
+                sessionCitations: citations,
+              })
+            : undefined;
+
         return {
           ok: true,
           context: {
             session,
-            lesson: fetchedLesson,
-            beats,
+            lesson: overlay.lesson,
+            beats: overlay.beats,
             progress,
             messages: seededMessages,
             surfaces: finalSurfaces,
             citations,
+            ...(stepSources !== undefined ? { stepSources } : {}),
+            ...(overlay.projection ? { sharedLessonProjection: overlay.projection } : {}),
             activeReleasePair: resolvedActivePair,
-            outOfScopeRules,
+            outOfScopeRules: overlay.outOfScopeRules,
             runningTurn,
             latestIncompleteTurn,
             unfinishedTurns,
@@ -1350,16 +1885,30 @@ async function loadLessonSession(
           getRunningTurnForSession(session.id),
         ]);
         activePair = resolvedActivePair;
-        if (
-          !params.fromLookup &&
-          shouldAttemptReleaseMigration(session, resolvedActivePair, existingProgress, runningTurn)
-        ) {
+        const migrationTarget = params.fromLookup
+          ? null
+          : await resolveMigrationTargetPair({
+              pool,
+              session,
+              progress: existingProgress,
+              runningTurn,
+              activePair: resolvedActivePair,
+              addressExam: params.addressExam,
+              openExams: params.openExams,
+            });
+        if (migrationTarget) {
           const migratedContext = await migrateAndLoadUnfinishedLessonContext({
             session,
             oldLesson,
-            activePair: resolvedActivePair,
+            targetContentPair: migrationTarget,
+            addressReleasePair: resolvedActivePair,
+            addressExam: params.addressExam,
+            openExams: params.openExams,
             learnerId: params.learnerId,
             pool,
+            ensureBeatId: params.ensureBeatId,
+            ensureBeatIndex: params.ensureBeatIndex,
+            fromLookup: params.fromLookup,
           });
           if (migratedContext) {
             return { ok: true, context: migratedContext };
@@ -1385,11 +1934,18 @@ async function loadLessonSession(
         });
       }
     } else {
-      // 2. Create a new session pinned to Neon's active (content_release_id, pinecone_namespace)
+      // 2. Create a new session pinned to the resolved content release (Home's open release
+      //    for Shared Lessons when open & containing lessonId, else address exam's live release)
       activePair =
         params.activeReleasePair !== undefined
           ? params.activeReleasePair
-          : await getActiveReleasePair(pool);
+          : params.addressExam
+            ? await getReleasePairMetadata(
+                pool,
+                params.addressExam.releaseId,
+                params.addressExam.namespace
+              )
+            : await getActiveReleasePair(pool);
       if (!activePair) {
         return {
           ok: false,
@@ -1397,7 +1953,37 @@ async function loadLessonSession(
           error: 'No active content release is published.',
         };
       }
-      lesson = await getPublicLesson(pool, targetLessonId, activePair.contentReleaseId);
+
+      let initialContentReleaseId = activePair.contentReleaseId;
+      let initialCorpusNamespace = activePair.pineconeNamespace;
+      let initialCorpusVersion: string | null = activePair.corpusVersion;
+
+      if (params.addressExam && params.addressExam.examCode !== examOfId(targetLessonId)) {
+        const openExamsList = params.openExams ?? [params.addressExam];
+        const knownPresent = new Set<string>([
+          `${params.addressExam.releaseId}\0${targetLessonId}`,
+        ]);
+        const resolution = await resolveSharedLessonContentRelease({
+          lessonId: targetLessonId,
+          addressExam: params.addressExam,
+          openExams: openExamsList,
+          existingSession: null,
+          progressStatus: null,
+          releaseHasLesson: createDbReleaseHasLessonChecker(pool, knownPresent),
+        });
+        initialContentReleaseId = resolution.contentReleaseId;
+        initialCorpusNamespace = resolution.corpusNamespace;
+        if (initialContentReleaseId !== activePair.contentReleaseId) {
+          const contentPairMeta = await getReleasePairMetadata(
+            pool,
+            initialContentReleaseId,
+            initialCorpusNamespace
+          );
+          initialCorpusVersion = contentPairMeta?.corpusVersion ?? null;
+        }
+      }
+
+      lesson = await getPublicLesson(pool, targetLessonId, initialContentReleaseId);
       if (!lesson) {
         return {
           ok: false,
@@ -1410,8 +1996,8 @@ async function loadLessonSession(
       const created = await createOrGetPinnedLessonSession({
         learnerId: params.learnerId,
         lessonId: targetLessonId,
-        pinnedContentReleaseId: activePair.contentReleaseId,
-        pinnedCorpusNamespace: activePair.pineconeNamespace,
+        pinnedContentReleaseId: initialContentReleaseId,
+        pinnedCorpusNamespace: initialCorpusNamespace,
         totalBeats: beats.length,
         fromQuestions: params.fromQuestions,
         fromLookup: params.fromLookup,
@@ -1419,14 +2005,22 @@ async function loadLessonSession(
       session = created.session;
 
       // If a concurrent request had just created or held an earlier-release unfinished session,
-      // migrate it to the active release instead of falling back to the stale release.
+      // migrate it to the resolved content release instead of falling back to the stale release.
       const runningTurn =
         forTutorTurn || created.isNew ? null : await getRunningTurnForSession(session.id);
-      if (
-        !forTutorTurn &&
-        !params.fromLookup &&
-        shouldAttemptReleaseMigration(session, activePair, created.progress, runningTurn)
-      ) {
+      const migrationTarget =
+        forTutorTurn || params.fromLookup
+          ? null
+          : await resolveMigrationTargetPair({
+              pool,
+              session,
+              progress: created.progress,
+              runningTurn,
+              activePair,
+              addressExam: params.addressExam,
+              openExams: params.openExams,
+            });
+      if (migrationTarget) {
         const oldLesson = await getPublicLesson(
           pool,
           targetLessonId,
@@ -1435,11 +2029,15 @@ async function loadLessonSession(
         const migratedContext = await migrateAndLoadUnfinishedLessonContext({
           session,
           oldLesson,
-          activePair,
+          targetContentPair: migrationTarget,
+          addressReleasePair: activePair,
+          addressExam: params.addressExam,
+          openExams: params.openExams,
           learnerId: params.learnerId,
           pool,
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
+          fromLookup: params.fromLookup,
         });
         if (migratedContext) {
           return { ok: true, context: migratedContext };
@@ -1447,7 +2045,7 @@ async function loadLessonSession(
       }
 
       // Re-fetch pinned lesson if a concurrent request held a completed earlier release
-      if (session.pinnedContentReleaseId !== activePair.contentReleaseId) {
+      if (session.pinnedContentReleaseId !== initialContentReleaseId) {
         lesson =
           (await getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId)) ?? lesson;
       }
@@ -1458,14 +2056,13 @@ async function loadLessonSession(
         preloadPineconeMs = await ensureTutorSessionPreloaded(
           session,
           lesson,
-          activePair.corpusVersion,
+          initialCorpusVersion,
           { preserveUpdatedAt: Boolean(params.fromLookup) }
         );
       }
     }
   }
 
-  const beats = parseTeachingBeats(lesson.blueprint);
   const [
     messages,
     surfaces,
@@ -1495,20 +2092,26 @@ async function loadLessonSession(
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
+  const overlay = await applySharedLessonAddressOverlay({
+    pool,
+    contentLesson: lesson,
+    addressExam: params.addressExam,
+    activeReleasePair: resolvedActivePair,
+    openExams: params.openExams,
+    contentOutOfScopeRules: outOfScopeRules,
+  });
+
   const progress = buildLessonProgress({
     learnerId: params.learnerId,
-    lessonId: lesson.lessonId,
+    lessonId: overlay.lesson.lessonId,
     session,
-    totalBeats: beats.length,
+    totalBeats: overlay.beats.length,
     existingProgress,
   });
 
-  const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
-  const quizQuestions = buildLessonQuizQuestionsMeta(lesson, beats);
+  const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
+  const quizQuestions = buildLessonQuizQuestionsMeta(overlay.lesson, overlay.beats);
   const quizAssetIds = quizQuestions.map((q) => q.assetId);
-  const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
-    ? lesson.blueprint.task_statement_ids.map(String)
-    : [];
   const preloadFresh = !lessonNeedsPreload(session) || preloadPineconeMs !== undefined;
   const [opened, seededMessages] = forTutorTurn
     ? [
@@ -1519,12 +2122,13 @@ async function loadLessonSession(
         ensureStepWidgetsOpened({
           sessionId: session.id,
           learnerId: params.learnerId,
-          lessonId: lesson.lessonId,
+          lessonId: overlay.lesson.lessonId,
           pinnedContentReleaseId: session.pinnedContentReleaseId,
           beat: currentBeat,
           existingSurfaces: surfaces,
           citations: preloadFresh ? citations : [],
-          lessonTaskStatementIds,
+          lessonTaskStatementIds: overlay.homeTaskStatementIds,
+          taskStatementToDomain: overlay.homeTaskStatementToDomain,
           pool,
         }),
         params.fromLookup
@@ -1535,55 +2139,82 @@ async function loadLessonSession(
               existingMessages: messages,
             }),
       ]);
-  const nextStep = lesson.nextStep ?? null;
+  const nextStep = overlay.nextStep;
 
   let finalSurfaces = opened.surfaces;
   const widgetErrors = [...opened.widgetErrors];
+  let beatForStepSources = currentBeat;
   if (!forTutorTurn) {
     const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
       ensureBeatId: params.ensureBeatId,
       ensureBeatIndex: params.ensureBeatIndex,
       currentBeat,
-      beats,
+      beats: overlay.beats,
       session,
       learnerId: params.learnerId,
-      lessonId: lesson.lessonId,
+      lessonId: overlay.lesson.lessonId,
       existingSurfaces: finalSurfaces,
       citations: preloadFresh ? citations : [],
-      lessonTaskStatementIds,
+      lessonTaskStatementIds: overlay.homeTaskStatementIds,
+      taskStatementToDomain: overlay.homeTaskStatementToDomain,
       pool,
     });
     finalSurfaces = ensuredRequested.surfaces;
     widgetErrors.push(...ensuredRequested.widgetErrors);
+    if (params.fromLookup && ensuredRequested.requestedBeat) {
+      beatForStepSources = ensuredRequested.requestedBeat;
+    }
   }
   if (!forTutorTurn && session.lessonView === 'quiz' && quizAssetIds.length > 0) {
     const openedQuiz = await ensureQuizSurfacesOpened({
       sessionId: session.id,
       learnerId: params.learnerId,
-      lessonId: lesson.lessonId,
+      lessonId: overlay.lesson.lessonId,
       pinnedContentReleaseId: session.pinnedContentReleaseId,
       quizAssetIds,
       existingSurfaces: finalSurfaces,
       citations: preloadFresh ? citations : [],
-      lessonTaskStatementIds,
+      lessonTaskStatementIds: overlay.homeTaskStatementIds,
+      taskStatementToDomain: overlay.homeTaskStatementToDomain,
       pool,
     });
     finalSurfaces = openedQuiz.surfaces;
     widgetErrors.push(...openedQuiz.widgetErrors);
   }
 
+  const stepSources =
+    !forTutorTurn &&
+    overlay.isCopy &&
+    overlay.projection &&
+    beatForStepSources &&
+    (params.addressExam || resolvedActivePair)
+      ? await loadAddressExamStepSources({
+          pool,
+          addressReleaseId:
+            params.addressExam?.releaseId ?? resolvedActivePair!.contentReleaseId,
+          addressNamespace:
+            params.addressExam?.namespace ?? resolvedActivePair!.pineconeNamespace,
+          lessonId: overlay.lesson.lessonId,
+          beatId: beatForStepSources.beatId,
+          policy: overlay.projection.policy,
+          sessionCitations: citations,
+        })
+      : undefined;
+
   return {
     ok: true,
     context: {
       session,
-      lesson,
-      beats,
+      lesson: overlay.lesson,
+      beats: overlay.beats,
       progress,
       messages: seededMessages,
       surfaces: finalSurfaces,
       citations,
+      ...(stepSources !== undefined ? { stepSources } : {}),
+      ...(overlay.projection ? { sharedLessonProjection: overlay.projection } : {}),
       activeReleasePair: resolvedActivePair,
-      outOfScopeRules,
+      outOfScopeRules: overlay.outOfScopeRules,
       runningTurn,
       latestIncompleteTurn,
       unfinishedTurns,
@@ -1649,11 +2280,17 @@ export function buildProductionSessionStateResponse(
     redactSecretsDeep(m.message, { scrubStrings: true })
   );
   const { messageSeqs, messageStatuses } = buildMessageStatusMaps(messages);
-  const safeSurfaces = surfaces.map((s) =>
+  const redactedSurfaces = surfaces.map((s) =>
     redactSecretsDeep(s, {
       allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
     })
   );
+  const safeSurfaces = context.sharedLessonProjection
+    ? projectSurfacesForSharedLesson(redactedSurfaces, {
+        policy: context.sharedLessonProjection.policy,
+        sessionCitations: citations,
+      })
+    : redactedSurfaces;
 
   const effectiveLessonView: LessonViewMode =
     session.lessonView === 'quiz' && context.quizQuestions.length === 0
@@ -1693,6 +2330,9 @@ export function buildProductionSessionStateResponse(
     messages: safeMessages,
     surfaces: safeSurfaces,
     citations,
+    ...(context.sharedLessonProjection
+      ? { stepSources: context.stepSources ?? [] }
+      : {}),
     ...(context.preloadPineconeMs !== undefined
       ? { preloadPineconeMs: context.preloadPineconeMs }
       : {}),
@@ -1702,7 +2342,11 @@ export function buildProductionSessionStateResponse(
     pinnedCorpusNamespace: session.pinnedCorpusNamespace,
     activeContentReleaseId: activeReleasePair?.contentReleaseId ?? null,
     activeCorpusNamespace: activeReleasePair?.pineconeNamespace ?? null,
-    lessonSummary: typeof blueprint.summary === 'string' ? blueprint.summary : '',
+    lessonSummary: context.sharedLessonProjection
+      ? ''
+      : typeof blueprint.summary === 'string'
+        ? blueprint.summary
+        : '',
     learningGoal: typeof blueprint.learning_goal === 'string' ? blueprint.learning_goal : '',
     taskStatementIds: Array.isArray(blueprint.task_statement_ids)
       ? blueprint.task_statement_ids.map(String)
@@ -1728,6 +2372,8 @@ export async function applyLessonProgressActionForLearner(params: {
   sessionId: string;
   learnerId: string;
   mutation: LessonProgressAction;
+  addressExam?: ExamContext;
+  openExams?: readonly ExamContext[];
   fencedTurn?: { turnId: string; expectedGeneration: number };
   calendarCtx?: import('@/lib/recall/calendar').ClientCalendarContext | null;
   isGuest?: boolean;
@@ -1738,12 +2384,23 @@ export async function applyLessonProgressActionForLearner(params: {
   // Step & Quiz navigation MUST NOT stop an in-flight Tutor reply (#146):
   // the reply finishes in the background and commits at its reserved anchor_seq above the new Step opener.
 
-  const redactSurfaces = (list: PersistedSurfaceDTO[]) =>
-    list.map((s) =>
+  const redactAndProjectSurfaces = (
+    list: PersistedSurfaceDTO[],
+    projection: SharedLessonProjectionContext | undefined,
+    sessionCitations?: readonly CitationRecord[]
+  ) => {
+    const redacted = list.map((s) =>
       redactSecretsDeep(s, {
         allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
       })
     );
+    return projection
+      ? projectSurfacesForSharedLesson(redacted, {
+          policy: projection.policy,
+          sessionCitations,
+        })
+      : redacted;
+  };
 
   // Retry once on concurrent release migration (`RELEASE_CHANGED` / `ReleaseChangedError`)
   // so mutations and newly opened surfaces always execute against the session's live release.
@@ -1757,8 +2414,12 @@ export async function applyLessonProgressActionForLearner(params: {
       };
     }
 
-    const lesson = await getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId);
-    if (!lesson) {
+    const contentLesson = await getPublicLesson(
+      pool,
+      session.lessonId,
+      session.pinnedContentReleaseId
+    );
+    if (!contentLesson) {
       return {
         ok: false as const,
         code: 'SESSION_NOT_FOUND' as const,
@@ -1766,28 +2427,37 @@ export async function applyLessonProgressActionForLearner(params: {
       };
     }
 
-    const beats = parseTeachingBeats(lesson.blueprint);
+    const overlay = await applySharedLessonAddressOverlay({
+      pool,
+      contentLesson,
+      addressExam: params.addressExam,
+      activeReleasePair: null,
+      openExams: params.openExams,
+      contentOutOfScopeRules: [],
+    });
+    const lesson = overlay.lesson;
+    const beats = overlay.beats;
     const quizAssetIds = extractLessonQuizAssetIds(lesson.blueprint);
     const quizQuestions = buildLessonQuizQuestionsMeta(lesson, beats);
     const quizSurfaceIds = quizQuestions.map((q) => q.surfaceId);
-    const lessonTaskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
-      ? lesson.blueprint.task_statement_ids.map(String)
-      : [];
+    const lessonTaskStatementIds = overlay.homeTaskStatementIds;
 
     // Pre-compile quiz retake surfaces outside any DB lock so partial compilation failures
     // abort non-destructively without touching existing graded surfaces or session state.
     let compiledRetake:
       | Awaited<ReturnType<typeof compileQuizSurfacesForRetake>>
       | null = null;
+    let cachedCitationsForRetake: CitationRecord[] | undefined;
     if (params.mutation.action === 'retake_quiz' && quizAssetIds.length > 0) {
-      const citations = await listTutorSessionCitations(session.id);
+      cachedCitationsForRetake = await listTutorSessionCitations(session.id);
       compiledRetake = await compileQuizSurfacesForRetake({
         sessionId: session.id,
         lessonId: lesson.lessonId,
         pinnedContentReleaseId: session.pinnedContentReleaseId,
         quizAssetIds,
-        citations,
+        citations: cachedCitationsForRetake,
         lessonTaskStatementIds,
+        taskStatementToDomain: overlay.homeTaskStatementToDomain,
         pool,
       });
 
@@ -1810,8 +2480,13 @@ export async function applyLessonProgressActionForLearner(params: {
           quizQuestionIndex: session.quizQuestionIndex,
           pinnedContentReleaseId: session.pinnedContentReleaseId,
           quizQuestions,
-          nextStep: lesson.nextStep ?? null,
-          surfaces: redactSurfaces(existingSurfaces),
+          nextStep: overlay.nextStep,
+          surfaces: redactAndProjectSurfaces(
+            existingSurfaces,
+            overlay.projection,
+            cachedCitationsForRetake
+          ),
+          stepSources: undefined as CitationRecord[] | undefined,
           messages: undefined as SessionStateResponse['messages'] | undefined,
           widgetErrors: compiledRetake.widgetErrors,
         };
@@ -1890,6 +2565,7 @@ export async function applyLessonProgressActionForLearner(params: {
           existingSurfaces,
           citations,
           lessonTaskStatementIds,
+          taskStatementToDomain: overlay.homeTaskStatementToDomain,
           pool,
         });
         return {
@@ -1899,8 +2575,13 @@ export async function applyLessonProgressActionForLearner(params: {
           quizQuestionIndex: res.quizQuestionIndex,
           pinnedContentReleaseId: res.pinnedContentReleaseId,
           quizQuestions,
-          nextStep: lesson.nextStep ?? null,
-          surfaces: redactSurfaces(openedQuiz.surfaces),
+          nextStep: overlay.nextStep,
+          surfaces: redactAndProjectSurfaces(
+            openedQuiz.surfaces,
+            overlay.projection,
+            citations
+          ),
+          stepSources: undefined as CitationRecord[] | undefined,
           messages: undefined as SessionStateResponse['messages'] | undefined,
           widgetErrors: openedQuiz.widgetErrors,
         };
@@ -1913,7 +2594,14 @@ export async function applyLessonProgressActionForLearner(params: {
     }
 
     if (params.mutation.action === 'retake_quiz') {
-      const updatedSurfaces = await listProductionSurfaces(session.id);
+      const [updatedSurfaces, retakeCitations] = await Promise.all([
+        listProductionSurfaces(session.id),
+        overlay.projection
+          ? cachedCitationsForRetake
+            ? Promise.resolve(cachedCitationsForRetake)
+            : listTutorSessionCitations(session.id)
+          : Promise.resolve(undefined),
+      ]);
       return {
         ok: true as const,
         progress: res.progress,
@@ -1921,8 +2609,13 @@ export async function applyLessonProgressActionForLearner(params: {
         quizQuestionIndex: res.quizQuestionIndex,
         pinnedContentReleaseId: res.pinnedContentReleaseId,
         quizQuestions,
-        nextStep: lesson.nextStep ?? null,
-        surfaces: redactSurfaces(updatedSurfaces),
+        nextStep: overlay.nextStep,
+        surfaces: redactAndProjectSurfaces(
+          updatedSurfaces,
+          overlay.projection,
+          retakeCitations
+        ),
+        stepSources: undefined as CitationRecord[] | undefined,
         messages: undefined as SessionStateResponse['messages'] | undefined,
         widgetErrors: compiledRetake?.widgetErrors ?? ([] as StepWidgetLoadErrorDTO[]),
       };
@@ -1939,8 +2632,9 @@ export async function applyLessonProgressActionForLearner(params: {
         quizQuestionIndex: res.quizQuestionIndex,
         pinnedContentReleaseId: res.pinnedContentReleaseId,
         quizQuestions,
-        nextStep: lesson.nextStep ?? null,
+        nextStep: overlay.nextStep,
         surfaces: undefined as PersistedSurfaceDTO[] | undefined,
+        stepSources: undefined as CitationRecord[] | undefined,
         messages: undefined as SessionStateResponse['messages'] | undefined,
         widgetErrors: [] as StepWidgetLoadErrorDTO[],
       };
@@ -1966,6 +2660,7 @@ export async function applyLessonProgressActionForLearner(params: {
         existingSurfaces,
         citations,
         lessonTaskStatementIds,
+        taskStatementToDomain: overlay.homeTaskStatementToDomain,
         pool,
       });
     } catch (err) {
@@ -1975,6 +2670,8 @@ export async function applyLessonProgressActionForLearner(params: {
       const reloaded = await startOrResumeLessonSession({
         learnerId: params.learnerId,
         sessionId: session.id,
+        ...(params.addressExam ? { addressExam: params.addressExam } : {}),
+        ...(params.openExams ? { openExams: params.openExams } : {}),
       });
       if (!reloaded.ok) {
         return { ok: false as const, code: 'SESSION_NOT_FOUND' as const, error: reloaded.error };
@@ -1989,7 +2686,14 @@ export async function applyLessonProgressActionForLearner(params: {
         pinnedContentReleaseId: context.session.pinnedContentReleaseId,
         quizQuestions: context.quizQuestions,
         nextStep: undefined as LessonNextStepDTO | undefined,
-        surfaces: redactSurfaces(context.surfaces),
+        surfaces: redactAndProjectSurfaces(
+          context.surfaces,
+          context.sharedLessonProjection,
+          context.citations
+        ),
+        stepSources: context.sharedLessonProjection
+          ? (context.stepSources ?? [])
+          : undefined,
         messages: context.messages.map((m) =>
           redactSecretsDeep(m.message, { scrubStrings: true })
         ),
@@ -1998,6 +2702,19 @@ export async function applyLessonProgressActionForLearner(params: {
         widgetErrors: context.widgetErrors ?? ([] as StepWidgetLoadErrorDTO[]),
       };
     }
+
+    const nextStepSources =
+      overlay.isCopy && overlay.projection && nextBeat && params.addressExam
+        ? await loadAddressExamStepSources({
+            pool,
+            addressReleaseId: params.addressExam.releaseId,
+            addressNamespace: params.addressExam.namespace,
+            lessonId: lesson.lessonId,
+            beatId: nextBeat.beatId,
+            policy: overlay.projection.policy,
+            sessionCitations: citations,
+          })
+        : undefined;
 
     const updatedMaps = buildMessageStatusMaps(updatedMessages);
     return {
@@ -2008,7 +2725,8 @@ export async function applyLessonProgressActionForLearner(params: {
       pinnedContentReleaseId: res.pinnedContentReleaseId,
       quizQuestions,
       nextStep: undefined as LessonNextStepDTO | undefined,
-      surfaces: redactSurfaces(opened.surfaces),
+      surfaces: redactAndProjectSurfaces(opened.surfaces, overlay.projection, citations),
+      ...(nextStepSources !== undefined ? { stepSources: nextStepSources } : {}),
       messages: updatedMessages.map((m) =>
         redactSecretsDeep(m.message, { scrubStrings: true })
       ),

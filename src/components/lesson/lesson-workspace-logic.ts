@@ -1,6 +1,7 @@
 /** React-free decisions used by `ProductionLessonWorkspace`. */
 import type { UIMessage } from 'ai';
 import type {
+  CitationRecord,
   LessonProgressDTO,
   LessonViewMode,
   PersistedSurfaceDTO,
@@ -79,10 +80,14 @@ export async function requestLessonSession(
     ensureBeatIndex?: number | null;
     fromQuestions?: boolean;
     fromLookup?: boolean;
+    exam?: string | null;
     timeoutMs?: number;
   }
 ): Promise<{ status: number; body: unknown }> {
   const qs = new URLSearchParams({ lessonId });
+  if (options?.exam) {
+    qs.set('exam', options.exam);
+  }
   if (options?.ensureBeatId) {
     qs.set('beatId', options.ensureBeatId);
   } else if (typeof options?.ensureBeatIndex === 'number' && Number.isInteger(options.ensureBeatIndex)) {
@@ -116,6 +121,7 @@ export interface StepMoveBody extends Record<string, unknown> {
   quizQuestionIndex?: number;
   pinnedContentReleaseId?: string;
   surfaces?: PersistedSurfaceDTO[];
+  stepSources?: CitationRecord[];
   messages?: UIMessage[];
   messageSeqs?: Record<string, number>;
   messageStatuses?: Record<string, StoredMessageStatus>;
@@ -136,7 +142,7 @@ export async function requestLinkedStep(
   sessionId: string,
   beatIndex: number,
   retryDelayMs = 500,
-  options?: { fromQuestions?: boolean }
+  options?: { fromQuestions?: boolean; exam?: string | null }
 ): Promise<LinkedStepOutcome> {
   for (let attempt = 1; ; attempt += 1) {
     const res = await fetch('/api/lesson/progress', {
@@ -148,6 +154,7 @@ export async function requestLinkedStep(
         action: 'go_to_beat',
         beatIndex,
         ...(options?.fromQuestions ? { fromQuestions: true } : {}),
+        ...(options?.exam ? { exam: options.exam } : {}),
       }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as StepMoveBody | null | undefined;

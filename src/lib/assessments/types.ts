@@ -324,6 +324,8 @@ export interface AttemptResultsDTO {
   debriefUrl: string;
   /** Whether the attempt's Course is currently open to the viewer (defaults to `true` when omitted). */
   isCourseOpen?: boolean;
+  /** Release curriculum order (`displayOrder`) per `lessonId` for Topic Test primary-Step tie-breaking (#207/#208). */
+  lessonOrderById?: Record<string, number>;
   topicBreakdown: TopicBreakdownRowDTO[];
   taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
   masteryDelta: AttemptMasteryDeltaDTO;

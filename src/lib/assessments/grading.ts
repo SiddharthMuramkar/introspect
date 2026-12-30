@@ -159,6 +159,59 @@ export async function loadReleaseLessonTeachingCatalog(
   return catalog;
 }
 
+async function loadTeachingStepResolverWithOrder(
+  db: DbQueryable,
+  params: {
+    pinnedReleaseId: string;
+    targetReleaseId: string | null | undefined;
+    rawRefs: readonly unknown[];
+  }
+): Promise<{
+  resolve: (rawRefs: unknown) => ResultsTeachingStepDTO[];
+  lessonOrderById: Record<string, number> | undefined;
+}> {
+  if (!params.rawRefs.some((raw) => extractRawTeachingStepRefs(raw).length > 0)) {
+    return { resolve: () => [], lessonOrderById: undefined };
+  }
+
+  const targetReleaseId = params.targetReleaseId ?? params.pinnedReleaseId;
+  const [targetCatalog, pinnedCatalog] = await Promise.all([
+    loadReleaseLessonTeachingCatalog(db, targetReleaseId),
+    targetReleaseId === params.pinnedReleaseId
+      ? null
+      : loadReleaseLessonTeachingCatalog(db, params.pinnedReleaseId),
+  ]);
+
+  const lessonOrderById: Record<string, number> = {};
+  for (const [lessonId, entry] of targetCatalog.entries()) {
+    if (typeof entry.displayOrder === 'number' && Number.isFinite(entry.displayOrder)) {
+      lessonOrderById[lessonId] = entry.displayOrder;
+    }
+  }
+  if (pinnedCatalog) {
+    for (const [lessonId, entry] of pinnedCatalog.entries()) {
+      if (
+        !(lessonId in lessonOrderById) &&
+        typeof entry.displayOrder === 'number' &&
+        Number.isFinite(entry.displayOrder)
+      ) {
+        lessonOrderById[lessonId] = entry.displayOrder;
+      }
+    }
+  }
+
+  return {
+    resolve: (raw) =>
+      resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog, {
+        // Preserve existing ResultsTeachingStepDTO shape on /results (strict toEqual in
+        // tests/assessments/teaching-step-links.test.ts). Fix-round builders enrich from
+        // the cached loadReleaseLessonTeachingCatalog directly.
+        includeDomainWeight: false,
+      }),
+    lessonOrderById: Object.keys(lessonOrderById).length > 0 ? lessonOrderById : undefined,
+  };
+}
+
 /**
  * Returns a function that turns an item's stored `teaching_steps_json` into step links. It checks
  * every Lesson and step against both the attempt's own release and `targetReleaseId` (the live
@@ -173,22 +226,8 @@ export async function loadTeachingStepResolver(
     rawRefs: readonly unknown[];
   }
 ): Promise<(rawRefs: unknown) => ResultsTeachingStepDTO[]> {
-  if (!params.rawRefs.some((raw) => extractRawTeachingStepRefs(raw).length > 0)) return () => [];
-
-  const targetReleaseId = params.targetReleaseId ?? params.pinnedReleaseId;
-  const [targetCatalog, pinnedCatalog] = await Promise.all([
-    loadReleaseLessonTeachingCatalog(db, targetReleaseId),
-    targetReleaseId === params.pinnedReleaseId
-      ? null
-      : loadReleaseLessonTeachingCatalog(db, params.pinnedReleaseId),
-  ]);
-  return (raw) =>
-    resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog, {
-      // Preserve existing ResultsTeachingStepDTO shape on /results (strict toEqual in
-      // tests/assessments/teaching-step-links.test.ts). Fix-round builders enrich from
-      // the cached loadReleaseLessonTeachingCatalog directly.
-      includeDomainWeight: false,
-    });
+  const { resolve } = await loadTeachingStepResolverWithOrder(db, params);
+  return resolve;
 }
 
 export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
@@ -1787,11 +1826,12 @@ export async function getAttemptResultsForLearner(
 
   // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
   const targetReleaseId = itemsRes.rows[0]?.target_release_id;
-  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
-    pinnedReleaseId: attempt.pinned_content_release_id,
-    targetReleaseId,
-    rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
-  });
+  const { resolve: resolveTeachingSteps, lessonOrderById } =
+    await loadTeachingStepResolverWithOrder(db, {
+      pinnedReleaseId: attempt.pinned_content_release_id,
+      targetReleaseId,
+      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
+    });
 
   const isCourseOpen = options?.isCourseOpen !== false;
   const openLessonIds = options?.openLessonIds ?? null;
@@ -1921,6 +1961,7 @@ export async function getAttemptResultsForLearner(
     topicUrl,
     debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,
     ...(options?.isCourseOpen !== undefined ? { isCourseOpen: options.isCourseOpen } : {}),
+    ...(lessonOrderById ? { lessonOrderById } : {}),
     topicBreakdown: Array.isArray(outcome.topic_breakdown_json)
       ? outcome.topic_breakdown_json.map((row) => ({
           ...row,
