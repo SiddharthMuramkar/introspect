@@ -196,9 +196,9 @@ export function TopicTestResultsView({
     [visibleItems]
   );
 
-  const hasEligibleFixRound = Boolean(
-    fixRoundSummary?.eligible && fixRoundSummary.steps.length > 0
-  );
+  const isCourseOpen = results.isCourseOpen !== false;
+  const hasEligibleFixRound =
+    isCourseOpen && Boolean(fixRoundSummary?.eligible && fixRoundSummary.steps.length > 0);
   const fixRoundState = hasEligibleFixRound ? (fixRoundSummary?.round ?? null) : null;
   const isFixRoundCompleted =
     !results.isPractice && fixRoundSummary?.round?.status === 'completed';
@@ -273,8 +273,12 @@ export function TopicTestResultsView({
     [fixRoundPrimaryTarget, results.attemptId, router]
   );
 
-  const primaryCtaHref = results.topicUrl ?? results.returnUrl;
-  const primaryCtaLabel = results.topicUrl ? 'Back to topic' : 'Retake topic test';
+  const primaryCtaHref = !isCourseOpen ? '/course' : (results.topicUrl ?? results.returnUrl);
+  const primaryCtaLabel = !isCourseOpen
+    ? 'Back to course'
+    : results.topicUrl
+      ? 'Back to topic'
+      : 'Retake topic test';
   const debriefCtaLabel = hasExistingDebrief
     ? 'Continue going over mistakes'
     : 'Go over your mistakes';
@@ -333,7 +337,7 @@ export function TopicTestResultsView({
                 Course
               </Link>
             </li>
-            {results.topicUrl && (
+            {isCourseOpen && results.topicUrl && (
               <>
                 <li aria-hidden="true">/</li>
                 <li>
@@ -464,25 +468,27 @@ export function TopicTestResultsView({
 
             {prioritizeFirstStep ? (
               <>
-                <Link
-                  href={results.returnUrl}
-                  data-testid="results-retake-link"
-                  className="btn-secondary max-w-full shrink whitespace-normal text-center"
-                >
-                  Retake topic test
-                </Link>
+                {isCourseOpen && (
+                  <Link
+                    href={results.returnUrl}
+                    data-testid="results-retake-link"
+                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  >
+                    Retake topic test
+                  </Link>
+                )}
 
                 {debriefActionSlot ?? (
                   <Link
                     href={results.debriefUrl}
                     data-testid="results-open-debrief-cta"
-                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
+                    className={`${isCourseOpen ? 'btn-quiet' : 'btn-secondary'} max-w-full shrink whitespace-normal text-center`}
                   >
                     {debriefCtaLabel}
                   </Link>
                 )}
 
-                {results.topicUrl && (
+                {isCourseOpen && results.topicUrl ? (
                   <Link
                     href={results.topicUrl}
                     data-testid="results-primary-cta"
@@ -490,7 +496,15 @@ export function TopicTestResultsView({
                   >
                     {primaryCtaLabel}
                   </Link>
-                )}
+                ) : !isCourseOpen ? (
+                  <Link
+                    href="/course"
+                    data-testid="results-primary-cta"
+                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
+                  >
+                    Back to course
+                  </Link>
+                ) : null}
               </>
             ) : (
               <>
@@ -514,19 +528,23 @@ export function TopicTestResultsView({
                   )
                 )}
 
-                <Link
-                  href={results.returnUrl}
-                  data-testid="results-retake-link"
-                  className="btn-quiet max-w-full shrink whitespace-normal text-center"
-                >
-                  Retake topic test
-                </Link>
+                {isCourseOpen && (
+                  <Link
+                    href={results.returnUrl}
+                    data-testid="results-retake-link"
+                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
+                  >
+                    Retake topic test
+                  </Link>
+                )}
               </>
             )}
 
-            <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
-              Course
-            </Link>
+            {isCourseOpen && (
+              <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
+                Course
+              </Link>
+            )}
           </div>
           {fixRoundError && (
             <p

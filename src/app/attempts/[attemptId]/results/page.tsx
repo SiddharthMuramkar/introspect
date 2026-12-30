@@ -2,10 +2,14 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
-import { buildMockFixRoundSummaryForAttempt, buildTopicTestFixRoundSummaryForAttempt } from '@/lib/assessments/fix-rounds';
-import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
+import {
+  buildMockFixRoundSummaryForAttempt,
+  buildTopicTestFixRoundSummaryForAttempt,
+} from '@/lib/assessments/fix-rounds';
+import * as grading from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { findDebriefSessionForLearnerAndAttempt } from '@/lib/debrief';
@@ -34,66 +38,147 @@ export default async function AttemptResultsPage(props: {
 
   await ensureOverdueAttemptsFinalized(learner.learnerId);
 
-  const [outcome, existingDebrief] = await Promise.all([
-    getAttemptResultsForLearner(learner.learnerId, attemptId),
-    findDebriefSessionForLearnerAndAttempt(learner.learnerId, attemptId),
-  ]);
-  const hasExistingDebrief = existingDebrief !== null;
+  const resolveVisibility =
+    Object.prototype.hasOwnProperty.call(
+      grading,
+      'resolveAttemptResultsVisibilityOptions'
+    ) && typeof grading.resolveAttemptResultsVisibilityOptions === 'function'
+      ? grading.resolveAttemptResultsVisibilityOptions
+      : null;
 
-  if (outcome.ok) {
-    if (outcome.results.formKind === 'mock_exam') {
-      const pool = await getDbPool();
-      const mockMeta = await getMockResultMetadataForAttempt(
-        pool,
-        learner.learnerId,
-        attemptId,
-        outcome.results.pinnedContentReleaseId,
-        outcome.results.formId
-      );
+  const result = await withExamVisibilityCache(async () => {
+    const pool = resolveVisibility ? await getDbPool() : undefined;
+    const visibility =
+      resolveVisibility && pool
+        ? await resolveVisibility(pool, learner, attemptId)
+        : undefined;
 
-      if (mockMeta) {
-        const fixRoundSummary = await buildMockFixRoundSummaryForAttempt(pool, {
-          learnerId: learner.learnerId,
-          results: outcome.results,
-          mockMeta,
-        });
-        return (
-          <MockExamResultsView
-            results={{ ...outcome.results, mockMeta }}
-            mockMeta={mockMeta}
-            fixRoundSummary={fixRoundSummary}
-            learnerEmail={learner.email}
-            hasExistingDebrief={hasExistingDebrief}
-          />
-        );
-      }
+    if (visibility === null) {
+      return { kind: 'not_found' as const };
     }
 
-    const fixRoundSummary =
-      outcome.results.formKind === 'topic_test'
-        ? await buildTopicTestFixRoundSummaryForAttempt(await getDbPool(), {
-            learnerId: learner.learnerId,
-            results: outcome.results,
+    const [outcome, existingDebrief] = await Promise.all([
+      visibility
+        ? grading.getAttemptResultsForLearner(learner.learnerId, attemptId, pool, {
+            activeReleaseId: visibility.activeReleaseId,
+            isCourseOpen: visibility.isCourseOpen,
+            openLessonIds: visibility.openLessonIds,
           })
-        : null;
+        : grading.getAttemptResultsForLearner(learner.learnerId, attemptId),
+      findDebriefSessionForLearnerAndAttempt(learner.learnerId, attemptId),
+    ]);
+    const hasExistingDebrief = existingDebrief !== null;
 
+    if (outcome.ok) {
+      const resultsWithVisibility =
+        visibility && outcome.results.isCourseOpen === undefined
+          ? { ...outcome.results, isCourseOpen: visibility.isCourseOpen }
+          : outcome.results;
+
+      if (resultsWithVisibility.formKind === 'mock_exam') {
+        const db = pool ?? (await getDbPool());
+        const mockMeta = await getMockResultMetadataForAttempt(
+          db,
+          learner.learnerId,
+          attemptId,
+          resultsWithVisibility.pinnedContentReleaseId,
+          resultsWithVisibility.formId
+        );
+
+        if (mockMeta) {
+          const fixRoundSummary = await buildMockFixRoundSummaryForAttempt(db, {
+            learnerId: learner.learnerId,
+            results: resultsWithVisibility,
+            mockMeta,
+            ...(visibility
+              ? {
+                  targetReleaseId: visibility.activeReleaseId,
+                  isCourseOpen: visibility.isCourseOpen,
+                }
+              : {}),
+          });
+          return {
+            kind: 'mock_exam' as const,
+            results: { ...resultsWithVisibility, mockMeta },
+            mockMeta,
+            fixRoundSummary,
+            hasExistingDebrief,
+          };
+        }
+      }
+
+      const db = pool ?? (await getDbPool());
+      const fixRoundSummary =
+        resultsWithVisibility.formKind === 'topic_test'
+          ? await buildTopicTestFixRoundSummaryForAttempt(db, {
+              learnerId: learner.learnerId,
+              results: resultsWithVisibility,
+              ...(visibility
+                ? {
+                    targetReleaseId: visibility.activeReleaseId,
+                    isCourseOpen: visibility.isCourseOpen,
+                  }
+                : {}),
+            })
+          : null;
+
+      return {
+        kind: 'topic_test' as const,
+        results: resultsWithVisibility,
+        fixRoundSummary,
+        hasExistingDebrief,
+      };
+    }
+
+    if (outcome.error === 'attempt_in_progress') {
+      return { kind: 'in_progress' as const };
+    }
+
+    if (outcome.error === 'attempt_abandoned') {
+      const abandoned = await getAttemptForLearner(
+        learner.learnerId,
+        attemptId,
+        visibility ? { isCourseOpen: visibility.isCourseOpen } : undefined
+      );
+      const returnUrl =
+        visibility && !visibility.isCourseOpen
+          ? '/course'
+          : abandoned?.returnUrl ?? '/course';
+      return { kind: 'abandoned' as const, returnUrl };
+    }
+
+    return { kind: 'not_found' as const };
+  });
+
+  if (result.kind === 'mock_exam') {
     return (
-      <TopicTestResultsView
-        results={outcome.results}
-        fixRoundSummary={fixRoundSummary}
+      <MockExamResultsView
+        results={result.results}
+        mockMeta={result.mockMeta}
+        fixRoundSummary={result.fixRoundSummary}
         learnerEmail={learner.email}
-        hasExistingDebrief={hasExistingDebrief}
+        hasExistingDebrief={result.hasExistingDebrief}
       />
     );
   }
 
-  if (outcome.error === 'attempt_in_progress') {
+  if (result.kind === 'topic_test') {
+    return (
+      <TopicTestResultsView
+        results={result.results}
+        fixRoundSummary={result.fixRoundSummary}
+        learnerEmail={learner.email}
+        hasExistingDebrief={result.hasExistingDebrief}
+      />
+    );
+  }
+
+  if (result.kind === 'in_progress') {
     redirect(`/attempts/${encodeURIComponent(attemptId)}`);
   }
 
-  if (outcome.error === 'attempt_abandoned') {
-    const abandoned = await getAttemptForLearner(learner.learnerId, attemptId);
-    const returnUrl = abandoned?.returnUrl ?? '/course';
+  if (result.kind === 'abandoned') {
+    const returnUrl = result.returnUrl;
     redirect(returnUrl);
   }
 
