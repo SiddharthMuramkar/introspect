@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "examCode": "ccar-f",
+  "siteOrigin": "https://introclaude.online",
+  "rootMetadata": {
+    "production": {
+      "metadataBase": "https://introclaude.online/",
+      "title": {
+        "default": "Introclaude · Claude Certified Architect exam prep",
+        "template": "%s · Introclaude"
+      },
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "applicationName": "Introclaude",
+      "openGraph": {
+        "type": "website",
+        "siteName": "Introclaude",
+        "title": "Introclaude · Claude Certified Architect exam prep",
+        "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+      },
+      "twitter": {
+        "card": "summary_large_image",
+        "effectiveTitle": "Introclaude · Claude Certified Architect exam prep",
+        "effectiveDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+      },
+      "robots": null
+    },
+    "preview": {
+      "metadataBase": "https://introclaude.online/",
+      "title": {
+        "default": "Introclaude · Claude Certified Architect exam prep",
+        "template": "%s · Introclaude"
+      },
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "applicationName": "Introclaude",
+      "openGraph": {
+        "type": "website",
+        "siteName": "Introclaude",
+        "title": "Introclaude · Claude Certified Architect exam prep",
+        "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+      },
+      "twitter": {
+        "card": "summary_large_image",
+        "effectiveTitle": "Introclaude · Claude Certified Architect exam prep",
+        "effectiveDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+      },
+      "robots": {
+        "index": false,
+        "follow": false
+      }
+    }
+  },
+  "shareImage": {
+    "altText": "Introclaude: practice for the Claude Certified Architect exam",
+    "pngPresent": true
+  },
+  "routeMetadata": {
+    "course": {
+      "title": "Course",
+      "resolvedTitle": "Course · Introclaude",
+      "description": null,
+      "resolvedDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+    },
+    "mocks": {
+      "title": "Mock exams",
+      "resolvedTitle": "Mock exams · Introclaude",
+      "description": null,
+      "resolvedDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+    },
+    "aboutExam": {
+      "title": "About the exam",
+      "resolvedTitle": "About the exam · Introclaude",
+      "description": "Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam.",
+      "resolvedDescription": "Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam."
+    },
+    "lesson111": {
+      "title": "How an agent knows when to stop",
+      "resolvedTitle": "How an agent knows when to stop · Introclaude",
+      "description": null,
+      "resolvedDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam."
+    }
+  },
+  "sitemap": {
+    "productionSignUpClosed": [
+      "https://introclaude.online/",
+      "https://introclaude.online/course/overview",
+      "https://introclaude.online/sign-in"
+    ],
+    "productionSignUpOpen": [
+      "https://introclaude.online/",
+      "https://introclaude.online/course/overview",
+      "https://introclaude.online/sign-in",
+      "https://introclaude.online/sign-up"
+    ],
+    "preview": []
+  },
+  "robots": {
+    "production": {
+      "rules": {
+        "userAgent": "*",
+        "allow": [
+          "/",
+          "/course/overview"
+        ],
+        "disallow": [
+          "/api/",
+          "/attempts/",
+          "/lessons/",
+          "/course",
+          "/topics/",
+          "/mocks/",
+          "/callback",
+          "/auth/",
+          "/sign-out",
+          "/verify-email",
+          "/forgot-password",
+          "/reset-password"
+        ]
+      },
+      "sitemap": "https://introclaude.online/sitemap.xml"
+    },
+    "preview": {
+      "rules": {
+        "userAgent": "*",
+        "disallow": "/"
+      }
+    }
+  }
+}
