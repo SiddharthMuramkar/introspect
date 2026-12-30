@@ -12,6 +12,7 @@ import type {
   ActiveAssessmentAttemptSummary,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import {
   getActiveReleasePair,
   getReleaseLessonsSummary,
@@ -196,7 +197,8 @@ async function loadRecommendedLessonsForAttempt(
   db: DbQueryable,
   results: AttemptResultsDTO,
   mockMeta: MockResultMetadataDTO | null = null,
-  prefetchedReleaseLessons?: RawReleaseLessonRow[]
+  prefetchedReleaseLessons?: RawReleaseLessonRow[],
+  openLessonIds?: ReadonlySet<string> | null
 ): Promise<DebriefRecommendedLessonDTO[]> {
   const topCluster =
     results.formKind === 'mock_exam'
@@ -245,8 +247,11 @@ async function loadRecommendedLessonsForAttempt(
       ? prefetchedReleaseLessons
       : await getReleaseLessonsSummary(db, results.pinnedContentReleaseId);
   const prioritizedTopicSet = new Set(prioritizedTopicIds);
-  const matchingLessonRows = allReleaseLessons.filter((row) =>
-    prioritizedTopicSet.has(row.topic_id)
+  const isCourseOpen = results.isCourseOpen !== false;
+  const matchingLessonRows = allReleaseLessons.filter(
+    (row) =>
+      prioritizedTopicSet.has(row.topic_id) &&
+      (isCourseOpen || Boolean(openLessonIds && openLessonIds.has(row.lesson_id)))
   );
 
   const topicPriorityRank = new Map<string, number>();
@@ -437,6 +442,7 @@ export function reprojectDebriefSummarySurface(
   const freshProjection: Record<string, unknown> = {
     formTitle: debriefSummary.formTitle,
     topicTitle: debriefSummary.topicTitle,
+    topicUrl: debriefSummary.topicUrl,
     masteryDelta: structuredClone(debriefSummary.masteryDelta),
     topicBreakdown: structuredClone(debriefSummary.topicBreakdown),
     recommendedLessons: structuredClone(debriefSummary.recommendedLessons),
@@ -578,6 +584,11 @@ export async function startOrResumeDebriefSession(params: {
   deferPreload?: boolean;
   prefetchedResults?: AttemptResultsDTO;
   skipOverdueCheck?: boolean;
+  examCode?: ExamCode;
+  activeReleaseId?: string | null;
+  activeReleasePair?: ActiveReleasePairDTO | null;
+  isCourseOpen?: boolean;
+  openLessonIds?: ReadonlySet<string> | null;
 }): Promise<StartOrResumeDebriefResult> {
   const pool = await getDbPool();
 
@@ -594,7 +605,16 @@ export async function startOrResumeDebriefSession(params: {
     const resultsOutcome = await getAttemptResultsForLearner(
       params.learnerId,
       params.attemptId,
-      pool
+      pool,
+      params.activeReleaseId !== undefined ||
+        params.isCourseOpen !== undefined ||
+        params.openLessonIds !== undefined
+        ? {
+            activeReleaseId: params.activeReleaseId,
+            isCourseOpen: params.isCourseOpen,
+            openLessonIds: params.openLessonIds,
+          }
+        : undefined
     );
     if (!resultsOutcome.ok) {
       return {
@@ -643,6 +663,9 @@ export async function startOrResumeDebriefSession(params: {
     results,
     focusItemPosition: params.focusItemPosition ?? null,
     deferPreload: params.deferPreload,
+    examCode: params.examCode,
+    activeReleasePairOverride: params.activeReleasePair,
+    openLessonIds: params.openLessonIds,
   });
 }
 
@@ -668,16 +691,32 @@ export async function loadDebriefSessionById(params: {
   focusItemPosition?: number | null;
   existingSession?: TutorSessionRow;
   activeReleasePair?: ActiveReleasePairDTO | null;
+  examCode?: ExamCode;
+  isCourseOpen?: boolean;
+  openLessonIds?: ReadonlySet<string> | null;
   forTutorTurn?: boolean;
   /** The message of this turn. Null on a retry, when it is saved already. */
   learnerText?: string | null;
 }): Promise<StartOrResumeDebriefResult> {
-  const session =
+  const pool = await getDbPool();
+  const hasMatchingExistingSession = Boolean(
     params.existingSession &&
-    params.existingSession.id === params.sessionId &&
-    params.existingSession.learnerId === params.learnerId
-      ? params.existingSession
-      : await getTutorSessionForLearner(params.sessionId, params.learnerId);
+      params.existingSession.id === params.sessionId &&
+      params.existingSession.learnerId === params.learnerId
+  );
+
+  // Resolve activeReleasePair alongside session lookup when omitted so getAttemptResultsForLearner
+  // receives activeReleaseId directly without a second active_release query (preserving the
+  // warm-Debrief 10/6 query budget verbatim).
+  const [session, resolvedActivePair] = await Promise.all([
+    hasMatchingExistingSession
+      ? Promise.resolve(params.existingSession!)
+      : getTutorSessionForLearner(params.sessionId, params.learnerId),
+    params.activeReleasePair !== undefined
+      ? Promise.resolve(params.activeReleasePair)
+      : getActiveReleasePair(pool, params.examCode ?? 'ccar-f'),
+  ]);
+
   if (!session || session.sessionKind !== 'debrief' || !session.attemptId) {
     return {
       ok: false,
@@ -687,8 +726,12 @@ export async function loadDebriefSessionById(params: {
     };
   }
 
-  const pool = await getDbPool();
   const forTutorTurn = Boolean(params.forTutorTurn);
+  const resultsOptions = {
+    activeReleaseId: resolvedActivePair?.contentReleaseId ?? null,
+    ...(params.isCourseOpen !== undefined ? { isCourseOpen: params.isCourseOpen } : {}),
+    ...(params.openLessonIds !== undefined ? { openLessonIds: params.openLessonIds } : {}),
+  };
 
   // Warm path: session is already preloaded, so fan out attempt results + session state
   // reads in ONE parallel round trip instead of chaining them sequentially.
@@ -699,19 +742,15 @@ export async function loadDebriefSessionById(params: {
       surfaces,
       citations,
       outOfScopeRules,
-      activeReleasePair,
       runningTurn,
       unfinishedState,
       releaseLessons,
     ] = await Promise.all([
-      getAttemptResultsForLearner(params.learnerId, session.attemptId, pool),
+      getAttemptResultsForLearner(params.learnerId, session.attemptId, pool, resultsOptions),
       listTutorSessionMessages(session.id),
       listProductionSurfaces(session.id),
       listTutorSessionCitations(session.id),
       loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
-      params.activeReleasePair !== undefined
-        ? Promise.resolve(params.activeReleasePair)
-        : getActiveReleasePair(pool),
       forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
       forTutorTurn
         ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
@@ -736,13 +775,15 @@ export async function loadDebriefSessionById(params: {
       focusItemPosition: params.focusItemPosition ?? null,
       forTutorTurn,
       learnerText: params.learnerText,
-      activeReleasePairOverride: params.activeReleasePair,
+      examCode: params.examCode,
+      openLessonIds: params.openLessonIds,
+      activeReleasePairOverride: resolvedActivePair,
       prefetched: {
         messages,
         surfaces,
         citations,
         outOfScopeRules,
-        activeReleasePair,
+        activeReleasePair: resolvedActivePair,
         runningTurn,
         latestIncompleteTurn,
         unfinishedTurns,
@@ -754,7 +795,8 @@ export async function loadDebriefSessionById(params: {
   const resultsOutcome = await getAttemptResultsForLearner(
     params.learnerId,
     session.attemptId,
-    pool
+    pool,
+    resultsOptions
   );
   if (!resultsOutcome.ok) {
     return {
@@ -772,7 +814,9 @@ export async function loadDebriefSessionById(params: {
     focusItemPosition: params.focusItemPosition ?? null,
     forTutorTurn,
     learnerText: params.learnerText,
-    activeReleasePairOverride: params.activeReleasePair,
+    examCode: params.examCode,
+    openLessonIds: params.openLessonIds,
+    activeReleasePairOverride: resolvedActivePair,
   });
 }
 
@@ -823,6 +867,8 @@ async function hydrateDebriefContext(params: {
   forTutorTurn?: boolean;
   learnerText?: string | null;
   deferPreload?: boolean;
+  examCode?: ExamCode;
+  openLessonIds?: ReadonlySet<string> | null;
   activeReleasePairOverride?: ActiveReleasePairDTO | null;
   prefetched?: PrefetchedDebriefSessionData;
 }): Promise<{ ok: true; context: LoadedDebriefSessionContext }> {
@@ -854,7 +900,7 @@ async function hydrateDebriefContext(params: {
         )
       : Promise.resolve(null),
     needsActivePairFetch
-      ? getActiveReleasePair(pool)
+      ? getActiveReleasePair(pool, params.examCode ?? 'ccar-f')
       : Promise.resolve(
           prefetched
             ? prefetched.activeReleasePair
@@ -915,7 +961,8 @@ async function hydrateDebriefContext(params: {
     pool,
     enrichedResults,
     mockMeta,
-    canReuseReleaseLessons ? prefetched.releaseLessons : undefined
+    canReuseReleaseLessons ? prefetched.releaseLessons : undefined,
+    params.openLessonIds
   );
 
   const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {

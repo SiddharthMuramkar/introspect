@@ -1604,8 +1604,13 @@ async function loadLessonSession(
  */
 export async function doesLessonExistForLearner(
   pool: DbQueryable,
-  params: { lessonId: string; learnerId: string | null }
+  params: { lessonId: string; learnerId: string | null; releaseId?: string }
 ): Promise<boolean> {
+  if (params.releaseId) {
+    const lesson = await getPublicLesson(pool, params.lessonId, params.releaseId);
+    return Boolean(lesson);
+  }
+
   const activePair = await getActiveReleasePair(pool);
   if (!activePair) return true;
 

@@ -10,6 +10,11 @@ import {
 } from '@/lib/a2ui/surface-store';
 import { extractRawTeachingStepRefs } from '@/lib/assessments/teaching-steps';
 import {
+  requireExam,
+  type ExamContext,
+  type ExamViewer,
+} from '@/lib/content/exam-visibility';
+import {
   getActiveReleasePair,
   isPoolInstance,
   registerImmutableReleaseCacheClearer,
@@ -806,23 +811,45 @@ export async function getCourseHomeRecallSummary(params: {
     db.query<{
       items_json: unknown;
       completed_at: Date | string | null;
+      exam_id: string | null;
     }>(
-      `SELECT items_json, completed_at
-         FROM recall_daily_sessions
-        WHERE learner_id = $1
-          AND local_date = $2`,
+      `SELECT rds.items_json, rds.completed_at, cr.exam_id
+         FROM recall_daily_sessions rds
+         LEFT JOIN content_releases cr
+           ON cr.id = rds.content_release_id
+        WHERE rds.learner_id = $1
+          AND rds.local_date = $2`,
       [params.learnerId, todayLocalDate]
     );
-  const [settingsRes, dailyRes] = canParallelize
-    ? await Promise.all([settingsQuery(), dailyQuery()])
-    : [await settingsQuery(), await dailyQuery()];
+  const targetExamQuery = () =>
+    releaseId
+      ? db.query<{ exam_id: string }>(
+          `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+          [releaseId]
+        )
+      : Promise.resolve({ rows: [] as Array<{ exam_id: string }> });
+  const [settingsRes, dailyRes, targetExamRes] = canParallelize
+    ? await Promise.all([settingsQuery(), dailyQuery(), targetExamQuery()])
+    : [await settingsQuery(), await dailyQuery(), await targetExamQuery()];
 
   const skippedToday = settingsRes.rows[0]?.skipped_local_date === todayLocalDate;
+  const targetExamId = targetExamRes.rows[0]?.exam_id ?? 'ccar-f';
 
   if (dailyRes.rows.length > 0) {
-    const items = parseJsonArray<RecallSessionItemInternal>(dailyRes.rows[0].items_json);
+    const row = dailyRes.rows[0];
+    // Before #209 splits recall_daily_sessions per exam, never leak a daily session
+    // belonging to a closed or different exam into this exam's Course Home summary.
+    if (row.exam_id && row.exam_id !== targetExamId) {
+      return {
+        dueCount: 0,
+        remainingCount: 0,
+        skippedToday,
+        completedToday: false,
+      };
+    }
+    const items = parseJsonArray<RecallSessionItemInternal>(row.items_json);
     const remainingCount = items.filter((item) => !item.answered).length;
-    const completedToday = dailyRes.rows[0].completed_at !== null || remainingCount === 0;
+    const completedToday = row.completed_at !== null || remainingCount === 0;
     return {
       dueCount: items.length,
       remainingCount,
@@ -952,9 +979,12 @@ export async function getOrCreateDailyRecallSession(params: {
   learnerId: string;
   calendarCtx?: ClientCalendarContext | null;
   now?: Date;
+  examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'>;
+  viewer?: ExamViewer;
 }): Promise<RecallSessionStateDTO | null> {
   const now = params.now ?? getServerClock().now();
   const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
+  const targetExamCode = params.examContext?.examCode ?? 'ccar-f';
 
   const createdOrExisting = await withTransaction(async (client) => {
     await lockLearnerRow(client, params.learnerId);
@@ -964,21 +994,38 @@ export async function getOrCreateDailyRecallSession(params: {
       tutor_session_id: string | null;
       local_date: string;
       content_release_id: string;
+      exam_id: string | null;
       items_json: unknown;
       current_question_index: number;
       completed_at: Date | string | null;
     }>(
-      `SELECT id, tutor_session_id, local_date, content_release_id,
-              items_json, current_question_index, completed_at
-         FROM recall_daily_sessions
-        WHERE learner_id = $1
-          AND local_date = $2
+      `SELECT rds.id, rds.tutor_session_id, rds.local_date, rds.content_release_id,
+              cr.exam_id, rds.items_json, rds.current_question_index, rds.completed_at
+         FROM recall_daily_sessions rds
+         LEFT JOIN content_releases cr
+           ON cr.id = rds.content_release_id
+        WHERE rds.learner_id = $1
+          AND rds.local_date = $2
         LIMIT 1`,
       [params.learnerId, todayLocalDate]
     );
 
     if (existingRes.rows.length > 0) {
       const row = existingRes.rows[0];
+      const existingExamId = row.exam_id ?? 'ccar-f';
+      if (existingExamId !== targetExamCode) {
+        return null;
+      }
+      if (params.viewer !== undefined) {
+        const openExisting = await requireExam(
+          params.viewer,
+          { exam: existingExamId },
+          client
+        );
+        if (!openExisting) {
+          return null;
+        }
+      }
       const items = parseJsonArray<RecallSessionItemInternal>(row.items_json);
       return {
         dailySessionId: row.id,
@@ -995,7 +1042,12 @@ export async function getOrCreateDailyRecallSession(params: {
       };
     }
 
-    const activePair = await getActiveReleasePair(client);
+    const activePair = params.examContext
+      ? {
+          contentReleaseId: params.examContext.releaseId,
+          pineconeNamespace: params.examContext.namespace,
+        }
+      : await getActiveReleasePair(client);
     if (!activePair) return null;
 
     await materializeDueFinishedLessons({

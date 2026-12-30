@@ -219,13 +219,14 @@ export function computeTopRecurringGapCluster(
   }
   orderedClusterPositions.sort((a, b) => a - b);
 
+  const isCourseOpen = results.isCourseOpen !== false;
   const taskStatements: DebriefMockGapClusterTaskStatementDTO[] = selectedTs.map((ts) => ({
     taskStatementId: ts.taskStatementId,
     title: ts.title,
     domainId: ts.domainId,
     domainCode: ts.domainCode,
     topicId: ts.topicId,
-    topicHref: ts.topicId ? `/topics/${encodeURIComponent(ts.topicId)}` : null,
+    topicHref: isCourseOpen && ts.topicId ? `/topics/${encodeURIComponent(ts.topicId)}` : null,
     correct: ts.correct,
     total: ts.total,
     missed: ts.missed,
@@ -443,6 +444,7 @@ export function buildDebriefMockSummary(params: {
     })
   );
 
+  const isCourseOpen = results.isCourseOpen !== false;
   const mapReviewEvent = (
     ev: MockResultMetadataDTO['reviewSuggestionsRaised'][number]
   ): DebriefMockReviewSuggestionDTO => ({
@@ -450,7 +452,7 @@ export function buildDebriefMockSummary(params: {
     title: ev.title,
     topicId: ev.topicId,
     topicTitle: ev.topicTitle,
-    topicHref: `/topics/${encodeURIComponent(ev.topicId)}`,
+    topicHref: isCourseOpen ? `/topics/${encodeURIComponent(ev.topicId)}` : null,
     domainId: ev.domainId,
     correct: ev.correct,
     total: ev.total,

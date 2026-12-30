@@ -4,9 +4,10 @@ import {
   getActiveTurnVisibleSnapshot,
   waitForActiveTurnSettlement,
 } from '@/lib/ai/tutor-turn-engine';
+import { examOfId, UnknownExamCodeError } from '@/lib/content/exam-registry';
+import { activeReleaseForExam, type ExamContext } from '@/lib/content/exam-visibility';
 import {
   assertNoSecretFields,
-  getActiveReleasePair,
   getPublicAssessmentForm,
   type DbQueryable,
 } from '@/lib/content/projections';
@@ -141,7 +142,8 @@ async function resolveTopicTestPosition(
  */
 export async function getAssessmentBriefing(
   learnerId: string,
-  formId: string
+  formId: string,
+  options?: { releaseId?: string }
 ): Promise<AssessmentBriefingDTO | null> {
   const cleanFormId = formId.trim();
   if (!cleanFormId) return null;
@@ -150,7 +152,7 @@ export async function getAssessmentBriefing(
   await ensureOverdueAttemptsFinalized(learnerId, pool);
   const now = await resolveAuthoritativeTxNow(pool);
 
-  const form = await getPublicAssessmentForm(pool, cleanFormId);
+  const form = await getPublicAssessmentForm(pool, cleanFormId, options?.releaseId);
   if (!form) return null;
 
   const [topicRes, siblingPosition, historyRes, lastEndedRes, activeAttempt, activeTutorTurn] = await Promise.all([
@@ -367,9 +369,60 @@ export async function startAssessmentAttempt(params: {
   formId: string;
   action?: 'start' | 'stop_tutor_and_start';
   clientCalendar?: ClientCalendarContext;
+  examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'>;
 }): Promise<StartAssessmentResult> {
   const cleanFormId = params.formId.trim();
   const action = params.action ?? 'start';
+
+  // Verify exam & form existence BEFORE checking attempt_active / tutor_turn_active or
+  // stopping an active Tutor turn so closed and unknown formIds both return 404 with zero mutations.
+  const preflightPool = await getDbPool();
+  let targetReleaseId: string;
+  let targetNamespace: string;
+  if (params.examContext) {
+    targetReleaseId = params.examContext.releaseId;
+    targetNamespace = params.examContext.namespace;
+  } else {
+    let derivedExamCode: ReturnType<typeof examOfId>;
+    try {
+      derivedExamCode = examOfId(cleanFormId);
+    } catch (err) {
+      if (err instanceof UnknownExamCodeError) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'form_not_found',
+          message: 'Assessment form not found.',
+        };
+      }
+      throw err;
+    }
+    const active = await activeReleaseForExam(derivedExamCode, preflightPool);
+    if (!active) {
+      return {
+        ok: false,
+        status: 404,
+        error: 'form_not_found',
+        message: 'No active content release is currently published.',
+      };
+    }
+    targetReleaseId = active.releaseId;
+    targetNamespace = active.namespace;
+  }
+
+  const preflightForm = await getPublicAssessmentForm(
+    preflightPool,
+    cleanFormId,
+    targetReleaseId
+  );
+  if (!preflightForm) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'form_not_found',
+      message: 'Assessment form not found.',
+    };
+  }
 
   type StartTxResult =
     | {
@@ -437,16 +490,11 @@ export async function startAssessmentAttempt(params: {
         }
       }
 
-      // 4. Resolve active release pair & public assessment form (zero item_keys!)
-      const activePair = await getActiveReleasePair(client);
-      if (!activePair) {
-        return {
-          ok: false,
-          status: 404,
-          error: 'form_not_found',
-          message: 'No active content release is currently published.',
-        };
-      }
+      // 4. Load public assessment form from the resolved open release (zero item_keys!)
+      const activePair = {
+        contentReleaseId: targetReleaseId,
+        pineconeNamespace: targetNamespace,
+      };
 
       const form = await getPublicAssessmentForm(
         client,
@@ -458,7 +506,7 @@ export async function startAssessmentAttempt(params: {
           ok: false,
           status: 404,
           error: 'form_not_found',
-          message: `Assessment form "${cleanFormId}" not found in the active release.`,
+          message: 'Assessment form not found.',
         };
       }
 
@@ -770,7 +818,8 @@ export async function startAssessmentAttempt(params: {
  */
 export async function getAttemptForLearner(
   learnerId: string,
-  attemptId: string
+  attemptId: string,
+  options?: { isCourseOpen?: boolean }
 ): Promise<ActiveAttemptDetailDTO | null> {
   const cleanAttemptId = attemptId.trim();
   if (!cleanAttemptId) return null;
@@ -886,7 +935,10 @@ export async function getAttemptForLearner(
     rawTitle: attempt.form_title,
   });
 
-  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
+  const returnUrl =
+    options?.isCourseOpen === false
+      ? '/course'
+      : buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
   const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
 
   // Abandoned attempts strictly withhold all items, options, keys, rationales, and evidence.
@@ -1523,6 +1575,7 @@ export async function abandonAttempt(params: {
   learnerId: string;
   attemptId: string;
   confirmed: boolean;
+  isCourseOpen?: boolean;
 }): Promise<AbandonAttemptOutcome> {
   if (params.confirmed !== true) {
     return {
@@ -1565,7 +1618,10 @@ export async function abandonAttempt(params: {
         };
       }
 
-      const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
+      const returnUrl =
+        params.isCourseOpen === false
+          ? '/course'
+          : buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
 
       if (attempt.status === 'abandoned') {
         return {

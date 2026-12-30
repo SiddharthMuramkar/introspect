@@ -2,6 +2,8 @@ import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import type { LessonNextStepDTO } from '@/lib/contracts';
 import { formatLearnerTitle, formatTopicTestName } from '@/lib/course/learner-copy';
 import { isLabWidgetKind } from '@/lib/labs/kinds';
+import type { ExamCode } from './exam-registry';
+import { activeReleaseForExam } from './exam-visibility';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -43,6 +45,7 @@ const outOfScopeRulesPoolCache = new WeakMap<Pool, Map<string, ReleaseOutOfScope
 const releaseLessonsPoolCache = new WeakMap<Pool, Map<string, ReleaseLessonSummaryRow[]>>();
 const guideDifferencesPoolCache = new WeakMap<Pool, Map<string, GuideDifferenceDTO[]>>();
 const examWordsPoolCache = new WeakMap<Pool, Map<string, ExamWordDTO[]>>();
+const releasePairMetaPoolCache = new WeakMap<Pool, Map<string, ActiveReleasePairDTO>>();
 const extraImmutableCacheClearers: Array<(pool: Pool) => void> = [];
 
 export function registerImmutableReleaseCacheClearer(clearer: (pool: Pool) => void): void {
@@ -56,6 +59,7 @@ export function clearImmutableReleaseCachesForTests(pool: Pool): void {
   releaseLessonsPoolCache.delete(pool);
   guideDifferencesPoolCache.delete(pool);
   examWordsPoolCache.delete(pool);
+  releasePairMetaPoolCache.delete(pool);
   for (const clearer of extraImmutableCacheClearers) {
     clearer(pool);
   }
@@ -386,18 +390,29 @@ async function resolveTargetReleaseId(
     );
     return check.rows[0]?.id ?? null;
   }
-  const active = await db.query<{ content_release_id: string }>(
-    `SELECT content_release_id FROM active_release WHERE singleton_id = 1`
-  );
-  return active.rows[0]?.content_release_id ?? null;
+  const active = await activeReleaseForExam('ccar-f', db);
+  return active?.releaseId ?? null;
 }
 
 /**
- * Reads the single active (content_release_id, pinecone_namespace) release pair.
+ * Resolves the immutable release-pair metadata (`corpusVersion`, `versionLabel`, `manifestHash`)
+ * for an already-known `(contentReleaseId, pineconeNamespace)` pair without touching `active_release`.
+ * Memoized per `Pool` instance (ADR-0004) so warm callers pay 0 extra DB queries.
  */
-export async function getActiveReleasePair(
-  db: DbQueryable
+export async function getReleasePairMetadata(
+  db: DbQueryable,
+  contentReleaseId: string,
+  pineconeNamespace: string
 ): Promise<ActiveReleasePairDTO | null> {
+  const poolHandle = isPoolInstance(db) ? db : null;
+  const cacheKey = `${contentReleaseId}::${pineconeNamespace}`;
+  if (poolHandle) {
+    const cached = releasePairMetaPoolCache.get(poolHandle)?.get(cacheKey);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
   const res = await db.query<{
     content_release_id: string;
     pinecone_namespace: string;
@@ -405,37 +420,73 @@ export async function getActiveReleasePair(
     version_label: string;
     manifest_hash: string;
     activated_by: string | null;
-    activated_at: Date;
+    activated_at: Date | string;
   }>(
     `SELECT
-       ar.content_release_id,
-       ar.pinecone_namespace,
+       rp.content_release_id,
+       rp.pinecone_namespace,
        rp.corpus_version,
        cr.version_label,
        cr.manifest_hash,
-       ar.activated_by,
-       ar.activated_at
-     FROM active_release ar
-     JOIN release_pairs rp
-       ON rp.content_release_id = ar.content_release_id
-      AND rp.pinecone_namespace = ar.pinecone_namespace
+       rah.actor AS activated_by,
+       COALESCE(rah.created_at, cr.published_at) AS activated_at
+     FROM release_pairs rp
      JOIN content_releases cr
-       ON cr.id = ar.content_release_id
-    WHERE ar.singleton_id = 1`
+       ON cr.id = rp.content_release_id
+     LEFT JOIN LATERAL (
+       SELECT actor, created_at
+         FROM release_activation_history
+        WHERE content_release_id = rp.content_release_id
+          AND pinecone_namespace = rp.pinecone_namespace
+        ORDER BY id DESC
+        LIMIT 1
+     ) rah ON TRUE
+    WHERE rp.content_release_id = $1
+      AND rp.pinecone_namespace = $2
+    LIMIT 1`,
+    [contentReleaseId, pineconeNamespace]
   );
 
   const row = res.rows[0];
   if (!row) return null;
 
-  return {
+  const dto: ActiveReleasePairDTO = {
     contentReleaseId: row.content_release_id,
     pineconeNamespace: row.pinecone_namespace,
     corpusVersion: row.corpus_version,
     versionLabel: row.version_label,
     manifestHash: row.manifest_hash,
     activatedBy: row.activated_by,
-    activatedAt: row.activated_at.toISOString(),
+    activatedAt:
+      row.activated_at instanceof Date
+        ? row.activated_at.toISOString()
+        : String(row.activated_at),
   };
+
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(releasePairMetaPoolCache, poolHandle),
+      cacheKey,
+      structuredClone(dto)
+    );
+  }
+
+  return dto;
+}
+
+/**
+ * Reads the active `(content_release_id, pinecone_namespace)` release pair for an exam
+ * (defaulting to `'ccar-f'` for backward compatibility with existing unit tests),
+ * delegating the `active_release` lookup exclusively through `exam-visibility.ts`.
+ */
+export async function getActiveReleasePair(
+  db: DbQueryable,
+  examCode: ExamCode = 'ccar-f'
+): Promise<ActiveReleasePairDTO | null> {
+  const active = await activeReleaseForExam(examCode, db);
+  if (!active) return null;
+
+  return getReleasePairMetadata(db, active.releaseId, active.namespace);
 }
 
 /**

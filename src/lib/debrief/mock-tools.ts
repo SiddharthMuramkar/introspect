@@ -11,6 +11,7 @@ import type {
   ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
 import type { SourcePassagePart } from '@/lib/content/step-sources';
 import { getDbPool } from '@/lib/db/pool';
@@ -81,6 +82,7 @@ interface VerifiedAttemptRow {
   form_id: string;
   form_kind: AssessmentFormKind;
   pinned_content_release_id: string;
+  exam_id: string;
   status: AttemptStatus;
 }
 
@@ -104,21 +106,17 @@ interface RawPinnedOutcomeItemRow {
   pinned_explanation_summary: string;
   pinned_grading_source_refs_json: ResultsVerifiedSourceRefDTO[];
   raw_teaching_steps_json: unknown;
-  target_release_id: string | null;
 }
 
 // Read through to_jsonb because the database may not have migration 0018's column yet.
-const TEACHING_STEP_COLUMNS_SQL = `COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
-             COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id`;
+const TEACHING_STEP_COLUMNS_SQL = `COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json`;
 const TEACHING_STEP_JOINS_SQL = `JOIN attempts a
              ON a.id = aoi.attempt_id
             AND a.learner_id = aoi.learner_id
             AND a.status IN ('submitted', 'expired')
            LEFT JOIN items i
              ON i.content_release_id = a.pinned_content_release_id
-            AND i.item_id = aoi.item_id
-           LEFT JOIN active_release ar
-             ON ar.singleton_id = 1`;
+            AND i.item_id = aoi.item_id`;
 
 interface RawScenarioRow {
   scenario_id: string;
@@ -168,9 +166,12 @@ async function verifyOwnedFinalizedAttempt(params: {
   }
 
   const res = await params.db.query<VerifiedAttemptRow>(
-    `SELECT id, learner_id, form_id, form_kind, pinned_content_release_id, status
-       FROM attempts
-      WHERE id = $1
+    `SELECT a.id, a.learner_id, a.form_id, a.form_kind, a.pinned_content_release_id,
+            cr.exam_id, a.status
+       FROM attempts a
+       JOIN content_releases cr
+         ON cr.id = a.pinned_content_release_id
+      WHERE a.id = $1
       LIMIT 1`,
     [cleanBoundId]
   );
@@ -285,6 +286,8 @@ export async function loadAttemptItemForDebrief(params: {
   itemPosition?: number;
   questionNumber?: number;
   itemId?: string;
+  isCourseOpen?: boolean;
+  openLessonIds?: ReadonlySet<string> | null;
   db?: DbQueryable;
 }): Promise<LoadAttemptItemResult> {
   const db = params.db ?? (await getDbPool());
@@ -397,17 +400,27 @@ export async function loadAttemptItemForDebrief(params: {
     };
   }
 
-  const scenarios = await loadPinnedScenariosForAttempt(
-    db,
-    attempt.pinned_content_release_id,
-    attempt.form_id
-  );
+  const [scenarios, sameExamActive] = await Promise.all([
+    loadPinnedScenariosForAttempt(
+      db,
+      attempt.pinned_content_release_id,
+      attempt.form_id
+    ),
+    activeReleaseForExam(attempt.exam_id, db),
+  ]);
   const scenarioById = new Map(scenarios.map((s) => [s.scenarioId, s]));
-  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
+  const baseResolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
-    targetReleaseId: row.target_release_id,
+    targetReleaseId: sameExamActive?.releaseId ?? attempt.pinned_content_release_id,
     rawRefs: [row.raw_teaching_steps_json],
   });
+  const resolveTeachingSteps = (rawRefs: unknown): ResultsTeachingStepDTO[] => {
+    const steps = baseResolveTeachingSteps(rawRefs);
+    if (params.isCourseOpen !== false) return steps;
+    return params.openLessonIds
+      ? steps.filter((step) => params.openLessonIds!.has(step.lessonId))
+      : [];
+  };
   const item = mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps);
   const scenario = row.scenario_id ? scenarioById.get(row.scenario_id) ?? null : null;
 
@@ -432,6 +445,8 @@ export async function loadScenarioMissesForDebrief(params: {
   scenarioId?: string;
   scenarioNumber?: number;
   includeFlaggedCorrect?: boolean;
+  isCourseOpen?: boolean;
+  openLessonIds?: ReadonlySet<string> | null;
   db?: DbQueryable;
 }): Promise<LoadScenarioMissesResult> {
   const db = params.db ?? (await getDbPool());
@@ -514,11 +529,19 @@ export async function loadScenarioMissesForDebrief(params: {
     [attempt.id, params.learnerId, targetScenario.scenarioId]
   );
 
-  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
+  const sameExamActive = await activeReleaseForExam(attempt.exam_id, db);
+  const baseResolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
-    targetReleaseId: rowsRes.rows[0]?.target_release_id,
+    targetReleaseId: sameExamActive?.releaseId ?? attempt.pinned_content_release_id,
     rawRefs: rowsRes.rows.map((row) => row.raw_teaching_steps_json),
   });
+  const resolveTeachingSteps = (rawRefs: unknown): ResultsTeachingStepDTO[] => {
+    const steps = baseResolveTeachingSteps(rawRefs);
+    if (params.isCourseOpen !== false) return steps;
+    return params.openLessonIds
+      ? steps.filter((step) => params.openLessonIds!.has(step.lessonId))
+      : [];
+  };
   const allItems = rowsRes.rows.map((row) =>
     mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps)
   );
@@ -653,6 +676,13 @@ export function buildMockDebriefExtraTools(
 ): Record<string, Tool> {
   const boundLearnerId = context.session.learnerId;
   const boundAttemptId = context.results.attemptId;
+  const isCourseOpen = context.results.isCourseOpen !== false;
+  const openLessonIds = !isCourseOpen
+    ? new Set<string>([
+        ...context.debriefSummary.recommendedLessons.map((l) => l.lessonId),
+        ...(context.debriefSummary.recommendedSteps ?? []).map((s) => s.lessonId),
+      ])
+    : null;
   const textByCall = new Map<string, Map<number, SourcePassagePart[]>>();
   /** What a loader returned, for the Tutor: with the official text that isn't there yet. */
   const withText = (toolCallId: string, citations: LoadedCitation[]) =>
@@ -711,6 +741,8 @@ export function buildMockDebriefExtraTools(
           questionNumber: input.questionNumber,
           itemPosition: input.itemPosition,
           itemId: input.itemId,
+          isCourseOpen,
+          openLessonIds,
         });
 
         if (!result.ok) {
@@ -802,6 +834,8 @@ export function buildMockDebriefExtraTools(
           scenarioId: input.scenarioId,
           scenarioNumber: input.scenarioNumber,
           includeFlaggedCorrect: input.includeFlaggedCorrect,
+          isCourseOpen,
+          openLessonIds,
         });
 
         if (!result.ok) {

@@ -1,4 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
+import { listRegisteredExams } from '@/lib/content/exam-registry';
+import {
+  activeReleaseForExam,
+  examOfAttempt,
+  openExams,
+  withExamVisibilityCache,
+  type AttemptExamResolution,
+  type ExamViewer,
+  type ExamVisibilityOptions,
+} from '@/lib/content/exam-visibility';
 import {
   isPoolInstance,
   registerImmutableReleaseCacheClearer,
@@ -452,16 +462,22 @@ export async function gradeAttemptInTx(
     };
   }
 
-  // 2. Pin ONE active content_release_id and load its static Mastery/lineage context ONCE
+  // 2. Pin ONE same-exam active content_release_id and load its static Mastery/lineage context ONCE
   //    for both pre-submit and post-submit Mastery inside this grading transaction so a
   //    concurrent Content Release cutover can NEVER mix two releases and we never repeat
   //    static release/lineage queries under `learners FOR UPDATE`.
   let pinnedActiveMasteryReleaseId: string | null = null;
   if (appliesToMastery) {
-    const activeRelRes = await client.query<{ content_release_id: string }>(
-      `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
+    const relExamRes = await client.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [ctx.pinnedContentReleaseId]
     );
-    pinnedActiveMasteryReleaseId = activeRelRes.rows[0]?.content_release_id ?? null;
+    const attemptExamId = relExamRes.rows[0]?.exam_id ?? null;
+    const sameExamActive = attemptExamId
+      ? await activeReleaseForExam(attemptExamId, client)
+      : null;
+    pinnedActiveMasteryReleaseId =
+      sameExamActive?.releaseId ?? ctx.pinnedContentReleaseId;
   }
 
   const releaseMasteryContext =
@@ -1242,6 +1258,75 @@ export type GetAttemptResultsOutcome =
       message: string;
     };
 
+export interface AttemptResultsVisibilityOptions {
+  readonly resolution: AttemptExamResolution;
+  readonly activeReleaseId: string | null;
+  readonly isCourseOpen: boolean;
+  readonly openLessonIds: ReadonlySet<string> | null;
+}
+
+/**
+ * Resolves attempt ownership, same-exam active release ID, course open state, and (when
+ * `!isCourseOpen`) the set of Lesson IDs currently held by any open Course so closed
+ * own-Lesson links are suppressed while open-Course Shared Lesson links remain reachable.
+ */
+export async function resolveAttemptResultsVisibilityOptions(
+  db: DbQueryable,
+  viewer: ExamViewer,
+  attemptId: string,
+  options?: ExamVisibilityOptions
+): Promise<AttemptResultsVisibilityOptions | null> {
+  const resolution = await examOfAttempt(viewer, attemptId, db, options);
+  if (!resolution) return null;
+
+  const sameExamActive = await activeReleaseForExam(
+    resolution.exam.examCode,
+    db,
+    options
+  );
+  const activeReleaseId = sameExamActive?.releaseId ?? resolution.exam.releaseId;
+
+  if (resolution.isCourseOpen) {
+    return {
+      resolution,
+      activeReleaseId,
+      isCourseOpen: true,
+      openLessonIds: null,
+    };
+  }
+
+  const openCourses = await openExams(viewer, db, options);
+  if (openCourses.length === 0) {
+    return {
+      resolution,
+      activeReleaseId,
+      isCourseOpen: false,
+      openLessonIds: new Set<string>(),
+    };
+  }
+
+  const openReleaseIds = openCourses.map((exam) => exam.releaseId);
+  const lessonsRes = await db.query<{ lesson_id: string }>(
+    `SELECT DISTINCT lesson_id
+       FROM lessons
+      WHERE content_release_id = ANY($1::text[])`,
+    [openReleaseIds]
+  );
+
+  return {
+    resolution,
+    activeReleaseId,
+    isCourseOpen: false,
+    openLessonIds: new Set(lessonsRes.rows.map((r) => r.lesson_id)),
+  };
+}
+
+export interface GetAttemptResultsOptions {
+  activeReleaseId?: string | null;
+  isCourseOpen?: boolean;
+  openLessonIds?: ReadonlySet<string> | null;
+}
+
 /**
  * Loads the immutable deterministic $0 Results DTO for a learner-owned submitted or expired
  * attempt. Strictly rejects `in_progress`, `abandoned`, and other learners' attempts so
@@ -1253,7 +1338,8 @@ export type GetAttemptResultsOutcome =
 export async function getAttemptResultsForLearner(
   learnerId: string,
   attemptId: string,
-  dbOverride?: DbQueryable
+  dbOverride?: DbQueryable,
+  options?: GetAttemptResultsOptions
 ): Promise<GetAttemptResultsOutcome> {
   const cleanAttemptId = attemptId.trim();
   if (!cleanAttemptId) {
@@ -1266,6 +1352,22 @@ export async function getAttemptResultsForLearner(
   }
 
   const db = dbOverride ?? (await getDbPool());
+
+  const hasExplicitActiveRelease = options?.activeReleaseId !== undefined;
+  const explicitActiveReleaseId = options?.activeReleaseId ?? null;
+  const fallbackActiveExamIds: string[] = [];
+  const fallbackActiveReleaseIds: string[] = [];
+  if (!hasExplicitActiveRelease) {
+    await withExamVisibilityCache(async () => {
+      for (const entry of listRegisteredExams()) {
+        const active = await activeReleaseForExam(entry.code, db);
+        if (active) {
+          fallbackActiveExamIds.push(active.examCode);
+          fallbackActiveReleaseIds.push(active.releaseId);
+        }
+      }
+    });
+  }
 
   const queryOutcome = (targetAttemptId: string) =>
     db.query<{
@@ -1323,6 +1425,98 @@ export async function getAttemptResultsForLearner(
       guide_diff_today_says: string | null;
     };
 
+    if (hasExplicitActiveRelease) {
+      try {
+        return await db.query<OutcomeItemRow>(
+          `SELECT
+             aoi.item_position,
+             aoi.item_id,
+             aoi.item_revision_id,
+             aoi.slot_id,
+             aoi.domain_id,
+             aoi.topic_id,
+             aoi.primary_task_statement_id,
+             aoi.selected_option_id,
+             aoi.selected_display_letter,
+             aoi.correct_option_id,
+             aoi.correct_display_letter,
+             aoi.is_correct,
+             aoi.flagged,
+             aoi.pinned_stem_markdown,
+             aoi.pinned_options_json,
+             aoi.pinned_explanation_summary,
+             aoi.pinned_grading_source_refs_json,
+             COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+             COALESCE($3::text, a.pinned_content_release_id) AS target_release_id,
+             COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
+             COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
+           FROM attempt_outcome_items aoi
+           JOIN attempts a
+             ON a.id = aoi.attempt_id
+            AND a.learner_id = aoi.learner_id
+            AND a.status IN ('submitted', 'expired')
+           LEFT JOIN items i
+             ON i.content_release_id = a.pinned_content_release_id
+            AND i.item_id = aoi.item_id
+           LEFT JOIN item_guide_differences igd_pinned
+             ON igd_pinned.content_release_id = a.pinned_content_release_id
+            AND igd_pinned.item_id = aoi.item_id
+           LEFT JOIN guide_differences gd_pinned
+             ON gd_pinned.content_release_id = igd_pinned.content_release_id
+            AND gd_pinned.diff_id = igd_pinned.diff_id
+           LEFT JOIN item_guide_differences igd_active
+             ON igd_active.content_release_id = $3::text
+            AND igd_active.item_id = aoi.item_id
+            AND igd_pinned.diff_id IS NULL
+           LEFT JOIN guide_differences gd_active
+             ON gd_active.content_release_id = igd_active.content_release_id
+            AND gd_active.diff_id = igd_active.diff_id
+          WHERE aoi.attempt_id = $1
+            AND aoi.learner_id = $2
+          ORDER BY aoi.item_position ASC`,
+          [targetAttemptId, learnerId, explicitActiveReleaseId]
+        );
+      } catch (err) {
+        if ((err as { code?: string }).code !== '42P01') throw err;
+        return db.query<OutcomeItemRow>(
+          `SELECT
+             aoi.item_position,
+             aoi.item_id,
+             aoi.item_revision_id,
+             aoi.slot_id,
+             aoi.domain_id,
+             aoi.topic_id,
+             aoi.primary_task_statement_id,
+             aoi.selected_option_id,
+             aoi.selected_display_letter,
+             aoi.correct_option_id,
+             aoi.correct_display_letter,
+             aoi.is_correct,
+             aoi.flagged,
+             aoi.pinned_stem_markdown,
+             aoi.pinned_options_json,
+             aoi.pinned_explanation_summary,
+             aoi.pinned_grading_source_refs_json,
+             COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+             COALESCE($3::text, a.pinned_content_release_id) AS target_release_id,
+             NULL::text AS guide_diff_exam_guide_says,
+             NULL::text AS guide_diff_today_says
+           FROM attempt_outcome_items aoi
+           JOIN attempts a
+             ON a.id = aoi.attempt_id
+            AND a.learner_id = aoi.learner_id
+            AND a.status IN ('submitted', 'expired')
+           LEFT JOIN items i
+             ON i.content_release_id = a.pinned_content_release_id
+            AND i.item_id = aoi.item_id
+          WHERE aoi.attempt_id = $1
+            AND aoi.learner_id = $2
+          ORDER BY aoi.item_position ASC`,
+          [targetAttemptId, learnerId, explicitActiveReleaseId]
+        );
+      }
+    }
+
     try {
       return await db.query<OutcomeItemRow>(
         `SELECT
@@ -1352,11 +1546,13 @@ export async function getAttemptResultsForLearner(
            ON a.id = aoi.attempt_id
           AND a.learner_id = aoi.learner_id
           AND a.status IN ('submitted', 'expired')
+         JOIN content_releases cr
+           ON cr.id = a.pinned_content_release_id
          LEFT JOIN items i
            ON i.content_release_id = a.pinned_content_release_id
           AND i.item_id = aoi.item_id
-         LEFT JOIN active_release ar
-           ON ar.singleton_id = 1
+         LEFT JOIN unnest($3::text[], $4::text[]) AS ar(exam_id, content_release_id)
+           ON ar.exam_id = cr.exam_id
          LEFT JOIN item_guide_differences igd_pinned
            ON igd_pinned.content_release_id = a.pinned_content_release_id
           AND igd_pinned.item_id = aoi.item_id
@@ -1373,7 +1569,7 @@ export async function getAttemptResultsForLearner(
         WHERE aoi.attempt_id = $1
           AND aoi.learner_id = $2
         ORDER BY aoi.item_position ASC`,
-        [targetAttemptId, learnerId]
+        [targetAttemptId, learnerId, fallbackActiveExamIds, fallbackActiveReleaseIds]
       );
     } catch (err) {
       if ((err as { code?: string }).code !== '42P01') throw err;
@@ -1405,15 +1601,17 @@ export async function getAttemptResultsForLearner(
            ON a.id = aoi.attempt_id
           AND a.learner_id = aoi.learner_id
           AND a.status IN ('submitted', 'expired')
+         JOIN content_releases cr
+           ON cr.id = a.pinned_content_release_id
          LEFT JOIN items i
            ON i.content_release_id = a.pinned_content_release_id
           AND i.item_id = aoi.item_id
-         LEFT JOIN active_release ar
-           ON ar.singleton_id = 1
+         LEFT JOIN unnest($3::text[], $4::text[]) AS ar(exam_id, content_release_id)
+           ON ar.exam_id = cr.exam_id
         WHERE aoi.attempt_id = $1
           AND aoi.learner_id = $2
         ORDER BY aoi.item_position ASC`,
-        [targetAttemptId, learnerId]
+        [targetAttemptId, learnerId, fallbackActiveExamIds, fallbackActiveReleaseIds]
       );
     }
   };
@@ -1595,6 +1793,9 @@ export async function getAttemptResultsForLearner(
     rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
   });
 
+  const isCourseOpen = options?.isCourseOpen !== false;
+  const openLessonIds = options?.openLessonIds ?? null;
+
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
       ? row.pinned_grading_source_refs_json
@@ -1610,6 +1811,13 @@ export async function getAttemptResultsForLearner(
             todaySays: row.guide_diff_today_says,
           }
         : undefined;
+
+    const rawResolvedSteps = resolveTeachingSteps(row.raw_teaching_steps_json);
+    const teachingSteps = isCourseOpen
+      ? rawResolvedSteps
+      : openLessonIds
+        ? rawResolvedSteps.filter((step) => openLessonIds.has(step.lessonId))
+        : [];
 
     return {
       itemPosition: Number(row.item_position),
@@ -1630,7 +1838,7 @@ export async function getAttemptResultsForLearner(
       options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
-      teachingSteps: resolveTeachingSteps(row.raw_teaching_steps_json),
+      teachingSteps,
       ...(guideDifference ? { guideDifference } : {}),
     };
   });
@@ -1642,8 +1850,11 @@ export async function getAttemptResultsForLearner(
   const missedCount = Math.max(0, totalItems - correctCount);
   const flaggedCount = items.filter((i) => i.flagged).length;
 
-  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
-  const topicUrl = attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
+  const returnUrl = isCourseOpen
+    ? buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind)
+    : '/course';
+  const topicUrl =
+    isCourseOpen && attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
 
   const isPractice = Boolean(attempt.is_practice);
   const rawMasteryDelta: AttemptMasteryDeltaDTO =
@@ -1709,6 +1920,7 @@ export async function getAttemptResultsForLearner(
     returnUrl,
     topicUrl,
     debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,
+    ...(options?.isCourseOpen !== undefined ? { isCourseOpen: options.isCourseOpen } : {}),
     topicBreakdown: Array.isArray(outcome.topic_breakdown_json)
       ? outcome.topic_breakdown_json.map((row) => ({
           ...row,

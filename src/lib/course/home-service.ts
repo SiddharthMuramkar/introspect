@@ -2224,6 +2224,7 @@ export async function getCourseHomeForLearner(
     activeAttempt?: ActiveAttemptInput | null;
     completedTopicTestFormIds?: ReadonlySet<string>;
     calendarCtx?: ClientCalendarContext | null;
+    releaseId?: string;
   }
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
@@ -2232,13 +2233,20 @@ export async function getCourseHomeForLearner(
   // Pin ONE active content_release_id before fanning out so reads are release-consistent
   // and avoid redundant `active_release` queries.
   const canParallelize = isPoolInstance(db);
-  const [activePair, now] = canParallelize
-    ? await Promise.all([
-        getActiveReleasePair(db),
-        resolveAuthoritativeTxNow(db),
-      ])
-    : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
-  const releaseId = activePair?.contentReleaseId;
+  let releaseId = options?.releaseId;
+  let now: Date;
+  if (releaseId) {
+    now = await resolveAuthoritativeTxNow(db);
+  } else {
+    const [activePair, resolvedNow] = canParallelize
+      ? await Promise.all([
+          getActiveReleasePair(db),
+          resolveAuthoritativeTxNow(db),
+        ])
+      : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
+    releaseId = activePair?.contentReleaseId;
+    now = resolvedNow;
+  }
 
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
@@ -2468,7 +2476,7 @@ export async function getCourseHomeForLearner(
 
   const dto: CourseHomeDTO = {
     learnerId,
-    contentReleaseId: activePair?.contentReleaseId ?? outline?.contentReleaseId ?? null,
+    contentReleaseId: releaseId ?? outline?.contentReleaseId ?? null,
     serverNow: now.toISOString(),
     activeAttempt: fullActiveAttempt,
     course: {
@@ -2680,7 +2688,8 @@ export function resolveTopicDetailPrimaryAction(
 export async function getTopicDetailForLearner(
   db: DbQueryable,
   learnerId: string,
-  topicId: string
+  topicId: string,
+  options?: { releaseId?: string }
 ): Promise<TopicDetailDTO | null> {
   const cleanTopicId = topicId.trim();
   if (!cleanTopicId) return null;
@@ -2688,7 +2697,7 @@ export async function getTopicDetailForLearner(
   // Finalize overdue timed Mock Exams first so freshly raised review suggestions appear immediately
   await ensureOverdueAttemptsFinalized(learnerId, db);
 
-  const outline = await getCourseOutline(db);
+  const outline = await getCourseOutline(db, options?.releaseId);
   if (!outline) return null;
 
   let matchedDomain: CourseOutlineDTO['examDomains'][number] | null = null;

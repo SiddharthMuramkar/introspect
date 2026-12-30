@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { closeOpenFixRoundsForLearnerInTx } from '@/lib/assessments/fix-rounds';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
@@ -796,10 +797,8 @@ export async function getOpenReviewFlagsForLearner(
 ): Promise<OpenReviewFlagDTO[]> {
   let targetReleaseId = contentReleaseId ?? null;
   if (!targetReleaseId) {
-    const activeRes = await db.query<{ content_release_id: string }>(
-      `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
-    );
-    targetReleaseId = activeRes.rows[0]?.content_release_id ?? null;
+    const active = await activeReleaseForExam('ccar-f', db);
+    targetReleaseId = active?.releaseId ?? null;
   }
 
   const res = await db.query<{

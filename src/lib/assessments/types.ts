@@ -322,6 +322,8 @@ export interface AttemptResultsDTO {
   returnUrl: string;
   topicUrl: string | null;
   debriefUrl: string;
+  /** Whether the attempt's Course is currently open to the viewer (defaults to `true` when omitted). */
+  isCourseOpen?: boolean;
   topicBreakdown: TopicBreakdownRowDTO[];
   taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
   masteryDelta: AttemptMasteryDeltaDTO;

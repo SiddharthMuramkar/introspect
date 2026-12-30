@@ -28,7 +28,17 @@ import {
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
-import { getActiveReleasePair } from '@/lib/content/projections';
+import { resolveAttemptResultsVisibilityOptions } from '@/lib/assessments/grading';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  activeReleaseForExam,
+  requireExam,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
+import {
+  getReleasePairMetadata,
+  type ActiveReleasePairDTO,
+} from '@/lib/content/projections';
 import type { DataTurnStatusPayload, TutorRequestBody } from '@/lib/contracts';
 import {
   assertNoActiveAssessmentLock,
@@ -229,6 +239,7 @@ const TutorRequestSchema = z.object({
   focusItemPosition: z.number().int().min(0).max(500).optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).max(12).optional(),
   injectWidgetFault: z.enum(['retry_then_succeed', 'force_fallback']).optional(),
+  exam: z.string().trim().min(1).max(64).optional(),
 });
 
 function isMissingTableError(err: unknown): boolean {
@@ -392,16 +403,13 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  // Run independent pre-admission checks in ONE parallel Postgres wave (1 RTT instead of 4 serial RTTs)
-  const [pauseResult, lockResult, prodSessionResult, activePairResult] =
+  // Run independent pre-admission checks in ONE parallel Postgres wave (1 RTT instead of 3 serial RTTs)
+  const [pauseResult, lockResult, prodSessionResult] =
     await Promise.allSettled([
       getActiveTrafficPause(pool, 'tutor'),
       assertNoActiveAssessmentLock(learner.learnerId),
       candidateSessionId
         ? getTutorSessionForLearner(candidateSessionId, learner.learnerId)
-        : Promise.resolve(null),
-      candidateSessionId
-        ? getActiveReleasePair(pool)
         : Promise.resolve(null),
     ]);
 
@@ -487,6 +495,7 @@ export async function POST(request: Request) {
     );
   }
 
+  const requestedExam = parsed.data.exam ?? null;
   const parsedBody = parsed.data as TutorRequestBody;
   const body: TutorRequestBody = isTestAdaptersEnabled()
     ? parsedBody
@@ -518,8 +527,102 @@ export async function POST(request: Request) {
     const mode: TutorQuotaMode =
       prodSession.sessionKind === 'debrief' ? 'debrief' : 'lesson';
 
-    if (activePairResult.status === 'rejected') {
-      const err = activePairResult.reason;
+    // Enforce exam visibility by session_kind BEFORE turn admission, progress writes, or spend reservation.
+    let activePair: ActiveReleasePairDTO | null = null;
+    let resolvedExamCode: ExamCode | undefined;
+    let resolvedIsCourseOpen: boolean | undefined;
+    let resolvedOpenLessonIds: ReadonlySet<string> | null | undefined;
+    try {
+      const visibilityRes = await withExamVisibilityCache(async () => {
+        if (prodSession.sessionKind === 'lesson') {
+          if (!prodSession.lessonId) return null;
+          const examCtx = await requireExam(
+            learner,
+            { lessonId: prodSession.lessonId, exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!examCtx) return null;
+          const pair = await getReleasePairMetadata(
+            pool,
+            examCtx.releaseId,
+            examCtx.namespace
+          );
+          return {
+            activePair: pair,
+            examCode: examCtx.examCode,
+            isCourseOpen: true,
+            openLessonIds: null as ReadonlySet<string> | null,
+          };
+        }
+
+        if (prodSession.sessionKind === 'debrief') {
+          if (!prodSession.attemptId) return null;
+          const vis = await resolveAttemptResultsVisibilityOptions(
+            pool,
+            learner,
+            prodSession.attemptId,
+            { request }
+          );
+          if (!vis) return null;
+          const sameExamActive = await activeReleaseForExam(
+            vis.resolution.exam.examCode,
+            pool,
+            { request }
+          );
+          const pair = sameExamActive
+            ? await getReleasePairMetadata(
+                pool,
+                sameExamActive.releaseId,
+                sameExamActive.namespace
+              )
+            : await getReleasePairMetadata(
+                pool,
+                vis.resolution.exam.releaseId,
+                vis.resolution.exam.namespace
+              );
+          return {
+            activePair: pair,
+            examCode: vis.resolution.exam.examCode,
+            isCourseOpen: vis.isCourseOpen,
+            openLessonIds: vis.openLessonIds,
+          };
+        }
+
+        if (prodSession.sessionKind === 'recall') {
+          const relRes = await pool.query<{ exam_id: string }>(
+            `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+            [prodSession.pinnedContentReleaseId]
+          );
+          const recallExamId = relRes.rows[0]?.exam_id ?? null;
+          const examCtx = recallExamId
+            ? await requireExam(learner, { exam: recallExamId }, pool, { request })
+            : null;
+          if (!examCtx) return null;
+          const pair = await getReleasePairMetadata(
+            pool,
+            examCtx.releaseId,
+            examCtx.namespace
+          );
+          return {
+            activePair: pair,
+            examCode: examCtx.examCode,
+            isCourseOpen: true,
+            openLessonIds: null as ReadonlySet<string> | null,
+          };
+        }
+
+        return null;
+      });
+
+      if (!visibilityRes) {
+        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      }
+      activePair = visibilityRes.activePair;
+      resolvedExamCode = visibilityRes.examCode;
+      resolvedIsCourseOpen = visibilityRes.isCourseOpen;
+      resolvedOpenLessonIds = visibilityRes.openLessonIds;
+    } catch (err) {
       if (isNeonOutageError(err)) {
         return NextResponse.json(
           buildNeonOutagePayload({ operation: 'read' }),
@@ -528,7 +631,6 @@ export async function POST(request: Request) {
       }
       throw err;
     }
-    const activePair = activePairResult.value;
     const resolvedNamespace =
       activePair?.pineconeNamespace ?? prodSession.pinnedCorpusNamespace;
 
@@ -1338,6 +1440,9 @@ export async function POST(request: Request) {
           requestStartMs,
           existingSession: turnSession,
           activeReleasePair: activePair,
+          examCode: resolvedExamCode,
+          isCourseOpen: resolvedIsCourseOpen,
+          openLessonIds: resolvedOpenLessonIds,
         })
       );
 
