@@ -75,14 +75,15 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     expect(activeRail.thickness).toBeGreaterThanOrEqual(2);
 
     // Scroll a solid light element behind the sticky header to test the maximum glare case.
-    await page.evaluate(() => {
+    const scrollTarget = 250;
+    await page.evaluate((scrollTarget) => {
       const content = document.createElement('div');
       content.style.cssText =
-        'position: absolute; inset: 12rem 0 auto; height: 50rem; background: white';
+        `position: absolute; inset: 12rem 0 auto; height: calc(100vh + ${scrollTarget}px); background: white`;
       document.body.append(content);
-      window.scrollTo(0, 250);
-    });
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(245);
+      window.scrollTo(0, scrollTarget);
+    }, scrollTarget);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(scrollTarget - 5);
     const screenshot = await page.screenshot({ scale: 'css' });
     const overLight = await page.evaluate(async ({ png, rail }) => {
       const image = new Image();
