@@ -1,7 +1,21 @@
 import type { Locator } from '@playwright/test';
 
-export function textContrast(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => {
+function luminance(color: ArrayLike<number>): number {
+  return [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+    const value = color[channel] / 255;
+    const linear = value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    return sum + weight * linear;
+  }, 0);
+}
+
+export function contrastRatio(foreground: ArrayLike<number>, background: ArrayLike<number>): number {
+  const text = luminance(foreground);
+  const behind = luminance(background);
+  return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
+}
+
+export async function textContrast(locator: Locator): Promise<number> {
+  const { text, behind } = await locator.evaluate((element) => {
     type Rgba = [number, number, number, number];
     const pixel = document.createElement('canvas');
     pixel.width = pixel.height = 1;
@@ -27,14 +41,6 @@ export function textContrast(locator: Locator): Promise<number> {
       ];
     }
 
-    function luminance(color: Rgba): number {
-      const [r, g, b] = color.slice(0, 3).map((channel) => {
-        const value = channel / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return r * 0.2126 + g * 0.7152 + b * 0.0722;
-    }
-
     let foreground = readColor(getComputedStyle(element).color);
     let background: Rgba = [0, 0, 0, 0];
 
@@ -48,8 +54,7 @@ export function textContrast(locator: Locator): Promise<number> {
     }
 
     const page: Rgba = [255, 255, 255, 1];
-    const text = luminance(over(foreground, page));
-    const behind = luminance(over(background, page));
-    return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
+    return { text: over(foreground, page), behind: over(background, page) };
   });
+  return contrastRatio(text, behind);
 }

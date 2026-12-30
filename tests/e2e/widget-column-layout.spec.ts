@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { createMilestone1WithSimulators } from './helpers/milestone1-simulators';
 
@@ -63,8 +64,9 @@ async function assertNoSidewaysScrollOutsideCodeBlocks(
 }
 
 async function assertWidgetPresentation(widget: Locator, minTarget: number) {
-  const problems = await widget.evaluate((root, minTarget) => {
+  const { problems, samples } = await widget.evaluate((root, minTarget) => {
     const problems: string[] = [];
+    const samples: { label: string; foreground: number[]; background: number[] }[] = [];
     const canvas = document.createElement('canvas');
     canvas.width = 1;
     canvas.height = 1;
@@ -75,11 +77,6 @@ async function assertWidgetPresentation(widget: Locator, minTarget: number) {
       context.fillRect(0, 0, 1, 1);
       return context.getImageData(0, 0, 1, 1).data;
     };
-    const luminance = (pixel: Uint8ClampedArray) =>
-      [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
-        const value = pixel[index] / 255;
-        return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-      }, 0);
     const describe = (element: Element) =>
       element.getAttribute('data-testid') ?? element.textContent?.trim().slice(0, 60) ?? element.tagName;
     const visible = (element: Element) =>
@@ -115,15 +112,20 @@ async function assertWidgetPresentation(widget: Locator, minTarget: number) {
       clear();
       let background = new Uint8ClampedArray(4);
       for (const layer of backgrounds) background = draw(layer);
-      const bg = luminance(background);
-      const fg = luminance(draw(style.color));
-      const contrast = (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
-      if (background[3] !== 255 || contrast < 4.5) {
-        problems.push(`${describe(element)} text contrast is ${contrast.toFixed(2)}:1`);
-      }
+      samples.push({
+        label: describe(element),
+        foreground: Array.from(draw(style.color)),
+        background: Array.from(background),
+      });
     }
-    return problems;
+    return { problems, samples };
   }, minTarget);
+  for (const { label, foreground, background } of samples) {
+    const contrast = contrastRatio(foreground, background);
+    if (background[3] !== 255 || contrast < 4.5) {
+      problems.push(`${label} text contrast is ${contrast.toFixed(2)}:1`);
+    }
+  }
   expect(problems).toEqual([]);
 
   const spacing = await widget.page().addStyleTag({ content: `

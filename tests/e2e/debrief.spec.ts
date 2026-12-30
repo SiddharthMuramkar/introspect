@@ -324,7 +324,11 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       await expect(summaryWidget.getByRole('heading', { name: 'Summary', exact: true })).toBeVisible();
       await expect(page.getByTestId('debrief-ungraded-drills-note')).toBeHidden();
     }
-    await expect(page.getByTestId('debrief-summary-results-link')).toHaveText('Back to results');
+    const backToResults = page.getByTestId('debrief-summary-results-link');
+    await expect(backToResults).toHaveText('Back to results');
+    const backTarget = (await backToResults.boundingBox())!;
+    expect(backTarget.width).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
+    expect(backTarget.height).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
     // Verify DebriefSummary fits 700px column & 390px viewport with zero horizontal scroll
     const summaryOverflow = await summaryWidget.evaluate((el) => {
       const prevMax = (el as HTMLElement).style.maxWidth;

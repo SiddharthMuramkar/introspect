@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 
 interface Rgba {
   r: number;
@@ -12,7 +13,7 @@ async function measureContrastRatio(
   selector: string,
   foreground: 'color' | 'borderTopColor' = 'color'
 ): Promise<number> {
-  return page.evaluate(({ selector, foreground }) => {
+  const { fg, bg } = await page.evaluate(({ selector, foreground }) => {
     function parseRgba(input: string): Rgba {
       const m = input.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i);
       if (!m) return { r: 0, g: 0, b: 0, a: 0 };
@@ -34,24 +35,13 @@ async function measureContrastRatio(
       return parseRgba(getComputedStyle(document.body).backgroundColor);
     }
 
-    function luminance({ r, g, b }: Rgba): number {
-      const channels = [r, g, b].map((c) => {
-        const s = c / 255;
-        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-      });
-      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-    }
-
     const el = document.querySelector(selector);
     if (!el) throw new Error(`Element not found for contrast check: ${selector}`);
     const fg = parseRgba(getComputedStyle(el)[foreground]);
     const bg = effectiveBg(el);
-    const l1 = luminance(fg);
-    const l2 = luminance(bg);
-    const lighter = Math.max(l1, l2);
-    const darker = Math.min(l1, l2);
-    return (lighter + 0.05) / (darker + 0.05);
+    return { fg: [fg.r, fg.g, fg.b], bg: [bg.r, bg.g, bg.b] };
   }, { selector, foreground });
+  return contrastRatio(fg, bg);
 }
 
 test.describe('Foundation landing page, settled chrome, accessibility & sign-out draft purge', () => {
@@ -96,31 +86,21 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       ctx.drawImage(image, 0, 0);
       const backdrop = ctx.getImageData(10, 28, 1, 1).data;
       const overview = document.querySelector('header a[aria-current="page"]')!;
-      function luminance(pixel: ArrayLike<number>) {
-        return [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
-          const value = pixel[channel] / 255;
-          return sum + weight * (
-            value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-          );
-        }, 0);
-      }
-      function contrast(color: string) {
+      function sample(color: string) {
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = color;
         ctx.fillRect(0, 0, 1, 1);
-        const ink = luminance(ctx.getImageData(0, 0, 1, 1).data) + 0.05;
-        const glass = luminance(backdrop) + 0.05;
-        return Math.max(ink, glass) / Math.min(ink, glass);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
       }
       return {
-        backdropRed: backdrop[0],
-        text: contrast(getComputedStyle(overview).color),
-        rail: contrast(rail),
+        backdrop: Array.from(backdrop),
+        text: sample(getComputedStyle(overview).color),
+        rail: sample(rail),
       };
     }, { png: `data:image/png;base64,${screenshot.toString('base64')}`, rail: activeRail.color });
-    expect(overLight.backdropRed).toBeGreaterThan(32);
-    expect(overLight.text).toBeGreaterThanOrEqual(4.5);
-    expect(overLight.rail).toBeGreaterThanOrEqual(3);
+    expect(overLight.backdrop[0]).toBeGreaterThan(32);
+    expect(contrastRatio(overLight.text, overLight.backdrop)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(overLight.rail, overLight.backdrop)).toBeGreaterThanOrEqual(3);
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', {

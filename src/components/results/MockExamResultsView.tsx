@@ -1014,9 +1014,7 @@ export function MockExamResultsView({
                     </div>
 
                     <ResultsBreakdownScore
-                      correct={row.correct}
-                      total={row.total}
-                      accuracyPct={row.accuracyPct}
+                      row={row}
                       label={getScoreBandLabel(row.accuracyPct)}
                     />
                   </li>
@@ -1325,9 +1323,7 @@ export function MockExamResultsView({
                       <span className="text-ui text-ink break-words">{row.title}</span>
                     </div>
                     <ResultsBreakdownScore
-                      correct={row.correct}
-                      total={row.total}
-                      accuracyPct={row.accuracyPct}
+                      row={row}
                       label={row.belowThreshold ? 'Below 80%' : 'Strong'}
                     />
                   </li>

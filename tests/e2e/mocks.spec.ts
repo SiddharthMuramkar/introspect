@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 import { Pool } from 'pg';
 import {
   loadReleaseAnswerKeys,
@@ -116,30 +117,21 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     await summary.press('Space');
     await expect(reviewLink).toBeHidden();
 
-    const disclosureContrast = await summary.evaluate((element) => {
+    const disclosure = await summary.evaluate((element) => {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 1;
       const context = canvas.getContext('2d')!;
-      function luminance(color: string) {
+      function sample(color: string) {
         context.fillStyle = color;
         context.fillRect(0, 0, 1, 1);
-        const pixels = context.getImageData(0, 0, 1, 1).data;
-        return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
-          const channel = pixels[index] / 255;
-          return sum + weight * (channel <= 0.04045
-            ? channel / 12.92
-            : ((channel + 0.055) / 1.055) ** 2.4);
-        }, 0);
+        return Array.from(context.getImageData(0, 0, 1, 1).data);
       }
-      const background = luminance(getComputedStyle(element.closest('main')!.parentElement!).backgroundColor);
+      const background = sample(getComputedStyle(element.closest('main')!.parentElement!).backgroundColor);
       const style = getComputedStyle(element);
-      return {
-        text: (luminance(style.color) + 0.05) / (background + 0.05),
-        focus: (luminance(style.outlineColor) + 0.05) / (background + 0.05),
-      };
+      return { background, text: sample(style.color), focus: sample(style.outlineColor) };
     });
-    expect(disclosureContrast.text).toBeGreaterThanOrEqual(4.5);
-    expect(disclosureContrast.focus).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(disclosure.text, disclosure.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(disclosure.focus, disclosure.background)).toBeGreaterThanOrEqual(3);
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', {
