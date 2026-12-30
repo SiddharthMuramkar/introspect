@@ -33,7 +33,7 @@ A **Course** syllabus may declare an optional `topic_study_order` listing every 
 
 ### 5. Hidden Courses and single server visibility module
 
-A published **Course** whose `active_release.live_since` is empty is a **Hidden Course**. Only accounts with `learners.can_open_hidden_courses = true` (granted by the owner) can open it.
+A published **Course** whose `active_release.live_since` is empty is a **Hidden Course**. Only accounts with `learners.can_open_hidden_courses = true` (granted by an authorized release identity) can open it.
 
 All routes, API handlers, **Tutor** endpoints, **Daily Questions**, and **Course** pickers check visibility through one server visibility module so visitors and ordinary accounts see zero trace that a **Hidden Course** exists. Existing in-progress attempts remain finishable and abandonable even if preview access changes, ensuring no learner is trapped behind an uncloseable assessment lock.
 
