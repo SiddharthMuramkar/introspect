@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 import { createMilestone1WithSimulators } from './helpers/milestone1-simulators';
 
 const TEST_DB_URL =
@@ -70,9 +71,7 @@ async function assertNoBannedVisibleText(widget: Locator, label: string): Promis
   expect(text, `${label} leaked TS 1.x`).not.toMatch(/\bTS\s+[1-5]\./);
   expect(text, `${label} leaked archetype`).not.toMatch(/\barchetype\b/i);
   expect(text, `${label} leaked widget version`).not.toMatch(/\bv\d+\.\d+\.\d+\b/i);
-  expect(text, `${label} leaked tokens as cost`).not.toMatch(
-    /\b(?:\$0|0)\s+tokens?\b|\btoken\s+(?:cost|burn|quota|budget)\b/i
-  );
+  expect(text, `${label} leaked tokens as cost`).not.toMatch(TOKENS_AS_COST_RE);
 }
 
 async function constrainStageColumnForDesktop700px(page: Page, isMobile: boolean): Promise<void> {
