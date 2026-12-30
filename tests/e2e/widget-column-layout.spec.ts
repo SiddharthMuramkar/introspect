@@ -125,6 +125,21 @@ async function assertWidgetPresentation(widget: Locator, minTarget: number) {
     return problems;
   }, minTarget);
   expect(problems).toEqual([]);
+
+  const spacing = await widget.page().addStyleTag({ content: `
+    html { font-size: 200%; }
+    .teaching-widget * {
+      line-height: 1.5 !important;
+      letter-spacing: 0.12em !important;
+      word-spacing: 0.16em !important;
+    }
+    .teaching-widget p { margin-bottom: 2em !important; }
+  ` });
+  try {
+    await assertNoSidewaysScrollOutsideCodeBlocks(widget, 'Teaching widget at 200% text size with adjusted spacing');
+  } finally {
+    await spacing.evaluate((style) => style.remove());
+  }
 }
 
 async function assertNoBannedVisibleText(widget: Locator, label: string): Promise<void> {
