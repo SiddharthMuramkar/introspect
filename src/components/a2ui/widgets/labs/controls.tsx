@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, XCircle } from 'lucide-react';
 import {
   readNumberEntry,
   type LabControl,
@@ -33,12 +33,12 @@ export function firstFocusableInput(root: HTMLElement | null): HTMLElement | nul
   return first;
 }
 
-/** The one box around all controls, with lines between the groups. */
+/** Separate settings and predictions with a rule and a shared rhythm. */
 export function ControlsPanel({ children }: { children: ReactNode }) {
-  return <div className="panel divide-y divide-line text-ui">{children}</div>;
+  return <div className="divide-y divide-line text-ui">{children}</div>;
 }
 
-/** One part of the box, or with `bare` a group outside it. The label is a real legend. */
+/** A fieldset and its legend, with spacing for lab settings and predictions. */
 export function ControlGroup({
   label,
   hint,
@@ -61,7 +61,7 @@ export function ControlGroup({
       {children}
     </fieldset>
   );
-  return bare ? group : <div className="px-4 py-4 sm:px-5">{group}</div>;
+  return bare ? group : <div className="py-2.5">{group}</div>;
 }
 
 export interface OptionCard {
@@ -97,7 +97,7 @@ export function OptionCards({
           <label
             key={option.id}
             data-testid={`lab-option-${option.id}`}
-            className={`choice min-w-0${disabled ? (checked ? ' opacity-80' : ' opacity-60') : ''}`}
+            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 sm:pointer-fine:min-h-10"
           >
             <input
               type="radio"
@@ -135,7 +135,7 @@ export function TickCards({
           <label
             key={option.id}
             data-testid={`lab-option-${option.id}`}
-            className={`choice min-w-0${disabled ? (checked ? ' opacity-80' : ' opacity-60') : ''}`}
+            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 sm:pointer-fine:min-h-10"
           >
             <input
               type="checkbox"
@@ -193,6 +193,7 @@ export function ActionCards({
   cards,
   onChoose,
   columns = false,
+  readOnly = false,
 }: {
   /** Read by screen readers. */
   label: string;
@@ -200,6 +201,7 @@ export function ActionCards({
   onChoose: (id: string, event: React.SyntheticEvent) => void;
   /** Side by side: the two states of a fact. */
   columns?: boolean;
+  readOnly?: boolean;
 }) {
   const name = useId();
   return (
@@ -233,13 +235,11 @@ export function ActionCards({
       }}
     >
       {cards.map((card) => {
-        const disabledClass = card.disabled
+        const layout = readOnly
           ? card.result
-            ? ' opacity-90'
-            : card.checked
-              ? ' opacity-75'
-              : ' opacity-55'
-          : '';
+            ? ''
+            : 'rounded-none border-x-0 border-t-0'
+          : 'min-h-11 sm:pointer-fine:min-h-10';
         const textTone =
           card.disabled && !card.result && !card.checked ? 'text-ink-muted' : 'text-ink';
         return (
@@ -247,7 +247,7 @@ export function ActionCards({
             key={card.id}
             data-testid={`lab-card-${card.id}`}
             data-result={card.result}
-            className={`choice min-w-0 transition-colors${disabledClass}`}
+            className={`choice min-w-0 gap-2.5 px-3 py-2.5 ${layout}`}
           >
             <input
               type="radio"
@@ -255,9 +255,19 @@ export function ActionCards({
               value={card.id}
               checked={card.checked}
               disabled={card.disabled}
+              className={readOnly ? 'sr-only' : undefined}
               onChange={(e) => onChoose(card.id, e)}
             />
-            {card.letter && <LetterChip letter={card.letter} card={card} />}
+            {readOnly && !card.letter && (
+              <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+                {card.checked && <Check className="size-4 text-accent" />}
+              </span>
+            )}
+            {card.letter && (
+              <span aria-hidden="true" className="w-4 shrink-0 text-center text-note font-semibold text-ink-muted">
+                {card.letter}
+              </span>
+            )}
             <span className="min-w-0 flex-1 text-ui break-words">
               <span className={`block ${textTone}`}>
                 {card.letter && <span className="sr-only">Option {card.letter}: </span>}
@@ -285,25 +295,6 @@ export function ActionCards({
         );
       })}
     </div>
-  );
-}
-
-function LetterChip({ letter, card }: { letter: string; card: ActionCard }) {
-  const look =
-    card.result === 'right'
-      ? 'border-line bg-raised text-ok'
-      : card.result === 'wrong'
-        ? 'border-line bg-raised text-bad'
-        : card.checked
-          ? 'border-line-strong bg-raised text-ink'
-          : 'border-line bg-raised text-ink-muted';
-  return (
-    <span
-      aria-hidden="true"
-      className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold transition-colors ${look}`}
-    >
-      {letter}
-    </span>
   );
 }
 
@@ -336,7 +327,7 @@ export function SettingsControls({
       group.slice(1).some((control) => !control.label);
     if (sharedLegend && group[0].label) {
       return (
-        <div key={group[0].id} className="px-4 py-4 sm:px-5">
+        <div key={group[0].id} className="py-2.5">
           <fieldset className="min-w-0">
             <legend className="text-ui font-medium text-ink">
               <InlineText text={group[0].label} />
@@ -358,7 +349,7 @@ export function SettingsControls({
       );
     }
     return (
-      <div key={group[0].id} className="space-y-3 px-4 py-4 sm:px-5">
+      <div key={group[0].id} className="space-y-3 py-2.5">
         {group.map((control) => (
           <ControlInput
             key={control.id}
@@ -416,9 +407,9 @@ function ControlInput({
         {control.ticks.map((tick) => (
           <label
             key={tick.id}
-            className={`inline-flex min-h-11 items-center gap-2.5 sm:min-h-6 ${
+            className={`inline-flex min-h-11 items-center gap-2.5 sm:pointer-fine:min-h-10 ${
               disabled
-                ? 'cursor-not-allowed text-ink-muted opacity-60'
+                ? 'cursor-default text-ink-muted'
                 : 'cursor-pointer text-ink'
             }`}
           >

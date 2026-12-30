@@ -1778,8 +1778,8 @@ describe('guess_and_run (#162) — SSR rendering of GuessAndRunView', () => {
     });
     expect(initialHtml).toContain('data-testid="what-if-lab-widget"');
     expect(extractTag(initialHtml, 'lab-goal')).not.toContain('data-reached=');
-    // Controls and guess both appear inside ControlsPanel.
-    const panelStart = initialHtml.indexOf('class="panel divide-y divide-line text-ui"');
+    // Settings and predictions precede the Run action.
+    const panelStart = initialHtml.indexOf('data-testid="lab-control-limit"');
     const actBtnIndex = initialHtml.indexOf('data-testid="lab-act-button"');
     expect(panelStart).toBeGreaterThan(-1);
     const controlsSection = initialHtml.slice(panelStart, actBtnIndex);

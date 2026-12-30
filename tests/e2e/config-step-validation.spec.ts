@@ -3,10 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+
+import { textContrast } from './helpers/text-contrast';
+import { expectWidgetTextReflow } from './helpers/widget-reflow';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -183,6 +186,16 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await widget.getByTestId('config-file-tab-root_claude_md').click();
     await expect(editor).toBeVisible();
 
+    await expectWidgetTextReflow(widget);
+
+    const gutterLine = widget.getByTestId('config-editor-gutter').locator('[data-line="1"]');
+    expect(await textContrast(gutterLine)).toBeGreaterThanOrEqual(4.5);
+
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(widget.getByTestId('config-editor-backdrop')).toBeHidden();
+    expect(await textContrast(editor)).toBeGreaterThanOrEqual(4.5);
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
+
     // 1. Check untouched Step 3 -> Step 3 problems ONLY + closed Step 4 disclosure line
     await widget.getByTestId('config-inspector-validate-btn').click();
     const diagBox = widget.getByTestId('config-inspector-diagnostics');
@@ -211,6 +224,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     // Measure closed height (at most one compact disclosure line taller than without it)
     const closedDetailsHeight = await otherDetails.evaluate((el) => el.getBoundingClientRect().height);
     expect(closedDetailsHeight).toBeLessThanOrEqual(48);
+    expect(await textContrast(widget.getByTestId('config-other-steps-summary'))).toBeGreaterThanOrEqual(4.5);
 
     // Open the disclosure line -> shows file, line, message with NO severity tags or colours
     await widget.getByTestId('config-other-steps-summary').click();
@@ -225,7 +239,12 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
 
     // 2. Clicking a diagnostic ("Line 3") and typing ONE letter changes THAT exact line (not line 1!)
     const beforeLines = (await editor.inputValue()).split('\n');
-    await importDiag.locator('button', { hasText: 'Line 3' }).click();
+    const jump = importDiag.getByRole('button', { name: /Line 3/ });
+    const targetSize = testInfo.project.name === 'mobile-390' ? 44 : 40;
+    const target = await jump.boundingBox();
+    expect(target?.width).toBeGreaterThanOrEqual(targetSize);
+    expect(target?.height).toBeGreaterThanOrEqual(targetSize);
+    await jump.click();
     await page.keyboard.type('X');
     const afterLines = (await editor.inputValue()).split('\n');
     expect(afterLines[0]).toBe(beforeLines[0]);
@@ -234,7 +253,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     // 3. After that edit: result box stayed in place (no layout jump), heading is "Check again" in grey,
     //    no icon/tint, gutter line marks cleared, list & counts stayed!
     await expect(summary).toHaveText('Check again');
-    await expect(summary).toHaveClass(/text-ink-faint/);
+    expect(await textContrast(summary)).toBeGreaterThanOrEqual(4.5);
     await expect(
       widget.getByTestId('config-editor-gutter').locator('[data-highlighted="true"]')
     ).toHaveCount(0);
@@ -246,7 +265,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await expect(page.getByTestId('config-validation-summary')).toHaveText('Check again', {
       timeout: 15_000,
     });
-    await expect(page.getByTestId('config-validation-summary')).toHaveClass(/text-ink-faint/);
+    expect(await textContrast(page.getByTestId('config-validation-summary'))).toBeGreaterThanOrEqual(4.5);
     await expect(
       page.getByTestId('config-editor-gutter').locator('[data-highlighted="true"]')
     ).toHaveCount(0);
@@ -707,4 +726,38 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await expect(page.getByTestId('config-inspector-editor')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('config-file-tab-__finished_example__')).toHaveCount(0);
   });
+
+  test('Finished example keeps the selected line and explanation visible @desktop-only', async ({ page }, testInfo) => {
+    await authenticateLearner(page, `wos_302_example_${testInfo.project.name}_${Date.now()}`);
+
+    for (const viewport of [{ width: 1512, height: 850 }, { width: 1728, height: 990 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/lessons/topic-1-3-lesson-2');
+      const widget = page.getByTestId('config-inspector-widget');
+      await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
+      expect((await widget.boundingBox())?.height).toBeLessThanOrEqual(800);
+      const inactiveTab = widget.getByTestId('config-file-tab-hooks_config');
+      expect(await textContrast(inactiveTab)).toBeGreaterThanOrEqual(4.5);
+
+      const widgetRequests: string[] = [];
+      const observe = (request: Request) => {
+        const url = new URL(request.url());
+        if (url.pathname.startsWith('/api/a2ui/') || url.pathname.startsWith('/api/lesson/drafts')) {
+          widgetRequests.push(`${request.method()} ${url.pathname}`);
+        }
+      };
+      page.on('request', observe);
+      const line = widget.getByTestId('config-finished-example-line-9');
+      const explanation = widget.getByTestId('config-finished-example-message');
+      await line.click();
+      await expect(line).toHaveAttribute('aria-current', 'true');
+      await expect(explanation).toContainText('a relative script path breaks');
+      await expect(line).toBeInViewport({ ratio: 0.95 });
+      await expect(explanation).toBeInViewport({ ratio: 0.95 });
+      expect((await widget.boundingBox())?.height).toBeLessThanOrEqual(800);
+      expect(widgetRequests).toEqual([]);
+      page.off('request', observe);
+    }
+  });
+
 });

@@ -26,7 +26,6 @@ import {
 } from './controls';
 import {
   ASK_ABOUT_RESULT,
-  AskAboutButton,
   GoalLine,
   LabActions,
   LabFrame,
@@ -199,6 +198,7 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
             actionType="run"
             canAct={canRunGuessAndRun(screen, draft)}
             actionRef={runBtnRef}
+            askPrompt={screen.run ? ASK_ABOUT_RESULT : undefined}
           />
           {screen.run === null && draft.guess === null && (
             <SmallLine testId="lab-run-hint">Pick a prediction above to enable Run.</SmallLine>
@@ -231,7 +231,6 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
             outcome: screen.run ? (screen.run.rows[row.id] ?? null) : null,
           }))}
         />
-        {screen.run && <AskAboutButton lab={lab} prompt={ASK_ABOUT_RESULT} />}
       </div>
     </LabFrame>
   );

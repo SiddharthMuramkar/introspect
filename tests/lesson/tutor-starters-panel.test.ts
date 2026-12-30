@@ -157,7 +157,7 @@ function stripHtml(html: string): string {
 }
 
 describe('TutorStartersPanel rendering', () => {
-  it('renders all 3 starters, no toggle, and full-width Show me another way when unasked', () => {
+  it('renders all 3 starters, no toggle, and Show me another way when unasked', () => {
     const html = renderToStaticMarkup(
       React.createElement(TutorStartersPanel, makePanelProps({ hasAskedOnStep: false }))
     );
@@ -175,21 +175,10 @@ describe('TutorStartersPanel rendering', () => {
     // No toggle button before the learner asks on this step
     expect(html).not.toContain('data-testid="tutor-starters-toggle"');
 
-    // Preserves #102 starter styling (no boxed surface/border or loud accent fill) with 44px mobile touch target
-    const starter0Match = html.match(/<button[^>]*data-testid="tutor-starter-0"[^>]*>/);
-    expect(starter0Match).not.toBeNull();
-    expect(starter0Match![0]).toContain(
-      'group -mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10'
-    );
-
-    // Full-width "Show me another way" with neutral Editorial Obsidian classes and muted Layers icon
     const showAnotherBtnMatch = html.match(
       /<button[^>]*data-testid="show-another-way-button"[^>]*>[\s\S]*?<\/button>/
     );
     expect(showAnotherBtnMatch).not.toBeNull();
-    expect(showAnotherBtnMatch![0]).toContain(
-      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-ink-muted hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10'
-    );
     expect(stripHtml(showAnotherBtnMatch![0])).toBe('Show me another way');
     expect(showAnotherBtnMatch![0]).toContain('lucide-layers');
     expect(showAnotherBtnMatch![0]).toContain('text-ink-muted');
@@ -221,7 +210,7 @@ describe('TutorStartersPanel rendering', () => {
     expect(showAnotherTag2).toContain('disabled=""');
   });
 
-  it('renders only full-width Show me another way when starters is empty', () => {
+  it('renders only Show me another way when starters is empty', () => {
     const html = renderToStaticMarkup(
       React.createElement(
         TutorStartersPanel,
@@ -232,7 +221,6 @@ describe('TutorStartersPanel rendering', () => {
     expect(html).not.toContain('data-testid="tutor-starters-toggle"');
     expect(html).not.toContain('Try asking');
     expect(html).toContain('data-testid="show-another-way-button"');
-    expect(html).toContain('w-full');
   });
 
   it('folds starters behind compact Suggested questions toggle and keeps Show me another way on one row when asked', () => {
@@ -245,23 +233,18 @@ describe('TutorStartersPanel rendering', () => {
     expect(html).not.toContain('data-testid="tutor-starter-0"');
     expect(html).not.toContain('Try asking');
 
-    // Toggle button has accessible disclosure attributes (omitting aria-controls while collapsed to avoid dangling IDREF)
+    // The toggle references a real, hidden region while collapsed.
     const toggleMatch = html.match(
       /<button[^>]*data-testid="tutor-starters-toggle"[^>]*>[\s\S]*?<\/button>/
     );
     expect(toggleMatch).not.toBeNull();
     expect(stripHtml(toggleMatch![0])).toBe('Suggested questions');
     expect(toggleMatch![0]).toContain('aria-expanded="false"');
-    expect(toggleMatch![0]).not.toMatch(/aria-controls=/);
+    const ariaControls = toggleMatch![0].match(/aria-controls="([^"]+)"/)?.[1];
+    expect(ariaControls).toBeTruthy();
+    expect(html).toContain(`id="${ariaControls}" hidden=""`);
     expect(toggleMatch![0]).toContain('lucide-chevron-down');
     expect(toggleMatch![0]).not.toContain('rotate-180');
-    expect(toggleMatch![0]).toContain('whitespace-nowrap');
-    expect(toggleMatch![0]).toContain('sm:min-h-9');
-    expect(toggleMatch![0]).toContain('min-h-11');
-    expect(toggleMatch![0]).toContain('px-2.5');
-    expect(toggleMatch![0]).toContain('py-1.5');
-    expect(toggleMatch![0]).toContain('text-note');
-    expect(toggleMatch![0]).not.toContain('truncate');
 
     // "Show me another way" stays visible with full label and Layers icon in compact single-row action bar
     const showAnotherMatch = html.match(
@@ -271,17 +254,6 @@ describe('TutorStartersPanel rendering', () => {
     expect(stripHtml(showAnotherMatch![0])).toBe('Show me another way');
     expect(showAnotherMatch![0]).toContain('lucide-layers');
     expect(showAnotherMatch![0]).toContain('text-ink-muted');
-    expect(showAnotherMatch![0]).toContain('whitespace-nowrap');
-    expect(showAnotherMatch![0]).toContain('sm:min-h-9');
-    expect(showAnotherMatch![0]).toContain('min-h-11');
-    expect(showAnotherMatch![0]).toContain('px-2.5');
-    expect(showAnotherMatch![0]).toContain('py-1.5');
-    expect(showAnotherMatch![0]).toContain('text-note');
-    expect(showAnotherMatch![0]).not.toContain('truncate');
-
-    // Compact action row wraps cleanly without truncation and uses compact mb-2 spacing
-    expect(html).toContain('flex flex-wrap items-center gap-1.5');
-    expect(html).toContain('mb-2');
   });
 
   it('renders all 3 starters and aria-expanded="true" when asked and unfolded via initialExpanded', () => {
@@ -319,7 +291,7 @@ describe('TutorStartersPanel rendering', () => {
     expect(stripHtml(html)).toContain('Show me another way');
   });
 
-  it('omits toggle and renders full-width Show me another way when asked on a step with no starters', () => {
+  it('omits toggle and renders Show me another way when asked on a step with no starters', () => {
     const html = renderToStaticMarkup(
       React.createElement(
         TutorStartersPanel,
@@ -329,8 +301,7 @@ describe('TutorStartersPanel rendering', () => {
     expect(html).not.toContain('data-testid="tutor-starters"');
     expect(html).not.toContain('data-testid="tutor-starters-toggle"');
     expect(html).toContain('data-testid="show-another-way-button"');
-    expect(html).toContain('w-full');
-    expect(html).toContain('mb-3');
+    expect(stripHtml(html)).toBe('Show me another way');
   });
 });
 

@@ -696,7 +696,7 @@ describe('Extension 3: Request Lab size form (optional size line, error rows, re
     expect(atLine7).toContain('data-testid="lab-part-reply-0"');
     expect(atLine7).toContain('data-testid="lab-part-reply-1"');
     expect(atLine7.match(/<div[^>]*data-testid="lab-part-reply-1"[^>]*>/)?.[0]).toContain('mt-2');
-    const lineNums7 = [...atLine7.matchAll(/text-ink-faint tabular-nums">(\d+)<\/span>/g)].map((m) =>
+    const lineNums7 = [...atLine7.matchAll(/<span aria-hidden="true"[^>]*>(\d+)<\/span>/g)].map((m) =>
       Number(m[1])
     );
     expect(lineNums7).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -714,7 +714,7 @@ describe('Extension 3: Request Lab size form (optional size line, error rows, re
         ]}
       />
     );
-    const lineNumsMulti = [...multi.matchAll(/text-ink-faint tabular-nums">(\d+)<\/span>/g)].map(
+    const lineNumsMulti = [...multi.matchAll(/<span aria-hidden="true"[^>]*>(\d+)<\/span>/g)].map(
       (m) => Number(m[1])
     );
     expect(lineNumsMulti).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
