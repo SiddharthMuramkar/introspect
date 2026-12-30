@@ -7,6 +7,7 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LESSON_111_ASSET_IDS, LESSON_112_ASSET_IDS } from '../helpers/lesson-assets';
+import { assertCompactLessonNavigation } from '../helpers/lesson-navigation';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -346,21 +347,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     ).toBe('quiz-progress-indicator');
-    const quizBarLayout = await page.evaluate(() => {
-      const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
-      const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
-      const quizNav = bar?.querySelector('[data-testid="quiz-navigation"]');
-      if (!pane || !bar || !quizNav) return null;
-      return {
-        paneBottom: pane.getBoundingClientRect().bottom,
-        barTop: bar.getBoundingClientRect().top,
-        barBottom: bar.getBoundingClientRect().bottom,
-        viewportHeight: window.innerHeight,
-      };
-    });
-    expect(quizBarLayout).not.toBeNull();
-    expect(quizBarLayout!.barTop).toBeGreaterThanOrEqual(quizBarLayout!.paneBottom - 1);
-    expect(quizBarLayout!.barBottom).toBeLessThanOrEqual(quizBarLayout!.viewportHeight + 1);
+    await assertCompactLessonNavigation(page, 'quiz-navigation', (page.viewportSize()?.width ?? 1280) < 1024);
     expect(tutorCalls).toBe(0);
 
     // Verify zero correct answers or rationales reached the browser before picking an answer

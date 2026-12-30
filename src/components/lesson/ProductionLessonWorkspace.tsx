@@ -123,9 +123,11 @@ import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
 import {
+  LESSON_BOTTOM_BAR_NAV_CLASS,
+  LESSON_BOTTOM_BAR_ROW_CLASS,
   LESSON_BOTTOM_BAR_SHELL_CLASS,
-  MOBILE_ASK_TUTOR_BUTTON_CLASS,
-  MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS,
+  LESSON_NAVIGATION_CONTROLS_CLASS,
+  LESSON_SCROLL_PADDING_CLASS,
   TUTOR_COMPOSER_SHELL_CLASS,
   TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
@@ -135,6 +137,7 @@ import {
   LessonQuizNavButtons,
   LessonQuizPanel,
 } from './LessonQuizPanel';
+import { LessonMobileTutorButton } from './LessonMobileTutorButton';
 import { LessonStepMenu } from './LessonStepMenu';
 import { LessonSourcesStrip } from './LessonSourcesStrip';
 import {
@@ -617,73 +620,38 @@ export function LessonPersistentBottomBar({
   );
   const showSeeQuizResult =
     lessonCompleted && !quizRetakeInProgress && quizQuestions.length > 0 && allQuizGraded;
-  const bottomBarShellClass = LESSON_BOTTOM_BAR_SHELL_CLASS;
 
   const errorBanner = progressSignedOut ? (
-    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
       <SignedOutInlineMessage signInHref={signInHref} onPrepareSignIn={onPrepareSignIn} />
     </p>
   ) : progressError ? (
-    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
       {progressError}
     </p>
   ) : null;
 
-  const mobileTutorAriaLabel = assessmentLocked
-    ? 'Ask the Tutor (paused)'
-    : tutorBusy
-      ? 'Ask the Tutor (replying)'
-      : tutorUnreadCount > 0
-        ? `Ask the Tutor (${tutorUnreadCount} new ${tutorUnreadCount === 1 ? 'message' : 'messages'})`
-        : undefined;
-
-  const mobileTutorBadge = assessmentLocked ? (
-    <span
-      data-testid="tutor-mobile-status-badge"
-      className="text-note font-medium text-warn"
-    >
-      · Paused
-    </span>
-  ) : tutorBusy ? (
-    <span
-      aria-hidden="true"
-      data-testid="tutor-mobile-status-badge"
-      className="inline-block h-2 w-2 shrink-0 rounded-full bg-accent"
-    />
-  ) : tutorUnreadCount > 0 ? (
-    <span
-      aria-hidden="true"
-      data-testid="tutor-mobile-unread-badge"
-      className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-note font-semibold text-canvas tabular-nums"
-    >
-      {tutorUnreadCount > 9 ? '9+' : tutorUnreadCount}
-    </span>
-  ) : null;
-
   const mobileAskTutorButton = (
-    <button
-      ref={openTutorSheetBtnRef}
-      type="button"
-      onClick={onOpenTutorSheet}
-      aria-label={mobileTutorAriaLabel}
-      data-testid="open-tutor-sheet-button"
-      className={`${MOBILE_ASK_TUTOR_BUTTON_CLASS} gap-1.5`}
-    >
-      <span>Ask the Tutor</span>
-      {mobileTutorBadge}
-    </button>
+    <LessonMobileTutorButton
+      buttonRef={openTutorSheetBtnRef}
+      onOpen={onOpenTutorSheet}
+      paused={assessmentLocked}
+      replying={tutorBusy}
+      unreadCount={tutorUnreadCount}
+      fullWidth={isCompleteView}
+    />
   );
 
   if (isQuizView) {
     return (
       <div
         data-testid="lesson-bottom-bar"
-        className={bottomBarShellClass}
+        className={LESSON_BOTTOM_BAR_SHELL_CLASS}
       >
         <nav
           aria-label="Quiz navigation"
           data-testid="quiz-navigation"
-          className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 py-2 sm:px-7 sm:py-2.5"
+          className={LESSON_BOTTOM_BAR_NAV_CLASS}
         >
           {errorBanner}
           <LessonQuizNavButtons
@@ -706,22 +674,12 @@ export function LessonPersistentBottomBar({
     return (
       <div
         data-testid="lesson-bottom-bar"
-        className={`${bottomBarShellClass} ${progressError || progressSignedOut ? '' : 'lg:hidden'}`}
+        className={`${LESSON_BOTTOM_BAR_SHELL_CLASS} ${progressError || progressSignedOut ? '' : 'lg:hidden'}`}
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 py-2 sm:px-7 sm:py-2.5">
+        <div className={LESSON_BOTTOM_BAR_NAV_CLASS}>
           {errorBanner}
-          <div className="flex items-center justify-end lg:hidden">
-            <button
-              ref={openTutorSheetBtnRef}
-              type="button"
-              onClick={onOpenTutorSheet}
-              aria-label={mobileTutorAriaLabel}
-              data-testid="open-tutor-sheet-button"
-              className={`${MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS} gap-1.5`}
-            >
-              <span>Ask the Tutor</span>
-              {mobileTutorBadge}
-            </button>
+          <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} lg:hidden`}>
+            {mobileAskTutorButton}
           </div>
         </div>
       </div>
@@ -739,8 +697,8 @@ export function LessonPersistentBottomBar({
     assessmentLocked,
   });
   const primaryStepButtonClassName = demotePrimary
-    ? 'btn-secondary gap-1 !px-3.5 whitespace-nowrap sm:!px-5'
-    : 'btn-primary gap-1 !px-3.5 whitespace-nowrap sm:!px-5';
+    ? 'btn-secondary gap-1'
+    : 'btn-primary gap-1';
 
   const handlePrimaryStepAction = () => {
     switch (primaryStepAction.kind) {
@@ -762,27 +720,27 @@ export function LessonPersistentBottomBar({
   return (
     <div
       data-testid="lesson-bottom-bar"
-      className={bottomBarShellClass}
+      className={LESSON_BOTTOM_BAR_SHELL_CLASS}
     >
       <nav
         aria-label="Step navigation"
         data-testid="step-navigation"
-        className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3 py-2 sm:px-7 sm:py-2.5"
+        className={LESSON_BOTTOM_BAR_NAV_CLASS}
       >
         {errorBanner}
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-3">
-          <button
-            type="button"
-            disabled={backDisabled}
-            onClick={() => onGoToStep(currentBeatIndex - 1)}
-            data-testid="step-back-button"
-            className="btn-secondary gap-1 !px-3 sm:!px-4"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span>Back</span>
-          </button>
+        <div className={LESSON_BOTTOM_BAR_ROW_CLASS}>
+          <div className={LESSON_NAVIGATION_CONTROLS_CLASS}>
+            <button
+              type="button"
+              disabled={backDisabled}
+              onClick={() => onGoToStep(currentBeatIndex - 1)}
+              data-testid="step-back-button"
+              className="btn-secondary gap-1"
+            >
+              <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span>Back</span>
+            </button>
 
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-3">
             {mobileAskTutorButton}
 
             <button
@@ -824,7 +782,7 @@ export function LessonPersistentBottomBar({
           <p
             id="take-quiz-lock-helper"
             data-testid="take-quiz-lock-helper"
-            className="text-right text-note text-ink-muted"
+            className="w-full py-1 text-center text-note text-ink-muted"
           >
             Finish your active assessment to take the quiz
           </p>
@@ -1099,7 +1057,6 @@ export function ProductionLessonWorkspace({
   // Responsive mobile sheet state (< 1024px) & scroll/unread cues
   const [isDesktop, setIsDesktop] = useState(true);
   const [tutorSheetOpen, setTutorSheetOpen] = useState(false);
-  const [lessonHasMoreBelow, setLessonHasMoreBelow] = useState(false);
   const [isTutorScrolledUp, setIsTutorScrolledUp] = useState(false);
   const [hasUnseenTutorBelow, setHasUnseenTutorBelow] = useState(false);
   const [mobileTutorUnreadCount, setMobileTutorUnreadCount] = useState(0);
@@ -1454,16 +1411,6 @@ export function ProductionLessonWorkspace({
     isTutorPinnedToBottomRef.current = true;
     setIsTutorScrolledUp(false);
     setHasUnseenTutorBelow(false);
-  }, []);
-
-  const updateLessonScrollCue = useCallback(() => {
-    const pane = lessonScrollRef.current;
-    if (!pane) {
-      setLessonHasMoreBelow(false);
-      return;
-    }
-    const remaining = pane.scrollHeight - pane.scrollTop - pane.clientHeight;
-    setLessonHasMoreBelow(remaining > 20);
   }, []);
 
   const openTutorSheet = useCallback(() => {
@@ -2166,41 +2113,6 @@ export function ProductionLessonWorkspace({
     isDesktop,
     tutorSheetOpen,
     scrollTutorToBottom,
-  ]);
-
-  // Keep the subtle bottom scroll-overflow cue synced with lesson pane content & viewport size
-  useEffect(() => {
-    if (loading || sessionError) {
-      setLessonHasMoreBelow(false);
-      return;
-    }
-    const pane = lessonScrollRef.current;
-    if (!pane) return;
-    updateLessonScrollCue();
-    const contentEl = pane.firstElementChild;
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => {
-        updateLessonScrollCue();
-      });
-      observer.observe(pane);
-      if (contentEl) {
-        observer.observe(contentEl);
-      }
-    }
-    window.addEventListener('resize', updateLessonScrollCue);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', updateLessonScrollCue);
-    };
-  }, [
-    loading,
-    sessionError,
-    lessonView,
-    progress?.currentBeatIndex,
-    quizQuestionIndex,
-    surfaces,
-    updateLessonScrollCue,
   ]);
 
   // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
@@ -4911,7 +4823,6 @@ export function ProductionLessonWorkspace({
                 pendingAutoViewScrollRef.current.cancelled = true;
               }
             }
-            updateLessonScrollCue();
           }}
           onWheel={() => {
             if (pendingAutoViewScrollRef.current) {
@@ -4929,7 +4840,7 @@ export function ProductionLessonWorkspace({
               pendingManualViewScrollRef.current = null;
             }
           }}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-14 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${LESSON_SCROLL_PADDING_CLASS}`}
         >
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-14 sm:px-7 sm:pt-3 sm:pb-16">
             <LessonWorkspaceHeader
@@ -5003,13 +4914,6 @@ export function ProductionLessonWorkspace({
             )}
           </div>
         </div>
-        {lessonHasMoreBelow && (
-          <div
-            aria-hidden="true"
-            data-testid="lesson-scroll-cue"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-canvas via-canvas/75 to-transparent"
-          />
-        )}
       </div>
 
       {/* Persistent bottom navigation bar (takes its own height; never covers scrolling Lesson text) */}

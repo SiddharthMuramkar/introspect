@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, RotateCcw } from 'lucide-react';
+import { Check, ChevronRight, RotateCcw } from 'lucide-react';
 
 export const LANDING_PREVIEW_LESSON_ID = 'topic-1-1-lesson-1' as const;
 export const LANDING_PREVIEW_LESSON_TITLE = 'How an agent knows when to stop' as const;
@@ -30,13 +30,13 @@ export const LANDING_PREVIEW_QUESTIONS: readonly LandingPreviewQuestionItem[] = 
   },
 ] as const;
 
-interface PreviewSourceBadge {
+interface PreviewSource {
   index: number;
   category: string;
   title: string;
 }
 
-const PREVIEW_SOURCES: Record<LandingPreviewQuestionItem['id'], readonly PreviewSourceBadge[]> = {
+const PREVIEW_SOURCES: Record<LandingPreviewQuestionItem['id'], readonly PreviewSource[]> = {
   harness: [
     { index: 1, category: 'Agent SDK', title: 'Agent loop' },
     { index: 2, category: 'Docs', title: 'Handle tool calls' },
@@ -47,7 +47,7 @@ const PREVIEW_SOURCES: Record<LandingPreviewQuestionItem['id'], readonly Preview
   ],
 };
 
-const IDLE_PREVIEW_SOURCES: readonly PreviewSourceBadge[] = PREVIEW_SOURCES.harness;
+const IDLE_PREVIEW_SOURCES: readonly PreviewSource[] = PREVIEW_SOURCES.harness;
 
 const LOOP_STEPS = [
   {
@@ -70,6 +70,31 @@ const LOOP_STEPS = [
   },
 ] as const;
 
+function PreviewSources({
+  sources,
+  showCategory = false,
+}: {
+  sources: readonly PreviewSource[];
+  showCategory?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-note text-ink-muted">
+      <span aria-hidden="true" className="font-medium">
+        Sources
+      </span>
+      <ul role="list" aria-label="Sources" className="flex flex-wrap gap-x-3 gap-y-1">
+        {sources.map((source) => (
+          <li key={source.title}>
+            <span className="tabular-nums">[{source.index}]</span>{' '}
+            {showCategory && `${source.category} · `}
+            {source.title}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function LandingLessonPreview() {
   const [selectedId, setSelectedId] = useState<LandingPreviewQuestionItem['id'] | null>(null);
   const selected = LANDING_PREVIEW_QUESTIONS.find((item) => item.id === selectedId) ?? null;
@@ -79,8 +104,8 @@ export function LandingLessonPreview() {
       <div className="panel overflow-hidden">
         <div className="grid divide-y divide-line lg:grid-cols-[1.15fr_1fr] lg:divide-x lg:divide-y-0">
           <div className="min-w-0" data-testid="landing-preview-lesson">
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-raised px-4 py-2.5 text-note">
-              <span className="min-w-0 truncate">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 text-note sm:px-5">
+              <span className="min-w-0">
                 <span className="font-semibold text-ink">Lesson 1</span>{' '}
                 <span aria-hidden="true" className="text-ink-faint">
                   ·
@@ -107,47 +132,26 @@ export function LandingLessonPreview() {
                 </p>
               </div>
 
-              <div
-                data-testid="landing-preview-loop"
-                className="rounded-lg border border-line bg-canvas p-3 sm:p-4"
-              >
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <span className="text-note font-medium text-ink-muted">How one turn works</span>
-                  <span className="text-note text-ink-faint tabular-nums">3-step loop</span>
-                </div>
+              <div data-testid="landing-preview-loop">
+                <p className="mb-2 text-note font-medium text-ink-muted">How one turn works</p>
                 <ol
+                  role="list"
                   aria-label="How the agentic loop works"
-                  className="flex flex-col gap-1.5 sm:flex-row sm:items-stretch sm:gap-2"
+                  className="grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0"
                 >
-                  {LOOP_STEPS.map((step, index) => (
+                  {LOOP_STEPS.map((step) => (
                     <li
                       key={step.label}
-                      className="flex flex-col items-center gap-1.5 sm:flex-1 sm:flex-row sm:gap-2"
+                      className="grid grid-cols-[min(4.5rem,40%)_minmax(0,1fr)] items-baseline gap-x-2 py-2 sm:flex sm:flex-col sm:gap-y-1 sm:px-3 sm:py-2.5 sm:first:pl-0 sm:last:pr-0"
                     >
-                      <span className="flex h-full w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-left sm:flex-col sm:justify-center sm:gap-1 sm:py-2.5 sm:text-center">
-                        <span
-                          className={`text-note font-semibold tabular-nums ${step.roleTextClass}`}
-                        >
-                          {step.stepNumber} · {step.roleLabel}
-                        </span>
-                        <span className="text-note font-medium text-ink">{step.label}</span>
+                      <span className={`text-note font-semibold tabular-nums ${step.roleTextClass}`}>
+                        {step.stepNumber} · {step.roleLabel}
                       </span>
-                      {index < LOOP_STEPS.length - 1 && (
-                        <>
-                          <ArrowDown
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 text-ink-faint sm:hidden"
-                          />
-                          <ArrowRight
-                            aria-hidden="true"
-                            className="hidden size-3.5 shrink-0 text-ink-faint sm:block"
-                          />
-                        </>
-                      )}
+                      <span className="text-ui text-pretty wrap-anywhere text-ink">{step.label}</span>
                     </li>
                   ))}
                 </ol>
-                <p className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-line pt-2 text-note text-ink-muted">
+                <p className="mt-2.5 flex items-center gap-2 text-note text-ink-muted">
                   <RotateCcw aria-hidden="true" className="size-3.5 shrink-0 text-ink-faint" />
                   <span>Loops back round until Claude finishes</span>
                 </p>
@@ -159,33 +163,19 @@ export function LandingLessonPreview() {
             className="flex min-w-0 flex-col bg-surface-pane"
             data-testid="landing-preview-tutor"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-raised px-4 py-2.5 text-note">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 text-note sm:px-5">
               <span className="font-semibold text-ink">Tutor</span>
               <span className="text-note text-ink-muted">Grounded in official docs</span>
             </div>
 
             <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
-              <div className="min-h-[16.5rem] space-y-2.5 lg:min-h-[16rem]">
+              <div className="min-h-44 space-y-3">
                 {!selected && (
-                  <div className="rounded-lg border border-line bg-surface p-3.5">
+                  <div className="space-y-3">
                     <p className="text-ui leading-relaxed text-pretty text-ink-body">
                       Ask a question about this step to see how the Tutor explains it.
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
-                      <span aria-hidden="true" className="text-note font-medium text-ink-faint">
-                        Sources:
-                      </span>
-                      <ul
-                        aria-label="Sources"
-                        className="flex flex-wrap items-center gap-1.5"
-                      >
-                        {IDLE_PREVIEW_SOURCES.map((source) => (
-                          <li key={source.title} className="tag">
-                            [{source.index}] {source.title}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <PreviewSources sources={IDLE_PREVIEW_SOURCES} />
                   </div>
                 )}
 
@@ -200,29 +190,20 @@ export function LandingLessonPreview() {
                     <>
                       <p
                         data-testid="landing-preview-tutor-question"
-                        className="ml-auto max-w-[92%] rounded-2xl border border-line bg-raised px-3.5 py-2 text-ui font-medium text-ink"
+                        className="text-ui font-semibold text-pretty text-ink"
                       >
                         <span className="sr-only">Question: </span>
                         {selected.question}
                       </p>
                       <article
                         data-testid="landing-preview-tutor-answer"
-                        className="rounded-lg border border-line bg-surface px-3.5 py-3 text-ui leading-relaxed text-ink-body"
+                        className="space-y-3 text-ui leading-relaxed text-ink-body"
                       >
-                        <p className="text-pretty text-ink">
+                        <p className="text-pretty">
                           <span className="sr-only">Tutor answer: </span>
                           {selected.answer}
                         </p>
-                        <ul
-                          aria-label="Sources"
-                          className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5"
-                        >
-                          {PREVIEW_SOURCES[selected.id].map((source) => (
-                            <li key={source.title} className="tag">
-                              [{source.index}] {source.category} · {source.title}
-                            </li>
-                          ))}
-                        </ul>
+                        <PreviewSources sources={PREVIEW_SOURCES[selected.id]} showCategory />
                       </article>
                     </>
                   )}
@@ -234,7 +215,7 @@ export function LandingLessonPreview() {
                 <div
                   role="group"
                   aria-label="Example Tutor questions"
-                  className="flex flex-col gap-2"
+                  className="divide-y divide-line border-y border-line"
                 >
                   {LANDING_PREVIEW_QUESTIONS.map((item) => {
                     const isSelected = selectedId === item.id;
@@ -245,19 +226,14 @@ export function LandingLessonPreview() {
                         aria-pressed={isSelected}
                         data-testid={`landing-preview-question-${item.id}`}
                         onClick={() => setSelectedId(isSelected ? null : item.id)}
-                        className={`group flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left text-ui font-medium transition-colors sm:min-h-10 ${
-                          isSelected
-                            ? 'border-accent bg-raised text-ink ring-1 ring-inset ring-accent'
-                            : 'border-line-strong bg-surface text-ink hover:bg-raised'
-                        }`}
+                        className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-ui font-medium text-ink transition-colors hover:bg-raised aria-pressed:text-accent sm:pointer-fine:min-h-10"
                       >
-                        <span className="min-w-0 flex-1 break-words">{item.question}</span>
-                        <ArrowUpRight
-                          aria-hidden="true"
-                          className={`size-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                            isSelected ? 'text-accent' : 'text-ink-faint group-hover:text-ink'
-                          }`}
-                        />
+                        <span className="min-w-0 break-words">{item.question}</span>
+                        {isSelected ? (
+                          <Check aria-hidden="true" className="size-4 shrink-0" />
+                        ) : (
+                          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                        )}
                       </button>
                     );
                   })}

@@ -218,6 +218,29 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
     await expect(page.locator('h1')).toBeVisible();
   });
 
+  test('lays out the preview flow and landing facts directly on their reading surfaces', async ({ page }) => {
+    await page.goto('/');
+    const transparent = 'rgba(0, 0, 0, 0)';
+    const loop = page.getByTestId('landing-preview-loop');
+    await expect(loop).toHaveCSS('background-color', transparent);
+    await expect(loop.getByRole('listitem')).toHaveCount(3);
+    await expect(loop.getByText('Loops back round until Claude finishes')).toBeVisible();
+
+    const steps = page.getByRole('region', { name: 'How it works' }).getByRole('listitem');
+    await expect(steps).toHaveCount(3);
+    for (const step of await steps.all()) {
+      await expect(step).toHaveCSS('background-color', transparent);
+    }
+
+    await page.getByTestId('landing-preview-question-example').click();
+    const answer = page.getByTestId('landing-preview-tutor-answer');
+    await expect(answer).toBeVisible();
+    await expect(answer).toHaveCSS('background-color', transparent);
+    await expect(answer.getByRole('list', { name: 'Sources' })).toContainText(
+      'Building effective agents'
+    );
+  });
+
   test('renders TopNav and Go to Course CTA when signed in', async ({ page }, testInfo) => {
     const learnerKey = `wos_e2e_landing_${testInfo.project.name}_${Date.now()}`;
     await page.goto('/');

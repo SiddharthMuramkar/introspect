@@ -7,8 +7,12 @@ interface Rgba {
   a: number;
 }
 
-async function measureContrastRatio(page: Page, selector: string): Promise<number> {
-  return page.evaluate((sel) => {
+async function measureContrastRatio(
+  page: Page,
+  selector: string,
+  foreground: 'color' | 'borderTopColor' = 'color'
+): Promise<number> {
+  return page.evaluate(({ selector, foreground }) => {
     function parseRgba(input: string): Rgba {
       const m = input.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i);
       if (!m) return { r: 0, g: 0, b: 0, a: 0 };
@@ -38,16 +42,16 @@ async function measureContrastRatio(page: Page, selector: string): Promise<numbe
       return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     }
 
-    const el = document.querySelector(sel);
-    if (!el) throw new Error(`Element not found for contrast check: ${sel}`);
-    const fg = parseRgba(getComputedStyle(el).color);
+    const el = document.querySelector(selector);
+    if (!el) throw new Error(`Element not found for contrast check: ${selector}`);
+    const fg = parseRgba(getComputedStyle(el)[foreground]);
     const bg = effectiveBg(el);
     const l1 = luminance(fg);
     const l2 = luminance(bg);
     const lighter = Math.max(l1, l2);
     const darker = Math.min(l1, l2);
     return (lighter + 0.05) / (darker + 0.05);
-  }, selector);
+  }, { selector, foreground });
 }
 
 test.describe('Foundation landing page, settled chrome, accessibility & sign-out draft purge', () => {
@@ -241,6 +245,91 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await expect(tutorResponse).toContainText(
       'A customer wants a refund. Claude asks for the order, your code looks it up, and Claude sees it was already refunded. So it skips the refund and replies.'
     );
+  });
+
+  test('sign-in fields and recovery controls stay legible and usable across display preferences', async ({ page }) => {
+    await page.goto('/sign-in');
+    for (const selector of ['label[for="email"]', '#email', 'a[href="/forgot-password"]']) {
+      expect(await measureContrastRatio(page, selector)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(await measureContrastRatio(page, '#email', 'borderTopColor')).toBeGreaterThanOrEqual(3);
+
+    const email = page.getByLabel('Email', { exact: true });
+    const password = page.getByLabel('Password', { exact: true });
+    const toggle = page.getByRole('button', { name: 'Show password' });
+    const recoveryLink = page.getByRole('link', { name: 'Forgot password?' });
+    const passwordId = await password.getAttribute('id');
+    await expect(toggle).toHaveAttribute('aria-controls', passwordId!);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await toggle.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+
+    await email.focus();
+    await page.keyboard.press('Tab');
+    await expect(password).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('Tab');
+    await expect(recoveryLink).toBeFocused();
+
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(email).toHaveCSS('backdrop-filter', 'none');
+    await expect(email).toHaveCSS('box-shadow', 'none');
+    await expect(email).toHaveCSS('border-top-width', '1px');
+    await expect(recoveryLink).toHaveCSS('outline-width', '2px');
+    const style = await email.evaluate((input) => ({
+      background: getComputedStyle(input).backgroundColor,
+      fontSize: Number.parseFloat(getComputedStyle(input).fontSize),
+      rootFontSize: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    }));
+    expect(style.background).toMatch(/^rgb\(/);
+    expect(style.fontSize).toBeGreaterThanOrEqual(style.rootFontSize);
+  });
+
+  test('the missing page focuses its recovery content and offers usable navigation', async ({ page }) => {
+    const response = await page.goto('/unavailable-page-299');
+    expect(response?.status()).toBe(404);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expect(main).toBeFocused();
+    const actions = [
+      main.getByRole('link', { name: 'Go to home page' }),
+      main.getByRole('link', { name: 'Go to Course' }),
+    ];
+    await expect(actions[0]).toHaveAttribute('href', '/');
+    await expect(actions[1]).toHaveAttribute('href', '/course');
+    const minimumTarget = (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))
+      ? 44
+      : 40;
+    for (const action of actions) {
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(minimumTarget);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width + 1
+    );
+    await page.keyboard.press('Tab');
+    await expect(actions[0]).toBeFocused();
+  });
+
+  test('landing and recovery actions reflow at 200% text size with custom spacing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ['/', '/unavailable-page-299']) {
+      await page.goto(path);
+      const scrollWidth = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const readerStyles = new CSSStyleSheet();
+        readerStyles.replaceSync(`
+          html { font-size: 200%; }
+          main * { line-height: 1.5; letter-spacing: 0.12em; word-spacing: 0.16em; }
+          main p { margin-block-end: 2em; }
+        `);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, readerStyles];
+        return document.documentElement.scrollWidth;
+      });
+      expect(scrollWidth).toBeLessThanOrEqual(391);
+      await expect(page.locator('main .btn-primary')).toBeVisible();
+    }
   });
 
   test('signed-in chrome renders slim h-14 TopNav with zero sidebars/bottom-bars, zero model toggles, and sign-out invalidates session & purges browser drafts', async ({

@@ -7,6 +7,7 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
+import { assertCompactLessonNavigation } from '../helpers/lesson-navigation';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -141,44 +142,6 @@ async function authenticateLearner(page: Page, workosUserId: string): Promise<vo
     return r.status;
   }, workosUserId);
   expect(res).toBe(200);
-}
-
-async function assertBottomBarInViewAndNotOverlapping(
-  page: Page,
-  navTestId: 'step-navigation' | 'quiz-navigation',
-  isMobile: boolean
-): Promise<void> {
-  const layout = await page.evaluate((targetNavTestId) => {
-    const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
-    const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
-    const nav = document.querySelector(`[data-testid="${targetNavTestId}"]`);
-    if (!pane || !bar || !nav) return null;
-    const paneRect = pane.getBoundingClientRect();
-    const barRect = bar.getBoundingClientRect();
-    const navRect = nav.getBoundingClientRect();
-    const askBtn = bar.querySelector('[data-testid="open-tutor-sheet-button"]');
-    const askRect = askBtn ? askBtn.getBoundingClientRect() : null;
-    return {
-      viewportHeight: window.innerHeight,
-      paneBottom: paneRect.bottom,
-      barTop: barRect.top,
-      barBottom: barRect.bottom,
-      navBottom: navRect.bottom,
-      barContainsNav: bar.contains(nav),
-      askVisible: askRect ? askRect.width > 0 && askRect.height > 0 : false,
-      askBottom: askRect?.bottom ?? null,
-    };
-  }, navTestId);
-
-  expect(layout, `${navTestId} missing persistent bottom bar`).not.toBeNull();
-  expect(layout!.barContainsNav).toBe(true);
-  expect(layout!.barTop).toBeGreaterThanOrEqual(layout!.paneBottom - 1);
-  expect(layout!.barBottom).toBeLessThanOrEqual(layout!.viewportHeight + 1);
-  expect(layout!.navBottom).toBeLessThanOrEqual(layout!.viewportHeight + 1);
-  if (isMobile) {
-    expect(layout!.askVisible).toBe(true);
-    expect(layout!.askBottom!).toBeLessThanOrEqual(layout!.viewportHeight + 1);
-  }
 }
 
 async function openTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
@@ -632,7 +595,33 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     // Issue #87: authored step widget hides its duplicate built-in header
     await expect(step1Surface.locator('h3')).toHaveCount(0);
     // Issue #87 AC #1: persistent bottom bar visible without scrolling and never covers teaching pane
-    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+    await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
+    if (!isMobile) {
+      const projectViewport = page.viewportSize()!;
+      for (const [width, height] of [[1512, 850], [1728, 990]]) {
+        await page.setViewportSize({ width, height });
+        await assertCompactLessonNavigation(page, 'step-navigation', false);
+      }
+      await page.setViewportSize(projectViewport);
+
+      const controls = page.getByTestId('step-navigation').locator('.glass-chrome');
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+      });
+      await expect(controls).toHaveCSS('backdrop-filter', 'none');
+      await expect(controls).toHaveCSS('background-color', /^rgb\(/);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.detach();
+
+      await page.emulateMedia({ forcedColors: 'active' });
+      await expect(controls).toHaveCSS('backdrop-filter', 'none');
+      await expect(controls).toHaveCSS('box-shadow', 'none');
+      await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' });
+      await expect(controls).toHaveCSS('backdrop-filter', 'none');
+      await expect(page.getByTestId('step-next-button')).toHaveCSS('transition-duration', '0s');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
     expect(tutorCalls).toBe(0);
 
     // AC 5: All removed v1 controls, counters, numbered pills bar, and Stage tab bar are GONE
@@ -851,7 +840,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       scrollTop: document.querySelector('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1,
     }));
     expect(step2FocusAndScroll).toEqual({ activeTestId: 'step-title', scrollTop: 0 });
-    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+    await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
     expect(tutorCalls).toBe(0);
 
     // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
@@ -895,7 +884,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     ).toBe('step-title');
-    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+    await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
     const limitCard = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_round_limit_lab');
     await expect(limitCard).toBeVisible();
     await expect(limitCard).toContainText('eight warehouses');
@@ -963,7 +952,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(
         await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
       ).toBe('step-title');
-      await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+      await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
 
       // Issue #87 #1: failed step transition shows its error alert inside the persistent bottom bar
       await page.route('**/api/lesson/progress', async (route) => {

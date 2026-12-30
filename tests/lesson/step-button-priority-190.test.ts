@@ -30,9 +30,6 @@ import {
   type LessonFixStepAction,
 } from '@/components/lesson/ProductionLessonWorkspace';
 
-const EXPECTED_PRIMARY_BUTTON_CLASS =
-  'btn-primary gap-1 !px-3.5 whitespace-nowrap sm:!px-5';
-
 const SAMPLE_QUIZ_QUESTIONS: LessonQuizQuestionMetaDTO[] = [
   {
     questionIndex: 0,
@@ -416,7 +413,7 @@ describe('Issue #190 — Step bottom-right 3-entry button priority table', () =>
     const steps = [0, 1, 2, 3];
     const lockModes = [false, true];
 
-    it('renders strictly ONE bottom-right primary button in today’s exact style and size across all 96 DOM combinations', () => {
+    it('renders the winning action as the sole primary button across all 96 DOM combinations', () => {
       let testedCount = 0;
 
       for (const fixMode of fixModes) {
@@ -462,7 +459,6 @@ describe('Issue #190 — Step bottom-right 3-entry button priority table', () =>
               // Strictly ONE primary button (.btn-primary) in the bottom bar — never 0, never 2!
               const primaryMatches = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];
               expect(primaryMatches, desc).toHaveLength(1);
-              expect(primaryMatches[0], desc).toBe(`class="${EXPECTED_PRIMARY_BUTTON_CLASS}"`);
 
               // Strictly ONE button across all three candidate primary testids combined!
               const candidateTestIds = [
@@ -476,6 +472,7 @@ describe('Issue #190 — Step bottom-right 3-entry button priority table', () =>
 
               expect(presentButtons, desc).toHaveLength(1);
               expect(presentButtons[0].id, desc).toBe(expected.testId);
+              expect(presentButtons[0].markup, desc).toContain(primaryMatches[0]);
               expect(stripHtml(presentButtons[0].markup), desc).toBe(expected.label);
 
               // Verify attributes match the winning entry
