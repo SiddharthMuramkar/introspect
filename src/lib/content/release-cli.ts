@@ -2128,7 +2128,7 @@ Usage:
   pnpm content:cli <command> [options]
 
 Commands:
-  validate   Run fast Draft PR deterministic QA without requiring human approvals
+  validate   Run fast Draft PR deterministic QA without requiring independent reviewer approvals
              (schemas, immutable IDs, opaque option_ids, production A2UI RendererState.commit,
               all 4 deterministic RPC dry-runs, ConceptCheck secret stripping, §17 scanner,
               exact duplicates, Exam Guide v1.2 sample fingerprints, editorial warnings)

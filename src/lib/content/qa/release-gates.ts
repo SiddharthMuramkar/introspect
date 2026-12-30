@@ -762,7 +762,7 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
 
-  // 4. Required written human adjudications:
+  // 4. Required written independent reviewer adjudications:
   // 4a. Near-duplicate pairs (must explicitly bind related_target_id to the other item in the pair!)
   for (const pair of adjudicationFlags.nearDuplicates) {
     const okA = hasValidAdjudication(approvalByKey.get(`item:${pair.itemA}`), 'near_duplicate', {
@@ -780,7 +780,7 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: 'item',
         targetId: pair.itemA,
-        message: `Near-duplicate pair ("${pair.itemA}", "${pair.itemB}", Jaccard=${pair.similarity}) lacks written human near_duplicate adjudication with matching related_target_id`,
+        message: `Near-duplicate pair ("${pair.itemA}", "${pair.itemB}", Jaccard=${pair.similarity}) lacks written independent reviewer near_duplicate adjudication with matching related_target_id`,
         detail: { ...pair },
       });
     }
@@ -824,7 +824,7 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: flag.targetType,
         targetId: flag.targetId,
-        message: `§17 scope boundary flag on ${key} (${flag.field}, rule=${flag.ruleId}) lacks matching written human section_17_scope adjudication`,
+        message: `§17 scope boundary flag on ${key} (${flag.field}, rule=${flag.ruleId}) lacks matching written independent reviewer section_17_scope adjudication`,
         detail: { ...flag },
       });
     }
@@ -925,7 +925,7 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: 'item',
         targetId: itemId,
-        message: `Key-free blind-solve disagreement on item "${itemId}" lacks written human blind_solve_disagreement adjudication`,
+        message: `Key-free blind-solve disagreement on item "${itemId}" lacks written independent reviewer blind_solve_disagreement adjudication`,
       });
     }
   }
@@ -951,7 +951,7 @@ function evaluateGate2ApprovalsAndAdjudications(
           category: 'adjudication',
           targetType: 'item',
           targetId: itemId,
-          message: `equivalent_refresh slot_id carry-forward on item "${itemId}" lacks written human equivalent_refresh adjudication record`,
+          message: `equivalent_refresh slot_id carry-forward on item "${itemId}" lacks written independent reviewer equivalent_refresh adjudication record`,
         });
       }
     }
