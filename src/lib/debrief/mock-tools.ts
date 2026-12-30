@@ -2,6 +2,11 @@ import { tool, type JSONValue, type Tool } from 'ai';
 import { z } from 'zod';
 import { joinPassage } from '@/lib/ai/prompt/sources-block';
 import { foundPassages } from '@/lib/ai/source-budget';
+import {
+  filterCitationsForTurn,
+  filterPassagesByAllowedCitations,
+  isCitationAllowedForTurn,
+} from '@/lib/ai/turn-sources';
 import { loadTeachingStepResolver } from '@/lib/assessments/grading';
 import type {
   AssessmentFormKind,
@@ -637,30 +642,58 @@ async function hydrateCitationsForLoadedItems(
       context.activeReleasePair?.corpusVersion ||
       context.session.pinnedCorpusNamespace;
 
+    const resolvedExamCode = context.examCode ? normalizeExamCode(context.examCode) : 'ccar-f';
+    const hasScenarios = context.mockMeta
+      ? context.mockMeta.scenarios.length > 0
+      : (context.debriefSummary.mockSummary?.scenarioBreakdown.length ?? 0) > 0;
+    const enforcePart2 = resolvedExamCode !== 'ccar-f' || !hasScenarios;
+
     const fetched = await fetchLessonSources(exactRefs.slice(0, 8), {
       namespace: targetNamespace,
       maxChunks: 6,
+      examCode: resolvedExamCode,
       ruTracking: { learnerId: context.session.learnerId },
     });
-    if (fetched.chunks.length === 0) return [];
+    const chunksToUpsert = enforcePart2
+      ? fetched.chunks.filter((chunk) =>
+          isCitationAllowedForTurn(
+            {
+              citationUrl: chunk.citationUrl,
+              docSlug: chunk.docSlug,
+              sectionKey: chunk.sectionKey,
+            },
+            { examCode: resolvedExamCode }
+          )
+        )
+      : fetched.chunks;
+    if (chunksToUpsert.length === 0) return [];
 
     const upserted = await upsertTutorSessionCitations(
       context.session.id,
-      fetched.chunks,
+      chunksToUpsert,
       'search_docs',
       corpusVersion,
       { fencedTurn: hooks?.fencedTurn }
     );
-    hooks?.onCitationsUpdated?.(upserted.allCitations, upserted.passages);
+    const allowedResolved = enforcePart2
+      ? upserted.resolvedByChunk.filter(({ citation }) =>
+          isCitationAllowedForTurn(citation, { examCode: resolvedExamCode })
+        )
+      : upserted.resolvedByChunk;
+    const allowedAllCitations = enforcePart2
+      ? filterCitationsForTurn(upserted.allCitations, { examCode: resolvedExamCode })
+      : upserted.allCitations;
+    const allowedPassages = enforcePart2
+      ? filterPassagesByAllowedCitations(upserted.passages, allowedAllCitations)
+      : upserted.passages;
+    hooks?.onCitationsUpdated?.(allowedAllCitations, allowedPassages);
     onText(
-      hooks?.admitSources?.(
-        foundPassages(upserted.resolvedByChunk, upserted.passages)
-      ) ?? new Map()
+      hooks?.admitSources?.(foundPassages(allowedResolved, allowedPassages)) ?? new Map()
     );
 
     const seenIndices = new Set<number>();
     const citations: LoadedCitation[] = [];
-    for (const { citation } of upserted.resolvedByChunk) {
+    for (const { citation } of allowedResolved) {
       if (seenIndices.has(citation.index)) continue;
       seenIndices.add(citation.index);
       citations.push({

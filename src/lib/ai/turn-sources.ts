@@ -1,6 +1,7 @@
 import {
   getExamContract,
   hasExamContract,
+  listRegisteredExamContracts,
   listRegisteredGuideDocSlugs,
   type ExamContract,
 } from '@/lib/content/exam-contracts';
@@ -53,7 +54,8 @@ export interface TurnCitationFilterOptions {
 function defaultGuideVersionForCitationFilter(examCode: string): string | null {
   if (examCode === 'ccar-f') return '1.2';
   if (examCode === 'demo-f') return '1.0';
-  return null;
+  const match = listRegisteredExamContracts().find((c) => c.examCode === examCode);
+  return match?.guideVersion ?? null;
 }
 
 /**

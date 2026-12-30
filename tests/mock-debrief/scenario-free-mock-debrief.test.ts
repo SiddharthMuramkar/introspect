@@ -622,5 +622,186 @@ describe('Scenario-free (flat) Mock Exam Debrief backend (#212)', () => {
       expect(loadedQ68.item?.primaryTaskStatementTitle).toBeTruthy();
       expect(loadedQ68.scenario).toBeNull();
     });
+
+    it('passes examCode to lazy citation hydration and filters disallowed chunks out of verifiedCitations and admitSources (#212)', async () => {
+      const demoGuideUrl = demoContract.guide.url;
+      await dbQuery(
+        `UPDATE attempt_outcome_items
+         SET pinned_grading_source_refs_json = $1::jsonb
+         WHERE attempt_id = $2 AND item_position = 66`,
+        [
+          JSON.stringify([
+            {
+              refType: 'doc_slug',
+              refValue: 'exam-guide/demo-f-v1.0',
+              label: 'Demo Exam Guide v1.0',
+              docTitle: 'Demo Exam Guide v1.0',
+              url: `${demoGuideUrl}#page=4`,
+              scopeConstraint: 'standard',
+            },
+            {
+              refType: 'doc_slug',
+              refValue: 'agent-sdk/agent-loop',
+              label: 'Agent SDK Loop',
+              docTitle: 'Agent SDK Loop',
+              url: 'https://code.claude.com/docs/en/agent-sdk/agent-loop',
+              scopeConstraint: 'standard',
+            },
+          ]),
+          attemptId,
+        ]
+      );
+
+      const capturedExamCodes: Array<string | undefined> = [];
+      const admittedIndices: number[] = [];
+      const updatedDocTitles: string[] = [];
+
+      setPineconeAdapter({
+        async fetchCoreLessonSources(_refs, options) {
+          capturedExamCodes.push(options?.examCode);
+          return {
+            pineconeMs: 1,
+            resolvedNamespace: 'demo-f-flat-v1',
+            chunks: [
+              {
+                id: 'exam-guide/demo-f-v1.0#page-4#000',
+                score: 0.99,
+                sectionKey: 'exam-guide/demo-f-v1.0#page-4',
+                docSlug: 'exam-guide/demo-f-v1.0',
+                headingPath: 'Domain 1',
+                docTitle: 'Demo Exam Guide v1.0',
+                chunkText: 'Allowed demo-f exam guide passage.',
+                sourcePortal: 'exam_guide',
+                examDomains: ['demof-d1'],
+                taskStatements: ['demof-ts-1'],
+                productArea: 'exam-guide',
+                scopeStatus: 'core',
+                symbols: [],
+                citationUrl: `${demoGuideUrl}#page=4`,
+                docVersion: '1.0',
+                chunkIndex: 0,
+                chunkCount: 1,
+              },
+              {
+                id: 'agent-sdk/agent-loop#overview#000',
+                score: 0.95,
+                sectionKey: 'agent-sdk/agent-loop#overview',
+                docSlug: 'agent-sdk/agent-loop',
+                headingPath: 'Agent loop',
+                docTitle: 'Agent SDK Loop',
+                chunkText: 'Allowed shared Agent SDK doc passage.',
+                sourcePortal: 'code_docs',
+                examDomains: ['demof-d1'],
+                taskStatements: ['demof-ts-1'],
+                productArea: 'agent-sdk',
+                scopeStatus: 'core',
+                symbols: [],
+                citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop',
+                docVersion: '1',
+                chunkIndex: 0,
+                chunkCount: 1,
+              },
+              {
+                id: 'claude-code/hooks#pretooluse#000',
+                score: 0.92,
+                sectionKey: 'claude-code/hooks#pretooluse',
+                docSlug: 'claude-code/hooks',
+                headingPath: 'Hooks',
+                docTitle: 'Disallowed Claude Code Hooks',
+                chunkText: 'Disallowed for demo-f.',
+                sourcePortal: 'code_docs',
+                examDomains: ['d1'],
+                taskStatements: ['1.5'],
+                productArea: 'claude-code',
+                scopeStatus: 'core',
+                symbols: [],
+                citationUrl: 'https://code.claude.com/docs/en/hooks',
+                docVersion: '1',
+                chunkIndex: 0,
+                chunkCount: 1,
+              },
+              {
+                id: 'exam-guide/ccar-f-v1.2#page-3#000',
+                score: 0.91,
+                sectionKey: 'exam-guide/ccar-f-v1.2#page-3',
+                docSlug: 'exam-guide/ccar-f-v1.2',
+                headingPath: 'AF Guide',
+                docTitle: 'Disallowed AF Exam Guide',
+                chunkText: 'Disallowed other-exam guide.',
+                sourcePortal: 'exam_guide',
+                examDomains: ['d1'],
+                taskStatements: ['1.1'],
+                productArea: 'exam-guide',
+                scopeStatus: 'core',
+                symbols: [],
+                citationUrl:
+                  'https://everpath-course-content.s3-accelerate.amazonaws.com/instructor%2F8lsy2etsqitzp0NYsvh5Qe%2Fpublic%2F1798161298%2FClaude+Certified+Architect+%E2%80%93+Foundations+Exam+Guide.pdf#page=3',
+                docVersion: '1.2',
+                chunkIndex: 0,
+                chunkCount: 1,
+              },
+            ],
+          };
+        },
+        async searchDocs() {
+          return {
+            chunks: [],
+            pineconeMs: 1,
+            rerankMs: null,
+            rerankFallbackReason: null,
+            unscopedRetryUsed: false,
+            neighborExpansionCount: 0,
+            resolvedNamespace: 'demo-f-flat-v1',
+            mode: 'rrf2',
+          };
+        },
+      });
+
+      const started = await startOrResumeDebriefSession({
+        learnerId,
+        attemptId,
+        focusItemPosition: 67,
+        skipOverdueCheck: true,
+      });
+      expect(started.ok).toBe(true);
+      if (!started.ok) return;
+
+      const tools = buildMockDebriefExtraTools(started.context, {
+        onCitationsUpdated: (allCitations) => {
+          updatedDocTitles.push(...allCitations.map((c) => c.docTitle));
+        },
+        admitSources: (found) => {
+          const out = new Map();
+          for (const entry of found) {
+            admittedIndices.push(entry.index);
+            out.set(entry.index, entry.parts);
+          }
+          return out;
+        },
+      });
+
+      const loadedQ67 = (await tools.load_attempt_item.execute!(
+        { questionNumber: 67 },
+        { toolCallId: 'tc_q67', messages: [] } as never
+      )) as {
+        ok: boolean;
+        verifiedCitations?: Array<{ citationIndex: number; docTitle: string; headingPath: string }>;
+      };
+
+      expect(loadedQ67.ok).toBe(true);
+      expect(capturedExamCodes).toEqual(['demo-f']);
+      const titles = (loadedQ67.verifiedCitations ?? []).map((c) => c.docTitle);
+      expect(titles).toContain('Demo Exam Guide v1.0');
+      expect(titles).toContain('Agent SDK Loop');
+      expect(titles).not.toContain('Disallowed Claude Code Hooks');
+      expect(titles).not.toContain('Disallowed AF Exam Guide');
+      expect(updatedDocTitles).toContain('Demo Exam Guide v1.0');
+      expect(updatedDocTitles).toContain('Agent SDK Loop');
+      expect(updatedDocTitles).not.toContain('Disallowed Claude Code Hooks');
+      expect(updatedDocTitles).not.toContain('Disallowed AF Exam Guide');
+      expect(admittedIndices.sort((a, b) => a - b)).toEqual(
+        (loadedQ67.verifiedCitations ?? []).map((c) => c.citationIndex).sort((a, b) => a - b)
+      );
+    });
   });
 });
