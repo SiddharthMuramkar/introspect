@@ -2,8 +2,14 @@ import type {
   AssessmentFormKind,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
-import type { RetrievedChunk, SourceRef } from '@/lib/pinecone/client';
+import {
+  fetchCoreLessonSources,
+  resolvePineconeNamespace,
+  type RetrievedChunk,
+  type SourceRef,
+} from '@/lib/pinecone/client';
 import {
   markTutorSessionPreloaded,
   upsertTutorSessionCitations,
@@ -11,6 +17,7 @@ import {
 } from '@/lib/db/tutor-sessions';
 import {
   fetchLessonSources,
+  getPineconeAdapter,
   searchOfficialDocs,
 } from '@/lib/testing/adapters';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
@@ -80,7 +87,7 @@ export function getDebriefStrategy(formKind: AssessmentFormKind): DebriefStrateg
 function collectSourceRefsFromItems(items: DebriefPreloadedItemDTO[]): {
   exactRefs: SourceRef[];
   docSlugRefs: SourceRef[];
-  searchQueries: Array<{ query: string; taskStatement?: string; examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5' }>;
+  searchQueries: Array<{ query: string; taskStatement?: string; examDomain?: string }>;
 } {
   const exactRefs: SourceRef[] = [];
   const docSlugRefs: SourceRef[] = [];
@@ -89,7 +96,7 @@ function collectSourceRefsFromItems(items: DebriefPreloadedItemDTO[]): {
   const searchQueries: Array<{
     query: string;
     taskStatement?: string;
-    examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+    examDomain?: string;
   }> = [];
   const seenQueryKeys = new Set<string>();
 
@@ -120,18 +127,11 @@ function collectSourceRefsFromItems(items: DebriefPreloadedItemDTO[]): {
         .map((r) => r.label)
         .slice(0, 2)
         .join(' ');
-      const domainId =
-        item.domainId === 'd1' ||
-        item.domainId === 'd2' ||
-        item.domainId === 'd3' ||
-        item.domainId === 'd4' ||
-        item.domainId === 'd5'
-          ? item.domainId
-          : undefined;
+      const trimmedDomain = item.domainId?.trim();
       searchQueries.push({
         query: refTerms || item.explanationSummary.slice(0, 120) || item.stemMarkdown.slice(0, 120),
         taskStatement: item.primaryTaskStatementId,
-        examDomain: domainId,
+        examDomain: trimmedDomain || undefined,
       });
     }
   }
@@ -167,10 +167,41 @@ export async function ensureDebriefSessionPreloaded(params: {
   focusedItem: DebriefPreloadedItemDTO | null;
   activeNamespace?: string | null;
   corpusVersionHint?: string | null;
+  examCode?: string;
 }): Promise<number | undefined> {
   const { session, preloadedItems, focusedItem, activeNamespace, corpusVersionHint } = params;
+  const resolvedExamCode = normalizeExamCode(params.examCode ?? 'ccar-f');
 
-  const targetNamespace = session.pinnedCorpusNamespace || activeNamespace || undefined;
+  // Reject explicitly blank/whitespace namespaces everywhere (including ccar-f),
+  // and throw immediately whenever examCode !== 'ccar-f' and no namespace is provided.
+  if (typeof session.pinnedCorpusNamespace === 'string' && session.pinnedCorpusNamespace.trim() === '') {
+    resolvePineconeNamespace(session.pinnedCorpusNamespace, resolvedExamCode);
+  }
+  if (typeof activeNamespace === 'string' && activeNamespace.trim() === '') {
+    resolvePineconeNamespace(activeNamespace, resolvedExamCode);
+  }
+
+  const normalizedPinned =
+    typeof session.pinnedCorpusNamespace === 'string' && session.pinnedCorpusNamespace.trim() !== ''
+      ? session.pinnedCorpusNamespace.trim()
+      : undefined;
+  const normalizedActive =
+    typeof activeNamespace === 'string' && activeNamespace.trim() !== ''
+      ? activeNamespace.trim()
+      : undefined;
+
+  const targetNamespace = resolvePineconeNamespace(
+    normalizedPinned ?? normalizedActive,
+    resolvedExamCode
+  );
+
+  const fetchDebriefSources = (
+    refs: SourceRef[],
+    opts: { namespace: string; maxChunks: number; ruTracking?: { learnerId: string } }
+  ) =>
+    getPineconeAdapter()
+      ? fetchLessonSources(refs, opts)
+      : fetchCoreLessonSources(refs, { ...opts, examCode: resolvedExamCode });
 
   // If already preloaded on session creation, check only whether a newly focused item
   // (not in the original preloaded set) should add dynamic search_docs citations without
@@ -183,10 +214,10 @@ export async function ensureDebriefSessionPreloaded(params: {
     ) {
       try {
         const { exactRefs, docSlugRefs } = collectSourceRefsFromItems([focusedItem]);
-        const fetched = await fetchLessonSources(
+        const fetched = await fetchDebriefSources(
           exactRefs.length > 0 ? exactRefs : docSlugRefs,
           {
-            namespace: activeNamespace || targetNamespace,
+            namespace: normalizedActive ?? targetNamespace,
             maxChunks: 6,
             ruTracking: { learnerId: session.learnerId },
           }
@@ -196,7 +227,7 @@ export async function ensureDebriefSessionPreloaded(params: {
             session.id,
             fetched.chunks,
             'search_docs',
-            corpusVersionHint || activeNamespace || session.pinnedCorpusNamespace
+            corpusVersionHint || normalizedActive || targetNamespace
           );
         }
         return fetched.pineconeMs;
@@ -226,10 +257,10 @@ export async function ensureDebriefSessionPreloaded(params: {
   let totalPineconeMs = 0;
   const collected: RetrievedChunk[] = [];
   const candidateNamespaces =
-    activeNamespace && activeNamespace !== targetNamespace
-      ? [targetNamespace, activeNamespace]
+    normalizedActive && normalizedActive !== targetNamespace
+      ? [targetNamespace, normalizedActive]
       : [targetNamespace];
-  let resolvedCorpusVersion = corpusVersionHint || session.pinnedCorpusNamespace;
+  let resolvedCorpusVersion = corpusVersionHint || targetNamespace;
 
   try {
     let lastNamespaceErr: unknown = null;
@@ -238,7 +269,7 @@ export async function ensureDebriefSessionPreloaded(params: {
       try {
         // 1. Fetch exact authored section_key / doc_slug anchors against candidate namespace
         if (exactRefs.length > 0) {
-          const exactRes = await fetchLessonSources(exactRefs, {
+          const exactRes = await fetchDebriefSources(exactRefs, {
             namespace: ns,
             maxChunks: 16,
             ruTracking: { learnerId: session.learnerId },
@@ -249,7 +280,7 @@ export async function ensureDebriefSessionPreloaded(params: {
 
         // 2. If exact section anchors returned fewer chunks than referenced docs, fetch by doc_slug
         if (collected.length === 0 && docSlugRefs.length > 0) {
-          const slugRes = await fetchLessonSources(docSlugRefs, {
+          const slugRes = await fetchDebriefSources(docSlugRefs, {
             namespace: ns,
             maxChunks: 16,
             ruTracking: { learnerId: session.learnerId },
@@ -266,6 +297,7 @@ export async function ensureDebriefSessionPreloaded(params: {
               searchOfficialDocs(
                 {
                   query: q.query,
+                  examCode: resolvedExamCode,
                   examDomain: q.examDomain,
                   taskStatement: q.taskStatement,
                   mode: 'rrf2',

@@ -342,7 +342,7 @@ export interface PublicScenarioDTO {
 
 export interface GuideDifferenceDTO {
   diffId: string;
-  domainId: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+  domainId: string;
   examObjective: string;
   situation: string;
   examGuideSays: string;
@@ -1585,7 +1585,7 @@ export async function getGuideDifferences(
 
   let rows: Array<{
     diff_id: string;
-    domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+    domain_id: string;
     exam_objective: string;
     situation: string;
     exam_guide_says: string;
@@ -1603,7 +1603,7 @@ export async function getGuideDifferences(
   try {
     const res = await db.query<{
       diff_id: string;
-      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      domain_id: string;
       exam_objective: string;
       situation: string;
       exam_guide_says: string;

@@ -11,12 +11,13 @@ import type {
   ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
+import { isAllowedIndexedCorpusUrl } from '@/lib/content/exam-url-policy';
 import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
 import type { SourcePassagePart } from '@/lib/content/step-sources';
 import { getDbPool } from '@/lib/db/pool';
 import { TurnFencedError, upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type { SourceRef } from '@/lib/pinecone/client';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
@@ -234,14 +235,16 @@ async function loadPinnedScenariosForAttempt(
 function mapPinnedOutcomeRowToItem(
   row: RawPinnedOutcomeItemRow,
   scenarioById: Map<string, DebriefFocusedScenarioDTO>,
-  resolveTeachingSteps: (rawRefs: unknown) => ResultsTeachingStepDTO[]
+  resolveTeachingSteps: (rawRefs: unknown) => ResultsTeachingStepDTO[],
+  attemptExamId: string
 ): DebriefPreloadedItemDTO {
   const teachingSteps = resolveTeachingSteps(row.raw_teaching_steps_json);
   const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
     ? row.pinned_grading_source_refs_json
     : [];
+  const examCode = normalizeExamCode(attemptExamId);
   const verifiedSources = rawSources.filter(
-    (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
+    (s) => s && typeof s.url === 'string' && isAllowedIndexedCorpusUrl(s.url, examCode)
   );
   const sc = row.scenario_id ? scenarioById.get(row.scenario_id) : undefined;
   const pos = Number(row.item_position);
@@ -421,7 +424,7 @@ export async function loadAttemptItemForDebrief(params: {
       ? steps.filter((step) => params.openLessonIds!.has(step.lessonId))
       : [];
   };
-  const item = mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps);
+  const item = mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps, attempt.exam_id);
   const scenario = row.scenario_id ? scenarioById.get(row.scenario_id) ?? null : null;
 
   return {
@@ -543,7 +546,7 @@ export async function loadScenarioMissesForDebrief(params: {
       : [];
   };
   const allItems = rowsRes.rows.map((row) =>
-    mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps)
+    mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps, attempt.exam_id)
   );
   const totalCount = allItems.length;
   const correctCount = allItems.filter((i) => i.isCorrect).length;

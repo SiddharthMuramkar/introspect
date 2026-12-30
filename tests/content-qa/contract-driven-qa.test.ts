@@ -75,7 +75,10 @@ import type {
 } from '@/lib/content/schemas';
 import { summarizeStepSources, type SelectedStepSources } from '@/lib/content/step-sources';
 import { computeChunkSha256 } from '@/lib/lesson/citations';
-import { detectOutOfScopeSubtree } from '@/lib/lesson/official-urls';
+import {
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+  detectOutOfScopeSubtree,
+} from '@/lib/lesson/official-urls';
 import { runMigrations } from '@/lib/db/migrate';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
@@ -835,7 +838,7 @@ function buildDemoFPineconeFixtures(params: {
       docTitle: 'DEMO-F Exam Guide v1.0',
       sectionKey: 'exam-guide/demo-f-v1.0#overview',
       headingPath: 'Exam Guide > Overview',
-      citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview#overview',
+      citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=1`,
       sourcePortal: 'exam_guide',
       examDomains: ['demof-d1'],
       taskStatements: ['demof-ts-1'],
@@ -924,7 +927,7 @@ function buildStepSourcesForDemoLesson(params: {
           docSlug: 'exam-guide/demo-f-v1.0',
           docTitle: 'DEMO-F Exam Guide v1.0',
           headingPath: 'Exam Guide > Overview',
-          citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview#overview',
+          citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=1`,
           scopeStatus: 'official',
           corpusVersion: '2026-12-27',
           closestChunkId: 'chunk-demof-guide',
@@ -933,7 +936,7 @@ function buildStepSourcesForDemoLesson(params: {
               chunkId: 'chunk-demof-guide',
               chunkIndex: 0,
               contentSha256: computeChunkSha256(guideText),
-              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview#overview',
+              citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=1`,
               text: guideText,
             },
           ],
@@ -980,9 +983,15 @@ describe('Ticket #210 — Section 1: Contract-driven off-limits scope scanner & 
     );
     expect(/^\s*import\s+/m.test(officialUrlsSrc)).toBe(false);
 
-    // Custom examScopedRules on detectOutOfScopeSubtree replaces exam rules while keeping authored_content_forbidden active
+    // #211 Part 1: official-urls.ts removed ccar-f off-limits subtrees from Part 1 (only site-wide
+    // authored_content_forbidden runs by default), while passing examScopedRules enforces exam subtrees
     const streamingUrl = 'https://platform.claude.com/docs/en/build-with-claude/streaming';
-    expect(detectOutOfScopeSubtree(streamingUrl).excluded).toBe(true);
+    expect(detectOutOfScopeSubtree(streamingUrl).excluded).toBe(false);
+    expect(
+      detectOutOfScopeSubtree(streamingUrl, undefined, {
+        examScopedRules: ccarContract.offLimitsPolicy.excludedUrlSubtreeRules,
+      }).excluded
+    ).toBe(true);
     expect(detectOutOfScopeSubtree(streamingUrl, undefined, { examScopedRules: [] }).excluded).toBe(
       false
     );

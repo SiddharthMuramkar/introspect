@@ -56,6 +56,10 @@ import {
 import type { SelectedStepSources } from '@/lib/content/step-sources';
 import { runMigrations } from '@/lib/db/migrate';
 import { computeChunkSha256 } from '@/lib/lesson/citations';
+import {
+  CCDV_F_EXAM_GUIDE_PDF_URL,
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+} from '@/lib/lesson/official-urls';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import {
@@ -70,7 +74,7 @@ const DEMO_F_FIXTURE_DIR = path.resolve(process.cwd(), 'tests/fixtures/demo-f');
 
 const DEMO_F_GUIDE_DOC_SLUG = 'exam-guide/demo-f-v1.0';
 const DEMO_F_DOCS_SLUG_1 = 'platform/how-tool-use-works';
-const DEMO_F_DOCS_SLUG_2 = 'platform/structured-outputs';
+const DEMO_F_DOCS_SLUG_2 = 'platform/handling-stop-reasons';
 
 const DEMO_F_PRIVATE_SECRET_SENTINEL = 'PRIVATE_DEMOF_SECRET_STEM_TOKEN_ZXQ9471';
 
@@ -103,7 +107,7 @@ function createScenarioEnabledDemoFContract(): ExamContract {
     guestLessonId: 'demof-lesson-1',
     guide: {
       version: '1.0',
-      url: 'https://platform.claude.com/docs/en/build-with-claude/overview',
+      url: DEMO_F_EXAM_GUIDE_PDF_URL,
       docSlug: DEMO_F_GUIDE_DOC_SLUG,
       checkedDate: '2026-12-27',
     },
@@ -202,6 +206,48 @@ function createScenarioEnabledDemoFContract(): ExamContract {
       aboutExamExclusions: [],
     },
     allowedDocSlugs: [DEMO_F_GUIDE_DOC_SLUG, DEMO_F_DOCS_SLUG_1, DEMO_F_DOCS_SLUG_2],
+    corpusManifest: [
+      {
+        docSlug: DEMO_F_GUIDE_DOC_SLUG,
+        docTitle: 'DEMO-F v1.0 Exam Guide',
+        sourceUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
+        canonicalUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
+        sourcePortal: 'exam_guide',
+        examDomains: ['demof-d1', 'demof-d2'],
+        taskStatements: ['demof-ts-1', 'demof-ts-2', 'demof-ts-3', 'demof-ts-4'],
+        productArea: 'exam-guide',
+        scopeStatus: 'core',
+        kind: 'exam_guide_pdf',
+      },
+      {
+        docSlug: DEMO_F_DOCS_SLUG_1,
+        docTitle: 'Claude API — How Tool Use Works',
+        sourceUrl:
+          'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md',
+        canonicalUrl:
+          'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+        sourcePortal: 'platform_docs',
+        examDomains: ['demof-d1'],
+        taskStatements: ['demof-ts-1', 'demof-ts-2'],
+        productArea: 'anthropic-api',
+        scopeStatus: 'core',
+        kind: 'markdown',
+      },
+      {
+        docSlug: DEMO_F_DOCS_SLUG_2,
+        docTitle: 'Claude API — Handling Stop Reasons',
+        sourceUrl:
+          'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md',
+        canonicalUrl:
+          'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+        sourcePortal: 'platform_docs',
+        examDomains: ['demof-d2'],
+        taskStatements: ['demof-ts-3', 'demof-ts-4'],
+        productArea: 'anthropic-api',
+        scopeStatus: 'core',
+        kind: 'markdown',
+      },
+    ],
     sampleFingerprintCount: 3,
     goldenRetrievalQueries: [
       {
@@ -264,7 +310,7 @@ function buildDemoFPineconeAdapter(namespace: string): {
       sectionKey: `${DEMO_F_GUIDE_DOC_SLUG}#overview`,
       headingPath: 'DEMO-F v1.0 Exam Guide > Domain 1 & 2 Objectives',
       docTitle: 'DEMO-F v1.0 Exam Guide',
-      citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview#overview',
+      citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=1`,
       chunkText:
         'DEMO-F v1.0 Exam Guide objectives covering Messages API requests, tool definitions, structured JSON schema outputs, and validation.',
       chunkIndex: 0,
@@ -304,9 +350,9 @@ function buildDemoFPineconeAdapter(namespace: string): {
       docSlug: DEMO_F_DOCS_SLUG_2,
       sectionKey: `${DEMO_F_DOCS_SLUG_2}#json-schema`,
       headingPath: 'Structured Outputs > JSON Schema',
-      docTitle: 'Claude API — Structured Outputs',
+      docTitle: 'Claude API — Handling Stop Reasons',
       citationUrl:
-        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs#json-schema',
+        'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#json-schema',
       chunkText:
         'Constrain responses with strict JSON schema structured outputs and explicit nullable fields so extraction never invents missing schema values.',
       chunkIndex: 0,
@@ -372,7 +418,7 @@ function buildDemoFStepSources(
             docSlug: guideDocSlug,
             docTitle: 'DEMO-F v1.0 Exam Guide',
             headingPath: 'DEMO-F v1.0 Exam Guide > Objectives',
-            citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview#overview',
+            citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=1`,
             scopeStatus: 'official',
             corpusVersion: '2026-12-27',
             closestChunkId: 'demof_chunk_guide_1',
@@ -381,8 +427,7 @@ function buildDemoFStepSources(
                 chunkId: 'demof_chunk_guide_1',
                 chunkIndex: 0,
                 contentSha256: computeChunkSha256(guideText),
-                citationUrl:
-                  'https://platform.claude.com/docs/en/build-with-claude/overview#overview',
+                citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=1`,
                 text: guideText,
               },
             ],
@@ -798,7 +843,7 @@ async function createDemoFFixture(options: {
     const url =
       lessonIdx === 1
         ? 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#tool-definitions'
-        : 'https://platform.claude.com/docs/en/build-with-claude/structured-outputs#json-schema';
+        : 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#json-schema';
     return [
       {
         id: `fact_${lessonIdx}_1`,
@@ -1232,6 +1277,7 @@ async function createDemoFFixture(options: {
 async function createUnregisteredCcdvFFixture(namespace: string): Promise<{
   dir: string;
   lessons: LessonDocument[];
+  contract: ExamContract;
   stepSources: SelectedStepSources[];
   goldenQueries: GoldenRetrievalQuery[];
   pineconeAdapter: PineconeTestAdapter;
@@ -1391,13 +1437,125 @@ async function createUnregisteredCcdvFFixture(namespace: string): Promise<{
   };
   await fs.writeFile(path.join(dir, 'release-manifest.yaml'), stringifyYaml(manifest), 'utf8');
 
-  const { adapter: pineconeAdapter } = buildDemoFPineconeAdapter(namespace);
+  const { chunks: baseChunks } = buildDemoFPineconeAdapter(namespace);
+  const ccdvfChunks: RetrievedChunk[] = baseChunks.map((chunk) =>
+    chunk.docSlug === DEMO_F_GUIDE_DOC_SLUG
+      ? {
+          ...chunk,
+          id: 'ccdvf_chunk_guide_1',
+          docSlug: guideSlug,
+          sectionKey: `${guideSlug}#overview`,
+          docTitle: 'CCDV-F v1.0 Exam Guide',
+          citationUrl: `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=1`,
+          examDomains: ['ccdvf-d1'],
+          taskStatements: ['ccdvf-ts-1'],
+        }
+      : {
+          ...chunk,
+          examDomains: ['ccdvf-d1'],
+          taskStatements: ['ccdvf-ts-1'],
+        }
+  );
+  const ccdvfStepSources = buildDemoFStepSources([lesson], guideSlug).map((step) => ({
+    ...step,
+    sources: step.sources.map((src) =>
+      src.origin === 'exam_guide'
+        ? {
+            ...src,
+            citationUrl: `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=1`,
+            parts: src.parts.map((p) => ({ ...p, citationUrl: `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=1` })),
+          }
+        : src
+    ),
+  }));
+  const ccdvfContract: ExamContract = {
+    ...createScenarioEnabledDemoFContract(),
+    examCode: 'ccdv-f',
+    guideVersion: '1.0',
+    aliases: ['CCDV-F'],
+    idPrefix: 'ccdvf-',
+    widgetPrefix: 'ccdvf_',
+    liveRowId: 2,
+    fullName: 'Claude Certified Developer – Foundations',
+    shortName: 'Developer – Foundations',
+    blueprintLabel: 'CCDV-F v1.0',
+    guestLessonId: 'ccdvf-lesson-1',
+    guide: {
+      version: '1.0',
+      url: CCDV_F_EXAM_GUIDE_PDF_URL,
+      docSlug: guideSlug,
+      checkedDate: '2026-12-27',
+    },
+    examDomains: [
+      {
+        domainId: 'ccdvf-d1',
+        title: 'API Fundamentals',
+        weightPercent: 100,
+        plainLabel: 'API fundamentals',
+        displayOrder: 1,
+      },
+    ],
+    taskStatements: [
+      {
+        taskStatementId: 'ccdvf-ts-1',
+        domainId: 'ccdvf-d1',
+        title: 'Send well-formed Messages API requests',
+        learner_label: 'Building well-formed Messages API requests',
+        displayOrder: 1,
+      },
+    ],
+    allowedDocSlugs: [guideSlug, DEMO_F_DOCS_SLUG_1, DEMO_F_DOCS_SLUG_2],
+    corpusManifest: [
+      {
+        docSlug: guideSlug,
+        docTitle: 'CCDV-F v1.0 Exam Guide',
+        sourceUrl: CCDV_F_EXAM_GUIDE_PDF_URL,
+        canonicalUrl: CCDV_F_EXAM_GUIDE_PDF_URL,
+        sourcePortal: 'exam_guide',
+        examDomains: ['ccdvf-d1'],
+        taskStatements: ['ccdvf-ts-1'],
+        productArea: 'exam-guide',
+        scopeStatus: 'core',
+        kind: 'exam_guide_pdf',
+      },
+      {
+        docSlug: DEMO_F_DOCS_SLUG_1,
+        docTitle: 'Claude API — How Tool Use Works',
+        sourceUrl:
+          'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md',
+        canonicalUrl:
+          'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+        sourcePortal: 'platform_docs',
+        examDomains: ['ccdvf-d1'],
+        taskStatements: ['ccdvf-ts-1'],
+        productArea: 'anthropic-api',
+        scopeStatus: 'core',
+        kind: 'markdown',
+      },
+      {
+        docSlug: DEMO_F_DOCS_SLUG_2,
+        docTitle: 'Claude API — Handling Stop Reasons',
+        sourceUrl:
+          'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md',
+        canonicalUrl:
+          'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+        sourcePortal: 'platform_docs',
+        examDomains: ['ccdvf-d1'],
+        taskStatements: ['ccdvf-ts-1'],
+        productArea: 'anthropic-api',
+        scopeStatus: 'core',
+        kind: 'markdown',
+      },
+    ],
+    testOnly: false,
+  };
   return {
     dir,
     lessons: [lesson],
-    stepSources: buildDemoFStepSources([lesson], guideSlug),
+    contract: ccdvfContract,
+    stepSources: ccdvfStepSources,
     goldenQueries: buildDemoFGoldenQueries(),
-    pineconeAdapter,
+    pineconeAdapter: createInMemoryPineconeAdapter(ccdvfChunks, { namespace }),
     cleanup: () => fs.rm(dir, { recursive: true, force: true }),
   };
 }
@@ -3148,6 +3306,7 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
         namespace: 'ns-status-ccdvf',
         databaseUrl: db.connectionString,
         releaseProfile: 'hidden_course',
+        examContractOverride: ccdvF.contract,
         pineconeAdapter: ccdvF.pineconeAdapter,
         goldenQueries: ccdvF.goldenQueries,
         stepSources: ccdvF.stepSources,
@@ -3158,6 +3317,7 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
         namespace: 'ns-status-ccdvf',
         databaseUrl: db.connectionString,
         releaseProfile: 'hidden_course',
+        examContractOverride: ccdvF.contract,
         pineconeAdapter: ccdvF.pineconeAdapter,
         goldenQueries: ccdvF.goldenQueries,
       });

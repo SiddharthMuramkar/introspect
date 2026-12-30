@@ -1,8 +1,20 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  getExamContract,
+  hasExamContract,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import {
+  isAllowedIndexedCorpusUrl,
+  type PolicyManifestEntry,
+} from '@/lib/content/exam-url-policy';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
+import {
   DEFAULT_READ_NAMESPACE,
   fetchCoreLessonSources,
+  resolvePineconeNamespace,
   searchDocs,
   type PineconeSearchTransport,
   type RetrievedChunk,
@@ -10,7 +22,7 @@ import {
   type SearchDocsResult,
   type SourceRef,
 } from './client';
-import { CURATED_CORPUS_MANIFEST, isApprovedCitationUrl } from './corpus-manifest';
+import { CURATED_CORPUS_MANIFEST, type CuratedDocEntry } from './corpus-manifest';
 import {
   GOLDEN_RETRIEVAL_QUERIES,
   type GoldenRetrievalQuery,
@@ -84,6 +96,7 @@ export interface ModeEvalReport {
 
 export interface RetrievalEvalReport {
   evaluatedAt: string;
+  examCode: ExamCode;
   namespace: string;
   queryCount: number;
   thresholds: {
@@ -99,6 +112,11 @@ export interface RetrievalEvalReport {
 
 export interface RunRetrievalEvalOptions {
   namespace?: string;
+  examCode?: string;
+  guideVersion?: string;
+  contract?: ExamContract | null;
+  manifest?: ReadonlyArray<CuratedDocEntry>;
+  env?: GuideUrlGateEnv;
   modes?: RetrievalEvalMode[];
   queries?: ReadonlyArray<GoldenRetrievalQuery>;
   requiredAnchors?: ReadonlyArray<SourceRef>;
@@ -110,7 +128,7 @@ export interface RunRetrievalEvalOptions {
     options?: { namespace?: string; maxChunks?: number }
   ) => Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }>;
   searchTransport?: PineconeSearchTransport;
-  /** Optional server-side URL allowlist predicate bypassing `isApprovedCitationUrl` when injected (#207). */
+  /** Optional server-side URL allowlist predicate bypassing Part 2 Indexed-corpus default when injected. */
   isAllowedUrl?: (url: string, docSlug: string) => boolean;
 }
 
@@ -123,19 +141,17 @@ export function percentile(values: ReadonlyArray<number>, p: number): number {
 
 function hasValidSectionCitationUrl(
   chunk: RetrievedChunk,
-  isAllowedUrl?: (url: string, docSlug: string) => boolean
+  isAllowedUrl: (url: string, docSlug: string) => boolean,
+  manifest: ReadonlyArray<PolicyManifestEntry>
 ): boolean {
-  const urlOk = isAllowedUrl
-    ? Boolean(chunk.citationUrl) && isAllowedUrl(chunk.citationUrl, chunk.docSlug)
-    : Boolean(chunk.citationUrl) && isApprovedCitationUrl(chunk.citationUrl);
-  if (!urlOk) {
+  if (!chunk.citationUrl || !isAllowedUrl(chunk.citationUrl, chunk.docSlug)) {
     return false;
   }
   try {
     const parsed = new URL(chunk.citationUrl);
     if (parsed.hash.length > 1) return true;
     // The HTML chunker uses the article URL when a heading has no HTML ID.
-    return CURATED_CORPUS_MANIFEST.some((entry) =>
+    return manifest.some((entry) =>
       entry.kind === 'html_article' &&
       entry.docSlug === chunk.docSlug &&
       entry.canonicalUrl === chunk.citationUrl
@@ -149,7 +165,8 @@ async function checkRequiredAnchors(
   requiredAnchors: ReadonlyArray<SourceRef>,
   namespace: string,
   fetchRefsFn: NonNullable<RunRetrievalEvalOptions['fetchRefsFn']>,
-  isAllowedUrl?: (url: string, docSlug: string) => boolean
+  isAllowedUrl: (url: string, docSlug: string) => boolean,
+  manifest: ReadonlyArray<PolicyManifestEntry>
 ): Promise<AnchorRegression[]> {
   if (requiredAnchors.length === 0) return [];
   const regressions: AnchorRegression[] = [];
@@ -173,16 +190,12 @@ async function checkRequiredAnchors(
   const allChunks = Array.from(fetchedChunksById.values());
   const presentSectionKeys = new Set(
     allChunks
-      .filter((c) => hasValidSectionCitationUrl(c, isAllowedUrl))
+      .filter((c) => hasValidSectionCitationUrl(c, isAllowedUrl, manifest))
       .map((c) => c.sectionKey)
   );
   const presentDocSlugs = new Set(
     allChunks
-      .filter((c) =>
-        isAllowedUrl
-          ? Boolean(c.citationUrl) && isAllowedUrl(c.citationUrl, c.docSlug)
-          : isApprovedCitationUrl(c.citationUrl)
-      )
+      .filter((c) => Boolean(c.citationUrl) && isAllowedUrl(c.citationUrl, c.docSlug))
       .map((c) => c.docSlug)
   );
 
@@ -207,8 +220,14 @@ async function checkRequiredAnchors(
   return regressions;
 }
 
+function defaultGuideVersionForEvalExam(examCode: ExamCode): string | undefined {
+  if (examCode === 'ccar-f') return '1.2';
+  if (examCode === 'demo-f') return '1.0';
+  return undefined;
+}
+
 /**
- * Runs the 25–30 labeled golden retrieval evaluation against a candidate Pinecone namespace
+ * Runs the labeled golden retrieval evaluation against a candidate per-exam Pinecone namespace
  * (or injectable Pinecone adapter seam) and evaluates release gates:
  * - Recall@5 >= 90%
  * - MRR@5 >= 0.75
@@ -218,22 +237,72 @@ async function checkRequiredAnchors(
 export async function runRetrievalEval(
   options: RunRetrievalEvalOptions = {}
 ): Promise<RetrievalEvalReport> {
-  const namespace = options.namespace ?? DEFAULT_READ_NAMESPACE;
+  const examCode = normalizeExamCode(options.examCode ?? options.contract?.examCode ?? 'ccar-f');
+  const namespace = resolvePineconeNamespace(options.namespace, examCode);
   const modes: RetrievalEvalMode[] = options.modes ?? ['rrf2'];
-  const queries = options.queries ?? GOLDEN_RETRIEVAL_QUERIES;
+
+  const requestedGuideVersion =
+    options.guideVersion?.trim() ||
+    options.contract?.guideVersion ||
+    defaultGuideVersionForEvalExam(examCode);
+  const contract: ExamContract | null =
+    options.contract ??
+    (requestedGuideVersion && hasExamContract(examCode, requestedGuideVersion)
+      ? getExamContract(examCode, requestedGuideVersion)
+      : null);
+  const effectiveGuideVersion = requestedGuideVersion ?? contract?.guideVersion;
+
+  const manifest: ReadonlyArray<PolicyManifestEntry> =
+    options.manifest ??
+    contract?.corpusManifest ??
+    (examCode === 'ccar-f' ? CURATED_CORPUS_MANIFEST : []);
+
+  const queries =
+    options.queries ??
+    (contract && contract.goldenRetrievalQueries.length > 0
+      ? contract.goldenRetrievalQueries
+      : examCode === 'ccar-f'
+        ? GOLDEN_RETRIEVAL_QUERIES
+        : null);
+  if (!queries || queries.length === 0) {
+    throw new Error(`No golden retrieval queries available for exam "${examCode}"`);
+  }
+
+  const effectiveIsAllowedUrl =
+    options.isAllowedUrl ??
+    ((url: string, docSlug: string) =>
+      isAllowedIndexedCorpusUrl(url, examCode, {
+        guideVersion: effectiveGuideVersion,
+        contract: contract ?? undefined,
+        manifest,
+        docSlug,
+        env: options.env,
+      }));
+
   const enforceLatencyGate = options.enforceLatencyGate !== false;
   const warmupCount = options.warmupCount ?? 1;
+  const policyForward = {
+    examCode,
+    guideVersion: effectiveGuideVersion,
+    contract: contract ?? undefined,
+    manifest,
+    env: options.env,
+  };
   const searchFn =
     options.searchFn ??
     ((params) =>
-      searchDocs(params, {
-        ...(options.searchTransport ? { transport: options.searchTransport } : {}),
-        ruTracking: { enabled: false },
-      }));
+      searchDocs(
+        { ...policyForward, ...params },
+        {
+          ...(options.searchTransport ? { transport: options.searchTransport } : {}),
+          ruTracking: { enabled: false },
+        }
+      ));
   const fetchRefsFn =
     options.fetchRefsFn ??
     ((refs, opts) =>
       fetchCoreLessonSources(refs, {
+        ...policyForward,
         ...opts,
         ...(options.searchTransport ? { transport: options.searchTransport } : {}),
         ruTracking: { enabled: false },
@@ -243,10 +312,12 @@ export async function runRetrievalEval(
     options.requiredAnchors ?? [],
     namespace,
     fetchRefsFn,
-    options.isAllowedUrl
+    effectiveIsAllowedUrl,
+    manifest
   );
 
   const modeReports: ModeEvalReport[] = [];
+  const forwardExamCodeOnSearch = Boolean(options.examCode || options.contract);
 
   for (const mode of modes) {
     // Unmeasured warmup calls so p95 reflects warm connection/index latency
@@ -257,6 +328,7 @@ export async function runRetrievalEval(
           mode,
           topK: 5,
           namespace,
+          ...(forwardExamCodeOnSearch ? { examCode } : {}),
         }).catch(() => {});
       }
     }
@@ -271,17 +343,18 @@ export async function runRetrievalEval(
         query: q.query,
         examDomain: q.examDomain,
         productArea: q.productArea,
-        symbols: q.symbols,
+        symbols: q.symbols ? [...q.symbols] : undefined,
         mode,
         topK: 5,
         namespace,
+        ...(forwardExamCodeOnSearch ? { examCode } : {}),
       });
       const wallMs = Math.round(performance.now() - t0);
       resolvedNamespace = res.resolvedNamespace || resolvedNamespace;
 
       const top5 = res.chunks.slice(0, 5);
       for (const chunk of top5) {
-        if (!hasValidSectionCitationUrl(chunk)) {
+        if (!hasValidSectionCitationUrl(chunk, effectiveIsAllowedUrl, manifest)) {
           anchorRegressions.push({
             kind: 'invalid_citation_url',
             ref: chunk.sectionKey || chunk.id,
@@ -337,7 +410,7 @@ export async function runRetrievalEval(
         unscopedRetryUsed: res.unscopedRetryUsed,
         top5DocSlugs: top5Slugs,
         top5SectionKeys,
-        expectedDocSlugs: q.expectedDocSlugs,
+        expectedDocSlugs: [...q.expectedDocSlugs],
       });
     }
 
@@ -437,6 +510,7 @@ export async function runRetrievalEval(
 
   return {
     evaluatedAt: new Date().toISOString(),
+    examCode,
     namespace,
     queryCount: queries.length,
     thresholds: {
@@ -515,6 +589,9 @@ export interface RunEvalRetrievalCliDeps {
   searchFn?: RunRetrievalEvalOptions['searchFn'];
   fetchRefsFn?: RunRetrievalEvalOptions['fetchRefsFn'];
   queries?: ReadonlyArray<GoldenRetrievalQuery>;
+  contractOverride?: ExamContract;
+  manifestOverride?: ReadonlyArray<CuratedDocEntry>;
+  env?: GuideUrlGateEnv;
 }
 
 /**
@@ -525,7 +602,9 @@ export async function runEvalRetrievalCli(
   argv: ReadonlyArray<string>,
   deps?: RunEvalRetrievalCliDeps
 ): Promise<{ exitCode: number; report: RetrievalEvalReport; markdown: string }> {
-  let namespace = process.env.PINECONE_NAMESPACE || DEFAULT_READ_NAMESPACE;
+  let explicitNamespace: string | undefined;
+  let rawExam: string | undefined;
+  let guideVersion: string | undefined;
   let modes: RetrievalEvalMode[] = ['rrf2'];
   let outJsonPath: string | undefined;
   let outMdPath: string | undefined;
@@ -535,7 +614,17 @@ export async function runEvalRetrievalCli(
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--namespace') {
-      namespace = argv[++i] ?? '';
+      explicitNamespace = argv[++i] ?? '';
+    } else if (arg === '--exam') {
+      rawExam = argv[++i] ?? '';
+      if (!rawExam.trim()) {
+        throw new Error('Missing exam code for --exam');
+      }
+    } else if (arg === '--guide-version') {
+      guideVersion = argv[++i] ?? '';
+      if (!guideVersion.trim()) {
+        throw new Error('Missing version for --guide-version');
+      }
     } else if (arg === '--modes') {
       const raw = (argv[++i] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
       const validModes = new Set<RetrievalEvalMode>(['rrf2', 'rrf3', 'rrf2_rerank']);
@@ -556,12 +645,21 @@ export async function runEvalRetrievalCli(
       enforceLatencyGate = false;
     } else if (arg === '--help' || arg === '-h') {
       throw new Error(
-        'Usage: tsx scripts/eval-retrieval.ts [--namespace <ns>] [--modes rrf2,rrf3,rrf2_rerank] [--anchors-json <path>] [--out-json <path>] [--out-md <path>] [--skip-latency-gate]'
+        'Usage: tsx scripts/eval-retrieval.ts [--exam <code>] [--guide-version <ver>] [--namespace <ns>] [--modes rrf2,rrf3,rrf2_rerank] [--anchors-json <path>] [--out-json <path>] [--out-md <path>] [--skip-latency-gate]'
       );
     } else {
       throw new Error(`Unknown flag "${arg}"`);
     }
   }
+
+  const examCode = normalizeExamCode(rawExam ?? deps?.contractOverride?.examCode ?? 'ccar-f');
+  const candidateNamespace =
+    explicitNamespace !== undefined
+      ? explicitNamespace
+      : examCode === 'ccar-f'
+        ? process.env.PINECONE_NAMESPACE || DEFAULT_READ_NAMESPACE
+        : undefined;
+  const namespace = resolvePineconeNamespace(candidateNamespace, examCode);
 
   let requiredAnchors: SourceRef[] = [];
   if (anchorsJsonPath) {
@@ -573,6 +671,11 @@ export async function runEvalRetrievalCli(
 
   const report = await runRetrievalEval({
     namespace,
+    examCode,
+    guideVersion,
+    contract: deps?.contractOverride,
+    manifest: deps?.manifestOverride,
+    env: deps?.env,
     modes,
     queries: deps?.queries,
     requiredAnchors,

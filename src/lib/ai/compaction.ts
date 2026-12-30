@@ -333,6 +333,7 @@ export function buildLessonImmutableSystemPrompt(params: {
   outOfScopeRules: OutOfScopeRuleSummary[];
   facts?: readonly LessonFact[];
   guideDifferences?: readonly LessonGuideDifference[];
+  examGuideVersion?: string;
   sources?: Parameters<typeof officialSourcesSection>[1];
 }): string {
   return `${lessonIdentitySection(params.lesson)}
@@ -351,7 +352,7 @@ ${lessonViewRulesSection(lessonOpenQuestionViewRules())}
 
 ${lessonLookupAndScopeSection(params.outOfScopeRules)}
 
-${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}${lessonGuideDifferencesBlock(params.guideDifferences ?? [], params.facts ?? [])}
+${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}${lessonGuideDifferencesBlock(params.guideDifferences ?? [], params.facts ?? [], params.examGuideVersion)}
 
 ${officialSourcesSection(params.preloadedCitations, params.sources)}`;
 }

@@ -1,6 +1,19 @@
 import type { Pool, PoolClient } from 'pg';
-import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
-import { listRegisteredExams } from '@/lib/content/exam-registry';
+import {
+  getExamContract,
+  hasExamContract,
+  listRegisteredExamContracts,
+} from '@/lib/content/exam-contracts';
+import {
+  listRegisteredExams,
+  normalizeExamCode,
+} from '@/lib/content/exam-registry';
+import {
+  buildCanonicalUrlForManifestRef,
+  isAllowedIndexedCorpusUrl,
+  type PolicyExamContractLike,
+  type PolicyManifestEntry,
+} from '@/lib/content/exam-url-policy';
 import {
   activeReleaseForExam,
   examOfAttempt,
@@ -23,7 +36,7 @@ import {
 } from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
 import {
   computeLearnerMasteryWithContext,
   loadReleaseMasteryContext,
@@ -34,7 +47,6 @@ import {
 } from '@/lib/mastery';
 import {
   CURATED_CORPUS_MANIFEST,
-  isApprovedCitationUrl,
   type CuratedDocEntry,
 } from '@/lib/pinecone/corpus-manifest';
 import type { ClientCalendarContext } from '@/lib/recall/calendar';
@@ -310,16 +322,53 @@ interface RawSourceRefLike {
   scopeConstraint?: unknown;
 }
 
+export interface ResolveVerifiedGradingSourceRefsOptions {
+  /** Exam code owning the graded item (defaults to `'ccar-f'` for legacy callers). */
+  examCode?: string;
+  /** Guide version for contract lookup (defaults to `'1.2'` for `ccar-f`, `'1.0'` for `demo-f`). */
+  guideVersion?: string;
+  /** Optional explicit exam contract override. */
+  contract?: PolicyExamContractLike | null;
+  /** Optional explicit corpus manifest override (e.g. synthetic test manifests). */
+  manifest?: ReadonlyArray<PolicyManifestEntry>;
+  /** Optional env override for deterministic testing of the test-only guide URL gate. */
+  env?: GuideUrlGateEnv;
+}
+
 /**
  * Deterministically resolves authored `grading_source_refs_json` (`section_key` or `doc_slug`)
- * to verified canonical official documentation URLs from the curated corpus manifest.
- * Strictly filters through BOTH `isApprovedCitationUrl` and `isAllowedOfficialUrl` so
- * unallowlisted or out-of-scope URLs are never persisted or displayed.
+ * to verified canonical official documentation URLs from the exam's non-`linkOnly` corpusManifest.
+ * Strictly filters through Part 2's Indexed-corpus URL policy (`isAllowedIndexedCorpusUrl`) so
+ * unmanifested, `linkOnly: true`, cross-exam, or out-of-scope URLs are never persisted or displayed.
  */
 export function resolveVerifiedGradingSourceRefs(
-  rawRefs: unknown
+  rawRefs: unknown,
+  options?: ResolveVerifiedGradingSourceRefsOptions
 ): ResultsVerifiedSourceRefDTO[] {
   if (!Array.isArray(rawRefs)) return [];
+
+  const examCode = normalizeExamCode(
+    options?.examCode ?? options?.contract?.examCode ?? 'ccar-f'
+  );
+  const guideVersion =
+    options?.guideVersion?.trim() ||
+    options?.contract?.guideVersion ||
+    (examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : undefined);
+  const contract: PolicyExamContractLike | null =
+    options?.contract !== undefined
+      ? options.contract
+      : guideVersion && hasExamContract(examCode, guideVersion)
+        ? getExamContract(examCode, guideVersion)
+        : null;
+  const manifest: ReadonlyArray<PolicyManifestEntry> =
+    options?.manifest ??
+    contract?.corpusManifest ??
+    (examCode === 'ccar-f' ? CURATED_CORPUS_MANIFEST : []);
+
+  const manifestBySlug: ReadonlyMap<string, PolicyManifestEntry> =
+    manifest === CURATED_CORPUS_MANIFEST
+      ? MANIFEST_BY_SLUG
+      : new Map(manifest.map((entry) => [entry.docSlug, entry] as const));
 
   const resolved: ResultsVerifiedSourceRefDTO[] = [];
   const seenUrls = new Set<string>();
@@ -350,31 +399,36 @@ export function resolveVerifiedGradingSourceRefs(
     const docSlug = hashIdx >= 0 ? refValue.slice(0, hashIdx) : refValue;
     const anchor = hashIdx >= 0 ? refValue.slice(hashIdx + 1) : null;
 
-    const manifestEntry = MANIFEST_BY_SLUG.get(docSlug);
-    if (!manifestEntry) continue;
+    const manifestEntry = manifestBySlug.get(docSlug);
+    if (!manifestEntry || manifestEntry.linkOnly === true) continue;
 
-    let url: string;
+    const url = buildCanonicalUrlForManifestRef(manifestEntry, anchor);
+    const docTitle = manifestEntry.docTitle ?? manifestEntry.docSlug;
     let label: string;
 
     if (manifestEntry.kind === 'exam_guide_pdf') {
-      const pageMatch = anchor?.match(/^page[-=](\d+)/i);
+      const pageMatch = anchor?.match(/^page[-=]([1-9]\d*)(?:$|[-_])/i);
       const pageNum = pageMatch ? Number.parseInt(pageMatch[1], 10) : null;
       if (pageNum && Number.isFinite(pageNum) && pageNum > 0) {
-        url = `${manifestEntry.canonicalUrl}#page=${pageNum}`;
-        label = `${manifestEntry.docTitle} (p. ${pageNum})`;
+        label = `${docTitle} (p. ${pageNum})`;
       } else {
-        url = manifestEntry.canonicalUrl;
-        label = manifestEntry.docTitle;
+        label = docTitle;
       }
     } else if (anchor && anchor.length > 0) {
-      url = `${manifestEntry.canonicalUrl}#${anchor}`;
-      label = `${manifestEntry.docTitle} — ${formatAnchorLabel(anchor)}`;
+      label = `${docTitle} — ${formatAnchorLabel(anchor)}`;
     } else {
-      url = manifestEntry.canonicalUrl;
-      label = manifestEntry.docTitle;
+      label = docTitle;
     }
 
-    if (!isApprovedCitationUrl(url) || !isAllowedOfficialUrl(url)) {
+    if (
+      !isAllowedIndexedCorpusUrl(url, examCode, {
+        guideVersion,
+        contract,
+        manifest,
+        docSlug,
+        env: options?.env,
+      })
+    ) {
       continue;
     }
 
@@ -385,7 +439,7 @@ export function resolveVerifiedGradingSourceRefs(
       refType,
       refValue,
       label,
-      docTitle: manifestEntry.docTitle,
+      docTitle,
       url,
       scopeConstraint,
     });
@@ -537,13 +591,13 @@ export async function gradeAttemptInTx(
   //    concurrent Content Release cutover can NEVER mix two releases and we never repeat
   //    static release/lineage queries under `learners FOR UPDATE`.
   let pinnedActiveMasteryReleaseId: string | null = null;
-  let attemptExamId: string | null = null;
+  const relExamRes = await client.query<{ exam_id: string }>(
+    `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+    [ctx.pinnedContentReleaseId]
+  );
+  const attemptExamId: string | null = relExamRes.rows[0]?.exam_id ?? null;
+  const attemptExamCode = attemptExamId ? normalizeExamCode(attemptExamId) : 'ccar-f';
   if (appliesToMastery) {
-    const relExamRes = await client.query<{ exam_id: string }>(
-      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
-      [ctx.pinnedContentReleaseId]
-    );
-    attemptExamId = relExamRes.rows[0]?.exam_id ?? null;
     const sameExamActive = attemptExamId
       ? await activeReleaseForExam(attemptExamId, client)
       : null;
@@ -748,7 +802,10 @@ export async function gradeAttemptInTx(
     const resolvedTopicId =
       ctx.topicId ?? topicIdByTaskStatementId.get(row.primary_task_statement_id) ?? null;
 
-    const pinnedGradingSourceRefs = resolveVerifiedGradingSourceRefs(row.grading_source_refs_json);
+    const pinnedGradingSourceRefs = resolveVerifiedGradingSourceRefs(
+      row.grading_source_refs_json,
+      { examCode: attemptExamCode }
+    );
 
     gradedRows.push({
       itemPosition: pos,
@@ -1705,6 +1762,7 @@ export async function getAttemptResultsForLearner(
       form_kind: AssessmentFormKind;
       topic_id: string | null;
       pinned_content_release_id: string;
+      exam_id: string | null;
       status: AttemptStatus;
       is_practice: boolean;
       started_at: Date | string;
@@ -1725,6 +1783,7 @@ export async function getAttemptResultsForLearner(
          a.form_kind,
          a.topic_id,
          a.pinned_content_release_id,
+         cr.exam_id AS exam_id,
          a.status,
          a.is_practice,
          a.started_at,
@@ -1738,6 +1797,8 @@ export async function getAttemptResultsForLearner(
          sibling_tests.test_number,
          sibling_tests.total_tests_in_topic
        FROM attempts a
+       LEFT JOIN content_releases cr
+         ON cr.id = a.pinned_content_release_id
        LEFT JOIN assessment_forms af
          ON af.content_release_id = a.pinned_content_release_id
         AND af.form_id = a.form_id
@@ -1874,14 +1935,15 @@ export async function getAttemptResultsForLearner(
 
   const isCourseOpen = options?.isCourseOpen !== false;
   const openLessonIds = options?.openLessonIds ?? null;
+  const attemptExamCode = attempt.exam_id ? normalizeExamCode(attempt.exam_id) : 'ccar-f';
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
       ? row.pinned_grading_source_refs_json
       : [];
-    // Defense-in-depth: re-verify official URL allowlist on read as well
+    // Defense-in-depth: re-verify Part 2 Indexed-corpus URL policy on read as well
     const verifiedSources = rawSources.filter(
-      (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
+      (s) => s && typeof s.url === 'string' && isAllowedIndexedCorpusUrl(s.url, attemptExamCode)
     );
     const guideDifference: ResultsGuideDifferenceDTO | undefined =
       row.guide_diff_exam_guide_says && row.guide_diff_today_says

@@ -521,32 +521,26 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
       }))
     );
 
-    // 2. Exam-scoped URL-subtree rules (8 rules; global authored_content_forbidden stays site-wide)
-    const expectedExamSubtreeRules = OUT_OF_SCOPE_SUBTREE_RULES.filter(
-      (r) => r.ruleId !== 'authored_content_forbidden'
-    );
-    expect(expectedExamSubtreeRules).toHaveLength(8);
+    // 2. Exam-scoped URL-subtree rules (8 ccar-f rules in contract; global Part 1 keeps only authored_content_forbidden after #211)
+    expect(OUT_OF_SCOPE_SUBTREE_RULES.map((r) => r.ruleId)).toEqual([
+      'authored_content_forbidden',
+    ]);
     expect(c.offLimitsPolicy.excludedUrlSubtreeRules).toHaveLength(8);
     expect(
       c.offLimitsPolicy.excludedUrlSubtreeRules.some(
         (r) => r.ruleId === 'authored_content_forbidden'
       )
     ).toBe(false);
-    expect(
-      c.offLimitsPolicy.excludedUrlSubtreeRules.map((r) => ({
-        ruleId: r.ruleId,
-        description: r.description,
-        source: r.pattern.source,
-        flags: r.pattern.flags,
-      }))
-    ).toEqual(
-      expectedExamSubtreeRules.map((r) => ({
-        ruleId: r.ruleId,
-        description: r.description,
-        source: r.pattern.source,
-        flags: r.pattern.flags,
-      }))
-    );
+    expect(c.offLimitsPolicy.excludedUrlSubtreeRules.map((r) => r.ruleId)).toEqual([
+      'sec17_third_party_cloud_providers',
+      'sec17_voice_and_audio',
+      'sec17_admin_enterprise_iam_sso_billing',
+      'sec17_non_ccaf_exams',
+      'sec17_streaming_and_sse',
+      'sec17_vision_multimodal_computer_use',
+      'sec17_embeddings_and_finetuning',
+      'sec17_remote_mcp_hosting',
+    ]);
 
     // 3. About-the-exam exclusion items (7 UI items)
     expect(c.offLimitsPolicy.aboutExamExclusions).toHaveLength(7);
