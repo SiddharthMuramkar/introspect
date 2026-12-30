@@ -38,18 +38,23 @@ import {
 } from '@/lib/lesson/official-urls';
 import { CURATED_CORPUS_MANIFEST } from '@/lib/pinecone/corpus-manifest';
 import {
-  CANONICAL_EXAM_GUIDE_SAMPLE_COUNT,
   detectDuplicateAndSampleMatches,
   getDefaultSampleFingerprintRelPaths,
-  loadSampleFingerprintsFile,
+  inferGuideLabelFromFingerprintPath,
+  loadSampleFingerprintsFileWithMetadata,
   validateCanonicalSampleFingerprints,
   type FingerprintCandidateItem,
+  type SampleFingerprintScanSet,
   type SampleQuestionFingerprint,
 } from './fingerprints';
 import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
 import { runConfigRulesQaCheck } from './config-rules-check';
 import { runLessonFactsCheck } from './lesson-facts-check';
-import { TEACHING_STEP_CHECK_MODE, resolveReleaseGateMode, type QaGateMode } from './gate-config';
+import {
+  buildTeachingStepGateModeMapForRelease,
+  resolveReleaseGateMode,
+  type QaGateMode,
+} from './gate-config';
 import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
 import {
@@ -92,10 +97,13 @@ export interface ValidateContentReleaseOptions {
   examContractOverride?: ExamContract;
   fingerprintsFile?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+  /** Additional cross-guide sample fingerprint sets injected for scanning (never alters own-exam exact count or binding digest). */
+  additionalSampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
   nearDuplicateThreshold?: number;
   /**
-   * When true (`validate --release-mode`), requires 12 distinct canonical Exam Guide v1.2
-   * sample fingerprints in addition to all Draft PR deterministic checks.
+   * When true (`validate --release-mode`), requires a registered Exam contract and the
+   * exact contract sample-fingerprint count (`12` for `ccar-f`, `3` for `demo-f`, etc.)
+   * in addition to all Draft PR deterministic checks.
    */
   releaseMode?: boolean;
   /**
@@ -106,14 +114,22 @@ export interface ValidateContentReleaseOptions {
   publicOnly?: boolean;
   /**
    * Optional per-set gate overrides (`'warning' | 'blocker'`) for blind guessing checks.
-   * Defaults to `GUESSING_CHECK_MODE` from `./gate-config`.
+   * Defaults to `GUESSING_CHECK_MODE` for `ccar-f` or manifest/syllabus-driven maps otherwise.
    */
   guessingGateOverrides?: Readonly<Record<string, QaGateMode>>;
   /**
+   * Optional explicit guessing gate mode map (for tests exercising partial mode maps).
+   */
+  guessingGateModeMap?: Readonly<Record<string, QaGateMode>>;
+  /**
    * Optional per-form overrides (`'warning' | 'blocker'`) for graded items without
-   * `teaching_steps`. Defaults to `TEACHING_STEP_CHECK_MODE` from `./gate-config`.
+   * `teaching_steps`. Defaults to `TEACHING_STEP_CHECK_MODE` for `ccar-f` or manifest-driven maps otherwise.
    */
   teachingStepGateOverrides?: Readonly<Record<string, QaGateMode>>;
+  /**
+   * Optional explicit teaching-step gate mode map (for tests exercising partial mode maps).
+   */
+  teachingStepGateModeMap?: Readonly<Record<string, QaGateMode>>;
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -543,11 +559,22 @@ export function runDraftPrQaOnLoadedRelease(
     publicDir?: string;
     privateDir?: string;
     sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+    /** Human-readable guide label for `sampleFingerprints` (own exam's file). */
+    ownSampleGuideLabel?: string;
+    /**
+     * Additional cross-guide sample fingerprint sets scanned against graded items and
+     * Concept Checks (sibling `fingerprints/exam-guide-*-samples` files under `--private-dir`
+     * plus injected test sets). Excluded from own-exam exact-count validation; counted in
+     * `DraftPrQaSummary.sampleFingerprintsChecked`.
+     */
+    additionalSampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
     nearDuplicateThreshold?: number;
     releaseMode?: boolean;
     publicOnly?: boolean;
     guessingGateOverrides?: Readonly<Record<string, QaGateMode>>;
+    guessingGateModeMap?: Readonly<Record<string, QaGateMode>>;
     teachingStepGateOverrides?: Readonly<Record<string, QaGateMode>>;
+    teachingStepGateModeMap?: Readonly<Record<string, QaGateMode>>;
     /**
      * When true, forms and Lesson sets missing from `./gate-config` fail closed to `'blocker'`.
      * Defaults to `releaseMode`; publish and activation set it without `releaseMode` because
@@ -564,6 +591,7 @@ export function runDraftPrQaOnLoadedRelease(
   const warnings: QaFinding[] = [];
   const section17BoundaryFlags: Section17BoundaryFlag[] = [];
   const sampleFingerprints = options?.sampleFingerprints ?? [];
+  const additionalSampleFingerprintSets = options?.additionalSampleFingerprintSets ?? [];
   const strictGateModes = options?.strictGateModes ?? options?.releaseMode ?? false;
 
   let examCode: ExamCode | null = null;
@@ -594,27 +622,45 @@ export function runDraftPrQaOnLoadedRelease(
         ? getExamContract(examCode, guideVersion)
         : null;
 
+  const ownGuideLabel =
+    options?.ownSampleGuideLabel ??
+    (examCode === 'ccar-f' || !examCode
+      ? 'Exam Guide v1.2'
+      : inferGuideLabelFromFingerprintPath(`exam-guide-${examCode}-samples.yaml`));
+
   if (options?.releaseMode) {
-    const requiredCount =
-      contract?.sampleFingerprintCount ?? CANONICAL_EXAM_GUIDE_SAMPLE_COUNT;
-    const label =
-      examCode === 'ccar-f' || !examCode
-        ? 'Exam Guide v1.2'
-        : `${examCode} Exam Guide v${guideVersion}`;
-    const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints, {
-      requiredCount,
-      label,
-    });
-    if (!fpCheck.ok) {
-      for (const errMsg of fpCheck.errors) {
+    if (!contract) {
+      if (examCode) {
         blockers.push({
-          code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+          code: 'GATE0_UNREGISTERED_EXAM_CONTRACT',
           severity: 'blocker',
           category: 'private_prerequisites',
           targetType: 'course',
           targetId: loaded.syllabus.course_id,
-          message: errMsg,
+          message: `No registered Exam contract for (${examCode}, ${guideVersion}); release-mode validation requires a registered Exam contract`,
         });
+      }
+    } else {
+      const requiredCount = contract.sampleFingerprintCount;
+      const label =
+        examCode === 'ccar-f'
+          ? 'Exam Guide v1.2'
+          : `${examCode} Exam Guide v${guideVersion}`;
+      const fpCheck = validateCanonicalSampleFingerprints(sampleFingerprints, {
+        requiredCount,
+        label,
+      });
+      if (!fpCheck.ok) {
+        for (const errMsg of fpCheck.errors) {
+          blockers.push({
+            code: 'GATE0_MISSING_SAMPLE_FINGERPRINTS',
+            severity: 'blocker',
+            category: 'private_prerequisites',
+            targetType: 'course',
+            targetId: loaded.syllabus.course_id,
+            message: errMsg,
+          });
+        }
       }
     }
   }
@@ -1335,6 +1381,9 @@ export function runDraftPrQaOnLoadedRelease(
       ? new Set(CURATED_CORPUS_MANIFEST.map((e) => e.docSlug))
       : null;
 
+  const excludedUrlSubtreeRules =
+    contract?.offLimitsPolicy.excludedUrlSubtreeRules ?? [];
+
   const checkOutOfScopeSourceRefs = (
     targetType: 'lesson' | 'lesson_asset' | 'scenario' | 'item',
     targetId: string,
@@ -1362,7 +1411,7 @@ export function runDraftPrQaOnLoadedRelease(
         });
       }
       const subtree = detectOutOfScopeSubtree(ref.ref_value, docSlug, {
-        includeExamScopedRules: isCcarF,
+        examScopedRules: excludedUrlSubtreeRules,
       });
       if (subtree.excluded) {
         blockers.push({
@@ -1428,7 +1477,7 @@ export function runDraftPrQaOnLoadedRelease(
       }
       if (fact.official_url) {
         const subtree = detectOutOfScopeSubtree(fact.official_url, undefined, {
-          includeExamScopedRules: isCcarF,
+          examScopedRules: excludedUrlSubtreeRules,
         });
         if (subtree.excluded) {
           blockers.push({
@@ -1803,15 +1852,7 @@ export function runDraftPrQaOnLoadedRelease(
   const sec17Matches = scanSection17Exclusions(
     sec17Inputs,
     loaded.syllabus.out_of_scope_rules,
-    isCcarF
-      ? undefined
-      : {
-          builtinRules: contract?.offLimitsPolicy.contentScannerPatterns ?? [],
-          checkSubtreeUrl: (url) =>
-            detectOutOfScopeSubtree(url, undefined, {
-              includeExamScopedRules: false,
-            }),
-        }
+    { contract }
   );
   for (const v of sec17Matches) {
     const key = `${v.targetType}:${v.targetId}`;
@@ -1919,8 +1960,19 @@ export function runDraftPrQaOnLoadedRelease(
     }
   }
 
+  const scanSets: SampleFingerprintScanSet[] = [
+    ...(sampleFingerprints.length > 0
+      ? [{ guideLabel: ownGuideLabel, fingerprints: sampleFingerprints }]
+      : []),
+    ...additionalSampleFingerprintSets,
+  ];
+  const combinedSampleFingerprintsChecked = scanSets.reduce(
+    (sum, set) => sum + set.fingerprints.length,
+    0
+  );
+
   const dupScan = detectDuplicateAndSampleMatches(fpCandidates, {
-    sampleFingerprints,
+    sampleFingerprintSets: scanSets,
     nearDuplicateThreshold: options?.nearDuplicateThreshold,
   });
 
@@ -1948,6 +2000,7 @@ export function runDraftPrQaOnLoadedRelease(
   }
 
   for (const sm of dupScan.sampleMatches) {
+    const guideLabel = sm.guideLabel || ownGuideLabel;
     blockers.push({
       code:
         sm.matchKind === 'exact_sha256'
@@ -1957,10 +2010,10 @@ export function runDraftPrQaOnLoadedRelease(
       category: 'exam_guide_sample',
       targetType: 'item',
       targetId: sm.itemId,
-      message: `Item "${sm.itemId}" matched excluded Exam Guide v1.2 sample question "${sm.sampleId}" (${sm.matchKind}${
+      message: `Item "${sm.itemId}" matched excluded ${guideLabel} sample question "${sm.sampleId}" (${sm.matchKind}${
         sm.jaccard !== undefined ? `, jaccard=${sm.jaccard}, containment=${sm.containment}` : ''
       })`,
-      detail: { ...sm },
+      detail: { ...sm, guideLabel },
     });
   }
 
@@ -2089,8 +2142,10 @@ export function runDraftPrQaOnLoadedRelease(
   const guessingResult = evaluateReleaseGuessingChecks(loaded, {
     releaseMode: strictGateModes,
     gateModeOverrides: options?.guessingGateOverrides,
+    gateModeMap: options?.guessingGateModeMap,
     publishedBeforeChecks: options?.publishedBeforeChecks,
     includeLocalItemDetails: Boolean(options?.privateDir),
+    contract,
   });
   blockers.push(...guessingResult.blockers);
   warnings.push(...guessingResult.warnings);
@@ -2125,16 +2180,27 @@ export function runDraftPrQaOnLoadedRelease(
         }))
       : [];
 
+  const isContractlessFallback =
+    !isCcarF && contract === null && !options?.releaseMode && !strictGateModes;
+  const teachingStepBaseMap =
+    options?.teachingStepGateModeMap ??
+    buildTeachingStepGateModeMapForRelease(loaded, {
+      isCcarF,
+      defaultMode: isContractlessFallback ? 'warning' : 'blocker',
+    });
+  const failClosedOnMissingNonCcarFKey = !isCcarF && !isContractlessFallback;
+
   const linkAndRuleFindings = [
     ...runTeachingStepCheck(loaded, {
       modeByFormId: Object.fromEntries(
         [...loaded.topicTests, ...loaded.mockExams].map(({ form_id }) => [
           form_id,
-          resolveReleaseGateMode(TEACHING_STEP_CHECK_MODE, form_id, {
+          resolveReleaseGateMode(teachingStepBaseMap, form_id, {
             syllabusScope: loaded.syllabus.syllabus_scope,
             releaseMode: strictGateModes,
             overrides: options?.teachingStepGateOverrides,
             publishedBeforeChecks: options?.publishedBeforeChecks,
+            failClosedOnMissingKey: failClosedOnMissingNonCcarFKey,
           }),
         ])
       ),
@@ -2162,21 +2228,21 @@ export function runDraftPrQaOnLoadedRelease(
     0
   );
 
-  const mockDomainSplits: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>> = {};
+  const mockDomainSplits: Record<string, Record<string, number>> = {};
+  const orderedDomainIds = [...loaded.syllabus.exam_domains]
+    .sort((a, b) => a.display_order - b.display_order)
+    .map((d) => d.domain_id);
   for (const mock of loaded.mockExams) {
-    const split: Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number> = {
-      d1: 0,
-      d2: 0,
-      d3: 0,
-      d4: 0,
-      d5: 0,
-    };
+    const split: Record<string, number> = {};
+    for (const domainId of orderedDomainIds) {
+      split[domainId] = 0;
+    }
     for (const scen of mock.scenarios) {
       for (const item of scen.items) {
         if (item.status !== 'active') continue;
         const domainId = tsById.get(item.primary_task_statement_id)?.domain_id;
-        if (domainId && domainId in split) {
-          split[domainId as keyof typeof split] += 1;
+        if (domainId) {
+          split[domainId] = (split[domainId] ?? 0) + 1;
         }
       }
     }
@@ -2197,7 +2263,7 @@ export function runDraftPrQaOnLoadedRelease(
     mockExamItems: mockExamItemsCount,
     totalItems: topicTestItemsCount + mockExamItemsCount,
     widgetDryRunsExecuted,
-    sampleFingerprintsChecked: sampleFingerprints.length,
+    sampleFingerprintsChecked: combinedSampleFingerprintsChecked,
     blockerCount: blockers.length,
     warningCount: warnings.length,
     manifestHash: loaded.manifestHash,
@@ -2220,20 +2286,51 @@ export function runDraftPrQaOnLoadedRelease(
   };
 }
 
+const SIBLING_SAMPLE_FINGERPRINTS_FILE_RE = /^exam-guide-.+-samples\.(?:yaml|yml|json)$/i;
+
+export interface ResolvedSampleFingerprintBundle {
+  /** Only this exam's own sample fingerprints (exact-count validation, release binding, Postgres, Gate 0). */
+  ownFingerprints: SampleQuestionFingerprint[];
+  /** Human-readable guide label for the own-exam sample set. */
+  ownGuideLabel: string;
+  /** Resolved realpath of the own-exam file if loaded from disk. */
+  ownFileRealPath?: string;
+  /** Additional cross-guide sets (siblings under `--private-dir/fingerprints/exam-guide-*-samples.*` + injected test sets). */
+  siblingSets: SampleFingerprintScanSet[];
+}
+
+function defaultGuideLabelForExam(examCode: ExamCode): string {
+  return examCode === 'ccar-f'
+    ? 'Exam Guide v1.2'
+    : inferGuideLabelFromFingerprintPath(`exam-guide-${examCode}-samples.yaml`);
+}
+
 /**
- * Resolves Exam Guide sample fingerprints from explicit options, manifest reference,
- * or default private-dir path (`fingerprints/exam-guide-v1.2-samples.{yaml,json}` for `ccar-f`,
- * or `fingerprints/exam-guide-<code>-samples.{yaml,json}` for non-`ccar-f` exams).
+ * Resolves BOTH:
+ * 1. The current exam's own sample-question fingerprints (priority: `--fingerprints-file` >
+ *    injected `sampleFingerprints` > `manifest.fingerprints` > auto-discovered
+ *    `getDefaultSampleFingerprintRelPaths(examCode)`), used exclusively for exact-count
+ *    validation, immutable release binding digests, Postgres `sample_fingerprints_checked`,
+ *    and Gate 0 `sampleFingerprintsChecked`.
+ * 2. All sibling `fingerprints/exam-guide-*-samples.{yaml,yml,json}` files strictly inside
+ *    `--private-dir` under `assertPathStrictlyContained` (schema-validated without enforcing
+ *    the current exam's exact contract count) plus any injected `additionalSampleFingerprintSets`,
+ *    used for cross-guide scanning of graded items and Concept Checks.
  */
-export async function resolveSampleFingerprints(options: {
+export async function resolveSampleFingerprintBundle(options: {
   publicDir: string;
   privateDir?: string;
   examCode?: ExamCode;
   fingerprintsFile?: string;
   manifestFingerprints?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
-}): Promise<SampleQuestionFingerprint[]> {
-  const combined: SampleQuestionFingerprint[] = [...(options.sampleFingerprints ?? [])];
+  additionalSampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
+}): Promise<ResolvedSampleFingerprintBundle> {
+  const examCode: ExamCode = options.examCode ?? 'ccar-f';
+  const ownFingerprints: SampleQuestionFingerprint[] = [...(options.sampleFingerprints ?? [])];
+  let ownGuideLabel = defaultGuideLabelForExam(examCode);
+  let ownFileRealPath: string | undefined;
+  let ownWasOverridden = false;
 
   const loadStrictlyContainedFile = async (
     allowedRoots: string[],
@@ -2257,8 +2354,10 @@ export async function resolveSampleFingerprints(options: {
         const realTarget = await fs.realpath(resolvedTarget);
         const rel = path.relative(realRoot, realTarget);
         if (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) {
-          const loaded = await loadSampleFingerprintsFile(realTarget);
-          combined.push(...loaded);
+          const loaded = await loadSampleFingerprintsFileWithMetadata(realTarget);
+          ownFingerprints.push(...loaded.fingerprints);
+          ownGuideLabel = loaded.guideLabel;
+          ownFileRealPath = realTarget;
           return true;
         }
       } catch (err) {
@@ -2274,20 +2373,15 @@ export async function resolveSampleFingerprints(options: {
   };
 
   if (options.fingerprintsFile) {
-    // Allow explicit CLI --fingerprints-file strictly inside privateDir or publicDir
-    // (or cwd when a relative path inside cwd is provided and no privateDir restricts it)
+    ownWasOverridden = true;
     const cliRoots = options.privateDir
       ? [options.privateDir, options.publicDir]
       : [options.publicDir, process.cwd()];
     await loadStrictlyContainedFile(cliRoots, options.fingerprintsFile, '--fingerprints-file', true);
-    return combined;
-  }
-
-  if (options.sampleFingerprints !== undefined) {
-    return combined;
-  }
-
-  if (options.manifestFingerprints) {
+  } else if (options.sampleFingerprints !== undefined) {
+    ownWasOverridden = true;
+  } else if (options.manifestFingerprints) {
+    ownWasOverridden = true;
     const rel = options.manifestFingerprints;
     if (rel.startsWith('private:')) {
       if (!options.privateDir) {
@@ -2301,33 +2395,34 @@ export async function resolveSampleFingerprints(options: {
         stripped,
         'manifest.fingerprints'
       );
-      combined.push(...(await loadSampleFingerprintsFile(contained)));
-      return combined;
+      const loaded = await loadSampleFingerprintsFileWithMetadata(contained);
+      ownFingerprints.push(...loaded.fingerprints);
+      ownGuideLabel = loaded.guideLabel;
+      ownFileRealPath = contained;
+    } else if (options.privateDir && (await fileExists(path.resolve(options.privateDir, rel)))) {
+      const contained = await assertPathStrictlyContained(
+        options.privateDir,
+        rel,
+        'manifest.fingerprints'
+      );
+      const loaded = await loadSampleFingerprintsFileWithMetadata(contained);
+      ownFingerprints.push(...loaded.fingerprints);
+      ownGuideLabel = loaded.guideLabel;
+      ownFileRealPath = contained;
+    } else {
+      const contained = await assertPathStrictlyContained(
+        options.publicDir,
+        rel,
+        'manifest.fingerprints'
+      );
+      const loaded = await loadSampleFingerprintsFileWithMetadata(contained);
+      ownFingerprints.push(...loaded.fingerprints);
+      ownGuideLabel = loaded.guideLabel;
+      ownFileRealPath = contained;
     }
-    if (options.privateDir) {
-      const privCandidate = path.resolve(options.privateDir, rel);
-      if (await fileExists(privCandidate)) {
-        const contained = await assertPathStrictlyContained(
-          options.privateDir,
-          rel,
-          'manifest.fingerprints'
-        );
-        combined.push(...(await loadSampleFingerprintsFile(contained)));
-        return combined;
-      }
-    }
-    const contained = await assertPathStrictlyContained(
-      options.publicDir,
-      rel,
-      'manifest.fingerprints'
-    );
-    combined.push(...(await loadSampleFingerprintsFile(contained)));
-    return combined;
-  }
-
-  // Auto-discover standard private fingerprints path if present (strictly contained in privateDir)
-  if (options.privateDir) {
-    for (const relName of getDefaultSampleFingerprintRelPaths(options.examCode ?? 'ccar-f')) {
+  } else if (options.privateDir) {
+    // Auto-discover standard private fingerprints path if present (strictly contained in privateDir)
+    for (const relName of getDefaultSampleFingerprintRelPaths(examCode)) {
       const candidate = path.resolve(options.privateDir, relName);
       if (await fileExists(candidate)) {
         const contained = await assertPathStrictlyContained(
@@ -2335,13 +2430,100 @@ export async function resolveSampleFingerprints(options: {
           relName,
           relName
         );
-        combined.push(...(await loadSampleFingerprintsFile(contained)));
-        return combined;
+        const loaded = await loadSampleFingerprintsFileWithMetadata(contained);
+        ownFingerprints.push(...loaded.fingerprints);
+        ownGuideLabel = loaded.guideLabel;
+        ownFileRealPath = contained;
+        break;
       }
     }
   }
 
-  return combined;
+  // Discover all sibling `fingerprints/exam-guide-*-samples.{yaml,yml,json}` strictly inside `--private-dir`
+  const siblingSets: SampleFingerprintScanSet[] = [];
+  if (options.privateDir) {
+    const fingerprintsDir = path.resolve(options.privateDir, 'fingerprints');
+    let fpDirExists = false;
+    try {
+      await fs.lstat(fingerprintsDir);
+      fpDirExists = true;
+    } catch {
+      fpDirExists = false;
+    }
+
+    if (fpDirExists) {
+      const containedFpDir = await assertPathStrictlyContained(
+        options.privateDir,
+        'fingerprints',
+        'fingerprints'
+      );
+      const fpDirStat = await fs.stat(containedFpDir);
+      if (fpDirStat.isDirectory()) {
+        const entries = (await fs.readdir(containedFpDir))
+          .filter((name) => SIBLING_SAMPLE_FINGERPRINTS_FILE_RE.test(name))
+          .sort((a, b) => a.localeCompare(b));
+
+        const ownDefaultStem =
+          examCode === 'ccar-f'
+            ? 'exam-guide-v1.2-samples'
+            : `exam-guide-${examCode}-samples`;
+
+        for (const fileName of entries) {
+          const relPath = path.join('fingerprints', fileName);
+          // ALWAYS enforce strict containment first so symlink escapes fail closed.
+          const realCandidate = await assertPathStrictlyContained(
+            options.privateDir,
+            relPath,
+            relPath
+          );
+          const candidateStat = await fs.stat(realCandidate);
+          if (!candidateStat.isFile()) continue;
+          if (ownFileRealPath && realCandidate === ownFileRealPath) continue;
+          const candidateStem = fileName.replace(/\.(?:yaml|yml|json)$/i, '');
+          if (
+            ownWasOverridden &&
+            candidateStem.toLowerCase() === ownDefaultStem.toLowerCase()
+          ) {
+            continue;
+          }
+          // Schema-validate sibling file WITHOUT checking against the current exam's exact contract count.
+          const loadedSibling = await loadSampleFingerprintsFileWithMetadata(realCandidate);
+          siblingSets.push({
+            guideLabel: loadedSibling.guideLabel,
+            fingerprints: loadedSibling.fingerprints,
+            filePath: realCandidate,
+          });
+        }
+      }
+    }
+  }
+
+  if (options.additionalSampleFingerprintSets) {
+    siblingSets.push(...options.additionalSampleFingerprintSets);
+  }
+
+  return {
+    ownFingerprints,
+    ownGuideLabel,
+    ...(ownFileRealPath ? { ownFileRealPath } : {}),
+    siblingSets,
+  };
+}
+
+/**
+ * Resolves the current exam's own Exam Guide sample fingerprints (backwards-compatible wrapper
+ * around `resolveSampleFingerprintBundle`).
+ */
+export async function resolveSampleFingerprints(options: {
+  publicDir: string;
+  privateDir?: string;
+  examCode?: ExamCode;
+  fingerprintsFile?: string;
+  manifestFingerprints?: string;
+  sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+}): Promise<SampleQuestionFingerprint[]> {
+  const bundle = await resolveSampleFingerprintBundle(options);
+  return bundle.ownFingerprints;
 }
 
 /**
@@ -2498,16 +2680,22 @@ export async function validateContentRelease(
   }
 
   let sampleFingerprints: SampleQuestionFingerprint[] = [];
+  let ownSampleGuideLabel: string | undefined;
+  let additionalSampleFingerprintSets: SampleFingerprintScanSet[] = [];
   if (!options.publicOnly) {
     try {
-      sampleFingerprints = await resolveSampleFingerprints({
+      const fpBundle = await resolveSampleFingerprintBundle({
         publicDir,
         privateDir,
         examCode: expectedExam ?? loadedExamCode ?? 'ccar-f',
         fingerprintsFile: options.fingerprintsFile,
         manifestFingerprints: loaded.manifest.fingerprints,
         sampleFingerprints: options.sampleFingerprints,
+        additionalSampleFingerprintSets: options.additionalSampleFingerprintSets,
       });
+      sampleFingerprints = fpBundle.ownFingerprints;
+      ownSampleGuideLabel = fpBundle.ownGuideLabel;
+      additionalSampleFingerprintSets = fpBundle.siblingSets;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return {
@@ -2551,17 +2739,23 @@ export async function validateContentRelease(
         },
       };
     }
+  } else if (options.additionalSampleFingerprintSets) {
+    additionalSampleFingerprintSets = [...options.additionalSampleFingerprintSets];
   }
 
   return runDraftPrQaOnLoadedRelease(loaded, {
     publicDir,
     privateDir,
     sampleFingerprints,
+    ownSampleGuideLabel,
+    additionalSampleFingerprintSets,
     nearDuplicateThreshold: options.nearDuplicateThreshold,
     releaseMode: options.releaseMode,
     publicOnly: options.publicOnly,
     guessingGateOverrides: options.guessingGateOverrides,
+    guessingGateModeMap: options.guessingGateModeMap,
     teachingStepGateOverrides: options.teachingStepGateOverrides,
+    teachingStepGateModeMap: options.teachingStepGateModeMap,
     examContractOverride: options.examContractOverride,
   });
 }

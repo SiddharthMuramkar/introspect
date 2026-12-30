@@ -48,6 +48,7 @@ import {
   computeSampleFingerprintsReleaseBinding,
   loadSampleFingerprintsFile,
   validateCanonicalSampleFingerprints,
+  type SampleFingerprintScanSet,
   type SampleQuestionFingerprint,
 } from './qa/fingerprints';
 import {
@@ -64,7 +65,11 @@ import {
   type ReleaseGatesReport,
   type ReleaseProfile,
 } from './qa/types';
-import { resolveSampleFingerprints, validateContentRelease } from './qa/validator';
+import {
+  resolveSampleFingerprintBundle,
+  validateContentRelease,
+  type ResolvedSampleFingerprintBundle,
+} from './qa/validator';
 import type {
   ExamWordEntryDocument,
   GuideDifferenceEntryDocument,
@@ -143,6 +148,8 @@ export interface PublishReleaseOptions {
   releaseProfile?: ReleaseProfile;
   fingerprintsFile?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+  /** Additional cross-guide sample fingerprint sets injected for scanning (never alters own-exam exact count or binding digest). */
+  additionalSampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
   /** Optional DI for pre-selected Step sources (validated via `checkStepSources` and persisted to `lesson_step_sources`). */
   stepSources?: ReadonlyArray<SelectedStepSources>;
   /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f`). */
@@ -1440,15 +1447,16 @@ export async function publishRelease(
         options.sampleFingerprints !== undefined ||
         loaded.manifest.fingerprints
     );
-    let sampleFingerprints: SampleQuestionFingerprint[];
+    let fingerprintBundle: ResolvedSampleFingerprintBundle;
     try {
-      sampleFingerprints = await resolveSampleFingerprints({
+      fingerprintBundle = await resolveSampleFingerprintBundle({
         publicDir: path.resolve(publicDirInput),
         privateDir: options.privateDir ? path.resolve(options.privateDir) : undefined,
         examCode: examId,
         fingerprintsFile: options.fingerprintsFile,
         manifestFingerprints: loaded.manifest.fingerprints,
         sampleFingerprints: options.sampleFingerprints,
+        additionalSampleFingerprintSets: options.additionalSampleFingerprintSets,
       });
     } catch (err) {
       if (effectiveProfile === 'full_course' || effectiveProfile === 'hidden_course') {
@@ -1463,15 +1471,24 @@ export async function publishRelease(
       }
       throw err;
     }
+    const sampleFingerprints = fingerprintBundle.ownFingerprints;
 
     const fpReq = getSampleFingerprintRequirementsForRelease(
       loaded,
       options.examContractOverride
     );
-    const canonicalFpValidation = validateCanonicalSampleFingerprints(sampleFingerprints, {
-      requiredCount: fpReq.requiredCount,
-      label: fpReq.label,
-    });
+    const canonicalFpValidation =
+      fpReq.hasContract && fpReq.requiredCount !== null
+        ? validateCanonicalSampleFingerprints(sampleFingerprints, {
+            requiredCount: fpReq.requiredCount,
+            label: fpReq.label,
+          })
+        : {
+            ok: false,
+            distinctCount: sampleFingerprints.length,
+            digestSha256: null,
+            errors: [],
+          };
     const sampleFingerprintsBinding =
       canonicalFpValidation.ok && canonicalFpValidation.digestSha256
         ? {
@@ -1526,6 +1543,8 @@ export async function publishRelease(
       publicDir: path.resolve(publicDirInput),
       privateDir: options.privateDir ? path.resolve(options.privateDir) : undefined,
       sampleFingerprints,
+      ownSampleGuideLabel: fingerprintBundle.ownGuideLabel,
+      additionalSampleFingerprintSets: fingerprintBundle.siblingSets,
       fingerprintsExplicitlySupplied,
       examContractOverride: options.examContractOverride,
       isAllowedUrl: options.isAllowedUrl,
