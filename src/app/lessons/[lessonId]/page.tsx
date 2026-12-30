@@ -124,6 +124,7 @@ export default async function LessonPage(props: {
   }
 
   const requestedExam = readExamQueryParam(sp);
+  let resolvedExam: string | null = requestedExam;
   let lessonExists = true;
   try {
     const pool = await getDbPool();
@@ -134,6 +135,7 @@ export default async function LessonPage(props: {
         pool
       );
       if (examCtx) {
+        resolvedExam = examCtx.examCode;
         return true;
       }
       // Empty-DB fallback: when no exam releases exist at all yet, allow rendering
@@ -176,7 +178,7 @@ export default async function LessonPage(props: {
       initialQuizQuestionNumber={initialQuizQuestionNumber}
       initialFromQuestions={initialFromQuestions}
       initialFromLookup={initialFromLookup}
-      initialExam={requestedExam}
+      initialExam={resolvedExam}
     />
   );
 }

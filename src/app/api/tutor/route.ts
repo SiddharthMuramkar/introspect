@@ -29,7 +29,7 @@ import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { resolveAttemptResultsVisibilityOptions } from '@/lib/assessments/grading';
-import type { ExamCode } from '@/lib/content/exam-registry';
+import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
 import {
   activeReleaseForExam,
   requireExam,
@@ -50,6 +50,7 @@ import {
   finalizeTutorTurnFenced,
   getTutorSessionForLearner,
 } from '@/lib/db/tutor-sessions';
+import { touchLessonWorkedForExam } from '@/lib/lesson/progress';
 import {
   buildNeonOutagePayload,
   buildTutorDegradationPayload,
@@ -851,22 +852,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 
-    // Bump lesson_progress.last_worked_at (and promote not_started -> in_progress) on non-guest lesson Tutor turns (#184/#188).
+    // Bump exam-scoped Lesson recency (and promote not_started -> in_progress) on non-guest lesson Tutor turns (#184/#188/#208).
     if (
       prodSession.sessionKind === 'lesson' &&
       prodSession.lessonId &&
       !learner.isGuest
     ) {
       const pool = await getDbPool();
-      await pool.query(
-        `UPDATE lesson_progress
-            SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
-                updated_at = CASE WHEN status = 'not_started' THEN $3 ELSE updated_at END,
-                last_worked_at = $3
-          WHERE learner_id = $1
-            AND lesson_id = $2`,
-        [learner.learnerId, prodSession.lessonId, getServerClock().now()]
-      );
+      await touchLessonWorkedForExam(pool, {
+        learnerId: learner.learnerId,
+        lessonId: prodSession.lessonId,
+        examCode: resolvedExamCode ?? examOfId(prodSession.lessonId),
+        now: getServerClock().now(),
+      });
     }
 
     const effectiveLessonView =

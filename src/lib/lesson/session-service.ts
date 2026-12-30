@@ -69,6 +69,7 @@ import {
   createOrGetPinnedLessonSession,
   findLessonSessionByLearnerAndLesson,
   getLessonProgress,
+  getLessonProgressRecord,
   getRunningTurnForSession,
   getSessionUnfinishedTurns,
   getTutorSessionForLearner,
@@ -94,6 +95,10 @@ import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources, getServerClock } from '@/lib/testing/adapters';
 import { makeSafeExcerpt } from './citations';
+import {
+  needsLessonOpenWorkStamp,
+  stampLessonOpenWorkedForExam,
+} from './progress';
 import {
   createDbReleaseHasLessonChecker,
   resolveSharedLessonContentRelease,
@@ -839,6 +844,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   pool: Awaited<ReturnType<typeof getDbPool>>;
   ensureBeatId?: string | null;
   ensureBeatIndex?: number | null;
+  fromQuestions?: boolean;
   fromLookup?: boolean;
 }): Promise<LoadedTutorSessionContext | null> {
   const { session, targetContentPair: activePair, learnerId, pool } = params;
@@ -904,6 +910,8 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     targetContentReleaseId: activePair.contentReleaseId,
     targetCorpusNamespace: activePair.pineconeNamespace,
     newTotalBeats: newBeats.length,
+    examCode: params.addressExam?.examCode ?? examOfId(lessonId),
+    skipWorkBump: Boolean(params.fromQuestions || params.fromLookup),
     resolveBeatIndex: (currentIdx) => resolveMigratedBeatIndex(currentIdx, oldBeats, newBeats),
     resolveCompletedBeats: (completed) =>
       resolveMigratedCompletedBeats(completed, oldBeats, newBeats),
@@ -1390,7 +1398,7 @@ async function loadLessonSession(
         messages,
         surfaces,
         citations,
-        existingProgress,
+        existingProgressRecord,
         runningTurn,
         unfinishedState,
         outOfScopeRules,
@@ -1401,7 +1409,7 @@ async function loadLessonSession(
         listTutorSessionMessages(session.id),
         listProductionSurfaces(session.id),
         listTutorSessionCitations(session.id),
-        getLessonProgress(params.learnerId, session.lessonId),
+        getLessonProgressRecord(params.learnerId, session.lessonId),
         forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
         forTutorTurn
           ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
@@ -1414,6 +1422,7 @@ async function loadLessonSession(
           ? Promise.resolve(null)
           : getActiveFixRoundForLearner(pool, params.learnerId),
       ]);
+      const existingProgress = existingProgressRecord?.progress ?? null;
       const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
       const migrationTarget = forTutorTurn
@@ -1439,6 +1448,7 @@ async function loadLessonSession(
           pool,
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
+          fromQuestions: params.fromQuestions,
           fromLookup: params.fromLookup,
         });
         if (migratedContext) {
@@ -1470,6 +1480,32 @@ async function loadLessonSession(
         totalBeats: overlay.beats.length,
         existingProgress,
       });
+      const openExamCode = params.addressExam?.examCode ?? examOfId(overlay.lesson.lessonId);
+      if (
+        !forTutorTurn &&
+        !params.fromQuestions &&
+        !params.fromLookup &&
+        (!existingProgressRecord ||
+          needsLessonOpenWorkStamp({
+            status: progress.status,
+            lastWorkedAt: existingProgressRecord.lastWorkedAt,
+            workedByExam: existingProgressRecord.workedByExam,
+            examCode: openExamCode,
+          }))
+      ) {
+        await stampLessonOpenWorkedForExam(pool, {
+          learnerId: params.learnerId,
+          lessonId: overlay.lesson.lessonId,
+          examCode: openExamCode,
+          now: getServerClock().now(),
+          totalBeats: overlay.beats.length,
+          currentBeatIndex: progress.currentBeatIndex,
+          rowExists: Boolean(existingProgressRecord),
+        });
+        if (progress.status === 'not_started') {
+          progress.status = 'in_progress';
+        }
+      }
 
       const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
       const quizQuestions = buildLessonQuizQuestionsMeta(overlay.lesson, overlay.beats);
@@ -1621,6 +1657,7 @@ async function loadLessonSession(
           pool,
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
+          fromQuestions: params.fromQuestions,
           fromLookup: params.fromLookup,
         });
         if (migratedContext) {
@@ -1657,7 +1694,7 @@ async function loadLessonSession(
           messages,
           surfaces,
           citations,
-          existingProgress,
+          existingProgressRecord,
           runningTurn,
           unfinishedState,
           outOfScopeRules,
@@ -1668,7 +1705,7 @@ async function loadLessonSession(
           listTutorSessionMessages(session.id),
           listProductionSurfaces(session.id),
           listTutorSessionCitations(session.id),
-          getLessonProgress(params.learnerId, targetLessonId),
+          getLessonProgressRecord(params.learnerId, targetLessonId),
           forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
           forTutorTurn
             ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
@@ -1681,6 +1718,7 @@ async function loadLessonSession(
             ? Promise.resolve(null)
             : getActiveFixRoundForLearner(pool, params.learnerId),
         ]);
+        const existingProgress = existingProgressRecord?.progress ?? null;
         const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
         const migrationTarget =
@@ -1707,6 +1745,7 @@ async function loadLessonSession(
             pool,
             ensureBeatId: params.ensureBeatId,
             ensureBeatIndex: params.ensureBeatIndex,
+            fromQuestions: params.fromQuestions,
             fromLookup: params.fromLookup,
           });
           if (migratedContext) {
@@ -1738,24 +1777,31 @@ async function loadLessonSession(
           totalBeats: overlay.beats.length,
           existingProgress,
         });
+        const openExamCode = params.addressExam?.examCode ?? examOfId(overlay.lesson.lessonId);
         if (
           !forTutorTurn &&
           !params.fromQuestions &&
           !params.fromLookup &&
-          progress.status === 'not_started'
+          (!existingProgressRecord ||
+            needsLessonOpenWorkStamp({
+              status: progress.status,
+              lastWorkedAt: existingProgressRecord.lastWorkedAt,
+              workedByExam: existingProgressRecord.workedByExam,
+              examCode: openExamCode,
+            }))
         ) {
-          const startedAt = getServerClock().now();
-          await pool.query(
-            `UPDATE lesson_progress
-                SET status = 'in_progress',
-                    last_worked_at = $3,
-                    updated_at = $3
-              WHERE learner_id = $1
-                AND lesson_id = $2
-                AND status = 'not_started'`,
-            [params.learnerId, overlay.lesson.lessonId, startedAt]
-          );
-          progress.status = 'in_progress';
+          await stampLessonOpenWorkedForExam(pool, {
+            learnerId: params.learnerId,
+            lessonId: overlay.lesson.lessonId,
+            examCode: openExamCode,
+            now: getServerClock().now(),
+            totalBeats: overlay.beats.length,
+            currentBeatIndex: progress.currentBeatIndex,
+            rowExists: Boolean(existingProgressRecord),
+          });
+          if (progress.status === 'not_started') {
+            progress.status = 'in_progress';
+          }
         }
 
         const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
@@ -1908,6 +1954,7 @@ async function loadLessonSession(
             pool,
             ensureBeatId: params.ensureBeatId,
             ensureBeatIndex: params.ensureBeatIndex,
+            fromQuestions: params.fromQuestions,
             fromLookup: params.fromLookup,
           });
           if (migratedContext) {
@@ -1999,6 +2046,7 @@ async function loadLessonSession(
         pinnedContentReleaseId: initialContentReleaseId,
         pinnedCorpusNamespace: initialCorpusNamespace,
         totalBeats: beats.length,
+        examCode: params.addressExam?.examCode ?? examOfId(targetLessonId),
         fromQuestions: params.fromQuestions,
         fromLookup: params.fromLookup,
       });
@@ -2037,6 +2085,7 @@ async function loadLessonSession(
           pool,
           ensureBeatId: params.ensureBeatId,
           ensureBeatIndex: params.ensureBeatIndex,
+          fromQuestions: params.fromQuestions,
           fromLookup: params.fromLookup,
         });
         if (migratedContext) {
@@ -2067,7 +2116,7 @@ async function loadLessonSession(
     messages,
     surfaces,
     citations,
-    existingProgress,
+    existingProgressRecord,
     runningTurn,
     unfinishedState,
     outOfScopeRules,
@@ -2077,7 +2126,7 @@ async function loadLessonSession(
     listTutorSessionMessages(session.id),
     listProductionSurfaces(session.id),
     listTutorSessionCitations(session.id),
-    getLessonProgress(params.learnerId, lesson.lessonId),
+    getLessonProgressRecord(params.learnerId, lesson.lessonId),
     forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
     forTutorTurn
       ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
@@ -2090,6 +2139,7 @@ async function loadLessonSession(
       ? Promise.resolve(null)
       : getActiveFixRoundForLearner(pool, params.learnerId),
   ]);
+  const existingProgress = existingProgressRecord?.progress ?? null;
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
   const overlay = await applySharedLessonAddressOverlay({
@@ -2108,6 +2158,32 @@ async function loadLessonSession(
     totalBeats: overlay.beats.length,
     existingProgress,
   });
+  const openExamCode = params.addressExam?.examCode ?? examOfId(overlay.lesson.lessonId);
+  if (
+    !forTutorTurn &&
+    !params.fromQuestions &&
+    !params.fromLookup &&
+    (!existingProgressRecord ||
+      needsLessonOpenWorkStamp({
+        status: progress.status,
+        lastWorkedAt: existingProgressRecord.lastWorkedAt,
+        workedByExam: existingProgressRecord.workedByExam,
+        examCode: openExamCode,
+      }))
+  ) {
+    await stampLessonOpenWorkedForExam(pool, {
+      learnerId: params.learnerId,
+      lessonId: overlay.lesson.lessonId,
+      examCode: openExamCode,
+      now: getServerClock().now(),
+      totalBeats: overlay.beats.length,
+      currentBeatIndex: progress.currentBeatIndex,
+      rowExists: Boolean(existingProgressRecord),
+    });
+    if (progress.status === 'not_started') {
+      progress.status = 'in_progress';
+    }
+  }
 
   const currentBeat = overlay.beats[progress.currentBeatIndex] ?? overlay.beats[0];
   const quizQuestions = buildLessonQuizQuestionsMeta(overlay.lesson, overlay.beats);
@@ -2498,6 +2574,7 @@ export async function applyLessonProgressActionForLearner(params: {
       learnerId: params.learnerId,
       beats,
       mutation: params.mutation,
+      examCode: params.addressExam?.examCode ?? examOfId(lesson.lessonId),
       quizCount: quizAssetIds.length,
       quizSurfaceIds,
       quizQuestions,

@@ -90,6 +90,8 @@ export interface WidgetCallbacksValue {
   firstBeatIdBySurfaceId?: Record<string, string>;
   /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
   beatOrder?: readonly string[];
+  /** Resolved address exam code for the open Lesson so widget fallbacks forward `exam` (#208). */
+  exam?: string | null;
 }
 
 export const SIGN_IN_INLINE_LINK_CLASS =
@@ -114,6 +116,20 @@ export const WidgetCallbacksContext = createContext<WidgetCallbacksValue>(noopCa
 
 export function useWidgetCallbacks(): WidgetCallbacksValue {
   return useContext(WidgetCallbacksContext);
+}
+
+/**
+ * Resolves the active Lesson's exam parameter for standalone/fallback widget requests:
+ * prefers the callback-supplied resolved address exam, falling back to `?exam=` in the URL.
+ */
+export function resolveWidgetExamParam(callbackExam?: string | null): string | null {
+  const fromCallback = typeof callbackExam === 'string' ? callbackExam.trim() : '';
+  if (fromCallback.length > 0) return fromCallback;
+  if (typeof window !== 'undefined') {
+    const fromUrl = new URLSearchParams(window.location.search).get('exam')?.trim() ?? '';
+    if (fromUrl.length > 0) return fromUrl;
+  }
+  return null;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

@@ -4,6 +4,8 @@ import type {
   ActiveTutorTurnHint,
   AttemptScenarioDTO,
 } from '@/lib/assessments/types';
+import type { ExamContract } from '@/lib/content/exam-contracts';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import {
   assertNoSecretFields,
   getActiveReleasePair,
@@ -14,6 +16,11 @@ import {
   type DbQueryable,
 } from '@/lib/content/projections';
 import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
+import {
+  loadCourseReleaseExamMeta,
+  resolveExamCodeFromOutline,
+  resolveExamContractForCourse,
+} from '@/lib/course/exam-meta';
 import {
   formatActiveAttemptPlainTitle,
   formatLearnerTitle,
@@ -96,43 +103,59 @@ interface RawMockResultSummaryWindowRow {
   practiced_archetypes: string[] | null;
 }
 
+const NON_CCARF_DEFAULT_MOCK_DESCRIPTION =
+  'Full-length timed mock exam without the Tutor.';
+
 /**
- * Loads bounded per-form `mock_results` summaries for a learner grouped by `stable_form_id`,
- * returning at most 1 `first_attempt` + 1 latest `practice` row (with total practice count)
- * per form, plus the distinct scenario archetypes practiced across all submitted/expired mocks.
+ * Loads bounded per-form `mock_results` summaries for a learner scoped strictly to `examId`
+ * (derived from `attempts.pinned_content_release_id -> content_releases.exam_id`), grouped
+ * by `stable_form_id`, returning at most 1 `first_attempt` + 1 latest `practice` row (with
+ * total practice count) per form, plus the distinct scenario archetypes practiced across all
+ * submitted/expired mocks for that exam.
  */
 export async function getLearnerMockResultsByForm(
   db: DbQueryable,
-  learnerId: string
+  learnerId: string,
+  examIdOrOptions: ExamCode | { examId?: ExamCode } = 'ccar-f'
 ): Promise<LearnerMockResultsSummaryByForm> {
+  const examId: ExamCode =
+    typeof examIdOrOptions === 'string'
+      ? examIdOrOptions
+      : (examIdOrOptions.examId ?? 'ccar-f');
+
   const res = await db.query<RawMockResultSummaryWindowRow>(
     `WITH ranked AS (
        SELECT
-         attempt_id,
-         stable_form_id,
-         attempt_kind,
-         auto_submitted_on_expiry,
-         overall_correct,
-         overall_total,
-         overall_accuracy_pct::text AS overall_accuracy_pct,
+         mr.attempt_id,
+         mr.stable_form_id,
+         mr.attempt_kind,
+         mr.auto_submitted_on_expiry,
+         mr.overall_correct,
+         mr.overall_total,
+         mr.overall_accuracy_pct::text AS overall_accuracy_pct,
          CASE
-           WHEN attempt_kind = 'first_attempt' THEN domain_breakdown_json
+           WHEN mr.attempt_kind = 'first_attempt' THEN mr.domain_breakdown_json
            ELSE NULL
          END AS domain_breakdown_json,
-         recorded_at,
+         mr.recorded_at,
          ROW_NUMBER() OVER (
-           PARTITION BY stable_form_id, attempt_kind
-           ORDER BY recorded_at DESC, attempt_id DESC
+           PARTITION BY mr.stable_form_id, mr.attempt_kind
+           ORDER BY mr.recorded_at DESC, mr.attempt_id DESC
          ) AS rn,
          COUNT(*) OVER (
-           PARTITION BY stable_form_id, attempt_kind
+           PARTITION BY mr.stable_form_id, mr.attempt_kind
          )::int AS kind_count
-       FROM mock_results
-      WHERE learner_id = $1
+       FROM mock_results mr
+       JOIN attempts a ON a.id = mr.attempt_id
+       JOIN content_releases cr ON cr.id = a.pinned_content_release_id
+      WHERE mr.learner_id = $1
+        AND cr.exam_id = $2
      ),
      practiced AS (
        SELECT DISTINCT elem ->> 'archetype' AS archetype
        FROM mock_results mr
+       JOIN attempts a ON a.id = mr.attempt_id
+       JOIN content_releases cr ON cr.id = a.pinned_content_release_id
        CROSS JOIN LATERAL jsonb_array_elements(
          CASE
            WHEN jsonb_typeof(mr.scenario_breakdown_json) = 'array'
@@ -141,6 +164,7 @@ export async function getLearnerMockResultsByForm(
          END
        ) AS elem
       WHERE mr.learner_id = $1
+        AND cr.exam_id = $2
         AND elem ->> 'archetype' IS NOT NULL
      )
      SELECT
@@ -160,7 +184,7 @@ export async function getLearnerMockResultsByForm(
        ) AS practiced_archetypes
      FROM ranked r
     WHERE r.rn = 1`,
-    [learnerId]
+    [learnerId, examId]
   );
 
   const firstAttemptByStableFormId = new Map<string, MockFirstAttemptSummaryDTO>();
@@ -218,28 +242,84 @@ export async function getLearnerMockResultsByForm(
 }
 
 /**
- * Builds the readiness gap list used on first attempts of Mock Exams 2–4:
- * - Every canonical Exam Domain (`d1`..`d5`) currently below `Mastered`
- * - Every currently `'open'` Task Statement review suggestion (`review_flags`)
+ * Builds the readiness gap list used on first attempts of Mock Exams:
+ * - For `ccar-f` (default when `examCode` and `outline` exam are omitted): every canonical
+ *   Exam Domain (`d1`..`d5`) currently below `Mastered`
+ * - For non-`ccar-f` exams: merges the server exam contract's ordered Exam Domains with
+ *   `outline.examDomains`, padding unpublished partial-release areas as not-started gaps so
+ *   `allDomainsMastered` never flips true early
+ * - Plus every currently `'open'` Task Statement review suggestion (`review_flags`)
  */
 export function buildMockReadinessGaps(params: {
   outline: CourseOutlineDTO | null;
   masterySnapshot: LearnerMasterySnapshot | null;
   openReviewFlags: readonly OpenReviewFlagDTO[];
+  examCode?: ExamCode;
+  contract?: ExamContract | null;
 }): { allDomainsMastered: boolean; readinessGaps: MockReadinessGapDTO[] } {
   const { outline, masterySnapshot, openReviewFlags } = params;
+  const effectiveExamCode: ExamCode =
+    params.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
   const gaps: MockReadinessGapDTO[] = [];
 
   const liveDomainById = new Map(
     (outline?.examDomains ?? []).map((d) => [d.domainId, d])
   );
 
+  const expectedDomains: ReadonlyArray<{
+    domainId: string;
+    title: string;
+    requirePublishedContent: boolean;
+  }> =
+    effectiveExamCode === 'ccar-f'
+      ? CANONICAL_EXAM_DOMAINS.map((d) => ({
+          domainId: d.domainId,
+          title: d.title,
+          requirePublishedContent: false,
+        }))
+      : (() => {
+          const contract =
+            params.contract !== undefined
+              ? params.contract
+              : resolveExamContractForCourse(
+                  effectiveExamCode,
+                  outline?.course.examGuideVersion
+                );
+          if (contract && contract.examDomains.length > 0) {
+            return [...contract.examDomains]
+              .sort(
+                (a, b) =>
+                  a.displayOrder - b.displayOrder ||
+                  a.domainId.localeCompare(b.domainId)
+              )
+              .map((d) => ({
+                domainId: d.domainId,
+                title: d.title,
+                requirePublishedContent: true,
+              }));
+          }
+          return [...(outline?.examDomains ?? [])]
+            .sort(
+              (a, b) =>
+                a.displayOrder - b.displayOrder ||
+                a.domainId.localeCompare(b.domainId)
+            )
+            .map((d) => ({
+              domainId: d.domainId,
+              title: d.title,
+              requirePublishedContent: true,
+            }));
+        })();
+
   let masteredCount = 0;
 
-  for (const canonical of CANONICAL_EXAM_DOMAINS) {
-    const liveDomain = liveDomainById.get(canonical.domainId);
+  for (const expected of expectedDomains) {
+    const liveDomain = liveDomainById.get(expected.domainId);
+    const hasPublishedTopics = Boolean(liveDomain && liveDomain.topics.length > 0);
     const domainMastery =
-      masterySnapshot?.domainsById[canonical.domainId] ?? createNotStartedMastery(0);
+      expected.requirePublishedContent && !hasPublishedTopics
+        ? createNotStartedMastery(0)
+        : (masterySnapshot?.domainsById[expected.domainId] ?? createNotStartedMastery(0));
 
     if (domainMastery.band === 'mastered') {
       masteredCount += 1;
@@ -275,11 +355,11 @@ export function buildMockReadinessGaps(params: {
 
     gaps.push({
       kind: 'domain_below_mastered',
-      id: canonical.domainId,
-      label: liveDomain?.title ?? canonical.title,
+      id: expected.domainId,
+      label: liveDomain?.title ?? expected.title,
       detail: `${domainMastery.bandLabel}${accuracyText} · ${reason}`,
       href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/course',
-      domainId: canonical.domainId,
+      domainId: expected.domainId,
       topicId: targetTopic?.topicId ?? null,
       taskStatementId: null,
     });
@@ -301,16 +381,21 @@ export function buildMockReadinessGaps(params: {
   }
 
   return {
-    allDomainsMastered: masteredCount === CANONICAL_EXAM_DOMAINS.length,
+    allDomainsMastered:
+      expectedDomains.length > 0 && masteredCount === expectedDomains.length,
     readinessGaps: gaps,
   };
 }
 
 function isColdBaselineMockForm(
+  examCode: ExamCode,
   formId: string,
   stableFormId: string,
   displayOrder: number
 ): boolean {
+  if (examCode !== 'ccar-f') {
+    return false;
+  }
   return (
     displayOrder === 1 ||
     stableFormId === 'mock-exam-1' ||
@@ -366,13 +451,13 @@ async function queryActiveTutorTurn(
 }
 
 /**
- * Loads the `/mocks` index projection with all four fixed Mock Exams, first-attempt scores
+ * Loads the `/mocks` index projection with the exam's Mock Exams, first-attempt scores
  * and per-Domain %, practice counts, readiness gaps, open review flags, and any active attempt.
  */
 export async function getMockExamsIndexForLearner(
   db: DbQueryable,
   learnerId: string,
-  options?: { releaseId?: string }
+  options?: { releaseId?: string; examCode?: ExamCode }
 ): Promise<MockExamIndexDTO> {
   // Always finalize overdue timed attempts FIRST so index reflects completed scores & flags
   await ensureOverdueAttemptsFinalized(learnerId, db);
@@ -380,8 +465,11 @@ export async function getMockExamsIndexForLearner(
   // Pin ONE active content_release_id before fanning out so reads are release-consistent.
   const activePair = options?.releaseId ? null : await getActiveReleasePair(db);
   const releaseId = options?.releaseId ?? activePair?.contentReleaseId;
+  const releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
+  const initialExamCode: ExamCode =
+    options?.examCode ?? releaseMeta?.examCode ?? 'ccar-f';
 
-  const [outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
+  let [outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
     isPoolInstance(db)
       ? await Promise.all([
           getCourseOutline(db, releaseId),
@@ -392,7 +480,7 @@ export async function getMockExamsIndexForLearner(
             releaseId ? { contentReleaseId: releaseId } : undefined
           ),
           getOpenReviewFlagsForLearner(db, learnerId, releaseId),
-          getLearnerMockResultsByForm(db, learnerId),
+          getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         ])
       : [
           await getCourseOutline(db, releaseId),
@@ -403,72 +491,164 @@ export async function getMockExamsIndexForLearner(
             releaseId ? { contentReleaseId: releaseId } : undefined
           ),
           await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
-          await getLearnerMockResultsByForm(db, learnerId),
+          await getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         ];
+
+  const examCode: ExamCode =
+    options?.examCode ??
+    releaseMeta?.examCode ??
+    resolveExamCodeFromOutline(outline) ??
+    'ccar-f';
+  if (examCode !== initialExamCode) {
+    mockResultsSummary = await getLearnerMockResultsByForm(db, learnerId, examCode);
+  }
+  const contract = resolveExamContractForCourse(
+    examCode,
+    releaseMeta?.examGuideVersion ?? outline?.course.examGuideVersion
+  );
 
   const { allDomainsMastered, readinessGaps } = buildMockReadinessGaps({
     outline,
     masterySnapshot,
     openReviewFlags,
+    examCode,
+    contract,
   });
 
   const formattedActiveAttempt = formatActiveAttemptForMocks(activeAttempt, outline);
 
   const liveMocks = outline?.mockExams ?? [];
-  const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
-  const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
-  const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
+  let mocks: MockExamSummaryDTO[];
 
-  const mocks: MockExamSummaryDTO[] = CANONICAL_MOCK_EXAMS.map((canonical) => {
-    const live =
-      liveByStableId.get(canonical.stableFormId) ??
-      liveByFormId.get(canonical.formId) ??
-      liveByDisplayOrder.get(canonical.displayOrder);
-    const formId = live?.formId ?? canonical.formId;
-    const stableFormId = live?.stableFormId ?? canonical.stableFormId;
-    const timeLimitSeconds = live?.timeLimitSeconds ?? canonical.timeLimitSeconds;
-    const displayOrder = live?.displayOrder ?? canonical.displayOrder;
+  if (examCode === 'ccar-f') {
+    const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
+    const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
+    const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
 
-    const firstAttempt =
-      mockResultsSummary.firstAttemptByStableFormId.get(stableFormId) ?? null;
-    const practiceCount =
-      mockResultsSummary.practiceCountByStableFormId.get(stableFormId) ?? 0;
-    const latestPracticeAttempt =
-      mockResultsSummary.latestPracticeByStableFormId.get(stableFormId) ?? null;
+    mocks = CANONICAL_MOCK_EXAMS.map((canonical) => {
+      const live =
+        liveByStableId.get(canonical.stableFormId) ??
+        liveByFormId.get(canonical.formId) ??
+        liveByDisplayOrder.get(canonical.displayOrder);
+      const formId = live?.formId ?? canonical.formId;
+      const stableFormId = live?.stableFormId ?? canonical.stableFormId;
+      const timeLimitSeconds = live?.timeLimitSeconds ?? canonical.timeLimitSeconds;
+      const displayOrder = live?.displayOrder ?? canonical.displayOrder;
 
-    const formActiveAttempt =
-      formattedActiveAttempt &&
-      formattedActiveAttempt.formKind === 'mock_exam' &&
-      formattedActiveAttempt.formId === formId
-        ? formattedActiveAttempt
-        : null;
+      const firstAttempt =
+        mockResultsSummary.firstAttemptByStableFormId.get(stableFormId) ?? null;
+      const practiceCount =
+        mockResultsSummary.practiceCountByStableFormId.get(stableFormId) ?? 0;
+      const latestPracticeAttempt =
+        mockResultsSummary.latestPracticeByStableFormId.get(stableFormId) ?? null;
 
-    return {
-      formId,
-      stableFormId,
-      title: formatMockExamName({
-        displayOrder,
-        stableFormId,
+      const formActiveAttempt =
+        formattedActiveAttempt &&
+        formattedActiveAttempt.formKind === 'mock_exam' &&
+        formattedActiveAttempt.formId === formId
+          ? formattedActiveAttempt
+          : null;
+
+      return {
         formId,
-        rawTitle: live?.title ?? canonical.title,
-      }),
-      description: canonical.description,
-      displayOrder,
-      timeLimitSeconds,
-      timeLimitMinutes: Math.round(timeLimitSeconds / 60),
-      scenarioCount: live ? live.scenarioCount : canonical.scenarioCount,
-      itemCount: live ? live.itemCount : canonical.itemCount,
-      scenarios: live?.scenarios ?? [],
-      isPublished: Boolean(live && live.itemCount > 0),
-      isColdBaselineForm: isColdBaselineMockForm(formId, stableFormId, displayOrder),
-      href: `/mocks/${encodeURIComponent(formId)}`,
-      unlocked: true,
-      firstAttempt,
-      practiceCount,
-      latestPracticeAttempt,
-      activeAttempt: formActiveAttempt,
-    };
-  });
+        stableFormId,
+        title: formatMockExamName({
+          displayOrder,
+          stableFormId,
+          formId,
+          rawTitle: live?.title ?? canonical.title,
+        }),
+        description: canonical.description,
+        displayOrder,
+        timeLimitSeconds,
+        timeLimitMinutes: Math.round(timeLimitSeconds / 60),
+        scenarioCount: live ? live.scenarioCount : canonical.scenarioCount,
+        itemCount: live ? live.itemCount : canonical.itemCount,
+        scenarios: live?.scenarios ?? [],
+        isPublished: Boolean(live && live.itemCount > 0),
+        isColdBaselineForm: isColdBaselineMockForm(
+          examCode,
+          formId,
+          stableFormId,
+          displayOrder
+        ),
+        href: `/mocks/${encodeURIComponent(formId)}`,
+        unlocked: true,
+        firstAttempt,
+        practiceCount,
+        latestPracticeAttempt,
+        activeAttempt: formActiveAttempt,
+      };
+    });
+  } else {
+    const publishedLiveMocks = liveMocks
+      .filter((m) => m.itemCount > 0)
+      .sort(
+        (a, b) =>
+          a.displayOrder - b.displayOrder ||
+          a.stableFormId.localeCompare(b.stableFormId) ||
+          a.formId.localeCompare(b.formId)
+      );
+    const contractFallbackTimeLimitSeconds = contract
+      ? contract.mockShape.timeLimitMinutes * 60
+      : 7200;
+
+    mocks = publishedLiveMocks.map((live) => {
+      const timeLimitSeconds =
+        live.timeLimitSeconds > 0
+          ? live.timeLimitSeconds
+          : contractFallbackTimeLimitSeconds;
+      const firstAttempt =
+        mockResultsSummary.firstAttemptByStableFormId.get(live.stableFormId) ??
+        mockResultsSummary.firstAttemptByStableFormId.get(live.formId) ??
+        null;
+      const practiceCount =
+        mockResultsSummary.practiceCountByStableFormId.get(live.stableFormId) ??
+        mockResultsSummary.practiceCountByStableFormId.get(live.formId) ??
+        0;
+      const latestPracticeAttempt =
+        mockResultsSummary.latestPracticeByStableFormId.get(live.stableFormId) ??
+        mockResultsSummary.latestPracticeByStableFormId.get(live.formId) ??
+        null;
+      const formActiveAttempt =
+        formattedActiveAttempt &&
+        formattedActiveAttempt.formKind === 'mock_exam' &&
+        (formattedActiveAttempt.formId === live.formId ||
+          formattedActiveAttempt.formId === live.stableFormId)
+          ? formattedActiveAttempt
+          : null;
+      const trimmedDescription = live.description?.trim() ?? '';
+
+      return {
+        formId: live.formId,
+        stableFormId: live.stableFormId,
+        title: formatMockExamName({
+          displayOrder: live.displayOrder,
+          stableFormId: live.stableFormId,
+          formId: live.formId,
+          rawTitle: live.title,
+        }),
+        description:
+          trimmedDescription.length > 0
+            ? trimmedDescription
+            : NON_CCARF_DEFAULT_MOCK_DESCRIPTION,
+        displayOrder: live.displayOrder,
+        timeLimitSeconds,
+        timeLimitMinutes: Math.round(timeLimitSeconds / 60),
+        scenarioCount: live.scenarioCount,
+        itemCount: live.itemCount,
+        scenarios: live.scenarios ?? [],
+        isPublished: true,
+        isColdBaselineForm: false,
+        href: `/mocks/${encodeURIComponent(live.formId)}`,
+        unlocked: true,
+        firstAttempt,
+        practiceCount,
+        latestPracticeAttempt,
+        activeAttempt: formActiveAttempt,
+      };
+    });
+  }
 
   const dto: MockExamIndexDTO = {
     learnerId,
@@ -489,15 +669,15 @@ export async function getMockExamsIndexForLearner(
  * Loads the strictly read-only pre-start briefing for a single Mock Exam (`/mocks/[formId]`).
  * NEVER creates an `attempts` row or starts a timer!
  *
- * - Mock Exam 1: `showReadinessWarning = false` (optional cold baseline)
- * - Mock Exams 2–4 (first attempt): `showReadinessWarning = readinessGaps.length > 0`
+ * - Architect Foundations Mock Exam 1: `showReadinessWarning = false` (optional cold baseline)
+ * - Other Mock Exams (first attempt): `showReadinessWarning = readinessGaps.length > 0`
  * - Retakes (`nextAttemptKind === 'practice'`): `showReadinessWarning = false`, clearly labeled Practice
  */
 export async function getMockExamBriefingForLearner(
   db: DbQueryable,
   learnerId: string,
   formId: string,
-  options?: { releaseId?: string }
+  options?: { releaseId?: string; examCode?: ExamCode }
 ): Promise<MockExamBriefingDTO | null> {
   const cleanFormId = formId.trim();
   if (!cleanFormId) return null;
@@ -506,8 +686,17 @@ export async function getMockExamBriefingForLearner(
   const canParallelize = isPoolInstance(db);
   let releaseId = options?.releaseId;
   let now: Date;
+  let releaseMeta: Awaited<ReturnType<typeof loadCourseReleaseExamMeta>>;
   if (releaseId) {
-    now = await resolveAuthoritativeTxNow(db);
+    if (canParallelize) {
+      [now, releaseMeta] = await Promise.all([
+        resolveAuthoritativeTxNow(db),
+        loadCourseReleaseExamMeta(db, releaseId),
+      ]);
+    } else {
+      now = await resolveAuthoritativeTxNow(db);
+      releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
+    }
   } else {
     const [activePair, resolvedNow] = canParallelize
       ? await Promise.all([
@@ -517,6 +706,7 @@ export async function getMockExamBriefingForLearner(
       : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
     releaseId = activePair?.contentReleaseId;
     now = resolvedNow;
+    releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
   }
 
   const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
@@ -546,35 +736,97 @@ export async function getMockExamBriefingForLearner(
           await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         ];
 
-  const canonical = CANONICAL_MOCK_EXAMS.find(
-    (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
+  const examCode: ExamCode =
+    options?.examCode ??
+    releaseMeta?.examCode ??
+    resolveExamCodeFromOutline(outline) ??
+    'ccar-f';
+  const contract = resolveExamContractForCourse(
+    examCode,
+    releaseMeta?.examGuideVersion ?? outline?.course.examGuideVersion
   );
 
   let liveForm = directLiveForm;
-  if (!liveForm && canonical && outline) {
-    const matchedOutlineMock = outline.mockExams.find(
-      (m) =>
-        m.stableFormId === canonical.stableFormId ||
-        m.formId === canonical.formId ||
-        m.displayOrder === canonical.displayOrder
+  let resolvedFormId: string;
+  let resolvedStableFormId: string;
+  let displayOrder: number;
+  let timeLimitSeconds: number;
+  let questionCount: number;
+  let scenarioCount: number;
+  let isPublished: boolean;
+  let description: string;
+  let rawTitle: string | undefined;
+
+  if (examCode === 'ccar-f') {
+    const canonical = CANONICAL_MOCK_EXAMS.find(
+      (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
     );
-    if (matchedOutlineMock) {
-      liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId, releaseId);
+
+    if (!liveForm && canonical && outline) {
+      const matchedOutlineMock = outline.mockExams.find(
+        (m) =>
+          m.stableFormId === canonical.stableFormId ||
+          m.formId === canonical.formId ||
+          m.displayOrder === canonical.displayOrder
+      );
+      if (matchedOutlineMock) {
+        liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId, releaseId);
+      }
     }
-  }
 
-  if ((!liveForm || liveForm.formKind !== 'mock_exam') && !canonical) {
-    return null;
-  }
+    if ((!liveForm || liveForm.formKind !== 'mock_exam') && !canonical) {
+      return null;
+    }
 
-  const resolvedFormId = liveForm?.formId ?? canonical!.formId;
-  const resolvedStableFormId = liveForm?.stableFormId ?? canonical!.stableFormId;
-  const displayOrder = liveForm?.displayOrder ?? canonical!.displayOrder;
-  const timeLimitSeconds =
-    liveForm?.timeLimitSeconds ?? canonical?.timeLimitSeconds ?? 7200;
-  const questionCount = liveForm ? liveForm.items.length : canonical!.itemCount;
-  const scenarioCount = liveForm ? liveForm.scenarios.length : canonical!.scenarioCount;
-  const isPublished = Boolean(liveForm && liveForm.items.length > 0);
+    resolvedFormId = liveForm?.formId ?? canonical!.formId;
+    resolvedStableFormId = liveForm?.stableFormId ?? canonical!.stableFormId;
+    displayOrder = liveForm?.displayOrder ?? canonical!.displayOrder;
+    timeLimitSeconds =
+      liveForm?.timeLimitSeconds ?? canonical?.timeLimitSeconds ?? 7200;
+    questionCount = liveForm ? liveForm.items.length : canonical!.itemCount;
+    scenarioCount = liveForm ? liveForm.scenarios.length : canonical!.scenarioCount;
+    isPublished = Boolean(liveForm && liveForm.items.length > 0);
+    rawTitle = liveForm?.title ?? canonical?.title;
+
+    const canonicalForDescription =
+      canonical ??
+      CANONICAL_MOCK_EXAMS.find((m) => m.displayOrder === displayOrder);
+    description =
+      canonicalForDescription?.description ??
+      'Full-length timed mock exam without the Tutor across 4 enterprise scenarios.';
+  } else {
+    if (!liveForm && outline) {
+      const matchedOutlineMock = outline.mockExams.find(
+        (m) => m.formId === cleanFormId || m.stableFormId === cleanFormId
+      );
+      if (matchedOutlineMock) {
+        liveForm = await getPublicAssessmentForm(db, matchedOutlineMock.formId, releaseId);
+      }
+    }
+
+    if (!liveForm || liveForm.formKind !== 'mock_exam') {
+      return null;
+    }
+
+    resolvedFormId = liveForm.formId;
+    resolvedStableFormId = liveForm.stableFormId;
+    displayOrder = liveForm.displayOrder;
+    timeLimitSeconds =
+      liveForm.timeLimitSeconds && liveForm.timeLimitSeconds > 0
+        ? liveForm.timeLimitSeconds
+        : contract
+          ? contract.mockShape.timeLimitMinutes * 60
+          : 7200;
+    questionCount = liveForm.items.length;
+    scenarioCount = liveForm.scenarios.length;
+    isPublished = liveForm.items.length > 0;
+    rawTitle = liveForm.title;
+    const trimmedDescription = liveForm.description?.trim() ?? '';
+    description =
+      trimmedDescription.length > 0
+        ? trimmedDescription
+        : NON_CCARF_DEFAULT_MOCK_DESCRIPTION;
+  }
 
   const queryHistory = () =>
     db.query<{
@@ -603,28 +855,43 @@ export async function getMockExamBriefingForLearner(
          mr.attempt_kind,
          mr.auto_submitted_on_expiry
        FROM attempts a
+       JOIN content_releases cr ON cr.id = a.pinned_content_release_id
        LEFT JOIN attempt_outcomes ao ON ao.attempt_id = a.id
        LEFT JOIN mock_results mr ON mr.attempt_id = a.id
       WHERE a.learner_id = $1
         AND a.form_kind = 'mock_exam'
         AND (a.form_id = $2 OR mr.stable_form_id = $3)
         AND a.status IN ('submitted', 'expired')
+        AND cr.exam_id = $4
       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, a.id DESC
       LIMIT 30`,
-      [learnerId, resolvedFormId, resolvedStableFormId]
+      [learnerId, resolvedFormId, resolvedStableFormId, examCode]
     );
 
   const [mockResultsSummary, historyRes] = canParallelize
-    ? await Promise.all([getLearnerMockResultsByForm(db, learnerId), queryHistory()])
-    : [await getLearnerMockResultsByForm(db, learnerId), await queryHistory()];
+    ? await Promise.all([
+        getLearnerMockResultsByForm(db, learnerId, examCode),
+        queryHistory(),
+      ])
+    : [
+        await getLearnerMockResultsByForm(db, learnerId, examCode),
+        await queryHistory(),
+      ];
 
   const firstAttemptScore =
-    mockResultsSummary.firstAttemptByStableFormId.get(resolvedStableFormId) ?? null;
+    mockResultsSummary.firstAttemptByStableFormId.get(resolvedStableFormId) ??
+    (examCode !== 'ccar-f'
+      ? (mockResultsSummary.firstAttemptByStableFormId.get(resolvedFormId) ?? null)
+      : null);
   const practiceCount =
-    mockResultsSummary.practiceCountByStableFormId.get(resolvedStableFormId) ?? 0;
+    mockResultsSummary.practiceCountByStableFormId.get(resolvedStableFormId) ??
+    (examCode !== 'ccar-f'
+      ? (mockResultsSummary.practiceCountByStableFormId.get(resolvedFormId) ?? 0)
+      : 0);
   const nextAttemptKind: MockAttemptKind =
     firstAttemptScore === null ? 'first_attempt' : 'practice';
   const isColdBaselineForm = isColdBaselineMockForm(
+    examCode,
     resolvedFormId,
     resolvedStableFormId,
     displayOrder
@@ -634,6 +901,8 @@ export async function getMockExamBriefingForLearner(
     outline,
     masterySnapshot,
     openReviewFlags,
+    examCode,
+    contract,
   });
 
   const showReadinessWarning =
@@ -658,9 +927,6 @@ export async function getMockExamBriefingForLearner(
 
   const timeLimitMinutes = Math.round(timeLimitSeconds / 60);
   const formattedActiveAttempt = formatActiveAttemptForMocks(activeAttempt, outline);
-  const canonicalForDescription =
-    canonical ??
-    CANONICAL_MOCK_EXAMS.find((m) => m.displayOrder === displayOrder);
 
   const dto: MockExamBriefingDTO = {
     formId: resolvedFormId,
@@ -669,11 +935,9 @@ export async function getMockExamBriefingForLearner(
       displayOrder,
       stableFormId: resolvedStableFormId,
       formId: resolvedFormId,
-      rawTitle: liveForm?.title ?? canonical?.title,
+      rawTitle,
     }),
-    description:
-      canonicalForDescription?.description ??
-      'Full-length timed mock exam without the Tutor across 4 enterprise scenarios.',
+    description,
     displayOrder,
     questionCount,
     scenarioCount,
