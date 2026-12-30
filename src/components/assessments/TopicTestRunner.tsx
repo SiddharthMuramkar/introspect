@@ -2287,7 +2287,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                         data-testid={`review-jump-${item.itemPosition}`}
                         onClick={() => jumpToQuestion(item.itemPosition)}
                         aria-current={item.itemPosition === currentPosition ? 'step' : undefined}
-                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-s-2 border-transparent px-3 py-2 text-left transition-colors hover:bg-raised disabled:opacity-50 aria-current:border-accent"
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-s-2 border-transparent px-3 py-2 text-left transition-colors hover:bg-raised disabled:opacity-50 aria-[current=step]:border-accent"
                       >
                         <span className="text-ui font-medium text-ink tabular-nums">
                           Question {item.itemPosition + 1}

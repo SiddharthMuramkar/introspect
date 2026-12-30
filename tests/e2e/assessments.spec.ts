@@ -455,6 +455,11 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
 
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
+    const currentRow = page.getByTestId('review-jump-1');
+    await expect(currentRow).toHaveAttribute('aria-current', 'step');
+    const otherRowBorder = await page.getByTestId('review-jump-0')
+      .evaluate((button) => getComputedStyle(button).borderInlineStartColor);
+    await expect(currentRow).not.toHaveCSS('border-inline-start-color', otherRowBorder);
     await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible();
