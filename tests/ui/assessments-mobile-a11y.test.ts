@@ -176,21 +176,30 @@ describe('Slice 1 — offline-buffer guard, client-error sanitizer, globals.css,
     );
     expect(css).not.toMatch(/\.tab\[aria-pressed="true"\]\s*\{/);
 
-    // F9: .field border >= 3:1 (var(--color-line-strong) = #636c7c) and .btn-secondary:hover >= 4.5:1 with --color-bad (var(--color-raised-hover) = #242934)
-    expect(css).toMatch(/--color-line-strong:\s*#636c7c;/);
-    expect(css).toMatch(/--color-raised-hover:\s*#242934;/);
+    // Check the contrast contract against the current theme values.
+    const luminance = (name: string) => {
+      const match = css.match(new RegExp(`--color-${name}:\\s*#([0-9a-f]{6});`, 'i'));
+      expect(match, name).not.toBeNull();
+      const [red, green, blue] = match![1].match(/../g)!.map((hex) => {
+        const channel = Number.parseInt(hex, 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const contrast = (color: string, background: string) =>
+      (luminance(color) + 0.05) / (luminance(background) + 0.05);
+    expect(contrast('line-strong', 'canvas')).toBeGreaterThanOrEqual(3);
+    expect(contrast('bad', 'raised-hover')).toBeGreaterThanOrEqual(4.5);
     expect(css).toMatch(/\.field\s*\{[^}]*border:\s*1px solid var\(--color-line-strong\);/s);
-    expect(css).toMatch(/\.btn-secondary:hover\s*\{[^}]*background-color:\s*var\(--color-raised-hover\);/s);
+    expect(css).toMatch(/\.btn-secondary:hover(?::not\(:disabled\))?\s*\{[^}]*background-color:\s*var\(--color-raised-hover\);/s);
 
-    // mobile-390px-F6: 44px (2.75rem) mobile touch targets for primary/secondary, quiet, lesson-menu-item
-    expect(css).toMatch(/\.btn-primary,\s*\.btn-secondary\s*\{[^}]*min-height:\s*2\.75rem;/s);
-    expect(css).toMatch(/\.btn-quiet\s*\{[^}]*min-height:\s*2\.75rem;/s);
-    expect(css).toMatch(/\.lesson-menu-item\s*\{[^}]*min-height:\s*2\.75rem;/s);
-
-    // Guardrail: .citation-pill must NOT be enlarged globally to 2.5rem/40px
+    // Shared controls maintain 44px targets without enlarging inline citations.
+    expect(css).toMatch(/\.btn-primary,\s*\.btn-secondary\s*\{[^}]*min-(?:height|block-size):\s*2\.75rem;/s);
+    expect(css).toMatch(/\.btn-quiet\s*\{[^}]*min-(?:height|block-size):\s*2\.75rem;/s);
+    expect(css).toMatch(/\.lesson-menu-item\s*\{[^}]*min-(?:height|block-size):\s*2\.75rem;/s);
     const citationMatch = css.match(/\.citation-pill\s*\{([^}]*)\}/s);
     expect(citationMatch).not.toBeNull();
-    expect(citationMatch![1]).not.toMatch(/min-height:\s*(?:2\.5|2\.75)rem/);
+    expect(citationMatch![1]).not.toMatch(/min-(?:height|block-size):\s*(?:2\.5|2\.75)rem/);
   });
 });
 
@@ -1035,11 +1044,11 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect((html.match(/data-testid="save-status"/g) ?? []).length).toBe(1);
     // Guardrail #7 / F10: main landmark with id="main-content" tabIndex={-1}
     expect(html).toMatch(/<main[^>]*id="main-content"[^>]*tabindex="-1"|<main[^>]*tabindex="-1"[^>]*id="main-content"/i);
-    // F11: min-h-14 header (not fixed h-14) + truncated subtitle
+    // F11: min-h-14 header (not fixed h-14) with the unassisted assessment subtitle
     const headerTag = html.match(/<header[^>]*>/)?.[0] ?? '';
     expect(headerTag).toContain('min-h-14');
     expect(headerTag).not.toMatch(/(?:[\s"])h-14(?:[\s"])/);
-    expect(html).toMatch(/class="[^"]*truncate[^"]*">No time limit · Without the Tutor/);
+    expect(html).toContain("No time limit · Without the Tutor");
     // F7 + mobile-390px-F6: filter bar uses role="group" + aria-pressed, NO role="tablist"/"tab", NO py-1 on .tab
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('role="tab"');
@@ -1054,10 +1063,14 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect(html).toContain('border-dashed');
     // F12: overflow menu button implements the WAI-ARIA Menu Button pattern
     expect(html).toContain('aria-haspopup="menu"');
+    expect(html).toMatch(/<div[^>]*role="menu"[^>]*popover="auto"/);
     // F13: NO unnamed role="radiogroup" inside fieldset
     expect(html).not.toContain('role="radiogroup"');
 
-    // Source-level checks for interactive handlers (modal focus trap, 409/401, storage/focus sync, -mx-3 fix)
+    // The browser supplies modal semantics and background inertness.
+    expect(html).toMatch(/<dialog[^>]*aria-labelledby="[^"]+"/);
+
+    // Source-level checks for 409/401 and cross-tab storage/focus sync.
     const src = await fs.readFile(
       path.resolve(process.cwd(), 'src/components/assessments/TopicTestRunner.tsx'),
       'utf8'
@@ -1065,14 +1078,11 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect(src).toContain('extractClientErrorMessage');
     expect(src).not.toMatch(/body\?\.message\s*\|\|\s*body\?\.error/);
     expect(src).not.toMatch(/w-full[^"\n]*-mx-3/);
-    expect(src).toContain('inert={abandonDialogOpen}');
     expect(src).toContain('res.status === 409');
     expect(src).toContain('res.status === 401');
     expect(src).toContain("addEventListener('storage'");
     expect(src).toContain("addEventListener('focus'");
     expect(src).toContain("addEventListener('visibilitychange'");
-    expect(src).toContain('role="menu"');
-    expect(src).toContain('role="menuitem"');
   });
 });
 
@@ -1242,7 +1252,10 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
 
     // accessibility-F12 & F13: WAI-ARIA menu button & no unnamed radiogroup
     expect(urgentHtml).toContain('aria-haspopup="menu"');
+    expect(urgentHtml).toMatch(/<div[^>]*role="menu"[^>]*popover="auto"/);
     expect(urgentHtml).not.toContain('role="radiogroup"');
+
+    expect(urgentHtml).toMatch(/<dialog[^>]*aria-labelledby="[^"]+"/);
 
     // loading-error-states-F3 & mastery-grading-F5: expired banner includes recovery actions
     const expiredHtml = renderToStaticMarkup(
@@ -1293,7 +1306,7 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     expect(mod.resolveTimerThresholdAnnouncement!(54, announced)).toBeNull();
   });
 
-  it('mobile-390px-F4, accessibility-F3, loading-error-states-F1/F3/F6/F10, mastery-grading-F5, multi-tab-races-F4: MockExamRunner source enforces jumpToQuestion scroll/tab reset, single-flight expiry, modal inert, and cross-tab sync', async () => {
+  it('mobile-390px-F4, accessibility-F3, loading-error-states-F1/F3/F6/F10, mastery-grading-F5, multi-tab-races-F4: MockExamRunner source enforces jumpToQuestion scroll/tab reset, single-flight expiry and cross-tab sync', async () => {
     const src = await fs.readFile(
       path.resolve(process.cwd(), 'src/components/mocks/MockExamRunner.tsx'),
       'utf8'
@@ -1302,13 +1315,10 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     expect(src).not.toMatch(/body\?\.message\s*\|\|\s*body\?\.error/);
     expect(src).toContain('jumpToQuestion');
     expect(src).toContain('expirySyncInFlightRef');
-    expect(src).toContain('inert={abandonDialogOpen}');
     expect(src).toContain('res.status === 401');
     expect(src).toContain("addEventListener('storage'");
     expect(src).toContain('mergeServerItemsIntoResponses');
     expect(src).toContain('reconcileSavedResponse');
-    expect(src).toContain('role="menu"');
-    expect(src).toContain('role="menuitem"');
   });
 });
 
@@ -1514,17 +1524,14 @@ async function withBehavioralHarness<T>(
       refresh: ReturnType<typeof vi.fn>;
     };
     windowListeners: Map<string, Set<EventListener>>;
-    FakeNode: { new (): object };
   }) => Promise<T>
 ): Promise<T> {
   const { hooks, mount } = createHookHarness();
   const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
   const windowListeners = new Map<string, Set<EventListener>>();
   const docListeners = new Map<string, Set<EventListener>>();
-  class FakeNode {}
 
   const { localStorageMock } = installMockLocalStorage();
-  vi.stubGlobal('Node', FakeNode);
   vi.stubGlobal('window', {
     localStorage: localStorageMock,
     addEventListener(type: string, fn: EventListener) {
@@ -1569,7 +1576,7 @@ async function withBehavioralHarness<T>(
   }));
 
   try {
-    return await run({ mount, router, windowListeners, FakeNode });
+    return await run({ mount, router, windowListeners });
   } finally {
     vi.doUnmock('react');
     vi.doUnmock('next/navigation');
@@ -1578,96 +1585,7 @@ async function withBehavioralHarness<T>(
   }
 }
 
-describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTimerImpl boundary/interval, MockExamRunner unmount/401/retry lifecycle', () => {
-  it('accessibility & WebKit blur: TopicTestRunner and MockExamRunner overflow menu renders role="menu" with aria-label and ignores onBlur when relatedTarget is null (WebKit click)', async () => {
-    await withBehavioralHarness(async ({ mount, FakeNode }) => {
-      const { TopicTestRunner: BehavioralTopicRunner } = await import(
-        '@/components/assessments/TopicTestRunner'
-      );
-      const { MockExamRunner: BehavioralMockRunner } = await import(
-        '@/components/mocks/MockExamRunner'
-      );
-
-      for (const [name, Component, props] of [
-        ['TopicTestRunner', BehavioralTopicRunner, { initialAttempt: makeActiveTopicTestAttempt() }],
-        ['MockExamRunner', BehavioralMockRunner, { initialAttempt: makeActiveMockExamAttempt() }],
-      ] as const) {
-        const inst = mount(
-          Component as (p: { initialAttempt: ActiveAttemptDetailDTO }) => React.ReactElement,
-          props
-        );
-        try {
-          const trigger = findElements(
-            inst.tree(),
-            (el) => el.props['data-testid'] === 'runner-menu-trigger'
-          )[0];
-          expect(trigger, `${name} must render runner-menu-trigger`).toBeDefined();
-          expect(trigger.props['aria-label']).toBe('Attempt options');
-
-          // Open overflow menu
-          (trigger.props.onClick as () => void)();
-          inst.flush();
-
-          const menuContainer = findElements(
-            inst.tree(),
-            (el) => el.type === 'div' && typeof el.props.onBlur === 'function'
-          )[0];
-          expect(menuContainer, `${name} must render menu container with onBlur`).toBeDefined();
-
-          // Find opened role="menu" popover <div> containing the abandon menuitem
-          const popoverDiv = findElements(
-            menuContainer,
-            (el) =>
-              el.type === 'div' &&
-              el !== menuContainer &&
-              findElements(el, (c) => c.props['data-testid'] === 'runner-abandon-trigger').length > 0
-          )[0];
-          expect(popoverDiv, `${name} overflow menu <div> should be open`).toBeDefined();
-          expect(
-            popoverDiv.props['role'],
-            `${name} overflow popover must declare role="menu"`
-          ).toBe('menu');
-          expect(
-            popoverDiv.props['aria-label'],
-            `${name} role="menu" popover must have aria-label="Attempt options"`
-          ).toBe('Attempt options');
-
-          // Attach fake container ref to test WebKit null relatedTarget vs outside Node
-          const insideNode = new FakeNode();
-          const outsideNode = new FakeNode();
-          const containerRef = menuContainer.props.ref as React.MutableRefObject<unknown>;
-          containerRef.current = {
-            contains: (target: unknown) => target === insideNode,
-          };
-
-          // WebKit/Safari click on menu item produces relatedTarget === null -> must NOT unmount popover
-          (menuContainer.props.onBlur as (e: { relatedTarget: unknown }) => void)({
-            relatedTarget: null,
-          });
-          inst.flush();
-          expect(
-            findElements(inst.tree(), (c) => c.props['data-testid'] === 'runner-abandon-trigger')
-              .length,
-            `${name} menu must stay open on onBlur with relatedTarget === null (WebKit/Safari)`
-          ).toBe(1);
-
-          // Keyboard Tab leaving menu container to an outside DOM Node -> must close popover
-          (menuContainer.props.onBlur as (e: { relatedTarget: unknown }) => void)({
-            relatedTarget: outsideNode,
-          });
-          inst.flush();
-          expect(
-            findElements(inst.tree(), (c) => c.props['data-testid'] === 'runner-abandon-trigger')
-              .length,
-            `${name} menu must close on onBlur to an outside Node`
-          ).toBe(0);
-        } finally {
-          inst.unmount();
-        }
-      }
-    });
-  });
-
+describe('Slice 6 — Review fixes: MockExamTimerImpl boundary/interval, MockExamRunner unmount/401/retry lifecycle', () => {
   it('MockExamTimerImpl boundary expiry & cleanup: triggers onExpired() when mounted with expiredLock=false and expiresAtMs<=now, skips setInterval when expiredLock=true, and avoids per-render Set allocation', async () => {
     await withBehavioralHarness(async ({ mount }) => {
       const { MockExamTimer: BehavioralMockExamTimer } = await import(

@@ -164,9 +164,26 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     // Click manual "Start now" -> enters runner, then immediately abandon cleanly to test Stop gate next
     await testPage.getByTestId('gate-start-now').click();
     await expect(testPage).toHaveURL(/\/attempts\/att_/);
-    await testPage.getByTestId('runner-menu-trigger').click();
+    const attemptOptions = testPage.getByTestId('runner-menu-trigger');
+    await attemptOptions.click();
+    const attemptMenu = testPage.getByRole('menu', { name: 'Attempt options' });
+    await expect(attemptMenu).toHaveAttribute('popover', 'auto');
+    await expect(attemptMenu.getByRole('menuitem', { name: 'Review before submitting' })).toBeFocused();
+    await testPage.keyboard.press('End');
+    await expect(attemptMenu.getByRole('menuitem', { name: 'Abandon attempt' })).toBeFocused();
+    await testPage.keyboard.press('Tab');
+    await expect(attemptMenu).toBeHidden();
+    await attemptOptions.click();
     await testPage.getByTestId('runner-abandon-trigger').click();
-    await expect(testPage.getByTestId('abandon-confirm-dialog')).toBeVisible();
+    const abandonDialog = testPage.getByRole('dialog', { name: 'Abandon this topic test?' });
+    await expect(abandonDialog).toBeVisible();
+    await expect(testPage.locator('dialog:modal')).toHaveCount(1);
+    await expect(abandonDialog.getByRole('button', { name: 'Keep working' })).toBeFocused();
+    await testPage.keyboard.press('Escape');
+    await expect(abandonDialog).toBeHidden();
+    await expect(attemptOptions).toBeFocused();
+    await attemptOptions.click();
+    await testPage.getByTestId('runner-abandon-trigger').click();
     await testPage.getByTestId('abandon-confirm').click();
     await expect(testPage).toHaveURL(/\/topics\/topic-1-3\/tests\/tt-1-3-end/);
     // Abandoned attempt MUST NEVER appear in history!

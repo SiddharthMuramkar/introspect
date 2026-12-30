@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Ellipsis, Flag } from 'lucide-react';
+import { Flag } from 'lucide-react';
 import {
   clearAttemptLocalState,
   clearAttemptOfflineBuffer,
@@ -41,6 +41,9 @@ import {
   DOUBLE_CLICK_GUARD_MS,
   createDoubleClickGuard,
 } from '@/lib/ui/double-click-guard';
+import { AttemptOptions } from './AttemptOptions';
+import styles from './assessment-runner.module.css';
+import { AttemptAbandonDialog } from './AttemptAbandonDialog';
 import { PlainMarkdown } from './PlainMarkdown';
 import {
   clearReviewHashIfDirect,
@@ -53,7 +56,6 @@ import {
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
   resolveLastTouchedItemPosition,
-  trapDialogTabKey,
   type LocalResponseMap,
 } from './runner-sync';
 
@@ -140,17 +142,12 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitNoReplyPolling, setSubmitNoReplyPolling] = useState<boolean>(false);
 
-  const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [abandonDialogOpen, setAbandonDialogOpen] = useState<boolean>(false);
   const [abandonBusy, setAbandonBusy] = useState<boolean>(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
 
-  const menuId = useId();
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
-  const abandonDialogRef = useRef<HTMLDivElement | null>(null);
-  const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const reviewHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const submitFeedbackRef = useRef<HTMLDivElement | null>(null);
@@ -324,7 +321,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       setSavingForSubmit(false);
       setShowBlockedSubmitBox(false);
       setReviewLoading(false);
-      setMenuOpen(false);
+      menuPanelRef.current?.hidePopover();
       setAbandonDialogOpen(false);
       pendingAnswerPositionsRef.current = [];
       pendingFlagPositionsRef.current = [];
@@ -1136,81 +1133,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     return () => window.removeEventListener('storage', onStorage);
   }, [attemptId, learnerId]);
 
-  // Manage focus, arrow-key navigation, Escape, and outside click for overflow menu
-  useEffect(() => {
-    if (!menuOpen) return;
-    const getMenuItems = () =>
-      Array.from(
-        menuPanelRef.current?.querySelectorAll<HTMLButtonElement>(
-          '[role="menuitem"]:not(:disabled)'
-        ) ?? []
-      );
-    const itemsList = getMenuItems();
-    itemsList[0]?.focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setMenuOpen(false);
-        menuTriggerRef.current?.focus();
-        return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
-        const enabled = getMenuItems();
-        if (enabled.length === 0) return;
-        e.preventDefault();
-        const activeIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
-        let nextIdx = 0;
-        if (e.key === 'ArrowDown') {
-          nextIdx = activeIdx >= 0 ? (activeIdx + 1) % enabled.length : 0;
-        } else if (e.key === 'ArrowUp') {
-          nextIdx = activeIdx >= 0 ? (activeIdx - 1 + enabled.length) % enabled.length : enabled.length - 1;
-        } else if (e.key === 'End') {
-          nextIdx = enabled.length - 1;
-        }
-        enabled[nextIdx]?.focus();
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [menuOpen]);
-
   const closeAbandonDialog = useCallback(() => {
     setAbandonDialogOpen(false);
     setAbandonError(null);
-    requestAnimationFrame(() => {
-      menuTriggerRef.current?.focus();
-    });
   }, []);
-
-  // Manage focus, Escape dismissal, and Tab trap inside abandon confirmation modal
-  useEffect(() => {
-    if (!abandonDialogOpen) return;
-    abandonCancelButtonRef.current?.focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!abandonBusy) {
-          e.preventDefault();
-          closeAbandonDialog();
-        }
-        return;
-      }
-      trapDialogTabKey(e, abandonDialogRef.current);
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [abandonBusy, abandonDialogOpen, closeAbandonDialog]);
 
   const applyLocalResponseMutation = useCallback(
     (
@@ -1532,7 +1458,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const openReviewScreenImmediate = useCallback(() => {
     if (modeRef.current === 'review' || endedElsewhereRef.current) return;
-    setMenuOpen(false);
+    menuPanelRef.current?.hidePopover();
     pendingReviewFocusRef.current = true;
     setMode('review');
     modeRef.current = 'review';
@@ -1732,7 +1658,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   );
 
   const handleRunnerClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
+    if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) {
       return;
     }
     if (!reviewSwapGuardRef.current.isGuarded()) {
@@ -1847,10 +1773,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       visualSaveStatus
     );
     prevAnnouncedBucketRef.current = transition.nextBucket;
-    if (transition.announcement !== null) {
+    if (transition.announcement !== null && !abandonDialogOpen) {
       setSaveAnnouncement(transition.announcement);
     }
-  }, [endedElsewhere, sessionExpired, visualSaveStatus]);
+  }, [abandonDialogOpen, endedElsewhere, sessionExpired, visualSaveStatus]);
 
   const blockedSubmitCopy = useMemo(() => {
     const blankNumbers: number[] = [];
@@ -1888,11 +1814,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     <div
       data-testid="topic-test-runner"
       onClickCapture={handleRunnerClickCapture}
-      className="min-h-dvh bg-canvas text-ink"
+      className={`min-h-dvh bg-canvas text-ink ${styles.topic}`}
     >
       <div
         role="status"
-        aria-live="polite"
+        aria-live={abandonDialogOpen ? 'off' : 'polite'}
         aria-atomic="true"
         data-testid="question-nav-announcement"
         className="sr-only"
@@ -1901,114 +1827,62 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       </div>
       <div
         role="status"
-        aria-live="polite"
+        aria-live={abandonDialogOpen ? 'off' : 'polite'}
         aria-atomic="true"
         data-testid="save-status-announcement"
         className="sr-only"
       >
         {saveAnnouncement}
       </div>
-      <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
-        {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
-        <header className="sticky top-0 z-30 min-h-14 border-b border-line bg-canvas">
-          <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-3 px-5 py-1.5 sm:px-8">
-            <div className="min-w-0">
-              <p className="truncate text-ui font-medium text-ink">{title}</p>
-              <p className="truncate text-note text-ink-faint">No time limit · Without the Tutor</p>
-            </div>
+      <div>
+        <div className="sticky top-0 z-30">
+          <header className="glass-chrome min-h-14 border-x-0 border-t-0">
+            <div className="mx-auto flex min-h-14 w-full max-w-3xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-5 py-1.5 sm:px-8">
+              <div className="min-w-[min(8rem,100%)] flex-1">
+                <p className="break-words text-ui font-medium text-ink">{title}</p>
+                <p className="text-note text-ink-muted">No time limit · Without the Tutor</p>
+              </div>
 
-            <div className="flex shrink-0 items-center gap-3">
-              {showHeaderStatus && (
-                <span
-                  data-testid="save-status"
-                  className={`text-note ${
-                    !isEndedElsewhere && visualSaveStatus === 'saving'
-                      ? 'text-ink-muted'
-                      : 'text-ink-faint'
-                  }`}
-                >
-                  {!isEndedElsewhere && visualSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
-                </span>
-              )}
-
-              <div
-                ref={menuContainerRef}
-                className="relative"
-                onBlur={(e) => {
-                  if (
-                    menuOpen &&
-                    e.relatedTarget instanceof Node &&
-                    !menuContainerRef.current?.contains(e.relatedTarget)
-                  ) {
-                    setMenuOpen(false);
-                  }
-                }}
-              >
-                <button
-                  ref={menuTriggerRef}
-                  type="button"
-                  aria-label="Attempt options"
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  aria-controls={menuOpen ? menuId : undefined}
-                  data-testid="runner-menu-trigger"
-                  onClick={() => setMenuOpen((v) => !v)}
-                  className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
-                >
-                  <Ellipsis aria-hidden="true" className="size-5" />
-                </button>
-
-                {menuOpen && (
-                  <div
-                    ref={menuPanelRef}
-                    id={menuId}
-                    role="menu"
-                    aria-label="Attempt options"
-                    className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-line-strong bg-raised p-1.5 text-ui text-ink shadow-xl"
+              <div className="flex max-w-full flex-wrap items-center gap-2 sm:gap-3">
+                {showHeaderStatus && (
+                  <span
+                    data-testid="save-status"
+                    className={`text-note ${
+                      !isEndedElsewhere && visualSaveStatus === 'saving'
+                        ? 'text-ink-muted'
+                        : 'text-ink-faint'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isEndedElsewhere || reviewLoading}
-                      data-testid="menu-review-submit"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        void requestOpenReviewScreen();
-                      }}
-                      className="lesson-menu-item disabled:opacity-50"
-                    >
-                      Review before submitting
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={isEndedElsewhere}
-                      data-testid="runner-abandon-trigger"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        reviewClickSpotRef.current = null;
-                        setAbandonDialogOpen(true);
-                      }}
-                      className="lesson-menu-item text-bad disabled:opacity-50"
-                    >
-                      Abandon attempt
-                    </button>
-                  </div>
+                    {!isEndedElsewhere && visualSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
+                  </span>
                 )}
+
+                <AttemptOptions
+                  triggerRef={menuTriggerRef}
+                  menuRef={menuPanelRef}
+                  ended={isEndedElsewhere}
+                  reviewLoading={reviewLoading}
+                  onReview={() => void requestOpenReviewScreen()}
+                  onAbandon={() => {
+                    reviewClickSpotRef.current = null;
+                    setAbandonDialogOpen(true);
+                  }}
+                />
               </div>
             </div>
-          </div>
+
+          </header>
 
           {showSaveIssueSubBar && (
             <div
               data-testid="save-status-bar"
-              className="border-t border-line bg-raised px-5 py-2 text-center"
+              className={styles.notice}
             >
               <button
                 type="button"
                 onClick={() => void retryAllPendingNow({ force: true })}
                 data-testid="save-status"
-                className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4 sm:min-h-0"
+                className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4"
               >
                 {visualSaveStatus === 'offline'
                   ? formatOfflineWaitingStatus(pendingAnswerPositions.length)
@@ -2016,22 +1890,22 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </button>
             </div>
           )}
-        </header>
+        </div>
 
         {sessionExpired && !isEndedElsewhere && (
           <div
             role="alert"
             data-testid="session-expired-banner"
-            className="border-b border-line bg-raised px-5 py-3 text-ui text-ink"
+            className={`${styles.notice} text-ui text-warn`}
           >
-            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <p className="text-warn">
                 <span data-testid="save-status" className="font-semibold">
                   Sign in required
                 </span>{' '}
                 — Your session expired. Your answers are saved in this browser.
               </p>
-              <Link href={signInHref} className="btn-quiet text-accent">
+              <Link href={signInHref} className="btn-quiet min-h-11 text-accent">
                 Sign in to save your answers
               </Link>
             </div>
@@ -2042,9 +1916,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           <div
             role="alert"
             data-testid="ended-elsewhere-banner"
-            className="border-b border-line bg-raised px-4 py-3 text-ui text-bad"
+            className={`${styles.notice} text-ui text-bad`}
           >
-            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <p>
                 {endedElsewhere.reason === 'submitted'
                   ? 'You submitted this test in another tab or on another computer.'
@@ -2054,7 +1928,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 href={endedElsewhere.href}
                 replace
                 data-testid="ended-elsewhere-link"
-                className="btn-quiet text-accent"
+                className="btn-quiet min-h-11 text-accent"
               >
                 {endedElsewhere.reason === 'submitted'
                   ? 'See results'
@@ -2067,7 +1941,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10 focus:outline-none"
+          className={`mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10 focus:outline-none ${styles.reading}`}
         >
           {/* Active Question View — Question 1 starts above the fold on mobile, navigator below */}
           {mode === 'question' && currentItem && (
@@ -2120,7 +1994,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                 {isVerifying && !isEndedElsewhere && (
                   <p
-                    role="status"
+                    role={abandonDialogOpen ? undefined : 'status'}
                     data-testid="verifying-status"
                     className="mt-4 text-note text-ink-muted"
                   >
@@ -2282,7 +2156,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                           aria-label={itemAriaLabel}
                           aria-current={isCurrent ? 'step' : undefined}
                           onClick={() => jumpToQuestion(item.itemPosition)}
-                          className={`inline-flex min-h-11 w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
+                          className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
                             isCurrent
                               ? 'border-accent bg-raised text-ink ring-1 ring-accent'
                               : isFlagged
@@ -2361,7 +2235,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </p>
 
               {/* Summary counts */}
-              <dl className="panel mt-6 grid grid-cols-3 gap-4 p-5">
+              <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-3 border-y border-line bg-canvas py-3">
                 <div>
                   <dt className="text-note text-ink-faint">Answered</dt>
                   <dd
@@ -2396,7 +2270,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </dl>
 
               {/* Question Review List */}
-              <ul className="mt-6 divide-y divide-line border-y border-line">
+              <ul className="divide-y divide-line border-b border-line bg-canvas">
                 {items.map((item) => {
                   const resp = responses[item.itemPosition];
                   const chosenOption = resp?.selectedOptionId
@@ -2412,29 +2286,31 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                         disabled={isEndedElsewhere}
                         data-testid={`review-jump-${item.itemPosition}`}
                         onClick={() => jumpToQuestion(item.itemPosition)}
-                        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-raised disabled:opacity-50"
+                        aria-current={item.itemPosition === currentPosition ? 'step' : undefined}
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-s-2 border-transparent px-3 py-2 text-left transition-colors hover:bg-raised disabled:opacity-50 aria-current:border-accent"
                       >
                         <span className="text-ui font-medium text-ink tabular-nums">
                           Question {item.itemPosition + 1}
                         </span>
 
-                        <div className="flex flex-wrap items-center gap-2 text-note tabular-nums">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
                           {chosenOption ? (
-                            <span className="tag text-ink">
+                            <span className="text-ink">
                               Selected {chosenOption.displayLetter}
                             </span>
                           ) : (
-                            <span className="tag text-warn">
+                            <span className="text-ink-muted">
                               Unanswered
                             </span>
                           )}
                           {isFlagged && (
-                            <span className="tag text-warn">
+                            <span className="inline-flex items-center gap-1.5 text-warn">
+                              <Flag aria-hidden="true" className="size-3.5 shrink-0" />
                               Flagged
                             </span>
                           )}
                           {isPendingLocal && (
-                            <span className="tag text-bad">
+                            <span className="text-bad">
                               Not saved yet
                             </span>
                           )}
@@ -2451,13 +2327,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <div
                     role="alert"
                     data-testid="pre-submit-flush-guard"
-                    className="panel mt-6 border-l-2 border-l-warn p-5"
+                    className="mt-4 border-s-2 border-warn bg-surface px-4 py-3"
                   >
                     <h2 className="text-body font-medium text-ink">
                       Some answers are saved on this device only
                     </h2>
                     <p className="mt-1.5 text-ui text-ink-muted">{blockedSubmitCopy}</p>
-                    <div className="action-row mt-4">
+                    <div className="action-row mt-2">
                       <button
                         type="button"
                         disabled={savingForSubmit || submitBusy || isEndedElsewhere}
@@ -2472,7 +2348,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                         disabled={savingForSubmit || submitBusy || isEndedElsewhere}
                         data-testid="flush-submit-server-saved"
                         onClick={() => void handleSubmitWithoutUnsaved()}
-                        className="btn-quiet"
+                        className="btn-quiet min-h-11"
                       >
                         Submit without them
                       </button>
@@ -2484,19 +2360,19 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <div
                     role="alert"
                     data-testid="submit-error"
-                    className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
+                    className="mt-4 border-s-2 border-bad bg-surface px-4 py-3 text-ui text-bad"
                   >
                     {submitError}
                   </div>
                 )}
 
-                <div className="action-row mt-8">
+                <div className="action-row mt-4">
                   <button
                     type="button"
                     disabled={submitBusy || savingForSubmit || isVerifying || isEndedElsewhere}
                     data-testid="confirm-submit-button"
                     onClick={() => void handleRequestSubmit()}
-                    className="btn-primary btn-lg"
+                    className="btn-primary btn-lg max-w-full whitespace-normal"
                   >
                     {submitBusy
                       ? 'Submitting…'
@@ -2521,53 +2397,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         </main>
       </div>
 
-      {/* Explicitly Confirmed Abandonment Dialog */}
-      {abandonDialogOpen && (
-        <div
-          ref={abandonDialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="abandon-dialog-title"
-          data-testid="abandon-confirm-dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4"
-        >
-          <div className="panel w-full max-w-md border-line-strong bg-surface p-6">
-            <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
-              Abandon this topic test?
-            </h2>
-            <p className="mt-2 text-ui text-ink-muted">
-              Abandoning ends this attempt now and unlocks the Tutor across all tabs. No answers,
-              explanations, history, or progress will be saved.
-            </p>
-            {abandonError && (
-              <p role="alert" className="mt-3 text-note text-bad">
-                {abandonError}
-              </p>
-            )}
-            <div className="mt-6 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                disabled={abandonBusy}
-                data-testid="abandon-confirm"
-                onClick={() => void handleConfirmAbandon()}
-                className="btn-secondary text-bad"
-              >
-                {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
-              </button>
-              <button
-                ref={abandonCancelButtonRef}
-                type="button"
-                disabled={abandonBusy}
-                data-testid="abandon-cancel"
-                onClick={closeAbandonDialog}
-                className="btn-quiet"
-              >
-                Keep working
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AttemptAbandonDialog
+        open={abandonDialogOpen}
+        busy={abandonBusy}
+        error={abandonError}
+        triggerRef={menuTriggerRef}
+        onClose={closeAbandonDialog}
+        onConfirm={() => void handleConfirmAbandon()}
+        kind="topic-test"
+      />
     </div>
   );
 }
