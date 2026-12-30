@@ -7,7 +7,7 @@ import type {
   GuessingSetScore,
 } from './guessing-check';
 import type { QaGateMode } from './gate-config';
-import type { DraftPrQaReport, QaFinding, ReleaseGatesReport } from './types';
+import type { DraftPrQaReport, QaFinding, ReleaseGatesReport, ReleaseProfile } from './types';
 
 export interface SafeAggregateGuessingRuleScore {
   strategy: BlindGuessingStrategyId;
@@ -87,7 +87,7 @@ export interface SafeAggregateReleaseGatesReport {
   mode: 'safe_aggregate_only';
   ok: boolean;
   evaluatedAt: string;
-  releaseProfile: 'full_course' | 'fixture_slice';
+  releaseProfile: ReleaseProfile;
   namespace: string;
   manifestHash?: string;
   gates: ReleaseGatesReport['gates'];

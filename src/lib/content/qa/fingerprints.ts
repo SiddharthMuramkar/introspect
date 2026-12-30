@@ -1,11 +1,30 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import { computeCanonicalSha256 } from '@/lib/content/hash';
 import type { NearDuplicatePairFlag } from './types';
 
 export const CANONICAL_EXAM_GUIDE_SAMPLE_COUNT = 12 as const;
+
+/**
+ * Returns the default auto-discovered relative paths (YAML, then JSON) under `--private-dir`
+ * for an exam's sample-question fingerprints:
+ * - `ccar-f`: `fingerprints/exam-guide-v1.2-samples.{yaml,json}` (unchanged)
+ * - non-`ccar-f` exam `<code>`: `fingerprints/exam-guide-<code>-samples.{yaml,json}`
+ */
+export function getDefaultSampleFingerprintRelPaths(
+  examCode: ExamCode = 'ccar-f'
+): readonly [string, string] {
+  const stem =
+    examCode === 'ccar-f' ? 'exam-guide-v1.2-samples' : `exam-guide-${examCode}-samples`;
+  return [
+    path.join('fingerprints', `${stem}.yaml`),
+    path.join('fingerprints', `${stem}.json`),
+  ] as const;
+}
 export const DEFAULT_SHINGLE_SIZE = 3 as const;
 export const DEFAULT_SAMPLE_JACCARD_THRESHOLD = 0.5 as const;
 export const DEFAULT_SAMPLE_CONTAINMENT_THRESHOLD = 0.7 as const;
@@ -155,13 +174,16 @@ export function computeSampleFingerprintsReleaseBinding(
 }
 
 /**
- * Strictly validates that the canonical 12 Exam Guide v1.2 sample-question fingerprints
- * prerequisite is met: at least 12 distinct sample_ids, 12 distinct stem_sha256 digests,
- * and non-empty shingle_hashes on every entry.
+ * Strictly validates that the canonical sample-question fingerprints prerequisite is met:
+ * at least `requiredCount` (default 12 for `ccar-f`) distinct sample_ids, distinct
+ * stem_sha256 digests, and non-empty shingle_hashes on every entry.
  */
 export function validateCanonicalSampleFingerprints(
-  fingerprints: ReadonlyArray<SampleQuestionFingerprint>
+  fingerprints: ReadonlyArray<SampleQuestionFingerprint>,
+  options?: { requiredCount?: number; label?: string }
 ): CanonicalSampleFingerprintsValidation {
+  const requiredCount = options?.requiredCount ?? CANONICAL_EXAM_GUIDE_SAMPLE_COUNT;
+  const label = options?.label ?? 'Exam Guide v1.2';
   const errors: string[] = [];
   const seenIds = new Set<string>();
   const seenHashes = new Set<string>();
@@ -169,7 +191,7 @@ export function validateCanonicalSampleFingerprints(
   for (let i = 0; i < fingerprints.length; i++) {
     const fp = fingerprints[i];
     if (seenIds.has(fp.sample_id)) {
-      errors.push(`Duplicate Exam Guide v1.2 sample_id "${fp.sample_id}"`);
+      errors.push(`Duplicate ${label} sample_id "${fp.sample_id}"`);
     }
     seenIds.add(fp.sample_id);
 
@@ -177,22 +199,22 @@ export function validateCanonicalSampleFingerprints(
       errors.push(`Invalid stem_sha256 digest on sample "${fp.sample_id}"`);
     } else if (seenHashes.has(fp.stem_sha256)) {
       errors.push(
-        `Duplicate Exam Guide v1.2 stem_sha256 digest on sample "${fp.sample_id}" (12 distinct canonical fingerprints required)`
+        `Duplicate ${label} stem_sha256 digest on sample "${fp.sample_id}" (${requiredCount} distinct canonical fingerprints required)`
       );
     }
     seenHashes.add(fp.stem_sha256);
 
     if (!Array.isArray(fp.shingle_hashes) || fp.shingle_hashes.length === 0) {
       errors.push(
-        `Exam Guide v1.2 sample fingerprint "${fp.sample_id}" is missing non-empty shingle_hashes`
+        `${label} sample fingerprint "${fp.sample_id}" is missing non-empty shingle_hashes`
       );
     }
   }
 
   const distinctCount = Math.min(seenIds.size, seenHashes.size);
-  if (distinctCount < CANONICAL_EXAM_GUIDE_SAMPLE_COUNT) {
+  if (distinctCount < requiredCount) {
     errors.push(
-      `Full-release QA requires at least ${CANONICAL_EXAM_GUIDE_SAMPLE_COUNT} distinct canonical Exam Guide v1.2 sample fingerprints, found ${distinctCount}`
+      `Full-release QA requires at least ${requiredCount} distinct canonical ${label} sample fingerprints, found ${distinctCount}`
     );
   }
 
