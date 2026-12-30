@@ -272,11 +272,17 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
     await expect(page.getByTestId('option-A').locator('input[type="radio"]')).toBeEnabled({
       timeout: 5_000,
     });
-    const bfcacheTimer = parseHmsSeconds(
-      (await page.getByTestId('mock-timer-display').textContent()) ?? ''
-    );
-    expect(bfcacheTimer).toBeLessThanOrEqual(5402);
-    expect(bfcacheTimer).toBeGreaterThanOrEqual(5392);
+    // The answer controls unlock before the timer effect refreshes its display.
+    const timer = page.getByTestId('mock-timer-display');
+    await expect.poll(async () => {
+      const timerText = (await timer.textContent())?.trim();
+      if (!timerText || timerText === '-:--:--') return false;
+      const seconds = parseHmsSeconds(timerText);
+      return seconds >= 5392 && seconds <= 5402;
+    }, {
+      message: 'The restored server clock shows 5392 to 5402 seconds remaining',
+      timeout: 1_000,
+    }).toBe(true);
     await page.evaluate(() => {
       const orig = (window as unknown as { __origDateNow?: () => number }).__origDateNow;
       if (orig) Date.now = orig;
