@@ -1041,6 +1041,11 @@
     }
   }
 
+  .teaching-widget :is(button, summary) {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .teaching-widget .widget-tutor-note {
     border-block: 0;
     border-inline-end: 0;
