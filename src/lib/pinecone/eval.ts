@@ -110,6 +110,8 @@ export interface RunRetrievalEvalOptions {
     options?: { namespace?: string; maxChunks?: number }
   ) => Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }>;
   searchTransport?: PineconeSearchTransport;
+  /** Optional server-side URL allowlist predicate bypassing `isApprovedCitationUrl` when injected (#207). */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
 }
 
 export function percentile(values: ReadonlyArray<number>, p: number): number {
@@ -119,8 +121,14 @@ export function percentile(values: ReadonlyArray<number>, p: number): number {
   return sorted[idx];
 }
 
-function hasValidSectionCitationUrl(chunk: RetrievedChunk): boolean {
-  if (!chunk.citationUrl || !isApprovedCitationUrl(chunk.citationUrl)) {
+function hasValidSectionCitationUrl(
+  chunk: RetrievedChunk,
+  isAllowedUrl?: (url: string, docSlug: string) => boolean
+): boolean {
+  const urlOk = isAllowedUrl
+    ? Boolean(chunk.citationUrl) && isAllowedUrl(chunk.citationUrl, chunk.docSlug)
+    : Boolean(chunk.citationUrl) && isApprovedCitationUrl(chunk.citationUrl);
+  if (!urlOk) {
     return false;
   }
   try {
@@ -140,7 +148,8 @@ function hasValidSectionCitationUrl(chunk: RetrievedChunk): boolean {
 async function checkRequiredAnchors(
   requiredAnchors: ReadonlyArray<SourceRef>,
   namespace: string,
-  fetchRefsFn: NonNullable<RunRetrievalEvalOptions['fetchRefsFn']>
+  fetchRefsFn: NonNullable<RunRetrievalEvalOptions['fetchRefsFn']>,
+  isAllowedUrl?: (url: string, docSlug: string) => boolean
 ): Promise<AnchorRegression[]> {
   if (requiredAnchors.length === 0) return [];
   const regressions: AnchorRegression[] = [];
@@ -163,10 +172,18 @@ async function checkRequiredAnchors(
 
   const allChunks = Array.from(fetchedChunksById.values());
   const presentSectionKeys = new Set(
-    allChunks.filter((c) => hasValidSectionCitationUrl(c)).map((c) => c.sectionKey)
+    allChunks
+      .filter((c) => hasValidSectionCitationUrl(c, isAllowedUrl))
+      .map((c) => c.sectionKey)
   );
   const presentDocSlugs = new Set(
-    allChunks.filter((c) => isApprovedCitationUrl(c.citationUrl)).map((c) => c.docSlug)
+    allChunks
+      .filter((c) =>
+        isAllowedUrl
+          ? Boolean(c.citationUrl) && isAllowedUrl(c.citationUrl, c.docSlug)
+          : isApprovedCitationUrl(c.citationUrl)
+      )
+      .map((c) => c.docSlug)
   );
 
   for (const ref of requiredAnchors) {
@@ -225,7 +242,8 @@ export async function runRetrievalEval(
   const requiredAnchorRegressions = await checkRequiredAnchors(
     options.requiredAnchors ?? [],
     namespace,
-    fetchRefsFn
+    fetchRefsFn,
+    options.isAllowedUrl
   );
 
   const modeReports: ModeEvalReport[] = [];

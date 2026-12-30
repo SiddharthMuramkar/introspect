@@ -3,6 +3,8 @@ import { assertZeroSecretsSerialized } from '@/lib/a2ui/redaction';
 import {
   getExamContract,
   hasExamContract,
+  listRegisteredGuideDocSlugs,
+  resolveHomeGuideMetadata,
   type ExamContract,
 } from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
@@ -13,10 +15,19 @@ import {
   computeWidgetAssetSha256,
 } from '@/lib/content/hash';
 import {
+  buildLoadedSharedLessonCopy,
   computeScenarioContentSha256,
   type LoadedContentRelease,
   type LoadedLessonBundle,
 } from '@/lib/content/loader';
+import {
+  computeSharedLessonApprovalSha256,
+  isGuideSectionKey,
+  normalizeSharedLessonExamAnswersMap,
+  reconstructSharedLessonEntryFromRow,
+  validateSharedLessonExamAnswerCoverage,
+  type NormalizedSharedLessonEntry,
+} from '@/lib/content/shared-lessons';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import {
   CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
@@ -234,6 +245,12 @@ export interface EvaluateReleaseGatesOptions {
    * before they existed. Left out, a full Course chooses them and a small fixture has none.
    */
   stepSources?: (index: StepSourceIndex) => Promise<StepSourceSummary[] | null>;
+  /** Optional server-side URL allowlist predicate for Gate 3 & `selectStepSources` (#207). */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
+  /** Optional server-side allowed doc slugs override for Gate 3 & `selectStepSources` (#207). */
+  allowedDocSlugs?: ReadonlySet<string>;
+  /** Optional server-side registered guide docSlugs override for Gate 3 & `checkStepSources` (#207). */
+  registeredGuideDocSlugs?: ReadonlySet<string>;
 }
 
 function evaluateGate0PrivatePrerequisites(
@@ -522,9 +539,10 @@ function evaluateGate1FromExamContract(
 
   const lessonCountByTopic = new Map<string, number>();
   for (const bundle of loaded.lessons) {
+    const effectiveTopicId = bundle.sharedCopy?.entry.topic_id ?? bundle.lesson.topic_id;
     lessonCountByTopic.set(
-      bundle.lesson.topic_id,
-      (lessonCountByTopic.get(bundle.lesson.topic_id) ?? 0) + 1
+      effectiveTopicId,
+      (lessonCountByTopic.get(effectiveTopicId) ?? 0) + 1
     );
   }
   const endTestCountByTopic = new Map<string, number>();
@@ -863,9 +881,10 @@ function evaluateGate1InventoryAndSplits(
   // Every Topic must have >= 1 Lesson and >= 1 end_of_topic Topic Test, and only allowed split Topics may hold mid_topic tests
   const lessonCountByTopic = new Map<string, number>();
   for (const bundle of loaded.lessons) {
+    const effectiveTopicId = bundle.sharedCopy?.entry.topic_id ?? bundle.lesson.topic_id;
     lessonCountByTopic.set(
-      bundle.lesson.topic_id,
-      (lessonCountByTopic.get(bundle.lesson.topic_id) ?? 0) + 1
+      effectiveTopicId,
+      (lessonCountByTopic.get(effectiveTopicId) ?? 0) + 1
     );
   }
   const endTestCountByTopic = new Map<string, number>();
@@ -1093,11 +1112,50 @@ function evaluateGate2ApprovalsAndAdjudications(
   }
 
   // 1. Exact-revision content_sha256 approval for every Lesson (+ ALL referenced widget assets!)
+  //    For copied Shared Lessons (`sharedCopy` / `home_exam_id IS NOT NULL`), require ONLY
+  //    `shared_lesson:<lesson_id>` hashed over the entry (skipping `lesson:<lesson_id>`) while
+  //    still verifying the stored Home bundle hash matches `blueprint_json` + `lesson_assets`.
   for (const lessonBundle of loaded.lessons) {
     const computedBundleHash = computeLessonBundleSha256(
       lessonBundle.lesson as Record<string, unknown>,
       lessonBundle.assets.map((a) => a.asset)
     );
+    if (lessonBundle.sharedCopy) {
+      const expectedSharedHash = computeSharedLessonApprovalSha256(lessonBundle.sharedCopy.entry);
+      const key = `shared_lesson:${lessonBundle.lesson.lesson_id}`;
+      const approval = approvalByKey.get(key);
+      if (!approval) {
+        blockers.push({
+          code: 'GATE2_MISSING_APPROVAL',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'shared_lesson',
+          targetId: lessonBundle.lesson.lesson_id,
+          message: `Missing exact-revision content_sha256 approval for ${key} (expected ${expectedSharedHash})`,
+        });
+      } else if (approval.content_sha256 !== expectedSharedHash) {
+        blockers.push({
+          code: 'GATE2_APPROVAL_HASH_MISMATCH',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'shared_lesson',
+          targetId: lessonBundle.lesson.lesson_id,
+          message: `Stale Shared Lesson approval for ${key}: approval=${approval.content_sha256}, computed=${expectedSharedHash}`,
+        });
+      }
+      if (lessonBundle.contentSha256 !== computedBundleHash) {
+        blockers.push({
+          code: 'GATE2_APPROVAL_HASH_MISMATCH',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'shared_lesson',
+          targetId: lessonBundle.lesson.lesson_id,
+          message: `Stored Home bundle hash mismatch for copied Lesson "${lessonBundle.lesson.lesson_id}": stored=${lessonBundle.contentSha256}, computed=${computedBundleHash}`,
+        });
+      }
+      continue;
+    }
+
     const key = `lesson:${lessonBundle.lesson.lesson_id}`;
     const approval = approvalByKey.get(key);
     if (!approval) {
@@ -1251,7 +1309,11 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
 
-  // 4b. §17 scope boundary flags (scoped per target AND per ruleId; lesson_asset requires related_target_id on parent Lesson approval!)
+  // 4b. §17 scope boundary flags (scoped per target AND per ruleId; copied Lessons & copied
+  //     lesson_assets check `shared_lesson:<lesson_id>`, with related_target_id on lesson_asset)
+  const copiedLessonIdSet = new Set(
+    loaded.lessons.filter((l) => Boolean(l.sharedCopy)).map((l) => l.lesson.lesson_id)
+  );
   const checkedSec17Targets = new Set<string>();
   for (const flag of adjudicationFlags.section17BoundaryFlags) {
     const key = `${flag.targetType}:${flag.targetId}`;
@@ -1260,12 +1322,21 @@ function evaluateGate2ApprovalsAndAdjudications(
     checkedSec17Targets.add(dedupKey);
 
     const isConcreteRule = Boolean(flag.ruleId && flag.ruleId !== 'explicit_boundary_note');
-    const directApproval = approvalByKey.get(key);
+    const directApproval =
+      flag.targetType === 'lesson' && copiedLessonIdSet.has(flag.targetId)
+        ? approvalByKey.get(`shared_lesson:${flag.targetId}`)
+        : approvalByKey.get(key);
     const parentLessonApproval =
       !directApproval && flag.targetType === 'lesson_asset'
         ? loaded.lessons
             .filter((l) => l.assets.some((a) => a.asset.asset_id === flag.targetId))
-            .map((l) => approvalByKey.get(`lesson:${l.lesson.lesson_id}`))
+            .map((l) =>
+              approvalByKey.get(
+                l.sharedCopy
+                  ? `shared_lesson:${l.lesson.lesson_id}`
+                  : `lesson:${l.lesson.lesson_id}`
+              )
+            )
             .find(Boolean)
         : undefined;
 
@@ -1434,22 +1505,36 @@ interface OwnedSourceRef {
   tutorField?: AuthoredTutorRef['field'];
 }
 
-function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceRef[] {
+function collectAllReleaseSourceRefs(
+  loaded: LoadedContentRelease,
+  examContractOverride?: ExamContract
+): OwnedSourceRef[] {
   const out: OwnedSourceRef[] = [];
 
   for (const bundle of loaded.lessons) {
-    for (const ref of bundle.lesson.core_source_refs) {
-      out.push({ ownerType: 'lesson', ownerId: bundle.lesson.lesson_id, ref });
+    const lesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+    const homeGuide = bundle.sharedCopy
+      ? resolveHomeGuideMetadata(bundle.sharedCopy.homeExamId, undefined, examContractOverride)
+      : null;
+    const isHomeGuideRef = (ref: SourceRefInput): boolean =>
+      Boolean(homeGuide && isGuideSectionKey(ref.ref_value, homeGuide.docSlug));
+
+    for (const ref of lesson.core_source_refs) {
+      if (isHomeGuideRef(ref)) continue;
+      out.push({ ownerType: 'lesson', ownerId: lesson.lesson_id, ref });
     }
-    for (const { field, ref } of listAuthoredTutorRefs(bundle.lesson)) {
-      out.push({ ownerType: 'lesson', ownerId: bundle.lesson.lesson_id, ref, tutorField: field });
+    for (const { field, ref } of listAuthoredTutorRefs(lesson)) {
+      if (isHomeGuideRef(ref)) continue;
+      out.push({ ownerType: 'lesson', ownerId: lesson.lesson_id, ref, tutorField: field });
     }
     for (const loadedAsset of bundle.assets) {
       for (const ref of loadedAsset.asset.source_refs) {
+        if (isHomeGuideRef(ref)) continue;
         out.push({ ownerType: 'lesson_asset', ownerId: loadedAsset.asset.asset_id, ref });
       }
       if (loadedAsset.asset.widget_kind === 'concept_check') {
         for (const ref of loadedAsset.asset.server_only.grading_source_refs) {
+          if (isHomeGuideRef(ref)) continue;
           out.push({ ownerType: 'lesson_asset', ownerId: loadedAsset.asset.asset_id, ref });
         }
       }
@@ -1519,7 +1604,8 @@ export async function checkStepSources(
   namespace: string,
   index: StepSourceIndex,
   readStepSources: NonNullable<EvaluateReleaseGatesOptions['stepSources']>,
-  guideDocSlug: string = EXAM_GUIDE_DOC_SLUG
+  guideDocSlug: string = EXAM_GUIDE_DOC_SLUG,
+  registeredGuideDocSlugs?: ReadonlySet<string>
 ): Promise<{ blockers: QaFinding[]; checkedSteps: number; stepSourceGaps: number }> {
   let sources: StepSourceSummary[] | null;
   try {
@@ -1543,6 +1629,10 @@ export async function checkStepSources(
   }
   if (!sources) return { blockers: [], checkedSteps: 0, stepSourceGaps: 0 };
 
+  const allGuideSlugs = new Set<string>(registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs());
+  allGuideSlugs.add(guideDocSlug);
+  allGuideSlugs.add(EXAM_GUIDE_DOC_SLUG);
+
   const blockers: QaFinding[] = [];
   let checkedSteps = 0;
   let stepSourceGaps = 0;
@@ -1562,7 +1652,7 @@ export async function checkStepSources(
         });
 
       const missing = [
-        ...(ofStep.some((s) => s.docSlug !== guideDocSlug) ? [] : ['no passage from the docs']),
+        ...(ofStep.some((s) => !allGuideSlugs.has(s.docSlug)) ? [] : ['no passage from the docs']),
         ...(ofStep.some((s) => s.docSlug === guideDocSlug) ? [] : ['no passage from the exam guide']),
       ];
       if (missing.length > 0) {
@@ -1591,6 +1681,11 @@ async function evaluateGate3PineconeAnchorsAndEval(
     stepSources?: EvaluateReleaseGatesOptions['stepSources'];
     examCode?: ExamCode;
     guideDocSlug?: string;
+    examContractOverride?: ExamContract;
+    contract?: ExamContract | null;
+    isAllowedUrl?: (url: string, docSlug: string) => boolean;
+    allowedDocSlugs?: ReadonlySet<string>;
+    registeredGuideDocSlugs?: ReadonlySet<string>;
   }
 ): Promise<{
   blockers: QaFinding[];
@@ -1603,8 +1698,17 @@ async function evaluateGate3PineconeAnchorsAndEval(
 }> {
   const blockers: QaFinding[] = [];
   const index = openReleaseIndex(options);
+  const examCode = options.examCode ?? 'ccar-f';
+  const guideDocSlug = options.guideDocSlug ?? EXAM_GUIDE_DOC_SLUG;
+  const effectiveRegisteredGuides =
+    options.registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs(options.contract ?? options.examContractOverride);
+  const effectiveAllowedDocSlugs =
+    options.allowedDocSlugs ??
+    (examCode !== 'ccar-f' && options.contract
+      ? new Set([...options.contract.allowedDocSlugs, options.contract.guide.docSlug])
+      : undefined);
 
-  const ownedRefs = collectAllReleaseSourceRefs(loaded);
+  const ownedRefs = collectAllReleaseSourceRefs(loaded, options.examContractOverride);
 
   // Deduplicate unique Pinecone SourceRefs (all owned refs for existence checks,
   // and non-excluded refs for citable anchor URL validation in retrieval eval).
@@ -1687,8 +1791,26 @@ async function evaluateGate3PineconeAnchorsAndEval(
         : chunksByDocSlug.get(ref.ref_value) ?? [];
 
     const docSlug = ref.ref_value.split('#')[0];
+    if (
+      effectiveAllowedDocSlugs &&
+      tutorField !== 'excluded_source_refs' &&
+      !effectiveAllowedDocSlugs.has(docSlug)
+    ) {
+      const dedupKey = `disallowed_doc:${ownerType}:${ownerId}:${ref.ref_value}`;
+      if (!reportedScopeViolations.has(dedupKey)) {
+        reportedScopeViolations.add(dedupKey);
+        blockers.push({
+          code: 'GATE3_DISALLOWED_SOURCE_REF',
+          severity: 'blocker',
+          category: 'pinecone_anchors',
+          targetType: ownerType,
+          targetId: ownerId,
+          message: `Source ref "${ref.ref_value}" on ${ownerType}:${ownerId} targets doc "${docSlug}" outside this exam's allowed documentation set`,
+        });
+      }
+    }
     const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug, {
-      includeExamScopedRules: (options.examCode ?? 'ccar-f') === 'ccar-f',
+      includeExamScopedRules: examCode === 'ccar-f',
     });
     if (subtreeCheck.excluded && tutorField !== 'excluded_source_refs') {
       const dedupKey = `oos_subtree:${ownerType}:${ownerId}:${ref.ref_value}`;
@@ -1723,6 +1845,24 @@ async function evaluateGate3PineconeAnchorsAndEval(
     }
     // Any passage may be left out of a Step.
     if (tutorField === 'excluded_source_refs') continue;
+
+    if (
+      options.isAllowedUrl &&
+      matchedChunks.some((c) => !options.isAllowedUrl!(c.citationUrl, c.docSlug))
+    ) {
+      const dedupKey = `disallowed_url:${ownerType}:${ownerId}:${ref.ref_value}`;
+      if (!reportedScopeViolations.has(dedupKey)) {
+        reportedScopeViolations.add(dedupKey);
+        blockers.push({
+          code: 'GATE3_DISALLOWED_SOURCE_REF',
+          severity: 'blocker',
+          category: 'pinecone_anchors',
+          targetType: ownerType,
+          targetId: ownerId,
+          message: `Source ref "${ref.ref_value}" on ${ownerType}:${ownerId} resolved to a citation URL rejected by this exam's URL policy`,
+        });
+      }
+    }
 
     // Hard-block any source_ref resolving to scope_status === 'out_of_scope_rule'
     if (matchedChunks.some((c) => c.scopeStatus === 'out_of_scope_rule')) {
@@ -1799,6 +1939,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
         pineconeMs: 0,
         resolvedNamespace: namespace,
       }),
+      ...(options.isAllowedUrl ? { isAllowedUrl: options.isAllowedUrl } : {}),
     });
 
     const primaryMode = retrievalEvalReport.modes[0];
@@ -1844,6 +1985,12 @@ async function evaluateGate3PineconeAnchorsAndEval(
   }
 
   // After the eval: a search that fails it explains Steps without sources.
+  const effectiveSkillsByLessonId = new Map<string, readonly string[]>();
+  for (const bundle of loaded.lessons) {
+    if (bundle.sharedCopy) {
+      effectiveSkillsByLessonId.set(bundle.lesson.lesson_id, bundle.sharedCopy.entry.skills);
+    }
+  }
   const stepCheck = await checkStepSources(
     loaded,
     namespace,
@@ -1851,9 +1998,22 @@ async function evaluateGate3PineconeAnchorsAndEval(
     options.stepSources ??
       (async () =>
         summarizeStepSources(
-          await selectStepSources(loaded.lessons.map((l) => l.lesson), namespace, index)
+          await selectStepSources(
+            loaded.lessons.map((l) => l.sharedCopy?.effectiveLesson ?? l.lesson),
+            namespace,
+            index,
+            {
+              guideDocSlug,
+              registeredGuideDocSlugs: effectiveRegisteredGuides,
+              allowedDocSlugs: effectiveAllowedDocSlugs,
+              isAllowedUrl: options.isAllowedUrl,
+              effectiveSkillsByLessonId,
+              useNumberedGuideHeadings: examCode === 'ccar-f',
+            }
+          )
         )),
-    options.guideDocSlug ?? EXAM_GUIDE_DOC_SLUG
+    guideDocSlug,
+    effectiveRegisteredGuides
   );
   blockers.push(...stepCheck.blockers);
 
@@ -1877,15 +2037,21 @@ export async function evaluateReleaseGates(
   options: EvaluateReleaseGatesOptions
 ): Promise<ReleaseGatesReport> {
   const { loaded, namespace, releaseProfile } = options;
-  const guideDocSlug = resolveGuideDocSlugForRelease(loaded, options.examContractOverride);
-  const { requiredCount: requiredFingerprintCount, label: fingerprintLabel } =
-    getSampleFingerprintRequirementsForRelease(loaded, options.examContractOverride);
+  let resolvedContract: ExamContract | null = null;
   let examCode: ExamCode = 'ccar-f';
   try {
-    examCode = normalizeExamCode(loaded.syllabus.exam_code);
+    const resolved = resolveExamContractForRelease(loaded, options.examContractOverride);
+    examCode = resolved.examCode;
+    resolvedContract = resolved.contract;
   } catch {
     examCode = 'ccar-f';
   }
+  const guideDocSlug = resolveGuideDocSlugForRelease(loaded, options.examContractOverride);
+  const registeredGuideDocSlugs =
+    options.registeredGuideDocSlugs ??
+    listRegisteredGuideDocSlugs(resolvedContract ?? options.examContractOverride);
+  const { requiredCount: requiredFingerprintCount, label: fingerprintLabel } =
+    getSampleFingerprintRequirementsForRelease(loaded, options.examContractOverride);
 
   // Step 0: Deterministic Draft PR QA checks (A2UI, 4-RPC dry-runs, §17, duplicates, sample fingerprints)
   const draftQa = runDraftPrQaOnLoadedRelease(loaded, {
@@ -1921,7 +2087,8 @@ export async function evaluateReleaseGates(
           namespace,
           openReleaseIndex(options),
           options.stepSources,
-          guideDocSlug
+          guideDocSlug,
+          registeredGuideDocSlugs
         )
       : null;
     const allBlockers = [
@@ -2002,6 +2169,11 @@ export async function evaluateReleaseGates(
     stepSources: options.stepSources,
     examCode,
     guideDocSlug,
+    examContractOverride: options.examContractOverride,
+    contract: resolvedContract,
+    isAllowedUrl: options.isAllowedUrl,
+    allowedDocSlugs: options.allowedDocSlugs,
+    registeredGuideDocSlugs,
   });
 
   const allBlockers = [
@@ -2163,14 +2335,39 @@ export async function evaluateDbOnlyOpenGaps(options: {
     namespace,
     noopIndex,
     async () => [...options.storedStepSources],
-    contract.guide.docSlug
+    contract.guide.docSlug,
+    listRegisteredGuideDocSlugs(contract)
   );
+
+  // DB-only Shared Lesson `exam_answer: true` coverage check (blocks under open-course without `--private-dir`)
+  const sharedExamAnswerBlockers: QaFinding[] =
+    loaded.sharedLessons && loaded.sharedLessons.length > 0
+      ? validateSharedLessonExamAnswerCoverage({
+          sharedLessons: loaded.sharedLessons,
+          entryToItems: loaded.sharedLessonExamAnswers,
+          activeTopicTestItemIds: new Set(
+            loaded.topicTests.flatMap((tt) =>
+              tt.items.filter((i) => i.status === 'active').map((i) => i.item_id)
+            )
+          ),
+          uncoveredSeverity: 'blocker',
+        }).map((issue) => ({
+          code: issue.code,
+          severity: 'blocker' as const,
+          category: 'structural_integrity' as const,
+          targetType: 'shared_lesson' as const,
+          targetId: issue.lessonId,
+          message: issue.message,
+          detail: { entryKey: issue.entryKey },
+        }))
+      : [];
 
   const blockers = [
     ...gate0.blockers,
     ...gate1Blockers,
     ...gate2Blockers,
     ...stepCheck.blockers,
+    ...sharedExamAnswerBlockers,
   ];
   const blockerCountsByCode: Record<string, number> = {};
   const blockerCountsByCategory: Record<string, number> = {};
@@ -2323,8 +2520,16 @@ export async function loadPersistedReleaseForGates(
     topic_task_statements: Array<{ topic_id: string; task_statement_id: string }>;
     lessons: Array<{
       lesson_id: string;
+      topic_id: string;
+      display_order: number;
       blueprint_json: LessonDocument;
       content_sha256: string;
+      home_exam_id: string | null;
+      course_fit_json: unknown;
+    }>;
+    task_statement_learner_labels?: Array<{
+      task_statement_id: string;
+      learner_label: string | null;
     }>;
     lesson_assets: Array<{
       asset_id: string;
@@ -2512,10 +2717,41 @@ export async function loadPersistedReleaseForGates(
            ) t
        ), '[]'::json) AS topic_task_statements,
        COALESCE((
-         SELECT json_agg(json_build_object('lesson_id', t.lesson_id, 'blueprint_json', t.blueprint_json, 'content_sha256', t.content_sha256) ORDER BY t.display_order ASC, t.lesson_id ASC)
+         SELECT json_agg(
+           json_build_object(
+             'task_statement_id', t.task_statement_id,
+             'learner_label', t.learner_label
+           ) ORDER BY t.display_order ASC, t.task_statement_id ASC
+         )
            FROM (
-             SELECT lesson_id, blueprint_json, content_sha256, display_order
-               FROM lessons
+             SELECT task_statement_id,
+                    to_jsonb(ts) ->> 'learner_label' AS learner_label,
+                    display_order
+               FROM task_statements ts
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS task_statement_learner_labels,
+       COALESCE((
+         SELECT json_agg(
+           json_build_object(
+             'lesson_id', t.lesson_id,
+             'topic_id', t.topic_id,
+             'display_order', t.display_order,
+             'blueprint_json', t.blueprint_json,
+             'content_sha256', t.content_sha256,
+             'home_exam_id', t.home_exam_id,
+             'course_fit_json', t.course_fit_json
+           ) ORDER BY t.display_order ASC, t.lesson_id ASC
+         )
+           FROM (
+             SELECT lesson_id,
+                    topic_id,
+                    display_order,
+                    blueprint_json,
+                    content_sha256,
+                    to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
+                    to_jsonb(l) -> 'course_fit_json' AS course_fit_json
+               FROM lessons l
               WHERE content_release_id = $1
            ) t
        ), '[]'::json) AS lessons,
@@ -2681,7 +2917,30 @@ export async function loadPersistedReleaseForGates(
       scenarios?: Record<string, string>;
       items?: Record<string, string>;
     };
+    shared_lesson_exam_answers?: Record<string, string[]>;
   };
+
+  const taskStatementLearnerLabels: Record<string, string> = {};
+  for (const row of bundle.task_statement_learner_labels ?? []) {
+    if (typeof row.learner_label === 'string' && row.learner_label.trim().length > 0) {
+      taskStatementLearnerLabels[row.task_statement_id] = row.learner_label.trim();
+    }
+  }
+
+  let persistedSharedLessonExamAnswers: Record<string, string[]> | undefined;
+  if (
+    qaMeta.shared_lesson_exam_answers &&
+    typeof qaMeta.shared_lesson_exam_answers === 'object' &&
+    !Array.isArray(qaMeta.shared_lesson_exam_answers)
+  ) {
+    const rawMap: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(qaMeta.shared_lesson_exam_answers)) {
+      if (Array.isArray(v)) {
+        rawMap[k] = v.filter((id): id is string => typeof id === 'string');
+      }
+    }
+    persistedSharedLessonExamAnswers = normalizeSharedLessonExamAnswersMap(rawMap);
+  }
 
   const persistedSampleFingerprints: PersistedSampleFingerprintsBinding = {
     checkedCount:
@@ -2702,8 +2961,33 @@ export async function loadPersistedReleaseForGates(
         : null,
   };
 
+  const reconstructedSharedLessons: NormalizedSharedLessonEntry[] = [];
   const lessons: LoadedLessonBundle[] = lessonsRows.map((row) => {
     const lessonAssets = assetsByLesson.get(row.lesson_id) ?? [];
+    if (row.home_exam_id) {
+      const homeExamId = normalizeExamCode(row.home_exam_id);
+      const entry = reconstructSharedLessonEntryFromRow({
+        lesson_id: row.lesson_id,
+        topic_id: row.topic_id,
+        display_order: Number(row.display_order),
+        course_fit_json: row.course_fit_json,
+      });
+      const homeGuide = resolveHomeGuideMetadata(homeExamId);
+      const built = buildLoadedSharedLessonCopy({
+        homeExamId,
+        homeLesson: row.blueprint_json,
+        entry,
+        homeGuide,
+      });
+      reconstructedSharedLessons.push(built.sharedCopy.entry);
+      return {
+        lesson: row.blueprint_json,
+        assets: lessonAssets,
+        contentSha256: row.content_sha256,
+        sourcePath: `db:lessons/${row.lesson_id}`,
+        sharedCopy: built.sharedCopy,
+      };
+    }
     // Note: keep stored row.content_sha256 so Gate 2 detects any mismatch between stored hash, recomputed hash, and approval hash!
     return {
       lesson: row.blueprint_json,
@@ -2712,6 +2996,9 @@ export async function loadPersistedReleaseForGates(
       sourcePath: `db:lessons/${row.lesson_id}`,
     };
   });
+  reconstructedSharedLessons.sort((a, b) =>
+    a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
+  );
 
   // Group options, keys, and source_refs
   const rawOptionsByItem = new Map<string, ChildBundleRow['item_options']>();
@@ -3102,6 +3389,13 @@ export async function loadPersistedReleaseForGates(
           })),
         }
       : {}),
+    ...(reconstructedSharedLessons.length > 0
+      ? { shared_lessons: reconstructedSharedLessons }
+      : {}),
+    ...(persistedSharedLessonExamAnswers &&
+    Object.keys(persistedSharedLessonExamAnswers).length > 0
+      ? { shared_lesson_exam_answers: persistedSharedLessonExamAnswers }
+      : {}),
   });
 
   const hasCanonicalManifestFidelity =
@@ -3150,6 +3444,12 @@ export async function loadPersistedReleaseForGates(
       ...(typeof headerRow.manifest_json?.question_differences === 'string'
         ? { question_differences: headerRow.manifest_json.question_differences }
         : {}),
+      ...(typeof headerRow.manifest_json?.shared_lessons === 'string'
+        ? { shared_lessons: headerRow.manifest_json.shared_lessons }
+        : {}),
+      ...(typeof headerRow.manifest_json?.shared_lesson_exam_answers === 'string'
+        ? { shared_lesson_exam_answers: headerRow.manifest_json.shared_lesson_exam_answers }
+        : {}),
     },
     manifestHash: headerRow.manifest_hash || recomputedManifestHash,
     syllabus,
@@ -3163,6 +3463,15 @@ export async function loadPersistedReleaseForGates(
     guideDifferences,
     examWords,
     questionDifferences,
+    ...(reconstructedSharedLessons.length > 0
+      ? { sharedLessons: reconstructedSharedLessons }
+      : {}),
+    ...(persistedSharedLessonExamAnswers
+      ? { sharedLessonExamAnswers: persistedSharedLessonExamAnswers }
+      : {}),
+    ...(Object.keys(taskStatementLearnerLabels).length > 0
+      ? { taskStatementLearnerLabels }
+      : {}),
   };
 
   return {

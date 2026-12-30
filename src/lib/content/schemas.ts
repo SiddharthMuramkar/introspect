@@ -627,7 +627,7 @@ export const SyllabusSchema = z
             path: ['topics', i, 'task_statement_ids'],
             message: `Topic "${topic.topic_id}" references unknown task_statement_id "${tsId}"`,
           });
-        } else if (tsDomain !== topic.domain_id) {
+        } else if (examCode === 'ccar-f' && tsDomain !== topic.domain_id) {
           ctx.addIssue({
             code: 'custom',
             path: ['topics', i, 'task_statement_ids'],
@@ -1974,6 +1974,7 @@ export const ContentApprovalSchema = z
   .object({
     target_type: z.enum([
       'lesson',
+      'shared_lesson',
       'item',
       'scenario',
       'topic_test',
@@ -2200,6 +2201,8 @@ export const ReleaseManifestSchema = z
     guide_differences: z.string().trim().min(1).optional(),
     exam_words: z.string().trim().min(1).optional(),
     question_differences: z.string().trim().min(1).optional(),
+    shared_lessons: z.string().trim().min(1).optional(),
+    shared_lesson_exam_answers: z.string().trim().min(1).optional(),
   })
   .strict();
 

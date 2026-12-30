@@ -620,7 +620,7 @@ export function evaluateReleaseGuessingChecks(
   const allQuizQuestions: GuessingQuestion[] = [];
 
   for (const bundle of loaded.lessons) {
-    const lesson = bundle.lesson;
+    const lesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
     const quizIds = new Set(lesson.quiz_asset_ids);
     const resolvedSetId: LessonSetId | string =
       resolveLessonSetIdForTopic(lesson.topic_id) ?? 'lessons_other';

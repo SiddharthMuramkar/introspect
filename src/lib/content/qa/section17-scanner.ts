@@ -22,10 +22,17 @@ export interface SyllabusOutOfScopeRuleLike {
   keywords: string[];
 }
 
-interface BuiltinSection17Rule {
+export interface BuiltinSection17Rule {
   ruleId: string;
   reason: string;
   pattern: RegExp;
+}
+
+export interface ScanSection17Options {
+  /** Optional server-side built-in off-limits rules (defaults to `SECTION_17_EXCLUSION_PATTERNS`). */
+  builtinRules?: ReadonlyArray<BuiltinSection17Rule>;
+  /** Optional URL subtree checker (defaults to `detectOutOfScopeSubtree`). */
+  checkSubtreeUrl?: (url: string) => { excluded: boolean; ruleId?: string; reason?: string };
 }
 
 /**
@@ -93,8 +100,11 @@ function escapeRegExp(raw: string): string {
  */
 export function scanSection17Exclusions(
   inputs: ReadonlyArray<Section17ScanInput>,
-  syllabusRules: ReadonlyArray<SyllabusOutOfScopeRuleLike> = []
+  syllabusRules: ReadonlyArray<SyllabusOutOfScopeRuleLike> = [],
+  options?: ScanSection17Options
 ): Section17Violation[] {
+  const builtinRules = options?.builtinRules ?? SECTION_17_EXCLUSION_PATTERNS;
+  const checkSubtreeUrl = options?.checkSubtreeUrl ?? ((url: string) => detectOutOfScopeSubtree(url));
   const violations: Section17Violation[] = [];
   const seenKeys = new Set<string>();
 
@@ -122,8 +132,8 @@ export function scanSection17Exclusions(
   for (const input of inputs) {
     if (!input.text || !input.text.trim()) continue;
 
-    // 1. Canonical built-in §17 rules
-    for (const rule of SECTION_17_EXCLUSION_PATTERNS) {
+    // 1. Built-in off-limits rules (defaulting to CCAR-F §17 rules; server-side DI for other exams)
+    for (const rule of builtinRules) {
       const match = rule.pattern.exec(input.text);
       if (match) {
         record({
@@ -137,10 +147,10 @@ export function scanSection17Exclusions(
       }
     }
 
-    // 2. Any URLs pointing to §17 excluded documentation subtrees (#27 rules)
+    // 2. Any URLs pointing to excluded documentation subtrees
     const urls = input.text.match(URL_IN_TEXT_RE) ?? [];
     for (const rawUrl of urls) {
-      const subtree = detectOutOfScopeSubtree(rawUrl);
+      const subtree = checkSubtreeUrl(rawUrl);
       if (subtree.excluded) {
         record({
           targetType: input.targetType,

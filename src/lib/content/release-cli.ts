@@ -5,9 +5,14 @@ import { assertZeroSecretsSerialized } from '@/lib/a2ui/redaction';
 import { createUnpooledPool } from '@/lib/db/pool';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import type { PineconeTestAdapter } from '@/lib/testing/adapters';
-import type { ExamContract } from './exam-contracts';
+import {
+  listRegisteredGuideDocSlugs,
+  resolveHomeGuideMetadata,
+  type ExamContract,
+} from './exam-contracts';
 import {
   UnknownExamCodeError,
+  examOfId,
   getExamRegistryEntry,
   isRegisteredExamCode,
   listRegisteredExams,
@@ -27,10 +32,18 @@ import {
   evaluateReleaseGates,
   getSampleFingerprintRequirementsForRelease,
   loadPersistedReleaseForGates,
+  resolveExamContractForRelease,
+  resolveGuideDocSlugForRelease,
   type ItemHashFidelity,
   type PersistedSampleFingerprintsBinding,
   type SafeAggregateOpenGaps,
 } from './qa/release-gates';
+import {
+  isGuideSectionKey,
+  normalizeSharedLessonExamAnswersMap,
+  scanDependentSharedLessonsOnDisk,
+  type HomeSiblingWarning,
+} from './shared-lessons';
 import {
   computeSampleFingerprintsReleaseBinding,
   loadSampleFingerprintsFile,
@@ -108,6 +121,10 @@ export interface PublishReleaseOptions {
   /** Optional public content directory override. Defaults to `content` for `ccar-f` or `content/courses/<code>` otherwise. */
   dir?: string;
   privateDir?: string;
+  /** Optional direct override for a Home exam's public content folder (`--home-public-dir`). */
+  homePublicDir?: string;
+  /** Optional override for the directory holding per-exam sibling course folders (`--courses-dir`). */
+  coursesDir?: string;
   /** Target exam code or alias (defaults to `'ccar-f'`). Normalized via #204 registry; syllabus mismatch is refused. */
   exam?: string;
   releaseId: string;
@@ -130,6 +147,10 @@ export interface PublishReleaseOptions {
   stepSources?: ReadonlyArray<SelectedStepSources>;
   /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f`). */
   examContractOverride?: ExamContract;
+  /** Optional server-side URL allowlist predicate for Gate 3 & `selectStepSources` (#207). */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
+  /** Optional server-side allowed doc slugs override for Gate 3 & `selectStepSources` (#207). */
+  allowedDocSlugs?: ReadonlySet<string>;
   pineconeAdapter?: PineconeTestAdapter;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   enforceLatencyGate?: boolean;
@@ -151,6 +172,8 @@ export interface PublishReleaseResult {
   pineconeNamespace: string;
   releaseProfile: ReleaseProfile;
   gateReport?: ReleaseGatesReport;
+  /** Non-blocking warnings from scanning sibling exams' `shared-lessons` files on disk (#207). */
+  siblingWarnings?: HomeSiblingWarning[];
   counts: {
     examDomains: number;
     taskStatements: number;
@@ -178,6 +201,10 @@ export interface ActivateReleaseOptions {
   privateDir?: string;
   /** Optional test-only exam contract override DI. */
   examContractOverride?: ExamContract;
+  /** Optional server-side URL allowlist predicate for Gate 3 (#207). */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
+  /** Optional server-side allowed doc slugs override for Gate 3 (#207). */
+  allowedDocSlugs?: ReadonlySet<string>;
   pineconeAdapter?: PineconeTestAdapter;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
@@ -220,6 +247,10 @@ export interface OpenCourseOptions {
   enforceLatencyGate?: boolean;
   /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f`). */
   examContractOverride?: ExamContract;
+  /** Optional server-side URL allowlist predicate for Gate 3 (#207). */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
+  /** Optional server-side allowed doc slugs override for Gate 3 (#207). */
+  allowedDocSlugs?: ReadonlySet<string>;
   /** Extension hook for #207's Shared Lesson `exam_answer` check before opening. */
   extraOpenChecks?: (ctx: OpenCourseCheckContext) => Promise<QaFinding[]>;
   /** Test-only hook invoked after gates pass and before acquiring the final commit lock. */
@@ -512,22 +543,23 @@ async function batchInsertTaskStatements(
     exam_guide_version: string;
     is_v1_2_addition: boolean;
     display_order: number;
+    learner_label?: string | null;
   }>
 ): Promise<void> {
   for (const chunk of chunkRows(rows, MAX_COMPACT_ROWS)) {
     await client.query(
       `INSERT INTO task_statements (
          content_release_id, task_statement_id, domain_id, title, description,
-         exam_guide_version, is_v1_2_addition, display_order
+         exam_guide_version, is_v1_2_addition, display_order, learner_label
        )
        SELECT $1::text, u.task_statement_id, u.domain_id, u.title, u.description,
-              u.exam_guide_version, u.is_v1_2_addition, u.display_order
+              u.exam_guide_version, u.is_v1_2_addition, u.display_order, u.learner_label
          FROM unnest(
            $2::text[], $3::text[], $4::text[], $5::text[],
-           $6::text[], $7::bool[], $8::int4[]
+           $6::text[], $7::bool[], $8::int4[], $9::text[]
          ) AS u(
            task_statement_id, domain_id, title, description,
-           exam_guide_version, is_v1_2_addition, display_order
+           exam_guide_version, is_v1_2_addition, display_order, learner_label
          )`,
       [
         releaseId,
@@ -538,6 +570,7 @@ async function batchInsertTaskStatements(
         chunk.map((r) => r.exam_guide_version),
         chunk.map((r) => r.is_v1_2_addition),
         chunk.map((r) => r.display_order),
+        chunk.map((r) => r.learner_label ?? null),
       ]
     );
   }
@@ -609,22 +642,28 @@ async function batchInsertLessons(
     isLab: boolean;
     blueprintJson: string;
     contentSha256: string;
+    homeExamId: string | null;
+    courseFitJson: string | null;
   }>
 ): Promise<void> {
   for (const chunk of chunkRows(rows, MAX_JSONB_ROWS)) {
     await client.query(
       `INSERT INTO lessons (
          content_release_id, lesson_id, topic_id, title, slug,
-         display_order, is_lab, blueprint_json, content_sha256
+         display_order, is_lab, blueprint_json, content_sha256,
+         home_exam_id, course_fit_json
        )
        SELECT $1::text, u.lesson_id, u.topic_id, u.title, u.slug,
-              u.display_order, u.is_lab, u.blueprint_json::jsonb, u.content_sha256
+              u.display_order, u.is_lab, u.blueprint_json::jsonb, u.content_sha256,
+              u.home_exam_id, u.course_fit_json::jsonb
          FROM unnest(
            $2::text[], $3::text[], $4::text[], $5::text[],
-           $6::int4[], $7::bool[], $8::text[], $9::text[]
+           $6::int4[], $7::bool[], $8::text[], $9::text[],
+           $10::text[], $11::text[]
          ) AS u(
            lesson_id, topic_id, title, slug,
-           display_order, is_lab, blueprint_json, content_sha256
+           display_order, is_lab, blueprint_json, content_sha256,
+           home_exam_id, course_fit_json
          )`,
       [
         releaseId,
@@ -636,6 +675,8 @@ async function batchInsertLessons(
         chunk.map((r) => r.isLab),
         chunk.map((r) => r.blueprintJson),
         chunk.map((r) => r.contentSha256),
+        chunk.map((r) => r.homeExamId),
+        chunk.map((r) => r.courseFitJson),
       ]
     );
   }
@@ -1336,6 +1377,8 @@ export async function publishRelease(
     loaded = await loadContentRelease({
       dir: publicDirInput,
       privateDir: options.privateDir,
+      homePublicDir: options.homePublicDir,
+      coursesDir: options.coursesDir,
       requireApprovals: false,
     });
   } catch (err) {
@@ -1448,6 +1491,26 @@ export async function publishRelease(
             sample_fingerprints_binding_sha256: null,
           };
 
+    const resolvedContract = resolveExamContractForRelease(
+      loaded,
+      options.examContractOverride
+    ).contract;
+    const guideDocSlug = resolveGuideDocSlugForRelease(loaded, options.examContractOverride);
+    const registeredGuideDocSlugs = listRegisteredGuideDocSlugs(
+      resolvedContract ?? options.examContractOverride
+    );
+    const effectiveAllowedDocSlugs =
+      options.allowedDocSlugs ??
+      (examId !== 'ccar-f' && resolvedContract
+        ? new Set([...resolvedContract.allowedDocSlugs, resolvedContract.guide.docSlug])
+        : undefined);
+    const effectiveSkillsByLessonId = new Map<string, readonly string[]>();
+    for (const bundle of loaded.lessons) {
+      if (bundle.sharedCopy) {
+        effectiveSkillsByLessonId.set(bundle.lesson.lesson_id, bundle.sharedCopy.entry.skills);
+      }
+    }
+
     let stepSources: SelectedStepSources[] | null =
       options.stepSources !== undefined ? [...options.stepSources] : null;
     const shouldCheckStepSources =
@@ -1465,6 +1528,9 @@ export async function publishRelease(
       sampleFingerprints,
       fingerprintsExplicitlySupplied,
       examContractOverride: options.examContractOverride,
+      isAllowedUrl: options.isAllowedUrl,
+      allowedDocSlugs: effectiveAllowedDocSlugs,
+      registeredGuideDocSlugs,
       pineconeAdapter: options.pineconeAdapter,
       goldenQueries: options.goldenQueries,
       enforceLatencyGate: options.enforceLatencyGate,
@@ -1474,9 +1540,17 @@ export async function publishRelease(
             return summarizeStepSources(options.stepSources);
           }
           stepSources = await selectStepSources(
-            loaded.lessons.map((l) => l.lesson),
+            loaded.lessons.map((l) => l.sharedCopy?.effectiveLesson ?? l.lesson),
             namespace,
-            index
+            index,
+            {
+              guideDocSlug,
+              registeredGuideDocSlugs,
+              allowedDocSlugs: effectiveAllowedDocSlugs,
+              isAllowedUrl: options.isAllowedUrl,
+              effectiveSkillsByLessonId,
+              useNumberedGuideHeadings: examId === 'ccar-f',
+            }
           );
           return summarizeStepSources(stepSources);
         },
@@ -1559,7 +1633,7 @@ export async function publishRelease(
       const conn = resolveUnpooledConnectionString(options.databaseUrl);
       pool = await createUnpooledPool(conn);
     }
-    return await runPoolTransaction(pool, async (client) => {
+    const publishOutcome = await runPoolTransaction(pool, async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [
         RELEASE_PUBLISH_LOCK_NAMESPACE,
         releaseId,
@@ -1646,7 +1720,7 @@ export async function publishRelease(
         if (stepSources) await storeStepSources(client, pairKey, stepSources);
 
         return {
-          ok: true,
+          ok: true as const,
           idempotentReplay: true,
           examId,
           examFullName: examEntry.fullName,
@@ -1689,6 +1763,14 @@ export async function publishRelease(
                 scenarios: scenarioBoundaryNotes,
                 items: itemBoundaryNotes,
               },
+              ...(loaded.sharedLessonExamAnswers &&
+              Object.keys(loaded.sharedLessonExamAnswers).length > 0
+                ? {
+                    shared_lesson_exam_answers: normalizeSharedLessonExamAnswersMap(
+                      loaded.sharedLessonExamAnswers
+                    ),
+                  }
+                : {}),
             },
           }),
           options.actor ?? null,
@@ -1740,7 +1822,27 @@ export async function publishRelease(
         loaded.syllabus.course_id,
         loaded.syllabus.exam_domains
       );
-      await batchInsertTaskStatements(client, releaseId, loaded.syllabus.task_statements);
+      const contractLearnerLabels = new Map(
+        (resolvedContract?.taskStatements ?? []).map(
+          (ts) => [ts.taskStatementId, ts.learner_label] as const
+        )
+      );
+      const taskStatementRows = loaded.syllabus.task_statements.map((ts) => {
+        if (examId === 'ccar-f') {
+          return { ...ts, learner_label: null };
+        }
+        const resolvedLabel =
+          contractLearnerLabels.get(ts.task_statement_id)?.trim() ||
+          ts.learner_label?.trim() ||
+          '';
+        if (!resolvedLabel) {
+          throw new Error(
+            `Non-Architect Task Statement "${ts.task_statement_id}" is missing required learner_label`
+          );
+        }
+        return { ...ts, learner_label: resolvedLabel };
+      });
+      await batchInsertTaskStatements(client, releaseId, taskStatementRows);
       await batchInsertTopics(client, releaseId, loaded.syllabus.topics);
 
       const topicTaskRows: Array<{
@@ -1769,6 +1871,8 @@ export async function publishRelease(
         isLab: boolean;
         blueprintJson: string;
         contentSha256: string;
+        homeExamId: string | null;
+        courseFitJson: string | null;
       }> = [];
       const lessonAssetRows: Array<{
         assetId: string;
@@ -1804,18 +1908,28 @@ export async function publishRelease(
       };
 
       for (const lessonBundle of loaded.lessons) {
-        const { lesson, assets, contentSha256 } = lessonBundle;
+        const { lesson, assets, contentSha256, sharedCopy } = lessonBundle;
+        const homeGuide = sharedCopy
+          ? resolveHomeGuideMetadata(sharedCopy.homeExamId, undefined, options.examContractOverride)
+          : null;
+        const filterCopyRefs = (refs: ReadonlyArray<SourceRefInput>): ReadonlyArray<SourceRefInput> =>
+          homeGuide
+            ? refs.filter((r) => !isGuideSectionKey(r.ref_value, homeGuide.docSlug))
+            : refs;
+
         lessonRows.push({
           lessonId: lesson.lesson_id,
-          topicId: lesson.topic_id,
+          topicId: sharedCopy ? sharedCopy.entry.topic_id : lesson.topic_id,
           title: lesson.title,
           slug: lesson.slug,
-          displayOrder: lesson.display_order,
+          displayOrder: sharedCopy ? sharedCopy.entry.display_order : lesson.display_order,
           isLab: lesson.is_lab,
           blueprintJson: JSON.stringify(lesson),
           contentSha256,
+          homeExamId: sharedCopy ? sharedCopy.homeExamId : null,
+          courseFitJson: sharedCopy ? JSON.stringify(sharedCopy.courseFit) : null,
         });
-        collectSourceRefs('lesson', lesson.lesson_id, lesson.core_source_refs);
+        collectSourceRefs('lesson', lesson.lesson_id, filterCopyRefs(lesson.core_source_refs));
 
         for (let i = 0; i < assets.length; i++) {
           const loadedAsset = assets[i];
@@ -1828,7 +1942,11 @@ export async function publishRelease(
             contentSha256: loadedAsset.contentSha256,
             displayOrder: i + 1,
           });
-          collectSourceRefs('lesson_asset', loadedAsset.asset.asset_id, loadedAsset.asset.source_refs);
+          collectSourceRefs(
+            'lesson_asset',
+            loadedAsset.asset.asset_id,
+            filterCopyRefs(loadedAsset.asset.source_refs)
+          );
         }
       }
 
@@ -1921,7 +2039,7 @@ export async function publishRelease(
       await batchInsertContentApprovals(client, releaseId, loaded.approvals);
 
       return {
-        ok: true,
+        ok: true as const,
         idempotentReplay: false,
         examId,
         examFullName: examEntry.fullName,
@@ -1934,6 +2052,45 @@ export async function publishRelease(
         counts,
       };
     });
+
+    // Disk-only scan of sibling exams' `shared-lessons` files (zero extra DB queries, #207).
+    const ownHomeLessons = loaded.lessons
+      .filter((b) => {
+        if (b.sharedCopy) return false;
+        try {
+          return examOfId(b.lesson.lesson_id) === examId;
+        } catch {
+          return false;
+        }
+      })
+      .map((b) => b.lesson);
+
+    let siblingWarnings: HomeSiblingWarning[] = [];
+    if (ownHomeLessons.length > 0) {
+      const resolvedPublicDir = path.resolve(publicDirInput);
+      const siblingCoursesDir = options.coursesDir
+        ? path.resolve(options.coursesDir)
+        : examId === 'ccar-f'
+          ? path.join(resolvedPublicDir, 'courses')
+          : path.basename(path.dirname(resolvedPublicDir)) === 'courses'
+            ? path.dirname(resolvedPublicDir)
+            : path.resolve('content', 'courses');
+      const scanRes = await scanDependentSharedLessonsOnDisk({
+        homeExamCode: examId,
+        homeLessons: ownHomeLessons,
+        coursesDir: siblingCoursesDir,
+        editedLessonIds: new Set(ownHomeLessons.map((l) => l.lesson_id)),
+      });
+      siblingWarnings = scanRes.warnings;
+      for (const warn of siblingWarnings) {
+        console.warn(`[content-cli] [${warn.code}] ${warn.message}`);
+      }
+    }
+
+    return {
+      ...publishOutcome,
+      ...(siblingWarnings.length > 0 ? { siblingWarnings } : {}),
+    };
   } finally {
     if (pool) {
       await pool.end();
@@ -2093,6 +2250,8 @@ export async function activateRelease(
       sampleFingerprints: explicitSampleFingerprints,
       fingerprintsExplicitlySupplied,
       examContractOverride: options.examContractOverride,
+      isAllowedUrl: options.isAllowedUrl,
+      allowedDocSlugs: options.allowedDocSlugs,
       persistedSampleFingerprints,
       missingItemKeys,
       manifestHashMismatch,
@@ -2366,6 +2525,8 @@ export async function openCourse(options: OpenCourseOptions): Promise<OpenCourse
           options.fingerprintsFile || options.sampleFingerprints !== undefined
         ),
         examContractOverride: options.examContractOverride,
+        isAllowedUrl: options.isAllowedUrl,
+        allowedDocSlugs: options.allowedDocSlugs,
         extraBlockers,
         persistedSampleFingerprints: persisted.persistedSampleFingerprints,
         missingItemKeys: persisted.missingItemKeys,
@@ -3142,6 +3303,31 @@ export async function getReleaseStatus(options?: {
       }
     }
 
+    const differingCopiesRes = await pool.query<{
+      exam_id: string;
+      lesson_id: string;
+    }>(
+      `SELECT copy_ar.exam_id,
+              copy_l.lesson_id
+         FROM active_release copy_ar
+         JOIN lessons copy_l
+           ON copy_l.content_release_id = copy_ar.content_release_id
+         LEFT JOIN active_release home_ar
+           ON home_ar.exam_id = (to_jsonb(copy_l) ->> 'home_exam_id')
+         LEFT JOIN lessons home_l
+           ON home_l.content_release_id = home_ar.content_release_id
+          AND home_l.lesson_id = copy_l.lesson_id
+        WHERE (to_jsonb(copy_l) ->> 'home_exam_id') IS NOT NULL
+          AND (home_l.content_sha256 IS NULL OR home_l.content_sha256 <> copy_l.content_sha256)
+        ORDER BY copy_ar.exam_id ASC, copy_l.lesson_id ASC`
+    );
+    const differingCopiesByExam = new Map<string, string[]>();
+    for (const row of differingCopiesRes.rows) {
+      const list = differingCopiesByExam.get(row.exam_id) ?? [];
+      list.push(row.lesson_id);
+      differingCopiesByExam.set(row.exam_id, list);
+    }
+
     const exams: ReleaseStatusExamEntry[] = [];
     const gapClient = await pool.connect();
     try {
@@ -3248,7 +3434,7 @@ export async function getReleaseStatus(options?: {
             activatedAt: new Date(ar.activated_at).toISOString(),
           },
           implicitRollbackTarget,
-          differingSharedLessonCopies: [],
+          differingSharedLessonCopies: differingCopiesByExam.get(meta.examId) ?? [],
           openGaps,
         });
       }
@@ -3316,6 +3502,8 @@ const VALUE_FLAGS = new Set([
   'public-dir',
   'dir',
   'private-dir',
+  'home-public-dir',
+  'courses-dir',
   'fingerprints-file',
   'private-diagnostics-out',
   'release-id',
@@ -3359,6 +3547,8 @@ Options:
   --on / --off                       Enable or disable hidden-course preview access (preview-access)
   --public-dir, --dir <path>         Direct override for public content directory (defaults to content or content/courses/<code>)
   --private-dir <path>               Private repository root directory (never guessed when omitted)
+  --home-public-dir <path>           Override Home exam public content directory for Shared Lessons
+  --courses-dir <path>               Override parent directory holding per-exam sibling course folders
   --fingerprints-file <path>         Sample fingerprints YAML/JSON (validate/publish/activate/open-course)
   --release-mode                     Require canonical Exam Guide sample fingerprints on validate
   --public-only                      Validate ONLY public Course YAML (skips private graded banks)
@@ -3558,6 +3748,8 @@ export async function runContentCliDetailed(
       const report: DraftPrQaReport = await validateContentRelease({
         publicDir,
         privateDir: flags['private-dir'],
+        homePublicDir: flags['home-public-dir'],
+        coursesDir: flags['courses-dir'],
         exam: examForValidate,
         examContractOverride: deps?.examContractOverride,
         fingerprintsFile: flags['fingerprints-file'],
@@ -3614,6 +3806,8 @@ export async function runContentCliDetailed(
         res = await publishRelease({
           dir,
           privateDir: flags['private-dir'],
+          homePublicDir: flags['home-public-dir'],
+          coursesDir: flags['courses-dir'],
           exam: examCode,
           fingerprintsFile: flags['fingerprints-file'],
           releaseId: flags['release-id'],

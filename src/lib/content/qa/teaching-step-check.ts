@@ -59,9 +59,10 @@ export function runTeachingStepCheck(
   >();
 
   for (const bundle of loaded.lessons) {
+    const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
     lessonIndex.set(bundle.lesson.lesson_id, {
-      beatIds: new Set(bundle.lesson.teaching_beats.map((b) => b.beat_id)),
-      taskStatementIds: new Set(bundle.lesson.task_statement_ids),
+      beatIds: new Set(effectiveLesson.teaching_beats.map((b) => b.beat_id)),
+      taskStatementIds: new Set(effectiveLesson.task_statement_ids),
     });
   }
 
