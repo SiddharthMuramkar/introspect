@@ -8,6 +8,7 @@ import {
   examOfAttempt,
   requireExam,
   withExamVisibilityCache,
+  type ExamContext,
 } from '@/lib/content/exam-visibility';
 import {
   buildNeonOutagePayload,
@@ -19,11 +20,17 @@ import {
   executeDeterministicRpcHandler,
 } from '@/lib/a2ui/rpc-handlers';
 import {
+  buildAddressExamCitationPolicy,
+  projectRpcResponseForSharedLesson,
+  projectSurfaceForSharedLesson,
+} from '@/lib/a2ui/shared-lesson-projection';
+import {
   type AtomicSurfaceRpcResult,
   executeAtomicSurfaceRpc,
 } from '@/lib/a2ui/surface-store';
 import { dbQuery, getDbPool } from '@/lib/db/pool';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { listTutorSessionCitations } from '@/lib/db/tutor-sessions';
 import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
 import {
   recordLessonQuizMiss,
@@ -113,6 +120,8 @@ export async function POST(request: Request) {
     return await withExamVisibilityCache(async () => {
       const isDryRunValidation =
         fn === 'validateConfig' && args.dryRun === true && args.action !== 'reset';
+      let resolvedLessonExamCtx: ExamContext | null = null;
+      let resolvedLessonId: string | null = null;
       const runAtomicRpc = () =>
         executeAtomicSurfaceRpc({
           sessionId,
@@ -134,11 +143,15 @@ export async function POST(request: Request) {
           verifySessionVisibility: async (sessionMeta) => {
             if (sessionMeta.sessionKind === 'lesson') {
               if (!sessionMeta.lessonId) return false;
-              // ccar-f is always open; skip extra active_release/lessons RTTs on owned ccar-f sessions.
+              resolvedLessonId = sessionMeta.lessonId;
+              // ccar-f is always open; skip extra active_release/lessons RTTs on owned ccar-f
+              // sessions when no non-home exam is requested.
               if (
+                !requestedExam &&
                 sessionMeta.pinnedExamId === 'ccar-f' &&
                 examOfId(sessionMeta.lessonId) === 'ccar-f'
               ) {
+                resolvedLessonExamCtx = null;
                 return true;
               }
               const pool = await getDbPool();
@@ -148,6 +161,7 @@ export async function POST(request: Request) {
                 pool,
                 { request }
               );
+              resolvedLessonExamCtx = examCtx;
               return Boolean(examCtx);
             }
             if (sessionMeta.sessionKind === 'debrief') {
@@ -233,11 +247,26 @@ export async function POST(request: Request) {
         );
       }
       if (outcome.kind === 'stale_surface_conflict') {
+        let currentSurface = outcome.currentSurface;
+        const lessonCtx = resolvedLessonExamCtx as ExamContext | null;
+        if (lessonCtx && resolvedLessonId && lessonCtx.examCode !== examOfId(resolvedLessonId)) {
+          // Project stale surface on non-home copies without mutating persisted state.
+          const sessionCitations = await listTutorSessionCitations(sessionId);
+          const policy = buildAddressExamCitationPolicy({
+            addressExamCode: lessonCtx.examCode,
+            homeExamCode: examOfId(resolvedLessonId),
+            addressContract: lessonCtx.contract,
+          });
+          currentSurface = projectSurfaceForSharedLesson(currentSurface, {
+            policy,
+            sessionCitations,
+          });
+        }
         return NextResponse.json(
           {
             error: 'surface_stale_conflict',
             surfaceId,
-            surface: outcome.currentSurface,
+            surface: currentSurface,
           },
           { status: 409 }
         );
@@ -326,6 +355,30 @@ export async function POST(request: Request) {
               now,
             });
           }
+        }
+
+        const lessonCtx = resolvedLessonExamCtx as ExamContext | null;
+        if (
+          outcome.sessionKind === 'lesson' &&
+          outcome.lessonId &&
+          lessonCtx &&
+          lessonCtx.examCode !== examOfId(outcome.lessonId)
+        ) {
+          const homeExamCode = examOfId(outcome.lessonId);
+          const sessionCitations = await listTutorSessionCitations(sessionId);
+          const policy = buildAddressExamCitationPolicy({
+            addressExamCode: lessonCtx.examCode,
+            homeExamCode,
+            addressContract: lessonCtx.contract,
+          });
+          const projectedResponse = projectRpcResponseForSharedLesson(
+            outcome.response,
+            {
+              policy,
+              sessionCitations,
+            }
+          );
+          return NextResponse.json(projectedResponse, { status: 200 });
         }
       }
 

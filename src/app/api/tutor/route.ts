@@ -495,7 +495,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const requestedExam = parsed.data.exam ?? null;
+  const requestedExam =
+    parsed.data.exam ?? (new URL(request.url).searchParams.get('exam')?.trim() || null);
   const parsedBody = parsed.data as TutorRequestBody;
   const body: TutorRequestBody = isTestAdaptersEnabled()
     ? parsedBody

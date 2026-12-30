@@ -84,6 +84,8 @@ export interface WidgetCallbacksValue {
   hideHeader?: boolean;
   /** When true, ConceptCheck renders as a scored end-of-lesson quiz item rather than an ungraded practice check. */
   isLessonQuiz?: boolean;
+  /** When true (non-home Shared Lesson copy), hides Home-exam objective metadata and swaps Home-specific widget prompts (#207). */
+  isNonHomeSharedLesson?: boolean;
   /** First Teaching beat id that uses each authored surfaceId (for migrating pre-change saved runs into the first Step). */
   firstBeatIdBySurfaceId?: Record<string, string>;
   /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
