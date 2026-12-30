@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import {
   isPoolInstance,
   registerImmutableReleaseCacheClearer,
@@ -606,10 +607,8 @@ export async function computeLearnerMastery(
 
   let activeReleaseId = options?.contentReleaseId ?? null;
   if (!activeReleaseId) {
-    const activeRes = await db.query<{ content_release_id: string }>(
-      `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
-    );
-    activeReleaseId = activeRes.rows[0]?.content_release_id ?? null;
+    const active = await activeReleaseForExam('ccar-f', db);
+    activeReleaseId = active?.releaseId ?? null;
   }
 
   if (!activeReleaseId) {

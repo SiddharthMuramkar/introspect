@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import { isPoolInstance, type DbQueryable } from '@/lib/content/projections';
 import { lockLearnerRow, resolveAuthoritativeTxNow } from '@/lib/db/learner-lock';
 import { withPoolTransaction } from '@/lib/db/pool';
@@ -298,6 +299,23 @@ function buildResultsHref(attemptId: string): string {
   return `/attempts/${encodeURIComponent(attemptId)}/results`;
 }
 
+async function resolveSameExamActiveReleaseId(
+  db: DbQueryable,
+  pinnedContentReleaseId: string | null
+): Promise<string | null> {
+  if (!pinnedContentReleaseId) {
+    const active = await activeReleaseForExam('ccar-f', db);
+    return active?.releaseId ?? null;
+  }
+  const relRes = await db.query<{ exam_id: string }>(
+    `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+    [pinnedContentReleaseId]
+  );
+  const examId = relRes.rows[0]?.exam_id ?? null;
+  const active = examId ? await activeReleaseForExam(examId, db) : null;
+  return active?.releaseId ?? pinnedContentReleaseId;
+}
+
 async function enrichItemsWithCatalogMetadata(
   db: DbQueryable,
   pinnedContentReleaseId: string,
@@ -305,7 +323,8 @@ async function enrichItemsWithCatalogMetadata(
     itemPosition: number;
     isCorrect: boolean;
     teachingSteps?: ReadonlyArray<ResultsTeachingStepDTO>;
-  }>
+  }>,
+  targetReleaseIdOverride?: string | null
 ): Promise<
   Array<{
     itemPosition: number;
@@ -330,10 +349,10 @@ async function enrichItemsWithCatalogMetadata(
     }));
   }
 
-  const activeRes = await db.query<{ content_release_id: string }>(
-    `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
-  );
-  const targetReleaseId = activeRes.rows[0]?.content_release_id ?? pinnedContentReleaseId;
+  const targetReleaseId =
+    targetReleaseIdOverride ??
+    (await resolveSameExamActiveReleaseId(db, pinnedContentReleaseId)) ??
+    pinnedContentReleaseId;
   const catalog = await loadReleaseLessonTeachingCatalog(db, targetReleaseId);
 
   return items.map((item) => {
@@ -783,12 +802,16 @@ export async function getLatestFixRoundForAttempt(
 export async function getSuggestedNextMockForLearner(
   db: DbQueryable,
   learnerId: string,
-  fallbackReleaseId: string | null
+  fallbackReleaseId: string | null,
+  options?: { targetReleaseId?: string | null; isCourseOpen?: boolean }
 ): Promise<SuggestedNextMockDTO> {
-  const activeRes = await db.query<{ content_release_id: string }>(
-    `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
-  );
-  const releaseId = activeRes.rows[0]?.content_release_id ?? fallbackReleaseId;
+  if (options?.isCourseOpen === false) {
+    return { kind: 'course', label: 'Back to course', href: '/course' };
+  }
+
+  const releaseId =
+    options?.targetReleaseId ??
+    (await resolveSameExamActiveReleaseId(db, fallbackReleaseId));
 
   if (!releaseId) {
     return { kind: 'course', label: 'Back to course', href: '/course' };
@@ -913,6 +936,8 @@ export async function buildMockFixRoundSummaryForAttempt(
     learnerId: string;
     results: AttemptResultsDTO;
     mockMeta: MockResultMetadataDTO | null;
+    targetReleaseId?: string | null;
+    isCourseOpen?: boolean;
   }
 ): Promise<MockFixRoundSummaryDTO | null> {
   const { learnerId, results, mockMeta } = params;
@@ -925,10 +950,30 @@ export async function buildMockFixRoundSummaryForAttempt(
     return null;
   }
 
+  const isCourseOpen = params.isCourseOpen ?? results.isCourseOpen !== false;
+  if (!isCourseOpen) {
+    const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId);
+    return {
+      steps: [],
+      coveredMistakeCount: 0,
+      totalMistakeCount: results.missedCount,
+      round:
+        round?.status === 'completed'
+          ? { ...round, currentStep: null, steps: [] }
+          : null,
+      suggestedNextAction: {
+        kind: 'course',
+        label: 'Back to course',
+        href: '/course',
+      },
+    };
+  }
+
   const enrichedItems = await enrichItemsWithCatalogMetadata(
     db,
     results.pinnedContentReleaseId,
-    results.items
+    results.items,
+    params.targetReleaseId
   );
   const selected = selectFixRoundSteps({
     items: enrichedItems,
@@ -938,11 +983,17 @@ export async function buildMockFixRoundSummaryForAttempt(
   const [round, suggestedNextAction] = isPoolInstance(db)
     ? await Promise.all([
         getLatestFixRoundForAttempt(db, learnerId, results.attemptId),
-        getSuggestedNextMockForLearner(db, learnerId, results.pinnedContentReleaseId),
+        getSuggestedNextMockForLearner(db, learnerId, results.pinnedContentReleaseId, {
+          targetReleaseId: params.targetReleaseId,
+          isCourseOpen: true,
+        }),
       ])
     : [
         await getLatestFixRoundForAttempt(db, learnerId, results.attemptId),
-        await getSuggestedNextMockForLearner(db, learnerId, results.pinnedContentReleaseId),
+        await getSuggestedNextMockForLearner(db, learnerId, results.pinnedContentReleaseId, {
+          targetReleaseId: params.targetReleaseId,
+          isCourseOpen: true,
+        }),
       ];
 
   return {
@@ -959,9 +1010,24 @@ export async function buildTopicTestFixRoundSummaryForAttempt(
   params: {
     learnerId: string;
     results: AttemptResultsDTO;
+    targetReleaseId?: string | null;
+    isCourseOpen?: boolean;
   }
 ): Promise<TopicTestFixRoundSummaryDTO> {
   const { learnerId, results } = params;
+  const isCourseOpen = params.isCourseOpen ?? results.isCourseOpen !== false;
+  if (!isCourseOpen) {
+    const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId);
+    return {
+      eligible: false,
+      steps: [],
+      round:
+        round?.status === 'completed'
+          ? { ...round, currentStep: null, steps: [] }
+          : null,
+    };
+  }
+
   const eligible = !results.isPractice && results.accuracyPct < 80 && results.missedCount >= 2;
   if (!eligible) {
     return { eligible: false, steps: [], round: null };
@@ -970,7 +1036,8 @@ export async function buildTopicTestFixRoundSummaryForAttempt(
   const enrichedItems = await enrichItemsWithCatalogMetadata(
     db,
     results.pinnedContentReleaseId,
-    results.items
+    results.items,
+    params.targetReleaseId
   );
   const selected = selectFixRoundSteps({
     items: enrichedItems,

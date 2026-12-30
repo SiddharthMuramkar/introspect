@@ -118,7 +118,7 @@ export interface DebriefMockReviewSuggestionDTO {
   title: string;
   topicId: string;
   topicTitle: string;
-  topicHref: string;
+  topicHref: string | null;
   domainId: string;
   correct: number;
   total: number;

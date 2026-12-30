@@ -371,14 +371,15 @@ async function queryActiveTutorTurn(
  */
 export async function getMockExamsIndexForLearner(
   db: DbQueryable,
-  learnerId: string
+  learnerId: string,
+  options?: { releaseId?: string }
 ): Promise<MockExamIndexDTO> {
   // Always finalize overdue timed attempts FIRST so index reflects completed scores & flags
   await ensureOverdueAttemptsFinalized(learnerId, db);
 
   // Pin ONE active content_release_id before fanning out so reads are release-consistent.
-  const activePair = await getActiveReleasePair(db);
-  const releaseId = activePair?.contentReleaseId;
+  const activePair = options?.releaseId ? null : await getActiveReleasePair(db);
+  const releaseId = options?.releaseId ?? activePair?.contentReleaseId;
 
   const [outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
     isPoolInstance(db)
@@ -471,7 +472,7 @@ export async function getMockExamsIndexForLearner(
 
   const dto: MockExamIndexDTO = {
     learnerId,
-    contentReleaseId: activePair?.contentReleaseId ?? outline?.contentReleaseId ?? null,
+    contentReleaseId: releaseId ?? outline?.contentReleaseId ?? null,
     activeAttempt: formattedActiveAttempt,
     allDomainsMastered,
     readinessGaps,
@@ -495,20 +496,28 @@ export async function getMockExamsIndexForLearner(
 export async function getMockExamBriefingForLearner(
   db: DbQueryable,
   learnerId: string,
-  formId: string
+  formId: string,
+  options?: { releaseId?: string }
 ): Promise<MockExamBriefingDTO | null> {
   const cleanFormId = formId.trim();
   if (!cleanFormId) return null;
 
   await ensureOverdueAttemptsFinalized(learnerId, db);
   const canParallelize = isPoolInstance(db);
-  const [activePair, now] = canParallelize
-    ? await Promise.all([
-        getActiveReleasePair(db),
-        resolveAuthoritativeTxNow(db),
-      ])
-    : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
-  const releaseId = activePair?.contentReleaseId;
+  let releaseId = options?.releaseId;
+  let now: Date;
+  if (releaseId) {
+    now = await resolveAuthoritativeTxNow(db);
+  } else {
+    const [activePair, resolvedNow] = canParallelize
+      ? await Promise.all([
+          getActiveReleasePair(db),
+          resolveAuthoritativeTxNow(db),
+        ])
+      : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
+    releaseId = activePair?.contentReleaseId;
+    now = resolvedNow;
+  }
 
   const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
     canParallelize

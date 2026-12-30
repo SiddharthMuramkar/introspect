@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { resolveAttemptResultsVisibilityOptions } from '@/lib/assessments/grading';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import {
+  activeReleaseForExam,
+  examOfAttempt,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
+import { getReleasePairMetadata } from '@/lib/content/projections';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import {
   buildDebriefSessionApiResponse,
   findDebriefSessionForLearnerAndAttempt,
@@ -56,13 +64,24 @@ export async function GET(request: Request) {
   }
 
   try {
-    const existing = await findDebriefSessionForLearnerAndAttempt(
-      learner.learnerId,
-      attemptId
-    );
-    return NextResponse.json({
-      exists: existing !== null,
-      sessionId: existing?.id ?? null,
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const resolution = await examOfAttempt(learner, attemptId, pool, { request });
+      if (!resolution) {
+        return NextResponse.json(
+          { error: 'attempt_not_found', message: 'Attempt not found.' },
+          { status: 404 }
+        );
+      }
+
+      const existing = await findDebriefSessionForLearnerAndAttempt(
+        learner.learnerId,
+        attemptId
+      );
+      return NextResponse.json({
+        exists: existing !== null,
+        sessionId: existing?.id ?? null,
+      });
     });
   } catch (err) {
     if (isNeonOutageError(err)) {
@@ -171,23 +190,57 @@ export async function POST(request: Request) {
   }
 
   try {
-    const outcome = await startOrResumeDebriefSession({
-      learnerId: learner.learnerId,
-      attemptId: parsed.data.attemptId,
-      focusItemPosition: parsed.data.focusItemPosition ?? null,
-    });
-
-    if (!outcome.ok) {
-      return NextResponse.json(
-        { error: outcome.error, message: outcome.message },
-        { status: outcome.status }
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const vis = await resolveAttemptResultsVisibilityOptions(
+        pool,
+        learner,
+        parsed.data.attemptId,
+        { request }
       );
-    }
+      if (!vis) {
+        return NextResponse.json(
+          { error: 'attempt_not_found', message: 'Attempt not found.' },
+          { status: 404 }
+        );
+      }
 
-    return NextResponse.json(
-      buildDebriefSessionApiResponse(outcome.context, null),
-      { status: 200 }
-    );
+      const sameExamActive = await activeReleaseForExam(
+        vis.resolution.exam.examCode,
+        pool,
+        { request }
+      );
+      const activePair = sameExamActive
+        ? await getReleasePairMetadata(pool, sameExamActive.releaseId, sameExamActive.namespace)
+        : await getReleasePairMetadata(
+            pool,
+            vis.resolution.exam.releaseId,
+            vis.resolution.exam.namespace
+          );
+
+      const outcome = await startOrResumeDebriefSession({
+        learnerId: learner.learnerId,
+        attemptId: parsed.data.attemptId,
+        focusItemPosition: parsed.data.focusItemPosition ?? null,
+        examCode: vis.resolution.exam.examCode,
+        activeReleaseId: vis.activeReleaseId,
+        activeReleasePair: activePair,
+        isCourseOpen: vis.isCourseOpen,
+        openLessonIds: vis.openLessonIds,
+      });
+
+      if (!outcome.ok) {
+        return NextResponse.json(
+          { error: outcome.error, message: outcome.message },
+          { status: outcome.status }
+        );
+      }
+
+      return NextResponse.json(
+        buildDebriefSessionApiResponse(outcome.context, null),
+        { status: 200 }
+      );
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

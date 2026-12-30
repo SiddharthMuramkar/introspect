@@ -47,6 +47,7 @@ import {
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import { loadLessonFacts, loadLessonGuideDifferences } from '@/lib/content/lesson-facts';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import {
   getActiveReleasePair,
   type ActiveReleasePairDTO,
@@ -626,6 +627,12 @@ export interface RunProductionTutorTurnParams {
   existingSession?: TutorSessionRow;
   /** Pre-fetched active release pair from route handler to avoid duplicate DB lookups. */
   activeReleasePair?: ActiveReleasePairDTO | null;
+  /** Exam code resolved by the route handler (used for Debrief same-exam context). */
+  examCode?: ExamCode;
+  /** Whether the Debrief attempt's Course is currently open to the viewer. */
+  isCourseOpen?: boolean;
+  /** Open-Course Lesson IDs when `!isCourseOpen` (preserves open Shared Lesson links). */
+  openLessonIds?: ReadonlySet<string> | null;
 }
 
 /**
@@ -782,6 +789,9 @@ async function runProductionTutorTurnRegistered(
           learnerText: readLearnerText(requestBody, turn.userMessage),
           existingSession: sessionRow,
           activeReleasePair: params.activeReleasePair,
+          examCode: params.examCode,
+          isCourseOpen: params.isCourseOpen,
+          openLessonIds: params.openLessonIds,
           forTutorTurn: true,
         }),
         resolvedActivePairPromise,
@@ -922,6 +932,9 @@ async function runProductionTutorTurnRegistered(
         learnerText: readLearnerText(requestBody, turn.userMessage),
         existingSession: sessionRow,
         activeReleasePair: activePair,
+        examCode: params.examCode,
+        isCourseOpen: params.isCourseOpen,
+        openLessonIds: params.openLessonIds,
         forTutorTurn: true,
       });
       if (!loadedDebrief.ok) {

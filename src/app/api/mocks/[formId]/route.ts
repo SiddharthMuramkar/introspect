@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireLearner } from '@/lib/auth/session';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -44,13 +45,21 @@ export async function GET(
   }
 
   try {
-    const pool = await getDbPool();
-    const briefing = await getMockExamBriefingForLearner(pool, learner.learnerId, formId);
-    if (!briefing) {
-      return NextResponse.json({ error: 'Mock Exam not found' }, { status: 404 });
-    }
-    assertNoSecretFields(briefing, 'GET /api/mocks/[formId]');
-    return NextResponse.json(briefing, { status: 200 });
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const examCtx = await requireExam(learner, { id: formId }, pool, { request });
+      if (!examCtx) {
+        return NextResponse.json({ error: 'Mock Exam not found' }, { status: 404 });
+      }
+      const briefing = await getMockExamBriefingForLearner(pool, learner.learnerId, formId, {
+        releaseId: examCtx.releaseId,
+      });
+      if (!briefing) {
+        return NextResponse.json({ error: 'Mock Exam not found' }, { status: 404 });
+      }
+      assertNoSecretFields(briefing, 'GET /api/mocks/[formId]');
+      return NextResponse.json(briefing, { status: 200 });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

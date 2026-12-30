@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { stopFixRound } from '@/lib/assessments/fix-rounds';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
+import { examOfAttempt, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -53,21 +54,51 @@ export async function POST(
   }
 
   try {
-    const pool = await getDbPool();
-    const result = await stopFixRound(pool, {
-      learnerId: learner.learnerId,
-      roundId,
-    });
-
-    if (!result.ok) {
-      return NextResponse.json(
-        { error: result.error, message: result.message },
-        { status: result.status }
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const roundRes = await pool.query<{ source_attempt_id: string }>(
+        `SELECT source_attempt_id
+           FROM fix_rounds
+          WHERE id = $1
+            AND learner_id = $2
+          LIMIT 1`,
+        [roundId, learner.learnerId]
       );
-    }
+      const roundRow = roundRes.rows[0];
+      if (!roundRow) {
+        return NextResponse.json(
+          { error: 'ROUND_NOT_FOUND', message: 'Fix round not found.' },
+          { status: 404 }
+        );
+      }
+      const attemptResolution = await examOfAttempt(
+        learner,
+        roundRow.source_attempt_id,
+        pool,
+        { request }
+      );
+      if (!attemptResolution || !attemptResolution.isCourseOpen) {
+        return NextResponse.json(
+          { error: 'ROUND_NOT_FOUND', message: 'Fix round not found.' },
+          { status: 404 }
+        );
+      }
 
-    assertNoSecretFields(result, 'POST /api/fix-rounds/[roundId]/stop');
-    return NextResponse.json(result, { status: 200 });
+      const result = await stopFixRound(pool, {
+        learnerId: learner.learnerId,
+        roundId,
+      });
+
+      if (!result.ok) {
+        return NextResponse.json(
+          { error: result.error, message: result.message },
+          { status: result.status }
+        );
+      }
+
+      assertNoSecretFields(result, 'POST /api/fix-rounds/[roundId]/stop');
+      return NextResponse.json(result, { status: 200 });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

@@ -4,6 +4,11 @@ import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import {
+  examOfAttempt,
+  requireExam,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
+import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
@@ -38,6 +43,7 @@ const PatchStateSchema = z
     draftPatch: z.record(z.string(), z.unknown()).optional(),
     baseState: z.record(z.string(), z.unknown()).optional(),
     activeStageTab: z.boolean().optional(),
+    exam: z.string().trim().min(1).max(64).optional(),
   })
   .superRefine((val, ctx) => {
     if (!val.patch && !val.draftPatch && val.activeStageTab === undefined) {
@@ -102,6 +108,8 @@ export async function PATCH(
   }
 
   const { sessionId, expectedRevision, expectedAuthoredContentSha256, activeStageTab } = parsed.data;
+  const requestedExam =
+    parsed.data.exam ?? (new URL(request.url).searchParams.get('exam')?.trim() || null);
   const effectivePatch = parsed.data.patch ?? parsed.data.draftPatch ?? {};
 
   // Reject any attempt to mutate secret fields (answerKey, correctOptionId, rationale, serverSecrets, etc.)
@@ -137,73 +145,117 @@ export async function PATCH(
   }
 
   try {
-    const patchRes = await patchProductionSurfaceWithRevision({
-      sessionId: prodSession.id,
-      surfaceId,
-      expectedRevision,
-      ...(expectedAuthoredContentSha256 !== undefined
-        ? { expectedAuthoredContentSha256 }
-        : {}),
-      activateStageTab: activeStageTab,
-      computeNext: (current) => {
-        try {
-          const nextCreateSurfaceMessage =
-            Object.keys(effectivePatch).length > 0
-              ? applyLearnerDraftMerge(current.publicSnapshot, effectivePatch)
-              : current.publicSnapshot;
-          const nextState = extractSurfaceState(nextCreateSurfaceMessage);
-          return { nextCreateSurfaceMessage, nextState };
-        } catch (mergeErr) {
-          throw new DraftPatchValidationError(
-            mergeErr instanceof Error ? mergeErr.message : 'Invalid learner draft patch'
-          );
-        }
-      },
-    });
-
-    if (patchRes.status === 'not_found') {
-      return NextResponse.json({ error: `Surface "${surfaceId}" not found` }, { status: 404 });
-    }
-
-    if (patchRes.status === 'conflict') {
-      const conflictBody: SurfaceStatePatchResponse = {
-        ok: false,
-        conflict: true,
-        error: 'revision_conflict',
-        surfaceId,
-        revision: patchRes.currentRevision,
-        currentRevision: patchRes.currentRevision,
-        currentState: patchRes.currentState,
-        surface: patchRes.currentSurface,
-      };
-      return NextResponse.json(conflictBody, { status: 409 });
-    }
-
-    if (
-      prodSession.sessionKind === 'lesson' &&
-      prodSession.lessonId &&
-      !learner.isGuest
-    ) {
+    return await withExamVisibilityCache(async () => {
       const pool = await getDbPool();
-      await pool.query(
-        `UPDATE lesson_progress
-            SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
-                updated_at = CASE WHEN status = 'not_started' THEN $3 ELSE updated_at END,
-                last_worked_at = $3
-          WHERE learner_id = $1
-            AND lesson_id = $2`,
-        [learner.learnerId, prodSession.lessonId, getServerClock().now()]
-      );
-    }
+      if (prodSession.sessionKind === 'lesson') {
+        if (!prodSession.lessonId) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        const examCtx = await requireExam(
+          learner,
+          { lessonId: prodSession.lessonId, exam: requestedExam },
+          pool,
+          { request }
+        );
+        if (!examCtx) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+      } else if (prodSession.sessionKind === 'debrief') {
+        if (!prodSession.attemptId) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        const attemptResolution = await examOfAttempt(
+          learner,
+          prodSession.attemptId,
+          pool,
+          { request }
+        );
+        if (!attemptResolution) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+      } else if (prodSession.sessionKind === 'recall') {
+        const relRes = await pool.query<{ exam_id: string }>(
+          `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+          [prodSession.pinnedContentReleaseId]
+        );
+        const recallExamId = relRes.rows[0]?.exam_id ?? null;
+        const examCtx = recallExamId
+          ? await requireExam(learner, { exam: recallExamId }, pool, { request })
+          : null;
+        if (!examCtx) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+      } else {
+        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      }
 
-    const okBody: SurfaceStatePatchResponse = {
-      ok: true,
-      surfaceId,
-      revision: patchRes.revision,
-      state: patchRes.state,
-      surface: patchRes.surface,
-    };
-    return NextResponse.json(okBody, { status: 200 });
+      const patchRes = await patchProductionSurfaceWithRevision({
+        sessionId: prodSession.id,
+        surfaceId,
+        expectedRevision,
+        ...(expectedAuthoredContentSha256 !== undefined
+          ? { expectedAuthoredContentSha256 }
+          : {}),
+        activateStageTab: activeStageTab,
+        computeNext: (current) => {
+          try {
+            const nextCreateSurfaceMessage =
+              Object.keys(effectivePatch).length > 0
+                ? applyLearnerDraftMerge(current.publicSnapshot, effectivePatch)
+                : current.publicSnapshot;
+            const nextState = extractSurfaceState(nextCreateSurfaceMessage);
+            return { nextCreateSurfaceMessage, nextState };
+          } catch (mergeErr) {
+            throw new DraftPatchValidationError(
+              mergeErr instanceof Error ? mergeErr.message : 'Invalid learner draft patch'
+            );
+          }
+        },
+      });
+
+      if (patchRes.status === 'not_found') {
+        return NextResponse.json({ error: `Surface "${surfaceId}" not found` }, { status: 404 });
+      }
+
+      if (patchRes.status === 'conflict') {
+        const conflictBody: SurfaceStatePatchResponse = {
+          ok: false,
+          conflict: true,
+          error: 'revision_conflict',
+          surfaceId,
+          revision: patchRes.currentRevision,
+          currentRevision: patchRes.currentRevision,
+          currentState: patchRes.currentState,
+          surface: patchRes.currentSurface,
+        };
+        return NextResponse.json(conflictBody, { status: 409 });
+      }
+
+      if (
+        prodSession.sessionKind === 'lesson' &&
+        prodSession.lessonId &&
+        !learner.isGuest
+      ) {
+        await pool.query(
+          `UPDATE lesson_progress
+              SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
+                  updated_at = CASE WHEN status = 'not_started' THEN $3 ELSE updated_at END,
+                  last_worked_at = $3
+            WHERE learner_id = $1
+              AND lesson_id = $2`,
+          [learner.learnerId, prodSession.lessonId, getServerClock().now()]
+        );
+      }
+
+      const okBody: SurfaceStatePatchResponse = {
+        ok: true,
+        surfaceId,
+        revision: patchRes.revision,
+        state: patchRes.state,
+        surface: patchRes.surface,
+      };
+      return NextResponse.json(okBody, { status: 200 });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

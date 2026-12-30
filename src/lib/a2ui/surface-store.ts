@@ -1082,7 +1082,9 @@ interface RawOptimisticSurfaceRpcRow {
   owned_session_id: string | null;
   owned_session_kind: 'lesson' | 'debrief' | 'recall' | null;
   owned_session_lesson_id: string | null;
+  owned_session_attempt_id: string | null;
   owned_session_release_id: string | null;
+  owned_session_exam_id: string | null;
   session_id: string | null;
   surface_id: string | null;
   placement: SurfacePlacement | null;
@@ -1531,6 +1533,14 @@ export async function executeAtomicSurfaceRpc(params: {
   dryRun?: boolean;
   /** When true, atomically updates `lesson_progress.last_worked_at` for unlocked Lesson mutations. */
   touchLessonLastWorkedAt?: boolean;
+  /** Optional exam-visibility verifier invoked after active-lock & ownership checks and before any replay or write. */
+  verifySessionVisibility?: (session: {
+    sessionKind: 'lesson' | 'debrief' | 'recall';
+    lessonId: string | null;
+    attemptId: string | null;
+    pinnedContentReleaseId: string | null;
+    pinnedExamId: string | null;
+  }) => Promise<boolean>;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1558,7 +1568,9 @@ export async function executeAtomicSurfaceRpc(params: {
          owned_session.id AS owned_session_id,
          owned_session.session_kind AS owned_session_kind,
          owned_session.lesson_id AS owned_session_lesson_id,
+         owned_session.attempt_id AS owned_session_attempt_id,
          owned_session.pinned_content_release_id AS owned_session_release_id,
+         cr.exam_id AS owned_session_exam_id,
          s.session_id,
          s.surface_id,
          s.placement,
@@ -1585,6 +1597,8 @@ export async function executeAtomicSurfaceRpc(params: {
         AND owned_session.id = $1
         AND owned_session.learner_id = $2
         AND ($5::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $5))
+       LEFT JOIN content_releases AS cr
+         ON cr.id = owned_session.pinned_content_release_id
        LEFT JOIN surfaces AS s
          ON s.session_id = owned_session.id
         AND s.surface_id = $3
@@ -1607,6 +1621,18 @@ export async function executeAtomicSurfaceRpc(params: {
     }
     if (probeRow.owned_session_id === null) {
       return { kind: 'session_not_found' };
+    }
+    if (params.verifySessionVisibility) {
+      const visible = await params.verifySessionVisibility({
+        sessionKind: probeRow.owned_session_kind ?? 'lesson',
+        lessonId: probeRow.owned_session_lesson_id ?? null,
+        attemptId: probeRow.owned_session_attempt_id ?? null,
+        pinnedContentReleaseId: probeRow.owned_session_release_id ?? null,
+        pinnedExamId: probeRow.owned_session_exam_id ?? null,
+      });
+      if (!visible) {
+        return { kind: 'session_not_found' };
+      }
     }
     if (probeRow.surface_id === null) {
       return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
