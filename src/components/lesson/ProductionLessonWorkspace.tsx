@@ -5063,7 +5063,7 @@ export function ProductionLessonWorkspace({
         href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
         onClick={handlePrepareSignIn}
         data-testid={testIds?.signIn}
-        className="btn-quiet"
+        className="btn-quiet min-h-11 min-w-11 justify-center lg:min-h-10"
       >
         Sign in
       </Link>

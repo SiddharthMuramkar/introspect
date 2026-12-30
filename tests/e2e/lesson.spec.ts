@@ -836,10 +836,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       const scrollAfterClose = await lessonPane.evaluate((el) => el.scrollTop);
       expect(Math.abs(scrollAfterClose - scrollBeforeSheet)).toBeLessThanOrEqual(2);
-      const focusedAfterClose = await page.evaluate(() =>
-        document.activeElement?.getAttribute('data-testid')
-      );
-      expect(focusedAfterClose).toBe('open-tutor-sheet-button');
+      await expect(askBtn).toBeFocused();
     }
 
     // AC 4: Named document sources appear under the widget and open the source card
@@ -2230,6 +2227,17 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('show-another-way-button')).toBeVisible();
     await expect(page.getByTestId('show-another-way-button')).toHaveText('Show me another way');
 
+    const composer = page.getByRole('textbox', { name: 'Ask about this step' });
+    await composer.fill('Composing an unsent question');
+    await composer.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await composer.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+    await expect(composer).toHaveValue('Composing an unsent question');
+    await expect(page.getByTestId('message-user')).toHaveCount(0);
+    await composer.press('End');
+    await composer.press('Shift+Enter');
+    await expect(composer).toHaveValue('Composing an unsent question\n');
+    await composer.fill('');
+
     // 2. Activating a starter via keyboard folds starters and moves focus to composer (never document.body)
     await page.getByTestId('tutor-starter-0').focus();
     await page.keyboard.press('Enter');
@@ -3004,7 +3012,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
     await expect(popover).toHaveCSS('backdrop-filter', 'none');
     await expect(popover).toHaveCSS('box-shadow', 'none');
-    await expect(popover).toHaveCSS('transition-duration', /^0(?:s|\.00001s)$/);
+    const motionDuration = await popover.evaluate((element) =>
+      Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat))
+    );
+    expect(motionDuration).toBeLessThanOrEqual(0.00001);
     await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
 
     const cardInViewport = await page.locator('#source-card').evaluate((el) => {

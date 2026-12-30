@@ -204,7 +204,13 @@ export function TutorStartersPanel({
   }, [hasAskedOnStep]);
 
   const questions = starters.length > 0 && (
-    <div id={startersRegionId} hidden={!showStarters}>
+    <div
+      id={startersRegionId}
+      hidden={!showStarters}
+      className={hasAskedOnStep
+        ? 'max-h-[min(12rem,30dvh)] overflow-y-auto overscroll-contain px-2'
+        : undefined}
+    >
       {showStarters && (
         <>
           <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
