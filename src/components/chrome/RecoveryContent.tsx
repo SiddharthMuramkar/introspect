@@ -34,7 +34,7 @@ export function RecoveryContent({
       tabIndex={-1}
       aria-labelledby="recovery-heading"
       data-testid={testId}
-      className="page flex-1 py-14 focus-visible:-outline-offset-2 sm:py-20"
+      className="page flex-1 py-14 focus:outline-none! sm:py-20"
     >
       <p className="text-note font-semibold text-ink-muted">{eyebrow}</p>
       <div role={alert ? 'alert' : undefined}>

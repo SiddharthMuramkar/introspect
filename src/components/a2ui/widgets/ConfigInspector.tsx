@@ -337,7 +337,7 @@ export function FinishedExamplePanel({
           aria-label={`${finishedExample.filePath} finished example code`}
           data-testid="config-finished-example-code"
           data-code-block="true"
-          className="relative h-72 overflow-auto bg-code-bg font-mono text-note leading-[1.85] tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          className="relative h-72 overflow-auto bg-code-bg font-mono text-note leading-[1.85] tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:h-96"
         >
           <div
             className="relative flex min-h-full min-w-full w-max flex-col py-3"

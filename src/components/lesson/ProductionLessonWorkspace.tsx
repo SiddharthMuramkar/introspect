@@ -5013,7 +5013,7 @@ export function ProductionLessonWorkspace({
           type="button"
           disabled={Boolean(assessmentLock) || tutorBusy}
           onClick={onTryAgain}
-          className="btn-quiet min-h-11 lg:min-h-10"
+          className="btn-quiet min-h-11 enabled:text-accent enabled:underline lg:min-h-10"
           data-testid="tutor-try-again-button"
         >
           Try again
@@ -5034,7 +5034,7 @@ export function ProductionLessonWorkspace({
           type="button"
           disabled={Boolean(assessmentLock) || tutorBusy}
           onClick={onTryAgain}
-          className="btn-quiet min-h-11 lg:min-h-10"
+          className="btn-quiet min-h-11 enabled:text-accent enabled:underline lg:min-h-10"
           data-testid="tutor-try-again-button"
         >
           Try again

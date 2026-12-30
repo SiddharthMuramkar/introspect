@@ -291,9 +291,11 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
   test('the missing page focuses its recovery content and offers usable navigation', async ({ page }) => {
     const response = await page.goto('/unavailable-page-299');
     expect(response?.status()).toBe(404);
-    const main = page.getByRole('main');
+    const main = page.getByRole('main', { name: 'Page not found' });
     await expect(main.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     await expect(main).toBeFocused();
+    await expect(main).toHaveAttribute('id', 'main-content');
+    await expect(main).toHaveCSS('outline-style', 'none');
     const actions = [
       main.getByRole('link', { name: 'Go to home page' }),
       main.getByRole('link', { name: 'Go to Course' }),
@@ -311,6 +313,16 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     );
     await page.keyboard.press('Tab');
     await expect(actions[0]).toBeFocused();
+    await expect(actions[0]).toHaveCSS('outline-width', '2px');
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.getByRole('link', { name: 'Skip to main content' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(main).toBeFocused();
+    await expect(main).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await expect(actions[0]).toBeFocused();
+    await expect(actions[0]).toHaveCSS('outline-width', '2px');
   });
 
   test('landing and recovery actions reflow at 200% text size with custom spacing', async ({ page }) => {

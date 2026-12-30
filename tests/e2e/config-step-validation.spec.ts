@@ -735,6 +735,12 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
       await page.goto('/lessons/topic-1-3-lesson-2');
       const widget = page.getByTestId('config-inspector-widget');
       await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
+      const openingLine = widget.getByTestId('config-finished-example-line-11');
+      const code = widget.getByRole('region', { name: /finished example code/ });
+      const codeBounds = (await code.boundingBox())!;
+      const lineBounds = (await openingLine.boundingBox())!;
+      expect(lineBounds.y).toBeGreaterThanOrEqual(codeBounds.y);
+      expect(lineBounds.y + lineBounds.height).toBeLessThanOrEqual(codeBounds.y + codeBounds.height);
       expect((await widget.boundingBox())?.height).toBeLessThanOrEqual(800);
       const inactiveTab = widget.getByTestId('config-file-tab-hooks_config');
       expect(await textContrast(inactiveTab)).toBeGreaterThanOrEqual(4.5);

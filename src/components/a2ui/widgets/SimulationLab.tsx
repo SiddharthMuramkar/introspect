@@ -621,7 +621,7 @@ function Rule({
       <span className="min-w-0 flex-1">
         <span id={`${id}-label`} className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-ink">{label}</span>
-          {noteText && noteTone && (
+          {noteText && noteText !== label && noteTone && (
             <>
               <span className="sr-only">, </span>
               <span

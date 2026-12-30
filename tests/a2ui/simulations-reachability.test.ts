@@ -704,20 +704,20 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     }
   });
 
-  it('hides refund-lab "Enforced" / "Warning only" / "Prompt only" labels until Check rules, then reveals them and hides again on Reset', () => {
+  it('shows distinct refund rule feedback after Check rules and hides it again on Reset', () => {
     const compiled = compileSimulationLabSurface({
       surfaceId: 'sim_refund_labels',
       archetype: 'hook_lifecycle',
       config: DEFAULT_SIMULATION_CONFIG,
     });
 
-    // 1. Before Check rules: NO enforcement labels on the 3 refund radio choices
+    // 1. Before Check rules: the choices have no enforcement notes.
     const beforeHtml = renderSimSurfaceHtml(compiled.createSurfaceMessage);
     expect(beforeHtml).not.toContain('>Enforced<');
     expect(beforeHtml).not.toContain('>Warning only<');
     expect(beforeHtml.match(/>Prompt only</g)).toHaveLength(1);
 
-    // 2. After Check rules: labels appear
+    // 2. After Check rules: the choices show distinct enforcement notes.
     const checked = executeDeclarativeSimulationStep({
       archetype: 'hook_lifecycle',
       currentMachine: compiled.state.machine as SimulationMachineState,
@@ -736,7 +736,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     const afterHtml = renderSimSurfaceHtml(afterSurface.createSurfaceMessage);
     expect(afterHtml).toContain('>Enforced<');
     expect(afterHtml).toContain('>Warning only<');
-    expect(afterHtml.match(/>Prompt only</g)).toHaveLength(2);
+    expect(afterHtml.match(/>Prompt only</g)).toHaveLength(1);
 
     // 3. After Reset: lastRun is null and labels hide again
     const reset = executeDeclarativeSimulationStep({
