@@ -97,7 +97,7 @@ export function OptionCards({
           <label
             key={option.id}
             data-testid={`lab-option-${option.id}`}
-            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 pointer-fine:min-h-10"
+            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 sm:pointer-fine:min-h-10"
           >
             <input
               type="radio"
@@ -135,7 +135,7 @@ export function TickCards({
           <label
             key={option.id}
             data-testid={`lab-option-${option.id}`}
-            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 pointer-fine:min-h-10"
+            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 sm:pointer-fine:min-h-10"
           >
             <input
               type="checkbox"
@@ -239,7 +239,7 @@ export function ActionCards({
           ? card.result
             ? ''
             : 'rounded-none border-x-0 border-t-0'
-          : 'min-h-11 pointer-fine:min-h-10';
+          : 'min-h-11 sm:pointer-fine:min-h-10';
         const textTone =
           card.disabled && !card.result && !card.checked ? 'text-ink-muted' : 'text-ink';
         return (
@@ -407,7 +407,7 @@ function ControlInput({
         {control.ticks.map((tick) => (
           <label
             key={tick.id}
-            className={`inline-flex min-h-11 items-center gap-2.5 pointer-fine:min-h-10 ${
+            className={`inline-flex min-h-11 items-center gap-2.5 sm:pointer-fine:min-h-10 ${
               disabled
                 ? 'cursor-default text-ink-muted'
                 : 'cursor-pointer text-ink'

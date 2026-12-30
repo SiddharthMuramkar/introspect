@@ -169,7 +169,7 @@ export function ResetButton({
       ref={buttonRef}
       type="button"
       data-testid="lab-reset-button"
-      className="btn-quiet min-h-11 min-w-11 gap-1.5 pointer-fine:min-h-10 pointer-fine:min-w-10"
+      className="btn-quiet min-h-11 min-w-11 gap-1.5 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
       disabled={lab.busy}
       onClick={(e) => void lab.reset(e)}
     >
@@ -220,7 +220,7 @@ export function AskAboutButton({ lab, prompt }: { lab: AnyLab; prompt: string })
       type="button"
       data-testid="lab-ask-button"
       aria-disabled={disabled || undefined}
-      className={`btn-quiet min-h-11 min-w-11 gap-2 text-left pointer-fine:min-h-10 pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+      className={`btn-quiet min-h-11 min-w-11 gap-2 text-left sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
       onClick={(e) => {
         if (disabled) return;
         onAskTutorAboutElement(prompt, { surfaceId: lab.surfaceId, title: lab.title });
@@ -254,7 +254,7 @@ export function MoveButtons({
       <button
         type="button"
         data-testid={`lab-move-${label.toLowerCase()}`}
-        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded border border-line-strong bg-surface px-1.5 font-sans text-note font-medium text-ink-body hover:bg-raised-hover hover:text-ink disabled:cursor-default disabled:border-transparent disabled:bg-code-bg disabled:text-ink-muted pointer-fine:min-h-10 pointer-fine:min-w-10 forced-colors:border-[ButtonBorder] forced-colors:disabled:border-transparent"
+        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded border border-line-strong bg-surface px-1.5 font-sans text-note font-medium text-ink-body hover:bg-raised-hover hover:text-ink disabled:cursor-default disabled:border-transparent disabled:bg-code-bg disabled:text-ink-muted sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 forced-colors:border-[ButtonBorder] forced-colors:disabled:border-transparent"
         aria-label={`${label}: ${cleanName}`}
         disabled={disabled || !enabled}
         onClick={() => onMove(by)}

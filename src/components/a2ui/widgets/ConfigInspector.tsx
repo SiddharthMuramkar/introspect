@@ -368,12 +368,12 @@ export function FinishedExamplePanel({
                     data-selected={isSelected ? 'true' : undefined}
                     onClick={() => handleActivateLine(lineNum)}
                     onKeyDown={(e) => handleLineKeyDown(e, lineNum)}
-                    className="flex min-h-11 w-full cursor-pointer items-stretch bg-code-bg p-0 text-left pointer-fine:min-h-10 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    className="flex min-h-11 w-full cursor-pointer items-stretch bg-code-bg p-0 text-left sm:pointer-fine:min-h-10 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                   >
                     <span
                       aria-hidden="true"
                       data-line-number={lineNum}
-                      className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface sm:w-11"
+                      className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface font-sans sm:w-11"
                     >
                       <span
                         className={`inline-flex w-full items-center justify-end pr-1.5 font-semibold text-porcelain sm:pr-2 ${
@@ -405,7 +405,7 @@ export function FinishedExamplePanel({
                   <span
                     aria-hidden="true"
                     data-line-number={lineNum}
-                    className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface pr-1.5 text-ink-muted sm:w-11 sm:pr-2"
+                    className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface font-sans pr-1.5 text-ink-muted sm:w-11 sm:pr-2"
                   >
                     {lineNum}
                   </span>
@@ -440,7 +440,7 @@ export function FinishedExamplePanel({
             aria-disabled={isTutorStreaming || undefined}
             onClick={(e) => onAskTutor(e)}
             data-testid="config-inspector-ask-tutor"
-            className={`btn-quiet min-h-11 min-w-11 gap-2 pointer-fine:min-h-10 pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+            className={`btn-quiet min-h-11 min-w-11 gap-2 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
           >
             <MessageSquare className="size-4" aria-hidden="true" />
             Ask Tutor about this file
@@ -1921,7 +1921,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                         type="button"
                         onClick={(e) => void handleResetActiveFile(e)}
                         data-testid="config-reset-file"
-                        className="btn-quiet min-h-11 min-w-11 gap-1 text-note pointer-fine:min-h-10 pointer-fine:min-w-10"
+                        className="btn-quiet min-h-11 min-w-11 gap-1 text-note sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
                       >
                         <RotateCcw className="size-3.5" aria-hidden="true" />
                         Reset
@@ -1931,7 +1931,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       type="button"
                       onClick={() => void handleCopy()}
                       data-testid="config-copy-file"
-                      className={`btn-quiet min-h-11 min-w-11 gap-1 text-note pointer-fine:min-h-10 pointer-fine:min-w-10 ${copied ? 'text-ok' : ''}`}
+                      className={`btn-quiet min-h-11 min-w-11 gap-1 text-note sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${copied ? 'text-ok' : ''}`}
                     >
                       {copied ? (
                         <Check className="size-3.5 text-ok" aria-hidden="true" />
@@ -1953,7 +1953,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   ref={gutterRef}
                   aria-hidden="true"
                   data-testid="config-editor-gutter"
-                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-mono text-body leading-[1.42] text-ink-muted tabular-nums sm:w-11 lg:text-note lg:leading-[1.85]"
+                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-sans text-body leading-[1.42] text-ink-muted tabular-nums sm:w-11 lg:text-note lg:leading-[1.85]"
                 >
                   {activeLines.map((_, idx) => {
                     const lineNum = idx + 1;
@@ -2068,7 +2068,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   });
                 }}
                 data-testid="config-inspector-diff-toggle"
-                className="btn-quiet min-h-11 min-w-11 gap-2 pointer-fine:min-h-10 pointer-fine:min-w-10"
+                className="btn-quiet min-h-11 min-w-11 gap-2 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
               >
                 <FileDiff className="size-4" aria-hidden="true" />
                 {showDiff ? 'Hide reference diff' : 'Reference diff'}
@@ -2080,7 +2080,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               aria-disabled={callbacks.isTutorStreaming || undefined}
               onClick={(e) => handleAskTutor(undefined, e)}
               data-testid="config-inspector-ask-tutor"
-              className={`btn-quiet min-h-11 min-w-11 gap-2 pointer-fine:min-h-10 pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+              className={`btn-quiet min-h-11 min-w-11 gap-2 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Ask Tutor about this file
@@ -2186,7 +2186,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                         <button
                           type="button"
                           onClick={() => handleJumpToDiagnostic(diag)}
-                          className="btn-quiet min-h-11 min-w-11 max-w-full flex-wrap gap-x-1.5 text-left text-note text-accent underline pointer-fine:min-h-10 pointer-fine:min-w-10"
+                          className="btn-quiet min-h-11 min-w-11 max-w-full flex-wrap gap-x-1.5 text-left text-note text-accent underline sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
                         >
                           <span className="min-w-0 wrap-anywhere font-mono">{diag.filePath}</span>
                           <span aria-hidden="true" className="text-ink-faint">
@@ -2213,7 +2213,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       aria-disabled={callbacks.isTutorStreaming || undefined}
                       onClick={(e) => handleAskTutor(diag, e)}
                       data-testid={`ask-tutor-diagnostic-${idx}`}
-                      className={`btn-quiet min-h-11 min-w-11 shrink-0 gap-1.5 self-start text-note pointer-fine:min-h-10 pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                      className={`btn-quiet min-h-11 min-w-11 shrink-0 gap-1.5 self-start text-note sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                     >
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       Ask Tutor
@@ -2231,7 +2231,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             >
               <summary
                 data-testid="config-other-steps-summary"
-                className="flex min-h-11 items-center justify-between gap-2 rounded py-1 text-note text-ink-muted select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-fine:min-h-10 [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 items-center justify-between gap-2 rounded py-1 text-note text-ink-muted select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:pointer-fine:min-h-10 [&::-webkit-details-marker]:hidden"
               >
                 <span>{otherStepsDisclosureLabel}</span>
                 <ChevronDown
@@ -2332,10 +2332,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                           : 'text-ink-muted'
                     }`}
                   >
-                    <span className="w-6 shrink-0 select-none text-right text-ink-muted tabular-nums">
+                    <span className="w-6 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums">
                       {hunk.oldLineNumber ?? ''}
                     </span>
-                    <span className="w-6 shrink-0 select-none text-right text-ink-muted tabular-nums">
+                    <span className="w-6 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums">
                       {hunk.newLineNumber ?? ''}
                     </span>
                     <span className="w-3 shrink-0 select-none font-semibold">

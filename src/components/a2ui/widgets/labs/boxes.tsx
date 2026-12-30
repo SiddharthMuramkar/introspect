@@ -178,7 +178,7 @@ function CodeBox({
                       </div>
                       <span
                         aria-hidden="true"
-                        className="w-7 shrink-0 select-none text-right text-ink-muted tabular-nums @md:order-1 @md:mr-4"
+                        className="w-7 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums @md:order-1 @md:mr-4"
                       >
                         {firstNumber + lineIdx}
                       </span>
@@ -195,7 +195,7 @@ function CodeBox({
                   <div key={lineIdx} data-code-row="true" className="flex min-w-0 px-3">
                     <span
                       aria-hidden="true"
-                      className="mr-4 w-7 shrink-0 select-none text-right text-ink-muted tabular-nums"
+                      className="mr-4 w-7 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums"
                     >
                       {firstNumber + lineIdx}
                     </span>

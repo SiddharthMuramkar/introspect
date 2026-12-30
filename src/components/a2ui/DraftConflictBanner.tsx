@@ -73,7 +73,7 @@ export function DraftConflictBanner({
           onClick={onUseOther}
           data-testid="conflict-use-server"
           className={
-            compact ? 'btn-quiet min-h-11 min-w-11 pointer-fine:min-h-10 pointer-fine:min-w-10' : 'btn-quiet'
+            compact ? 'btn-quiet min-h-11 min-w-11 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10' : 'btn-quiet'
           }
         >
           {CONFLICT_USE_OTHER_LABEL}
