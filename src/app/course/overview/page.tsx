@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getCurrentLearner } from '@/lib/auth/session';
 import {
+  openExams,
   requireExam,
   withExamVisibilityCache,
   type ExamContext,
@@ -45,10 +46,14 @@ export default async function CourseOverviewPage(props?: {
   const { outline, examWords, guideDifferences, home } = await withExamVisibilityCache(
     async () => {
       let examCtx: ExamContext | null = null;
+      let openExamList: ExamContext[] | undefined;
+      let requestedOpenExam = false;
       try {
+        openExamList = await openExams(learner, pool);
         const requestedCtx = requestedExam
           ? await requireExam(learner, { exam: requestedExam }, pool)
           : null;
+        requestedOpenExam = Boolean(requestedCtx);
         examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
       } catch (err) {
         // Unit tests (e.g. about-exam.test.ts) pass a minimal mocked fakePool whose `.query()`
@@ -56,6 +61,8 @@ export default async function CourseOverviewPage(props?: {
         // exact case when no explicit `?exam=` was requested so real DB/contract errors surface.
         if (!requestedExam && err instanceof TypeError) {
           examCtx = null;
+          openExamList = undefined;
+          requestedOpenExam = false;
         } else {
           throw err;
         }
@@ -72,7 +79,15 @@ export default async function CourseOverviewPage(props?: {
       const loadedHome = learner
         ? await getCourseHomeForLearner(pool, learner.learnerId, {
             calendarCtx: readCalendarContextFromCookies(await cookies()),
-            ...(releaseId ? { releaseId } : {}),
+            ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
+            ...(openExamList !== undefined
+              ? {
+                  openExams: openExamList,
+                  viewer: learner,
+                  requestedOpenExam,
+                  includeExamParam: openExamList.length > 1,
+                }
+              : {}),
           })
         : null;
 

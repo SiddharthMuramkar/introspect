@@ -634,6 +634,7 @@ export async function captureDailyQuestionsPromptsViaFakeTransport(
       clock.set('2026-06-02T14:00:00.000Z');
       const session = await getOrCreateDailyRecallSession({
         learnerId: learner.id,
+        examId: 'ccar-f',
         now: clock.now(),
       });
       if (!session || session.questions.length !== 1) {

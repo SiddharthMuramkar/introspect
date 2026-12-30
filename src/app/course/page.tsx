@@ -49,6 +49,7 @@ export default async function CourseHomePage(props?: {
       openExams: openExamList,
       viewer: learner,
       requestedOpenExam: Boolean(requestedCtx),
+      includeExamParam: openExamList.length > 1,
     });
     return {
       data: homeData,

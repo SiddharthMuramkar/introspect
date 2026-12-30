@@ -1160,6 +1160,7 @@ describe('Ticket #206 — Server Exam Visibility Enforcement Across All APIs & S
     // Course Home recall summary for ccar-f must report 0 due / 0 remaining
     const homeRecallSummary = await getCourseHomeRecallSummary({
       learnerId: ordinaryLearnerId,
+      examId: 'ccar-f',
       contentReleaseId: CCARF_RELEASE,
       db: pool,
     });

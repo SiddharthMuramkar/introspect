@@ -53,6 +53,7 @@ export async function GET(
       }
       const briefing = await getMockExamBriefingForLearner(pool, learner.learnerId, formId, {
         releaseId: examCtx.releaseId,
+        examCode: examCtx.examCode,
       });
       if (!briefing) {
         return NextResponse.json({ error: 'Mock Exam not found' }, { status: 404 });

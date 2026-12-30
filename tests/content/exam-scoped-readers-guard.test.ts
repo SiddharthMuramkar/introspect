@@ -434,8 +434,251 @@ function hasExamIdSqlFilter(sql: string): boolean {
   return /\bexam_id\s*=/i.test(sql);
 }
 
+function isExamScopedSql(table: GuardedTable, sql: string): boolean {
+  if (hasExamIdSqlFilter(sql)) {
+    return true;
+  }
+  if (
+    table === 'fix_rounds' &&
+    /\bINSERT\s+INTO\s+(?:public\.)?"?fix_rounds"?\s*\([^)]*\bexam_id\b/i.test(sql)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isNullableOrOptionalType(typeNode: ts.TypeNode | undefined): boolean {
+  if (!typeNode) return false;
+  if (
+    typeNode.kind === ts.SyntaxKind.UndefinedKeyword ||
+    typeNode.kind === ts.SyntaxKind.NullKeyword
+  ) {
+    return true;
+  }
+  if (ts.isUnionTypeNode(typeNode)) {
+    return typeNode.types.some(isNullableOrOptionalType);
+  }
+  if (ts.isParenthesizedTypeNode(typeNode)) {
+    return isNullableOrOptionalType(typeNode.type);
+  }
+  return false;
+}
+
 function hasExamParamSignature(paramTexts: readonly string[]): boolean {
-  return paramTexts.some((p) => /\bexamId\b|\bexamCode\b|\bexam_id\b|GetOpenReviewFlagsOptions/i.test(p));
+  return paramTexts.some((p) => /\bexamId\b|\bexamCode\b|\bexam_id\b/i.test(p));
+}
+
+function hasRequiredExamParam(fnNode: ts.FunctionLikeDeclaration): boolean {
+  for (const p of fnNode.parameters) {
+    if (
+      ts.isIdentifier(p.name) &&
+      /^(?:examId|examCode|exam_id)$/i.test(p.name.text) &&
+      !p.questionToken &&
+      !p.initializer &&
+      !isNullableOrOptionalType(p.type)
+    ) {
+      return true;
+    }
+    if (p.type && ts.isTypeLiteralNode(p.type) && !p.questionToken && !p.initializer) {
+      for (const member of p.type.members) {
+        if (
+          ts.isPropertySignature(member) &&
+          member.name &&
+          ts.isIdentifier(member.name) &&
+          /^(?:examId|examCode|exam_id)$/i.test(member.name.text) &&
+          !member.questionToken &&
+          !isNullableOrOptionalType(member.type)
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Explicit allowlist of single-ID lookups / per-attempt writes inside owning modules that
+ * are intentionally keyed by attempt_id, stable_form_id, or fix_rounds.id rather than
+ * learner-wide exam_id (#208 AC 12). Every other SQL query touching `review_flags`,
+ * `mock_results`, or `fix_rounds` inside the owning modules MUST be exam-scoped (`exam_id`).
+ */
+const OWNING_MODULE_SINGLE_ID_ALLOWLIST: Readonly<
+  Record<
+    string,
+    Readonly<
+      Record<
+        string,
+        Partial<
+          Readonly<
+            Record<
+              GuardedTable,
+              {
+                readonly reason: string;
+                readonly matches: (sql: string) => boolean;
+              }
+            >
+          >
+        >
+      >
+    >
+  >
+> = {
+  'src/lib/mocks/review-flags.ts': {
+    recordMockResultAndReviewFlagsInTx: {
+      mock_results: {
+        reason: 'single-attempt idempotency/insert or single-form first_attempt check',
+        matches: (sql) =>
+          /\bWHERE\s+attempt_id\s*=/i.test(sql) ||
+          (/\bstable_form_id\s*=/i.test(sql) && /\battempt_kind\s*=\s*'first_attempt'/i.test(sql)) ||
+          /\bINSERT\s+INTO\s+(?:public\.)?"?mock_results"?\s*\(\s*attempt_id\b/i.test(sql),
+      },
+      review_flags: {
+        reason: 'single-attempt upsert keyed by source_attempt_id of finalized Mock Exam',
+        matches: (sql) =>
+          /\bINSERT\s+INTO\s+(?:public\.)?"?review_flags"?\s*\([^)]*\bsource_attempt_id\b/i.test(
+            sql
+          ),
+      },
+    },
+  },
+  'src/lib/mocks/service.ts': {
+    getMockResultMetadataForAttempt: {
+      mock_results: {
+        reason: 'single-attempt metadata lookup keyed by attempt_id',
+        matches: (sql) => /\battempt_id\s*=/i.test(sql),
+      },
+    },
+  },
+  'src/lib/assessments/fix-rounds.ts': {
+    startFixRoundForAttempt: {
+      fix_rounds: {
+        reason: 'single-attempt existing fix round lookup keyed by source_attempt_id',
+        matches: (sql) => /\bsource_attempt_id\s*=/i.test(sql),
+      },
+    },
+    advanceFixRoundStep: {
+      fix_rounds: {
+        reason: 'single-round read/update keyed by fix_rounds.id',
+        matches: (sql) => /\bWHERE\s+id\s*=/i.test(sql),
+      },
+    },
+    stopFixRound: {
+      fix_rounds: {
+        reason: 'single-round read/update keyed by fix_rounds.id',
+        matches: (sql) => /\bWHERE\s+id\s*=/i.test(sql),
+      },
+    },
+    getFixRoundSourceAttemptId: {
+      fix_rounds: {
+        reason: 'single-round source_attempt_id lookup keyed by fix_rounds.id',
+        matches: (sql) => /\bWHERE\s+id\s*=/i.test(sql),
+      },
+    },
+    getLatestFixRoundForAttempt: {
+      fix_rounds: {
+        reason: 'single-attempt latest fix round lookup keyed by source_attempt_id',
+        matches: (sql) => /\bsource_attempt_id\s*=/i.test(sql),
+      },
+    },
+  },
+};
+
+const OWNING_MODULE_FILES = [
+  'src/lib/mocks/review-flags.ts',
+  'src/lib/mocks/service.ts',
+  'src/lib/assessments/fix-rounds.ts',
+] as const;
+
+function scanOwningModuleSqlExamScope(
+  relPath: string,
+  content: string
+): ExamScopedReaderViolation[] {
+  const sf = ts.createSourceFile(
+    relPath,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    getScriptKind(relPath)
+  );
+  const violations: ExamScopedReaderViolation[] = [];
+  const reported = new Set<string>();
+  const fileAllowlist = OWNING_MODULE_SINGLE_ID_ALLOWLIST[relPath] ?? {};
+
+  const checkLiteral = (node: ts.Node, text: string) => {
+    const enclosingNames = getAllEnclosingFunctionNames(node);
+    const nearestFn = enclosingNames[0] ?? null;
+
+    for (const table of ['review_flags', 'mock_results', 'fix_rounds'] as const) {
+      if (!matchesTableSql(table, text)) continue;
+
+      // Only audit tables owned by this module (non-owned tables are caught by ownershipViolations).
+      const ownership = TABLE_OWNERS[table];
+      const isOwnedHere =
+        ownership.fullModules.has(relPath) ||
+        Boolean(
+          ownership.scopedFunctions[relPath] &&
+            enclosingNames.some((fnName) => ownership.scopedFunctions[relPath].has(fnName))
+        );
+      if (!isOwnedHere) continue;
+
+      if (isExamScopedSql(table, text)) continue;
+
+      const allowlisted = enclosingNames.some((fnName) => {
+        const entry = fileAllowlist[fnName]?.[table];
+        return Boolean(entry && entry.matches(text));
+      });
+      if (allowlisted) continue;
+
+      const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+      const oneBasedLine = line + 1;
+      const dedupeKey = `${table}:${oneBasedLine}`;
+      if (reported.has(dedupeKey)) continue;
+      reported.add(dedupeKey);
+
+      const collapsed = text.replace(/\s+/g, ' ').trim();
+      const snippet = collapsed.length > 140 ? `${collapsed.slice(0, 137)}...` : collapsed;
+      violations.push({
+        kind: 'missing_exam_scope',
+        table,
+        file: relPath,
+        line: oneBasedLine,
+        enclosingFunction: nearestFn,
+        message: `Unscoped ${table} SQL in owning module ${relPath}:${oneBasedLine}${nearestFn ? ` (${nearestFn})` : ''} — must filter/insert by exam_id or be an explicitly allowlisted single-ID lookup.`,
+        snippet,
+      });
+    }
+  };
+
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateExpression(node)
+    ) {
+      const value = extractStaticStringValue(node);
+      if (value !== null) {
+        checkLiteral(node, value);
+      }
+      if (ts.isTemplateExpression(node)) {
+        for (const span of node.templateSpans) visit(span.expression);
+      }
+      return;
+    }
+
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const combined = extractStaticStringValue(node);
+      if (combined !== null) {
+        checkLiteral(node, combined);
+        return;
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  };
+
+  ts.forEachChild(sf, visit);
+  return violations;
 }
 
 function analyzeExamScopedReaders(options?: {
@@ -510,20 +753,14 @@ function analyzeExamScopedReaders(options?: {
       });
     }
     if (params.requireNonOptionalExamParam) {
-      const hasRequiredExam = fn.node.parameters.some(
-        (p) =>
-          /\bexamId\b|\bexamCode\b/i.test(p.getText()) &&
-          !p.questionToken &&
-          !p.initializer
-      );
-      if (!hasRequiredExam) {
+      if (!hasRequiredExamParam(fn.node)) {
         examScopeViolations.push({
           kind: 'missing_exam_scope',
           table,
           file,
           line: fn.line,
           enclosingFunction: fnName,
-          message: `Learner-wide ${fnName} in ${file}:${fn.line} must require examId without a default.`,
+          message: `Learner-wide ${fnName} in ${file}:${fn.line} must require non-optional, non-nullable examId without a default.`,
           snippet: fn.paramTexts.join(', '),
         });
       }
@@ -557,15 +794,23 @@ function analyzeExamScopedReaders(options?: {
     }
   };
 
+  // Audit EVERY review_flags / mock_results / fix_rounds query inside all three owning modules:
+  // each must be exam-scoped (`exam_id`) or match the explicit single-ID allowlist.
+  for (const owningFile of OWNING_MODULE_FILES) {
+    examScopeViolations.push(...scanOwningModuleSqlExamScope(owningFile, readContent(owningFile)));
+  }
+
   checkLearnerWideFunction({
     file: 'src/lib/mocks/review-flags.ts',
     fnName: 'getOpenReviewFlagsForLearner',
     table: 'review_flags',
+    requireNonOptionalExamParam: true,
   });
   checkLearnerWideFunction({
     file: 'src/lib/assessments/fix-rounds.ts',
     fnName: 'getActiveFixRoundForLearner',
     table: 'fix_rounds',
+    requireNonOptionalExamParam: true,
   });
   checkLearnerWideFunction({
     file: 'src/lib/assessments/fix-rounds.ts',
@@ -577,6 +822,7 @@ function analyzeExamScopedReaders(options?: {
     file: 'src/lib/mocks/service.ts',
     fnName: 'getLearnerMockResultsByForm',
     table: 'mock_results',
+    requireNonOptionalExamParam: true,
   });
 
   // Also verify single-ID lookups inside owning modules exist and are permitted to stay keyed by ID
@@ -801,6 +1047,141 @@ describe('Exam-scoped readers & owning-module static guard (#208)', () => {
       },
     });
     expect(passingExamAnalysis.examScopeViolations).toEqual([]);
+  });
+
+  it('rejects optional, defaulted, or nullable examId on all four learner-wide readers/closers', () => {
+    const analysis = analyzeExamScopedReaders({
+      virtualFiles: {
+        'src/lib/mocks/review-flags.ts': [
+          'export async function recordMockResultAndReviewFlagsInTx(client: any, ctx: any) {',
+          '  return client.query(`SELECT attempt_id FROM mock_results WHERE attempt_id = $1`, [ctx.attemptId]);',
+          '}',
+          'export async function getOpenReviewFlagsForLearner(db: any, learnerId: string, releaseId?: string, examId?: string) {',
+          '  return db.query(`SELECT * FROM review_flags rf JOIN attempts a ON a.id = rf.source_attempt_id JOIN content_releases cr ON cr.id = a.pinned_content_release_id WHERE rf.learner_id = $1 AND cr.exam_id = $2`, [learnerId, examId]);',
+          '}',
+        ].join('\n'),
+        'src/lib/mocks/service.ts': [
+          "export async function getLearnerMockResultsByForm(db: any, learnerId: string, examId: string = 'ccar-f') {",
+          '  return db.query(`SELECT mr.* FROM mock_results mr JOIN attempts a ON a.id = mr.attempt_id JOIN content_releases cr ON cr.id = a.pinned_content_release_id WHERE mr.learner_id = $1 AND cr.exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function getMockResultMetadataForAttempt(db: any, learnerId: string, attemptId: string) {',
+          '  return db.query(`SELECT * FROM mock_results WHERE attempt_id = $1 AND learner_id = $2`, [attemptId, learnerId]);',
+          '}',
+        ].join('\n'),
+        'src/lib/assessments/fix-rounds.ts': [
+          'export async function closeOpenFixRoundsForLearnerInTx(client: any, learnerId: string, examId: string | undefined, now: Date) {',
+          '  return client.query(`UPDATE fix_rounds SET status = \'stopped\' WHERE learner_id = $1 AND exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function getActiveFixRoundForLearner(db: any, learnerId: string, examId?: string) {',
+          '  return db.query(`SELECT * FROM fix_rounds WHERE learner_id = $1 AND exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function getLatestFixRoundForAttempt(db: any, learnerId: string, attemptId: string) {',
+          '  return db.query(`SELECT * FROM fix_rounds WHERE learner_id = $1 AND source_attempt_id = $2`, [learnerId, attemptId]);',
+          '}',
+          'export async function advanceFixRoundStep(pool: any, params: any) {',
+          '  return pool.query(`SELECT * FROM fix_rounds WHERE id = $1`, [params.roundId]);',
+          '}',
+          'export async function stopFixRound(pool: any, params: any) {',
+          '  return pool.query(`UPDATE fix_rounds SET status = \'stopped\' WHERE id = $1`, [params.roundId]);',
+          '}',
+          'export async function getFixRoundSourceAttemptId(db: any, learnerId: string, roundId: string) {',
+          '  return db.query(`SELECT source_attempt_id FROM fix_rounds WHERE id = $1 AND learner_id = $2`, [roundId, learnerId]);',
+          '}',
+        ].join('\n'),
+      },
+    });
+
+    const flaggedFns = new Set(analysis.examScopeViolations.map((v) => v.enclosingFunction));
+    expect(flaggedFns).toEqual(
+      new Set([
+        'getOpenReviewFlagsForLearner',
+        'getLearnerMockResultsByForm',
+        'getActiveFixRoundForLearner',
+        'closeOpenFixRoundsForLearnerInTx',
+      ])
+    );
+  });
+
+  it('audits every review_flags, mock_results, and fix_rounds query inside owning modules against exam_id or single-ID allowlist', () => {
+    const analysis = analyzeExamScopedReaders({
+      virtualFiles: {
+        'src/lib/mocks/review-flags.ts': [
+          'export async function recordMockResultAndReviewFlagsInTx(client: any, ctx: any) {',
+          '  return client.query(`SELECT attempt_id FROM mock_results WHERE attempt_id = $1`, [ctx.attemptId]);',
+          '}',
+          'export async function getOpenReviewFlagsForLearner(db: any, learnerId: string, releaseId: string | null, examId: string) {',
+          '  return db.query(`SELECT * FROM review_flags rf JOIN attempts a ON a.id = rf.source_attempt_id JOIN content_releases cr ON cr.id = a.pinned_content_release_id WHERE rf.learner_id = $1 AND cr.exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function listUnscopedReviewFlags(db: any, learnerId: string) {',
+          '  return db.query(`SELECT * FROM review_flags WHERE learner_id = $1 AND status = \'open\'`, [learnerId]);',
+          '}',
+        ].join('\n'),
+        'src/lib/mocks/service.ts': [
+          'export async function getLearnerMockResultsByForm(db: any, learnerId: string, examId: string) {',
+          '  return db.query(`SELECT mr.* FROM mock_results mr JOIN attempts a ON a.id = mr.attempt_id JOIN content_releases cr ON cr.id = a.pinned_content_release_id WHERE mr.learner_id = $1 AND cr.exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function getMockResultMetadataForAttempt(db: any, learnerId: string, attemptId: string) {',
+          '  // Allowlisted function name, but missing single-ID attempt_id filter!',
+          '  return db.query(`SELECT * FROM mock_results WHERE learner_id = $1`, [learnerId]);',
+          '}',
+          'export async function listUnscopedMocks(db: any, learnerId: string) {',
+          '  return db.query(`SELECT * FROM mock_results WHERE learner_id = $1`, [learnerId]);',
+          '}',
+        ].join('\n'),
+        'src/lib/assessments/fix-rounds.ts': [
+          'export async function closeOpenFixRoundsForLearnerInTx(client: any, learnerId: string, examId: string, now: Date) {',
+          '  return client.query(`UPDATE fix_rounds SET status = \'stopped\' WHERE learner_id = $1 AND exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function getActiveFixRoundForLearner(db: any, learnerId: string, examId: string) {',
+          '  return db.query(`SELECT * FROM fix_rounds WHERE learner_id = $1 AND exam_id = $2`, [learnerId, examId]);',
+          '}',
+          'export async function getLatestFixRoundForAttempt(db: any, learnerId: string, attemptId: string) {',
+          '  return db.query(`SELECT * FROM fix_rounds WHERE learner_id = $1 AND source_attempt_id = $2`, [learnerId, attemptId]);',
+          '}',
+          'export async function advanceFixRoundStep(pool: any, params: any) {',
+          '  return pool.query(`SELECT * FROM fix_rounds WHERE id = $1`, [params.roundId]);',
+          '}',
+          'export async function stopFixRound(pool: any, params: any) {',
+          '  return pool.query(`UPDATE fix_rounds SET status = \'stopped\' WHERE id = $1`, [params.roundId]);',
+          '}',
+          'export async function getFixRoundSourceAttemptId(db: any, learnerId: string, roundId: string) {',
+          '  return db.query(`SELECT source_attempt_id FROM fix_rounds WHERE id = $1 AND learner_id = $2`, [roundId, learnerId]);',
+          '}',
+          'export async function listUnscopedFixRounds(db: any, learnerId: string) {',
+          '  return db.query(`SELECT * FROM fix_rounds WHERE learner_id = $1`, [learnerId]);',
+          '}',
+        ].join('\n'),
+      },
+    });
+
+    expect(
+      analysis.examScopeViolations.map((v) => ({
+        file: v.file,
+        fn: v.enclosingFunction,
+        table: v.table,
+      }))
+    ).toEqual([
+      {
+        file: 'src/lib/mocks/review-flags.ts',
+        fn: 'listUnscopedReviewFlags',
+        table: 'review_flags',
+      },
+      {
+        file: 'src/lib/mocks/service.ts',
+        fn: 'getMockResultMetadataForAttempt',
+        table: 'mock_results',
+      },
+      {
+        file: 'src/lib/mocks/service.ts',
+        fn: 'listUnscopedMocks',
+        table: 'mock_results',
+      },
+      {
+        file: 'src/lib/assessments/fix-rounds.ts',
+        fn: 'listUnscopedFixRounds',
+        table: 'fix_rounds',
+      },
+    ]);
   });
 
   it('ignores comments and non-SQL prose referencing guarded tables', () => {

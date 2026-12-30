@@ -2713,7 +2713,10 @@ export function ProductionLessonWorkspace({
       const epoch = navigationEpochRef.current;
       let outcome: { status: number; body: unknown };
       try {
-        outcome = await requestLessonSession(lessonId, 'GET', { timeoutMs: 8_000 });
+        outcome = await requestLessonSession(lessonId, 'GET', {
+          timeoutMs: 8_000,
+          exam: initialExam,
+        });
       } catch {
         throw new LessonActionError('no_answer');
       }
@@ -2743,7 +2746,7 @@ export function ProductionLessonWorkspace({
       }
       return incoming;
     },
-    [lessonId, handlePrepareSignIn, hydrateFromSession]
+    [lessonId, initialExam, handlePrepareSignIn, hydrateFromSession]
   );
 
   // Server-evaluated interactive widget RPC caller (`POST /api/a2ui/rpc`).

@@ -1004,7 +1004,7 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
       const masteryBefore = await computeLearnerMastery(pool, opened.learnerId, {
         contentReleaseId: 'rel-t63-v1',
       });
-      const flagsBefore = await getOpenReviewFlagsForLearner(pool, opened.learnerId);
+      const flagsBefore = await getOpenReviewFlagsForLearner(pool, opened.learnerId, undefined, 'ccar-f');
 
       // Start quiz & answer all 3 questions
       await progressPost(
@@ -1067,7 +1067,7 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
       const masteryAfter = await computeLearnerMastery(pool, opened.learnerId, {
         contentReleaseId: 'rel-t63-v1',
       });
-      const flagsAfter = await getOpenReviewFlagsForLearner(pool, opened.learnerId);
+      const flagsAfter = await getOpenReviewFlagsForLearner(pool, opened.learnerId, undefined, 'ccar-f');
       expect(masteryAfter).toEqual(masteryBefore);
       expect(flagsAfter).toEqual(flagsBefore);
     }

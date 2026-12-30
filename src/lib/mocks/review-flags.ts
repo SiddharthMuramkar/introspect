@@ -854,11 +854,6 @@ export function sortOpenReviewFlags(flags: readonly OpenReviewFlagDTO[]): OpenRe
   });
 }
 
-export interface GetOpenReviewFlagsOptions {
-  examId: string;
-  contentReleaseId?: string | null;
-}
-
 /**
  * Loads all currently `'open'` Task Statement review suggestions for a learner in `examId`,
  * filtered via `source_attempt_id -> attempts -> content_releases.exam_id`, enriched with
@@ -868,38 +863,20 @@ export interface GetOpenReviewFlagsOptions {
 export async function getOpenReviewFlagsForLearner(
   db: DbQueryable,
   learnerId: string,
-  contentReleaseIdOrOptions?: string | null | GetOpenReviewFlagsOptions,
-  examIdArg?: string
+  contentReleaseId: string | null | undefined,
+  examId: string
 ): Promise<OpenReviewFlagDTO[]> {
-  let explicitReleaseId: string | null | undefined;
-  let explicitExamId: string | undefined;
-
-  if (
-    contentReleaseIdOrOptions !== null &&
-    typeof contentReleaseIdOrOptions === 'object'
-  ) {
-    explicitExamId = contentReleaseIdOrOptions.examId;
-    explicitReleaseId = contentReleaseIdOrOptions.contentReleaseId;
-  } else {
-    explicitReleaseId = contentReleaseIdOrOptions;
-    explicitExamId = examIdArg;
+  const normalizedExamId = examId.trim();
+  if (!normalizedExamId) {
+    throw new Error('getOpenReviewFlagsForLearner requires a non-empty examId');
   }
 
-  const trimmedExplicitExamId = explicitExamId?.trim() || null;
-
   let targetReleaseId: string | null;
-  let queryExamId: string | null;
-  if (explicitReleaseId !== undefined) {
-    targetReleaseId = explicitReleaseId;
-    // When `examId` is omitted but `contentReleaseId` is provided (e.g. Course Home / Mocks
-    // index passing a pinned `releaseId`), resolve the release's `exam_id` inline inside the
-    // single SQL query below so we avoid an extra Postgres round-trip.
-    queryExamId = trimmedExplicitExamId;
+  if (contentReleaseId !== undefined) {
+    targetReleaseId = contentReleaseId;
   } else {
-    const fallbackExamId = trimmedExplicitExamId ?? 'ccar-f';
-    const active = await activeReleaseForExam(fallbackExamId, db);
+    const active = await activeReleaseForExam(normalizedExamId, db);
     targetReleaseId = active?.releaseId ?? null;
-    queryExamId = fallbackExamId;
   }
 
   const res = await db.query<{
@@ -952,13 +929,9 @@ export async function getOpenReviewFlagsForLearner(
       AND c.course_id = ed.course_id
     WHERE rf.learner_id = $1
       AND rf.status = 'open'
-      AND src_cr.exam_id = COALESCE(
-        $3::text,
-        (SELECT cr_ref.exam_id FROM content_releases cr_ref WHERE cr_ref.id = $2 LIMIT 1),
-        'ccar-f'
-      )
+      AND src_cr.exam_id = $3
     ORDER BY rf.raised_at DESC, rf.task_statement_id ASC`,
-    [learnerId, targetReleaseId, queryExamId]
+    [learnerId, targetReleaseId, normalizedExamId]
   );
 
   const mapped: OpenReviewFlagDTO[] = res.rows.map((row) => {

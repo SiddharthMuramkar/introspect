@@ -419,7 +419,7 @@ describe('Ticket #148 — Same-day Topic Test practice rule (DB, API, Mastery, R
       return meta?.primaryTaskStatementId !== '2.1' && meta?.primaryTaskStatementId !== '2.2';
     });
 
-    const openFlagsInitial = await getOpenReviewFlagsForLearner(pool, learner.id);
+    const openFlagsInitial = await getOpenReviewFlagsForLearner(pool, learner.id, undefined, 'ccar-f');
     expect(openFlagsInitial.map((f) => f.taskStatementId)).toEqual(
       expect.arrayContaining(['2.1', '2.2'])
     );
@@ -436,7 +436,7 @@ describe('Ticket #148 — Same-day Topic Test practice rule (DB, API, Mastery, R
     const practicePerfectRes = await answerAndSubmit(token, practicePerfect.detail, () => true);
     expect(practicePerfectRes.accuracyPct).toBe(100);
 
-    const openFlagsAfterPractice = await getOpenReviewFlagsForLearner(pool, learner.id);
+    const openFlagsAfterPractice = await getOpenReviewFlagsForLearner(pool, learner.id, undefined, 'ccar-f');
     expect(openFlagsAfterPractice.map((f) => f.taskStatementId)).toEqual(
       expect.arrayContaining(['2.1', '2.2'])
     );
@@ -447,7 +447,7 @@ describe('Ticket #148 — Same-day Topic Test practice rule (DB, API, Mastery, R
     expect(countingPerfect.isPractice).toBe(false);
     await answerAndSubmit(token, countingPerfect.detail, () => true);
 
-    const openFlagsAfterCounting = await getOpenReviewFlagsForLearner(pool, learner.id);
+    const openFlagsAfterCounting = await getOpenReviewFlagsForLearner(pool, learner.id, undefined, 'ccar-f');
     expect(openFlagsAfterCounting.find((f) => f.taskStatementId === '2.1')).toBeUndefined();
     expect(openFlagsAfterCounting.find((f) => f.taskStatementId === '2.2')).toBeUndefined();
   });

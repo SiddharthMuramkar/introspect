@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       const payload = await getMockExamsIndexForLearner(
         pool,
         learner.learnerId,
-        examCtx ? { releaseId: examCtx.releaseId } : undefined
+        examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : undefined
       );
       assertNoSecretFields(payload, 'GET /api/mocks');
       return NextResponse.json(payload, { status: 200 });

@@ -2651,6 +2651,7 @@ export async function getCourseHomeForLearner(
     openExams?: readonly SharedLessonExamSlice[];
     viewer?: ExamViewer;
     requestedOpenExam?: boolean;
+    includeExamParam?: boolean;
   }
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
@@ -2659,6 +2660,7 @@ export async function getCourseHomeForLearner(
   // Pin ONE active content_release_id before fanning out so reads are release-consistent
   // and avoid redundant `active_release` queries.
   const canParallelize = isPoolInstance(db);
+  const lookupExamCode: ExamCode = options?.examCode ?? 'ccar-f';
   let releaseId = options?.releaseId;
   let now: Date;
   let releaseMeta: Awaited<ReturnType<typeof loadCourseReleaseExamMeta>>;
@@ -2675,10 +2677,13 @@ export async function getCourseHomeForLearner(
   } else {
     const [activePair, resolvedNow] = canParallelize
       ? await Promise.all([
-          getActiveReleasePair(db),
+          getActiveReleasePair(db, lookupExamCode),
           resolveAuthoritativeTxNow(db),
         ])
-      : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
+      : [
+          await getActiveReleasePair(db, lookupExamCode),
+          await resolveAuthoritativeTxNow(db),
+        ];
     releaseId = activePair?.contentReleaseId;
     now = resolvedNow;
     releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
@@ -2692,6 +2697,8 @@ export async function getCourseHomeForLearner(
       : options?.viewer !== undefined
         ? await loadOpenExams(options.viewer, db)
         : undefined;
+  const includeExamParam =
+    options?.includeExamParam ?? ((resolvedOpenExams?.length ?? 0) > 1);
 
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
@@ -2745,8 +2752,11 @@ export async function getCourseHomeForLearner(
                      a.id DESC`,
           [learnerId, examCode]
         );
-  const queryMastery = () =>
-    computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined);
+  const queryMastery = (examCode: ExamCode) =>
+    computeLearnerMastery(db, learnerId, {
+      ...(releaseId ? { contentReleaseId: releaseId } : {}),
+      examId: examCode,
+    });
 
   const queryRecallSummary = (examCode: ExamCode) =>
     getCourseHomeRecallSummary({
@@ -2780,23 +2790,30 @@ export async function getCourseHomeForLearner(
     recallSummary,
   ] = canParallelize
     ? await Promise.all([
-        getCourseOutline(db, releaseId),
+        releaseId ? getCourseOutline(db, releaseId) : Promise.resolve(null),
         queryProgress(),
         queryActiveAttempt(),
-        queryMastery(),
-        getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        queryMastery(initialExamCode),
+        getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, initialExamCode),
         getLearnerMockResultsByForm(db, learnerId, initialExamCode),
-        getActiveFixRoundForLearner(db, learnerId),
+        getActiveFixRoundForLearner(db, learnerId, initialExamCode, { includeExamParam }),
         queryRecallSummary(initialExamCode),
       ])
     : [
-        await getCourseOutline(db, releaseId),
+        releaseId ? await getCourseOutline(db, releaseId) : null,
         await queryProgress(),
         await queryActiveAttempt(),
-        await queryMastery(),
-        await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+        await queryMastery(initialExamCode),
+        await getOpenReviewFlagsForLearner(
+          db,
+          learnerId,
+          releaseId ?? null,
+          initialExamCode
+        ),
         await getLearnerMockResultsByForm(db, learnerId, initialExamCode),
-        await getActiveFixRoundForLearner(db, learnerId),
+        await getActiveFixRoundForLearner(db, learnerId, initialExamCode, {
+          includeExamParam,
+        }),
         await queryRecallSummary(initialExamCode),
       ];
 
@@ -2806,13 +2823,32 @@ export async function getCourseHomeForLearner(
     resolveExamCodeFromOutline(outline) ??
     'ccar-f';
   if (effectiveExamCode !== initialExamCode) {
-    [mockResultsSummary, recallSummary] = canParallelize
+    [
+      masterySnapshot,
+      openReviewFlags,
+      mockResultsSummary,
+      activeFixRound,
+      recallSummary,
+    ] = canParallelize
       ? await Promise.all([
+          queryMastery(effectiveExamCode),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, effectiveExamCode),
           getLearnerMockResultsByForm(db, learnerId, effectiveExamCode),
+          getActiveFixRoundForLearner(db, learnerId, effectiveExamCode, { includeExamParam }),
           queryRecallSummary(effectiveExamCode),
         ])
       : [
+          await queryMastery(effectiveExamCode),
+          await getOpenReviewFlagsForLearner(
+            db,
+            learnerId,
+            releaseId ?? null,
+            effectiveExamCode
+          ),
           await getLearnerMockResultsByForm(db, learnerId, effectiveExamCode),
+          await getActiveFixRoundForLearner(db, learnerId, effectiveExamCode, {
+            includeExamParam,
+          }),
           await queryRecallSummary(effectiveExamCode),
         ];
   }
@@ -3378,8 +3414,16 @@ export async function getTopicDetailForLearner(
       ? await Promise.all([
           queryTopicProgress(),
           queryTopicTestForms(),
-          computeLearnerMastery(db, learnerId, { contentReleaseId: outline.contentReleaseId }),
-          getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
+          computeLearnerMastery(db, learnerId, {
+            contentReleaseId: outline.contentReleaseId,
+            examId: effectiveExamCode,
+          }),
+          getOpenReviewFlagsForLearner(
+            db,
+            learnerId,
+            outline.contentReleaseId,
+            effectiveExamCode
+          ),
           getActiveAssessmentAttempt(learnerId, db),
         ])
       : [
@@ -3387,8 +3431,14 @@ export async function getTopicDetailForLearner(
           await queryTopicTestForms(),
           await computeLearnerMastery(db, learnerId, {
             contentReleaseId: outline.contentReleaseId,
+            examId: effectiveExamCode,
           }),
-          await getOpenReviewFlagsForLearner(db, learnerId, outline.contentReleaseId),
+          await getOpenReviewFlagsForLearner(
+            db,
+            learnerId,
+            outline.contentReleaseId,
+            effectiveExamCode
+          ),
           await getActiveAssessmentAttempt(learnerId, db),
         ];
 

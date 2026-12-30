@@ -24,13 +24,6 @@ const LEARNER_SCOPED_RECALL_HELPERS = [
   'skipRecallForToday',
 ] as const;
 
-type LearnerScopedRecallHelper = (typeof LEARNER_SCOPED_RECALL_HELPERS)[number];
-
-const STRICT_REQUIRED_EXAM_ID_HELPERS = new Set<LearnerScopedRecallHelper>([
-  'getRecallQuestionContextForTutor',
-  'updateRecallSessionNavigation',
-]);
-
 const LEARNER_SCOPED_HELPER_SET = new Set<string>(LEARNER_SCOPED_RECALL_HELPERS);
 
 function toPosixRel(absPath: string): string {
@@ -169,6 +162,23 @@ function collapseSnippet(text: string): string {
   return collapsed.length > 140 ? `${collapsed.slice(0, 137)}...` : collapsed;
 }
 
+function isNullableOrOptionalType(typeNode: ts.TypeNode | undefined): boolean {
+  if (!typeNode) return false;
+  if (
+    typeNode.kind === ts.SyntaxKind.UndefinedKeyword ||
+    typeNode.kind === ts.SyntaxKind.NullKeyword
+  ) {
+    return true;
+  }
+  if (ts.isUnionTypeNode(typeNode)) {
+    return typeNode.types.some(isNullableOrOptionalType);
+  }
+  if (ts.isParenthesizedTypeNode(typeNode)) {
+    return isNullableOrOptionalType(typeNode.type);
+  }
+  return false;
+}
+
 function extractExamIdParamStatus(fnNode: ts.FunctionLikeDeclaration): {
   declared: boolean;
   required: boolean;
@@ -177,11 +187,13 @@ function extractExamIdParamStatus(fnNode: ts.FunctionLikeDeclaration): {
     if (ts.isIdentifier(param.name) && param.name.text === 'examId') {
       return {
         declared: true,
-        required: !param.questionToken && !param.initializer,
+        required:
+          !param.questionToken && !param.initializer && !isNullableOrOptionalType(param.type),
       };
     }
     const typeNode = param.type;
     if (typeNode && ts.isTypeLiteralNode(typeNode)) {
+      const paramOptional = Boolean(param.questionToken || param.initializer);
       for (const member of typeNode.members) {
         if (
           ts.isPropertySignature(member) &&
@@ -191,7 +203,8 @@ function extractExamIdParamStatus(fnNode: ts.FunctionLikeDeclaration): {
         ) {
           return {
             declared: true,
-            required: !member.questionToken,
+            required:
+              !paramOptional && !member.questionToken && !isNullableOrOptionalType(member.type),
           };
         }
       }
@@ -293,24 +306,25 @@ function analyzeRecallDailySessionsGuard(options?: {
         }
         if (calledName && LEARNER_SCOPED_HELPER_SET.has(calledName)) {
           const firstArg = node.arguments[0];
-          if (firstArg && ts.isObjectLiteralExpression(firstArg)) {
-            const hasExamIdProp = firstArg.properties.some((prop) => {
+          const hasExplicitExamIdProp =
+            firstArg !== undefined &&
+            ts.isObjectLiteralExpression(firstArg) &&
+            firstArg.properties.some((prop) => {
               if (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) {
                 return ts.isIdentifier(prop.name) && prop.name.text === 'examId';
               }
               return false;
             });
-            if (!hasExamIdProp) {
-              const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-              violations.push({
-                kind: 'missing_exam_id_at_callsite',
-                file: relPath,
-                line: line + 1,
-                enclosingFunction: getAllEnclosingFunctionNames(node)[0] ?? null,
-                message: `Call to ${calledName} in ${relPath}:${line + 1} must pass examId explicitly.`,
-                snippet: collapseSnippet(node.getText(sf)),
-              });
-            }
+          if (!hasExplicitExamIdProp) {
+            const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+            violations.push({
+              kind: 'missing_exam_id_at_callsite',
+              file: relPath,
+              line: line + 1,
+              enclosingFunction: getAllEnclosingFunctionNames(node)[0] ?? null,
+              message: `Call to ${calledName} in ${relPath}:${line + 1} must pass an object literal with explicit examId.`,
+              snippet: collapseSnippet(node.getText(sf)),
+            });
           }
         }
       }
@@ -416,13 +430,13 @@ function analyzeRecallDailySessionsGuard(options?: {
         message: `${helperName} in ${RECALL_SERVICE_PATH}:${fn.line} must declare an examId parameter.`,
         snippet: collapseSnippet(fn.node.parameters.map((p) => p.getText(serviceSf)).join(', ')),
       });
-    } else if (STRICT_REQUIRED_EXAM_ID_HELPERS.has(helperName) && !status.required) {
+    } else if (!status.required) {
       violations.push({
         kind: 'missing_exam_id_param',
         file: RECALL_SERVICE_PATH,
         line: fn.line,
         enclosingFunction: helperName,
-        message: `${helperName} in ${RECALL_SERVICE_PATH}:${fn.line} must require non-optional examId.`,
+        message: `${helperName} in ${RECALL_SERVICE_PATH}:${fn.line} must require non-optional, non-nullable examId.`,
         snippet: collapseSnippet(fn.node.parameters.map((p) => p.getText(serviceSf)).join(', ')),
       });
     }
@@ -496,15 +510,15 @@ describe('recall_daily_sessions owning-module & exam-scoping static guard (#209)
           '  // Valid bounded exception #2:',
           '  return db.query(`SELECT exam_id FROM recall_daily_sessions WHERE tutor_session_id = $1 AND learner_id = $2 LIMIT 1`, [sessionId, learnerId]);',
           '}',
-          'export async function getCourseHomeRecallSummary(params: { learnerId: string; examId?: string }) {',
+          'export async function getCourseHomeRecallSummary(params: { learnerId: string; examId: string }) {',
           '  // Invalid: unscoped read outside bounded exceptions',
           '  return params.learnerId && `SELECT items_json FROM recall_daily_sessions WHERE learner_id = $1 AND local_date = $2`;',
           '}',
-          'export async function getOrCreateDailyRecallSession(params: { learnerId: string; examId?: string }) { return params; }',
-          'export async function recordRecallSurfaceAnswer(params: { learnerId: string; examId?: string }) { return params; }',
+          'export async function getOrCreateDailyRecallSession(params: { learnerId: string; examId: string }) { return params; }',
+          'export async function recordRecallSurfaceAnswer(params: { learnerId: string; examId: string }) { return params; }',
           'export async function getRecallQuestionContextForTutor(params: { learnerId: string; examId: string }) { return params; }',
           'export async function updateRecallSessionNavigation(params: { learnerId: string; examId: string }) { return params; }',
-          'export async function skipRecallForToday(params: { learnerId: string; examId?: string }) { return params; }',
+          'export async function skipRecallForToday(params: { learnerId: string; examId: string }) { return params; }',
         ].join('\n'),
       },
     });
@@ -518,7 +532,7 @@ describe('recall_daily_sessions owning-module & exam-scoping static guard (#209)
     ]);
   });
 
-  it('rejects missing/optional required examId parameters, callers omitting examId, and exam-less getActiveReleasePair imports', () => {
+  it('rejects missing, optional, or nullable examId on ALL six learner-scoped helpers, callers omitting explicit examId, and exam-less getActiveReleasePair imports', () => {
     const analysis = analyzeRecallDailySessionsGuard({
       virtualFiles: {
         [RECALL_SERVICE_PATH]: [
@@ -529,15 +543,16 @@ describe('recall_daily_sessions owning-module & exam-scoping static guard (#209)
           '}',
           'export async function getCourseHomeRecallSummary(params: { learnerId: string }) { return params; }',
           'export async function getOrCreateDailyRecallSession(params: { learnerId: string; examId?: string }) { return params; }',
-          'export async function recordRecallSurfaceAnswer(params: { learnerId: string; examId?: string }) { return params; }',
+          'export async function recordRecallSurfaceAnswer(params: { learnerId: string; examId: string | undefined }) { return params; }',
           'export async function getRecallQuestionContextForTutor(params: { learnerId: string; examId?: string }) { return params; }',
           'export async function updateRecallSessionNavigation(params: { learnerId: string; examId?: string }) { return params; }',
           'export async function skipRecallForToday(params: { learnerId: string; examId?: string }) { return params; }',
         ].join('\n'),
         'src/app/api/recall/skip/route.ts': [
           "import { skipRecallForToday } from '@/lib/recall/service';",
-          'export async function POST() {',
-          '  return skipRecallForToday({ learnerId: "l1" });',
+          'export async function POST(opaqueParams: any) {',
+          '  await skipRecallForToday({ learnerId: "l1" });',
+          '  return skipRecallForToday(opaqueParams);',
           '}',
         ].join('\n'),
       },
@@ -552,13 +567,19 @@ describe('recall_daily_sessions owning-module & exam-scoping static guard (#209)
         .map((v) => v.enclosingFunction)
     ).toEqual([
       'getCourseHomeRecallSummary',
+      'getOrCreateDailyRecallSession',
+      'recordRecallSurfaceAnswer',
       'getRecallQuestionContextForTutor',
       'updateRecallSessionNavigation',
+      'skipRecallForToday',
     ]);
     expect(
       analysis.violations
         .filter((v) => v.kind === 'missing_exam_id_at_callsite')
         .map((v) => ({ file: v.file, line: v.line }))
-    ).toEqual([{ file: 'src/app/api/recall/skip/route.ts', line: 3 }]);
+    ).toEqual([
+      { file: 'src/app/api/recall/skip/route.ts', line: 3 },
+      { file: 'src/app/api/recall/skip/route.ts', line: 4 },
+    ]);
   });
 });

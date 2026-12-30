@@ -541,26 +541,19 @@ function parseSkippedByExam(raw: unknown): Record<string, string> {
 }
 
 function resolveTargetExamCode(
-  explicitExamId?: ExamCode,
+  explicitExamId: ExamCode,
   contextExamCode?: ExamCode
 ): ExamCode {
-  if (explicitExamId !== undefined && contextExamCode !== undefined) {
-    const normalizedExplicit = normalizeExamCode(explicitExamId);
+  const normalizedExplicit = normalizeExamCode(explicitExamId);
+  if (contextExamCode !== undefined) {
     const normalizedContext = normalizeExamCode(contextExamCode);
     if (normalizedExplicit !== normalizedContext) {
       throw new Error(
         `Conflicting recall examId "${normalizedExplicit}" vs examContext "${normalizedContext}"`
       );
     }
-    return normalizedExplicit;
   }
-  if (explicitExamId !== undefined) {
-    return normalizeExamCode(explicitExamId);
-  }
-  if (contextExamCode !== undefined) {
-    return normalizeExamCode(contextExamCode);
-  }
-  return 'ccar-f';
+  return normalizedExplicit;
 }
 
 function parseRowExamCode(raw: string | null | undefined, fallback: ExamCode = 'ccar-f'): ExamCode {
@@ -1276,7 +1269,7 @@ async function selectDailyRecallForExam(params: {
  */
 export async function getCourseHomeRecallSummary(params: {
   learnerId: string;
-  examId?: ExamCode;
+  examId: ExamCode;
   contentReleaseId?: string | null;
   calendarCtx?: ClientCalendarContext | null;
   addressExam?: SharedLessonExamSlice;
@@ -1288,19 +1281,7 @@ export async function getCourseHomeRecallSummary(params: {
   const db = params.db ?? (await getDbPool());
   const now = params.now ?? getServerClock().now();
   const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
-
-  let targetExamCode: ExamCode;
-  if (params.examId !== undefined || params.addressExam !== undefined) {
-    targetExamCode = resolveTargetExamCode(params.examId, params.addressExam?.examCode);
-  } else if (params.contentReleaseId) {
-    const relRes = await db.query<{ exam_id: string }>(
-      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
-      [params.contentReleaseId]
-    );
-    targetExamCode = parseRowExamCode(relRes.rows[0]?.exam_id, 'ccar-f');
-  } else {
-    targetExamCode = 'ccar-f';
-  }
+  const targetExamCode = resolveTargetExamCode(params.examId, params.addressExam?.examCode);
 
   const canParallelize = isPoolInstance(db);
   const settingsQuery = () =>
@@ -1437,7 +1418,7 @@ function compileNeutralRecallSurface(params: {
  */
 export async function getOrCreateDailyRecallSession(params: {
   learnerId: string;
-  examId?: ExamCode;
+  examId: ExamCode;
   calendarCtx?: ClientCalendarContext | null;
   now?: Date;
   examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'>;
@@ -1681,7 +1662,7 @@ export async function getOrCreateDailyRecallSession(params: {
 export async function recordRecallSurfaceAnswer(params: {
   sessionId: string;
   learnerId: string;
-  examId?: ExamCode;
+  examId: ExamCode;
   surfaceId: string;
   isCorrect: boolean;
   openExams?: readonly SharedLessonExamSlice[];
@@ -1689,7 +1670,7 @@ export async function recordRecallSurfaceAnswer(params: {
   now?: Date;
 }): Promise<RecallAnswerRevealDTO | null> {
   const now = params.now ?? getServerClock().now();
-  const targetExamCode = resolveTargetExamCode(params.examId);
+  const targetExamCode = normalizeExamCode(params.examId);
 
   return withTransaction(async (client) => {
     const dailyRes = await client.query<{
@@ -1943,13 +1924,13 @@ export async function updateRecallSessionNavigation(params: {
 
 export async function skipRecallForToday(params: {
   learnerId: string;
-  examId?: ExamCode;
+  examId: ExamCode;
   calendarCtx?: ClientCalendarContext | null;
   now?: Date;
 }): Promise<{ skippedLocalDate: string }> {
   const now = params.now ?? getServerClock().now();
   const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
-  const targetExamCode = resolveTargetExamCode(params.examId);
+  const targetExamCode = normalizeExamCode(params.examId);
 
   if (targetExamCode === 'ccar-f') {
     await dbQuery(
