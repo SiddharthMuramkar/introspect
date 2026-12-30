@@ -538,6 +538,7 @@ export function flushSurfaceDraftKeepalive(params: {
   patch: Record<string, unknown>;
   baseState?: Record<string, unknown>;
   activeStageTab?: boolean;
+  exam?: string | null;
 }): Promise<Response> {
   return fetch(`/api/a2ui/surfaces/${encodeURIComponent(params.surfaceId)}/state`, {
     method: 'PATCH',
@@ -553,6 +554,7 @@ export function flushSurfaceDraftKeepalive(params: {
       patch: params.patch,
       ...(params.baseState ? { baseState: params.baseState } : {}),
       ...(params.activeStageTab !== undefined ? { activeStageTab: params.activeStageTab } : {}),
+      ...(params.exam ? { exam: params.exam } : {}),
     }),
   });
 }

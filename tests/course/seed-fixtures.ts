@@ -662,22 +662,30 @@ export async function upsertTestLessonProgress(params: {
   lessonId: string;
   status: 'not_started' | 'in_progress' | 'completed';
   updatedAtIso: string;
+  lastWorkedAtIso?: string | null;
   completedAtIso?: string | null;
   currentBeatIndex?: number;
   totalBeats?: number;
 }): Promise<void> {
   const pool = await createUnpooledPool(params.connectionString);
+  const resolvedLastWorkedAt =
+    params.lastWorkedAtIso !== undefined
+      ? params.lastWorkedAtIso
+      : params.status === 'not_started'
+        ? null
+        : params.updatedAtIso;
   try {
     await pool.query(
       `INSERT INTO lesson_progress (
          learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, skipped_beats_json, followups_json, completed_at, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, '[]', '[]', '[]', $6, $7)
+         completed_beats_json, skipped_beats_json, followups_json, completed_at, last_worked_at, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, '[]', '[]', '[]', $6, $7, $8)
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
          SET status = EXCLUDED.status,
              current_beat_index = EXCLUDED.current_beat_index,
              total_beats = EXCLUDED.total_beats,
              completed_at = EXCLUDED.completed_at,
+             last_worked_at = EXCLUDED.last_worked_at,
              updated_at = EXCLUDED.updated_at`,
       [
         params.learnerId,
@@ -686,6 +694,7 @@ export async function upsertTestLessonProgress(params: {
         params.currentBeatIndex ?? 0,
         params.totalBeats ?? 3,
         params.completedAtIso ?? (params.status === 'completed' ? params.updatedAtIso : null),
+        resolvedLastWorkedAt,
         params.updatedAtIso,
       ]
     );

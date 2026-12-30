@@ -10,6 +10,8 @@ import type {
   ActiveFixRoundDTO,
   ResultsTeachingStepDTO,
 } from '@/lib/assessments/types';
+import type { ExamContract } from '@/lib/content/exam-contracts';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import {
   assertNoSecretFields,
   getActiveReleasePair,
@@ -23,6 +25,7 @@ import {
   getActiveAssessmentAttempt,
   resolveAuthoritativeTxNow,
 } from '@/lib/db/learner-lock';
+import { parseWorkedByExam } from '@/lib/lesson/progress';
 import { extractStepOpenerBeatId } from '@/lib/lesson/visible-tutor-messages';
 import {
   computeLearnerMastery,
@@ -54,6 +57,11 @@ import {
   CANONICAL_MOCK_EXAMS,
   CCAR_F_EXAM_FORMAT,
 } from './blueprint';
+import {
+  loadCourseReleaseExamMeta,
+  resolveExamCodeFromOutline,
+  resolveExamContractForCourse,
+} from './exam-meta';
 import {
   compareTopicTestsForDisplay,
   formatActiveAttemptPlainTitle,
@@ -371,6 +379,11 @@ export interface ResolvePrimaryActionInput {
   openReviewFlags?: readonly OpenReviewFlagDTO[];
   hasAnyMockResults?: boolean;
   practicedScenarioArchetypes?: readonly string[];
+  examCode?: ExamCode;
+  topicStudyOrder?: readonly string[] | null;
+  contractDomainCount?: number;
+  fallbackMockQuestionCount?: number;
+  fallbackMockTimeLimitMinutes?: number;
 }
 
 interface RawLearnerLessonProgressRow {
@@ -381,10 +394,14 @@ interface RawLearnerLessonProgressRow {
   completed_at: Date | string | null;
   updated_at: Date | string;
   last_worked_at?: Date | string | null;
+  worked_by_exam?: unknown;
   last_quiz_correct_count?: number | string | null;
   last_quiz_total_count?: number | string | null;
   last_quiz_missed_beats_json?: string | null;
 }
+
+const NON_CCARF_DEFAULT_MOCK_DESCRIPTION =
+  'Full-length timed mock exam without the Tutor.';
 
 function resolveLessonQuizReviewMeta(
   lessonId: string,
@@ -439,7 +456,8 @@ async function summarizeSubmittedTopicTests(
     completed_at?: Date | string | null;
   }>,
   activeReleaseId: string | null | undefined,
-  outline: CourseOutlineDTO | null
+  outline: CourseOutlineDTO | null,
+  topicStudyOrder?: readonly string[] | null
 ): Promise<{
   completedTopicTestFormIds: Set<string>;
   latestTopicTestAccuracyByFormId: Map<string, number | null>;
@@ -498,7 +516,7 @@ async function summarizeSubmittedTopicTests(
       db,
       below80Attempts,
       activeReleaseId,
-      buildLessonOrderByIdFromOutline(outline)
+      buildLessonOrderByIdFromOutline(outline, topicStudyOrder)
     );
     for (const att of below80Attempts) {
       const step = stepByAttemptId.get(att.attemptId) ?? null;
@@ -654,43 +672,188 @@ function resolveActiveAttemptTopicId(
   return null;
 }
 
-interface OrderedCourseLesson {
+export interface StudyOrderLessonLike {
+  lessonId: string;
+  displayOrder: number;
+}
+
+export interface StudyOrderTopicLike<
+  TLesson extends StudyOrderLessonLike = StudyOrderLessonLike,
+> {
+  topicId: string;
+  title: string;
+  displayOrder: number;
+  mastery?: { band: string } | null;
+  lessons: readonly TLesson[];
+}
+
+export interface StudyOrderDomainLike<
+  TTopic extends StudyOrderTopicLike<StudyOrderLessonLike> = StudyOrderTopicLike<StudyOrderLessonLike>,
+> {
+  domainId: string;
+  displayOrder: number;
+  topics: readonly TTopic[];
+}
+
+export interface OrderedCourseLesson<
+  TLesson extends StudyOrderLessonLike = CourseHomeTopicLessonSummaryDTO,
+> {
   globalIndex: number;
   domainId: string;
   topicId: string;
   topicTitle: string;
   topicMastered: boolean;
-  lesson: CourseHomeTopicLessonSummaryDTO;
+  lesson: TLesson;
 }
 
-function collectOrderedCourseLessons(
-  examDomains: readonly CourseHomeExamDomainDTO[]
-): OrderedCourseLesson[] {
-  const ordered: OrderedCourseLesson[] = [];
+function buildTopicStudyRankMap(
+  topicStudyOrder?: readonly string[] | null
+): Map<string, number> | null {
+  if (!topicStudyOrder || topicStudyOrder.length === 0) return null;
+  const map = new Map<string, number>();
+  for (const rawId of topicStudyOrder) {
+    const trimmed = rawId.trim();
+    if (!trimmed || map.has(trimmed)) continue;
+    map.set(trimmed, map.size);
+  }
+  return map.size > 0 ? map : null;
+}
+
+function collectStudyOrderedTopics<
+  TDomain extends {
+    domainId: string;
+    displayOrder: number;
+    topics: readonly {
+      topicId: string;
+      displayOrder: number;
+    }[];
+  },
+>(
+  examDomains: readonly TDomain[],
+  topicStudyOrder?: readonly string[] | null
+): Array<{ domain: TDomain; topic: TDomain['topics'][number]; studyRank: number | null }> {
+  type TTopic = TDomain['topics'][number];
+  const rankMap = buildTopicStudyRankMap(topicStudyOrder);
+  const flat: Array<{
+    domain: TDomain;
+    topic: TTopic;
+    studyRank: number | null;
+    guideIndex: number;
+  }> = [];
+
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      flat.push({
+        domain,
+        topic: topic as TTopic,
+        studyRank: rankMap ? (rankMap.get(topic.topicId) ?? null) : null,
+        guideIndex: flat.length,
+      });
+    }
+  }
+
+  if (!rankMap) {
+    return flat.map(({ domain, topic, studyRank }) => ({ domain, topic, studyRank }));
+  }
+
+  flat.sort((a, b) => {
+    const aRanked = a.studyRank !== null;
+    const bRanked = b.studyRank !== null;
+    if (aRanked !== bRanked) return aRanked ? -1 : 1;
+    if (aRanked && bRanked && a.studyRank !== b.studyRank) {
+      return a.studyRank! - b.studyRank!;
+    }
+    if (a.domain.displayOrder !== b.domain.displayOrder) {
+      return a.domain.displayOrder - b.domain.displayOrder;
+    }
+    if (a.topic.displayOrder !== b.topic.displayOrder) {
+      return a.topic.displayOrder - b.topic.displayOrder;
+    }
+    if (a.guideIndex !== b.guideIndex) {
+      return a.guideIndex - b.guideIndex;
+    }
+    return a.topic.topicId.localeCompare(b.topic.topicId);
+  });
+
+  return flat.map(({ domain, topic, studyRank }) => ({ domain, topic, studyRank }));
+}
+
+export function collectOrderedCourseLessons<
+  TDomain extends StudyOrderDomainLike,
+>(
+  examDomains: readonly TDomain[],
+  topicStudyOrder?: readonly string[] | null
+): OrderedCourseLesson<TDomain['topics'][number]['lessons'][number]>[] {
+  type TLesson = TDomain['topics'][number]['lessons'][number];
+  const rankMap = buildTopicStudyRankMap(topicStudyOrder);
+  const entries: Array<{
+    domainId: string;
+    topicId: string;
+    topicTitle: string;
+    topicMastered: boolean;
+    lesson: TLesson;
+    studyRank: number | null;
+    studySortKey: number | null;
+    guideIndex: number;
+  }> = [];
+
   for (const domain of examDomains) {
     for (const topic of domain.topics) {
       const safeTopicTitle = sanitizeHumanTitle(topic.title, 'Topic', {
         forbiddenIds: [topic.topicId],
       });
       const topicMastered = topic.mastery?.band === 'mastered';
+      const studyRank = rankMap ? (rankMap.get(topic.topicId) ?? null) : null;
       for (const lesson of topic.lessons) {
-        ordered.push({
-          globalIndex: ordered.length + 1,
+        entries.push({
           domainId: domain.domainId,
           topicId: topic.topicId,
           topicTitle: safeTopicTitle,
           topicMastered,
-          lesson,
+          lesson: lesson as TLesson,
+          studyRank,
+          studySortKey:
+            studyRank !== null ? studyRank * 100 + lesson.displayOrder : null,
+          guideIndex: entries.length,
         });
       }
     }
   }
-  return ordered;
+
+  if (rankMap) {
+    entries.sort((a, b) => {
+      const aRanked = a.studySortKey !== null;
+      const bRanked = b.studySortKey !== null;
+      if (aRanked !== bRanked) return aRanked ? -1 : 1;
+      if (aRanked && bRanked && a.studySortKey !== b.studySortKey) {
+        return a.studySortKey! - b.studySortKey!;
+      }
+      if (aRanked && bRanked && a.studyRank !== b.studyRank) {
+        return a.studyRank! - b.studyRank!;
+      }
+      if (a.lesson.displayOrder !== b.lesson.displayOrder) {
+        return a.lesson.displayOrder - b.lesson.displayOrder;
+      }
+      if (a.guideIndex !== b.guideIndex) {
+        return a.guideIndex - b.guideIndex;
+      }
+      return a.lesson.lessonId.localeCompare(b.lesson.lessonId);
+    });
+  }
+
+  return entries.map((entry, idx) => ({
+    globalIndex: idx + 1,
+    domainId: entry.domainId,
+    topicId: entry.topicId,
+    topicTitle: entry.topicTitle,
+    topicMastered: entry.topicMastered,
+    lesson: entry.lesson,
+  }));
 }
 
-function findLesson11OrFirstAvailable(
-  orderedLessons: readonly OrderedCourseLesson[]
-): OrderedCourseLesson | null {
+function findLesson11OrFirstAvailable<TLesson extends StudyOrderLessonLike>(
+  orderedLessons: readonly OrderedCourseLesson<TLesson>[]
+): OrderedCourseLesson<TLesson> | null {
   return (
     orderedLessons.find(
       (l) =>
@@ -703,6 +866,17 @@ function findLesson11OrFirstAvailable(
     orderedLessons[0] ??
     null
   );
+}
+
+function findStarterLesson<TLesson extends StudyOrderLessonLike>(
+  orderedLessons: readonly OrderedCourseLesson<TLesson>[],
+  examCode: ExamCode,
+  topicStudyOrder?: readonly string[] | null
+): OrderedCourseLesson<TLesson> | null {
+  if (examCode !== 'ccar-f' || (topicStudyOrder && topicStudyOrder.length > 0)) {
+    return orderedLessons[0] ?? null;
+  }
+  return findLesson11OrFirstAvailable(orderedLessons);
 }
 
 function pickWeakestExamDomainForPolish(
@@ -784,9 +958,11 @@ function pickWeakestExamDomainForPolish(
 
 function buildPostMocksPolishAction(
   examDomains: readonly CourseHomeExamDomainDTO[],
-  mockExams: readonly CourseHomeMockExamDTO[]
+  mockExams: readonly CourseHomeMockExamDTO[],
+  topicStudyOrder?: readonly string[] | null
 ): CourseHomePrimaryActionDTO {
   const weakest = pickWeakestExamDomainForPolish(examDomains, mockExams);
+  const rankMap = buildTopicStudyRankMap(topicStudyOrder);
   const completedMocks = mockExams
     .filter((m) => m.firstAttemptScore !== null)
     .sort((a, b) => {
@@ -813,6 +989,11 @@ function buildPostMocksPolishAction(
         if (mA.coveredSlots > 0 && mB.coveredSlots > 0) {
           const diff = mA.correctSlots * mB.coveredSlots - mB.correctSlots * mA.coveredSlots;
           if (diff !== 0) return diff;
+        }
+        if (rankMap) {
+          const rankA = rankMap.get(a.topicId) ?? Number.MAX_SAFE_INTEGER;
+          const rankB = rankMap.get(b.topicId) ?? Number.MAX_SAFE_INTEGER;
+          if (rankA !== rankB) return rankA - rankB;
         }
         return a.displayOrder - b.displayOrder;
       })[0]
@@ -933,9 +1114,10 @@ function applyActiveFixRound(
 
 function buildContinueLessonPrimaryAction(
   entry: InProgressLessonRecencyEntry,
-  examDomains: readonly CourseHomeExamDomainDTO[]
+  examDomains: readonly CourseHomeExamDomainDTO[],
+  topicStudyOrder?: readonly string[] | null
 ): CourseHomePrimaryActionDTO {
-  const orderedLessons = collectOrderedCourseLessons(examDomains);
+  const orderedLessons = collectOrderedCourseLessons(examDomains, topicStudyOrder);
   const totalLessons = orderedLessons.length;
   const orderedLessonById = new Map(
     orderedLessons.map((item) => [item.lesson.lessonId, item])
@@ -1072,14 +1254,22 @@ export function resolveCourseHomePrimaryAction(
   // 2. Round of fixes (#165)
   if (input.activeFixRound) {
     const underlying = workedToday
-      ? buildContinueLessonPrimaryAction(workedToday, input.examDomains)
+      ? buildContinueLessonPrimaryAction(
+          workedToday,
+          input.examDomains,
+          input.topicStudyOrder
+        )
       : fallbackPrimaryAction;
     return applyActiveFixRound(underlying, input.activeFixRound);
   }
 
   // 3. Unfinished Lesson the Learner worked on today
   if (workedToday) {
-    return buildContinueLessonPrimaryAction(workedToday, input.examDomains);
+    return buildContinueLessonPrimaryAction(
+      workedToday,
+      input.examDomains,
+      input.topicStudyOrder
+    );
   }
 
   // 4. Questions from earlier, unless skipped or completed today (#184)
@@ -1099,20 +1289,28 @@ function resolveFallbackCourseHomePrimaryAction(
     openReviewFlags = [],
     hasAnyMockResults: explicitHasAnyMockResults,
     practicedScenarioArchetypes,
+    examCode: rawExamCode,
+    topicStudyOrder = null,
   } = input;
 
+  const effectiveExamCode: ExamCode = rawExamCode ?? 'ccar-f';
+  const fallbackContract =
+    effectiveExamCode !== 'ccar-f'
+      ? resolveExamContractForCourse(effectiveExamCode)
+      : null;
+
   const orderedMocks = [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder);
+  const publishedMocks = orderedMocks.filter((m) => m.isPublished);
   const hasAnyMockResults =
     explicitHasAnyMockResults ??
     orderedMocks.some(
       (m) => m.firstAttemptScore !== null || (m.practiceCount ?? 0) > 0
     );
 
-  const orderedLessons = collectOrderedCourseLessons(examDomains);
+  const orderedLessons = collectOrderedCourseLessons(examDomains, topicStudyOrder);
+  const studyOrderedTopics = collectStudyOrderedTopics(examDomains, topicStudyOrder);
+  const topicStudyRankMap = buildTopicStudyRankMap(topicStudyOrder);
   const totalLessons = orderedLessons.length;
-  const orderedLessonById = new Map(
-    orderedLessons.map((entry) => [entry.lesson.lessonId, entry])
-  );
   const topicTitleById = new Map<string, string>();
   for (const domain of examDomains) {
     for (const topic of domain.topics) {
@@ -1154,9 +1352,13 @@ function resolveFallbackCourseHomePrimaryAction(
     };
   }
 
-  // Priority 1: most recently updated in_progress Lesson
+  // Priority 1: most recently updated in_progress Lesson worked in this exam
   if (inProgressLessonsByRecency.length > 0) {
-    return buildContinueLessonPrimaryAction(inProgressLessonsByRecency[0], examDomains);
+    return buildContinueLessonPrimaryAction(
+      inProgressLessonsByRecency[0],
+      examDomains,
+      topicStudyOrder
+    );
   }
 
   // Shared Topic Test completion helper across Priority 2 list-next-step, Priority 4 (due Topic Test),
@@ -1171,26 +1373,24 @@ function resolveFallbackCourseHomePrimaryAction(
     completedTopicTestFormIds.has(test.stableFormId);
 
   const findNextCurriculumListStep = (): { kind: 'lesson' | 'topic_test'; id: string } | null => {
-    for (const domain of examDomains) {
-      for (const topic of domain.topics) {
-        if (topic.topicTests.length === 0) continue;
-        const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
-        const sequence = buildTopicContentSequence(topic.lessons, sortedTests);
-        let precedingLessonCount = 0;
-        let allPrecedingLessonsCompleted = true;
-        for (const entry of sequence) {
-          if (entry.kind === 'lesson') {
-            precedingLessonCount += 1;
-            if (entry.lesson.status !== 'completed') {
-              allPrecedingLessonsCompleted = false;
-            }
-          } else if (
-            !isTopicTestTaken(entry.test) &&
-            precedingLessonCount > 0 &&
-            allPrecedingLessonsCompleted
-          ) {
-            return { kind: 'topic_test', id: entry.test.formId };
+    for (const { topic } of studyOrderedTopics) {
+      if (topic.topicTests.length === 0) continue;
+      const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+      const sequence = buildTopicContentSequence(topic.lessons, sortedTests);
+      let precedingLessonCount = 0;
+      let allPrecedingLessonsCompleted = true;
+      for (const entry of sequence) {
+        if (entry.kind === 'lesson') {
+          precedingLessonCount += 1;
+          if (entry.lesson.status !== 'completed') {
+            allPrecedingLessonsCompleted = false;
           }
+        } else if (
+          !isTopicTestTaken(entry.test) &&
+          precedingLessonCount > 0 &&
+          allPrecedingLessonsCompleted
+        ) {
+          return { kind: 'topic_test', id: entry.test.formId };
         }
       }
     }
@@ -1206,7 +1406,7 @@ function resolveFallbackCourseHomePrimaryAction(
 
   // Priority 6 (#152, #190): Step to review after a Topic Test below 80% — stays until
   // the Learner has opened that Step after the test or the Topic's score reaches 80%.
-  // With several Topics, the lowest score comes first, then Exam Domain order, then Topic order.
+  // With several Topics, the lowest score comes first, then study rank (when set), then Exam Domain/Topic order.
   const reviewTopics = examDomains
     .flatMap((domain) =>
       domain.topics.flatMap((topic) => {
@@ -1215,6 +1415,9 @@ function resolveFallbackCourseHomePrimaryAction(
         return [
           {
             domainDisplayOrder: domain.displayOrder,
+            studyRank: topicStudyRankMap
+              ? (topicStudyRankMap.get(topic.topicId) ?? Number.MAX_SAFE_INTEGER)
+              : null,
             topic,
             reviewStep: reviewState.reviewStep,
           },
@@ -1231,6 +1434,9 @@ function resolveFallbackCourseHomePrimaryAction(
         const accA = mA?.accuracyPct ?? 0;
         const accB = mB?.accuracyPct ?? 0;
         if (accA !== accB) return accA - accB;
+      }
+      if (a.studyRank !== null && b.studyRank !== null && a.studyRank !== b.studyRank) {
+        return a.studyRank - b.studyRank;
       }
       if (a.domainDisplayOrder !== b.domainDisplayOrder) {
         return a.domainDisplayOrder - b.domainDisplayOrder;
@@ -1310,58 +1516,53 @@ function resolveFallbackCourseHomePrimaryAction(
     (entry) => entry.lesson.status === 'completed'
   ).length;
 
-  const allTopicTests = examDomains.flatMap((domain) =>
-    domain.topics.flatMap((topic) => {
-      const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
-      return sortedTests.map((test, idx) => ({
-        topic,
-        topicId: topic.topicId,
-        topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
-        topicMastered: topic.mastery?.band === 'mastered',
-        testNumber: idx + 1,
-        totalTestsInTopic: sortedTests.length,
-        test,
-      }));
-    })
-  );
+  const allTopicTests = studyOrderedTopics.flatMap(({ topic }) => {
+    const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+    return sortedTests.map((test, idx) => ({
+      topic,
+      topicId: topic.topicId,
+      topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
+      topicMastered: topic.mastery?.band === 'mastered',
+      testNumber: idx + 1,
+      totalTestsInTopic: sortedTests.length,
+      test,
+    }));
+  });
 
-  // Priority 4 (Issue #112): Due Topic Test — first untaken Topic Test in curriculum order
+  // Priority 4 (Issue #112): Due Topic Test — first untaken Topic Test in study order
   // whose preceding Lessons in its Topic are completed (either a mid-topic test anchored via
   // `afterLessonId` or an end-of-topic test after all Lessons in the Topic are completed).
   let firstDueTopicTest: (typeof allTopicTests)[number] | null = null;
-  for (const domain of examDomains) {
-    for (const topic of domain.topics) {
-      if (topic.topicTests.length === 0) continue;
-      const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
-      const testNumberByFormId = new Map(sortedTests.map((t, idx) => [t.formId, idx + 1]));
-      const sequence = buildTopicContentSequence(topic.lessons, sortedTests);
-      let precedingLessonCount = 0;
-      let allPrecedingLessonsCompleted = true;
+  for (const { topic } of studyOrderedTopics) {
+    if (topic.topicTests.length === 0) continue;
+    const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+    const testNumberByFormId = new Map(sortedTests.map((t, idx) => [t.formId, idx + 1]));
+    const sequence = buildTopicContentSequence(topic.lessons, sortedTests);
+    let precedingLessonCount = 0;
+    let allPrecedingLessonsCompleted = true;
 
-      for (const entry of sequence) {
-        if (entry.kind === 'lesson') {
-          precedingLessonCount += 1;
-          if (entry.lesson.status !== 'completed') {
-            allPrecedingLessonsCompleted = false;
-          }
-        } else if (
-          !isTopicTestTaken(entry.test) &&
-          precedingLessonCount > 0 &&
-          allPrecedingLessonsCompleted
-        ) {
-          firstDueTopicTest = {
-            topic,
-            topicId: topic.topicId,
-            topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
-            topicMastered: topic.mastery?.band === 'mastered',
-            testNumber: testNumberByFormId.get(entry.test.formId) ?? 1,
-            totalTestsInTopic: sortedTests.length,
-            test: entry.test,
-          };
-          break;
+    for (const entry of sequence) {
+      if (entry.kind === 'lesson') {
+        precedingLessonCount += 1;
+        if (entry.lesson.status !== 'completed') {
+          allPrecedingLessonsCompleted = false;
         }
+      } else if (
+        !isTopicTestTaken(entry.test) &&
+        precedingLessonCount > 0 &&
+        allPrecedingLessonsCompleted
+      ) {
+        firstDueTopicTest = {
+          topic,
+          topicId: topic.topicId,
+          topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
+          topicMastered: topic.mastery?.band === 'mastered',
+          testNumber: testNumberByFormId.get(entry.test.formId) ?? 1,
+          totalTestsInTopic: sortedTests.length,
+          test: entry.test,
+        };
+        break;
       }
-      if (firstDueTopicTest) break;
     }
     if (firstDueTopicTest) break;
   }
@@ -1418,22 +1619,28 @@ function resolveFallbackCourseHomePrimaryAction(
     };
   }
 
-  // Mock Exam gate (Issue #112): once every Lesson is completed and every Topic Test has been
-  // taken (whatever their scores), or when all five Exam Domains are Mastered,
-  // suggest the next untouched Mock Exam (1..4) — and after all 4 Mock Exams, polish weakest Topic.
-  const allFiveDomainsMastered =
-    examDomains.length === CANONICAL_EXAM_DOMAINS.length &&
+  // Mock Exam gate (Issue #112 / #208): once every Lesson is completed and every Topic Test
+  // has been taken, or when every Exam Domain of this exam is Mastered, suggest the next
+  // untouched published Mock Exam — and after all published Mock Exams, polish weakest Topic.
+  const expectedDomainCount =
+    input.contractDomainCount !== undefined
+      ? input.contractDomainCount
+      : effectiveExamCode === 'ccar-f'
+        ? CANONICAL_EXAM_DOMAINS.length
+        : (fallbackContract?.examDomains.length ?? examDomains.length);
+  const allDomainsMastered =
+    expectedDomainCount > 0 &&
+    examDomains.length >= expectedDomainCount &&
     examDomains.every((d) => d.mastery?.band === 'mastered');
   const allTopicTestsTaken =
     allTopicTests.length > 0 && allTopicTests.every((entry) => isTopicTestTaken(entry.test));
 
-  const untouchedMocks = orderedMocks.filter((m) => m.firstAttemptScore === null);
-  const allFourMocksCompleted =
-    orderedMocks.length >= CANONICAL_MOCK_EXAMS.length &&
-    untouchedMocks.length === 0;
+  const untouchedMocks = publishedMocks.filter((m) => m.firstAttemptScore === null);
+  const allMocksCompleted =
+    publishedMocks.length > 0 && untouchedMocks.length === 0;
 
   const mockScenarioAnalysis = analyzeMockExamScenarios({
-    mocks: orderedMocks.map((m) => ({
+    mocks: publishedMocks.map((m) => ({
       formId: m.formId,
       stableFormId: m.stableFormId,
       displayOrder: m.displayOrder,
@@ -1445,8 +1652,19 @@ function resolveFallbackCourseHomePrimaryAction(
     hasSubmittedAnyMock: hasAnyMockResults,
   });
 
+  const fallbackMockQuestionCount =
+    input.fallbackMockQuestionCount ??
+    (effectiveExamCode === 'ccar-f'
+      ? CCAR_F_EXAM_FORMAT.scoredQuestions
+      : (fallbackContract?.mockShape.questionsPerMock ?? CCAR_F_EXAM_FORMAT.scoredQuestions));
+  const fallbackMockTimeLimitMinutes =
+    input.fallbackMockTimeLimitMinutes ??
+    (effectiveExamCode === 'ccar-f'
+      ? CCAR_F_EXAM_FORMAT.timeLimitMinutes
+      : (fallbackContract?.mockShape.timeLimitMinutes ?? CCAR_F_EXAM_FORMAT.timeLimitMinutes));
+
   const buildMockExamAction = (): CourseHomePrimaryActionDTO => {
-    // Priority 6: Next untouched Mock Exam (1..4), preferring the unsubmitted mock
+    // Priority 6: Next untouched published Mock Exam, preferring the unsubmitted mock
     // with the most unpracticed scenarios (tie-broken by first in order, Issue #189).
     const nextMock = mockScenarioAnalysis.suggestedMock?.mock ?? untouchedMocks[0] ?? null;
     if (nextMock) {
@@ -1457,11 +1675,11 @@ function resolveFallbackCourseHomePrimaryAction(
         rawTitle: nextMock.title,
       });
       const questionCount =
-        nextMock.itemCount > 0 ? nextMock.itemCount : CCAR_F_EXAM_FORMAT.scoredQuestions;
+        nextMock.itemCount > 0 ? nextMock.itemCount : fallbackMockQuestionCount;
       const minutes =
         nextMock.timeLimitSeconds > 0
           ? Math.round(nextMock.timeLimitSeconds / 60)
-          : CCAR_F_EXAM_FORMAT.timeLimitMinutes;
+          : fallbackMockTimeLimitMinutes;
       return {
         kind: 'take_mock_exam',
         isBrandNewLearner: false,
@@ -1478,12 +1696,12 @@ function resolveFallbackCourseHomePrimaryAction(
       };
     }
 
-    // Priority 7: Weakest Topic after all 4 Mock Exams
-    return buildPostMocksPolishAction(examDomains, orderedMocks);
+    // Priority 7: Weakest Topic after all published Mock Exams
+    return buildPostMocksPolishAction(examDomains, publishedMocks, topicStudyOrder);
   };
 
   // Mastering every Exam Domain skips any Lessons left.
-  if (allFiveDomainsMastered) return buildMockExamAction();
+  if (allDomainsMastered) return buildMockExamAction();
 
   const hasAnyMasteryEvidence = examDomains.some((d) =>
     d.topics.some((t) => t.mastery && t.mastery.coveredSlots > 0)
@@ -1492,14 +1710,14 @@ function resolveFallbackCourseHomePrimaryAction(
     completedTopicTestFormIds.size > 0 || allTopicTests.some((entry) => Boolean(entry.test.completed));
 
   // Priority 5a: brand-new learner with zero completed Lessons, zero taken Topic Tests,
-  // zero Mastery evidence & zero Mock results
+  // zero Mastery evidence & zero Mock results in this exam
   if (
     completedCount === 0 &&
     !hasAnyTakenTopicTest &&
     !hasAnyMasteryEvidence &&
     !hasAnyMockResults
   ) {
-    const starter = findLesson11OrFirstAvailable(orderedLessons);
+    const starter = findStarterLesson(orderedLessons, effectiveExamCode, topicStudyOrder);
     if (!starter) {
       return {
         kind: 'start_lesson',
@@ -1518,6 +1736,21 @@ function resolveFallbackCourseHomePrimaryAction(
     const starterTitle = sanitizeHumanTitle(starter.lesson.title, 'First lesson', {
       forbiddenIds: [starter.lesson.lessonId],
     });
+    if (starter.lesson.status === 'in_progress') {
+      return {
+        kind: 'next_lesson',
+        isBrandNewLearner: false,
+        label: 'Next lesson',
+        headline: starterTitle,
+        description: `Lesson ${starter.globalIndex} of ${totalLessons} · ${starter.topicTitle}`,
+        ctaLabel: 'Continue lesson',
+        ctaHref: starter.lesson.href,
+        lessonId: starter.lesson.lessonId,
+        topicId: starter.topicId,
+        attemptId: null,
+        secondaryActions: [],
+      };
+    }
     return {
       kind: 'start_lesson',
       isBrandNewLearner: true,
@@ -1545,13 +1778,14 @@ function resolveFallbackCourseHomePrimaryAction(
       'Next lesson',
       { forbiddenIds: [firstIncompleteUnmastered.lesson.lessonId] }
     );
+    const startedElsewhere = firstIncompleteUnmastered.lesson.status === 'in_progress';
     return {
       kind: 'next_lesson',
       isBrandNewLearner: false,
       label: 'Next lesson',
       headline: nextTitle,
       description: `Lesson ${firstIncompleteUnmastered.globalIndex} of ${totalLessons} · ${firstIncompleteUnmastered.topicTitle}`,
-      ctaLabel: 'Start lesson',
+      ctaLabel: startedElsewhere ? 'Continue lesson' : 'Start lesson',
       ctaHref: firstIncompleteUnmastered.lesson.href,
       lessonId: firstIncompleteUnmastered.lesson.lessonId,
       topicId: firstIncompleteUnmastered.topicId,
@@ -1563,9 +1797,9 @@ function resolveFallbackCourseHomePrimaryAction(
   // Priority 6 / 7: every Lesson and every Topic Test is done
   if (allTopicTestsTaken) return buildMockExamAction();
 
-  // If all active Lessons are completed AND all 4 Mock Exams have first attempts, run Priority 7
-  if (allFourMocksCompleted) {
-    return buildPostMocksPolishAction(examDomains, orderedMocks);
+  // If all active Lessons are completed AND all published Mock Exams have first attempts, run Priority 7
+  if (allMocksCompleted) {
+    return buildPostMocksPolishAction(examDomains, publishedMocks, topicStudyOrder);
   }
 
   // All active Lessons completed while at least one Topic Test remains untaken
@@ -1607,7 +1841,7 @@ function resolveFallbackCourseHomePrimaryAction(
 
   // Fallback only when no Topic Tests exist in the active release
   const firstUnmasteredTopic =
-    examDomains.flatMap((d) => d.topics).find((t) => t.mastery?.band !== 'mastered') ?? null;
+    studyOrderedTopics.find(({ topic }) => topic.mastery?.band !== 'mastered')?.topic ?? null;
   if (firstUnmasteredTopic) {
     const topicTitle = sanitizeHumanTitle(firstUnmasteredTopic.title, 'Topic', {
       forbiddenIds: [firstUnmasteredTopic.topicId],
@@ -1684,18 +1918,17 @@ function toMasterySummary(
   };
 }
 
-function buildLessonOrderByIdFromOutline(
-  outline: CourseOutlineDTO | null
+export function buildLessonOrderByIdFromOutline(
+  outline: CourseOutlineDTO | null,
+  topicStudyOrder?: readonly string[] | null
 ): Map<string, number> {
   const map = new Map<string, number>();
-  let seq = 0;
-  for (const domain of outline?.examDomains ?? []) {
-    for (const topic of domain.topics) {
-      for (const lesson of topic.lessons) {
-        map.set(lesson.lessonId, seq);
-        seq += 1;
-      }
-    }
+  const ordered = collectOrderedCourseLessons(
+    outline?.examDomains ?? [],
+    topicStudyOrder
+  );
+  for (const entry of ordered) {
+    map.set(entry.lesson.lessonId, entry.globalIndex - 1);
   }
   return map;
 }
@@ -1939,7 +2172,7 @@ async function loadOpenedReviewStepsAfterTests(
   return openedFormIds;
 }
 
-function buildMergedExamDomains(
+export function buildMergedExamDomains(
   outline: CourseOutlineDTO | null,
   progressByLessonId: ReadonlyMap<string, RawLearnerLessonProgressRow>,
   masterySnapshot: LearnerMasterySnapshot | null,
@@ -1947,8 +2180,11 @@ function buildMergedExamDomains(
   completedTopicTestFormIds: ReadonlySet<string>,
   latestTopicTestAccuracyByFormId: ReadonlyMap<string, number | null>,
   mostMissedStepByFormId: ReadonlyMap<string, ResultsTeachingStepDTO | null>,
-  openedReviewStepFormIds: ReadonlySet<string> = new Set<string>()
+  openedReviewStepFormIds: ReadonlySet<string> = new Set<string>(),
+  options?: { examCode?: ExamCode; contract?: ExamContract | null }
 ): CourseHomeExamDomainDTO[] {
+  const effectiveExamCode: ExamCode =
+    options?.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
   const liveDomainsById = new Map(
     (outline?.examDomains ?? []).map((domain) => [domain.domainId, domain])
   );
@@ -1965,11 +2201,11 @@ function buildMergedExamDomains(
     flagsByDomainId.set(flag.domainId, dList);
   }
 
-  const merged: CourseHomeExamDomainDTO[] = [];
-
-  for (const canonical of CANONICAL_EXAM_DOMAINS) {
-    const live = liveDomainsById.get(canonical.domainId);
-    const topics: CourseHomeTopicSummaryDTO[] = (live?.topics ?? []).map((topic) => {
+  const mapDomainTopics = (
+    domainId: string,
+    live: CourseOutlineDTO['examDomains'][number] | undefined
+  ): CourseHomeTopicSummaryDTO[] =>
+    (live?.topics ?? []).map((topic) => {
       const lessons: CourseHomeTopicLessonSummaryDTO[] = topic.lessons.map((lesson) => {
         const row = progressByLessonId.get(lesson.lessonId);
         const status: LessonCompletionStatus = row?.status ?? 'not_started';
@@ -2037,7 +2273,7 @@ function buildMergedExamDomains(
 
       return {
         topicId: topic.topicId,
-        domainId: canonical.domainId,
+        domainId,
         title: sanitizeHumanTitle(topic.title, 'Topic', {
           learnerTitle: topic.learnerTitle,
           forbiddenIds: [topic.topicId],
@@ -2061,30 +2297,122 @@ function buildMergedExamDomains(
       };
     });
 
+  const merged: CourseHomeExamDomainDTO[] = [];
+
+  if (effectiveExamCode === 'ccar-f') {
+    for (const canonical of CANONICAL_EXAM_DOMAINS) {
+      const live = liveDomainsById.get(canonical.domainId);
+      const topics = mapDomainTopics(canonical.domainId, live);
+
+      const totalLessons = topics.reduce((sum, t) => sum + t.totalLessons, 0);
+      const completedLessons = topics.reduce((sum, t) => sum + t.completedLessons, 0);
+      const inProgressLessons = topics.reduce((sum, t) => sum + t.inProgressLessons, 0);
+      const domainFallbackRequired = topics.reduce((sum, t) => sum + t.mastery.requiredSlots, 0);
+      const domainOpenFlags = flagsByDomainId.get(canonical.domainId) ?? [];
+
+      const domainTitle = live?.title ?? canonical.title;
+      merged.push({
+        domainId: canonical.domainId,
+        code: canonical.code,
+        title: domainTitle,
+        plainLine: getExamDomainPlainLine(canonical.domainId) ?? domainTitle,
+        weightPercent: live?.weightPercent ?? canonical.weightPercent,
+        displayOrder: live?.displayOrder ?? canonical.displayOrder,
+        taskStatementRange: canonical.taskStatementRange,
+        plannedTopicCount: canonical.plannedTopicCount,
+        hasPublishedContent: topics.length > 0,
+        totalLessons,
+        completedLessons,
+        inProgressLessons,
+        mastery: toMasterySummary(
+          masterySnapshot?.domainsById[canonical.domainId],
+          domainFallbackRequired
+        ),
+        openReviewFlagCount: domainOpenFlags.length,
+        openReviewFlags: domainOpenFlags,
+        topics,
+      });
+    }
+
+    return merged;
+  }
+
+  const contract =
+    options?.contract !== undefined
+      ? options.contract
+      : resolveExamContractForCourse(
+          effectiveExamCode,
+          outline?.course.examGuideVersion
+        );
+
+  const orderedSpecs: ReadonlyArray<{
+    domainId: string;
+    title: string;
+    plainLabel: string | null;
+    weightPercent: number;
+    displayOrder: number;
+  }> =
+    contract && contract.examDomains.length > 0
+      ? [...contract.examDomains]
+          .sort(
+            (a, b) =>
+              a.displayOrder - b.displayOrder ||
+              a.domainId.localeCompare(b.domainId)
+          )
+          .map((d) => ({
+            domainId: d.domainId,
+            title: d.title,
+            plainLabel: d.plainLabel?.trim() || null,
+            weightPercent: d.weightPercent,
+            displayOrder: d.displayOrder,
+          }))
+      : [...(outline?.examDomains ?? [])]
+          .sort(
+            (a, b) =>
+              a.displayOrder - b.displayOrder ||
+              a.domainId.localeCompare(b.domainId)
+          )
+          .map((d) => ({
+            domainId: d.domainId,
+            title: d.title,
+            plainLabel: null,
+            weightPercent: d.weightPercent,
+            displayOrder: d.displayOrder,
+          }));
+
+  for (const spec of orderedSpecs) {
+    const live = liveDomainsById.get(spec.domainId);
+    const topics = mapDomainTopics(spec.domainId, live);
+    const hasPublishedContent = topics.length > 0;
     const totalLessons = topics.reduce((sum, t) => sum + t.totalLessons, 0);
     const completedLessons = topics.reduce((sum, t) => sum + t.completedLessons, 0);
     const inProgressLessons = topics.reduce((sum, t) => sum + t.inProgressLessons, 0);
     const domainFallbackRequired = topics.reduce((sum, t) => sum + t.mastery.requiredSlots, 0);
-    const domainOpenFlags = flagsByDomainId.get(canonical.domainId) ?? [];
+    const domainOpenFlags = flagsByDomainId.get(spec.domainId) ?? [];
 
-    const domainTitle = live?.title ?? canonical.title;
+    const domainTitle = live?.title ?? spec.title;
+    const displayOrder = live?.displayOrder ?? spec.displayOrder;
+    const plainLine = spec.plainLabel || domainTitle;
+
     merged.push({
-      domainId: canonical.domainId,
-      code: canonical.code,
+      domainId: spec.domainId,
+      code: `D${displayOrder}`,
       title: domainTitle,
-      plainLine: getExamDomainPlainLine(canonical.domainId) ?? domainTitle,
-      weightPercent: live?.weightPercent ?? canonical.weightPercent,
-      displayOrder: live?.displayOrder ?? canonical.displayOrder,
-      taskStatementRange: canonical.taskStatementRange,
-      plannedTopicCount: canonical.plannedTopicCount,
-      hasPublishedContent: topics.length > 0,
+      plainLine,
+      weightPercent: live?.weightPercent ?? spec.weightPercent,
+      displayOrder,
+      taskStatementRange: '',
+      plannedTopicCount: topics.length,
+      hasPublishedContent,
       totalLessons,
       completedLessons,
       inProgressLessons,
-      mastery: toMasterySummary(
-        masterySnapshot?.domainsById[canonical.domainId],
-        domainFallbackRequired
-      ),
+      mastery: hasPublishedContent
+        ? toMasterySummary(
+            masterySnapshot?.domainsById[spec.domainId],
+            domainFallbackRequired
+          )
+        : createNotStartedMastery(0),
       openReviewFlagCount: domainOpenFlags.length,
       openReviewFlags: domainOpenFlags,
       topics,
@@ -2094,15 +2422,85 @@ function buildMergedExamDomains(
   return merged;
 }
 
-function buildMockExamSummaries(
+export function buildMockExamSummaries(
   outline: CourseOutlineDTO | null,
   mockResultsByForm: {
     firstAttemptByStableFormId: ReadonlyMap<string, MockFirstAttemptSummaryDTO>;
     practiceCountByStableFormId: ReadonlyMap<string, number>;
   },
-  activeAttempt: ActiveAttemptInput | null
+  activeAttempt: ActiveAttemptInput | null,
+  options?: { examCode?: ExamCode; contract?: ExamContract | null }
 ): CourseHomeMockExamDTO[] {
+  const effectiveExamCode: ExamCode =
+    options?.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
   const liveMocks = outline?.mockExams ?? [];
+
+  if (effectiveExamCode !== 'ccar-f') {
+    const contract =
+      options?.contract !== undefined
+        ? options.contract
+        : resolveExamContractForCourse(
+            effectiveExamCode,
+            outline?.course.examGuideVersion
+          );
+    const contractFallbackTimeLimitSeconds = contract
+      ? contract.mockShape.timeLimitMinutes * 60
+      : 7200;
+
+    return liveMocks
+      .filter((m) => m.itemCount > 0)
+      .sort(
+        (a, b) =>
+          a.displayOrder - b.displayOrder ||
+          a.stableFormId.localeCompare(b.stableFormId) ||
+          a.formId.localeCompare(b.formId)
+      )
+      .map((m) => {
+        const isActive =
+          activeAttempt !== null &&
+          activeAttempt.formKind === 'mock_exam' &&
+          (activeAttempt.formId === m.formId ||
+            activeAttempt.formId === m.stableFormId);
+        const trimmedDescription = m.description?.trim() ?? '';
+        const timeLimitSeconds =
+          m.timeLimitSeconds > 0
+            ? m.timeLimitSeconds
+            : contractFallbackTimeLimitSeconds;
+        return {
+          formId: m.formId,
+          stableFormId: m.stableFormId,
+          title: formatMockExamName({
+            displayOrder: m.displayOrder,
+            stableFormId: m.stableFormId,
+            formId: m.formId,
+            rawTitle: m.title,
+          }),
+          timeLimitSeconds,
+          scenarioCount: m.scenarioCount,
+          itemCount: m.itemCount,
+          scenarios: m.scenarios ?? [],
+          displayOrder: m.displayOrder,
+          description:
+            trimmedDescription.length > 0
+              ? trimmedDescription
+              : NON_CCARF_DEFAULT_MOCK_DESCRIPTION,
+          isPublished: true,
+          href: `/mocks/${encodeURIComponent(m.formId)}`,
+          unlocked: true,
+          firstAttemptScore:
+            mockResultsByForm.firstAttemptByStableFormId.get(m.stableFormId) ??
+            mockResultsByForm.firstAttemptByStableFormId.get(m.formId) ??
+            null,
+          practiceCount:
+            mockResultsByForm.practiceCountByStableFormId.get(m.stableFormId) ??
+            mockResultsByForm.practiceCountByStableFormId.get(m.formId) ??
+            0,
+          isActiveAttempt: isActive,
+          activeAttemptId: isActive ? activeAttempt.attemptId : null,
+        };
+      });
+  }
+
   const liveByStableId = new Map(liveMocks.map((m) => [m.stableFormId, m]));
   const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
   const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
@@ -2225,6 +2623,9 @@ export async function getCourseHomeForLearner(
     completedTopicTestFormIds?: ReadonlySet<string>;
     calendarCtx?: ClientCalendarContext | null;
     releaseId?: string;
+    examCode?: ExamCode;
+    examGuideVersion?: string | null;
+    topicStudyOrder?: readonly string[] | null;
   }
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
@@ -2235,8 +2636,17 @@ export async function getCourseHomeForLearner(
   const canParallelize = isPoolInstance(db);
   let releaseId = options?.releaseId;
   let now: Date;
+  let releaseMeta: Awaited<ReturnType<typeof loadCourseReleaseExamMeta>>;
   if (releaseId) {
-    now = await resolveAuthoritativeTxNow(db);
+    if (canParallelize) {
+      [now, releaseMeta] = await Promise.all([
+        resolveAuthoritativeTxNow(db),
+        loadCourseReleaseExamMeta(db, releaseId),
+      ]);
+    } else {
+      now = await resolveAuthoritativeTxNow(db);
+      releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
+    }
   } else {
     const [activePair, resolvedNow] = canParallelize
       ? await Promise.all([
@@ -2246,12 +2656,17 @@ export async function getCourseHomeForLearner(
       : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
     releaseId = activePair?.contentReleaseId;
     now = resolvedNow;
+    releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
   }
+
+  const initialExamCode: ExamCode =
+    options?.examCode ?? releaseMeta?.examCode ?? 'ccar-f';
 
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
       `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at,
               (to_jsonb(lesson_progress) ->> 'last_worked_at') AS last_worked_at,
+              COALESCE(to_jsonb(lesson_progress) -> 'worked_by_exam', '{}'::jsonb) AS worked_by_exam,
               (to_jsonb(lesson_progress) ->> 'last_quiz_correct_count')::int AS last_quiz_correct_count,
               (to_jsonb(lesson_progress) ->> 'last_quiz_total_count')::int AS last_quiz_total_count,
               COALESCE(to_jsonb(lesson_progress) ->> 'last_quiz_missed_beats_json', '[]') AS last_quiz_missed_beats_json
@@ -2264,7 +2679,7 @@ export async function getCourseHomeForLearner(
     options?.activeAttempt !== undefined
       ? Promise.resolve(options.activeAttempt)
       : getActiveAssessmentAttempt(learnerId, db);
-  const querySubmittedForms = () =>
+  const querySubmittedForms = (examCode: ExamCode) =>
     options?.completedTopicTestFormIds !== undefined
       ? Promise.resolve(null)
       : db.query<{
@@ -2283,19 +2698,21 @@ export async function getCourseHomeForLearner(
                   ao.accuracy_pct::text AS accuracy_pct,
                   COALESCE(a.submitted_at, ao.graded_at) AS completed_at
              FROM attempts a
+             JOIN content_releases cr ON cr.id = a.pinned_content_release_id
              LEFT JOIN assessment_forms af
                ON af.content_release_id = a.pinned_content_release_id
               AND af.form_id = a.form_id
              LEFT JOIN attempt_outcomes ao
                ON ao.attempt_id = a.id
             WHERE a.learner_id = $1
+              AND cr.exam_id = $2
               AND a.form_kind = 'topic_test'
               AND a.status IN ('submitted', 'expired')
               AND NOT a.is_practice
             ORDER BY COALESCE(af.stable_form_id, a.form_id),
                      COALESCE(a.submitted_at, ao.graded_at) DESC NULLS LAST,
                      a.id DESC`,
-          [learnerId]
+          [learnerId, examCode]
         );
   const queryMastery = () =>
     computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined);
@@ -2309,7 +2726,7 @@ export async function getCourseHomeForLearner(
       db,
     });
 
-  const [
+  let [
     outline,
     progressRes,
     liveActiveAttempt,
@@ -2325,7 +2742,7 @@ export async function getCourseHomeForLearner(
         queryActiveAttempt(),
         queryMastery(),
         getOpenReviewFlagsForLearner(db, learnerId, releaseId),
-        getLearnerMockResultsByForm(db, learnerId),
+        getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         getActiveFixRoundForLearner(db, learnerId),
         queryRecallSummary(),
       ])
@@ -2335,15 +2752,41 @@ export async function getCourseHomeForLearner(
         await queryActiveAttempt(),
         await queryMastery(),
         await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
-        await getLearnerMockResultsByForm(db, learnerId),
+        await getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         await getActiveFixRoundForLearner(db, learnerId),
         await queryRecallSummary(),
       ];
 
+  const effectiveExamCode: ExamCode =
+    options?.examCode ??
+    releaseMeta?.examCode ??
+    resolveExamCodeFromOutline(outline) ??
+    'ccar-f';
+  if (effectiveExamCode !== initialExamCode) {
+    mockResultsSummary = await getLearnerMockResultsByForm(
+      db,
+      learnerId,
+      effectiveExamCode
+    );
+  }
+  const effectiveGuideVersion =
+    options?.examGuideVersion ??
+    releaseMeta?.examGuideVersion ??
+    outline?.course.examGuideVersion ??
+    null;
+  const contract = resolveExamContractForCourse(
+    effectiveExamCode,
+    effectiveGuideVersion
+  );
+  const topicStudyOrder =
+    options?.topicStudyOrder !== undefined
+      ? options.topicStudyOrder
+      : (releaseMeta?.topicStudyOrder ?? null);
+
   // Run AFTER computeLearnerMastery completes so any legacy pre-0007 submitted Topic Tests
   // are backfilled into attempt_outcomes before reading ao.accuracy_pct (matching
   // getTopicDetailForLearner).
-  const submittedFormsRes = await querySubmittedForms();
+  const submittedFormsRes = await querySubmittedForms(effectiveExamCode);
 
   let completedTopicTestFormIds: ReadonlySet<string>;
   let latestTopicTestAccuracyByFormId = new Map<string, number | null>();
@@ -2356,7 +2799,8 @@ export async function getCourseHomeForLearner(
       db,
       submittedFormsRes?.rows ?? [],
       releaseId ?? outline?.contentReleaseId,
-      outline
+      outline,
+      topicStudyOrder
     );
     completedTopicTestFormIds = summary.completedTopicTestFormIds;
     latestTopicTestAccuracyByFormId = summary.latestTopicTestAccuracyByFormId;
@@ -2381,12 +2825,14 @@ export async function getCourseHomeForLearner(
     completedTopicTestFormIds,
     latestTopicTestAccuracyByFormId,
     mostMissedStepByFormId,
-    openedReviewStepFormIds
+    openedReviewStepFormIds,
+    { examCode: effectiveExamCode, contract }
   );
   const mockExams = buildMockExamSummaries(
     outline,
     mockResultsSummary,
-    liveActiveAttempt ?? null
+    liveActiveAttempt ?? null,
+    { examCode: effectiveExamCode, contract }
   );
 
   const lessonMetaById = new Map<string, { title: string; topicId: string }>();
@@ -2401,28 +2847,76 @@ export async function getCourseHomeForLearner(
     }
   }
 
-  const inProgressLessonsByRecency: InProgressLessonRecencyEntry[] = progressRes.rows
-    .filter((row) => row.status === 'in_progress' && lessonMetaById.has(row.lesson_id))
-    .map((row) => {
-      const meta = lessonMetaById.get(row.lesson_id)!;
-      return {
-        lessonId: row.lesson_id,
-        topicId: meta.topicId,
-        title: meta.title,
-        updatedAt: toIsoString(row.updated_at) ?? new Date(0).toISOString(),
-        lastWorkedAt: toIsoString(row.last_worked_at),
-      };
-    })
-    .sort((a, b) => {
-      const aHas = Boolean(a.lastWorkedAt);
-      const bHas = Boolean(b.lastWorkedAt);
-      if (aHas !== bHas) return aHas ? -1 : 1;
-      if (aHas && bHas) {
-        const wCmp = (b.lastWorkedAt ?? '').localeCompare(a.lastWorkedAt ?? '');
-        if (wCmp !== 0) return wCmp;
-      }
-      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
-    });
+  const inProgressLessonsByRecency: InProgressLessonRecencyEntry[] =
+    effectiveExamCode === 'ccar-f'
+      ? progressRes.rows
+          .flatMap((row) => {
+            if (row.status !== 'in_progress' || !lessonMetaById.has(row.lesson_id)) {
+              return [];
+            }
+            const lastWorkedAt = toIsoString(row.last_worked_at);
+            const workedByExam = parseWorkedByExam(row.worked_by_exam);
+            const legacyCcarFWorkedAt = workedByExam['ccar-f'] ?? null;
+            if (!lastWorkedAt && !legacyCcarFWorkedAt) {
+              return [];
+            }
+            const meta = lessonMetaById.get(row.lesson_id)!;
+            return [
+              {
+                lessonId: row.lesson_id,
+                topicId: meta.topicId,
+                title: meta.title,
+                updatedAt:
+                  legacyCcarFWorkedAt ??
+                  toIsoString(row.updated_at) ??
+                  new Date(0).toISOString(),
+                lastWorkedAt,
+                legacyCcarFWorkedAt,
+              },
+            ];
+          })
+          .sort((a, b) => {
+            const aHasLast = Boolean(a.lastWorkedAt);
+            const bHasLast = Boolean(b.lastWorkedAt);
+            if (aHasLast !== bHasLast) return aHasLast ? -1 : 1;
+            if (aHasLast && bHasLast) {
+              const wCmp = compareIsoTimestampsDesc(a.lastWorkedAt, b.lastWorkedAt);
+              if (wCmp !== 0) return wCmp;
+            }
+            const legacyCmp = compareIsoTimestampsDesc(
+              a.legacyCcarFWorkedAt,
+              b.legacyCcarFWorkedAt
+            );
+            if (legacyCmp !== 0) return legacyCmp;
+            return a.lessonId.localeCompare(b.lessonId);
+          })
+          .map(({ legacyCcarFWorkedAt: _ignored, ...entry }) => entry)
+      : progressRes.rows
+          .flatMap((row) => {
+            if (row.status !== 'in_progress' || !lessonMetaById.has(row.lesson_id)) {
+              return [];
+            }
+            const workedByExam = parseWorkedByExam(row.worked_by_exam);
+            const examWorkedAt = workedByExam[effectiveExamCode] ?? null;
+            if (!examWorkedAt) {
+              return [];
+            }
+            const meta = lessonMetaById.get(row.lesson_id)!;
+            return [
+              {
+                lessonId: row.lesson_id,
+                topicId: meta.topicId,
+                title: meta.title,
+                updatedAt: examWorkedAt,
+                lastWorkedAt: examWorkedAt,
+              },
+            ];
+          })
+          .sort((a, b) => {
+            const cmp = compareIsoTimestampsDesc(a.lastWorkedAt, b.lastWorkedAt);
+            if (cmp !== 0) return cmp;
+            return a.lessonId.localeCompare(b.lessonId);
+          });
 
   const todayLocalDate = resolveLocalCalendarDate(now, options?.calendarCtx ?? null);
 
@@ -2439,6 +2933,20 @@ export async function getCourseHomeForLearner(
     openReviewFlags,
     hasAnyMockResults: mockResultsSummary.hasAnyMockResult,
     practicedScenarioArchetypes: mockResultsSummary.practicedScenarioArchetypes,
+    examCode: effectiveExamCode,
+    topicStudyOrder,
+    contractDomainCount:
+      effectiveExamCode === 'ccar-f'
+        ? CANONICAL_EXAM_DOMAINS.length
+        : (contract?.examDomains.length ?? examDomains.length),
+    fallbackMockQuestionCount:
+      effectiveExamCode === 'ccar-f'
+        ? CCAR_F_EXAM_FORMAT.scoredQuestions
+        : (contract?.mockShape.questionsPerMock ?? CCAR_F_EXAM_FORMAT.scoredQuestions),
+    fallbackMockTimeLimitMinutes:
+      effectiveExamCode === 'ccar-f'
+        ? CCAR_F_EXAM_FORMAT.timeLimitMinutes
+        : (contract?.mockShape.timeLimitMinutes ?? CCAR_F_EXAM_FORMAT.timeLimitMinutes),
   });
 
   const publishedTopics = examDomains.reduce((sum, d) => sum + d.topics.length, 0);
@@ -2474,21 +2982,45 @@ export async function getCourseHomeForLearner(
           }
         : null;
 
+  const fallbackCourse =
+    effectiveExamCode === 'ccar-f'
+      ? {
+          courseId: 'ccar-f-v1.2',
+          title: `${CCAR_F_EXAM_FORMAT.examName} (${CCAR_F_EXAM_FORMAT.examReferenceCode} v${CCAR_F_EXAM_FORMAT.examGuideVersion})`,
+          examCode: CCAR_F_EXAM_FORMAT.examCode,
+          examGuideVersion: CCAR_F_EXAM_FORMAT.examGuideVersion,
+          summary: 'Interactive preparation course covering all five exam areas.',
+        }
+      : (() => {
+          const guideVersion =
+            effectiveGuideVersion ?? contract?.guideVersion ?? '1.0';
+          const courseExamCode = effectiveExamCode.toUpperCase();
+          const courseTitle = contract
+            ? `${contract.fullName} (${contract.blueprintLabel})`
+            : courseExamCode;
+          return {
+            courseId: `${effectiveExamCode}-v${guideVersion}`,
+            title: courseTitle,
+            examCode: courseExamCode,
+            examGuideVersion: guideVersion,
+            summary: contract
+              ? `Interactive preparation course for ${contract.fullName}.`
+              : `Interactive preparation course for ${courseExamCode}.`,
+          };
+        })();
+
   const dto: CourseHomeDTO = {
     learnerId,
     contentReleaseId: releaseId ?? outline?.contentReleaseId ?? null,
     serverNow: now.toISOString(),
     activeAttempt: fullActiveAttempt,
     course: {
-      courseId: outline?.course.courseId ?? 'ccar-f-v1.2',
-      title:
-        outline?.course.title ??
-        `${CCAR_F_EXAM_FORMAT.examName} (${CCAR_F_EXAM_FORMAT.examReferenceCode} v${CCAR_F_EXAM_FORMAT.examGuideVersion})`,
-      examCode: outline?.course.examCode ?? CCAR_F_EXAM_FORMAT.examCode,
-      examGuideVersion: outline?.course.examGuideVersion ?? CCAR_F_EXAM_FORMAT.examGuideVersion,
-      summary:
-        outline?.course.summary ??
-        'Interactive preparation course covering all five exam areas.',
+      courseId: outline?.course.courseId ?? fallbackCourse.courseId,
+      title: outline?.course.title ?? fallbackCourse.title,
+      examCode: outline?.course.examCode ?? fallbackCourse.examCode,
+      examGuideVersion:
+        outline?.course.examGuideVersion ?? fallbackCourse.examGuideVersion,
+      summary: outline?.course.summary ?? fallbackCourse.summary,
     },
     primaryAction,
     openReviewFlags,
@@ -2699,6 +3231,11 @@ export async function getTopicDetailForLearner(
 
   const outline = await getCourseOutline(db, options?.releaseId);
   if (!outline) return null;
+
+  const releaseMeta = await loadCourseReleaseExamMeta(db, outline.contentReleaseId);
+  const effectiveExamCode: ExamCode =
+    releaseMeta?.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
+  const topicStudyOrder = releaseMeta?.topicStudyOrder ?? null;
 
   let matchedDomain: CourseOutlineDTO['examDomains'][number] | null = null;
   let matchedTopic: CourseOutlineDTO['examDomains'][number]['topics'][number] | null = null;
@@ -2936,7 +3473,8 @@ export async function getTopicDetailForLearner(
     db,
     submittedTopicTestFormsRes.rows,
     outline.contentReleaseId,
-    outline
+    outline,
+    topicStudyOrder
   );
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
@@ -3031,7 +3569,10 @@ export async function getTopicDetailForLearner(
         taskStatementId: tsId,
         title: found?.title ?? `Exam objective ${tsId}`,
         description: found?.description ?? '',
-        examGuideVersion: found?.examGuideVersion ?? CCAR_F_EXAM_FORMAT.examGuideVersion,
+        examGuideVersion:
+          found?.examGuideVersion ??
+          outline.course.examGuideVersion ??
+          CCAR_F_EXAM_FORMAT.examGuideVersion,
         isV12Addition: found?.isV12Addition ?? false,
       };
     }
@@ -3079,9 +3620,10 @@ export async function getTopicDetailForLearner(
     debriefUrl: `/attempts/${encodeURIComponent(row.attempt_id)}/debrief`,
   }));
 
-  const canonicalDomain = CANONICAL_EXAM_DOMAINS.find(
-    (d) => d.domainId === matchedDomain.domainId
-  );
+  const canonicalDomain =
+    effectiveExamCode === 'ccar-f'
+      ? CANONICAL_EXAM_DOMAINS.find((d) => d.domainId === matchedDomain.domainId)
+      : undefined;
 
   const dto: TopicDetailDTO = {
     learnerId,
@@ -3089,7 +3631,10 @@ export async function getTopicDetailForLearner(
     activeAttempt,
     examDomain: {
       domainId: matchedDomain.domainId,
-      code: canonicalDomain?.code ?? matchedDomain.domainId.toUpperCase(),
+      code:
+        effectiveExamCode === 'ccar-f'
+          ? (canonicalDomain?.code ?? matchedDomain.domainId.toUpperCase())
+          : `D${matchedDomain.displayOrder}`,
       title: matchedDomain.title,
       weightPercent: matchedDomain.weightPercent,
       displayOrder: matchedDomain.displayOrder,

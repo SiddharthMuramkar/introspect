@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
+import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
 import {
   examOfAttempt,
   requireExam,
@@ -24,6 +25,7 @@ import { getServerClock } from '@/lib/testing/adapters';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
+import { touchLessonWorkedForExam } from '@/lib/lesson/progress';
 
 export const dynamic = 'force-dynamic';
 
@@ -147,6 +149,7 @@ export async function PATCH(
   try {
     return await withExamVisibilityCache(async () => {
       const pool = await getDbPool();
+      let resolvedLessonExamCode: ExamCode | null = null;
       if (prodSession.sessionKind === 'lesson') {
         if (!prodSession.lessonId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
@@ -160,6 +163,7 @@ export async function PATCH(
         if (!examCtx) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
+        resolvedLessonExamCode = examCtx.examCode;
       } else if (prodSession.sessionKind === 'debrief') {
         if (!prodSession.attemptId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
@@ -236,15 +240,12 @@ export async function PATCH(
         prodSession.lessonId &&
         !learner.isGuest
       ) {
-        await pool.query(
-          `UPDATE lesson_progress
-              SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
-                  updated_at = CASE WHEN status = 'not_started' THEN $3 ELSE updated_at END,
-                  last_worked_at = $3
-            WHERE learner_id = $1
-              AND lesson_id = $2`,
-          [learner.learnerId, prodSession.lessonId, getServerClock().now()]
-        );
+        await touchLessonWorkedForExam(pool, {
+          learnerId: learner.learnerId,
+          lessonId: prodSession.lessonId,
+          examCode: resolvedLessonExamCode ?? examOfId(prodSession.lessonId),
+          now: getServerClock().now(),
+        });
       }
 
       const okBody: SurfaceStatePatchResponse = {

@@ -162,7 +162,7 @@ import { useTutorUsage } from './useTutorUsage';
 type SessionFetchOutcome = Awaited<ReturnType<typeof requestLessonSession>>;
 const inflightInitialSessionFetches = new Map<string, Promise<SessionFetchOutcome>>();
 
-function fetchLessonSessionOnce(
+export function fetchLessonSessionOnce(
   lessonId: string,
   isGuest: boolean,
   options?: {
@@ -2020,6 +2020,7 @@ export function ProductionLessonWorkspace({
       initialQuizQuestionNumber,
       initialFromQuestions,
       initialFromLookup,
+      initialExam,
       hydrateFromSession,
       applyServerSurfaces,
       extractAssessmentLockFrom403,
@@ -2276,6 +2277,7 @@ export function ProductionLessonWorkspace({
               patch: patchToSend ?? {},
               baseState: baseEntry.state,
               activeStageTab: options?.activeStageTab,
+              exam: initialExam,
             })
           : await fetch(`/api/a2ui/surfaces/${encodeURIComponent(surfaceId)}/state`, {
               method: 'PATCH',
@@ -2482,6 +2484,7 @@ export function ProductionLessonWorkspace({
       clearDraft,
       extractAssessmentLockFrom403,
       handlePrepareSignIn,
+      initialExam,
       isNewestSurface,
       replaceDraftConflicts,
     ]
@@ -2605,6 +2608,7 @@ export function ProductionLessonWorkspace({
           expectedAuthoredContentSha256: base.authoredContentSha256 ?? undefined,
           patch,
           baseState: base.state,
+          exam: initialExam,
         }).catch(() => {});
       }
     };
@@ -2624,7 +2628,7 @@ export function ProductionLessonWorkspace({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, []);
+  }, [initialExam]);
 
   const handleDraftChange = useCallback(
     (surfaceId: string, draftPatch: Record<string, unknown>) => {
@@ -2866,6 +2870,7 @@ export function ProductionLessonWorkspace({
       cancelDraftSave,
       clearDraft,
       handlePrepareSignIn,
+      initialExam,
       isNewestSurface,
       scheduleDraftSave,
       exitLookupMode,
@@ -3574,6 +3579,7 @@ export function ProductionLessonWorkspace({
       clearStillWorkingTimer,
       fetchSession,
       handlePrepareSignIn,
+      initialExam,
       extractAssessmentLockFrom403,
       applyTutorUsage,
     ]
@@ -4066,6 +4072,7 @@ export function ProductionLessonWorkspace({
       beginBottomBarBusy,
       endBottomBarBusy,
       handlePrepareSignIn,
+      initialExam,
       applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
       applyNavigation,
@@ -4345,6 +4352,7 @@ export function ProductionLessonWorkspace({
       beginBottomBarBusy,
       endBottomBarBusy,
       handlePrepareSignIn,
+      initialExam,
       extractAssessmentLockFrom403,
       applyNavigation,
       clearDraft,
@@ -4463,6 +4471,7 @@ export function ProductionLessonWorkspace({
       isNonHomeSharedLesson: stepSources !== undefined,
       firstBeatIdBySurfaceId,
       beatOrder,
+      exam: initialExam,
     }),
     [
       handleDraftChange,
@@ -4490,6 +4499,7 @@ export function ProductionLessonWorkspace({
       dirtyDraftOverlay,
       firstBeatIdBySurfaceId,
       beatOrder,
+      initialExam,
     ]
   );
 

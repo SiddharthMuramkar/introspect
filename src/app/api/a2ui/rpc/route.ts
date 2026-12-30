@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { GUEST_LESSON_ID } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
-import { examOfId } from '@/lib/content/exam-registry';
+import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
 import {
   examOfAttempt,
   requireExam,
@@ -121,6 +121,7 @@ export async function POST(request: Request) {
       const isDryRunValidation =
         fn === 'validateConfig' && args.dryRun === true && args.action !== 'reset';
       let resolvedLessonExamCtx: ExamContext | null = null;
+      let resolvedLessonExamCode: ExamCode = 'ccar-f';
       let resolvedLessonId: string | null = null;
       const runAtomicRpc = () =>
         executeAtomicSurfaceRpc({
@@ -133,6 +134,7 @@ export async function POST(request: Request) {
           startedAtMs: t0,
           ...(isDryRunValidation ? { dryRun: true } : {}),
           touchLessonLastWorkedAt: !learner.isGuest && !isDryRunValidation,
+          resolveLessonWorkExamCode: () => resolvedLessonExamCode,
           ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
           ...(expectedAuthoredContentSha256 !== undefined
             ? { expectedAuthoredContentSha256 }
@@ -144,14 +146,17 @@ export async function POST(request: Request) {
             if (sessionMeta.sessionKind === 'lesson') {
               if (!sessionMeta.lessonId) return false;
               resolvedLessonId = sessionMeta.lessonId;
+              const isDefaultOrCcarFRequest =
+                !requestedExam || requestedExam.trim().toLowerCase() === 'ccar-f';
               // ccar-f is always open; skip extra active_release/lessons RTTs on owned ccar-f
               // sessions when no non-home exam is requested.
               if (
-                !requestedExam &&
+                isDefaultOrCcarFRequest &&
                 sessionMeta.pinnedExamId === 'ccar-f' &&
                 examOfId(sessionMeta.lessonId) === 'ccar-f'
               ) {
                 resolvedLessonExamCtx = null;
+                resolvedLessonExamCode = 'ccar-f';
                 return true;
               }
               const pool = await getDbPool();
@@ -162,6 +167,9 @@ export async function POST(request: Request) {
                 { request }
               );
               resolvedLessonExamCtx = examCtx;
+              if (examCtx) {
+                resolvedLessonExamCode = examCtx.examCode;
+              }
               return Boolean(examCtx);
             }
             if (sessionMeta.sessionKind === 'debrief') {
