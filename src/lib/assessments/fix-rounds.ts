@@ -1232,7 +1232,7 @@ export async function buildMockFixRoundSummaryForAttempt(
   }
 
   let resolvedExamId = params.examId?.trim() || null;
-  if (!resolvedExamId && params.includeExamParam) {
+  if (!resolvedExamId) {
     const relRes = await db.query<{ exam_id: string }>(
       `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
       [results.pinnedContentReleaseId]
@@ -1319,7 +1319,7 @@ export async function buildTopicTestFixRoundSummaryForAttempt(
   }
 
   let resolvedExamId = params.examId?.trim() || null;
-  if (!resolvedExamId && params.includeExamParam) {
+  if (!resolvedExamId) {
     const relRes = await db.query<{ exam_id: string }>(
       `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
       [results.pinnedContentReleaseId]

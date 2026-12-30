@@ -120,19 +120,20 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 ##### `ccar-f` — Claude Certified Architect – Foundations (`CCAR-F v1.2`, guide `1.2`)
 
 - **Identity & guide:** short name *Architect – Foundations*, live row `1`, prefixes bare (unprefixed), aliases `CCA-F`, `CCAR-F`, `ccar-f-v1.2`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf) (doc slug `exam-guide/ccar-f-v1.2`, checked `2026-12-27`), prerequisite **Course**: none, guest **Lesson**: `topic-1-1-lesson-1`.
+- **Course summary:** Interactive preparation course covering all five exam areas.
 - **Inventory counts:** `5` **Exam Domains**, `30` **Task Statements**, `19` **Topics**, `38` **Lessons**, `22` **Topic Tests** (`162` items), mid/end split **Topics**: `topic-1-2`, `topic-3-1`, `topic-4-2`.
-- **Mock Exam shape:** `4` **Mock Exams** × `60` questions (`60` scored, `120` min, pass mark `720/1000`), 4 **Scenarios** × 15 items = 240 total mock items, **Multiple-Response Questions**: disabled, required **Task Statements** per mock: `3.1`, `3.6`, `5.1`.
+- **Mock Exam shape:** `4` **Mock Exams** × `60` questions (`60` scored, `120` min, pass mark `720/1000`), 4 **Scenarios** × 15 items = 240 total mock items, **Multiple-Response Questions**: disabled, required **Task Statements** per mock: `3.1`, `3.6`, `5.1`, planned slots: `mock-exam-1` (Mock exam 1), `mock-exam-2` (Mock exam 2), `mock-exam-3` (Mock exam 3), `mock-exam-4` (Mock exam 4), cold-baseline IDs: `mock-exam-1`.
 - **Authoring targets & fee:** exam fee `$125`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: Topic Test max `3` correct; Mock Exam max `20` at `60` items (`20/60` ≈ 33.3% on smaller forms); bank / Lesson-set max rate `35%`.
 - **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` required (non-empty), `"Not on the exam"` disclosure shown, `8` content-scanner rules, `8` exam-scoped URL-subtree rules, `7` **About the exam** exclusion items.
 - **Grounding & eval:** `47` allowed documentation slugs, `12` sample-question fingerprints (values remain in the private repo), `30` golden retrieval queries.
 
-| Domain ID | Weight | Official name | Plain label | Mock split |
-|---|---:|---|---|---:|
-| `d1` | 27% | Agentic Architecture & Orchestration | How agents work, alone and in teams | 16 |
-| `d2` | 18% | Tool Design & MCP Integration | Giving Claude tools it can use without mistakes | 11 |
-| `d3` | 20% | Claude Code Configuration & Workflows | Setting up Claude Code for a real project | 12 |
-| `d4` | 20% | Prompt Engineering & Structured Output | Asking clearly and getting answers you can use | 12 |
-| `d5` | 15% | Context Management & Reliability | Keeping long tasks on track | 9 |
+| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |
+|---|---|---:|---|---|---:|---|---:|
+| `d1` | `D1` | 27% | Agentic Architecture & Orchestration | How agents work, alone and in teams | 4 | `1.1–1.7` | 16 |
+| `d2` | `D2` | 18% | Tool Design & MCP Integration | Giving Claude tools it can use without mistakes | 4 | `2.1–2.5` | 11 |
+| `d3` | `D3` | 20% | Claude Code Configuration & Workflows | Setting up Claude Code for a real project | 4 | `3.1–3.6` | 12 |
+| `d4` | `D4` | 20% | Prompt Engineering & Structured Output | Asking clearly and getting answers you can use | 4 | `4.1–4.6` | 12 |
+| `d5` | `D5` | 15% | Context Management & Reliability | Keeping long tasks on track | 3 | `5.1–5.6` | 9 |
 
 **Task Statements by Exam Domain:**
 

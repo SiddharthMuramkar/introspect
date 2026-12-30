@@ -1,7 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
 import { stripExamObjectiveText } from '@/lib/a2ui/shared-lesson-projection';
 import { normalizeExamCode } from '@/lib/content/exam-registry';
-import { activeReleaseForExam } from '@/lib/content/exam-visibility';
+import {
+  activeReleaseForExam,
+  isReleaseActiveForExam,
+  type VisibilityDbQueryable,
+} from '@/lib/content/exam-visibility';
 import type { SimulationArchetype } from '@/lib/contracts';
 import {
   SimulationArchetypeSchema,
@@ -158,28 +162,20 @@ export async function loadReleaseSimulatorAssets(
   const normalizedExam = options?.examCode ? normalizeExamCode(options.examCode) : null;
   const requireLive = options?.requireLiveRelease === true;
 
+  if (requireLive) {
+    const isLive = await isReleaseActiveForExam(
+      trimmedReleaseId,
+      normalizedExam ?? undefined,
+      db as VisibilityDbQueryable
+    );
+    if (!isLive) {
+      return [];
+    }
+  }
+
   let sql: string;
   let queryParams: unknown[];
-  if (requireLive && normalizedExam) {
-    sql = `SELECT la.asset_json
-     FROM lesson_assets la
-     INNER JOIN active_release ar
-       ON ar.content_release_id = la.content_release_id
-     WHERE la.content_release_id = $1
-       AND ar.exam_id = $2
-       AND la.widget_kind = 'simulation_lab'
-     ORDER BY la.lesson_id ASC, la.display_order ASC, la.asset_id ASC`;
-    queryParams = [trimmedReleaseId, normalizedExam];
-  } else if (requireLive) {
-    sql = `SELECT la.asset_json
-     FROM lesson_assets la
-     INNER JOIN active_release ar
-       ON ar.content_release_id = la.content_release_id
-     WHERE la.content_release_id = $1
-       AND la.widget_kind = 'simulation_lab'
-     ORDER BY la.lesson_id ASC, la.display_order ASC, la.asset_id ASC`;
-    queryParams = [trimmedReleaseId];
-  } else if (normalizedExam) {
+  if (normalizedExam) {
     sql = `SELECT la.asset_json
      FROM lesson_assets la
      INNER JOIN content_releases cr

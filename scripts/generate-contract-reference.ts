@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   listProductionExamContracts,
-  type ExamContract,
   type ExamGuessingCap,
+  type RegisteredExamContract,
 } from '../src/lib/content/exam-contracts';
 import { listProductionExams } from '../src/lib/content/exam-registry';
 
@@ -44,7 +44,7 @@ function formatGuessingCap(cap: ExamGuessingCap): string {
   return `single-answer \`${formPct}\` rounded up per form and \`${bankPct}\` bank rate${mrqText}`;
 }
 
-function renderContractSection(contract: ExamContract): string {
+function renderContractSection(contract: RegisteredExamContract): string {
   const lines: string[] = [];
   const prefixLabel =
     contract.idPrefix === null && contract.widgetPrefix === null
@@ -65,6 +65,14 @@ function renderContractSection(contract: ExamContract): string {
     contract.mockShape.requiredTaskStatementsPerMock.length > 0
       ? contract.mockShape.requiredTaskStatementsPerMock.map((id) => `\`${id}\``).join(', ')
       : '*(none)*';
+  const plannedMocksLabel =
+    contract.plannedMocks.length > 0
+      ? contract.plannedMocks.map((m) => `\`${m.formId}\` (${m.title})`).join(', ')
+      : '*(published forms only)*';
+  const coldBaselineLabel =
+    contract.coldBaselineFormIds.length > 0
+      ? contract.coldBaselineFormIds.map((id) => `\`${id}\``).join(', ')
+      : '*(none)*';
 
   lines.push(
     `##### \`${contract.examCode}\` — ${contract.fullName} (\`${contract.blueprintLabel}\`, guide \`${contract.guideVersion}\`)`
@@ -73,11 +81,12 @@ function renderContractSection(contract: ExamContract): string {
   lines.push(
     `- **Identity & guide:** short name *${contract.shortName}*, live row \`${contract.liveRowId}\`, prefixes ${prefixLabel}, aliases ${aliasesLabel}, [official guide](${contract.guide.url}) (doc slug \`${contract.guide.docSlug}\`, checked \`${contract.guide.checkedDate}\`), prerequisite **Course**: ${contract.prerequisiteExamCode ? `\`${contract.prerequisiteExamCode}\`` : 'none'}, guest **Lesson**: \`${contract.guestLessonId}\`.`
   );
+  lines.push(`- **Course summary:** ${contract.courseSummary}`);
   lines.push(
     `- **Inventory counts:** \`${contract.inventory.examDomains}\` **Exam Domains**, \`${contract.inventory.taskStatements}\` **Task Statements**, \`${contract.inventory.topics}\` **Topics**, \`${contract.inventory.lessons}\` **Lessons**, \`${contract.inventory.topicTests}\` **Topic Tests** (\`${contract.inventory.topicTestItems}\` items), mid/end split **Topics**: ${splitTopicsLabel}.`
   );
   lines.push(
-    `- **Mock Exam shape:** \`${contract.mockShape.mockExams}\` **Mock Exams** × \`${contract.mockShape.questionsPerMock}\` questions (\`${contract.mockShape.scoredQuestionsPerMock}\` scored, \`${contract.mockShape.timeLimitMinutes}\` min, pass mark \`${contract.mockShape.passMark}/${contract.mockShape.maxScaledScore}\`), ${mockLayoutLabel}, **Multiple-Response Questions**: ${contract.mockShape.allowsMultipleResponse ? 'enabled' : 'disabled'}, required **Task Statements** per mock: ${requiredMockTsLabel}.`
+    `- **Mock Exam shape:** \`${contract.mockShape.mockExams}\` **Mock Exams** × \`${contract.mockShape.questionsPerMock}\` questions (\`${contract.mockShape.scoredQuestionsPerMock}\` scored, \`${contract.mockShape.timeLimitMinutes}\` min, pass mark \`${contract.mockShape.passMark}/${contract.mockShape.maxScaledScore}\`), ${mockLayoutLabel}, **Multiple-Response Questions**: ${contract.mockShape.allowsMultipleResponse ? 'enabled' : 'disabled'}, required **Task Statements** per mock: ${requiredMockTsLabel}, planned slots: ${plannedMocksLabel}, cold-baseline IDs: ${coldBaselineLabel}.`
   );
   lines.push(
     `- **Authoring targets & fee:** exam fee \`$${contract.feeUsd}\`, cognitive mix \`${formatPercent(contract.cognitiveMix.foundational)}\` foundational / \`${formatPercent(contract.cognitiveMix.applied)}\` applied / \`${formatPercent(contract.cognitiveMix.architectural)}\` architectural, minimum \`${contract.minGradedItemsPerTaskStatement}\` graded items per **Task Statement**, guessing cap: ${formatGuessingCap(contract.guessingCap)}.`
@@ -92,12 +101,17 @@ function renderContractSection(contract: ExamContract): string {
 
   // Exam Domains table
   const orderedDomains = [...contract.examDomains].sort((a, b) => a.displayOrder - b.displayOrder);
-  lines.push('| Domain ID | Weight | Official name | Plain label | Mock split |');
-  lines.push('|---|---:|---|---|---:|');
+  lines.push(
+    '| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |'
+  );
+  lines.push('|---|---|---:|---|---|---:|---|---:|');
   for (const domain of orderedDomains) {
     const split = contract.mockShape.domainSplit[domain.domainId] ?? 0;
+    const objectivesCell = domain.taskStatementRange
+      ? `\`${mdCell(domain.taskStatementRange)}\``
+      : '—';
     lines.push(
-      `| \`${mdCell(domain.domainId)}\` | ${domain.weightPercent}% | ${mdCell(domain.title)} | ${mdCell(domain.plainLabel)} | ${split} |`
+      `| \`${mdCell(domain.domainId)}\` | \`${mdCell(domain.code)}\` | ${domain.weightPercent}% | ${mdCell(domain.title)} | ${mdCell(domain.plainLabel)} | ${domain.plannedTopicCount} | ${objectivesCell} | ${split} |`
     );
   }
   lines.push('');
@@ -181,7 +195,7 @@ export function generateContractReferenceMarkdown(): string {
   const productionExams = listProductionExams();
   const productionContracts = listProductionExamContracts();
 
-  const contractsByExamCode = new Map<string, ExamContract[]>();
+  const contractsByExamCode = new Map<string, RegisteredExamContract[]>();
   for (const contract of productionContracts) {
     if (contract.testOnly) continue;
     const list = contractsByExamCode.get(contract.examCode) ?? [];

@@ -72,7 +72,9 @@ export default async function CourseOverviewPage(props?: {
       // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
       // never execute all 7 outline queries twice in parallel.
       const [loadedOutline, loadedExamWords, loadedGuideDifferences] = await Promise.all([
-        releaseId ? getCourseOutline(pool, releaseId) : getCourseOutline(pool),
+        examCtx
+          ? getCourseOutline(pool, examCtx.releaseId, examCtx.examCode)
+          : getCourseOutline(pool, undefined, 'ccar-f'),
         releaseId ? getExamWords(pool, releaseId) : getExamWords(pool),
         releaseId ? getGuideDifferences(pool, releaseId) : getGuideDifferences(pool),
       ]);

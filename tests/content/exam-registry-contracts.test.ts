@@ -394,18 +394,41 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
     expect(c.guide.checkedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(ANTHROPIC_LOGISTICS_CHECKED_ON).toBe('December 27, 2026');
 
-    // 5 Exam Domains, weights sum to 100, exact titles & plain labels
+    // 5 Exam Domains, weights sum to 100, exact codes, titles, plain labels, planned topics & ranges
+    expect(c.courseSummary).toBe('Interactive preparation course covering all five exam areas.');
     expect(c.examDomains).toHaveLength(5);
     expect(c.examDomains.reduce((sum, d) => sum + d.weightPercent, 0)).toBe(100);
+    expect(c.examDomains.reduce((sum, d) => sum + d.plannedTopicCount, 0)).toBe(
+      c.inventory.topics
+    );
     expect(c.examDomains).toEqual(
       CANONICAL_EXAM_DOMAINS.map((d) => ({
         domainId: d.domainId,
+        code: d.code,
         title: d.title,
         weightPercent: d.weightPercent,
         plainLabel: EXAM_DOMAIN_PLAIN_LINES[d.domainId],
         displayOrder: d.displayOrder,
+        plannedTopicCount: d.plannedTopicCount,
+        taskStatementRange: d.taskStatementRange,
       }))
     );
+
+    // Architect Foundations preserves its 4 planned Mock Exam slots and mock-exam-1 cold baseline
+    expect(c.plannedMocks).toHaveLength(4);
+    expect(c.plannedMocks.map((m) => [m.formId, m.stableFormId, m.title, m.displayOrder])).toEqual([
+      ['mock-exam-1', 'mock-exam-1', 'Mock exam 1', 1],
+      ['mock-exam-2', 'mock-exam-2', 'Mock exam 2', 2],
+      ['mock-exam-3', 'mock-exam-3', 'Mock exam 3', 3],
+      ['mock-exam-4', 'mock-exam-4', 'Mock exam 4', 4],
+    ]);
+    for (const mock of c.plannedMocks) {
+      expect(mock.timeLimitSeconds).toBe(7200);
+      expect(mock.scenarioCount).toBe(4);
+      expect(mock.itemCount).toBe(60);
+      expect(mock.description.length).toBeGreaterThan(0);
+    }
+    expect(c.coldBaselineFormIds).toEqual(['mock-exam-1']);
 
     // All 30 canonical Task Statements matching content/syllabus.yaml verbatim
     const syllabusRaw = parseYaml(
@@ -592,7 +615,26 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(demo.testOnly).toBe(true);
 
     // 8 Exam Domains summing to 100
+    expect(demo.courseSummary).toBe(
+      'Interactive preparation course for Claude Certified Demo – Foundations.'
+    );
+    expect(demo.plannedMocks).toEqual([]);
+    expect(demo.coldBaselineFormIds).toEqual([]);
     expect(demo.examDomains).toHaveLength(8);
+    expect(demo.examDomains.map((d) => d.code)).toEqual([
+      'D1',
+      'D2',
+      'D3',
+      'D4',
+      'D5',
+      'D6',
+      'D7',
+      'D8',
+    ]);
+    expect(demo.examDomains.map((d) => d.plannedTopicCount)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
+    for (const d of demo.examDomains) {
+      expect(d.taskStatementRange).toBeUndefined();
+    }
     expect(demo.examDomains.map((d) => d.domainId)).toEqual([
       'demof-d1',
       'demof-d2',

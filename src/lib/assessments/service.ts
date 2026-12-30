@@ -92,7 +92,6 @@ async function resolveFallbackMockTimeLimitMinutes(
          LEFT JOIN courses c
            ON c.content_release_id = cr.id
         WHERE cr.id = $1
-        ORDER BY c.course_id ASC NULLS LAST
         LIMIT 1`,
       [contentReleaseId]
     );

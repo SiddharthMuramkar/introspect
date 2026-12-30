@@ -4,10 +4,8 @@ import { notFound, redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
 import { getCurrentLearner } from '@/lib/auth/session';
-import { examOfId } from '@/lib/content/exam-registry';
 import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { getCourseOutline } from '@/lib/content/projections';
-import { CANONICAL_EXAM_TOPICS } from '@/lib/course/blueprint';
 import { getTopicDetailForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
@@ -29,7 +27,7 @@ export async function generateMetadata({
       if (!examCtx) {
         return { title: 'Topic' };
       }
-      const outline = await getCourseOutline(pool, examCtx.releaseId);
+      const outline = await getCourseOutline(pool, examCtx.releaseId, examCtx.examCode);
       if (outline) {
         for (const domain of outline.examDomains) {
           const matched = domain.topics.find((topic) => topic.topicId === topicId);
@@ -41,29 +39,11 @@ export async function generateMetadata({
           }
         }
       }
-      if (examCtx.examCode === 'ccar-f') {
-        const canonical = CANONICAL_EXAM_TOPICS.find((topic) => topic.topicId === topicId);
-        if (canonical) {
-          return { title: canonical.title };
-        }
-      }
       return { title: 'Topic' };
     });
   } catch {
-    // Fall back to canonical ccar-f blueprint titles only when DB metadata lookup is unavailable.
-    try {
-      if (examOfId(topicId) === 'ccar-f') {
-        const canonical = CANONICAL_EXAM_TOPICS.find((topic) => topic.topicId === topicId);
-        if (canonical) {
-          return { title: canonical.title };
-        }
-      }
-    } catch {
-      // Unknown/invalid topicId -> return generic title
-    }
+    return { title: 'Topic' };
   }
-
-  return { title: 'Topic' };
 }
 
 export default async function TopicDetailPage(props: {
@@ -85,6 +65,7 @@ export default async function TopicDetailPage(props: {
     }
     return getTopicDetailForLearner(pool, learner.learnerId, topicId, {
       releaseId: examCtx.releaseId,
+      examCode: examCtx.examCode,
     });
   });
 

@@ -1,3 +1,12 @@
+/**
+ * UI-only Architect Foundations display constants retained exclusively for
+ * `LandingPage` and `CourseOverviewView` Server Components, the learner-copy
+ * scanner, and existing tests until #223 and #224 pass server props.
+ *
+ * Server services MUST read Exam Domains, Mock Exams, weights, counts, and
+ * summaries from versioned server Exam contracts (`src/lib/content/exam-contracts.ts`)
+ * and live releases — enforced statically by `tests/content/server-cutover-guards.test.ts`.
+ */
 import { EXAM_DOMAIN_PLAIN_LINES, type ExamDomainId } from '@/lib/course/learner-copy';
 
 export interface CanonicalExamDomainBlueprint {
@@ -14,17 +23,6 @@ export interface CanonicalExamDomainBlueprint {
 }
 
 export type CanonicalExamDomain = CanonicalExamDomainBlueprint;
-
-export interface CanonicalMockExamBlueprint {
-  formId: string;
-  stableFormId: string;
-  title: string;
-  timeLimitSeconds: number;
-  scenarioCount: number;
-  itemCount: number;
-  displayOrder: number;
-  description: string;
-}
 
 export interface CanonicalExamTopicBlueprint {
   topicId: string;
@@ -125,50 +123,6 @@ export const CANONICAL_EXAM_DOMAINS: readonly CanonicalExamDomainBlueprint[] = [
     plannedTopicCount: 3,
     mockItemTarget: 9,
     v12Additions: ['5.1'],
-  },
-] as const;
-
-export const CANONICAL_MOCK_EXAMS: readonly CanonicalMockExamBlueprint[] = [
-  {
-    formId: 'mock-exam-1',
-    stableFormId: 'mock-exam-1',
-    title: 'Mock exam 1',
-    timeLimitSeconds: 7200,
-    scenarioCount: 4,
-    itemCount: 60,
-    displayOrder: 1,
-    description:
-      'Optional baseline or full-length timed mock exam across 4 enterprise scenarios.',
-  },
-  {
-    formId: 'mock-exam-2',
-    stableFormId: 'mock-exam-2',
-    title: 'Mock exam 2',
-    timeLimitSeconds: 7200,
-    scenarioCount: 4,
-    itemCount: 60,
-    displayOrder: 2,
-    description: 'Original 60-question, 120-minute mock exam without the Tutor across 4 enterprise scenarios.',
-  },
-  {
-    formId: 'mock-exam-3',
-    stableFormId: 'mock-exam-3',
-    title: 'Mock exam 3',
-    timeLimitSeconds: 7200,
-    scenarioCount: 4,
-    itemCount: 60,
-    displayOrder: 3,
-    description: 'Original 60-question, 120-minute mock exam without the Tutor covering all 5 exam areas.',
-  },
-  {
-    formId: 'mock-exam-4',
-    stableFormId: 'mock-exam-4',
-    title: 'Mock exam 4',
-    timeLimitSeconds: 7200,
-    scenarioCount: 4,
-    itemCount: 60,
-    displayOrder: 4,
-    description: 'Final full-length mock exam without the Tutor covering all 30 exam objectives.',
   },
 ] as const;
 

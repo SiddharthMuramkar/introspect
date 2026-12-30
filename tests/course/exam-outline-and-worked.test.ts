@@ -843,7 +843,7 @@ describe('Ticket #208 (208-outline-worked) — Course outline, study order, Mock
       for (const domain of partialHome.examDomains) {
         const spec = demoContract.examDomains.find((d) => d.domainId === domain.domainId)!;
         expect(domain.taskStatementRange).toBe('');
-        expect(domain.plannedTopicCount).toBe(domain.topics.length);
+        expect(domain.plannedTopicCount).toBe(spec.plannedTopicCount);
         expect(domain.plainLine).toBe(spec.plainLabel);
         if (domain.domainId === 'demof-d2' || domain.domainId === 'demof-d6') {
           expect(domain.hasPublishedContent).toBe(true);
@@ -951,11 +951,8 @@ describe('Ticket #208 (208-outline-worked) — Course outline, study order, Mock
       const customContractWithoutPlainLabel: ExamContract = {
         ...demoContract,
         examDomains: demoContract.examDomains.map((d) => ({
-          domainId: d.domainId,
-          title: d.title,
-          weightPercent: d.weightPercent,
+          ...d,
           plainLabel: '',
-          displayOrder: d.displayOrder,
         })),
       };
       const mergedFallbackPlain = buildMergedExamDomains(

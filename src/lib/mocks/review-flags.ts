@@ -1,9 +1,11 @@
 import type { PoolClient } from 'pg';
 import { closeOpenFixRoundsForLearnerInTx } from '@/lib/assessments/fix-rounds';
-import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
-import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import {
+  resolveExamContractForCourse,
+  safeNormalizeExamCode,
+} from '@/lib/course/exam-meta';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
@@ -19,10 +21,6 @@ function toIso(value: Date | string | null | undefined): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-const CANONICAL_DOMAIN_BY_ID = new Map<string, (typeof CANONICAL_EXAM_DOMAINS)[number]>(
-  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d])
-);
-
 interface FallbackDomainMeta {
   code: string;
   title: string;
@@ -30,28 +28,23 @@ interface FallbackDomainMeta {
   displayOrder: number;
 }
 
-function lookupFallbackDomainMeta(domainId: string): FallbackDomainMeta | null {
-  const canonical = CANONICAL_DOMAIN_BY_ID.get(domainId);
-  if (canonical) {
-    return {
-      code: canonical.code,
-      title: canonical.title,
-      weightPercent: canonical.weightPercent,
-      displayOrder: canonical.displayOrder,
-    };
-  }
-  for (const contract of listRegisteredExamContracts()) {
-    const match = contract.examDomains.find((d) => d.domainId === domainId);
-    if (match) {
-      return {
-        code: `D${match.displayOrder}`,
-        title: match.title,
-        weightPercent: match.weightPercent,
-        displayOrder: match.displayOrder,
-      };
-    }
-  }
-  return null;
+function lookupFallbackDomainMetaForExam(
+  examId: string,
+  domainId: string,
+  examGuideVersion?: string | null
+): FallbackDomainMeta | null {
+  const normalizedExam = safeNormalizeExamCode(examId);
+  if (!normalizedExam) return null;
+  const contract = resolveExamContractForCourse(normalizedExam, examGuideVersion);
+  if (!contract) return null;
+  const match = contract.examDomains.find((d) => d.domainId === domainId);
+  if (!match) return null;
+  return {
+    code: match.code?.trim() || `D${match.displayOrder}`,
+    title: match.title,
+    weightPercent: match.weightPercent,
+    displayOrder: match.displayOrder,
+  };
 }
 
 export interface RecordMockResultTxContext {
@@ -169,11 +162,20 @@ export async function recordMockResultAndReviewFlagsInTx(
   );
   const stableFormId = formRes.rows[0]?.stable_form_id ?? ctx.formId;
 
-  const releaseExamRes = await client.query<{ exam_id: string }>(
-    `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+  const releaseExamRes = await client.query<{
+    exam_id: string;
+    exam_guide_version: string | null;
+  }>(
+    `SELECT cr.exam_id, c.exam_guide_version
+       FROM content_releases cr
+       LEFT JOIN courses c
+         ON c.content_release_id = cr.id
+      WHERE cr.id = $1
+      LIMIT 1`,
     [ctx.pinnedContentReleaseId]
   );
   const examId = releaseExamRes.rows[0]?.exam_id ?? 'ccar-f';
+  const examGuideVersion = releaseExamRes.rows[0]?.exam_guide_version ?? null;
 
   // 3. Determine first_attempt vs practice (serialized under learner row FOR UPDATE + partial unique index)
   const priorFirstRes = await client.query<{ attempt_id: string }>(
@@ -322,7 +324,11 @@ export async function recordMockResultAndReviewFlagsInTx(
 
   for (const row of rows) {
     const correct = Boolean(row.is_correct);
-    const fallbackDomain = lookupFallbackDomainMeta(row.domain_id);
+    const fallbackDomain = lookupFallbackDomainMetaForExam(
+      examId,
+      row.domain_id,
+      examGuideVersion
+    );
     const domainDisplayOrder =
       row.domain_display_order !== null
         ? Number(row.domain_display_order)
@@ -361,12 +367,18 @@ export async function recordMockResultAndReviewFlagsInTx(
         existingScenario.total += 1;
         if (correct) existingScenario.correct += 1;
       } else {
+        const archetype = row.scenario_archetype?.trim();
+        if (!archetype) {
+          throw new Error(
+            `Missing scenario archetype for scenario_id "${row.scenario_id}" in release "${ctx.pinnedContentReleaseId}"`
+          );
+        }
         scenarioAgg.set(row.scenario_id, {
           scenarioId: row.scenario_id,
           title: sanitizeHumanTitle(row.scenario_title, 'Scenario', {
             forbiddenIds: [row.scenario_id],
           }),
-          archetype: row.scenario_archetype ?? 'A1',
+          archetype,
           displayOrder:
             row.scenario_display_order !== null ? Number(row.scenario_display_order) : 0,
           correct: correct ? 1 : 0,
@@ -935,7 +947,7 @@ export async function getOpenReviewFlagsForLearner(
   );
 
   const mapped: OpenReviewFlagDTO[] = res.rows.map((row) => {
-    const fallbackDomain = lookupFallbackDomainMeta(row.domain_id);
+    const fallbackDomain = lookupFallbackDomainMetaForExam(normalizedExamId, row.domain_id);
     const domainDisplayOrder =
       row.domain_display_order !== undefined && row.domain_display_order !== null
         ? Number(row.domain_display_order)

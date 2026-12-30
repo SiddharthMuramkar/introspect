@@ -1,7 +1,6 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
-import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
-import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import { resolveExamContractForCourse } from '@/lib/course/exam-meta';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -24,10 +23,6 @@ import {
 export const MAX_MOCK_PRELOADED_ITEMS = 6;
 
 const MAX_CLUSTER_TASK_STATEMENTS = 2;
-
-const CANONICAL_DOMAIN_BY_ID = new Map<string, (typeof CANONICAL_EXAM_DOMAINS)[number]>(
-  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d])
-);
 
 function buildScenarioLookup(mockMeta: MockResultMetadataDTO | null | undefined) {
   const byId = new Map<
@@ -60,7 +55,7 @@ function resolveOfficialSkillTitleForExam(
   ) {
     return trimmedExplicit;
   }
-  const contract = listRegisteredExamContracts().find((c) => c.examCode === examCode);
+  const contract = resolveExamContractForCourse(examCode);
   const fromContract = contract?.taskStatements
     .find((ts) => ts.taskStatementId === tsId)
     ?.title?.trim();
@@ -137,24 +132,13 @@ export function computeTopRecurringGapCluster(
   const domainWeightById = new Map<string, number>();
   const domainMetaById = new Map<string, { code: string; title: string; weightPercent: number }>();
 
-  for (const contract of listRegisteredExamContracts()) {
-    for (const d of contract.examDomains) {
-      if (!domainMetaById.has(d.domainId)) {
-        domainWeightById.set(d.domainId, d.weightPercent);
-        domainMetaById.set(d.domainId, {
-          code: `D${d.displayOrder}`,
-          title: d.title,
-          weightPercent: d.weightPercent,
-        });
-      }
-    }
-  }
-  for (const canonical of CANONICAL_EXAM_DOMAINS) {
-    domainWeightById.set(canonical.domainId, canonical.weightPercent);
-    domainMetaById.set(canonical.domainId, {
-      code: canonical.code,
-      title: canonical.title,
-      weightPercent: canonical.weightPercent,
+  const contract = resolveExamContractForCourse(examCode);
+  for (const d of contract?.examDomains ?? []) {
+    domainWeightById.set(d.domainId, d.weightPercent);
+    domainMetaById.set(d.domainId, {
+      code: d.code?.trim() || `D${d.displayOrder}`,
+      title: d.title,
+      weightPercent: d.weightPercent,
     });
   }
   for (const row of mockMeta?.domainBreakdown ?? []) {
@@ -253,8 +237,7 @@ export function computeTopRecurringGapCluster(
     }
   }
 
-  const primaryDomainMeta =
-    domainMetaById.get(primary.domainId) ?? CANONICAL_DOMAIN_BY_ID.get(primary.domainId);
+  const primaryDomainMeta = domainMetaById.get(primary.domainId);
   const primaryDomainCode = primaryDomainMeta?.code ?? primary.domainId.toUpperCase();
   const primaryDomainTitle = primaryDomainMeta?.title ?? primary.domainId;
 
@@ -351,8 +334,7 @@ export function selectMockExamPreloadedItems(params: {
   const examCode = normalizeExamCode(params.examCode ?? 'ccar-f');
   const isCcarF = examCode === 'ccar-f';
   const contractTimeLimitMinutes =
-    listRegisteredExamContracts().find((c) => c.examCode === examCode)?.mockShape
-      .timeLimitMinutes ?? null;
+    resolveExamContractForCourse(examCode)?.mockShape.timeLimitMinutes ?? null;
   const resolvedTimeLimitMinutes =
     typeof params.timeLimitMinutes === 'number' &&
     Number.isFinite(params.timeLimitMinutes) &&

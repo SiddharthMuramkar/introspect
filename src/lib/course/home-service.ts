@@ -59,11 +59,6 @@ import type {
   OpenReviewFlagDTO,
 } from '@/lib/mocks/types';
 import {
-  CANONICAL_EXAM_DOMAINS,
-  CANONICAL_MOCK_EXAMS,
-  CCAR_F_EXAM_FORMAT,
-} from './blueprint';
-import {
   loadCourseReleaseExamMeta,
   resolveExamCodeFromOutline,
   resolveExamContractForCourse,
@@ -74,7 +69,6 @@ import {
   formatLearnerTitle,
   formatMockExamName,
   formatTopicTestName,
-  getExamDomainPlainLine,
   sanitizeHumanTitle,
 } from './learner-copy';
 import { buildTopicContentSequence } from './topic-order';
@@ -254,6 +248,7 @@ export interface CourseHomeDTO {
 export interface TopicDetailTaskStatementDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   description: string;
   examGuideVersion: string;
   isV12Addition: boolean;
@@ -870,7 +865,6 @@ function findLesson11OrFirstAvailable<TLesson extends StudyOrderLessonLike>(
         l.lesson.lessonId === '1.1'
     ) ??
     orderedLessons.find((l) => l.topicId === 'topic-1-1') ??
-    orderedLessons.find((l) => l.domainId === 'd1') ??
     orderedLessons[0] ??
     null
   );
@@ -1316,10 +1310,7 @@ function resolveFallbackCourseHomePrimaryAction(
   } = input;
 
   const effectiveExamCode: ExamCode = rawExamCode ?? 'ccar-f';
-  const fallbackContract =
-    effectiveExamCode !== 'ccar-f'
-      ? resolveExamContractForCourse(effectiveExamCode)
-      : null;
+  const fallbackContract = resolveExamContractForCourse(effectiveExamCode);
 
   const orderedMocks = [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder);
   const publishedMocks = orderedMocks.filter((m) => m.isPublished);
@@ -1647,9 +1638,7 @@ function resolveFallbackCourseHomePrimaryAction(
   const expectedDomainCount =
     input.contractDomainCount !== undefined
       ? input.contractDomainCount
-      : effectiveExamCode === 'ccar-f'
-        ? CANONICAL_EXAM_DOMAINS.length
-        : (fallbackContract?.examDomains.length ?? examDomains.length);
+      : (fallbackContract?.examDomains.length ?? examDomains.length);
   const allDomainsMastered =
     expectedDomainCount > 0 &&
     examDomains.length >= expectedDomainCount &&
@@ -1676,14 +1665,12 @@ function resolveFallbackCourseHomePrimaryAction(
 
   const fallbackMockQuestionCount =
     input.fallbackMockQuestionCount ??
-    (effectiveExamCode === 'ccar-f'
-      ? CCAR_F_EXAM_FORMAT.scoredQuestions
-      : (fallbackContract?.mockShape.questionsPerMock ?? CCAR_F_EXAM_FORMAT.scoredQuestions));
+    fallbackContract?.mockShape.questionsPerMock ??
+    60;
   const fallbackMockTimeLimitMinutes =
     input.fallbackMockTimeLimitMinutes ??
-    (effectiveExamCode === 'ccar-f'
-      ? CCAR_F_EXAM_FORMAT.timeLimitMinutes
-      : (fallbackContract?.mockShape.timeLimitMinutes ?? CCAR_F_EXAM_FORMAT.timeLimitMinutes));
+    fallbackContract?.mockShape.timeLimitMinutes ??
+    120;
 
   const buildMockExamAction = (): CourseHomePrimaryActionDTO => {
     // Priority 6: Next untouched published Mock Exam, preferring the unsubmitted mock
@@ -2321,44 +2308,6 @@ export function buildMergedExamDomains(
 
   const merged: CourseHomeExamDomainDTO[] = [];
 
-  if (effectiveExamCode === 'ccar-f') {
-    for (const canonical of CANONICAL_EXAM_DOMAINS) {
-      const live = liveDomainsById.get(canonical.domainId);
-      const topics = mapDomainTopics(canonical.domainId, live);
-
-      const totalLessons = topics.reduce((sum, t) => sum + t.totalLessons, 0);
-      const completedLessons = topics.reduce((sum, t) => sum + t.completedLessons, 0);
-      const inProgressLessons = topics.reduce((sum, t) => sum + t.inProgressLessons, 0);
-      const domainFallbackRequired = topics.reduce((sum, t) => sum + t.mastery.requiredSlots, 0);
-      const domainOpenFlags = flagsByDomainId.get(canonical.domainId) ?? [];
-
-      const domainTitle = live?.title ?? canonical.title;
-      merged.push({
-        domainId: canonical.domainId,
-        code: canonical.code,
-        title: domainTitle,
-        plainLine: getExamDomainPlainLine(canonical.domainId) ?? domainTitle,
-        weightPercent: live?.weightPercent ?? canonical.weightPercent,
-        displayOrder: live?.displayOrder ?? canonical.displayOrder,
-        taskStatementRange: canonical.taskStatementRange,
-        plannedTopicCount: canonical.plannedTopicCount,
-        hasPublishedContent: topics.length > 0,
-        totalLessons,
-        completedLessons,
-        inProgressLessons,
-        mastery: toMasterySummary(
-          masterySnapshot?.domainsById[canonical.domainId],
-          domainFallbackRequired
-        ),
-        openReviewFlagCount: domainOpenFlags.length,
-        openReviewFlags: domainOpenFlags,
-        topics,
-      });
-    }
-
-    return merged;
-  }
-
   const contract =
     options?.contract !== undefined
       ? options.contract
@@ -2366,13 +2315,18 @@ export function buildMergedExamDomains(
           effectiveExamCode,
           outline?.course.examGuideVersion
         );
+  const allowUnpublishedMastery =
+    effectiveExamCode === 'ccar-f' || (contract?.plannedMocks?.length ?? 0) > 0;
 
   const orderedSpecs: ReadonlyArray<{
     domainId: string;
+    code: string | null;
     title: string;
     plainLabel: string | null;
     weightPercent: number;
     displayOrder: number;
+    plannedTopicCount: number;
+    taskStatementRange: string;
   }> =
     contract && contract.examDomains.length > 0
       ? [...contract.examDomains]
@@ -2383,10 +2337,16 @@ export function buildMergedExamDomains(
           )
           .map((d) => ({
             domainId: d.domainId,
+            code: d.code?.trim() || null,
             title: d.title,
             plainLabel: d.plainLabel?.trim() || null,
             weightPercent: d.weightPercent,
             displayOrder: d.displayOrder,
+            plannedTopicCount:
+              typeof d.plannedTopicCount === 'number' && Number.isFinite(d.plannedTopicCount)
+                ? d.plannedTopicCount
+                : 0,
+            taskStatementRange: d.taskStatementRange?.trim() || '',
           }))
       : [...(outline?.examDomains ?? [])]
           .sort(
@@ -2396,10 +2356,13 @@ export function buildMergedExamDomains(
           )
           .map((d) => ({
             domainId: d.domainId,
+            code: null,
             title: d.title,
             plainLabel: null,
             weightPercent: d.weightPercent,
             displayOrder: d.displayOrder,
+            plannedTopicCount: 0,
+            taskStatementRange: '',
           }));
 
   for (const spec of orderedSpecs) {
@@ -2418,23 +2381,24 @@ export function buildMergedExamDomains(
 
     merged.push({
       domainId: spec.domainId,
-      code: `D${displayOrder}`,
+      code: spec.code ?? `D${displayOrder}`,
       title: domainTitle,
       plainLine,
       weightPercent: live?.weightPercent ?? spec.weightPercent,
       displayOrder,
-      taskStatementRange: '',
-      plannedTopicCount: topics.length,
+      taskStatementRange: spec.taskStatementRange,
+      plannedTopicCount: spec.plannedTopicCount,
       hasPublishedContent,
       totalLessons,
       completedLessons,
       inProgressLessons,
-      mastery: hasPublishedContent
-        ? toMasterySummary(
-            masterySnapshot?.domainsById[spec.domainId],
-            domainFallbackRequired
-          )
-        : createNotStartedMastery(0),
+      mastery:
+        allowUnpublishedMastery || hasPublishedContent
+          ? toMasterySummary(
+              masterySnapshot?.domainsById[spec.domainId],
+              domainFallbackRequired
+            )
+          : createNotStartedMastery(0),
       openReviewFlagCount: domainOpenFlags.length,
       openReviewFlags: domainOpenFlags,
       topics,
@@ -2456,15 +2420,16 @@ export function buildMockExamSummaries(
   const effectiveExamCode: ExamCode =
     options?.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
   const liveMocks = outline?.mockExams ?? [];
+  const contract =
+    options?.contract !== undefined
+      ? options.contract
+      : resolveExamContractForCourse(
+          effectiveExamCode,
+          outline?.course.examGuideVersion
+        );
+  const plannedMocks = contract?.plannedMocks ?? [];
 
-  if (effectiveExamCode !== 'ccar-f') {
-    const contract =
-      options?.contract !== undefined
-        ? options.contract
-        : resolveExamContractForCourse(
-            effectiveExamCode,
-            outline?.course.examGuideVersion
-          );
+  if (plannedMocks.length === 0) {
     const contractFallbackTimeLimitSeconds = contract
       ? contract.mockShape.timeLimitMinutes * 60
       : 7200;
@@ -2527,8 +2492,8 @@ export function buildMockExamSummaries(
   const liveByFormId = new Map(liveMocks.map((m) => [m.formId, m]));
   const liveByDisplayOrder = new Map(liveMocks.map((m) => [m.displayOrder, m]));
 
-  const canonicalByStableId = new Map(CANONICAL_MOCK_EXAMS.map((m) => [m.stableFormId, m]));
-  const canonicalByDisplayOrder = new Map(CANONICAL_MOCK_EXAMS.map((m) => [m.displayOrder, m]));
+  const plannedByStableId = new Map(plannedMocks.map((m) => [m.stableFormId, m]));
+  const plannedByDisplayOrder = new Map(plannedMocks.map((m) => [m.displayOrder, m]));
 
   const enrich = (base: {
     formId: string;
@@ -2546,9 +2511,9 @@ export function buildMockExamSummaries(
       activeAttempt !== null &&
       activeAttempt.formKind === 'mock_exam' &&
       activeAttempt.formId === base.formId;
-    const canonicalMatch =
-      canonicalByStableId.get(base.stableFormId) ??
-      canonicalByDisplayOrder.get(base.displayOrder);
+    const plannedMatch =
+      plannedByStableId.get(base.stableFormId) ??
+      plannedByDisplayOrder.get(base.displayOrder);
     return {
       ...base,
       title: formatMockExamName({
@@ -2558,8 +2523,8 @@ export function buildMockExamSummaries(
         rawTitle: base.title,
       }),
       description:
-        canonicalMatch?.description ??
-        'Full-length timed mock exam without the Tutor across 4 enterprise scenarios.',
+        plannedMatch?.description ??
+        (base.description?.trim() || NON_CCARF_DEFAULT_MOCK_DESCRIPTION),
       href: `/mocks/${encodeURIComponent(base.formId)}`,
       unlocked: true,
       firstAttemptScore:
@@ -2571,7 +2536,7 @@ export function buildMockExamSummaries(
     };
   };
 
-  if (liveMocks.length >= CANONICAL_MOCK_EXAMS.length) {
+  if (liveMocks.length >= plannedMocks.length) {
     return [...liveMocks]
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map((m) =>
@@ -2591,12 +2556,12 @@ export function buildMockExamSummaries(
   }
 
   const usedLiveIds = new Set<string>();
-  return CANONICAL_MOCK_EXAMS.map((canonical) => {
+  return plannedMocks.map((planned) => {
     const match =
-      liveByStableId.get(canonical.stableFormId) ??
-      liveByFormId.get(canonical.formId) ??
-      liveByDisplayOrder.get(canonical.displayOrder) ??
-      (canonical.displayOrder === 1 && liveMocks.length > 0 && !usedLiveIds.has(liveMocks[0].formId)
+      liveByStableId.get(planned.stableFormId) ??
+      liveByFormId.get(planned.formId) ??
+      liveByDisplayOrder.get(planned.displayOrder) ??
+      (planned.displayOrder === 1 && liveMocks.length > 0 && !usedLiveIds.has(liveMocks[0].formId)
         ? liveMocks[0]
         : undefined);
 
@@ -2610,22 +2575,22 @@ export function buildMockExamSummaries(
         scenarioCount: match.scenarioCount,
         itemCount: match.itemCount,
         scenarios: match.scenarios ?? [],
-        displayOrder: canonical.displayOrder,
+        displayOrder: planned.displayOrder,
         description: match.description,
         isPublished: match.itemCount > 0,
       });
     }
 
     return enrich({
-      formId: canonical.formId,
-      stableFormId: canonical.stableFormId,
-      title: canonical.title,
-      timeLimitSeconds: canonical.timeLimitSeconds,
-      scenarioCount: canonical.scenarioCount,
-      itemCount: canonical.itemCount,
+      formId: planned.formId,
+      stableFormId: planned.stableFormId,
+      title: planned.title,
+      timeLimitSeconds: planned.timeLimitSeconds,
+      scenarioCount: planned.scenarioCount,
+      itemCount: planned.itemCount,
       scenarios: [],
-      displayOrder: canonical.displayOrder,
-      description: canonical.description,
+      displayOrder: planned.displayOrder,
+      description: planned.description,
       isPublished: false,
     });
   });
@@ -2790,7 +2755,7 @@ export async function getCourseHomeForLearner(
     recallSummary,
   ] = canParallelize
     ? await Promise.all([
-        releaseId ? getCourseOutline(db, releaseId) : Promise.resolve(null),
+        releaseId ? getCourseOutline(db, releaseId, initialExamCode) : Promise.resolve(null),
         queryProgress(),
         queryActiveAttempt(),
         queryMastery(initialExamCode),
@@ -2800,7 +2765,7 @@ export async function getCourseHomeForLearner(
         queryRecallSummary(initialExamCode),
       ])
     : [
-        releaseId ? await getCourseOutline(db, releaseId) : null,
+        releaseId ? await getCourseOutline(db, releaseId, initialExamCode) : null,
         await queryProgress(),
         await queryActiveAttempt(),
         await queryMastery(initialExamCode),
@@ -3022,18 +2987,9 @@ export async function getCourseHomeForLearner(
       ? { requestedOpenExam: options.requestedOpenExam }
       : {}),
     topicStudyOrder,
-    contractDomainCount:
-      effectiveExamCode === 'ccar-f'
-        ? CANONICAL_EXAM_DOMAINS.length
-        : (contract?.examDomains.length ?? examDomains.length),
-    fallbackMockQuestionCount:
-      effectiveExamCode === 'ccar-f'
-        ? CCAR_F_EXAM_FORMAT.scoredQuestions
-        : (contract?.mockShape.questionsPerMock ?? CCAR_F_EXAM_FORMAT.scoredQuestions),
-    fallbackMockTimeLimitMinutes:
-      effectiveExamCode === 'ccar-f'
-        ? CCAR_F_EXAM_FORMAT.timeLimitMinutes
-        : (contract?.mockShape.timeLimitMinutes ?? CCAR_F_EXAM_FORMAT.timeLimitMinutes),
+    contractDomainCount: contract?.examDomains.length ?? examDomains.length,
+    fallbackMockQuestionCount: contract?.mockShape.questionsPerMock ?? 60,
+    fallbackMockTimeLimitMinutes: contract?.mockShape.timeLimitMinutes ?? 120,
   });
 
   const publishedTopics = examDomains.reduce((sum, d) => sum + d.topics.length, 0);
@@ -3069,32 +3025,24 @@ export async function getCourseHomeForLearner(
           }
         : null;
 
-  const fallbackCourse =
-    effectiveExamCode === 'ccar-f'
-      ? {
-          courseId: 'ccar-f-v1.2',
-          title: `${CCAR_F_EXAM_FORMAT.examName} (${CCAR_F_EXAM_FORMAT.examReferenceCode} v${CCAR_F_EXAM_FORMAT.examGuideVersion})`,
-          examCode: CCAR_F_EXAM_FORMAT.examCode,
-          examGuideVersion: CCAR_F_EXAM_FORMAT.examGuideVersion,
-          summary: 'Interactive preparation course covering all five exam areas.',
-        }
-      : (() => {
-          const guideVersion =
-            effectiveGuideVersion ?? contract?.guideVersion ?? '1.0';
-          const courseExamCode = effectiveExamCode.toUpperCase();
-          const courseTitle = contract
-            ? `${contract.fullName} (${contract.blueprintLabel})`
-            : courseExamCode;
-          return {
-            courseId: `${effectiveExamCode}-v${guideVersion}`,
-            title: courseTitle,
-            examCode: courseExamCode,
-            examGuideVersion: guideVersion,
-            summary: contract
-              ? `Interactive preparation course for ${contract.fullName}.`
-              : `Interactive preparation course for ${courseExamCode}.`,
-          };
-        })();
+  const fallbackCourse = (() => {
+    const guideVersion = effectiveGuideVersion ?? contract?.guideVersion ?? '1.0';
+    const courseExamCode = effectiveExamCode.toUpperCase();
+    const courseTitle = contract
+      ? `${contract.fullName} (${contract.blueprintLabel})`
+      : courseExamCode;
+    return {
+      courseId: `${effectiveExamCode}-v${guideVersion}`,
+      title: courseTitle,
+      examCode: courseExamCode,
+      examGuideVersion: guideVersion,
+      summary:
+        contract?.courseSummary?.trim() ||
+        (contract
+          ? `Interactive preparation course for ${contract.fullName}.`
+          : `Interactive preparation course for ${courseExamCode}.`),
+    };
+  })();
 
   const dto: CourseHomeDTO = {
     learnerId,
@@ -3107,7 +3055,9 @@ export async function getCourseHomeForLearner(
       examCode: outline?.course.examCode ?? fallbackCourse.examCode,
       examGuideVersion:
         outline?.course.examGuideVersion ?? fallbackCourse.examGuideVersion,
-      summary: outline?.course.summary ?? fallbackCourse.summary,
+      summary: outline?.course.summary?.trim()
+        ? outline.course.summary
+        : fallbackCourse.summary,
     },
     primaryAction,
     openReviewFlags,
@@ -3308,7 +3258,7 @@ export async function getTopicDetailForLearner(
   db: DbQueryable,
   learnerId: string,
   topicId: string,
-  options?: { releaseId?: string }
+  options?: { releaseId?: string; examCode?: ExamCode }
 ): Promise<TopicDetailDTO | null> {
   const cleanTopicId = topicId.trim();
   if (!cleanTopicId) return null;
@@ -3316,12 +3266,31 @@ export async function getTopicDetailForLearner(
   // Finalize overdue timed Mock Exams first so freshly raised review suggestions appear immediately
   await ensureOverdueAttemptsFinalized(learnerId, db);
 
-  const outline = await getCourseOutline(db, options?.releaseId);
+  let targetReleaseId = options?.releaseId;
+  let releaseMeta: Awaited<ReturnType<typeof loadCourseReleaseExamMeta>> = null;
+  if (targetReleaseId) {
+    releaseMeta = await loadCourseReleaseExamMeta(db, targetReleaseId);
+  } else {
+    const activePair = await getActiveReleasePair(db, options?.examCode ?? 'ccar-f');
+    targetReleaseId = activePair?.contentReleaseId;
+    releaseMeta = await loadCourseReleaseExamMeta(db, targetReleaseId);
+  }
+  if (!targetReleaseId) return null;
+
+  const targetExamCode: ExamCode =
+    options?.examCode ?? releaseMeta?.examCode ?? 'ccar-f';
+  const outline = await getCourseOutline(db, targetReleaseId, targetExamCode);
   if (!outline) return null;
 
-  const releaseMeta = await loadCourseReleaseExamMeta(db, outline.contentReleaseId);
   const effectiveExamCode: ExamCode =
-    releaseMeta?.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
+    options?.examCode ??
+    releaseMeta?.examCode ??
+    resolveExamCodeFromOutline(outline) ??
+    targetExamCode;
+  const contract = resolveExamContractForCourse(
+    effectiveExamCode,
+    releaseMeta?.examGuideVersion ?? outline.course.examGuideVersion
+  );
   const topicStudyOrder = releaseMeta?.topicStudyOrder ?? null;
 
   let matchedDomain: CourseOutlineDTO['examDomains'][number] | null = null;
@@ -3660,20 +3629,30 @@ export async function getTopicDetailForLearner(
     };
   });
 
+  const contractTsById = new Map(
+    (contract?.taskStatements ?? []).map((ts) => [ts.taskStatementId, ts])
+  );
   const tsLookup = new Map(
-    matchedDomain.taskStatements.map((ts) => [ts.taskStatementId, ts])
+    outline.examDomains.flatMap((domain) =>
+      domain.taskStatements.map((ts) => [ts.taskStatementId, ts] as const)
+    )
   );
   const taskStatements: TopicDetailTaskStatementDTO[] = matchedTopic.taskStatementIds.map(
     (tsId) => {
       const found = tsLookup.get(tsId);
+      const contractTs = contractTsById.get(tsId);
+      const learnerLabel =
+        found?.learnerLabel?.trim() || contractTs?.learner_label?.trim() || null;
       return {
         taskStatementId: tsId,
-        title: found?.title ?? `Exam objective ${tsId}`,
+        title: found?.title ?? contractTs?.title ?? `Exam objective ${tsId}`,
+        ...(learnerLabel ? { learnerLabel } : {}),
         description: found?.description ?? '',
         examGuideVersion:
           found?.examGuideVersion ??
           outline.course.examGuideVersion ??
-          CCAR_F_EXAM_FORMAT.examGuideVersion,
+          contract?.guideVersion ??
+          '',
         isV12Addition: found?.isV12Addition ?? false,
       };
     }
@@ -3721,10 +3700,9 @@ export async function getTopicDetailForLearner(
     debriefUrl: `/attempts/${encodeURIComponent(row.attempt_id)}/debrief`,
   }));
 
-  const canonicalDomain =
-    effectiveExamCode === 'ccar-f'
-      ? CANONICAL_EXAM_DOMAINS.find((d) => d.domainId === matchedDomain.domainId)
-      : undefined;
+  const contractDomain = contract?.examDomains.find(
+    (d) => d.domainId === matchedDomain.domainId
+  );
 
   const dto: TopicDetailDTO = {
     learnerId,
@@ -3732,10 +3710,7 @@ export async function getTopicDetailForLearner(
     activeAttempt,
     examDomain: {
       domainId: matchedDomain.domainId,
-      code:
-        effectiveExamCode === 'ccar-f'
-          ? (canonicalDomain?.code ?? matchedDomain.domainId.toUpperCase())
-          : `D${matchedDomain.displayOrder}`,
+      code: contractDomain?.code?.trim() || `D${matchedDomain.displayOrder}`,
       title: matchedDomain.title,
       weightPercent: matchedDomain.weightPercent,
       displayOrder: matchedDomain.displayOrder,

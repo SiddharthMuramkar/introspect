@@ -221,6 +221,20 @@ describe('Which simulator may open on a Step (#167)', () => {
     const fakePool = {
       query: async (sql: string, params?: unknown[]) => {
         calls.push({ sql, params });
+        if (sql.includes('FROM active_release')) {
+          return {
+            rows: [
+              {
+                singleton_id: 90,
+                exam_id: 'demo-f',
+                content_release_id: 'rel_demo_live',
+                pinecone_namespace: 'ns_demo_live',
+                live_since: null,
+                exam_guide_version: '1.0',
+              },
+            ],
+          };
+        }
         return { rows: [{ asset_json: loopSim }] };
       },
     };
@@ -230,9 +244,11 @@ describe('Which simulator may open on a Step (#167)', () => {
       'rel_demo_live',
       { examCode: 'DEMO-F', requireLiveRelease: true, sanitizeNonHome: true }
     );
-    expect(calls[0].sql).toContain('INNER JOIN active_release ar');
-    expect(calls[0].sql).toContain('ar.exam_id = $2');
-    expect(calls[0].params).toEqual(['rel_demo_live', 'demo-f']);
+    expect(calls.some((c) => c.sql.includes('FROM active_release'))).toBe(true);
+    const assetCall = calls.find((c) => c.sql.includes('FROM lesson_assets'));
+    expect(assetCall?.sql).toContain('INNER JOIN content_releases cr');
+    expect(assetCall?.sql).toContain('cr.exam_id = $2');
+    expect(assetCall?.params).toEqual(['rel_demo_live', 'demo-f']);
     expect(sanitized).toHaveLength(1);
     expect(sanitized[0].title).toBe('Loop Lab');
     expect(sanitized[0].scenario_summary).not.toMatch(/Exam\s+objectives?/i);
@@ -240,6 +256,16 @@ describe('Which simulator may open on a Step (#167)', () => {
     // Original object untouched
     expect(loopSim.title).toContain('Exam objective 1.1');
     expect(loopSim.scenario_summary).toContain('Exam objective 1.1 trap:');
+
+    // Non-live release is rejected via exam-visibility without querying lesson_assets
+    calls.length = 0;
+    const superseded = await loadReleaseSimulatorAssets(
+      fakePool as unknown as Parameters<typeof loadReleaseSimulatorAssets>[0],
+      'rel_demo_superseded',
+      { examCode: 'DEMO-F', requireLiveRelease: true, sanitizeNonHome: true }
+    );
+    expect(superseded).toEqual([]);
+    expect(calls.some((c) => c.sql.includes('FROM lesson_assets'))).toBe(false);
   });
 });
 
