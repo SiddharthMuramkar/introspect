@@ -1416,13 +1416,12 @@ export function ProductionLessonWorkspace({
     setHasUnseenTutorBelow(false);
   }, []);
 
-  const openTutorSheet = useCallback(() => {
+  const openTutorSheet = useCallback((trigger?: HTMLElement | null) => {
     if (stateRef.current.isDesktop) return;
     savedLessonScrollTopRef.current = lessonScrollRef.current?.scrollTop ?? 0;
-    savedFocusBeforeSheetRef.current =
-      document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-        ? document.activeElement
-        : null;
+    const focused = document.activeElement;
+    savedFocusBeforeSheetRef.current = trigger ??
+      (focused instanceof HTMLElement && focused !== document.body ? focused : null);
     pressedTutorBackdropRef.current = false;
     setMobileTutorUnreadCount(0);
     setTutorSheetOpen(true);
@@ -4924,7 +4923,7 @@ export function ProductionLessonWorkspace({
         tutorBusy={tutorBusy}
         fixStepAction={fixStepAction}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
-        onOpenTutorSheet={openTutorSheet}
+        onOpenTutorSheet={() => openTutorSheet(openTutorSheetBtnRef.current)}
         onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
         onAdvanceStep={(fromBeatIndex) => void handleAdvanceStep(fromBeatIndex)}
         onStartQuiz={handleStartQuiz}

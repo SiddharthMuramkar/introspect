@@ -822,7 +822,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await expect(sheet).toHaveCount(0);
       await expect(askBtn).toBeFocused();
 
-      await askBtn.click();
+      // Touch activation can open the sheet without focusing its trigger first.
+      await page.getByTestId('step-next-button').focus();
+      await askBtn.evaluate((button) => (button as HTMLButtonElement).click());
       await close.focus();
       await page.keyboard.press('Shift+Tab');
       expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
