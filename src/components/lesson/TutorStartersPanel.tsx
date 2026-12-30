@@ -56,32 +56,37 @@ export interface TutorStartersPanelProps {
   starters: string[];
   hasAskedOnStep: boolean;
   disabled: boolean;
+  showActions?: boolean;
   showAnotherWayDisabled: boolean;
   composerRef?: React.RefObject<HTMLTextAreaElement | null>;
   onSelectStarter: (prompt: string) => void;
   onShowAnotherWay: () => void;
   initialExpanded?: boolean;
+  children?: (content: TutorStartersContent) => React.ReactNode;
+}
+
+export interface TutorStartersContent {
+  questions: React.ReactNode;
+  actions: React.ReactNode;
 }
 
 const STARTER_BUTTON_CLASS =
-  'group -mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10';
+  'group -mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-10';
 
-const SHOW_ANOTHER_WAY_FULL_CLASS =
-  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-ink-muted hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10';
-
-const COMPACT_ACTION_BUTTON_CLASS =
-  'inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-note font-medium text-ink-body transition-colors hover:border-ink-muted hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9';
+const TUTOR_ACTION_CLASS = 'btn-quiet min-h-11 gap-1 px-1.5 text-note leading-tight lg:min-h-10';
 
 export function TutorStartersPanel({
   stepKey,
   starters,
   hasAskedOnStep,
   disabled,
+  showActions = true,
   showAnotherWayDisabled,
   composerRef,
   onSelectStarter,
   onShowAnotherWay,
   initialExpanded,
+  children,
 }: TutorStartersPanelProps) {
   const startersRegionId = useId();
   const startersContainerRef = useRef<HTMLDivElement | null>(null);
@@ -198,16 +203,10 @@ export function TutorStartersPanel({
     setExpandedOverride((current) => (hasAskedOnStep && current !== true ? true : null));
   }, [hasAskedOnStep]);
 
-  const actionRowClass = showToggleRow
-    ? `flex flex-wrap items-center gap-1.5${showStarters ? ' mt-2' : ''}`
-    : showStarters
-      ? 'mt-2'
-      : undefined;
-
-  return (
-    <div className={showToggleRow ? 'mb-2' : 'mb-3'}>
+  const questions = starters.length > 0 && (
+    <div id={startersRegionId} hidden={!showStarters}>
       {showStarters && (
-        <div id={startersRegionId}>
+        <>
           <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
           <div
             ref={startersContainerRef}
@@ -253,40 +252,50 @@ export function TutorStartersPanel({
               </button>
             ))}
           </div>
-        </div>
+        </>
+      )}
+    </div>
+  );
+
+  const actions = showActions && (
+    <div className="flex flex-wrap items-center gap-x-2">
+      {showToggleRow && (
+        <button
+          key="starters-toggle"
+          type="button"
+          aria-expanded={!isFolded}
+          aria-controls={startersRegionId}
+          onClick={handleToggleExpanded}
+          data-testid="tutor-starters-toggle"
+          className={TUTOR_ACTION_CLASS}
+        >
+          <span>Suggested questions</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-3.5 shrink-0 motion-safe:transition-transform ${!isFolded ? 'rotate-180' : ''}`}
+          />
+        </button>
       )}
 
-      <div className={actionRowClass}>
-        {showToggleRow && (
-          <button
-            key="starters-toggle"
-            type="button"
-            aria-expanded={!isFolded}
-            aria-controls={!isFolded ? startersRegionId : undefined}
-            onClick={handleToggleExpanded}
-            data-testid="tutor-starters-toggle"
-            className={COMPACT_ACTION_BUTTON_CLASS}
-          >
-            <span>Suggested questions</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={`size-3.5 shrink-0 transition-transform ${!isFolded ? 'rotate-180' : ''}`}
-            />
-          </button>
-        )}
+      <button
+        key="show-another-way"
+        type="button"
+        disabled={showAnotherWayDisabled}
+        onClick={onShowAnotherWay}
+        data-testid="show-another-way-button"
+        className={TUTOR_ACTION_CLASS}
+      >
+        <Layers aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+        <span>Show me another way</span>
+      </button>
+    </div>
+  );
 
-        <button
-          key="show-another-way"
-          type="button"
-          disabled={showAnotherWayDisabled}
-          onClick={onShowAnotherWay}
-          data-testid="show-another-way-button"
-          className={showToggleRow ? COMPACT_ACTION_BUTTON_CLASS : SHOW_ANOTHER_WAY_FULL_CLASS}
-        >
-          <Layers aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
-          <span>Show me another way</span>
-        </button>
-      </div>
+  if (children) return children({ questions, actions });
+  return (
+    <div>
+      {questions}
+      {actions}
     </div>
   );
 }

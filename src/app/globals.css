@@ -581,7 +581,11 @@
     font-weight: 600;
   }
 
-  .prose-tutor :is(th, td) code {
+  .prose-tutor .prose-table-wrap :is(th, td) code {
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    white-space: nowrap;
     overflow-wrap: normal;
     word-break: normal;
   }
@@ -686,15 +690,16 @@
     justify-content: center;
     min-width: 1.5rem;
     min-height: 1.5rem;
-    margin-inline: 0.1875rem;
-    padding: 0.1875rem 0.375rem;
-    border-radius: 0.375rem;
+    margin-inline: 0.125rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
     background-color: var(--color-raised);
     color: var(--color-accent);
     font-size: var(--text-note);
+    font-variant-numeric: tabular-nums;
     font-weight: 500;
     line-height: 1;
-    vertical-align: super;
+    vertical-align: baseline;
     cursor: pointer;
   }
 
@@ -949,6 +954,49 @@
 
   dialog:modal::backdrop {
     background-color: var(--color-dialog-scrim);
+  }
+}
+
+.lesson-tutor-sheet:modal {
+  display: flex;
+  flex-direction: column;
+  inset: auto 0 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: min(92dvh, 100dvh - 2.5rem);
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-width: 1px 0 0;
+  border-radius: 1rem 1rem 0 0;
+}
+
+.lesson-tutor-sheet:modal::backdrop {
+  background-color: var(--color-dialog-scrim);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: var(--color-glass-opaque);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: var(--color-glass-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

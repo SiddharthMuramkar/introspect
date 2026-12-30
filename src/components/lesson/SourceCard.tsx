@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import type { CitationRecord } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { formatSourceCardExcerpt } from '@/lib/lesson/source-card-excerpt';
@@ -35,46 +35,31 @@ export function SourceCard({
       aria-labelledby="source-card-title"
       className="source-card max-sm:bottom-20 backdrop:bg-canvas/60 sm:backdrop:bg-transparent"
     >
-      <div className="border-b border-line pb-2.5">
-        <p className="inline-flex items-center gap-1.5 text-note font-medium text-ink-muted">
-          <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-          <span>Verified source</span>
-        </p>
+      <div>
+        {verifiedUrl && <p className="text-note font-medium text-ink-muted">Verified source</p>}
         <p id="source-card-title" className="mt-1 font-semibold text-ink">
           {name ? name.page : 'Source not available'}
         </p>
         {name?.section && <p className="mt-0.5 text-note text-ink-faint">{name.section}</p>}
       </div>
-      {citation && (
-        <>
-          {cleanedExcerpt.length > 0 && (
-            <div
-              role="region"
-              aria-label="Source excerpt"
-              className="mt-3 max-h-56 overflow-y-auto rounded-r-md border-l-2 border-line-strong bg-surface py-2 pr-2.5 pl-3 text-ui leading-relaxed text-ink-muted whitespace-pre-wrap break-words"
-              tabIndex={0}
-              data-testid="source-card-excerpt"
-            >
-              {cleanedExcerpt}
-            </div>
-          )}
-          {verifiedUrl && (
-            <p
-              className="mt-2.5 truncate text-note text-ink-faint"
-              data-testid="source-card-url"
-            >
-              {verifiedUrl}
-            </p>
-          )}
-        </>
+      {cleanedExcerpt.length > 0 && (
+        <div
+          role="region"
+          aria-label="Source excerpt"
+          className="mt-3 max-h-56 overflow-y-auto overscroll-contain border-s-2 border-line-strong ps-3 text-ui leading-relaxed text-ink-body whitespace-pre-wrap break-words"
+          tabIndex={0}
+          data-testid="source-card-excerpt"
+        >
+          {cleanedExcerpt}
+        </div>
       )}
-      <div className="mt-3 flex items-center justify-between gap-5 border-t border-line pt-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 border-t border-line pt-1">
         {verifiedUrl ? (
           <a
             href={verifiedUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-0"
+            className="inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
           >
             <span>Read official docs</span>
             <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
@@ -86,7 +71,7 @@ export function SourceCard({
           type="button"
           popoverTarget={SOURCE_CARD_ID}
           popoverTargetAction="hide"
-          className="btn-quiet"
+          className="btn-quiet min-h-11 min-w-11 justify-center lg:min-h-10"
         >
           Close
         </button>
