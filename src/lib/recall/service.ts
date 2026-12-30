@@ -166,7 +166,14 @@ export async function loadRecallReleaseCatalog(
          l.title,
          NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
          l.blueprint_json,
-         (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order
+         CASE
+           WHEN tso.topic_study_rank IS NOT NULL
+             THEN (tso.topic_study_rank * 100 + COALESCE(l.display_order, 0))
+           WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+             AND jsonb_array_length(c.metadata_json->'topic_study_order') > 0
+             THEN (1000000 + COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0))
+           ELSE (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0))
+         END AS curriculum_order
        FROM lessons l
        LEFT JOIN topics t
          ON t.content_release_id = l.content_release_id
@@ -174,6 +181,20 @@ export async function loadRecallReleaseCatalog(
        LEFT JOIN exam_domains d
          ON d.content_release_id = t.content_release_id
         AND d.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = d.content_release_id
+        AND c.course_id = d.course_id
+       LEFT JOIN LATERAL (
+         SELECT MIN(ord.ordinality)::int AS topic_study_rank
+           FROM jsonb_array_elements_text(
+             CASE
+               WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+                 THEN c.metadata_json->'topic_study_order'
+               ELSE '[]'::jsonb
+             END
+           ) WITH ORDINALITY AS ord(topic_id, ordinality)
+          WHERE BTRIM(ord.topic_id) = l.topic_id
+       ) tso ON TRUE
       WHERE l.content_release_id = $1`,
       [contentReleaseId]
     );

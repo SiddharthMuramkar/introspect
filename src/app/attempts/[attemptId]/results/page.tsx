@@ -94,6 +94,12 @@ export default async function AttemptResultsPage(props: {
               ? {
                   targetReleaseId: visibility.activeReleaseId,
                   isCourseOpen: visibility.isCourseOpen,
+                  ...(visibility.resolution?.exam?.examCode
+                    ? { examId: visibility.resolution.exam.examCode }
+                    : {}),
+                  ...(visibility.includeExamParam !== undefined
+                    ? { includeExamParam: visibility.includeExamParam }
+                    : {}),
                 }
               : {}),
           });
@@ -117,6 +123,12 @@ export default async function AttemptResultsPage(props: {
                 ? {
                     targetReleaseId: visibility.activeReleaseId,
                     isCourseOpen: visibility.isCourseOpen,
+                    ...(visibility.resolution?.exam?.examCode
+                      ? { examId: visibility.resolution.exam.examCode }
+                      : {}),
+                    ...(visibility.includeExamParam !== undefined
+                      ? { includeExamParam: visibility.includeExamParam }
+                      : {}),
                   }
                 : {}),
             })

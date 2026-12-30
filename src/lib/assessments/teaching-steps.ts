@@ -423,11 +423,16 @@ export function selectMostMissedTeachingStep(
  * existing results CTA behavior is preserved unchanged.
  */
 export function selectTopicTestPrimaryStepCta(
-  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'>,
+  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'> & {
+    lessonOrderById?: LessonOrderLookup;
+  },
   lessonOrderById?: LessonOrderLookup
 ): ResultsTeachingStepDTO | null {
   if (results.accuracyPct >= 80) return null;
-  return selectMostMissedTeachingStep(results.items, lessonOrderById);
+  return selectMostMissedTeachingStep(
+    results.items,
+    lessonOrderById ?? results.lessonOrderById
+  );
 }
 
 /**

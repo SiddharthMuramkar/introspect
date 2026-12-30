@@ -1,17 +1,27 @@
 import crypto from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { activeReleaseForExam } from '@/lib/content/exam-visibility';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import { isPoolInstance, type DbQueryable } from '@/lib/content/projections';
 import { lockLearnerRow, resolveAuthoritativeTxNow } from '@/lib/db/learner-lock';
 import { withPoolTransaction } from '@/lib/db/pool';
+import {
+  buildFixRoundCourseFallbackHref,
+  buildFixRoundLessonStepHref,
+  buildFixRoundMockHref,
+  buildFixRoundResultsHref,
+  normalizeFixRoundExamId,
+  type FixRoundLinkContext,
+} from '@/lib/fix-rounds/links';
 import { analyzeMockExamScenarios } from '@/lib/mocks/scenarios';
-import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
+import {
+  getLearnerMockResultsByForm,
+  getMockResultMetadataForAttempt,
+} from '@/lib/mocks/service';
 import type { MockExamScenarioSummaryDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
   getAttemptResultsForLearner,
   loadReleaseLessonTeachingCatalog,
 } from './grading';
-import { buildTeachingStepHref } from './teaching-steps';
 import type {
   ActiveFixRoundDTO,
   AttemptFixRoundStateDTO,
@@ -24,6 +34,15 @@ import type {
   TopicTestFixRoundSummaryDTO,
 } from './types';
 
+export {
+  buildFixRoundCourseFallbackHref,
+  buildFixRoundLessonStepHref,
+  buildFixRoundMockHref,
+  buildFixRoundResultsHref,
+  normalizeFixRoundExamId,
+  type FixRoundLinkContext,
+};
+
 export interface SelectFixRoundStepsParams {
   items: ReadonlyArray<{
     itemPosition: number;
@@ -31,6 +50,8 @@ export interface SelectFixRoundStepsParams {
     teachingSteps?: ReadonlyArray<ResultsTeachingStepDTO>;
   }>;
   maxSteps: number;
+  examId?: string | null;
+  includeExamParam?: boolean;
 }
 
 export interface SelectFixRoundStepsResult {
@@ -94,7 +115,10 @@ export function selectFixRoundSteps(
         typeof step.beatIndex === 'number' && Number.isFinite(step.beatIndex)
           ? step.beatIndex
           : Number.MAX_SAFE_INTEGER;
-      const href = step.href || buildTeachingStepHref(lessonId, beatId);
+      const href = buildFixRoundLessonStepHref(lessonId, beatId, {
+        examId: params.examId,
+        includeExamParam: params.includeExamParam,
+      });
 
       const existing = candidatesByKey.get(key);
       if (existing) {
@@ -233,6 +257,7 @@ export function formatNextFixButtonLabel(currentIndex: number, totalSteps: numbe
 interface RawFixRoundRow {
   id: string;
   learner_id: string;
+  exam_id: string;
   source_attempt_id: string;
   source_kind: 'mock_exam' | 'topic_test';
   status: 'open' | 'completed' | 'stopped';
@@ -240,7 +265,10 @@ interface RawFixRoundRow {
   current_index: number;
 }
 
-function parseFixRoundSteps(raw: unknown): FixRoundStepDTO[] {
+function parseFixRoundSteps(
+  raw: unknown,
+  linkCtx?: FixRoundLinkContext
+): FixRoundStepDTO[] {
   if (!Array.isArray(raw)) return [];
   const out: FixRoundStepDTO[] = [];
   for (const entry of raw) {
@@ -249,24 +277,29 @@ function parseFixRoundSteps(raw: unknown): FixRoundStepDTO[] {
     const lessonId = typeof obj.lessonId === 'string' ? obj.lessonId : '';
     const beatId = typeof obj.beatId === 'string' ? obj.beatId : '';
     if (!lessonId || !beatId) continue;
+    // Always ignore any stored `href` in `fix_rounds.steps_json` and rebuild via the
+    // shared link helper from `(lessonId, beatId, examId, includeExamParam)`.
     out.push({
       lessonId,
       beatId,
       stepTitle: typeof obj.stepTitle === 'string' ? obj.stepTitle : '',
       lessonTitle: typeof obj.lessonTitle === 'string' ? obj.lessonTitle : '',
-      href:
-        typeof obj.href === 'string' && obj.href.length > 0
-          ? obj.href
-          : buildTeachingStepHref(lessonId, beatId),
+      href: buildFixRoundLessonStepHref(lessonId, beatId, linkCtx),
       reviewedAt: typeof obj.reviewedAt === 'string' ? obj.reviewedAt : null,
     });
   }
   return out;
 }
 
-function toActiveFixRoundDTO(row: RawFixRoundRow): ActiveFixRoundDTO | null {
+function toActiveFixRoundDTO(
+  row: RawFixRoundRow,
+  options?: { includeExamParam?: boolean }
+): ActiveFixRoundDTO | null {
   if (row.status !== 'open') return null;
-  const steps = parseFixRoundSteps(row.steps_json);
+  const steps = parseFixRoundSteps(row.steps_json, {
+    examId: row.exam_id,
+    includeExamParam: options?.includeExamParam,
+  });
   if (steps.length === 0) return null;
   const currentIndex = Number(row.current_index);
   const currentStep = steps[currentIndex];
@@ -282,8 +315,14 @@ function toActiveFixRoundDTO(row: RawFixRoundRow): ActiveFixRoundDTO | null {
   };
 }
 
-function toAttemptFixRoundStateDTO(row: RawFixRoundRow): AttemptFixRoundStateDTO {
-  const steps = parseFixRoundSteps(row.steps_json);
+function toAttemptFixRoundStateDTO(
+  row: RawFixRoundRow,
+  options?: { includeExamParam?: boolean }
+): AttemptFixRoundStateDTO {
+  const steps = parseFixRoundSteps(row.steps_json, {
+    examId: row.exam_id,
+    includeExamParam: options?.includeExamParam,
+  });
   const currentIndex = Number(row.current_index);
   return {
     roundId: row.id,
@@ -295,25 +334,15 @@ function toAttemptFixRoundStateDTO(row: RawFixRoundRow): AttemptFixRoundStateDTO
   };
 }
 
-function buildResultsHref(attemptId: string): string {
-  return `/attempts/${encodeURIComponent(attemptId)}/results`;
-}
-
-async function resolveSameExamActiveReleaseId(
-  db: DbQueryable,
-  pinnedContentReleaseId: string | null
-): Promise<string | null> {
-  if (!pinnedContentReleaseId) {
-    const active = await activeReleaseForExam('ccar-f', db);
-    return active?.releaseId ?? null;
-  }
-  const relRes = await db.query<{ exam_id: string }>(
-    `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
-    [pinnedContentReleaseId]
+function isLegacyOneOpenFixRoundConflict(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const pgErr = err as { code?: string; constraint?: string; message?: string };
+  if (pgErr.code !== '23505') return false;
+  if (pgErr.constraint === 'fix_rounds_one_open_per_learner_idx') return true;
+  return (
+    typeof pgErr.message === 'string' &&
+    pgErr.message.includes('fix_rounds_one_open_per_learner_idx')
   );
-  const examId = relRes.rows[0]?.exam_id ?? null;
-  const active = examId ? await activeReleaseForExam(examId, db) : null;
-  return active?.releaseId ?? pinnedContentReleaseId;
 }
 
 async function enrichItemsWithCatalogMetadata(
@@ -349,11 +378,22 @@ async function enrichItemsWithCatalogMetadata(
     }));
   }
 
-  const targetReleaseId =
-    targetReleaseIdOverride ??
-    (await resolveSameExamActiveReleaseId(db, pinnedContentReleaseId)) ??
-    pinnedContentReleaseId;
-  const catalog = await loadReleaseLessonTeachingCatalog(db, targetReleaseId);
+  // Strictly use caller-supplied target release falling back to `pinnedContentReleaseId`
+  // (NEVER querying `active_release` inside Fix Rounds).
+  const targetReleaseId = targetReleaseIdOverride ?? pinnedContentReleaseId;
+  const [targetCatalog, pinnedCatalog] = isPoolInstance(db)
+    ? await Promise.all([
+        loadReleaseLessonTeachingCatalog(db, targetReleaseId),
+        targetReleaseId === pinnedContentReleaseId
+          ? Promise.resolve(null)
+          : loadReleaseLessonTeachingCatalog(db, pinnedContentReleaseId),
+      ])
+    : [
+        await loadReleaseLessonTeachingCatalog(db, targetReleaseId),
+        targetReleaseId === pinnedContentReleaseId
+          ? null
+          : await loadReleaseLessonTeachingCatalog(db, pinnedContentReleaseId),
+      ];
 
   return items.map((item) => {
     if (item.isCorrect || !item.teachingSteps || item.teachingSteps.length === 0) {
@@ -368,7 +408,8 @@ async function enrichItemsWithCatalogMetadata(
       itemPosition: item.itemPosition,
       isCorrect: item.isCorrect,
       teachingSteps: item.teachingSteps.map((step) => {
-        const entry = catalog.get(step.lessonId);
+        const entry =
+          targetCatalog.get(step.lessonId) ?? pinnedCatalog?.get(step.lessonId);
         if (!entry) return step;
         return {
           ...step,
@@ -389,21 +430,25 @@ async function enrichItemsWithCatalogMetadata(
 }
 
 /**
- * Stops any open Fix Round for `learnerId` inside the caller's locked transaction.
+ * Stops any open Fix Round for `(learnerId, examId)` inside the caller's locked transaction.
+ * Never touches open Fix Rounds belonging to another exam.
  */
 export async function closeOpenFixRoundsForLearnerInTx(
   client: PoolClient,
   learnerId: string,
+  examId: string,
   now: Date
 ): Promise<number> {
+  const normalizedExamId = normalizeFixRoundExamId(examId);
   const res = await client.query(
     `UPDATE fix_rounds
         SET status = 'stopped',
-            stopped_at = $2,
-            updated_at = $2
+            stopped_at = $3,
+            updated_at = $3
       WHERE learner_id = $1
+        AND exam_id = $2
         AND status = 'open'`,
-    [learnerId, now]
+    [learnerId, normalizedExamId, now]
   );
   return res.rowCount ?? 0;
 }
@@ -424,12 +469,58 @@ export type StartFixRoundOutcome =
 
 export async function startFixRoundForAttempt(
   pool: Pool,
-  params: { learnerId: string; attemptId: string }
+  params: {
+    learnerId: string;
+    attemptId: string;
+    targetReleaseId?: string | null;
+    examId?: string | null;
+    includeExamParam?: boolean;
+  }
 ): Promise<StartFixRoundOutcome> {
+  const cleanAttemptId = params.attemptId.trim();
+  if (!cleanAttemptId) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'attempt_not_found',
+      message: 'Attempt not found.',
+    };
+  }
+
+  // Look up pinned release and authoritative exam_id upfront so getAttemptResultsForLearner
+  // receives an explicit `activeReleaseId` and Fix Rounds execute ZERO `active_release` queries.
+  const attemptMetaRes = await pool.query<{
+    pinned_content_release_id: string;
+    exam_id: string;
+  }>(
+    `SELECT a.pinned_content_release_id, cr.exam_id
+       FROM attempts a
+       JOIN content_releases cr
+         ON cr.id = a.pinned_content_release_id
+      WHERE a.id = $1
+        AND a.learner_id = $2
+      LIMIT 1`,
+    [cleanAttemptId, params.learnerId]
+  );
+  const attemptMeta = attemptMetaRes.rows[0];
+  if (!attemptMeta) {
+    return {
+      ok: false,
+      status: 404,
+      error: 'attempt_not_found',
+      message: 'Attempt not found.',
+    };
+  }
+
+  const effectiveTargetReleaseId =
+    params.targetReleaseId ?? attemptMeta.pinned_content_release_id;
+  const derivedExamId = normalizeFixRoundExamId(attemptMeta.exam_id);
+
   const resultsOutcome = await getAttemptResultsForLearner(
     params.learnerId,
-    params.attemptId,
-    pool
+    cleanAttemptId,
+    pool,
+    { activeReleaseId: effectiveTargetReleaseId }
   );
   if (!resultsOutcome.ok) {
     return {
@@ -488,9 +579,15 @@ export async function startFixRoundForAttempt(
   const enrichedItems = await enrichItemsWithCatalogMetadata(
     pool,
     results.pinnedContentReleaseId,
-    results.items
+    results.items,
+    effectiveTargetReleaseId
   );
-  const selected = selectFixRoundSteps({ items: enrichedItems, maxSteps });
+  const selected = selectFixRoundSteps({
+    items: enrichedItems,
+    maxSteps,
+    examId: derivedExamId,
+    includeExamParam: params.includeExamParam,
+  });
 
   if (selected.steps.length === 0) {
     return {
@@ -501,75 +598,115 @@ export async function startFixRoundForAttempt(
     };
   }
 
-  const initialSteps: FixRoundStepDTO[] = selected.steps.map((step) => ({
+  // Persist viewer-independent step records; reads always rebuild `href` via the shared helper.
+  const storedSteps: FixRoundStepDTO[] = selected.steps.map((step) => ({
     lessonId: step.lessonId,
     beatId: step.beatId,
     stepTitle: step.stepTitle,
     lessonTitle: step.lessonTitle,
-    href: step.href,
+    href: buildFixRoundLessonStepHref(step.lessonId, step.beatId),
     reviewedAt: null,
   }));
 
-  return withPoolTransaction(pool, async (client) => {
-    await lockLearnerRow(client, params.learnerId);
-    const now = await resolveAuthoritativeTxNow(client);
+  try {
+    return await withPoolTransaction(pool, async (client) => {
+      await lockLearnerRow(client, params.learnerId);
+      const now = await resolveAuthoritativeTxNow(client);
 
-    const existingRes = await client.query<RawFixRoundRow>(
-      `SELECT id, learner_id, source_attempt_id, source_kind, status, steps_json, current_index
-         FROM fix_rounds
-        WHERE learner_id = $1
-          AND source_attempt_id = $2
-          AND status = 'open'
-        LIMIT 1`,
-      [params.learnerId, results.attemptId]
-    );
+      const attemptExamRes = await client.query<{ exam_id: string }>(
+        `SELECT cr.exam_id
+           FROM attempts a
+           JOIN content_releases cr
+             ON cr.id = a.pinned_content_release_id
+          WHERE a.id = $1
+            AND a.learner_id = $2
+          LIMIT 1`,
+        [results.attemptId, params.learnerId]
+      );
+      const attemptExamId = normalizeFixRoundExamId(
+        attemptExamRes.rows[0]?.exam_id ?? derivedExamId
+      );
 
-    const existing = existingRes.rows[0];
-    if (existing) {
-      const round = toAttemptFixRoundStateDTO(existing);
+      const existingRes = await client.query<RawFixRoundRow>(
+        `SELECT id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index
+           FROM fix_rounds
+          WHERE learner_id = $1
+            AND source_attempt_id = $2
+            AND status = 'open'
+          LIMIT 1`,
+        [params.learnerId, results.attemptId]
+      );
+
+      const existing = existingRes.rows[0];
+      if (existing) {
+        const round = toAttemptFixRoundStateDTO(existing, {
+          includeExamParam: params.includeExamParam,
+        });
+        return {
+          ok: true,
+          roundId: round.roundId,
+          firstHref:
+            round.currentStep?.href ??
+            round.steps[0]?.href ??
+            buildFixRoundResultsHref(results.attemptId),
+          round,
+        };
+      }
+
+      await closeOpenFixRoundsForLearnerInTx(client, params.learnerId, attemptExamId, now);
+
+      const roundId = `frnd_${crypto.randomUUID().replace(/-/g, '')}`;
+      const insertRes = await client.query<RawFixRoundRow>(
+        `INSERT INTO fix_rounds (
+           id,
+           learner_id,
+           exam_id,
+           source_attempt_id,
+           source_kind,
+           status,
+           steps_json,
+           current_index,
+           created_at,
+           updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, 'open', $6::jsonb, 0, $7, $7)
+         RETURNING id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index`,
+        [
+          roundId,
+          params.learnerId,
+          attemptExamId,
+          results.attemptId,
+          results.formKind,
+          JSON.stringify(storedSteps),
+          now,
+        ]
+      );
+
+      const round = toAttemptFixRoundStateDTO(insertRes.rows[0], {
+        includeExamParam: params.includeExamParam,
+      });
       return {
         ok: true,
         roundId: round.roundId,
-        firstHref: round.currentStep?.href ?? round.steps[0]?.href ?? buildResultsHref(results.attemptId),
+        firstHref:
+          round.currentStep?.href ??
+          round.steps[0]?.href ??
+          buildFixRoundResultsHref(results.attemptId),
         round,
       };
+    });
+  } catch (err) {
+    if (isLegacyOneOpenFixRoundConflict(err)) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'OTHER_EXAM_FIX_ROUND_OPEN',
+        message:
+          'Finish or stop your open review round in your other course before starting a new one here.',
+      };
     }
-
-    await closeOpenFixRoundsForLearnerInTx(client, params.learnerId, now);
-
-    const roundId = `frnd_${crypto.randomUUID().replace(/-/g, '')}`;
-    const insertRes = await client.query<RawFixRoundRow>(
-      `INSERT INTO fix_rounds (
-         id,
-         learner_id,
-         source_attempt_id,
-         source_kind,
-         status,
-         steps_json,
-         current_index,
-         created_at,
-         updated_at
-       )
-       VALUES ($1, $2, $3, $4, 'open', $5::jsonb, 0, $6, $6)
-       RETURNING id, learner_id, source_attempt_id, source_kind, status, steps_json, current_index`,
-      [
-        roundId,
-        params.learnerId,
-        results.attemptId,
-        results.formKind,
-        JSON.stringify(initialSteps),
-        now,
-      ]
-    );
-
-    const round = toAttemptFixRoundStateDTO(insertRes.rows[0]);
-    return {
-      ok: true,
-      roundId: round.roundId,
-      firstHref: initialSteps[0].href,
-      round,
-    };
-  });
+    throw err;
+  }
 }
 
 export type AdvanceFixRoundOutcome =
@@ -590,11 +727,16 @@ export type AdvanceFixRoundOutcome =
 
 export async function advanceFixRoundStep(
   pool: Pool,
-  params: { learnerId: string; roundId: string; expectedStepIndex: number }
+  params: {
+    learnerId: string;
+    roundId: string;
+    expectedStepIndex: number;
+    includeExamParam?: boolean;
+  }
 ): Promise<AdvanceFixRoundOutcome> {
   return withPoolTransaction(pool, async (client) => {
     const rowRes = await client.query<RawFixRoundRow>(
-      `SELECT id, learner_id, source_attempt_id, source_kind, status, steps_json, current_index
+      `SELECT id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index
          FROM fix_rounds
         WHERE id = $1
           AND learner_id = $2
@@ -613,7 +755,7 @@ export async function advanceFixRoundStep(
     }
 
     const now = await resolveAuthoritativeTxNow(client);
-    const resultsHref = buildResultsHref(row.source_attempt_id);
+    const resultsHref = buildFixRoundResultsHref(row.source_attempt_id);
 
     if (row.status === 'stopped') {
       return {
@@ -635,7 +777,10 @@ export async function advanceFixRoundStep(
       };
     }
 
-    const steps = parseFixRoundSteps(row.steps_json);
+    const steps = parseFixRoundSteps(row.steps_json, {
+      examId: row.exam_id,
+      includeExamParam: params.includeExamParam,
+    });
     const currentIndex = Number(row.current_index);
 
     if (params.expectedStepIndex < currentIndex) {
@@ -646,7 +791,9 @@ export async function advanceFixRoundStep(
         completed: false,
         nextHref: currentStep?.href ?? resultsHref,
         nextStep: currentStep,
-        fixRound: toActiveFixRoundDTO(row),
+        fixRound: toActiveFixRoundDTO(row, {
+          includeExamParam: params.includeExamParam,
+        }),
       };
     }
 
@@ -666,6 +813,11 @@ export async function advanceFixRoundStep(
       };
     }
 
+    const persistedSteps: FixRoundStepDTO[] = steps.map((step) => ({
+      ...step,
+      href: buildFixRoundLessonStepHref(step.lessonId, step.beatId),
+    }));
+
     const nextIndex = currentIndex + 1;
     if (nextIndex >= steps.length) {
       await client.query(
@@ -676,7 +828,7 @@ export async function advanceFixRoundStep(
                 updated_at = $3
           WHERE id = $1
             AND learner_id = $4`,
-        [row.id, JSON.stringify(steps), now, params.learnerId]
+        [row.id, JSON.stringify(persistedSteps), now, params.learnerId]
       );
       return {
         ok: true,
@@ -695,8 +847,8 @@ export async function advanceFixRoundStep(
               updated_at = $4
         WHERE id = $1
           AND learner_id = $5
-        RETURNING id, learner_id, source_attempt_id, source_kind, status, steps_json, current_index`,
-      [row.id, JSON.stringify(steps), nextIndex, now, params.learnerId]
+        RETURNING id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index`,
+      [row.id, JSON.stringify(persistedSteps), nextIndex, now, params.learnerId]
     );
 
     const updatedRow = updateRes.rows[0];
@@ -707,7 +859,9 @@ export async function advanceFixRoundStep(
       completed: false,
       nextHref: nextStep.href,
       nextStep,
-      fixRound: toActiveFixRoundDTO(updatedRow),
+      fixRound: toActiveFixRoundDTO(updatedRow, {
+        includeExamParam: params.includeExamParam,
+      }),
     };
   });
 }
@@ -758,31 +912,64 @@ export async function stopFixRound(
   });
 }
 
+/**
+ * Single-round ID lookup returning the owning learner's `source_attempt_id` so API route
+ * handlers can run visibility checks without querying `fix_rounds` directly.
+ */
+export async function getFixRoundSourceAttemptId(
+  db: DbQueryable,
+  learnerId: string,
+  roundId: string
+): Promise<string | null> {
+  const res = await db.query<{ source_attempt_id: string }>(
+    `SELECT source_attempt_id
+       FROM fix_rounds
+      WHERE id = $1
+        AND learner_id = $2
+      LIMIT 1`,
+    [roundId, learnerId]
+  );
+  return res.rows[0]?.source_attempt_id ?? null;
+}
+
 export async function getActiveFixRoundForLearner(
   db: DbQueryable,
-  learnerId: string
+  learnerId: string,
+  examIdOrOptions: string | { examId?: string; includeExamParam?: boolean } = 'ccar-f',
+  optionsArg?: { includeExamParam?: boolean }
 ): Promise<ActiveFixRoundDTO | null> {
+  const examId =
+    typeof examIdOrOptions === 'string'
+      ? normalizeFixRoundExamId(examIdOrOptions)
+      : normalizeFixRoundExamId(examIdOrOptions.examId);
+  const includeExamParam =
+    typeof examIdOrOptions === 'object'
+      ? examIdOrOptions.includeExamParam
+      : optionsArg?.includeExamParam;
+
   const res = await db.query<RawFixRoundRow>(
-    `SELECT id, learner_id, source_attempt_id, source_kind, status, steps_json, current_index
+    `SELECT id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index
        FROM fix_rounds
       WHERE learner_id = $1
+        AND exam_id = $2
         AND status = 'open'
       ORDER BY created_at DESC, id DESC
       LIMIT 1`,
-    [learnerId]
+    [learnerId, examId]
   );
   const row = res.rows[0];
   if (!row) return null;
-  return toActiveFixRoundDTO(row);
+  return toActiveFixRoundDTO(row, { includeExamParam });
 }
 
 export async function getLatestFixRoundForAttempt(
   db: DbQueryable,
   learnerId: string,
-  attemptId: string
+  attemptId: string,
+  options?: { includeExamParam?: boolean }
 ): Promise<AttemptFixRoundStateDTO | null> {
   const res = await db.query<RawFixRoundRow>(
-    `SELECT id, learner_id, source_attempt_id, source_kind, status, steps_json, current_index
+    `SELECT id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index
        FROM fix_rounds
       WHERE learner_id = $1
         AND source_attempt_id = $2
@@ -796,25 +983,49 @@ export async function getLatestFixRoundForAttempt(
   );
   const row = res.rows[0];
   if (!row) return null;
-  return toAttemptFixRoundStateDTO(row);
+  return toAttemptFixRoundStateDTO(row, {
+    includeExamParam: options?.includeExamParam,
+  });
 }
 
 export async function getSuggestedNextMockForLearner(
   db: DbQueryable,
   learnerId: string,
   fallbackReleaseId: string | null,
-  options?: { targetReleaseId?: string | null; isCourseOpen?: boolean }
+  options?: {
+    targetReleaseId?: string | null;
+    isCourseOpen?: boolean;
+    examId?: string | null;
+    includeExamParam?: boolean;
+  }
 ): Promise<SuggestedNextMockDTO> {
-  if (options?.isCourseOpen === false) {
-    return { kind: 'course', label: 'Back to course', href: '/course' };
+  const isExamOpen = options?.isCourseOpen !== false;
+  if (!isExamOpen) {
+    return {
+      kind: 'course',
+      label: 'Back to course',
+      href: buildFixRoundCourseFallbackHref({
+        examId: options?.examId,
+        includeExamParam: options?.includeExamParam,
+        isExamOpen: false,
+      }),
+    };
   }
 
-  const releaseId =
-    options?.targetReleaseId ??
-    (await resolveSameExamActiveReleaseId(db, fallbackReleaseId));
+  // Strictly use caller-supplied target release falling back to `fallbackReleaseId`
+  // (NEVER querying `active_release` inside Fix Rounds).
+  const releaseId = options?.targetReleaseId ?? fallbackReleaseId;
 
   if (!releaseId) {
-    return { kind: 'course', label: 'Back to course', href: '/course' };
+    return {
+      kind: 'course',
+      label: 'Back to course',
+      href: buildFixRoundCourseFallbackHref({
+        examId: options?.examId,
+        includeExamParam: options?.includeExamParam,
+        isExamOpen: true,
+      }),
+    };
   }
 
   const queryForms = () =>
@@ -822,14 +1033,18 @@ export async function getSuggestedNextMockForLearner(
       form_id: string;
       stable_form_id: string;
       display_order: number;
+      exam_id: string;
       scenarios_json: unknown;
     }>(
       `SELECT
          af.form_id,
          af.stable_form_id,
          af.display_order,
+         cr.exam_id,
          COALESCE(sc_agg.scenarios_json, '[]'::json) AS scenarios_json
          FROM assessment_forms af
+         JOIN content_releases cr
+           ON cr.id = af.content_release_id
          LEFT JOIN (
            SELECT
              form_id,
@@ -857,76 +1072,117 @@ export async function getSuggestedNextMockForLearner(
       [releaseId]
     );
 
-  const queryTaken = () =>
-    db.query<{
-      stable_form_id: string;
-      attempt_kind: string;
-      scenario_breakdown_json: unknown;
-    }>(
-      `SELECT stable_form_id, attempt_kind, scenario_breakdown_json
-         FROM mock_results
-        WHERE learner_id = $1`,
-      [learnerId]
-    );
+  // Route `mock_results` reads through `getLearnerMockResultsByForm` in `src/lib/mocks/service.ts`
+  // (zero direct `mock_results` SQL inside Fix Rounds), passing the exam_id so results are
+  // strictly isolated per exam.
+  const normalizeExamForMockSummary = (rawExamId: string): ExamCode => {
+    try {
+      return normalizeExamCode(rawExamId);
+    } catch {
+      return rawExamId.trim() as ExamCode;
+    }
+  };
 
-  const [formsRes, takenRes] = isPoolInstance(db)
-    ? await Promise.all([queryForms(), queryTaken()])
-    : [await queryForms(), await queryTaken()];
+  const explicitExamId = options?.examId?.trim() || null;
+  let formsRes: Awaited<ReturnType<typeof queryForms>>;
+  let mockSummary: Awaited<ReturnType<typeof getLearnerMockResultsByForm>> | null = null;
+  let resolvedExamId: string | null = explicitExamId;
 
-  const takenStableIds = new Set(
-    takenRes.rows
-      .filter((r) => r.attempt_kind === 'first_attempt')
-      .map((r) => r.stable_form_id)
-  );
-  const practicedArchetypes: string[] = [];
-  for (const row of takenRes.rows) {
-    if (!Array.isArray(row.scenario_breakdown_json)) continue;
-    for (const entry of row.scenario_breakdown_json) {
-      if (entry && typeof entry === 'object') {
-        const arch = (entry as Record<string, unknown>).archetype;
-        if (typeof arch === 'string') {
-          practicedArchetypes.push(arch);
-        }
-      }
+  if (explicitExamId) {
+    const normalizedExplicit = normalizeExamForMockSummary(explicitExamId);
+    [formsRes, mockSummary] = isPoolInstance(db)
+      ? await Promise.all([
+          queryForms(),
+          getLearnerMockResultsByForm(db, learnerId, normalizedExplicit),
+        ])
+      : [
+          await queryForms(),
+          await getLearnerMockResultsByForm(db, learnerId, normalizedExplicit),
+        ];
+    resolvedExamId = explicitExamId || formsRes.rows[0]?.exam_id || null;
+  } else {
+    formsRes = await queryForms();
+    resolvedExamId = formsRes.rows[0]?.exam_id || null;
+    if (formsRes.rows.length > 0 && resolvedExamId) {
+      mockSummary = await getLearnerMockResultsByForm(
+        db,
+        learnerId,
+        normalizeExamForMockSummary(resolvedExamId)
+      );
     }
   }
 
+  if (!resolvedExamId && options?.includeExamParam) {
+    const relRes = await db.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [releaseId]
+    );
+    resolvedExamId = relRes.rows[0]?.exam_id ?? null;
+  }
+
+  if (!mockSummary || formsRes.rows.length === 0) {
+    return {
+      kind: 'course',
+      label: 'Back to course',
+      href: buildFixRoundCourseFallbackHref({
+        examId: resolvedExamId,
+        includeExamParam: options?.includeExamParam,
+        isExamOpen: true,
+      }),
+    };
+  }
+
+  const takenStableIds = new Set<string>(mockSummary.firstAttemptByStableFormId.keys());
+  const hasSubmittedAnyExamMock = mockSummary.hasAnyMockResult;
+
+  const parsedMocks = formsRes.rows.map((row) => {
+    const scenarios: MockExamScenarioSummaryDTO[] = Array.isArray(row.scenarios_json)
+      ? row.scenarios_json
+          .filter(
+            (entry): entry is Record<string, unknown> =>
+              Boolean(entry) && typeof entry === 'object'
+          )
+          .map((entry) => ({
+            scenarioId: String(entry.scenarioId ?? ''),
+            archetype: String(entry.archetype ?? ''),
+            displayOrder: Number(entry.displayOrder ?? 0),
+          }))
+          .filter((s) => s.scenarioId && s.archetype)
+      : [];
+    return {
+      formId: row.form_id,
+      stableFormId: row.stable_form_id,
+      displayOrder: Number(row.display_order),
+      isSubmitted: takenStableIds.has(row.stable_form_id),
+      scenarios,
+    };
+  });
+
+  const practicedArchetypes = mockSummary.practicedScenarioArchetypes;
+
   const analysis = analyzeMockExamScenarios({
-    mocks: formsRes.rows.map((row) => {
-      const scenarios: MockExamScenarioSummaryDTO[] = Array.isArray(row.scenarios_json)
-        ? row.scenarios_json
-            .filter(
-              (entry): entry is Record<string, unknown> =>
-                Boolean(entry) && typeof entry === 'object'
-            )
-            .map((entry) => ({
-              scenarioId: String(entry.scenarioId ?? ''),
-              archetype: String(entry.archetype ?? ''),
-              displayOrder: Number(entry.displayOrder ?? 0),
-            }))
-            .filter((s) => s.scenarioId && s.archetype)
-        : [];
-      return {
-        formId: row.form_id,
-        stableFormId: row.stable_form_id,
-        displayOrder: Number(row.display_order),
-        isSubmitted: takenStableIds.has(row.stable_form_id),
-        scenarios,
-      };
-    }),
+    mocks: parsedMocks,
     practicedScenarioArchetypes: practicedArchetypes,
-    hasSubmittedAnyMock: takenRes.rows.length > 0,
+    hasSubmittedAnyMock: hasSubmittedAnyExamMock,
   });
 
   const nextMock = analysis.suggestedMock;
   if (!nextMock) {
-    return { kind: 'course', label: 'Back to course', href: '/course' };
+    return {
+      kind: 'course',
+      label: 'Back to course',
+      href: buildFixRoundCourseFallbackHref({
+        examId: resolvedExamId,
+        includeExamParam: options?.includeExamParam,
+        isExamOpen: true,
+      }),
+    };
   }
 
   return {
     kind: 'mock_exam',
     label: `Open mock exam ${nextMock.displayOrder}`,
-    href: `/mocks/${encodeURIComponent(nextMock.formId)}`,
+    href: buildFixRoundMockHref(nextMock.formId),
   };
 }
 
@@ -938,6 +1194,8 @@ export async function buildMockFixRoundSummaryForAttempt(
     mockMeta: MockResultMetadataDTO | null;
     targetReleaseId?: string | null;
     isCourseOpen?: boolean;
+    examId?: string | null;
+    includeExamParam?: boolean;
   }
 ): Promise<MockFixRoundSummaryDTO | null> {
   const { learnerId, results, mockMeta } = params;
@@ -952,7 +1210,9 @@ export async function buildMockFixRoundSummaryForAttempt(
 
   const isCourseOpen = params.isCourseOpen ?? results.isCourseOpen !== false;
   if (!isCourseOpen) {
-    const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId);
+    const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId, {
+      includeExamParam: params.includeExamParam,
+    });
     return {
       steps: [],
       coveredMistakeCount: 0,
@@ -964,9 +1224,22 @@ export async function buildMockFixRoundSummaryForAttempt(
       suggestedNextAction: {
         kind: 'course',
         label: 'Back to course',
-        href: '/course',
+        href: buildFixRoundCourseFallbackHref({
+          examId: params.examId,
+          includeExamParam: params.includeExamParam,
+          isExamOpen: false,
+        }),
       },
     };
+  }
+
+  let resolvedExamId = params.examId?.trim() || null;
+  if (!resolvedExamId && params.includeExamParam) {
+    const relRes = await db.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [results.pinnedContentReleaseId]
+    );
+    resolvedExamId = relRes.rows[0]?.exam_id ?? null;
   }
 
   const enrichedItems = await enrichItemsWithCatalogMetadata(
@@ -978,21 +1251,31 @@ export async function buildMockFixRoundSummaryForAttempt(
   const selected = selectFixRoundSteps({
     items: enrichedItems,
     maxSteps: Math.min(8, mockMeta.reviewSuggestionsRaised.length),
+    examId: resolvedExamId,
+    includeExamParam: params.includeExamParam,
   });
 
   const [round, suggestedNextAction] = isPoolInstance(db)
     ? await Promise.all([
-        getLatestFixRoundForAttempt(db, learnerId, results.attemptId),
+        getLatestFixRoundForAttempt(db, learnerId, results.attemptId, {
+          includeExamParam: params.includeExamParam,
+        }),
         getSuggestedNextMockForLearner(db, learnerId, results.pinnedContentReleaseId, {
           targetReleaseId: params.targetReleaseId,
           isCourseOpen: true,
+          examId: resolvedExamId,
+          includeExamParam: params.includeExamParam,
         }),
       ])
     : [
-        await getLatestFixRoundForAttempt(db, learnerId, results.attemptId),
+        await getLatestFixRoundForAttempt(db, learnerId, results.attemptId, {
+          includeExamParam: params.includeExamParam,
+        }),
         await getSuggestedNextMockForLearner(db, learnerId, results.pinnedContentReleaseId, {
           targetReleaseId: params.targetReleaseId,
           isCourseOpen: true,
+          examId: resolvedExamId,
+          includeExamParam: params.includeExamParam,
         }),
       ];
 
@@ -1012,12 +1295,16 @@ export async function buildTopicTestFixRoundSummaryForAttempt(
     results: AttemptResultsDTO;
     targetReleaseId?: string | null;
     isCourseOpen?: boolean;
+    examId?: string | null;
+    includeExamParam?: boolean;
   }
 ): Promise<TopicTestFixRoundSummaryDTO> {
   const { learnerId, results } = params;
   const isCourseOpen = params.isCourseOpen ?? results.isCourseOpen !== false;
   if (!isCourseOpen) {
-    const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId);
+    const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId, {
+      includeExamParam: params.includeExamParam,
+    });
     return {
       eligible: false,
       steps: [],
@@ -1033,6 +1320,15 @@ export async function buildTopicTestFixRoundSummaryForAttempt(
     return { eligible: false, steps: [], round: null };
   }
 
+  let resolvedExamId = params.examId?.trim() || null;
+  if (!resolvedExamId && params.includeExamParam) {
+    const relRes = await db.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [results.pinnedContentReleaseId]
+    );
+    resolvedExamId = relRes.rows[0]?.exam_id ?? null;
+  }
+
   const enrichedItems = await enrichItemsWithCatalogMetadata(
     db,
     results.pinnedContentReleaseId,
@@ -1042,13 +1338,17 @@ export async function buildTopicTestFixRoundSummaryForAttempt(
   const selected = selectFixRoundSteps({
     items: enrichedItems,
     maxSteps: 3,
+    examId: resolvedExamId,
+    includeExamParam: params.includeExamParam,
   });
 
   if (selected.steps.length === 0) {
     return { eligible: false, steps: [], round: null };
   }
 
-  const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId);
+  const round = await getLatestFixRoundForAttempt(db, learnerId, results.attemptId, {
+    includeExamParam: params.includeExamParam,
+  });
   return {
     eligible: true,
     steps: selected.steps,

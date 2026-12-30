@@ -91,6 +91,8 @@ export async function GET(
           mockMeta,
           targetReleaseId: vis.activeReleaseId,
           isCourseOpen: vis.isCourseOpen,
+          examId: vis.resolution.exam.examCode,
+          includeExamParam: vis.includeExamParam,
         });
         return NextResponse.json(
           {
@@ -107,6 +109,8 @@ export async function GET(
         results: outcome.results,
         targetReleaseId: vis.activeReleaseId,
         isCourseOpen: vis.isCourseOpen,
+        examId: vis.resolution.exam.examCode,
+        includeExamParam: vis.includeExamParam,
       });
       return NextResponse.json(
         {

@@ -22,11 +22,13 @@ export {
 } from './supersession';
 
 export {
+  areAllExamDomainsMastered,
   computeDomainMasteryBand,
   computeLearnerMastery,
   computeLearnerMasteryWithContext,
   computeTopicMasteryBand,
   loadReleaseMasteryContext,
+  type DomainContributingTopicSlice,
   type ReleaseMasteryContext,
   type ReleaseMasterySlotContext,
 } from './engine';

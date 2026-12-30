@@ -1,4 +1,5 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
@@ -88,6 +89,18 @@ export function computeTopRecurringGapCluster(
   const domainWeightById = new Map<string, number>();
   const domainMetaById = new Map<string, { code: string; title: string; weightPercent: number }>();
 
+  for (const contract of listRegisteredExamContracts()) {
+    for (const d of contract.examDomains) {
+      if (!domainMetaById.has(d.domainId)) {
+        domainWeightById.set(d.domainId, d.weightPercent);
+        domainMetaById.set(d.domainId, {
+          code: `D${d.displayOrder}`,
+          title: d.title,
+          weightPercent: d.weightPercent,
+        });
+      }
+    }
+  }
   for (const canonical of CANONICAL_EXAM_DOMAINS) {
     domainWeightById.set(canonical.domainId, canonical.weightPercent);
     domainMetaById.set(canonical.domainId, {
@@ -274,12 +287,19 @@ export function computeTopRecurringGapCluster(
 export function selectMockExamPreloadedItems(params: {
   results: AttemptResultsDTO;
   mockMeta?: MockResultMetadataDTO | null;
+  timeLimitMinutes?: number | null;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   topGapCluster: DebriefMockGapClusterDTO | null;
 } {
   const { results, mockMeta = null } = params;
+  const resolvedTimeLimitMinutes =
+    typeof params.timeLimitMinutes === 'number' &&
+    Number.isFinite(params.timeLimitMinutes) &&
+    params.timeLimitMinutes > 0
+      ? Math.round(params.timeLimitMinutes)
+      : 120;
   const scenarioById = buildScenarioLookup(mockMeta);
   const topGapCluster = computeTopRecurringGapCluster(results, mockMeta);
 
@@ -342,7 +362,7 @@ export function selectMockExamPreloadedItems(params: {
       ? 'First attempt (preserved permanently; separate from Topic test progress)'
       : 'Practice retake (never alters first-attempt score, progress, or review suggestions)';
     const expiryNote = mockMeta.autoSubmittedOnExpiry
-      ? ' · Auto-submitted on 120-minute timer expiry.'
+      ? ` · Auto-submitted on ${resolvedTimeLimitMinutes}-minute timer expiry.`
       : '';
     triageSummaryLines.push(`Attempt classification: ${attemptKindLabel}${expiryNote}`);
 
@@ -353,7 +373,9 @@ export function selectMockExamPreloadedItems(params: {
             d.accuracyPct
           )})${d.belowThreshold ? ' [<80%]' : ''}`
       );
-      triageSummaryLines.push(`5-Domain breakdown: ${domainParts.join(' | ')}.`);
+      triageSummaryLines.push(
+        `${mockMeta.domainBreakdown.length}-Domain breakdown: ${domainParts.join(' | ')}.`
+      );
     }
 
     if (mockMeta.scenarioBreakdown.length > 0) {

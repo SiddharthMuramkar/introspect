@@ -1,9 +1,16 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { advanceFixRoundStep } from '@/lib/assessments/fix-rounds';
+import {
+  advanceFixRoundStep,
+  getFixRoundSourceAttemptId,
+} from '@/lib/assessments/fix-rounds';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
-import { examOfAttempt, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  examOfAttempt,
+  openExams,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -78,16 +85,12 @@ export async function POST(
   try {
     return await withExamVisibilityCache(async () => {
       const pool = await getDbPool();
-      const roundRes = await pool.query<{ source_attempt_id: string }>(
-        `SELECT source_attempt_id
-           FROM fix_rounds
-          WHERE id = $1
-            AND learner_id = $2
-          LIMIT 1`,
-        [roundId, learner.learnerId]
+      const sourceAttemptId = await getFixRoundSourceAttemptId(
+        pool,
+        learner.learnerId,
+        roundId
       );
-      const roundRow = roundRes.rows[0];
-      if (!roundRow) {
+      if (!sourceAttemptId) {
         return NextResponse.json(
           { error: 'ROUND_NOT_FOUND', message: 'Fix round not found.' },
           { status: 404 }
@@ -95,7 +98,7 @@ export async function POST(
       }
       const attemptResolution = await examOfAttempt(
         learner,
-        roundRow.source_attempt_id,
+        sourceAttemptId,
         pool,
         { request }
       );
@@ -106,10 +109,12 @@ export async function POST(
         );
       }
 
+      const openCourses = await openExams(learner, pool, { request });
       const result = await advanceFixRoundStep(pool, {
         learnerId: learner.learnerId,
         roundId,
         expectedStepIndex: parsed.data.expectedStepIndex,
+        includeExamParam: openCourses.length > 1,
       });
 
       if (!result.ok) {

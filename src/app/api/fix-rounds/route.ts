@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { startFixRoundForAttempt } from '@/lib/assessments/fix-rounds';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
-import { examOfAttempt, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  examOfAttempt,
+  openExams,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -83,9 +87,18 @@ export async function POST(request: Request) {
         );
       }
 
+      const openCourses = await openExams(learner, pool, { request });
+      const includeExamParam = openCourses.length > 1;
+      const targetReleaseId =
+        openCourses.find((e) => e.examCode === attemptResolution.exam.examCode)
+          ?.releaseId ?? attemptResolution.exam.releaseId;
+
       const result = await startFixRoundForAttempt(pool, {
         learnerId: learner.learnerId,
         attemptId: parsed.data.attemptId,
+        targetReleaseId,
+        examId: attemptResolution.exam.examCode,
+        includeExamParam,
       });
 
       if (!result.ok) {

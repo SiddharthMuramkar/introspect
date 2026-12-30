@@ -373,6 +373,7 @@ export interface DebriefStrategy {
     results: AttemptResultsDTO;
     focusItemPosition: number | null;
     mockMeta?: MockResultMetadataDTO | null;
+    timeLimitMinutes?: number | null;
   }) => {
     items: DebriefPreloadedItemDTO[];
     triageSummaryLines: string[];
