@@ -644,6 +644,7 @@ test.describe('Ticket #160 — Request Lab (turns form, Lesson 1.1.1 Step 1)', (
       });
       await expect(page.getByTestId('tutor-reasoning-status')).toHaveCount(0);
       await closeTutorIfMobile(page, isMobile);
+      await expect(askBtn).toBeFocused();
     } else {
       await expect(page.getByTestId('message-assistant').last()).toContainText('book_slot', {
         timeout: 10_000,

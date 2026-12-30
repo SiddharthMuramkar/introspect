@@ -16,7 +16,7 @@ const SOURCE_LINK_CLASS =
   'inline-flex min-h-11 max-w-full items-center break-words text-left text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink-muted sm:pointer-fine:inline sm:pointer-fine:min-h-0';
 
 const TOGGLE_BUTTON_CLASS =
-  'btn-quiet max-w-full rounded-sm text-left text-note wrap-anywhere underline decoration-line-strong underline-offset-4 sm:pointer-fine:min-h-8';
+  'btn-quiet min-h-11 min-w-11 max-w-full rounded-sm text-left text-note wrap-anywhere underline decoration-line-strong underline-offset-4 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10';
 
 export function LessonSourcesStrip({
   stepKey,
