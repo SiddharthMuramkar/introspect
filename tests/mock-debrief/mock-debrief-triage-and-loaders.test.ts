@@ -1005,7 +1005,7 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
     // Snapshot Mastery AND open review_flags BEFORE opening Debrief or completing any Drills!
     const pool = await getDbPool();
     const masteryBefore = await computeLearnerMastery(pool, learner.id);
-    const openFlagsBefore = await getOpenReviewFlagsForLearner(pool, learner.id);
+    const openFlagsBefore = await getOpenReviewFlagsForLearner(pool, learner.id, undefined, 'ccar-f');
     const rawFlagsBefore = (
       await dbQuery<{
         task_statement_id: string;
@@ -1268,7 +1268,7 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
 
     // 5. CRITICAL INVARIANT: Mastery AND open review_flags MUST be 100% UNCHANGED!
     const masteryAfter = await computeLearnerMastery(pool, learner.id);
-    const openFlagsAfter = await getOpenReviewFlagsForLearner(pool, learner.id);
+    const openFlagsAfter = await getOpenReviewFlagsForLearner(pool, learner.id, undefined, 'ccar-f');
     const rawFlagsAfter = (
       await dbQuery<{
         task_statement_id: string;

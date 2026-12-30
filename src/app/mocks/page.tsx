@@ -40,7 +40,7 @@ export default async function MockExamsIndexPage(props?: {
     return getMockExamsIndexForLearner(
       pool,
       learner.learnerId,
-      examCtx ? { releaseId: examCtx.releaseId } : undefined
+      examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : undefined
     );
   });
 

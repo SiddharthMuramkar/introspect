@@ -1115,7 +1115,12 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     getRunningTurnForSession(finalSession.id),
     getSessionUnfinishedTurns(finalSession.id),
     loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
-    getActiveFixRoundForLearner(pool, learnerId),
+    getActiveFixRoundForLearner(
+      pool,
+      learnerId,
+      params.addressExam?.examCode ?? examOfId(lessonId),
+      { includeExamParam: (params.openExams?.length ?? 0) > 1 }
+    ),
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -1466,7 +1471,12 @@ async function loadLessonSession(
           : getActiveReleasePair(pool),
         forTutorTurn
           ? Promise.resolve(null)
-          : getActiveFixRoundForLearner(pool, params.learnerId),
+          : getActiveFixRoundForLearner(
+              pool,
+              params.learnerId,
+              params.addressExam?.examCode ?? examOfId(session.lessonId),
+              { includeExamParam: (params.openExams?.length ?? 0) > 1 }
+            ),
       ]);
       const existingProgress = existingProgressRecord?.progress ?? null;
       const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
@@ -1762,7 +1772,12 @@ async function loadLessonSession(
             : getActiveReleasePair(pool),
           forTutorTurn
             ? Promise.resolve(null)
-            : getActiveFixRoundForLearner(pool, params.learnerId),
+            : getActiveFixRoundForLearner(
+                pool,
+                params.learnerId,
+                params.addressExam?.examCode ?? examOfId(targetLessonId),
+                { includeExamParam: (params.openExams?.length ?? 0) > 1 }
+              ),
         ]);
         const existingProgress = existingProgressRecord?.progress ?? null;
         const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
@@ -2183,7 +2198,12 @@ async function loadLessonSession(
       : getActiveReleasePair(pool),
     forTutorTurn
       ? Promise.resolve(null)
-      : getActiveFixRoundForLearner(pool, params.learnerId),
+      : getActiveFixRoundForLearner(
+          pool,
+          params.learnerId,
+          params.addressExam?.examCode ?? examOfId(lesson.lessonId),
+          { includeExamParam: (params.openExams?.length ?? 0) > 1 }
+        ),
   ]);
   const existingProgress = existingProgressRecord?.progress ?? null;
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;

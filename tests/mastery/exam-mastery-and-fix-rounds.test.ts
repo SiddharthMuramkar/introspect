@@ -29,11 +29,13 @@ import {
   selectMostMissedTeachingStep,
   selectTopicTestPrimaryStepCta,
 } from '@/lib/assessments/teaching-steps';
-import { getExamContract } from '@/lib/content/exam-contracts';
+import { getDefaultCcarFContract, getExamContract } from '@/lib/content/exam-contracts';
+import type { ExamContext } from '@/lib/content/exam-visibility';
 import {
   clearImmutableReleaseCachesForTests,
   getCourseOutline,
 } from '@/lib/content/projections';
+import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { selectMockExamPreloadedItems } from '@/lib/debrief/mock-triage';
 import {
   buildFixRoundCourseFallbackHref,
@@ -44,6 +46,7 @@ import {
 import { runMigrations } from '@/lib/db/migrate';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
+import { startOrResumeLessonSession } from '@/lib/lesson/session-service';
 import {
   areAllExamDomainsMastered,
   computeDomainMasteryBand,
@@ -786,6 +789,7 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
     );
     const dailySession = await getOrCreateDailyRecallSession({
       learnerId: learner.id,
+      examId: 'demo-f',
       now: new Date('2026-12-30T10:00:00.000Z'),
       examContext: {
         examCode: 'demo-f',
@@ -1870,5 +1874,378 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
       'demof-topic-1-lesson-1',
     ]);
     expect(pureSelected.steps[0].href).toBe('/lessons/demof-topic-3-lesson-1?beat=beat_1&exam=demo-f');
+  });
+
+  it('isolates Course Home Priority 2 (activeFixRound) and Lesson Session activeFixRound per exam with viewer-scoped includeExamParam (#208 B1/B5)', async () => {
+    const pool = await getDbPool();
+    const learner = await upsertLearnerByWorkOsUserId(
+      'workos-208-home-lesson-fixround-iso',
+      'home-lesson-fixround-208@example.com'
+    );
+
+    const ccarSlice: ExamContext = {
+      examCode: 'ccar-f',
+      rowNumber: 1,
+      contract: getDefaultCcarFContract(),
+      releaseId: CCAR_RELEASE_ID,
+      namespace: CCAR_NAMESPACE,
+      visibility: 'live',
+    };
+    const demoSlice: ExamContext = {
+      examCode: 'demo-f',
+      rowNumber: 2,
+      contract: getExamContract('demo-f', '1.0'),
+      releaseId: DEMO_RELEASE_V1,
+      namespace: DEMO_NAMESPACE_V1,
+      visibility: 'live',
+    };
+    const demoV2Slice: ExamContext = {
+      examCode: 'demo-f',
+      rowNumber: 2,
+      contract: getExamContract('demo-f', '1.0'),
+      releaseId: DEMO_RELEASE_V2,
+      namespace: DEMO_NAMESPACE_V2,
+      visibility: 'live',
+    };
+
+    // 1. Start ONLY a ccar-f open Fix Round first
+    setServerClock(createFixedClock('2026-12-30T14:00:00.000Z'));
+    const ccarMockAttemptId = await takeAndSubmitForm({
+      learnerId: learner.id,
+      formId: 'mock-exam-1',
+      releaseId: CCAR_RELEASE_ID,
+      namespace: CCAR_NAMESPACE,
+      examCode: 'ccar-f',
+      answerKeys: ccarKeys,
+      chooseCorrect: () => false,
+    });
+    const ccarStart = await startFixRoundForAttempt(pool, {
+      learnerId: learner.id,
+      attemptId: ccarMockAttemptId,
+      targetReleaseId: CCAR_RELEASE_ID,
+      examId: 'ccar-f',
+      includeExamParam: true,
+    });
+    expect(ccarStart.ok).toBe(true);
+    if (!ccarStart.ok) throw new Error(ccarStart.message);
+
+    // Course Home for demo-f MUST NOT leak ccar-f's open Fix Round!
+    const demoHomeBeforeDemoRound = await getCourseHomeForLearner(pool, learner.id, {
+      releaseId: DEMO_RELEASE_V1,
+      examCode: 'demo-f',
+      openExams: [ccarSlice, demoSlice],
+      includeExamParam: true,
+    });
+    expect(demoHomeBeforeDemoRound.primaryAction.kind).not.toBe('fix_round');
+    expect(demoHomeBeforeDemoRound.primaryAction.fixRoundId ?? null).toBeNull();
+
+    // Course Home for ccar-f shows Priority 2 fix_round with &exam=ccar-f when includeExamParam=true,
+    // and bare hrefs when includeExamParam=false.
+    const ccarHomeMulti = await getCourseHomeForLearner(pool, learner.id, {
+      releaseId: CCAR_RELEASE_ID,
+      examCode: 'ccar-f',
+      openExams: [ccarSlice, demoSlice],
+      includeExamParam: true,
+    });
+    expect(ccarHomeMulti.primaryAction.kind).toBe('fix_round');
+    expect(ccarHomeMulti.primaryAction.fixRoundId).toBe(ccarStart.round.roundId);
+    expect(ccarHomeMulti.primaryAction.ctaHref).toContain('&exam=ccar-f');
+
+    const ccarHomeSingle = await getCourseHomeForLearner(pool, learner.id, {
+      releaseId: CCAR_RELEASE_ID,
+      examCode: 'ccar-f',
+      openExams: [ccarSlice],
+      includeExamParam: false,
+    });
+    expect(ccarHomeSingle.primaryAction.kind).toBe('fix_round');
+    expect(ccarHomeSingle.primaryAction.fixRoundId).toBe(ccarStart.round.roundId);
+    expect(ccarHomeSingle.primaryAction.ctaHref).not.toContain('exam=');
+
+    // Lesson Session for demo-f (cold + warm by lessonId + warm by sessionId) MUST NOT leak ccar-f's Fix Round!
+    const demoColdBefore = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'demof-topic-1-lesson-1',
+      addressExam: demoSlice,
+      openExams: [ccarSlice, demoSlice],
+    });
+    expect(demoColdBefore.ok).toBe(true);
+    if (!demoColdBefore.ok) throw new Error(demoColdBefore.error);
+    expect(demoColdBefore.context.activeFixRound).toBeNull();
+
+    const demoWarmByLessonBefore = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'demof-topic-1-lesson-1',
+      addressExam: demoSlice,
+      openExams: [ccarSlice, demoSlice],
+    });
+    expect(demoWarmByLessonBefore.ok).toBe(true);
+    if (!demoWarmByLessonBefore.ok) throw new Error(demoWarmByLessonBefore.error);
+    expect(demoWarmByLessonBefore.context.activeFixRound).toBeNull();
+
+    const demoWarmBySessionBefore = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'demof-topic-1-lesson-1',
+      sessionId: demoColdBefore.context.session.id,
+      addressExam: demoSlice,
+      openExams: [ccarSlice, demoSlice],
+    });
+    expect(demoWarmBySessionBefore.ok).toBe(true);
+    if (!demoWarmBySessionBefore.ok) throw new Error(demoWarmBySessionBefore.error);
+    expect(demoWarmBySessionBefore.context.activeFixRound).toBeNull();
+
+    // 2. Now ALSO start an open demo-f Fix Round concurrently (legacy index dropped in previous test)
+    setServerClock(createFixedClock('2026-12-30T14:05:00.000Z'));
+    const demoMockAttemptId = await takeAndSubmitForm({
+      learnerId: learner.id,
+      formId: 'demof-mock-1',
+      releaseId: DEMO_RELEASE_V1,
+      namespace: DEMO_NAMESPACE_V1,
+      examCode: 'demo-f',
+      answerKeys: demoV1Keys,
+      chooseCorrect: () => false,
+    });
+    const demoStart = await startFixRoundForAttempt(pool, {
+      learnerId: learner.id,
+      attemptId: demoMockAttemptId,
+      targetReleaseId: DEMO_RELEASE_V1,
+      examId: 'demo-f',
+      includeExamParam: true,
+    });
+    expect(demoStart.ok).toBe(true);
+    if (!demoStart.ok) throw new Error(demoStart.message);
+
+    // Course Home returns each exam's OWN Fix Round and derives includeExamParam from openExams
+    const demoHomeMulti = await getCourseHomeForLearner(pool, learner.id, {
+      releaseId: DEMO_RELEASE_V1,
+      openExams: [ccarSlice, demoSlice],
+    });
+    expect(demoHomeMulti.primaryAction.kind).toBe('fix_round');
+    expect(demoHomeMulti.primaryAction.fixRoundId).toBe(demoStart.round.roundId);
+    expect(demoHomeMulti.primaryAction.ctaHref).toContain('&exam=demo-f');
+
+    const demoHomeSingle = await getCourseHomeForLearner(pool, learner.id, {
+      releaseId: DEMO_RELEASE_V1,
+      examCode: 'demo-f',
+      openExams: [demoSlice],
+    });
+    expect(demoHomeSingle.primaryAction.kind).toBe('fix_round');
+    expect(demoHomeSingle.primaryAction.fixRoundId).toBe(demoStart.round.roundId);
+    expect(demoHomeSingle.primaryAction.ctaHref).not.toContain('exam=');
+
+    // Lesson Session returns each exam's OWN Fix Round across ALL 4 call sites in session-service.ts:
+    // (a) warm lessonId path
+    const demoWarmLesson = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'demof-topic-1-lesson-1',
+      addressExam: demoSlice,
+      openExams: [ccarSlice, demoSlice],
+    });
+    expect(demoWarmLesson.ok).toBe(true);
+    if (!demoWarmLesson.ok) throw new Error(demoWarmLesson.error);
+    expect(demoWarmLesson.context.activeFixRound?.roundId).toBe(demoStart.round.roundId);
+    expect(
+      demoWarmLesson.context.activeFixRound?.steps.every((s) => s.href.includes('&exam=demo-f'))
+    ).toBe(true);
+
+    // (b) warm sessionId path (with single open exam -> bare hrefs)
+    const demoWarmSessionSingle = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'demof-topic-1-lesson-1',
+      sessionId: demoColdBefore.context.session.id,
+      addressExam: demoSlice,
+      openExams: [demoSlice],
+    });
+    expect(demoWarmSessionSingle.ok).toBe(true);
+    if (!demoWarmSessionSingle.ok) throw new Error(demoWarmSessionSingle.error);
+    expect(demoWarmSessionSingle.context.activeFixRound?.roundId).toBe(demoStart.round.roundId);
+    expect(
+      demoWarmSessionSingle.context.activeFixRound?.steps.every((s) => !s.href.includes('exam='))
+    ).toBe(true);
+
+    // (c) migrateAndLoadUnfinishedLessonContext path (moving demo-f v1 session -> demo-f v2 release)
+    const demoMigrated = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'demof-topic-1-lesson-1',
+      addressExam: demoV2Slice,
+      openExams: [ccarSlice, demoV2Slice],
+    });
+    expect(demoMigrated.ok).toBe(true);
+    if (!demoMigrated.ok) throw new Error(demoMigrated.error);
+    expect(demoMigrated.context.activeFixRound?.roundId).toBe(demoStart.round.roundId);
+    expect(
+      demoMigrated.context.activeFixRound?.steps.every((s) => s.href.includes('&exam=demo-f'))
+    ).toBe(true);
+
+    // (d) cold open path on ccar-f returns ccar-f's Fix Round with &exam=ccar-f
+    const ccarCold = await startOrResumeLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      addressExam: ccarSlice,
+      openExams: [ccarSlice, demoSlice],
+    });
+    expect(ccarCold.ok).toBe(true);
+    if (!ccarCold.ok) throw new Error(ccarCold.error);
+    expect(ccarCold.context.activeFixRound?.roundId).toBe(ccarStart.round.roundId);
+    expect(
+      ccarCold.context.activeFixRound?.steps.every((s) => s.href.includes('&exam=ccar-f'))
+    ).toBe(true);
+  });
+
+  it('clears "Worth another look" across Courses when a learner ticks a Shared Lesson Step in another Course Fix Round (AC 11)', async () => {
+    const pool = await getDbPool();
+    const learner = await upsertLearnerByWorkOsUserId(
+      'workos-208-ac11-cross-course-worth-look',
+      'ac11-worth-look-208@example.com'
+    );
+
+    // Temporarily link Shared Lesson `topic-1-1-lesson-1` into DEMO_RELEASE_V1 under `demof-topic-1`
+    // and point `demof-tt-1` items at (topic-1-1-lesson-1, beat_1) so a real demo-f Fix Round
+    // produces a step targeting the exact Shared Lesson Step referenced by ccar-f's `tt-1-1-end`.
+    const savedDemoItems = await pool.query<{ item_id: string; teaching_steps_json: unknown }>(
+      `SELECT i.item_id, i.teaching_steps_json
+         FROM form_items fi
+         JOIN items i
+           ON i.content_release_id = fi.content_release_id
+          AND i.item_id = fi.item_id
+        WHERE fi.content_release_id = $1
+          AND fi.form_id = 'demof-tt-1'`,
+      [DEMO_RELEASE_V1]
+    );
+    const sharedBlueprint = (
+      await pool.query<{ title: string; blueprint_json: unknown }>(
+        `SELECT title, blueprint_json
+           FROM lessons
+          WHERE content_release_id = $1
+            AND lesson_id = 'topic-1-1-lesson-1'`,
+        [CCAR_RELEASE_ID]
+      )
+    ).rows[0];
+
+    try {
+      await pool.query(
+        `INSERT INTO lessons (
+           content_release_id, lesson_id, topic_id, title, slug, display_order,
+           is_lab, content_sha256, blueprint_json
+         ) VALUES ($1, 'topic-1-1-lesson-1', 'demof-topic-1', $2, 'topic-1-1-lesson-1', 2, FALSE, $3, $4::jsonb)
+         ON CONFLICT (content_release_id, lesson_id) DO NOTHING`,
+        [
+          DEMO_RELEASE_V1,
+          sharedBlueprint.title,
+          sha256(`${DEMO_RELEASE_V1}:topic-1-1-lesson-1`),
+          JSON.stringify(sharedBlueprint.blueprint_json),
+        ]
+      );
+      await pool.query(
+        `UPDATE items
+            SET teaching_steps_json = '[{"lesson_id":"topic-1-1-lesson-1","beat_id":"beat_1"}]'::jsonb
+          WHERE content_release_id = $1
+            AND item_id = ANY($2::text[])`,
+        [DEMO_RELEASE_V1, savedDemoItems.rows.map((r) => r.item_id)]
+      );
+      clearImmutableReleaseCachesForTests(pool);
+
+      // Mark topic-1-1-lesson-1 completed so Priority 6 ("Worth another look") is eligible without
+      // an in-progress lesson blocking it.
+      await pool.query(
+        `INSERT INTO lesson_progress (
+           learner_id, lesson_id, status, current_beat_index, total_beats,
+           completed_beats_json, completed_at, updated_at
+         ) VALUES ($1, 'topic-1-1-lesson-1', 'completed', 2, 3, '[0,1,2]', '2026-12-30T14:50:00Z', '2026-12-30T14:50:00Z')`,
+        [learner.id]
+      );
+
+      // 1. Fail ccar-f Topic Test `tt-1-1-end` (< 80%) at T1 -> ccar-f Course Home shows
+      //    Priority 6 ("Worth another look") pointing at Shared Lesson (topic-1-1-lesson-1, beat_1).
+      setServerClock(createFixedClock('2026-12-30T15:00:00.000Z'));
+      await takeAndSubmitForm({
+        learnerId: learner.id,
+        formId: 'tt-1-1-end',
+        releaseId: CCAR_RELEASE_ID,
+        namespace: CCAR_NAMESPACE,
+        examCode: 'ccar-f',
+        answerKeys: ccarKeys,
+        chooseCorrect: () => false,
+      });
+
+      const ccarHomeBefore = await getCourseHomeForLearner(pool, learner.id, {
+        releaseId: CCAR_RELEASE_ID,
+        examCode: 'ccar-f',
+      });
+      expect(ccarHomeBefore.primaryAction.kind).toBe('review_topic');
+      expect(ccarHomeBefore.primaryAction.label).toBe('Worth another look');
+      expect(ccarHomeBefore.primaryAction.topicId).toBe('topic-1-1');
+      expect(ccarHomeBefore.primaryAction.ctaHref).toBe(
+        '/lessons/topic-1-1-lesson-1?beat=beat_1'
+      );
+
+      // 2. Fail demo-f Topic Test `demof-tt-1` at T2, start a demo-f Fix Round (exam_id = 'demo-f'),
+      //    and tick Shared Lesson Step (topic-1-1-lesson-1, beat_1) via advanceFixRoundStep at T3.
+      setServerClock(createFixedClock('2026-12-30T15:05:00.000Z'));
+      const demoTtAttemptId = await takeAndSubmitForm({
+        learnerId: learner.id,
+        formId: 'demof-tt-1',
+        releaseId: DEMO_RELEASE_V1,
+        namespace: DEMO_NAMESPACE_V1,
+        examCode: 'demo-f',
+        answerKeys: demoV1Keys,
+        chooseCorrect: () => false,
+      });
+      const demoFixRound = await startFixRoundForAttempt(pool, {
+        learnerId: learner.id,
+        attemptId: demoTtAttemptId,
+        targetReleaseId: DEMO_RELEASE_V1,
+        examId: 'demo-f',
+        includeExamParam: true,
+      });
+      expect(demoFixRound.ok).toBe(true);
+      if (!demoFixRound.ok) throw new Error(demoFixRound.message);
+      expect(demoFixRound.round.steps[0]).toMatchObject({
+        lessonId: 'topic-1-1-lesson-1',
+        beatId: 'beat_1',
+      });
+
+      setServerClock(createFixedClock('2026-12-30T15:10:00.000Z'));
+      const adv = await advanceFixRoundStep(pool, {
+        learnerId: learner.id,
+        roundId: demoFixRound.round.roundId,
+        expectedStepIndex: 0,
+      });
+      expect(adv.ok).toBe(true);
+
+      // Confirm Fix Round belongs strictly to demo-f and ccar-f still has NO open Fix Round
+      const frRow = await pool.query<{ exam_id: string; steps_json: Array<{ reviewedAt: string | null }> }>(
+        `SELECT exam_id, steps_json FROM fix_rounds WHERE id = $1`,
+        [demoFixRound.round.roundId]
+      );
+      expect(frRow.rows[0].exam_id).toBe('demo-f');
+      expect(frRow.rows[0].steps_json[0].reviewedAt).toBe('2026-12-30T15:10:00.000Z');
+      expect(await getActiveFixRoundForLearner(pool, learner.id, 'ccar-f')).toBeNull();
+
+      // 3. Re-load ccar-f Course Home -> `loadOpenedReviewStepsAfterTests` sees the cross-Course
+      //    ticked Fix Round step (reviewedAt T3 > T1) and CLEARS "Worth another look"!
+      const ccarHomeAfter = await getCourseHomeForLearner(pool, learner.id, {
+        releaseId: CCAR_RELEASE_ID,
+        examCode: 'ccar-f',
+      });
+      expect(ccarHomeAfter.primaryAction.kind).not.toBe('review_topic');
+      expect(ccarHomeAfter.primaryAction.label).not.toBe('Worth another look');
+    } finally {
+      for (const row of savedDemoItems.rows) {
+        await pool.query(
+          `UPDATE items
+              SET teaching_steps_json = $1::jsonb
+            WHERE content_release_id = $2
+              AND item_id = $3`,
+          [JSON.stringify(row.teaching_steps_json), DEMO_RELEASE_V1, row.item_id]
+        );
+      }
+      await pool.query(
+        `DELETE FROM lessons
+          WHERE content_release_id = $1
+            AND lesson_id = 'topic-1-1-lesson-1'`,
+        [DEMO_RELEASE_V1]
+      );
+      clearImmutableReleaseCachesForTests(pool);
+    }
   });
 });

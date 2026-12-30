@@ -1096,7 +1096,7 @@ describe('Issue #81 — Fallbacks, legacy DTO compatibility, and zero raw IDs as
         };
       },
     };
-    const flagsFromDb = await getOpenReviewFlagsForLearner(mockDb, 'lrn_1', 'rel_1');
+    const flagsFromDb = await getOpenReviewFlagsForLearner(mockDb, 'lrn_1', 'rel_1', 'ccar-f');
     expect(flagsFromDb).toHaveLength(1);
     expect(flagsFromDb[0].topicTitle).toBe('Topic');
     expect(flagsFromDb[0].topicTitle).not.toContain('removed-topic-42');

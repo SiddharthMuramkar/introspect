@@ -25,6 +25,7 @@ const loadMockBriefing = cache(async (formId: string) => {
     }
     return getMockExamBriefingForLearner(pool, learner.learnerId, formId, {
       releaseId: examCtx.releaseId,
+      examCode: examCtx.examCode,
     });
   });
   return { learner, briefing };

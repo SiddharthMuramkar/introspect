@@ -935,17 +935,15 @@ export async function getFixRoundSourceAttemptId(
 export async function getActiveFixRoundForLearner(
   db: DbQueryable,
   learnerId: string,
-  examIdOrOptions: string | { examId?: string; includeExamParam?: boolean } = 'ccar-f',
-  optionsArg?: { includeExamParam?: boolean }
+  examId: string,
+  options?: { includeExamParam?: boolean }
 ): Promise<ActiveFixRoundDTO | null> {
-  const examId =
-    typeof examIdOrOptions === 'string'
-      ? normalizeFixRoundExamId(examIdOrOptions)
-      : normalizeFixRoundExamId(examIdOrOptions.examId);
-  const includeExamParam =
-    typeof examIdOrOptions === 'object'
-      ? examIdOrOptions.includeExamParam
-      : optionsArg?.includeExamParam;
+  const trimmedExamId = examId.trim();
+  if (!trimmedExamId) {
+    throw new Error('getActiveFixRoundForLearner requires a non-empty examId');
+  }
+  const normalizedExamId = normalizeFixRoundExamId(trimmedExamId);
+  const includeExamParam = options?.includeExamParam;
 
   const res = await db.query<RawFixRoundRow>(
     `SELECT id, learner_id, exam_id, source_attempt_id, source_kind, status, steps_json, current_index
@@ -955,7 +953,7 @@ export async function getActiveFixRoundForLearner(
         AND status = 'open'
       ORDER BY created_at DESC, id DESC
       LIMIT 1`,
-    [learnerId, examId]
+    [learnerId, normalizedExamId]
   );
   const row = res.rows[0];
   if (!row) return null;

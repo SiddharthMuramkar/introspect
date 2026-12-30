@@ -997,6 +997,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
           examCode: 'ccar-f',
           viewer: previewLearner,
           requestedOpenExam: false,
+          includeExamParam: true,
         })
       );
       expect(hoisted.activeReleaseQueries).toBe(1);
@@ -1060,7 +1061,18 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
-        { calendarCtx: null, releaseId: REL_CCARF }
+        expect.objectContaining({
+          calendarCtx: null,
+          releaseId: REL_CCARF,
+          examCode: 'ccar-f',
+          viewer: previewLearner,
+          requestedOpenExam: false,
+          includeExamParam: true,
+          openExams: expect.arrayContaining([
+            expect.objectContaining({ examCode: 'ccar-f' }),
+            expect.objectContaining({ examCode: 'demo-f' }),
+          ]),
+        })
       );
 
       // Preview learner with ?exam=demo-f opens hidden release
@@ -1069,7 +1081,18 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
-        { calendarCtx: null, releaseId: REL_DEMOF }
+        expect.objectContaining({
+          calendarCtx: null,
+          releaseId: REL_DEMOF,
+          examCode: 'demo-f',
+          viewer: previewLearner,
+          requestedOpenExam: true,
+          includeExamParam: true,
+          openExams: expect.arrayContaining([
+            expect.objectContaining({ examCode: 'ccar-f' }),
+            expect.objectContaining({ examCode: 'demo-f' }),
+          ]),
+        })
       );
 
       // Once demo-f is live, visitor with ?exam=demo-f opens demo-f

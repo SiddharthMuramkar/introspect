@@ -2133,6 +2133,209 @@ describe('Ticket #208 (208-outline-worked) — Course outline, study order, Mock
       expect(demoRecencyHome.primaryAction.kind).toBe('continue_lesson');
       expect(demoRecencyHome.primaryAction.lessonId).toBe('demof-lesson-2');
     });
+
+    it('never silently falls back to ccar-f when releaseId is omitted or absent from content_releases in Course Home and Mocks services (#208 B3)', async () => {
+      const learner = await upsertLearnerByWorkOsUserId(
+        'wos_208_b3_no_ccarf_fallback',
+        'b3-no-fallback-208@example.com'
+      );
+
+      // Seed ccar-f mock attempt, mock_results, open review_flag, and open fix_round (ZERO demo-f data!)
+      await pool.query(
+        `INSERT INTO attempts (
+           id, learner_id, form_id, form_kind, pinned_content_release_id,
+           pinned_corpus_namespace, status, submitted_at
+         ) VALUES (
+           'att_208_b3_ccarf_m1', $1, 'mock-exam-1', 'mock_exam', $2, $3, 'submitted', now() - interval '1 hour'
+         )`,
+        [learner.id, REL_CCARF, NS_CCARF]
+      );
+      await pool.query(
+        `INSERT INTO mock_results (
+           attempt_id, learner_id, stable_form_id, form_id, attempt_kind,
+           auto_submitted_on_expiry, overall_correct, overall_total,
+           overall_accuracy_pct, domain_breakdown_json, scenario_breakdown_json,
+           raised_task_statements_json, cleared_task_statements_json
+         ) VALUES (
+           'att_208_b3_ccarf_m1', $1, 'mock-exam-1', 'mock-exam-1', 'first_attempt',
+           FALSE, 1, 3, 33.33, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb
+         )`,
+        [learner.id]
+      );
+      await pool.query(
+        `INSERT INTO review_flags (
+           learner_id, task_statement_id, topic_id, domain_id, status,
+           last_correct, last_total, last_accuracy_pct,
+           source_attempt_id, source_stable_form_id, raised_at, updated_at
+         ) VALUES (
+           $1, '1.1', 'topic-1-1', 'd1', 'open', 1, 3, 33.33,
+           'att_208_b3_ccarf_m1', 'mock-exam-1', now() - interval '1 hour', now() - interval '1 hour'
+         )`,
+        [learner.id]
+      );
+      await pool.query(
+        `INSERT INTO fix_rounds (
+           id, learner_id, exam_id, source_attempt_id, source_kind, status,
+           steps_json, current_index, created_at, updated_at
+         ) VALUES (
+           'fr_208_b3_ccarf', $1, 'ccar-f', 'att_208_b3_ccarf_m1', 'mock_exam', 'open',
+           $2::jsonb, 0, now() - interval '30 minutes', now() - interval '30 minutes'
+         )`,
+        [
+          learner.id,
+          JSON.stringify([
+            {
+              lessonId: SHARED_LESSON_ID,
+              beatId: 'beat_1_loop',
+              stepNumber: 1,
+              lessonTitle: 'How the agentic loop runs',
+              stepTitle: 'Inspect stop_reason',
+              href: `/lessons/${SHARED_LESSON_ID}?beat=beat_1_loop`,
+              reviewedAt: null,
+            },
+          ]),
+        ]
+      );
+
+      // 1. Absent releaseId (null-outline case) with examCode: 'demo-f' -> ZERO ccar-f leakage
+      const missingRelHome = await getCourseHomeForLearner(pool, learner.id, {
+        examCode: 'demo-f',
+        releaseId: 'rel-does-not-exist-demof',
+      });
+      expect(missingRelHome.course.examCode).toBe('DEMO-F');
+      expect(missingRelHome.examDomains).toHaveLength(8);
+      expect(missingRelHome.openReviewFlags).toEqual([]);
+      expect(missingRelHome.mockExams).toEqual([]);
+      expect(missingRelHome.primaryAction.kind).not.toBe('fix_round');
+      expect(missingRelHome.primaryAction.fixRoundId ?? null).toBeNull();
+      expect(missingRelHome.primaryAction.kind).not.toBe('review_flag');
+
+      const missingRelMocks = await getMockExamsIndexForLearner(pool, learner.id, {
+        examCode: 'demo-f',
+        releaseId: 'rel-does-not-exist-demof',
+      });
+      expect(missingRelMocks.mocks).toEqual([]);
+      expect(missingRelMocks.readinessGaps.filter((g) => g.kind === 'open_review_flag')).toEqual(
+        []
+      );
+      expect(missingRelMocks.readinessGaps.every((g) => g.domainId.startsWith('demof-'))).toBe(
+        true
+      );
+      expect(JSON.stringify(missingRelMocks)).not.toContain('att_208_b3_ccarf_m1');
+
+      const missingRelBriefing = await getMockExamBriefingForLearner(
+        pool,
+        learner.id,
+        'mock-exam-1',
+        {
+          examCode: 'demo-f',
+          releaseId: 'rel-does-not-exist-demof',
+        }
+      );
+      expect(missingRelBriefing).toBeNull();
+
+      // 2. Omitted releaseId while demo-f IS active -> resolves demo-f's active release, NOT ccar-f
+      const omittedRelHome = await getCourseHomeForLearner(pool, learner.id, {
+        examCode: 'demo-f',
+      });
+      expect(omittedRelHome.course.examCode).toBe('DEMO-F');
+      expect(omittedRelHome.examDomains).toHaveLength(8);
+      expect(omittedRelHome.openReviewFlags).toEqual([]);
+      expect(omittedRelHome.primaryAction.kind).not.toBe('fix_round');
+      expect(omittedRelHome.primaryAction.fixRoundId ?? null).toBeNull();
+      expect(omittedRelHome.mockExams.map((m) => m.formId)).toEqual([
+        'demof-mock-1',
+        'demof-mock-2',
+      ]);
+
+      const omittedRelMocks = await getMockExamsIndexForLearner(pool, learner.id, {
+        examCode: 'demo-f',
+      });
+      expect(omittedRelMocks.mocks.map((m) => m.formId)).toEqual(['demof-mock-1', 'demof-mock-2']);
+      expect(omittedRelMocks.readinessGaps.filter((g) => g.kind === 'open_review_flag')).toEqual(
+        []
+      );
+
+      const omittedRelBriefing = await getMockExamBriefingForLearner(
+        pool,
+        learner.id,
+        'demof-mock-1',
+        { examCode: 'demo-f' }
+      );
+      expect(omittedRelBriefing?.formId).toBe('demof-mock-1');
+      expect(
+        omittedRelBriefing?.readinessGaps.filter((g) => g.kind === 'open_review_flag')
+      ).toEqual([]);
+
+      // 3. Omitted releaseId while demo-f has NO active_release row -> still ZERO ccar-f fallback!
+      const savedActive = await pool.query<{
+        singleton_id: number;
+        exam_id: string;
+        content_release_id: string;
+        pinecone_namespace: string;
+        live_since: Date | null;
+        activated_at: Date;
+      }>(
+        `SELECT singleton_id, exam_id, content_release_id, pinecone_namespace, live_since, activated_at
+           FROM active_release
+          WHERE exam_id = 'demo-f'`
+      );
+      try {
+        await pool.query(`DELETE FROM active_release WHERE exam_id = 'demo-f'`);
+        clearImmutableReleaseCachesForTests(pool);
+
+        const noActiveHome = await getCourseHomeForLearner(pool, learner.id, {
+          examCode: 'demo-f',
+        });
+        expect(noActiveHome.course.examCode).toBe('DEMO-F');
+        expect(noActiveHome.examDomains).toHaveLength(8);
+        expect(noActiveHome.openReviewFlags).toEqual([]);
+        expect(noActiveHome.mockExams).toEqual([]);
+        expect(noActiveHome.primaryAction.kind).not.toBe('fix_round');
+        expect(noActiveHome.primaryAction.fixRoundId ?? null).toBeNull();
+        expect(noActiveHome.primaryAction.kind).not.toBe('review_flag');
+
+        const noActiveMocks = await getMockExamsIndexForLearner(pool, learner.id, {
+          examCode: 'demo-f',
+        });
+        expect(noActiveMocks.mocks).toEqual([]);
+        expect(
+          noActiveMocks.readinessGaps.filter((g) => g.kind === 'open_review_flag')
+        ).toEqual([]);
+        expect(JSON.stringify(noActiveMocks)).not.toContain('mock-exam-1');
+
+        const noActiveBriefing = await getMockExamBriefingForLearner(
+          pool,
+          learner.id,
+          'mock-exam-1',
+          { examCode: 'demo-f' }
+        );
+        expect(noActiveBriefing).toBeNull();
+      } finally {
+        for (const row of savedActive.rows) {
+          await pool.query(
+            `INSERT INTO active_release (
+               singleton_id, exam_id, content_release_id, pinecone_namespace, live_since, activated_at
+             )
+             VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (exam_id) DO UPDATE
+               SET content_release_id = EXCLUDED.content_release_id,
+                   pinecone_namespace = EXCLUDED.pinecone_namespace,
+                   live_since = EXCLUDED.live_since,
+                   activated_at = EXCLUDED.activated_at`,
+            [
+              row.singleton_id,
+              row.exam_id,
+              row.content_release_id,
+              row.pinecone_namespace,
+              row.live_since,
+              row.activated_at,
+            ]
+          );
+        }
+        clearImmutableReleaseCachesForTests(pool);
+      }
+    });
   });
 
   describe('4. Client exam forwarding across Lesson page, workspace client, keepalive sync, Config Inspector & Scenario Walkthrough', () => {
@@ -2266,12 +2469,25 @@ describe('Ticket #208 (208-outline-worked) — Course outline, study order, Mock
         'utf8'
       );
 
-      // Workspace passes exam to flushSurfaceDraftKeepalive (both call sites) and widgetCallbacks
+      // Workspace passes exam to flushSurfaceDraftKeepalive (both call sites), every
+      // requestLessonSession(...) call (including handleRefreshSurfaceState), and widgetCallbacks
       const keepaliveMatches = workspaceSrc.match(/flushSurfaceDraftKeepalive\(\{[\s\S]*?\}\)/g) ?? [];
       expect(keepaliveMatches.length).toBeGreaterThanOrEqual(2);
       for (const call of keepaliveMatches) {
         expect(call).toContain('exam: initialExam');
       }
+      const requestSessionMatches =
+        workspaceSrc.match(/requestLessonSession\([\s\S]*?\)/g) ?? [];
+      expect(requestSessionMatches.length).toBeGreaterThanOrEqual(3);
+      for (const call of requestSessionMatches) {
+        expect(call).toMatch(/exam:\s*(?:initialExam|options\?\.exam)/);
+      }
+      const refreshSurfaceBlock = workspaceSrc.match(
+        /const handleRefreshSurfaceState = useCallback\([\s\S]*?\n    \},\n    \[([^\]]*)\]\n  \);/
+      );
+      expect(refreshSurfaceBlock).not.toBeNull();
+      expect(refreshSurfaceBlock![0]).toContain('exam: initialExam');
+      expect(refreshSurfaceBlock![1]).toContain('initialExam');
       expect(workspaceSrc).toContain('exam: initialExam,');
 
       // ConfigInspector forwards resolved exam on both /api/lesson/session and /api/a2ui/rpc

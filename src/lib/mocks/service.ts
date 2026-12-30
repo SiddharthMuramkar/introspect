@@ -116,12 +116,12 @@ const NON_CCARF_DEFAULT_MOCK_DESCRIPTION =
 export async function getLearnerMockResultsByForm(
   db: DbQueryable,
   learnerId: string,
-  examIdOrOptions: ExamCode | { examId?: ExamCode } = 'ccar-f'
+  examId: ExamCode
 ): Promise<LearnerMockResultsSummaryByForm> {
-  const examId: ExamCode =
-    typeof examIdOrOptions === 'string'
-      ? examIdOrOptions
-      : (examIdOrOptions.examId ?? 'ccar-f');
+  const normalizedExamId = examId.trim() as ExamCode;
+  if (!normalizedExamId) {
+    throw new Error('getLearnerMockResultsByForm requires a non-empty examId');
+  }
 
   const res = await db.query<RawMockResultSummaryWindowRow>(
     `WITH ranked AS (
@@ -184,7 +184,7 @@ export async function getLearnerMockResultsByForm(
        ) AS practiced_archetypes
      FROM ranked r
     WHERE r.rn = 1`,
-    [learnerId, examId]
+    [learnerId, normalizedExamId]
   );
 
   const firstAttemptByStableFormId = new Map<string, MockFirstAttemptSummaryDTO>();
@@ -463,7 +463,10 @@ export async function getMockExamsIndexForLearner(
   await ensureOverdueAttemptsFinalized(learnerId, db);
 
   // Pin ONE active content_release_id before fanning out so reads are release-consistent.
-  const activePair = options?.releaseId ? null : await getActiveReleasePair(db);
+  const lookupExamCode: ExamCode = options?.examCode ?? 'ccar-f';
+  const activePair = options?.releaseId
+    ? null
+    : await getActiveReleasePair(db, lookupExamCode);
   const releaseId = options?.releaseId ?? activePair?.contentReleaseId;
   const releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
   const initialExamCode: ExamCode =
@@ -472,25 +475,28 @@ export async function getMockExamsIndexForLearner(
   let [outline, activeAttempt, masterySnapshot, openReviewFlags, mockResultsSummary] =
     isPoolInstance(db)
       ? await Promise.all([
-          getCourseOutline(db, releaseId),
+          releaseId ? getCourseOutline(db, releaseId) : Promise.resolve(null),
           getActiveAssessmentAttempt(learnerId, db),
-          computeLearnerMastery(
-            db,
-            learnerId,
-            releaseId ? { contentReleaseId: releaseId } : undefined
-          ),
-          getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+          computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: initialExamCode,
+          }),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, initialExamCode),
           getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         ])
       : [
-          await getCourseOutline(db, releaseId),
+          releaseId ? await getCourseOutline(db, releaseId) : null,
           await getActiveAssessmentAttempt(learnerId, db),
-          await computeLearnerMastery(
+          await computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: initialExamCode,
+          }),
+          await getOpenReviewFlagsForLearner(
             db,
             learnerId,
-            releaseId ? { contentReleaseId: releaseId } : undefined
+            releaseId ?? null,
+            initialExamCode
           ),
-          await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
           await getLearnerMockResultsByForm(db, learnerId, initialExamCode),
         ];
 
@@ -500,7 +506,23 @@ export async function getMockExamsIndexForLearner(
     resolveExamCodeFromOutline(outline) ??
     'ccar-f';
   if (examCode !== initialExamCode) {
-    mockResultsSummary = await getLearnerMockResultsByForm(db, learnerId, examCode);
+    [masterySnapshot, openReviewFlags, mockResultsSummary] = isPoolInstance(db)
+      ? await Promise.all([
+          computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: examCode,
+          }),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, examCode),
+          getLearnerMockResultsByForm(db, learnerId, examCode),
+        ])
+      : [
+          await computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: examCode,
+          }),
+          await getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, examCode),
+          await getLearnerMockResultsByForm(db, learnerId, examCode),
+        ];
   }
   const contract = resolveExamContractForCourse(
     examCode,
@@ -684,6 +706,7 @@ export async function getMockExamBriefingForLearner(
 
   await ensureOverdueAttemptsFinalized(learnerId, db);
   const canParallelize = isPoolInstance(db);
+  const lookupExamCode: ExamCode = options?.examCode ?? 'ccar-f';
   let releaseId = options?.releaseId;
   let now: Date;
   let releaseMeta: Awaited<ReturnType<typeof loadCourseReleaseExamMeta>>;
@@ -700,40 +723,49 @@ export async function getMockExamBriefingForLearner(
   } else {
     const [activePair, resolvedNow] = canParallelize
       ? await Promise.all([
-          getActiveReleasePair(db),
+          getActiveReleasePair(db, lookupExamCode),
           resolveAuthoritativeTxNow(db),
         ])
-      : [await getActiveReleasePair(db), await resolveAuthoritativeTxNow(db)];
+      : [
+          await getActiveReleasePair(db, lookupExamCode),
+          await resolveAuthoritativeTxNow(db),
+        ];
     releaseId = activePair?.contentReleaseId;
     now = resolvedNow;
     releaseMeta = await loadCourseReleaseExamMeta(db, releaseId);
   }
 
-  const [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
+  const initialExamCode: ExamCode =
+    options?.examCode ?? releaseMeta?.examCode ?? 'ccar-f';
+
+  let [outline, directLiveForm, activeAttempt, activeTutorTurn, masterySnapshot, openReviewFlags] =
     canParallelize
       ? await Promise.all([
-          getCourseOutline(db, releaseId),
-          getPublicAssessmentForm(db, cleanFormId, releaseId),
+          releaseId ? getCourseOutline(db, releaseId) : Promise.resolve(null),
+          releaseId ? getPublicAssessmentForm(db, cleanFormId, releaseId) : Promise.resolve(null),
           getActiveAssessmentAttempt(learnerId, db),
           queryActiveTutorTurn(db, learnerId, now),
-          computeLearnerMastery(
-            db,
-            learnerId,
-            releaseId ? { contentReleaseId: releaseId } : undefined
-          ),
-          getOpenReviewFlagsForLearner(db, learnerId, releaseId),
+          computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: initialExamCode,
+          }),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, initialExamCode),
         ])
       : [
-          await getCourseOutline(db, releaseId),
-          await getPublicAssessmentForm(db, cleanFormId, releaseId),
+          releaseId ? await getCourseOutline(db, releaseId) : null,
+          releaseId ? await getPublicAssessmentForm(db, cleanFormId, releaseId) : null,
           await getActiveAssessmentAttempt(learnerId, db),
           await queryActiveTutorTurn(db, learnerId, now),
-          await computeLearnerMastery(
+          await computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: initialExamCode,
+          }),
+          await getOpenReviewFlagsForLearner(
             db,
             learnerId,
-            releaseId ? { contentReleaseId: releaseId } : undefined
+            releaseId ?? null,
+            initialExamCode
           ),
-          await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         ];
 
   const examCode: ExamCode =
@@ -741,6 +773,23 @@ export async function getMockExamBriefingForLearner(
     releaseMeta?.examCode ??
     resolveExamCodeFromOutline(outline) ??
     'ccar-f';
+  if (examCode !== initialExamCode) {
+    [masterySnapshot, openReviewFlags] = canParallelize
+      ? await Promise.all([
+          computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: examCode,
+          }),
+          getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, examCode),
+        ])
+      : [
+          await computeLearnerMastery(db, learnerId, {
+            ...(releaseId ? { contentReleaseId: releaseId } : {}),
+            examId: examCode,
+          }),
+          await getOpenReviewFlagsForLearner(db, learnerId, releaseId ?? null, examCode),
+        ];
+  }
   const contract = resolveExamContractForCourse(
     examCode,
     releaseMeta?.examGuideVersion ?? outline?.course.examGuideVersion

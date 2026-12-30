@@ -405,7 +405,7 @@ describe('Fix Rounds (#165) — migration, DB lifecycle, mock hooks & API routes
     });
 
     // Completed round is no longer active
-    expect(await getActiveFixRoundForLearner(pool, learner.id)).toBeNull();
+    expect(await getActiveFixRoundForLearner(pool, learner.id, 'ccar-f')).toBeNull();
     const completedState = await getLatestFixRoundForAttempt(pool, learner.id, ttAttemptId);
     expect(completedState?.status).toBe('completed');
     expect(completedState?.steps.every((s) => s.reviewedAt !== null)).toBe(true);
@@ -472,7 +472,7 @@ describe('Fix Rounds (#165) — migration, DB lifecycle, mock hooks & API routes
       ).toBeNull();
     }
 
-    const stillOpen = await getActiveFixRoundForLearner(pool, learner.id);
+    const stillOpen = await getActiveFixRoundForLearner(pool, learner.id, 'ccar-f');
     expect(stillOpen?.roundId).toBe(started.roundId);
 
     // First attempt of mock-exam-2 MUST stop the open fix round!
@@ -483,7 +483,7 @@ describe('Fix Rounds (#165) — migration, DB lifecycle, mock hooks & API routes
       answerAllWrong: false,
     });
 
-    expect(await getActiveFixRoundForLearner(pool, learner.id)).toBeNull();
+    expect(await getActiveFixRoundForLearner(pool, learner.id, 'ccar-f')).toBeNull();
     const afterOtherMock = await getLatestFixRoundForAttempt(pool, learner.id, mock1First);
     expect(afterOtherMock?.status).toBe('stopped');
 

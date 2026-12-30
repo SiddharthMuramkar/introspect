@@ -65,6 +65,7 @@ vi.mock('@/lib/auth/session', async () => {
 });
 
 import RecallQuestionsPage from '@/app/questions/page';
+import { GET as courseHomeGet } from '@/app/api/course/home/route';
 import { POST as a2uiRpcPost } from '@/app/api/a2ui/rpc/route';
 import { PATCH as surfaceStatePatch } from '@/app/api/a2ui/surfaces/[surfaceId]/state/route';
 import {
@@ -1938,6 +1939,39 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
     ).toBe(404);
     expect(
       (
+        await surfaceStatePatch(
+          makeAuthedRequest(`/api/a2ui/surfaces/${ccarfSurfaceId}/state`, token, {
+            method: 'PATCH',
+            body: {
+              sessionId: ccarfSessionId,
+              expectedRevision: 1,
+              patch: { selectedOptionId: 'opt_asset_ccarf_1_twin_1_ok' },
+              exam: 'demo-f',
+            },
+          }),
+          { params: Promise.resolve({ surfaceId: ccarfSurfaceId }) }
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await tutorPost(
+          makeAuthedRequest('/api/tutor', token, {
+            method: 'POST',
+            body: {
+              sessionId: ccarfSessionId,
+              logicalTurnId: 'lt_closed_on_open',
+              lessonView: 'quiz',
+              quizQuestionIndex: 0,
+              exam: 'demo-f',
+              messages: [{ id: 'u_closed', role: 'user', parts: [{ type: 'text', text: 'Hint?' }] }],
+            },
+          })
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
         await tutorStopPost(
           makeAuthedRequest('/api/tutor/stop', token, {
             method: 'POST',
@@ -2308,5 +2342,184 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
 
     // 3. search_docs queried ONLY Exam B's live namespace (NS_DEMOF), NEVER NS_CCARF!
     expect(searchedNamespaces).toEqual([NS_DEMOF]);
+  });
+
+  it('GET /api/course/home enforces cross-exam recall exclusion, multi-course ?exam= CTA consistency, and Fix Round includeExamParam (#209 B2 / #208 B1)', async () => {
+    const pool = await getDbPool();
+    await setDemoLiveSince(pool, new Date('2026-01-02T00:00:00.000Z'));
+
+    const clock = createFixedClock('2026-06-26T10:00:00.000Z');
+    setServerClock(clock);
+    const day1 = new Date('2026-06-25T10:00:00.000Z');
+
+    // 1. Cross-exam exclusion on GET /api/course/home?exam=demo-f
+    const { row: exclLearner, token: exclToken } = await createLearner(
+      pool,
+      'api_home_cross_exam_excl'
+    );
+    await recordLessonQuizMiss({
+      learnerId: exclLearner.id,
+      lessonId: SHARED_LESSON_1,
+      beatId: 'beat_1_shared_loop',
+      quizAssetId: 'asset_shared_1_q1',
+      now: day1,
+    });
+
+    // Open ccar-f daily recall session so SHARED_LESSON_1's due question is open & unanswered in ccar-f
+    const openCcarRecallRes = await recallSessionGet(
+      makeAuthedRequest('/api/recall/session', exclToken)
+    );
+    expect(openCcarRecallRes.status).toBe(200);
+    const openCcarRecallJson = (await openCcarRecallRes.json()) as {
+      ok: boolean;
+      session: { questions: unknown[] } | null;
+    };
+    expect(openCcarRecallJson.session?.questions).toHaveLength(1);
+
+    // GET /api/course/home (ccar-f) shows recall_questions with ?exam=ccar-f (2 courses open)
+    const ccarHomeRes = await courseHomeGet(makeAuthedRequest('/api/course/home', exclToken));
+    expect(ccarHomeRes.status).toBe(200);
+    const ccarHomeJson = (await ccarHomeRes.json()) as {
+      primaryAction: { kind: string; ctaHref: string };
+      activeFixRound: { steps: Array<{ href: string }> } | null;
+    };
+    expect(ccarHomeJson.primaryAction.kind).toBe('recall_questions');
+    expect(ccarHomeJson.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+
+    // GET /api/course/home?exam=demo-f MUST exclude the question open in ccar-f (matching /api/recall/session?exam=demo-f)!
+    const demoHomeRes = await courseHomeGet(
+      makeAuthedRequest('/api/course/home?exam=demo-f', exclToken)
+    );
+    expect(demoHomeRes.status).toBe(200);
+    const demoHomeJson = (await demoHomeRes.json()) as {
+      primaryAction: { kind: string; ctaHref: string };
+    };
+    expect(demoHomeJson.primaryAction.kind).not.toBe('recall_questions');
+
+    const demoRecallRes = await recallSessionGet(
+      makeAuthedRequest('/api/recall/session?exam=demo-f', exclToken)
+    );
+    expect(demoRecallRes.status).toBe(200);
+    expect(await demoRecallRes.json()).toEqual({ ok: true, session: null });
+
+    // 2. Multi-course vs single-course ?exam= CTA consistency and Fix Round includeExamParam
+    const { row: ctaLearner, token: ctaToken } = await createLearner(
+      pool,
+      'api_home_cta_consistency'
+    );
+    await recordLessonQuizMiss({
+      learnerId: ctaLearner.id,
+      lessonId: CCARF_OWN_LESSONS[0],
+      beatId: 'beat_1_ccarf_1',
+      quizAssetId: 'asset_ccarf_1_q1',
+      now: day1,
+    });
+    await recordLessonQuizMiss({
+      learnerId: ctaLearner.id,
+      lessonId: DEMOF_OWN_LESSONS[0],
+      beatId: 'beat_1_demof_1',
+      quizAssetId: 'asset_demof_1_q1',
+      now: day1,
+    });
+
+    // With 2 open courses: bare GET /api/course/home emits /questions?exam=ccar-f; ?exam=demo-f emits /questions?exam=demo-f
+    const twoOpenCcar = (await (
+      await courseHomeGet(makeAuthedRequest('/api/course/home', ctaToken))
+    ).json()) as { primaryAction: { kind: string; ctaHref: string } };
+    expect(twoOpenCcar.primaryAction.kind).toBe('recall_questions');
+    expect(twoOpenCcar.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+
+    const twoOpenDemo = (await (
+      await courseHomeGet(makeAuthedRequest('/api/course/home?exam=demo-f', ctaToken))
+    ).json()) as { primaryAction: { kind: string; ctaHref: string } };
+    expect(twoOpenDemo.primaryAction.kind).toBe('recall_questions');
+    expect(twoOpenDemo.primaryAction.ctaHref).toBe('/questions?exam=demo-f');
+
+    // Seed an open ccar-f Fix Round on a third learner to verify includeExamParam on GET /api/course/home
+    const { row: frLearner, token: frToken } = await createLearner(pool, 'api_home_fix_round_link');
+    await pool.query(
+      `INSERT INTO attempts (
+         id, learner_id, form_id, form_kind, pinned_content_release_id,
+         pinned_corpus_namespace, status, submitted_at
+       ) VALUES (
+         'att_209_home_fr_ccarf', $1, 'mock-exam-1', 'mock_exam', $2, $3, 'submitted', now()
+       )`,
+      [frLearner.id, REL_CCARF, NS_CCARF]
+    );
+    await pool.query(
+      `INSERT INTO fix_rounds (
+         id, learner_id, exam_id, source_attempt_id, source_kind, status,
+         steps_json, current_index, created_at, updated_at
+       ) VALUES (
+         'fr_209_home_ccarf', $1, 'ccar-f', 'att_209_home_fr_ccarf', 'mock_exam', 'open',
+         $2::jsonb, 0, now(), now()
+       )`,
+      [
+        frLearner.id,
+        JSON.stringify([
+          {
+            lessonId: SHARED_LESSON_1,
+            beatId: 'beat_1_shared_loop',
+            stepNumber: 1,
+            lessonTitle: 'Shared Loop',
+            stepTitle: 'Inspect stop_reason',
+            href: `/lessons/${SHARED_LESSON_1}?beat=beat_1_shared_loop`,
+            reviewedAt: null,
+          },
+        ]),
+      ]
+    );
+
+    // With 2 open courses: ccar-f Fix Round hrefs include &exam=ccar-f, and demo-f does NOT leak ccar-f's Fix Round
+    const frHomeTwoOpenCcar = (await (
+      await courseHomeGet(makeAuthedRequest('/api/course/home', frToken))
+    ).json()) as {
+      primaryAction: { kind: string; fixRoundId?: string | null; ctaHref: string };
+    };
+    expect(frHomeTwoOpenCcar.primaryAction.kind).toBe('fix_round');
+    expect(frHomeTwoOpenCcar.primaryAction.fixRoundId).toBe('fr_209_home_ccarf');
+    expect(frHomeTwoOpenCcar.primaryAction.ctaHref).toContain('&exam=ccar-f');
+
+    const frHomeTwoOpenDemo = (await (
+      await courseHomeGet(makeAuthedRequest('/api/course/home?exam=demo-f', frToken))
+    ).json()) as {
+      primaryAction: { kind: string; fixRoundId?: string | null };
+    };
+    expect(frHomeTwoOpenDemo.primaryAction.kind).not.toBe('fix_round');
+    expect(frHomeTwoOpenDemo.primaryAction.fixRoundId ?? null).toBeNull();
+
+    // Hide demo-f (1 open course): bare /api/course/home emits bare /questions & bare Fix Round hrefs,
+    // explicit ?exam=ccar-f preserves ?exam=ccar-f, and closed ?exam=demo-f returns 404.
+    try {
+      await setDemoLiveSince(pool, null);
+
+      const oneOpenBare = (await (
+        await courseHomeGet(makeAuthedRequest('/api/course/home', ctaToken))
+      ).json()) as { primaryAction: { kind: string; ctaHref: string } };
+      expect(oneOpenBare.primaryAction.kind).toBe('recall_questions');
+      expect(oneOpenBare.primaryAction.ctaHref).toBe('/questions');
+
+      const oneOpenExplicit = (await (
+        await courseHomeGet(makeAuthedRequest('/api/course/home?exam=ccar-f', ctaToken))
+      ).json()) as { primaryAction: { kind: string; ctaHref: string } };
+      expect(oneOpenExplicit.primaryAction.kind).toBe('recall_questions');
+      expect(oneOpenExplicit.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+
+      const oneOpenClosed = await courseHomeGet(
+        makeAuthedRequest('/api/course/home?exam=demo-f', ctaToken)
+      );
+      expect(oneOpenClosed.status).toBe(404);
+
+      const frHomeOneOpen = (await (
+        await courseHomeGet(makeAuthedRequest('/api/course/home', frToken))
+      ).json()) as {
+        primaryAction: { kind: string; fixRoundId?: string | null; ctaHref: string };
+      };
+      expect(frHomeOneOpen.primaryAction.kind).toBe('fix_round');
+      expect(frHomeOneOpen.primaryAction.fixRoundId).toBe('fr_209_home_ccarf');
+      expect(frHomeOneOpen.primaryAction.ctaHref).not.toContain('exam=');
+    } finally {
+      await setDemoLiveSince(pool, new Date('2026-01-02T00:00:00.000Z'));
+    }
   });
 });

@@ -484,6 +484,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
     clock.set('2026-07-02T14:00:00.000Z');
     const summary = await getCourseHomeRecallSummary({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(summary).toEqual({
@@ -495,6 +496,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
 
     const session = await getOrCreateDailyRecallSession({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(session).not.toBeNull();
@@ -527,6 +529,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
       const reveal = await recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: q.surfaceId,
         isCorrect: true,
         now: clock.now(),
@@ -602,11 +605,16 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
     clock.set('2026-07-09T14:00:00.000Z');
     const preSummary = await getCourseHomeRecallSummary({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(preSummary.dueCount).toBe(0);
     expect(
-      await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() })
+      await getOrCreateDailyRecallSession({
+        learnerId: learner.id,
+        examId: 'ccar-f',
+        now: clock.now(),
+      })
     ).toBeNull();
 
     // 3. Activate full 114-twin release WITHOUT touching or re-taking any old Lesson
@@ -622,6 +630,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
     // All 3 pre-existing mistakes + 1 mistake-free review immediately surface (4 total, misses first)!
     const postSummary = await getCourseHomeRecallSummary({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(postSummary).toEqual({
@@ -633,6 +642,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
 
     const session = await getOrCreateDailyRecallSession({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(session).not.toBeNull();
@@ -643,6 +653,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
       const reveal = await recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: q.surfaceId,
         isCorrect: true,
         now: clock.now(),
