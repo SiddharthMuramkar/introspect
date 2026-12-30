@@ -123,6 +123,10 @@ export interface ReleaseHashInput {
   guide_differences?: ReadonlyArray<ReleaseHashGuideDifferenceInput>;
   exam_words?: ReadonlyArray<ReleaseHashExamWordInput>;
   question_differences?: ReadonlyArray<ReleaseHashQuestionDifferenceInput>;
+  /** Shared Lesson entries (normalized, sorted by lesson_id); omitted when absent so ccar-f stays untouched. */
+  shared_lessons?: ReadonlyArray<{ lesson_id: string }>;
+  /** Canonical ID-only map (`<lesson_id>:<entry_id>` -> sorted active Topic Test item IDs); omitted when absent. */
+  shared_lesson_exam_answers?: Readonly<Record<string, readonly string[]>>;
 }
 
 function stripLearnerLabelsFromSyllabus(syllabus: unknown): unknown {
@@ -217,6 +221,25 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     a.item_id < b.item_id ? -1 : a.item_id > b.item_id ? 1 : 0
   );
 
+  const sortedSharedLessons = [...(input.shared_lessons ?? [])].sort((a, b) =>
+    a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
+  );
+
+  let sortedSharedLessonExamAnswers: Record<string, string[]> | undefined;
+  if (input.shared_lesson_exam_answers) {
+    const keys = Object.keys(input.shared_lesson_exam_answers).sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0
+    );
+    if (keys.length > 0) {
+      sortedSharedLessonExamAnswers = {};
+      for (const key of keys) {
+        sortedSharedLessonExamAnswers[key] = [
+          ...new Set(input.shared_lesson_exam_answers[key]),
+        ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      }
+    }
+  }
+
   return computeCanonicalSha256({
     version_label: input.version_label,
     syllabus: stripLearnerLabelsFromSyllabus(input.syllabus),
@@ -233,6 +256,10 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     ...(sortedExamWords.length > 0 ? { exam_words: sortedExamWords } : {}),
     ...(sortedQuestionDifferences.length > 0
       ? { question_differences: sortedQuestionDifferences }
+      : {}),
+    ...(sortedSharedLessons.length > 0 ? { shared_lessons: sortedSharedLessons } : {}),
+    ...(sortedSharedLessonExamAnswers
+      ? { shared_lesson_exam_answers: sortedSharedLessonExamAnswers }
       : {}),
   });
 }

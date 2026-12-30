@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getDbPool } from '@/lib/db/pool';
+import { getDefaultCcarFContract, listRegisteredExamContracts } from './exam-contracts';
 import {
   getGuideDifferencesForLesson,
   getPublicLesson,
@@ -7,6 +8,14 @@ import {
   type DbQueryable,
 } from './projections';
 import { CheckedFactSchema } from './schemas';
+import {
+  CopyCheckedFactSchema,
+  CourseFitJsonSchema,
+  applySentencesToRuntimeFacts,
+  isGuideOfficialUrl,
+  isGuideSectionKey,
+} from './shared-lessons';
+import { EXAM_GUIDE_DOC_SLUG } from './step-sources';
 
 /** One checked fact of a Lesson (`checked_facts`), for the Tutor only. */
 export interface LessonFact {
@@ -149,21 +158,87 @@ export function deduplicateLessonGuideDifferences(
   });
 }
 
+function resolveHomeGuideInfo(homeExamId: string): {
+  docSlug: string;
+  url: string | null;
+} {
+  if (homeExamId === 'ccar-f') {
+    const ccarf = getDefaultCcarFContract();
+    return { docSlug: ccarf.guide.docSlug, url: ccarf.guide.url };
+  }
+  const match = listRegisteredExamContracts().find((c) => c.examCode === homeExamId);
+  return {
+    docSlug: match?.guide.docSlug ?? EXAM_GUIDE_DOC_SLUG,
+    url: match?.guide.url ?? null,
+  };
+}
+
 /**
  * The checked facts of a Lesson, read from the ACTIVE release so that a finished Lesson, which
  * stays on its own release, has them too. None when that release has no facts or no such Lesson.
+ *
+ * For copied Shared Lessons (`home_exam_id IS NOT NULL`), strips Home-guide `sources` and
+ * `official_url`, parses with copy-aware `CopyCheckedFactSchema` (so passage-less facts without
+ * `official_url` remain valid), and applies `course_fit_json.sentences` `fact` replacements.
  */
 export async function loadLessonFacts(input: {
   activeRelease: ActiveReleasePairDTO | null;
   lessonId: string;
+  db?: DbQueryable;
 }): Promise<LessonFact[]> {
   if (!input.activeRelease) return [];
+  const db = input.db ?? (await getDbPool());
   const lesson = await getPublicLesson(
-    await getDbPool(),
+    db,
     input.lessonId,
     input.activeRelease.contentReleaseId
   );
-  const parsed = z.array(CheckedFactSchema).safeParse(lesson?.blueprint.checked_facts);
+  if (!lesson) return [];
+
+  if (lesson.homeExamId) {
+    const rawFacts = lesson.blueprint.checked_facts;
+    if (!Array.isArray(rawFacts)) return [];
+    const homeGuide = resolveHomeGuideInfo(lesson.homeExamId);
+    const sanitizedRaw = rawFacts.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+      const obj = { ...(entry as Record<string, unknown>) };
+      if (Array.isArray(obj.sources)) {
+        obj.sources = obj.sources.filter(
+          (src) => typeof src === 'string' && !isGuideSectionKey(src, homeGuide.docSlug)
+        );
+      }
+      if (
+        typeof obj.official_url === 'string' &&
+        isGuideOfficialUrl(obj.official_url, homeGuide.url)
+      ) {
+        delete obj.official_url;
+      }
+      return obj;
+    });
+    const parsed = z.array(CopyCheckedFactSchema).safeParse(sanitizedRaw);
+    if (!parsed.success) return [];
+    const baseFacts: LessonFact[] = parsed.data.map((fact) => ({
+      id: fact.id,
+      wrongBelief: fact.wrong_belief,
+      fact: fact.fact,
+      sources: fact.sources,
+      officialUrl: fact.official_url ?? null,
+      beatIds: fact.steps,
+    }));
+    const parsedFit = CourseFitJsonSchema.safeParse(lesson.courseFitJson);
+    if (!parsedFit.success || parsedFit.data.sentences.length === 0) {
+      return baseFacts;
+    }
+    const applied = applySentencesToRuntimeFacts(
+      input.lessonId,
+      baseFacts,
+      parsedFit.data.sentences,
+      { onWarning: (msg) => console.warn('[content/lesson-facts]', msg) }
+    );
+    return applied.facts;
+  }
+
+  const parsed = z.array(CheckedFactSchema).safeParse(lesson.blueprint.checked_facts);
   if (!parsed.success) return [];
   return parsed.data.map((fact) => ({
     id: fact.id,

@@ -29,6 +29,7 @@ export interface QaFinding {
     | 'course'
     | 'syllabus'
     | 'lesson'
+    | 'shared_lesson'
     | 'lesson_asset'
     | 'topic_test'
     | 'mock_exam'

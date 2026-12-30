@@ -1287,6 +1287,72 @@ export function listProductionExamContracts(): readonly ExamContract[] {
 }
 
 /**
+ * Lists all Exam contracts active in the current environment (includes `demo-f` only under
+ * `isTestExamEnvironment()`, matching `getExamContract`).
+ */
+export function listRegisteredExamContracts(): readonly ExamContract[] {
+  return isTestExamEnvironment() ? ALL_EXAM_CONTRACTS : PRODUCTION_EXAM_CONTRACTS;
+}
+
+/**
+ * Returns the set of every registered exam's guide `docSlug` (plus any test-injected override
+ * contract's guide `docSlug`), used by `selectStepSources` and Gate 3 so no exam's guide counts
+ * as a "docs" passage or leaks into another exam's Step sources (#207).
+ */
+export function listRegisteredGuideDocSlugs(
+  extraContract?: ExamContract | null
+): ReadonlySet<string> {
+  const slugs = new Set<string>([CCAR_F_V1_2_CONTRACT.guide.docSlug]);
+  for (const contract of listRegisteredExamContracts()) {
+    slugs.add(contract.guide.docSlug);
+  }
+  if (extraContract?.guide.docSlug) {
+    slugs.add(extraContract.guide.docSlug);
+  }
+  return slugs;
+}
+
+/**
+ * Resolves a Home exam's guide `(docSlug, url)` from #204 contracts (defaulting to
+ * `CCAR_F_V1_2_CONTRACT` for `ccar-f`) so copy-publishing and `loadLessonFacts` strip Home-guide
+ * citations, pins, and fact `sources`/`official_url` cleanly (#207).
+ */
+export function resolveHomeGuideMetadata(
+  homeExamCode: ExamCode,
+  homeGuideVersion?: string | null,
+  extraContract?: ExamContract | null
+): { docSlug: string; url: string | null } {
+  const trimmedVersion = homeGuideVersion?.trim() || undefined;
+  if (
+    extraContract &&
+    extraContract.examCode === homeExamCode &&
+    (!trimmedVersion || extraContract.guideVersion === trimmedVersion)
+  ) {
+    return { docSlug: extraContract.guide.docSlug, url: extraContract.guide.url };
+  }
+  if (trimmedVersion && hasExamContract(homeExamCode, trimmedVersion)) {
+    const c = getExamContract(homeExamCode, trimmedVersion);
+    return { docSlug: c.guide.docSlug, url: c.guide.url };
+  }
+  if (homeExamCode === 'ccar-f') {
+    return {
+      docSlug: CCAR_F_V1_2_CONTRACT.guide.docSlug,
+      url: CCAR_F_V1_2_CONTRACT.guide.url,
+    };
+  }
+  const match = listRegisteredExamContracts().find((c) => c.examCode === homeExamCode);
+  if (match) {
+    return { docSlug: match.guide.docSlug, url: match.guide.url };
+  }
+  return {
+    docSlug: trimmedVersion
+      ? `exam-guide/${homeExamCode}-v${trimmedVersion}`
+      : `exam-guide/${homeExamCode}`,
+    url: null,
+  };
+}
+
+/**
  * Returns the canonical Architect Foundations (`ccar-f`, `1.2`) Exam contract.
  */
 export function getDefaultCcarFContract(): ExamContract {
