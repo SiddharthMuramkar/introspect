@@ -173,11 +173,9 @@ describe('Issue #152 Parts 5, 7 & 8 — Mock results pass-mark note, Mock start 
     expect(startBtnIdx).toBeGreaterThan(policyEndIdx);
     expect(readinessIdx).toBeGreaterThan(startBtnIdx);
 
-    // Closed <details> row in About-the-exam row style (`group panel`, no `open` attribute)
-    expect(htmlPlural).toMatch(
-      /<details[^>]*class="[^"]*group panel[^"]*"[^>]*data-testid="mock-readiness-warning"|<details[^>]*data-testid="mock-readiness-warning"[^>]*class="[^"]*group panel[^"]*"/
-    );
+    // The native disclosure is closed on load and follows the Start action.
     const detailsTag = htmlPlural.match(/<details[^>]*data-testid="mock-readiness-warning"[^>]*>/)?.[0] ?? '';
+    expect(detailsTag).not.toBe('');
     expect(detailsTag).not.toMatch(/\bopen(?:=|\s|>)/i);
     expect(textPlural).toContain('Readiness note: 35 things to review first');
     expect(htmlPlural).toContain('data-testid="mock-readiness-gaps-list"');

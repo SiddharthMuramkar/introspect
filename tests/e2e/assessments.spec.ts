@@ -416,7 +416,13 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
       'href',
       `/attempts/${attempt1Id}`
     );
-    await page.getByTestId('gate-abandon-trigger').click();
+    const abandonTrigger = page.getByTestId('gate-abandon-trigger');
+    await abandonTrigger.press('Enter');
+    await expect(page.getByTestId('gate-abandon-cancel')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('gate-abandon-confirm-panel')).toBeHidden();
+    await expect(abandonTrigger).toBeFocused();
+    await abandonTrigger.click();
     await expect(page.getByTestId('gate-abandon-confirm-panel')).toBeVisible();
     await page.getByTestId('gate-abandon-confirm').click();
     await expect(page.getByTestId('attempt-active-gate')).toHaveCount(0);

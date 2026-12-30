@@ -688,7 +688,7 @@ describe('Issue #80 — Plain assessment names across briefings, locks, runners,
     const topicNotFoundText = stripHtml(
       renderToStaticMarkup(await TopicNotFoundPage())
     );
-    expect(topicNotFoundText).toContain('Back to course');
+    expect(topicNotFoundText).toContain('Back to Course');
     expect(topicNotFoundText).not.toContain('Course Home');
 
     // Audit every owned attempt / debrief / results / briefing / not-found UI file for zero "Course Home"
