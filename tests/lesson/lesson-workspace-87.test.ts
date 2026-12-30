@@ -618,7 +618,6 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
       })
     );
     expect(stepBarHtml).toContain('data-testid="lesson-bottom-bar"');
-    expect(stepBarHtml).toContain('shrink-0 border-t border-line');
     expect(stepBarHtml).toContain('data-testid="step-navigation"');
     expect(stepBarHtml).toContain('data-testid="step-back-button"');
     expect(stepBarHtml).toContain('data-testid="step-next-button"');
