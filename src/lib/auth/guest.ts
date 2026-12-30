@@ -328,6 +328,8 @@ export async function resolveGuestLearner(
     authMethod: 'guest_cookie',
     sessionId: null,
     isGuest: true,
+    canOpenHiddenCourses: false,
+    chosenExamId: null,
   };
 }
 
@@ -441,6 +443,8 @@ export async function createGuestLearnerWithIpLimit(params: {
         authMethod: 'guest_cookie',
         sessionId: null,
         isGuest: true,
+        canOpenHiddenCourses: false,
+        chosenExamId: null,
       },
       token,
       setCookieHeader: buildGuestSetCookieHeader(token, {

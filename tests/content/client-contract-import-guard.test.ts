@@ -10,6 +10,7 @@ const SRC_ROOT = path.join(REPO_ROOT, 'src');
 const FORBIDDEN_CLIENT_TARGETS = [
   'src/lib/content/exam-contracts.ts',
   'src/lib/content/exam-registry.ts',
+  'src/lib/content/exam-visibility.ts',
 ] as const;
 
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'] as const;
@@ -358,8 +359,8 @@ function formatViolations(violations: readonly ClientImportViolation[]): string 
     .join('\n\n');
 }
 
-describe('Client bundle isolation guard for exam-contracts & exam-registry (#204)', () => {
-  it('ensures no "use client" module reaches exam-contracts.ts or exam-registry.ts at runtime', () => {
+describe('Client bundle isolation guard for exam-contracts, exam-registry & exam-visibility (#204, #206)', () => {
+  it('ensures no "use client" module reaches exam-contracts.ts, exam-registry.ts, or exam-visibility.ts at runtime', () => {
     const analysis = analyzeClientRuntimeImportGraph();
     expect(analysis.clientEntries.length).toBeGreaterThan(0);
     expect(analysis.violations, formatViolations(analysis.violations)).toEqual([]);
@@ -413,6 +414,26 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
         ],
       },
     ]);
+
+    const directVisibility = analyzeClientRuntimeImportGraph({
+      virtualFiles: {
+        'src/components/__test_leak_visibility.tsx': `
+          'use client';
+          import { openExams } from '@/lib/content/exam-visibility';
+          export function Leak() { return String(typeof openExams); }
+        `,
+      },
+    });
+    expect(directVisibility.violations).toEqual([
+      {
+        entry: 'src/components/__test_leak_visibility.tsx',
+        target: 'src/lib/content/exam-visibility.ts',
+        chain: [
+          'src/components/__test_leak_visibility.tsx',
+          'src/lib/content/exam-visibility.ts',
+        ],
+      },
+    ]);
   });
 
   it('fails with the full runtime import chain on transitive leaks via learner-copy.ts or scenario-labels.ts', () => {
@@ -454,6 +475,24 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
         'src/components/course/CourseCurriculumNavigator.tsx',
         'src/lib/course/learner-copy.ts',
         'src/lib/content/exam-contracts.ts',
+      ],
+    });
+
+    const viaLearnerCopyVisibility = analyzeClientRuntimeImportGraph({
+      virtualFiles: {
+        'src/lib/course/learner-copy.ts': `import { requireExam } from '@/lib/content/exam-visibility';\n${learnerCopySource}\nexport const __leak = requireExam;\n`,
+      },
+    });
+    const navigatorVisibilityLeak = viaLearnerCopyVisibility.violations.find(
+      (v) => v.entry === 'src/components/course/CourseCurriculumNavigator.tsx'
+    );
+    expect(navigatorVisibilityLeak).toEqual({
+      entry: 'src/components/course/CourseCurriculumNavigator.tsx',
+      target: 'src/lib/content/exam-visibility.ts',
+      chain: [
+        'src/components/course/CourseCurriculumNavigator.tsx',
+        'src/lib/course/learner-copy.ts',
+        'src/lib/content/exam-visibility.ts',
       ],
     });
 
@@ -525,6 +564,10 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
           'use client';
           export async function load() { return import('@/lib/content/exam-contracts'); }
         `,
+        'src/components/__test_dynamic_visibility.tsx': `
+          'use client';
+          export async function load() { return import('@/lib/content/exam-visibility'); }
+        `,
       },
     });
     expect(reExportAndDynamic.violations).toEqual([
@@ -534,6 +577,14 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
         chain: [
           'src/components/__test_dynamic_client.tsx',
           'src/lib/content/exam-contracts.ts',
+        ],
+      },
+      {
+        entry: 'src/components/__test_dynamic_visibility.tsx',
+        target: 'src/lib/content/exam-visibility.ts',
+        chain: [
+          'src/components/__test_dynamic_visibility.tsx',
+          'src/lib/content/exam-visibility.ts',
         ],
       },
       {
@@ -554,11 +605,13 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
           'use client';
           import type { ExamContract } from '@/lib/content/exam-contracts';
           import { type ExamCode, type ExamRegistryEntry } from '@/lib/content/exam-registry';
+          import type { ExamContext, ExamViewer } from '@/lib/content/exam-visibility';
           export type { ExamContract } from '@/lib/content/exam-contracts';
           export { type ExamCode } from '@/lib/content/exam-registry';
+          export type { ExamContext } from '@/lib/content/exam-visibility';
           export type Alias = typeof import('@/lib/content/exam-contracts').getDefaultCcarFContract;
-          export function ok(code: ExamCode, c: ExamContract, e: ExamRegistryEntry) {
-            return Boolean(code && c && e);
+          export function ok(code: ExamCode, c: ExamContract, e: ExamRegistryEntry, ctx: ExamContext, v: ExamViewer) {
+            return Boolean(code && c && e && ctx && v);
           }
         `,
       },
@@ -574,7 +627,7 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
       virtualFiles: {
         'src/app/(auth)/actions.ts': authActionsSource.replace(
           "'use server';",
-          "'use server';\nimport { normalizeExamCode } from '@/lib/content/exam-registry';\nimport { getDefaultCcarFContract } from '@/lib/content/exam-contracts';\nvoid normalizeExamCode;\nvoid getDefaultCcarFContract;"
+          "'use server';\nimport { normalizeExamCode } from '@/lib/content/exam-registry';\nimport { getDefaultCcarFContract } from '@/lib/content/exam-contracts';\nimport { openExams } from '@/lib/content/exam-visibility';\nvoid normalizeExamCode;\nvoid getDefaultCcarFContract;\nvoid openExams;"
         ),
       },
     });
@@ -588,7 +641,7 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
       expect(content).not.toMatch(/['"]server-only['"]/);
     }
 
-    // Verify `tsx` loads both modules directly without throwing a `server-only` error
+    // Verify `tsx` loads exam-registry, exam-contracts, exam-visibility, and drift monitor without throwing a `server-only` error
     const tsxBin = path.join(REPO_ROOT, 'node_modules/.bin/tsx');
     const directProbe = execFileSync(
       tsxBin,
@@ -597,10 +650,15 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
         [
           "import { normalizeExamCode } from './src/lib/content/exam-registry';",
           "import { getDefaultCcarFContract, listProductionExamContracts } from './src/lib/content/exam-contracts';",
+          "import { normalizeGuideVersion, canViewerOpenHiddenCourses, openExams, requireExam, examOfAttempt, activeReleaseForExam } from './src/lib/content/exam-visibility';",
+          "import { runDriftMonitorCli } from './src/lib/pinecone/drift';",
           "const code = normalizeExamCode('CCAR-F');",
           'const contract = getDefaultCcarFContract();',
           'const prod = listProductionExamContracts();',
-          'console.log(JSON.stringify({ code, guideVersion: contract.guideVersion, prodCount: prod.length }));',
+          "const stripped = normalizeGuideVersion('v1.2');",
+          'const visitorHidden = canViewerOpenHiddenCourses(null);',
+          'const allFns = [openExams, requireExam, examOfAttempt, activeReleaseForExam, runDriftMonitorCli].every((fn) => typeof fn === "function");',
+          'console.log(JSON.stringify({ code, guideVersion: contract.guideVersion, prodCount: prod.length, stripped, visitorHidden, allFns }));',
         ].join(' '),
       ],
       {
@@ -613,6 +671,9 @@ describe('Client bundle isolation guard for exam-contracts & exam-registry (#204
       code: 'ccar-f',
       guideVersion: '1.2',
       prodCount: 1,
+      stripped: '1.2',
+      visitorHidden: false,
+      allFns: true,
     });
 
     // Verify `pnpm content:cli --help` runs cleanly under tsx
