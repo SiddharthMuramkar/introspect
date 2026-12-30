@@ -288,6 +288,13 @@ export interface PublicLessonDTO {
   displayOrder: number;
   isLab: boolean;
   contentSha256: string;
+  /**
+   * Set only on a Shared Lesson copy (#207): the Lesson's Home exam. `blueprint` and
+   * `contentSha256` stay the unchanged Home Lesson; `courseFitJson` holds this exam's
+   * `{ skills, sentences, out_of_scope_guardrails? }` (parse with `CourseFitJsonSchema`).
+   */
+  homeExamId?: string;
+  courseFitJson?: unknown;
   blueprint: Record<string, unknown>;
   sourceRefs: PublicSourceRefDTO[];
   widgetAssets: Array<{
@@ -925,6 +932,8 @@ export async function getPublicLesson(
     is_lab: boolean;
     blueprint_json: Record<string, unknown>;
     content_sha256: string;
+    home_exam_id: string | null;
+    course_fit_json: unknown;
     lesson_refs_json: RawSourceRefJson[];
     assets_json: RawAssetJson[];
     after_lesson_test_json: RawTopicTestJson;
@@ -958,6 +967,9 @@ export async function getPublicLesson(
        l.is_lab,
        l.blueprint_json,
        l.content_sha256,
+       -- Read through to_jsonb so pages keep working on a database without migration 0034.
+       to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
+       to_jsonb(l) -> 'course_fit_json' AS course_fit_json,
        COALESCE(
          (
            SELECT json_agg(
@@ -1210,6 +1222,12 @@ export async function getPublicLesson(
     displayOrder: lessonRow.display_order,
     isLab: lessonRow.is_lab,
     contentSha256: lessonRow.content_sha256,
+    ...(lessonRow.home_exam_id
+      ? {
+          homeExamId: lessonRow.home_exam_id,
+          courseFitJson: lessonRow.course_fit_json ?? null,
+        }
+      : {}),
     blueprint: stripConceptCheckSecrets(lessonRow.blueprint_json),
     sourceRefs: lessonRefs.map((r) => ({
       refType: r.ref_type,
