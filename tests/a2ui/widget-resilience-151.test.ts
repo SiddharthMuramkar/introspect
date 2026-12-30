@@ -180,7 +180,7 @@ describe('Keyboard focus attributes & Ask-Tutor button focus preservation (#151)
     );
   });
 
-  it('makes the ScenarioWalkthrough outcome programmatically focusable and keeps Ask Tutor buttons focusable while streaming', () => {
+  it('makes ScenarioWalkthrough outcome focusable without outline and keeps Ask Tutor buttons focusable while streaming', () => {
     const compiled = compileScenarioWalkthroughSurface({
       surfaceId: 'stage_sw',
       title: 'Walkthrough',
@@ -228,7 +228,7 @@ describe('Keyboard focus attributes & Ask-Tutor button focus preservation (#151)
     const html = renderWidgetWithCallbacks('stage_sw', afterCommit, ScenarioWalkthroughView, {
       isTutorStreaming: true,
     });
-    expect(html).toMatch(/<section[^>]*tabindex="-1"[^>]*data-testid="scenario-latest-outcome"/);
+    expect(html).toMatch(/<section[^>]*tabindex="-1"[^>]*data-testid="scenario-latest-outcome"[^>]*outline-none/);
     expect(html).toMatch(/aria-disabled="true"[^>]*data-testid="scenario-discuss-tradeoffs"/);
     expect(html).not.toMatch(/disabled=""[^>]*data-testid="scenario-discuss-tradeoffs"/);
   });

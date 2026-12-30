@@ -1212,7 +1212,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             tabIndex={-1}
             aria-label={featuredOutcomeLabel}
             data-testid="scenario-latest-outcome"
-            className="min-w-0 scroll-mt-4 space-y-2.5 border-t border-line bg-surface px-3 py-3 text-ui sm:px-4"
+            className="min-w-0 scroll-mt-4 space-y-2.5 border-t border-line bg-surface px-3 py-3 text-ui focus:outline-none sm:px-4"
           >
             <div className="min-w-0 space-y-0.5">
               <p
