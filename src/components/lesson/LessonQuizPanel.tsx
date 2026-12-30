@@ -131,6 +131,7 @@ export function computeLessonQuizProgress(
 
 export interface LessonQuizNavButtonsProps {
   mode?: 'lesson' | 'recall';
+  courseHref?: string;
   quizQuestions: LessonQuizQuestionMetaDTO[];
   questionIndex: number;
   surfaces: PersistedSurfaceDTO[];
@@ -145,6 +146,7 @@ export interface LessonQuizNavButtonsProps {
 
 export function LessonQuizNavButtons({
   mode = 'lesson',
+  courseHref = '/course',
   quizQuestions,
   questionIndex,
   surfaces,
@@ -173,7 +175,7 @@ export function LessonQuizNavButtons({
         </button>
       ) : mode === 'recall' ? (
         <Link
-          href="/course"
+          href={courseHref}
           data-testid="quiz-back-to-course-link"
           className="btn-secondary gap-1.5"
         >
@@ -554,6 +556,7 @@ function renderUncoveredStepsSentence(params: {
 
 export interface LessonEndScreenProps {
   mode?: 'lesson' | 'recall';
+  courseHref?: string;
   recallMetaByQuestionIndex?: ReadonlyMap<number, RecallQuestionMetaDTO>;
   quizQuestions: LessonQuizQuestionMetaDTO[];
   surfaces: PersistedSurfaceDTO[];
@@ -568,6 +571,7 @@ export interface LessonEndScreenProps {
 
 export function LessonEndScreen({
   mode = 'lesson',
+  courseHref,
   recallMetaByQuestionIndex,
   quizQuestions,
   surfaces,
@@ -708,7 +712,7 @@ export function LessonEndScreen({
           {mode === 'recall' ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <Link
-                href="/course"
+                href={courseHref ?? effectiveNextStep.href}
                 data-testid="lesson-end-next-cta"
                 className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
               >

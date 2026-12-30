@@ -6,6 +6,7 @@ import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
 import {
   examOfAttempt,
+  openExams,
   requireExam,
   withExamVisibilityCache,
   type ExamContext,
@@ -123,6 +124,8 @@ export async function POST(request: Request) {
       let resolvedLessonExamCtx: ExamContext | null = null;
       let resolvedLessonExamCode: ExamCode = 'ccar-f';
       let resolvedLessonId: string | null = null;
+      let resolvedRecallExamCode: ExamCode = 'ccar-f';
+      let resolvedRecallOpenExams: readonly ExamContext[] | undefined;
       const runAtomicRpc = () =>
         executeAtomicSurfaceRpc({
           sessionId,
@@ -185,17 +188,28 @@ export async function POST(request: Request) {
             }
             if (sessionMeta.sessionKind === 'recall') {
               if (!sessionMeta.pinnedExamId) return false;
-              if (sessionMeta.pinnedExamId === 'ccar-f') {
-                return true;
-              }
               const pool = await getDbPool();
-              const examCtx = await requireExam(
+              const sessionExam = await requireExam(
                 learner,
                 { exam: sessionMeta.pinnedExamId },
                 pool,
                 { request }
               );
-              return Boolean(examCtx);
+              if (!sessionExam) return false;
+              if (requestedExam !== undefined) {
+                const bodyExam = await requireExam(
+                  learner,
+                  { exam: requestedExam },
+                  pool,
+                  { request }
+                );
+                if (!bodyExam || bodyExam.examCode !== sessionExam.examCode) {
+                  return false;
+                }
+              }
+              resolvedRecallExamCode = sessionExam.examCode;
+              resolvedRecallOpenExams = await openExams(learner, pool, { request });
+              return true;
             }
             return false;
           },
@@ -306,8 +320,13 @@ export async function POST(request: Request) {
           const recallMeta = await recordRecallSurfaceAnswer({
             sessionId,
             learnerId: learner.learnerId,
+            examId: resolvedRecallExamCode,
             surfaceId,
             isCorrect: resultObj.isCorrect,
+            ...(resolvedRecallOpenExams !== undefined
+              ? { openExams: resolvedRecallOpenExams }
+              : {}),
+            viewer: learner,
           });
           return NextResponse.json(
             {

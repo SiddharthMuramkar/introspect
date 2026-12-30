@@ -33,6 +33,7 @@ const StopTurnSchema = z
     sessionId: z.string().trim().regex(SAFE_CLIENT_ID_RE),
     turnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
     logicalTurnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
+    exam: z.string().trim().min(1).max(64).optional(),
   })
   .strict();
 
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { sessionId, turnId, logicalTurnId } = parsed.data;
+  const { sessionId, turnId, logicalTurnId, exam: requestedExam } = parsed.data;
   try {
     return await withExamVisibilityCache(async () => {
       const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
@@ -131,6 +132,17 @@ export async function POST(request: Request) {
           : null;
         if (!examCtx) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        if (requestedExam !== undefined) {
+          const bodyExam = await requireExam(
+            learner,
+            { exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!bodyExam || bodyExam.examCode !== examCtx.examCode) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
         }
       } else {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });

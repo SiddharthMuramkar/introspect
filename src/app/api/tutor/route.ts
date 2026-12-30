@@ -601,6 +601,17 @@ export async function POST(request: Request) {
             ? await requireExam(learner, { exam: recallExamId }, pool, { request })
             : null;
           if (!examCtx) return null;
+          if (requestedExam !== null) {
+            const bodyExam = await requireExam(
+              learner,
+              { exam: requestedExam },
+              pool,
+              { request }
+            );
+            if (!bodyExam || bodyExam.examCode !== examCtx.examCode) {
+              return null;
+            }
+          }
           const pair = await getReleasePairMetadata(
             pool,
             examCtx.releaseId,

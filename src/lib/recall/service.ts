@@ -18,13 +18,13 @@ import {
   type ExamCode,
 } from '@/lib/content/exam-registry';
 import {
+  activeReleaseForExam,
   openExams as loadOpenExams,
   requireExam,
   type ExamContext,
   type ExamViewer,
 } from '@/lib/content/exam-visibility';
 import {
-  getActiveReleasePair,
   isPoolInstance,
   registerImmutableReleaseCacheClearer,
   type DbQueryable,
@@ -41,7 +41,7 @@ import {
 } from '@/lib/content/shared-lessons';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
-import { dbQuery, getDbPool, withTransaction } from '@/lib/db/pool';
+import { dbQuery, getDbPool, withPoolTransaction, withTransaction } from '@/lib/db/pool';
 import {
   batchLoadLessonReleasePresence,
   resolveSharedLessonContentRelease,
@@ -57,15 +57,42 @@ import {
   resolveLocalCalendarDate,
   type ClientCalendarContext,
 } from './calendar';
-import type {
-  RecallAnswerRevealDTO,
-  RecallCourseHomeSummaryDTO,
-  RecallQuestionMetaDTO,
-  RecallSessionItemInternal,
-  RecallSessionStateDTO,
-  RecallSourceKind,
-  RecallStage,
+import {
+  buildRecallCourseHref,
+  buildRecallQuestionsHref,
+  buildRecallStepHref,
+  normalizeRecallExamId,
+  shouldIncludeRecallExamParam,
+  type RecallExamLinkOptions,
+  type RecallStepHrefOptions,
+} from './links';
+import {
+  RECALL_DAILY_SESSION_CONFLICT_ERROR_CODE,
+  RECALL_DAILY_SESSION_CONFLICT_MESSAGE,
+  RecallDailySessionConflictError,
+  isRecallDailySessionConflictError,
+  type RecallAnswerRevealDTO,
+  type RecallCourseHomeSummaryDTO,
+  type RecallQuestionMetaDTO,
+  type RecallSessionItemInternal,
+  type RecallSessionStateDTO,
+  type RecallSourceKind,
+  type RecallStage,
 } from './types';
+
+export {
+  RECALL_DAILY_SESSION_CONFLICT_ERROR_CODE,
+  RECALL_DAILY_SESSION_CONFLICT_MESSAGE,
+  RecallDailySessionConflictError,
+  buildRecallCourseHref,
+  buildRecallQuestionsHref,
+  buildRecallStepHref,
+  isRecallDailySessionConflictError,
+  normalizeRecallExamId,
+  shouldIncludeRecallExamParam,
+  type RecallExamLinkOptions,
+  type RecallStepHrefOptions,
+};
 
 export const RECALL_DAILY_CAP = 5;
 export const RECALL_MISS_RETRY_DAYS = 1;
@@ -110,10 +137,6 @@ registerImmutableReleaseCacheClearer((pool) => {
 
 export function makeRecallStepKey(lessonId: string, beatId: string): string {
   return `${lessonId}::${beatId}`;
-}
-
-export function buildRecallStepHref(lessonId: string, beatId: string): string {
-  return `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}&from=questions`;
 }
 
 function getPoolScopedCatalogMap(pool: Pool): Map<string, RecallReleaseCatalog> {
@@ -433,7 +456,10 @@ function parseJsonArray<T>(raw: unknown): T[] {
   return [];
 }
 
-function toPublicQuestionMeta(item: RecallSessionItemInternal): RecallQuestionMetaDTO {
+function toPublicQuestionMeta(
+  item: RecallSessionItemInternal,
+  linkOptions: RecallStepHrefOptions
+): RecallQuestionMetaDTO {
   if (!item.answered) {
     return {
       questionIndex: item.questionIndex,
@@ -458,19 +484,92 @@ function toPublicQuestionMeta(item: RecallSessionItemInternal): RecallQuestionMe
     beatIndex: item.beatIndex,
     lessonTitle: item.lessonTitle,
     stepTitle: item.stepTitle,
-    stepHref: item.stepHref,
+    stepHref: buildRecallStepHref(item.lessonId, item.beatId, linkOptions),
   };
 }
 
-function toAnswerRevealDto(item: RecallSessionItemInternal): RecallAnswerRevealDTO {
+function toAnswerRevealDto(
+  item: RecallSessionItemInternal,
+  linkOptions: RecallStepHrefOptions
+): RecallAnswerRevealDTO {
   return {
     lessonId: item.lessonId,
     beatId: item.beatId,
     beatIndex: item.beatIndex,
     lessonTitle: item.lessonTitle,
     stepTitle: item.stepTitle,
-    stepHref: item.stepHref,
+    stepHref: buildRecallStepHref(item.lessonId, item.beatId, linkOptions),
   };
+}
+
+const LEGACY_RECALL_DAILY_SESSION_CONSTRAINTS = new Set([
+  'uq_tutor_sessions_learner_recall_date',
+  'recall_daily_sessions_learner_id_local_date_key',
+]);
+
+function extractLegacyRecallConflictConstraint(err: unknown): string | null {
+  if (!err || typeof err !== 'object') return null;
+  const pgErr = err as { code?: unknown; constraint?: unknown; message?: unknown };
+  if (pgErr.code !== '23505') return null;
+  if (
+    typeof pgErr.constraint === 'string' &&
+    LEGACY_RECALL_DAILY_SESSION_CONSTRAINTS.has(pgErr.constraint)
+  ) {
+    return pgErr.constraint;
+  }
+  if (typeof pgErr.message === 'string') {
+    for (const constraint of LEGACY_RECALL_DAILY_SESSION_CONSTRAINTS) {
+      if (pgErr.message.includes(constraint)) {
+        return constraint;
+      }
+    }
+  }
+  return null;
+}
+
+function parseSkippedByExam(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === 'string' && value.trim()) {
+      out[key] = value.trim();
+    }
+  }
+  return out;
+}
+
+function resolveTargetExamCode(
+  explicitExamId?: ExamCode,
+  contextExamCode?: ExamCode
+): ExamCode {
+  if (explicitExamId !== undefined && contextExamCode !== undefined) {
+    const normalizedExplicit = normalizeExamCode(explicitExamId);
+    const normalizedContext = normalizeExamCode(contextExamCode);
+    if (normalizedExplicit !== normalizedContext) {
+      throw new Error(
+        `Conflicting recall examId "${normalizedExplicit}" vs examContext "${normalizedContext}"`
+      );
+    }
+    return normalizedExplicit;
+  }
+  if (explicitExamId !== undefined) {
+    return normalizeExamCode(explicitExamId);
+  }
+  if (contextExamCode !== undefined) {
+    return normalizeExamCode(contextExamCode);
+  }
+  return 'ccar-f';
+}
+
+function parseRowExamCode(raw: string | null | undefined, fallback: ExamCode = 'ccar-f'): ExamCode {
+  if (!raw) return fallback;
+  try {
+    return normalizeExamCode(raw);
+  } catch {
+    return fallback;
+  }
 }
 
 interface RawRecallItemRow {
@@ -937,6 +1036,8 @@ export async function materializeDueFinishedLessons(params: {
 
   if ('release' in db && typeof (db as Partial<PoolClient>).release === 'function') {
     await runOnClient(db as PoolClient);
+  } else if (isPoolInstance(db)) {
+    await withPoolTransaction(db, runOnClient);
   } else {
     await withTransaction(runOnClient);
   }
@@ -944,116 +1045,151 @@ export async function materializeDueFinishedLessons(params: {
   return materializedCount;
 }
 
+interface ExistingDailyRecallRow {
+  readonly id: string;
+  readonly tutorSessionId: string | null;
+  readonly examId: ExamCode;
+  readonly localDate: string;
+  readonly contentReleaseId: string;
+  readonly items: RecallSessionItemInternal[];
+  readonly currentQuestionIndex: number;
+  readonly completedAt: string | null;
+}
+
+type DailyRecallSelectionResult =
+  | {
+      readonly kind: 'existing';
+      readonly row: ExistingDailyRecallRow;
+      readonly openExams: readonly SharedLessonExamSlice[] | undefined;
+    }
+  | {
+      readonly kind: 'selected';
+      readonly contentReleaseId: string | null;
+      readonly pineconeNamespace: string | null;
+      readonly items: ReadonlyArray<{
+        readonly row: RawRecallItemRow;
+        readonly twin: RecallTwinCatalogEntry;
+      }>;
+      readonly openExams: readonly SharedLessonExamSlice[] | undefined;
+    };
+
 /**
- * Course Home summary (never creates `tutor_sessions` or `recall_daily_sessions`;
- * idempotently materializes due finished-lesson review rows with `ON CONFLICT DO NOTHING`
- * before summarizing).
+ * Unified daily recall selection helper (#209) shared by `getCourseHomeRecallSummary`
+ * and `getOrCreateDailyRecallSession` so Course card counts and `/questions` sets always match:
+ * 1. Materializes due mistake-free finished Lessons using the `#207` release-resolution rule.
+ * 2. Returns any existing frozen `recall_daily_sessions` row for `(learner_id, exam_id, local_date)`.
+ * 3. Otherwise selects up to `RECALL_DAILY_CAP` (5) due `recall_items` whose Lesson exists in the
+ *    requested exam's live release, ordered strictly missed-first, oldest `queued_at`, then `id` asc,
+ *    excluding any due item (`recall_item_id` or matching `twinAssetId`) already open as unanswered
+ *    in today's `recall_daily_sessions` row of any OTHER exam in `openExams(viewer)` (ignoring
+ *    closed Hidden Courses).
  */
-export async function getCourseHomeRecallSummary(params: {
+async function selectDailyRecallForExam(params: {
+  db: DbQueryable;
   learnerId: string;
+  examId: ExamCode;
+  todayLocalDate: string;
   contentReleaseId?: string | null;
-  calendarCtx?: ClientCalendarContext | null;
-  addressExam?: SharedLessonExamSlice;
+  pineconeNamespace?: string | null;
   openExams?: readonly SharedLessonExamSlice[];
   viewer?: ExamViewer;
-  now?: Date;
-  db?: DbQueryable;
-}): Promise<RecallCourseHomeSummaryDTO> {
-  const db = params.db ?? (await getDbPool());
-  const now = params.now ?? getServerClock().now();
-  const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
+  now: Date;
+}): Promise<DailyRecallSelectionResult> {
+  const { db, learnerId, examId, todayLocalDate, now } = params;
+  const canParallelize = isPoolInstance(db);
 
   let releaseId = params.contentReleaseId ?? null;
+  let pineconeNamespace = params.pineconeNamespace ?? null;
   if (!releaseId) {
-    const activePair = await getActiveReleasePair(db);
-    releaseId = activePair?.contentReleaseId ?? null;
+    const active = await activeReleaseForExam(examId, db);
+    releaseId = active?.releaseId ?? null;
+    pineconeNamespace = active?.namespace ?? null;
   }
 
+  const resolvedOpenExams =
+    params.openExams !== undefined
+      ? params.openExams
+      : params.viewer !== undefined
+        ? await loadOpenExams(params.viewer, db)
+        : undefined;
+
   if (releaseId) {
-    const resolvedOpenExams =
-      params.openExams !== undefined
-        ? params.openExams
-        : params.viewer !== undefined
-          ? await loadOpenExams(params.viewer, db)
-          : undefined;
     await materializeDueFinishedLessons({
-      learnerId: params.learnerId,
+      learnerId,
       todayLocalDate,
       contentReleaseId: releaseId,
-      ...(params.addressExam ? { addressExam: params.addressExam } : {}),
+      addressExam: {
+        examCode: examId,
+        releaseId,
+        namespace: pineconeNamespace ?? '',
+      },
       ...(resolvedOpenExams !== undefined ? { openExams: resolvedOpenExams } : {}),
       now,
       db,
     });
   }
 
-  const canParallelize = isPoolInstance(db);
-  const settingsQuery = () =>
-    db.query<{ skipped_local_date: string | null }>(
-      `SELECT skipped_local_date
-         FROM recall_learner_settings
-        WHERE learner_id = $1`,
-      [params.learnerId]
-    );
-  const dailyQuery = () =>
-    db.query<{
-      items_json: unknown;
-      completed_at: Date | string | null;
-      exam_id: string | null;
-    }>(
-      `SELECT rds.items_json, rds.completed_at, cr.exam_id
-         FROM recall_daily_sessions rds
-         LEFT JOIN content_releases cr
-           ON cr.id = rds.content_release_id
-        WHERE rds.learner_id = $1
-          AND rds.local_date = $2`,
-      [params.learnerId, todayLocalDate]
-    );
-  const targetExamQuery = () =>
-    releaseId
-      ? db.query<{ exam_id: string }>(
-          `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
-          [releaseId]
-        )
-      : Promise.resolve({ rows: [] as Array<{ exam_id: string }> });
-  const [settingsRes, dailyRes, targetExamRes] = canParallelize
-    ? await Promise.all([settingsQuery(), dailyQuery(), targetExamQuery()])
-    : [await settingsQuery(), await dailyQuery(), await targetExamQuery()];
+  const existingRes = await db.query<{
+    id: string;
+    tutor_session_id: string | null;
+    exam_id: string;
+    local_date: string;
+    content_release_id: string;
+    items_json: unknown;
+    current_question_index: number;
+    completed_at: Date | string | null;
+  }>(
+    `SELECT id, tutor_session_id, exam_id, local_date, content_release_id,
+            items_json, current_question_index, completed_at
+       FROM recall_daily_sessions
+      WHERE learner_id = $1
+        AND exam_id = $2
+        AND local_date = $3
+      LIMIT 1`,
+    [learnerId, examId, todayLocalDate]
+  );
 
-  const skippedToday = settingsRes.rows[0]?.skipped_local_date === todayLocalDate;
-  const targetExamId = targetExamRes.rows[0]?.exam_id ?? 'ccar-f';
-
-  if (dailyRes.rows.length > 0) {
-    const row = dailyRes.rows[0];
-    // Before #209 splits recall_daily_sessions per exam, never leak a daily session
-    // belonging to a closed or different exam into this exam's Course Home summary.
-    if (row.exam_id && row.exam_id !== targetExamId) {
-      return {
-        dueCount: 0,
-        remainingCount: 0,
-        skippedToday,
-        completedToday: false,
-      };
-    }
-    const items = parseJsonArray<RecallSessionItemInternal>(row.items_json);
-    const remainingCount = items.filter((item) => !item.answered).length;
-    const completedToday = row.completed_at !== null || remainingCount === 0;
+  if (existingRes.rows.length > 0) {
+    const row = existingRes.rows[0];
     return {
-      dueCount: items.length,
-      remainingCount,
-      skippedToday,
-      completedToday,
+      kind: 'existing',
+      row: {
+        id: row.id,
+        tutorSessionId: row.tutor_session_id ?? null,
+        examId: parseRowExamCode(row.exam_id, examId),
+        localDate: row.local_date,
+        contentReleaseId: row.content_release_id,
+        items: parseJsonArray<RecallSessionItemInternal>(row.items_json),
+        currentQuestionIndex: Number(row.current_question_index) || 0,
+        completedAt: row.completed_at
+          ? row.completed_at instanceof Date
+            ? row.completed_at.toISOString()
+            : String(row.completed_at)
+          : null,
+      },
+      openExams: resolvedOpenExams,
     };
   }
 
   if (!releaseId) {
     return {
-      dueCount: 0,
-      remainingCount: 0,
-      skippedToday,
-      completedToday: false,
+      kind: 'selected',
+      contentReleaseId: null,
+      pineconeNamespace: null,
+      items: [],
+      openExams: resolvedOpenExams,
     };
   }
+
+  const otherOpenExamIds = resolvedOpenExams
+    ? [
+        ...new Set(
+          resolvedOpenExams
+            .map((exam) => exam.examCode)
+            .filter((code) => code !== examId)
+        ),
+      ]
+    : [];
 
   const dueQuery = () =>
     db.query<RawRecallItemRow>(
@@ -1068,23 +1204,156 @@ export async function getCourseHomeRecallSummary(params: {
         ORDER BY CASE WHEN source_kind = 'missed' THEN 0 ELSE 1 END ASC,
                  queued_at ASC,
                  id ASC`,
-      [params.learnerId, todayLocalDate]
+      [learnerId, todayLocalDate]
     );
-  const [dueRes, catalog] = canParallelize
-    ? await Promise.all([dueQuery(), loadRecallReleaseCatalog(db, releaseId)])
-    : [await dueQuery(), await loadRecallReleaseCatalog(db, releaseId)];
 
+  // Bounded exception #1: cross-exam exclusion strictly scoped to other exams in `openExams(viewer)`.
+  const otherOpenDailyQuery = () =>
+    otherOpenExamIds.length > 0
+      ? db.query<{ exam_id: string; items_json: unknown }>(
+          `SELECT exam_id, items_json
+             FROM recall_daily_sessions
+            WHERE learner_id = $1
+              AND local_date = $2
+              AND exam_id = ANY($3::text[])
+              AND exam_id <> $4`,
+          [learnerId, todayLocalDate, otherOpenExamIds, examId]
+        )
+      : Promise.resolve({ rows: [] as Array<{ exam_id: string; items_json: unknown }> });
+
+  const [dueRes, catalog, otherOpenDailyRes] = canParallelize
+    ? await Promise.all([
+        dueQuery(),
+        loadRecallReleaseCatalog(db, releaseId),
+        otherOpenDailyQuery(),
+      ])
+    : [
+        await dueQuery(),
+        await loadRecallReleaseCatalog(db, releaseId),
+        await otherOpenDailyQuery(),
+      ];
+
+  const excludedRecallItemIds = new Set<string>();
+  const excludedTwinAssetIds = new Set<string>();
+  for (const otherRow of otherOpenDailyRes.rows) {
+    const otherItems = parseJsonArray<RecallSessionItemInternal>(otherRow.items_json);
+    for (const item of otherItems) {
+      if (!item.answered) {
+        if (item.recallItemId) excludedRecallItemIds.add(item.recallItemId);
+        if (item.twinAssetId) excludedTwinAssetIds.add(item.twinAssetId);
+      }
+    }
+  }
+
+  const selected: Array<{
+    row: RawRecallItemRow;
+    twin: RecallTwinCatalogEntry;
+  }> = [];
   const chosenTwinIds = new Set<string>();
   for (const row of dueRes.rows) {
-    if (chosenTwinIds.size >= RECALL_DAILY_CAP) break;
+    if (selected.length >= RECALL_DAILY_CAP) break;
+    if (excludedRecallItemIds.has(row.id)) continue;
     const twin = resolveTwinForRecallItem(row, catalog);
-    if (!twin || chosenTwinIds.has(twin.twinAssetId)) continue;
+    if (!twin) continue;
+    if (excludedTwinAssetIds.has(twin.twinAssetId)) continue;
+    if (chosenTwinIds.has(twin.twinAssetId)) continue;
     chosenTwinIds.add(twin.twinAssetId);
+    selected.push({ row, twin });
   }
 
   return {
-    dueCount: chosenTwinIds.size,
-    remainingCount: chosenTwinIds.size,
+    kind: 'selected',
+    contentReleaseId: releaseId,
+    pineconeNamespace,
+    items: selected,
+    openExams: resolvedOpenExams,
+  };
+}
+
+/**
+ * Course Home summary (never creates `tutor_sessions` or `recall_daily_sessions`;
+ * uses the unified `selectDailyRecallForExam` helper so Course card counts always match `/questions`).
+ */
+export async function getCourseHomeRecallSummary(params: {
+  learnerId: string;
+  examId?: ExamCode;
+  contentReleaseId?: string | null;
+  calendarCtx?: ClientCalendarContext | null;
+  addressExam?: SharedLessonExamSlice;
+  openExams?: readonly SharedLessonExamSlice[];
+  viewer?: ExamViewer;
+  now?: Date;
+  db?: DbQueryable;
+}): Promise<RecallCourseHomeSummaryDTO> {
+  const db = params.db ?? (await getDbPool());
+  const now = params.now ?? getServerClock().now();
+  const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
+
+  let targetExamCode: ExamCode;
+  if (params.examId !== undefined || params.addressExam !== undefined) {
+    targetExamCode = resolveTargetExamCode(params.examId, params.addressExam?.examCode);
+  } else if (params.contentReleaseId) {
+    const relRes = await db.query<{ exam_id: string }>(
+      `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+      [params.contentReleaseId]
+    );
+    targetExamCode = parseRowExamCode(relRes.rows[0]?.exam_id, 'ccar-f');
+  } else {
+    targetExamCode = 'ccar-f';
+  }
+
+  const canParallelize = isPoolInstance(db);
+  const settingsQuery = () =>
+    db.query<{
+      skipped_local_date: string | null;
+      skipped_by_exam: unknown;
+    }>(
+      `SELECT skipped_local_date,
+              COALESCE(skipped_by_exam, '{}'::jsonb) AS skipped_by_exam
+         FROM recall_learner_settings
+        WHERE learner_id = $1`,
+      [params.learnerId]
+    );
+
+  const selectionQuery = () =>
+    selectDailyRecallForExam({
+      db,
+      learnerId: params.learnerId,
+      examId: targetExamCode,
+      todayLocalDate,
+      contentReleaseId: params.contentReleaseId ?? params.addressExam?.releaseId ?? null,
+      pineconeNamespace: params.addressExam?.namespace ?? null,
+      openExams: params.openExams,
+      viewer: params.viewer,
+      now,
+    });
+
+  const [settingsRes, selection] = canParallelize
+    ? await Promise.all([settingsQuery(), selectionQuery()])
+    : [await settingsQuery(), await selectionQuery()];
+
+  const settingsRow = settingsRes.rows[0];
+  const skippedByExam = parseSkippedByExam(settingsRow?.skipped_by_exam);
+  const skippedToday =
+    targetExamCode === 'ccar-f'
+      ? settingsRow?.skipped_local_date === todayLocalDate ||
+        skippedByExam['ccar-f'] === todayLocalDate
+      : skippedByExam[targetExamCode] === todayLocalDate;
+
+  if (selection.kind === 'existing') {
+    const remainingCount = selection.row.items.filter((item) => !item.answered).length;
+    const completedToday = selection.row.completedAt !== null || remainingCount === 0;
+    return {
+      dueCount: selection.row.items.length,
+      remainingCount,
+      skippedToday,
+      completedToday,
+    };
+  }
+
+  return {
+    dueCount: selection.items.length,
+    remainingCount: selection.items.length,
     skippedToday,
     completedToday: false,
   };
@@ -1159,12 +1428,16 @@ function compileNeutralRecallSurface(params: {
 }
 
 /**
- * Loads or creates today's frozen daily recall session (max 5 items, missed before lesson_review,
- * oldest queued first, neutral surface titles, zero-leak pre-answer metadata).
+ * Loads or creates today's frozen daily recall session for the requested exam (max 5 items,
+ * missed before lesson_review, oldest queued first, neutral surface titles, zero-leak pre-answer
+ * metadata, rebuilt `stepHref` links).
+ * Serialized under the Learner row lock; rolls back cleanly and throws
+ * `RecallDailySessionConflictError` when pre-#219 legacy constraints block a second exam today.
  * Returns `null` when nothing is due today.
  */
 export async function getOrCreateDailyRecallSession(params: {
   learnerId: string;
+  examId?: ExamCode;
   calendarCtx?: ClientCalendarContext | null;
   now?: Date;
   examContext?: Pick<ExamContext, 'examCode' | 'releaseId' | 'namespace'>;
@@ -1173,237 +1446,207 @@ export async function getOrCreateDailyRecallSession(params: {
 }): Promise<RecallSessionStateDTO | null> {
   const now = params.now ?? getServerClock().now();
   const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
-  const targetExamCode = params.examContext?.examCode ?? 'ccar-f';
+  const targetExamCode = resolveTargetExamCode(params.examId, params.examContext?.examCode);
 
-  const createdOrExisting = await withTransaction(async (client) => {
-    await lockLearnerRow(client, params.learnerId);
+  let createdOrExisting:
+    | {
+        dailySessionId: string;
+        tutorSessionId: string;
+        examId: ExamCode;
+        localDate: string;
+        contentReleaseId: string;
+        currentQuestionIndex: number;
+        completedAt: string | null;
+        items: RecallSessionItemInternal[];
+        openExamCount: number;
+      }
+    | null;
 
-    const existingRes = await client.query<{
-      id: string;
-      tutor_session_id: string | null;
-      local_date: string;
-      content_release_id: string;
-      exam_id: string | null;
-      items_json: unknown;
-      current_question_index: number;
-      completed_at: Date | string | null;
-    }>(
-      `SELECT rds.id, rds.tutor_session_id, rds.local_date, rds.content_release_id,
-              cr.exam_id, rds.items_json, rds.current_question_index, rds.completed_at
-         FROM recall_daily_sessions rds
-         LEFT JOIN content_releases cr
-           ON cr.id = rds.content_release_id
-        WHERE rds.learner_id = $1
-          AND rds.local_date = $2
-        LIMIT 1`,
-      [params.learnerId, todayLocalDate]
-    );
+  try {
+    createdOrExisting = await withTransaction(async (client) => {
+      await lockLearnerRow(client, params.learnerId);
 
-    if (existingRes.rows.length > 0) {
-      const row = existingRes.rows[0];
-      const existingExamId = row.exam_id ?? 'ccar-f';
-      if (existingExamId !== targetExamCode) {
+      const selection = await selectDailyRecallForExam({
+        db: client,
+        learnerId: params.learnerId,
+        examId: targetExamCode,
+        todayLocalDate,
+        contentReleaseId: params.examContext?.releaseId ?? null,
+        pineconeNamespace: params.examContext?.namespace ?? null,
+        openExams: params.openExams,
+        viewer: params.viewer,
+        now,
+      });
+
+      const openExamCount = selection.openExams?.length ?? 1;
+
+      if (selection.kind === 'existing') {
+        const row = selection.row;
+        if (params.viewer !== undefined) {
+          const openExisting = await requireExam(
+            params.viewer,
+            { exam: row.examId },
+            client
+          );
+          if (!openExisting) {
+            return null;
+          }
+        }
+        return {
+          dailySessionId: row.id,
+          tutorSessionId: row.tutorSessionId ?? '',
+          examId: row.examId,
+          localDate: row.localDate,
+          contentReleaseId: row.contentReleaseId,
+          currentQuestionIndex: row.currentQuestionIndex,
+          completedAt: row.completedAt,
+          items: row.items,
+          openExamCount,
+        };
+      }
+
+      if (!selection.contentReleaseId || selection.items.length === 0) {
         return null;
       }
-      if (params.viewer !== undefined) {
-        const openExisting = await requireExam(
-          params.viewer,
-          { exam: existingExamId },
-          client
-        );
-        if (!openExisting) {
-          return null;
-        }
+
+      let resolvedNamespace = selection.pineconeNamespace;
+      if (!resolvedNamespace) {
+        const active = await activeReleaseForExam(targetExamCode, client);
+        if (!active) return null;
+        resolvedNamespace = active.namespace;
       }
-      const items = parseJsonArray<RecallSessionItemInternal>(row.items_json);
+
+      const selected = selection.items;
+      const assetsRes = await client.query<{
+        asset_id: string;
+        asset_json: unknown;
+        content_sha256: string;
+      }>(
+        `SELECT asset_id, asset_json, content_sha256
+           FROM lesson_assets
+          WHERE content_release_id = $1
+            AND asset_id = ANY($2::text[])`,
+        [selection.contentReleaseId, selected.map((s) => s.twin.twinAssetId)]
+      );
+      const assetRowById = new Map(assetsRes.rows.map((r) => [r.asset_id, r]));
+
+      const tutorSessionId = buildRecallTutorSessionId();
+      const dailySessionId = buildRecallDailySessionId();
+
+      await client.query(
+        `INSERT INTO tutor_sessions (
+           id, learner_id, session_kind, lesson_id, attempt_id, recall_date,
+           pinned_content_release_id, pinned_corpus_namespace,
+           current_beat_index, lesson_view, quiz_question_index,
+           created_at, updated_at
+         )
+         VALUES ($1, $2, 'recall', NULL, NULL, $3, $4, $5, 0, 'quiz', 0, $6, $6)`,
+        [
+          tutorSessionId,
+          params.learnerId,
+          todayLocalDate,
+          selection.contentReleaseId,
+          resolvedNamespace,
+          now,
+        ]
+      );
+
+      const items: RecallSessionItemInternal[] = [];
+      for (let i = 0; i < selected.length; i += 1) {
+        const { row, twin } = selected[i];
+        const assetRow = assetRowById.get(twin.twinAssetId);
+        if (!assetRow) {
+          throw new Error(`Recall twin asset "${twin.twinAssetId}" missing from lesson_assets`);
+        }
+        const parsed = WidgetAssetSchema.safeParse(assetRow.asset_json);
+        if (!parsed.success || parsed.data.widget_kind !== 'concept_check') {
+          throw new Error(`Recall twin asset "${twin.twinAssetId}" is not a valid concept_check`);
+        }
+
+        const rawAvoid = parseJsonArray<string>(row.last_option_order_json);
+        const compiled = compileNeutralRecallSurface({
+          questionIndex: i,
+          twinAsset: parsed.data,
+          seed: `${params.learnerId}:${row.id}:${todayLocalDate}`,
+          avoidOrder: rawAvoid.length > 0 ? rawAvoid : null,
+        });
+
+        await insertFreshSurfaceInTx(client, {
+          sessionId: tutorSessionId,
+          surfaceId: compiled.surfaceId,
+          placement: 'inline',
+          widgetKind: 'concept_check',
+          title: compiled.title,
+          createSurfaceMessage: compiled.createSurfaceMessage,
+          state: compiled.state,
+          serverSecrets: compiled.serverSecrets,
+          displayOrder: i,
+          isActiveStageTab: false,
+          assetId: null,
+          authoredContentSha256: assetRow.content_sha256,
+          now,
+        });
+
+        items.push({
+          questionIndex: i,
+          recallItemId: row.id,
+          targetKey: row.target_key,
+          surfaceId: compiled.surfaceId,
+          twinAssetId: twin.twinAssetId,
+          lessonId: twin.lessonId,
+          beatId: twin.beatId,
+          beatIndex: twin.beatIndex,
+          lessonTitle: twin.lessonTitle,
+          stepTitle: twin.stepTitle,
+          stepHref: buildRecallStepHref(twin.lessonId, twin.beatId, {
+            examId: targetExamCode,
+            openExamCount,
+          }),
+          optionOrder: compiled.optionOrder,
+          answered: false,
+          isCorrect: null,
+          answeredAt: null,
+        });
+      }
+
+      await client.query(
+        `INSERT INTO recall_daily_sessions (
+           id, learner_id, exam_id, local_date, tutor_session_id,
+           content_release_id, items_json, current_question_index,
+           completed_at, created_at, updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 0, NULL, $8, $8)`,
+        [
+          dailySessionId,
+          params.learnerId,
+          targetExamCode,
+          todayLocalDate,
+          tutorSessionId,
+          selection.contentReleaseId,
+          JSON.stringify(items),
+          now,
+        ]
+      );
+
       return {
-        dailySessionId: row.id,
-        tutorSessionId: row.tutor_session_id ?? '',
-        localDate: row.local_date,
-        contentReleaseId: row.content_release_id,
-        currentQuestionIndex: Number(row.current_question_index) || 0,
-        completedAt: row.completed_at
-          ? row.completed_at instanceof Date
-            ? row.completed_at.toISOString()
-            : String(row.completed_at)
-          : null,
-        items,
-      };
-    }
-
-    const activePair = params.examContext
-      ? {
-          contentReleaseId: params.examContext.releaseId,
-          pineconeNamespace: params.examContext.namespace,
-        }
-      : await getActiveReleasePair(client);
-    if (!activePair) return null;
-
-    const resolvedOpenExams =
-      params.openExams !== undefined
-        ? params.openExams
-        : params.viewer !== undefined
-          ? await loadOpenExams(params.viewer, client)
-          : undefined;
-
-    await materializeDueFinishedLessons({
-      learnerId: params.learnerId,
-      todayLocalDate,
-      contentReleaseId: activePair.contentReleaseId,
-      ...(params.examContext ? { addressExam: params.examContext } : {}),
-      ...(resolvedOpenExams !== undefined ? { openExams: resolvedOpenExams } : {}),
-      now,
-      db: client,
-    });
-
-    const dueRes = await client.query<RawRecallItemRow>(
-      `SELECT id, learner_id, target_key, lesson_id, beat_id,
-              preferred_quiz_asset_id, source_kind, stage,
-              due_local_date, queued_at, last_option_order_json
-         FROM recall_items
-        WHERE learner_id = $1
-          AND stage IN ('pending_first', 'pending_confirm')
-          AND due_local_date IS NOT NULL
-          AND due_local_date <= $2
-        ORDER BY CASE WHEN source_kind = 'missed' THEN 0 ELSE 1 END ASC,
-                 queued_at ASC,
-                 id ASC`,
-      [params.learnerId, todayLocalDate]
-    );
-    const catalog = await loadRecallReleaseCatalog(client, activePair.contentReleaseId);
-
-    const selected: Array<{
-      row: RawRecallItemRow;
-      twin: RecallTwinCatalogEntry;
-    }> = [];
-    const chosenTwinIds = new Set<string>();
-    for (const row of dueRes.rows) {
-      if (selected.length >= RECALL_DAILY_CAP) break;
-      const twin = resolveTwinForRecallItem(row, catalog);
-      if (!twin || chosenTwinIds.has(twin.twinAssetId)) continue;
-      chosenTwinIds.add(twin.twinAssetId);
-      selected.push({ row, twin });
-    }
-
-    if (selected.length === 0) return null;
-
-    const assetsRes = await client.query<{
-      asset_id: string;
-      asset_json: unknown;
-      content_sha256: string;
-    }>(
-      `SELECT asset_id, asset_json, content_sha256
-         FROM lesson_assets
-        WHERE content_release_id = $1
-          AND asset_id = ANY($2::text[])`,
-      [activePair.contentReleaseId, selected.map((s) => s.twin.twinAssetId)]
-    );
-    const assetRowById = new Map(assetsRes.rows.map((r) => [r.asset_id, r]));
-
-    const tutorSessionId = buildRecallTutorSessionId();
-    const dailySessionId = buildRecallDailySessionId();
-
-    await client.query(
-      `INSERT INTO tutor_sessions (
-         id, learner_id, session_kind, lesson_id, attempt_id, recall_date,
-         pinned_content_release_id, pinned_corpus_namespace,
-         current_beat_index, lesson_view, quiz_question_index,
-         created_at, updated_at
-       )
-       VALUES ($1, $2, 'recall', NULL, NULL, $3, $4, $5, 0, 'quiz', 0, $6, $6)`,
-      [
-        tutorSessionId,
-        params.learnerId,
-        todayLocalDate,
-        activePair.contentReleaseId,
-        activePair.pineconeNamespace,
-        now,
-      ]
-    );
-
-    const items: RecallSessionItemInternal[] = [];
-    for (let i = 0; i < selected.length; i += 1) {
-      const { row, twin } = selected[i];
-      const assetRow = assetRowById.get(twin.twinAssetId);
-      if (!assetRow) {
-        throw new Error(`Recall twin asset "${twin.twinAssetId}" missing from lesson_assets`);
-      }
-      const parsed = WidgetAssetSchema.safeParse(assetRow.asset_json);
-      if (!parsed.success || parsed.data.widget_kind !== 'concept_check') {
-        throw new Error(`Recall twin asset "${twin.twinAssetId}" is not a valid concept_check`);
-      }
-
-      const rawAvoid = parseJsonArray<string>(row.last_option_order_json);
-      const compiled = compileNeutralRecallSurface({
-        questionIndex: i,
-        twinAsset: parsed.data,
-        seed: `${params.learnerId}:${row.id}:${todayLocalDate}`,
-        avoidOrder: rawAvoid.length > 0 ? rawAvoid : null,
-      });
-
-      await insertFreshSurfaceInTx(client, {
-        sessionId: tutorSessionId,
-        surfaceId: compiled.surfaceId,
-        placement: 'inline',
-        widgetKind: 'concept_check',
-        title: compiled.title,
-        createSurfaceMessage: compiled.createSurfaceMessage,
-        state: compiled.state,
-        serverSecrets: compiled.serverSecrets,
-        displayOrder: i,
-        isActiveStageTab: false,
-        assetId: null,
-        authoredContentSha256: assetRow.content_sha256,
-        now,
-      });
-
-      items.push({
-        questionIndex: i,
-        recallItemId: row.id,
-        targetKey: row.target_key,
-        surfaceId: compiled.surfaceId,
-        twinAssetId: twin.twinAssetId,
-        lessonId: twin.lessonId,
-        beatId: twin.beatId,
-        beatIndex: twin.beatIndex,
-        lessonTitle: twin.lessonTitle,
-        stepTitle: twin.stepTitle,
-        stepHref: buildRecallStepHref(twin.lessonId, twin.beatId),
-        optionOrder: compiled.optionOrder,
-        answered: false,
-        isCorrect: null,
-        answeredAt: null,
-      });
-    }
-
-    await client.query(
-      `INSERT INTO recall_daily_sessions (
-         id, learner_id, local_date, tutor_session_id,
-         content_release_id, items_json, current_question_index,
-         completed_at, created_at, updated_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, 0, NULL, $7, $7)`,
-      [
         dailySessionId,
-        params.learnerId,
-        todayLocalDate,
         tutorSessionId,
-        activePair.contentReleaseId,
-        JSON.stringify(items),
-        now,
-      ]
-    );
-
-    return {
-      dailySessionId,
-      tutorSessionId,
-      localDate: todayLocalDate,
-      contentReleaseId: activePair.contentReleaseId,
-      currentQuestionIndex: 0,
-      completedAt: null,
-      items,
-    };
-  });
+        examId: targetExamCode,
+        localDate: todayLocalDate,
+        contentReleaseId: selection.contentReleaseId,
+        currentQuestionIndex: 0,
+        completedAt: null,
+        items,
+        openExamCount,
+      };
+    });
+  } catch (err) {
+    const conflictConstraint = extractLegacyRecallConflictConstraint(err);
+    if (conflictConstraint) {
+      throw new RecallDailySessionConflictError({ constraint: conflictConstraint });
+    }
+    throw err;
+  }
 
   if (!createdOrExisting || !createdOrExisting.tutorSessionId) {
     return null;
@@ -1411,48 +1654,72 @@ export async function getOrCreateDailyRecallSession(params: {
 
   const surfaces = await listProductionSurfaces(createdOrExisting.tutorSessionId);
   const completed = createdOrExisting.completedAt !== null;
+  const linkOptions: RecallStepHrefOptions = {
+    examId: createdOrExisting.examId,
+    openExamCount: createdOrExisting.openExamCount,
+  };
 
   return {
     dailySessionId: createdOrExisting.dailySessionId,
     sessionId: createdOrExisting.tutorSessionId,
+    examId: createdOrExisting.examId,
     localDate: createdOrExisting.localDate,
     contentReleaseId: createdOrExisting.contentReleaseId,
     currentQuestionIndex: createdOrExisting.currentQuestionIndex,
     completed,
     completedAt: createdOrExisting.completedAt,
-    questions: createdOrExisting.items.map(toPublicQuestionMeta),
+    questions: createdOrExisting.items.map((item) => toPublicQuestionMeta(item, linkOptions)),
     surfaces,
   };
 }
 
 /**
  * Records a graded recall answer atomically under `FOR UPDATE` on `recall_daily_sessions`
- * (safe across concurrent tabs). Advances the `recall_items` schedule and returns reveal metadata.
+ * (safe across concurrent tabs). Advances the `recall_items` schedule unless already answered on
+ * the same local date, and returns rebuilt reveal metadata.
  */
 export async function recordRecallSurfaceAnswer(params: {
   sessionId: string;
   learnerId: string;
+  examId?: ExamCode;
   surfaceId: string;
   isCorrect: boolean;
+  openExams?: readonly SharedLessonExamSlice[];
+  viewer?: ExamViewer;
   now?: Date;
 }): Promise<RecallAnswerRevealDTO | null> {
   const now = params.now ?? getServerClock().now();
+  const targetExamCode = resolveTargetExamCode(params.examId);
 
   return withTransaction(async (client) => {
     const dailyRes = await client.query<{
       id: string;
+      exam_id: string;
       local_date: string;
       items_json: unknown;
     }>(
-      `SELECT id, local_date, items_json
+      `SELECT id, exam_id, local_date, items_json
          FROM recall_daily_sessions
         WHERE tutor_session_id = $1
           AND learner_id = $2
+          AND exam_id = $3
         FOR UPDATE`,
-      [params.sessionId, params.learnerId]
+      [params.sessionId, params.learnerId, targetExamCode]
     );
     const dailyRow = dailyRes.rows[0];
     if (!dailyRow) return null;
+
+    const rowExamId = parseRowExamCode(dailyRow.exam_id, targetExamCode);
+    const resolvedOpenExams =
+      params.openExams !== undefined
+        ? params.openExams
+        : params.viewer !== undefined
+          ? await loadOpenExams(params.viewer, client)
+          : undefined;
+    const linkOptions: RecallStepHrefOptions = {
+      examId: rowExamId,
+      openExamCount: resolvedOpenExams?.length ?? 1,
+    };
 
     const items = parseJsonArray<RecallSessionItemInternal>(dailyRow.items_json);
     const idx = items.findIndex((item) => item.surfaceId === params.surfaceId);
@@ -1460,7 +1727,7 @@ export async function recordRecallSurfaceAnswer(params: {
 
     const target = items[idx];
     if (target.answered) {
-      return toAnswerRevealDto(target);
+      return toAnswerRevealDto(target, linkOptions);
     }
 
     const updatedTarget: RecallSessionItemInternal = {
@@ -1475,8 +1742,9 @@ export async function recordRecallSurfaceAnswer(params: {
       id: string;
       source_kind: RecallSourceKind;
       stage: RecallStage;
+      last_answered_local_date: string | null;
     }>(
-      `SELECT id, source_kind, stage
+      `SELECT id, source_kind, stage, last_answered_local_date
          FROM recall_items
         WHERE id = $1
           AND learner_id = $2
@@ -1485,7 +1753,9 @@ export async function recordRecallSurfaceAnswer(params: {
     );
 
     const recallItem = recallItemRes.rows[0];
-    if (recallItem) {
+    // Same-day stage-advance guard (#209): never advance `recall_items.stage` twice on the same
+    // local date; update only `items_json` for feedback when already answered today.
+    if (recallItem && recallItem.last_answered_local_date !== dailyRow.local_date) {
       let nextSourceKind: RecallSourceKind = recallItem.source_kind;
       let nextStage: RecallStage = recallItem.stage;
       let nextDueLocalDate: string | null = null;
@@ -1532,19 +1802,49 @@ export async function recordRecallSurfaceAnswer(params: {
 
     await client.query(
       `UPDATE recall_daily_sessions
-          SET items_json = $2::jsonb,
-              updated_at = $3
-        WHERE id = $1`,
-      [dailyRow.id, JSON.stringify(items), now]
+          SET items_json = $3::jsonb,
+              updated_at = $4
+        WHERE id = $1
+          AND exam_id = $2`,
+      [dailyRow.id, rowExamId, JSON.stringify(items), now]
     );
 
-    return toAnswerRevealDto(updatedTarget);
+    return toAnswerRevealDto(updatedTarget, linkOptions);
   });
+}
+
+/**
+ * Bounded exception #2: owned single-session lookup by `(tutor_session_id, learner_id)`
+ * returning `exam_id` so `POST /api/recall/session` can verify `requireExam` and explicit
+ * `body.exam` match before calling `updateRecallSessionNavigation` with required `examId`.
+ */
+export async function getOwnedRecallDailySessionExamId(params: {
+  sessionId: string;
+  learnerId: string;
+  db?: DbQueryable;
+}): Promise<ExamCode | null> {
+  const db = params.db ?? (await getDbPool());
+  const res = await db.query<{ exam_id: string }>(
+    `SELECT exam_id
+       FROM recall_daily_sessions
+      WHERE tutor_session_id = $1
+        AND learner_id = $2
+      LIMIT 1`,
+    [params.sessionId, params.learnerId]
+  );
+  const rawExamId = res.rows[0]?.exam_id;
+  if (!rawExamId) return null;
+  try {
+    return normalizeExamCode(rawExamId);
+  } catch {
+    return null;
+  }
 }
 
 export async function updateRecallSessionNavigation(params: {
   learnerId: string;
   sessionId: string;
+  examId: ExamCode;
   action: 'go_to_question' | 'complete';
   questionIndex?: number;
   now?: Date;
@@ -1553,6 +1853,7 @@ export async function updateRecallSessionNavigation(params: {
   | { ok: false; status: number; error: string }
 > {
   const now = params.now ?? getServerClock().now();
+  const targetExamCode = normalizeExamCode(params.examId);
 
   return withTransaction(async (client) => {
     const dailyRes = await client.query<{
@@ -1565,8 +1866,9 @@ export async function updateRecallSessionNavigation(params: {
          FROM recall_daily_sessions
         WHERE tutor_session_id = $1
           AND learner_id = $2
+          AND exam_id = $3
         FOR UPDATE`,
-      [params.sessionId, params.learnerId]
+      [params.sessionId, params.learnerId, targetExamCode]
     );
     const dailyRow = dailyRes.rows[0];
     if (!dailyRow) {
@@ -1581,10 +1883,11 @@ export async function updateRecallSessionNavigation(params: {
       }
       await client.query(
         `UPDATE recall_daily_sessions
-            SET current_question_index = $2,
-                updated_at = $3
-          WHERE id = $1`,
-        [dailyRow.id, idx, now]
+            SET current_question_index = $3,
+                updated_at = $4
+          WHERE id = $1
+            AND exam_id = $2`,
+        [dailyRow.id, targetExamCode, idx, now]
       );
       await client.query(
         `UPDATE tutor_sessions
@@ -1622,10 +1925,11 @@ export async function updateRecallSessionNavigation(params: {
 
     await client.query(
       `UPDATE recall_daily_sessions
-          SET completed_at = COALESCE(completed_at, $2),
-              updated_at = $3
-        WHERE id = $1`,
-      [dailyRow.id, completedAtDate, now]
+          SET completed_at = COALESCE(completed_at, $3),
+              updated_at = $4
+        WHERE id = $1
+          AND exam_id = $2`,
+      [dailyRow.id, targetExamCode, completedAtDate, now]
     );
 
     return {
@@ -1639,20 +1943,34 @@ export async function updateRecallSessionNavigation(params: {
 
 export async function skipRecallForToday(params: {
   learnerId: string;
+  examId?: ExamCode;
   calendarCtx?: ClientCalendarContext | null;
   now?: Date;
 }): Promise<{ skippedLocalDate: string }> {
   const now = params.now ?? getServerClock().now();
   const todayLocalDate = resolveLocalCalendarDate(now, params.calendarCtx);
+  const targetExamCode = resolveTargetExamCode(params.examId);
 
-  await dbQuery(
-    `INSERT INTO recall_learner_settings (learner_id, skipped_local_date, updated_at)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (learner_id) DO UPDATE
-       SET skipped_local_date = EXCLUDED.skipped_local_date,
-           updated_at = EXCLUDED.updated_at`,
-    [params.learnerId, todayLocalDate, now]
-  );
+  if (targetExamCode === 'ccar-f') {
+    await dbQuery(
+      `INSERT INTO recall_learner_settings (learner_id, skipped_local_date, updated_at)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (learner_id) DO UPDATE
+         SET skipped_local_date = EXCLUDED.skipped_local_date,
+             updated_at = EXCLUDED.updated_at`,
+      [params.learnerId, todayLocalDate, now]
+    );
+  } else {
+    await dbQuery(
+      `INSERT INTO recall_learner_settings (learner_id, skipped_by_exam, updated_at)
+       VALUES ($1, jsonb_build_object($2::text, $3::text), $4)
+       ON CONFLICT (learner_id) DO UPDATE
+         SET skipped_by_exam = COALESCE(recall_learner_settings.skipped_by_exam, '{}'::jsonb)
+                               || jsonb_build_object($2::text, $3::text),
+             updated_at = EXCLUDED.updated_at`,
+      [params.learnerId, targetExamCode, todayLocalDate, now]
+    );
+  }
 
   return { skippedLocalDate: todayLocalDate };
 }
@@ -1706,11 +2024,13 @@ function resolveHomeGuideMeta(homeExamId: string): {
 export async function getRecallQuestionContextForTutor(params: {
   sessionId: string;
   learnerId: string;
+  examId: ExamCode;
   surfaceId?: string | null;
   questionIndex?: number | null;
   db?: DbQueryable;
 }): Promise<RecallTutorContext | null> {
   const db = params.db ?? (await getDbPool());
+  const targetExamCode = normalizeExamCode(params.examId);
   const dailyRes = await db.query<{
     id: string;
     content_release_id: string;
@@ -1721,8 +2041,9 @@ export async function getRecallQuestionContextForTutor(params: {
        FROM recall_daily_sessions
       WHERE tutor_session_id = $1
         AND learner_id = $2
+        AND exam_id = $3
       LIMIT 1`,
-    [params.sessionId, params.learnerId]
+    [params.sessionId, params.learnerId, targetExamCode]
   );
   const dailyRow = dailyRes.rows[0];
   if (!dailyRow) return null;

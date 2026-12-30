@@ -2620,6 +2620,7 @@ describe('Shared Lessons runtime Postgres integration (#207)', () => {
     // and verify `getRecallQuestionContextForTutor` strips Home-guide facts/refs and applies `sentences`!
     const dailySession = await getOrCreateDailyRecallSession({
       learnerId: learnerPinned.id,
+      examId: 'demo-f',
       examContext: demoExam,
       openExams: openExamsList,
       viewer: { id: learnerPinned.id, isGuest: false, canOpenHiddenCourses: false },
@@ -2629,6 +2630,7 @@ describe('Shared Lessons runtime Postgres integration (#207)', () => {
     const tutorCtx = await getRecallQuestionContextForTutor({
       sessionId: dailySession!.sessionId,
       learnerId: learnerPinned.id,
+      examId: 'demo-f',
       db: pool,
     });
     expect(tutorCtx).toBeTruthy();

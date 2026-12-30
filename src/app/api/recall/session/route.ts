@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
-import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -12,8 +12,10 @@ import {
 import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
 import {
   getOrCreateDailyRecallSession,
+  getOwnedRecallDailySessionExamId,
   updateRecallSessionNavigation,
 } from '@/lib/recall/service';
+import { isRecallDailySessionConflictError } from '@/lib/recall/types';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
@@ -82,11 +84,14 @@ export async function GET(request: Request) {
         return NextResponse.json({ ok: true, session: null }, { status: 200 });
       }
 
+      const openExamList = await openExams(learner, pool, { request });
       const calendarCtx = readCalendarContextFromRequest(request);
       const session = await getOrCreateDailyRecallSession({
         learnerId: learner.learnerId,
+        examId: examCtx.examCode,
         calendarCtx,
         examContext: examCtx,
+        openExams: openExamList,
         viewer: learner,
       });
       if (!session) {
@@ -95,6 +100,15 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: true, session }, { status: 200 });
     });
   } catch (err) {
+    if (isRecallDailySessionConflictError(err)) {
+      return NextResponse.json(
+        {
+          error: err.code,
+          message: err.message,
+        },
+        { status: 409 }
+      );
+    }
     if (isNeonOutageError(err)) {
       return NextResponse.json(
         buildNeonOutagePayload({ operation: 'read' }),
@@ -167,21 +181,15 @@ export async function POST(request: Request) {
   try {
     return await withExamVisibilityCache(async () => {
       const pool = await getDbPool();
-      const ownedRes = await pool.query<{ exam_id: string }>(
-        `SELECT cr.exam_id
-           FROM recall_daily_sessions rds
-           JOIN content_releases cr
-             ON cr.id = rds.content_release_id
-          WHERE rds.tutor_session_id = $1
-            AND rds.learner_id = $2
-          LIMIT 1`,
-        [parsed.data.sessionId, learner.learnerId]
-      );
-      const ownedRow = ownedRes.rows[0];
-      if (!ownedRow) {
+      const ownedExamId = await getOwnedRecallDailySessionExamId({
+        sessionId: parsed.data.sessionId,
+        learnerId: learner.learnerId,
+        db: pool,
+      });
+      if (!ownedExamId) {
         return NextResponse.json({ error: 'Recall session not found.' }, { status: 404 });
       }
-      const sessionExam = await requireExam(learner, { exam: ownedRow.exam_id }, pool, {
+      const sessionExam = await requireExam(learner, { exam: ownedExamId }, pool, {
         request,
       });
       if (!sessionExam) {
@@ -199,6 +207,7 @@ export async function POST(request: Request) {
       const result = await updateRecallSessionNavigation({
         learnerId: learner.learnerId,
         sessionId: parsed.data.sessionId,
+        examId: sessionExam.examCode,
         action: parsed.data.action,
         questionIndex:
           parsed.data.action === 'go_to_question'
