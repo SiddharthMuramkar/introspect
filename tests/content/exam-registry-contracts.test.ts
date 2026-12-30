@@ -67,17 +67,25 @@ import { GOLDEN_RETRIEVAL_QUERIES } from '@/lib/pinecone/golden-queries';
 
 const REPO_ROOT = process.cwd();
 const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
+const ORIGINAL_INTROSPECT_TEST_ADAPTERS = process.env.INTROSPECT_TEST_ADAPTERS;
+const ORIGINAL_VERCEL_ENV = process.env.VERCEL_ENV;
 
-function setNodeEnv(value: string | undefined): void {
+function setEnvVar(key: 'NODE_ENV' | 'INTROSPECT_TEST_ADAPTERS' | 'VERCEL_ENV', value: string | undefined): void {
   if (value === undefined) {
-    delete (process.env as Record<string, string | undefined>).NODE_ENV;
+    delete (process.env as Record<string, string | undefined>)[key];
   } else {
-    (process.env as Record<string, string | undefined>).NODE_ENV = value;
+    (process.env as Record<string, string | undefined>)[key] = value;
   }
 }
 
+function setNodeEnv(value: string | undefined): void {
+  setEnvVar('NODE_ENV', value);
+}
+
 afterEach(() => {
-  setNodeEnv(ORIGINAL_NODE_ENV);
+  setEnvVar('NODE_ENV', ORIGINAL_NODE_ENV);
+  setEnvVar('INTROSPECT_TEST_ADAPTERS', ORIGINAL_INTROSPECT_TEST_ADAPTERS);
+  setEnvVar('VERCEL_ENV', ORIGINAL_VERCEL_ENV);
 });
 
 describe('SCENARIO_ARCHETYPES extraction (#204)', () => {
@@ -140,7 +148,9 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
     ]);
   });
 
-  it('registers test-only demo-f only when NODE_ENV === "test"', () => {
+  it('registers test-only demo-f when NODE_ENV === "test" or INTROSPECT_TEST_ADAPTERS === "1", and NEVER in production or Vercel preview', () => {
+    setEnvVar('INTROSPECT_TEST_ADAPTERS', undefined);
+    setEnvVar('VERCEL_ENV', undefined);
     expect(isTestExamEnvironment()).toBe(true);
     expect(listProductionExams().map((e) => e.code)).not.toContain('demo-f');
     expect(listRegisteredExams().map((e) => e.code)).toEqual([
@@ -165,8 +175,23 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
     });
     expect(getExamByLiveRowId(90)).toEqual(demo);
 
+    // Widened gate (#210): INTROSPECT_TEST_ADAPTERS === '1' activates demo-f in non-production dev/unset NODE_ENV
+    for (const nonProdEnv of ['development', undefined] as const) {
+      setNodeEnv(nonProdEnv);
+      setEnvVar('VERCEL_ENV', undefined);
+      setEnvVar('INTROSPECT_TEST_ADAPTERS', '1');
+      expect(isTestExamEnvironment()).toBe(true);
+      expect(normalizeExamCode('DEMO-F')).toBe('demo-f');
+      expect(getExamRegistryEntry('demo-f').liveRowId).toBe(90);
+      expect(getExamByLiveRowId(90).code).toBe('demo-f');
+      expect(getExamContract('demo-f', '1.0').examCode).toBe('demo-f');
+    }
+
+    // Without NODE_ENV === 'test' or INTROSPECT_TEST_ADAPTERS === '1', demo-f is unregistered
+    setEnvVar('INTROSPECT_TEST_ADAPTERS', undefined);
     for (const nonTestEnv of ['production', 'development', undefined] as const) {
       setNodeEnv(nonTestEnv);
+      setEnvVar('VERCEL_ENV', undefined);
       expect(isTestExamEnvironment()).toBe(false);
       expect(listRegisteredExams().map((e) => e.code)).toEqual([
         'ccar-f',
@@ -178,6 +203,29 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
       expect(() => normalizeExamCode('DEMO-F')).toThrow(UnknownExamCodeError);
       expect(() => getExamRegistryEntry('demo-f')).toThrow(UnknownExamCodeError);
       expect(() => getExamByLiveRowId(90)).toThrow(UnknownExamCodeError);
+      expect(() => getExamContract('demo-f', '1.0')).toThrow(UnknownExamCodeError);
+    }
+
+    // Strictly OFF in NODE_ENV === 'production' or VERCEL_ENV === 'production' | 'preview', even with INTROSPECT_TEST_ADAPTERS='1'
+    const forcedOffCases: Array<{
+      NODE_ENV: string | undefined;
+      VERCEL_ENV: string | undefined;
+      INTROSPECT_TEST_ADAPTERS: string | undefined;
+    }> = [
+      { NODE_ENV: 'production', VERCEL_ENV: undefined, INTROSPECT_TEST_ADAPTERS: '1' },
+      { NODE_ENV: 'test', VERCEL_ENV: 'production', INTROSPECT_TEST_ADAPTERS: '1' },
+      { NODE_ENV: 'test', VERCEL_ENV: 'preview', INTROSPECT_TEST_ADAPTERS: '1' },
+      { NODE_ENV: 'development', VERCEL_ENV: 'production', INTROSPECT_TEST_ADAPTERS: '1' },
+      { NODE_ENV: 'development', VERCEL_ENV: 'preview', INTROSPECT_TEST_ADAPTERS: '1' },
+    ];
+    for (const envCase of forcedOffCases) {
+      setEnvVar('NODE_ENV', envCase.NODE_ENV);
+      setEnvVar('VERCEL_ENV', envCase.VERCEL_ENV);
+      setEnvVar('INTROSPECT_TEST_ADAPTERS', envCase.INTROSPECT_TEST_ADAPTERS);
+      expect(isTestExamEnvironment(), JSON.stringify(envCase)).toBe(false);
+      expect(listRegisteredExams().map((e) => e.code)).not.toContain('demo-f');
+      expect(() => normalizeExamCode('demo-f')).toThrow(UnknownExamCodeError);
+      expect(() => getExamContract('demo-f', '1.0')).toThrow(UnknownExamCodeError);
       expect(isRegisteredExamCode('demo-f')).toBe(false);
       expect(isRegisteredExamCode('DEMO-F')).toBe(false);
     }

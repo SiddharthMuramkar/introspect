@@ -14,13 +14,13 @@ covers_beat_id: step_streaming_flow
 prompt_markdown: "During Messages API streaming, which event delivers the final stop_reason before the stream closes?"
 options:
   - option_id: opt_n8q5v1m3
-    label: "The opening message_start metadata event."
+    label: "The opening message_start envelope, before any generated tokens arrive."
   - option_id: opt_d2w7k4r9
-    label: "The first content_block_delta text chunk."
+    label: "The first content_block_delta text fragment in the stream."
   - option_id: opt_s6j9x3b5
-    label: "A custom ping event sent between turns."
+    label: "A custom ping event between turns."
   - option_id: opt_v4t2f8c7
-    label: "The closing message_delta event right before message_stop."
+    label: "The message_delta event right before closing."
 server_only:
   correct_option_ids:
     - opt_v4t2f8c7

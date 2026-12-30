@@ -8,6 +8,72 @@ export const WIDGET_MAX_DEFAULT_HEIGHT_PX = 1140 as const;
 
 export type WidgetHeightsMeasured = Record<LookLockViewportId, Record<string, number>>;
 
+export function widgetHeightsFileName(
+  viewportId: LookLockViewportId,
+  examCode?: string
+): string {
+  if (examCode && examCode.trim().length > 0) {
+    return `widget-heights-${examCode.trim()}-${viewportId}.json`;
+  }
+  return `widget-heights-${viewportId}.json`;
+}
+
+export function mergePerCourseWidgetHeights(
+  perCourse: ReadonlyArray<{ examCode: string; heights: Record<string, number> }>
+): Record<string, number> {
+  const merged: Record<string, number> = {};
+  const ownerByKey = new Map<string, string>();
+  for (const entry of perCourse) {
+    for (const [key, heightPx] of Object.entries(entry.heights)) {
+      const existingOwner = ownerByKey.get(key);
+      if (existingOwner !== undefined) {
+        throw new Error(
+          `Duplicate widget height key "${key}" across courses "${existingOwner}" and "${entry.examCode}"`
+        );
+      }
+      ownerByKey.set(key, entry.examCode);
+      merged[key] = heightPx;
+    }
+  }
+  return sortNumberRecord(merged);
+}
+
+export function loadMeasuredWidgetHeightsForCourses(params: {
+  outputDir: string;
+  examCodes: readonly string[];
+  viewports?: readonly LookLockViewportId[];
+}): WidgetHeightsMeasured {
+  const viewports = params.viewports ?? LOOK_LOCK_VIEWPORTS.map((vp) => vp.id);
+  const measured = {} as WidgetHeightsMeasured;
+
+  for (const vpId of viewports) {
+    const perCourse: Array<{ examCode: string; heights: Record<string, number> }> = [];
+    for (const examCode of params.examCodes) {
+      const perCoursePath = path.join(params.outputDir, widgetHeightsFileName(vpId, examCode));
+      let resolvedPath = perCoursePath;
+      if (!fs.existsSync(resolvedPath)) {
+        const legacyPath = path.join(params.outputDir, widgetHeightsFileName(vpId));
+        if (
+          params.examCodes.length === 1 &&
+          examCode === 'ccar-f' &&
+          fs.existsSync(legacyPath)
+        ) {
+          resolvedPath = legacyPath;
+        } else {
+          throw new Error(
+            `Missing measured widget heights file for course "${examCode}" at ${perCoursePath}`
+          );
+        }
+      }
+      const parsed = JSON.parse(fs.readFileSync(resolvedPath, 'utf8')) as Record<string, number>;
+      perCourse.push({ examCode, heights: parsed });
+    }
+    measured[vpId] = mergePerCourseWidgetHeights(perCourse);
+  }
+
+  return measured;
+}
+
 export interface WidgetHeightsBaseline {
   schemaVersion: 1;
   maxDefaultHeightPx: number;

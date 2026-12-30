@@ -13,13 +13,13 @@ check_kind: single_choice
 prompt_markdown: "Which top-level layout sends steady policy guidance and a user prompt cleanly in a Messages API call?"
 options:
   - option_id: opt_k7m2p9x4
-    label: "Set system at the top level, include max_tokens, and put the prompt in messages."
+    label: "Place system and max_tokens as top level body fields."
   - option_id: opt_r3v8n5q1
-    label: "Place a role system entry inside messages and omit max_tokens."
+    label: "Put a system role item inside the messages array, and omit max_tokens."
   - option_id: opt_w9c4j2t6
-    label: "Send only a messages array without model or max_tokens fields."
+    label: "Send messages without model or max_tokens."
   - option_id: opt_b6f1z8h3
-    label: "Put the model name inside a text block inside messages."
+    label: "Store the model string inside a user text content block."
 server_only:
   correct_option_ids:
     - opt_k7m2p9x4

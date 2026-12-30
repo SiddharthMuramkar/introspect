@@ -49,6 +49,11 @@ import {
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
 import type { PersistedSurfaceDTO } from '@/lib/contracts';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  walkCourseYamlFiles,
+} from '../helpers/course-registry';
 
 function renderWidgetHtml(
   compiled: { surfaceId: string; createSurfaceMessage: Record<string, unknown> },
@@ -171,32 +176,14 @@ describe('InlineText, CitationText, and LessonEndScreen inline formatting', () =
     expect(inlineNoCode.replace(/\*\*\/|\/\*\*/g, '')).not.toContain('**');
   });
 
-  it('Full-corpus 38-lesson markdown rendering gate: zero raw backticks or unparsed ** / *word* emphasis across every beat explain, try_it, and quiz asset', () => {
-    const repoRoot = path.resolve(__dirname, '..', '..');
-    const walkYaml = (dir: string): string[] => {
-      const out: string[] = [];
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) out.push(...walkYaml(full));
-        else if (entry.name.endsWith('.yaml')) out.push(full);
-      }
-      return out.sort();
-    };
-
-    const lessonFiles = walkYaml(path.join(repoRoot, 'content/lessons'));
-    expect(lessonFiles).toHaveLength(38);
-
-    const assetFiles = walkYaml(path.join(repoRoot, 'content/assets'));
-    const assetById = new Map<string, Record<string, unknown>>();
-    for (const af of assetFiles) {
-      const parsed = yaml.parse(fs.readFileSync(af, 'utf8')) as Record<string, unknown> | null;
-      if (parsed && typeof parsed.asset_id === 'string') {
-        assetById.set(parsed.asset_id, parsed);
-      }
-    }
+  it('Full-corpus markdown rendering gate across all registered courses: zero raw backticks or unparsed ** / *word* emphasis across every beat explain, try_it, and quiz asset', () => {
+    const courses = resolveSweepCourses();
+    expect(courses.length).toBeGreaterThan(0);
 
     const leaks: string[] = [];
     let renderedCount = 0;
+    let verifiedTopic32Beat4 = false;
+    let checkedCcarF = false;
 
     const assertRenderedClean = (label: string, html: string) => {
       renderedCount += 1;
@@ -228,95 +215,119 @@ describe('InlineText, CitationText, and LessonEndScreen inline formatting', () =
       }
     };
 
-    let verifiedTopic32Beat4 = false;
+    for (const course of courses) {
+      if (course.examCode === 'ccar-f') checkedCcarF = true;
+      const paths = resolveCourseSweepPaths(course);
+      const lessonFiles = walkCourseYamlFiles(paths.lessonsDir);
+      expect(lessonFiles, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
+      );
 
-    for (const lf of lessonFiles) {
-      const lesson = yaml.parse(fs.readFileSync(lf, 'utf8')) as {
-        lesson_id: string;
-        teaching_beats?: Array<{
-          beat_id: string;
-          learner?: { explain?: string; try_it?: string };
-        }>;
-        quiz_asset_ids?: string[];
-      };
-
-      for (const beat of lesson.teaching_beats ?? []) {
-        if (typeof beat.learner?.explain === 'string') {
-          const html = renderToStaticMarkup(
-            React.createElement(CitationText, {
-              text: beat.learner.explain,
-              citations: [],
-              onOpenCitation: () => {},
-            })
-          );
-          if (
-            lesson.lesson_id === 'topic-3-2-lesson-2' &&
-            beat.beat_id === 'beat_4_pair_forked_audit_skill'
-          ) {
-            expect(html).toContain('<strong><code>.claude/rules/*.md</code></strong>');
-            verifiedTopic32Beat4 = true;
-          }
-          assertRenderedClean(`${lesson.lesson_id}:${beat.beat_id}.explain`, html);
-        }
-        if (typeof beat.learner?.try_it === 'string') {
-          const html = renderToStaticMarkup(
-            React.createElement(InlineText, { text: beat.learner.try_it })
-          );
-          assertRenderedClean(`${lesson.lesson_id}:${beat.beat_id}.try_it`, html);
+      const assetFiles = walkCourseYamlFiles(paths.assetsDir);
+      const assetById = new Map<string, Record<string, unknown>>();
+      for (const af of assetFiles) {
+        const parsed = yaml.parse(fs.readFileSync(af, 'utf8')) as Record<string, unknown> | null;
+        if (parsed && typeof parsed.asset_id === 'string') {
+          assetById.set(parsed.asset_id, parsed);
         }
       }
 
-      for (const qid of lesson.quiz_asset_ids ?? []) {
-        const asset = assetById.get(qid) as
-          | {
-              prompt_markdown?: string;
-              options?: Array<{ option_id?: string; id?: string; label?: string }>;
-              server_only?: {
-                explanation_summary?: string;
-                per_option_rationales?: Record<string, string>;
-              };
-            }
-          | undefined;
-        expect(asset, `Missing referenced quiz asset ${qid} in ${lesson.lesson_id}`).toBeDefined();
-        if (!asset) continue;
+      for (const lf of lessonFiles) {
+        const lesson = yaml.parse(fs.readFileSync(lf, 'utf8')) as {
+          lesson_id: string;
+          teaching_beats?: Array<{
+            beat_id: string;
+            learner?: { explain?: string; try_it?: string };
+          }>;
+          quiz_asset_ids?: string[];
+        };
 
-        if (typeof asset.prompt_markdown === 'string') {
-          assertRenderedClean(
-            `${qid}.prompt_markdown`,
-            renderToStaticMarkup(React.createElement(InlineText, { text: asset.prompt_markdown }))
-          );
-        }
-        for (const opt of asset.options ?? []) {
-          if (typeof opt.label === 'string') {
-            assertRenderedClean(
-              `${qid}.option.${opt.option_id ?? opt.id}`,
-              renderToStaticMarkup(React.createElement(InlineText, { text: opt.label }))
+        for (const beat of lesson.teaching_beats ?? []) {
+          if (typeof beat.learner?.explain === 'string') {
+            const html = renderToStaticMarkup(
+              React.createElement(CitationText, {
+                text: beat.learner.explain,
+                citations: [],
+                onOpenCitation: () => {},
+              })
             );
+            if (
+              course.examCode === 'ccar-f' &&
+              lesson.lesson_id === 'topic-3-2-lesson-2' &&
+              beat.beat_id === 'beat_4_pair_forked_audit_skill'
+            ) {
+              expect(html).toContain('<strong><code>.claude/rules/*.md</code></strong>');
+              verifiedTopic32Beat4 = true;
+            }
+            assertRenderedClean(`${course.examCode}:${lesson.lesson_id}:${beat.beat_id}.explain`, html);
+          }
+          if (typeof beat.learner?.try_it === 'string') {
+            const html = renderToStaticMarkup(
+              React.createElement(InlineText, { text: beat.learner.try_it })
+            );
+            assertRenderedClean(`${course.examCode}:${lesson.lesson_id}:${beat.beat_id}.try_it`, html);
           }
         }
-        if (typeof asset.server_only?.explanation_summary === 'string') {
-          assertRenderedClean(
-            `${qid}.explanation_summary`,
-            renderToStaticMarkup(
-              React.createElement(InlineText, { text: asset.server_only.explanation_summary })
-            )
-          );
-        }
-        for (const [optId, rationale] of Object.entries(
-          asset.server_only?.per_option_rationales ?? {}
-        )) {
-          if (typeof rationale === 'string') {
+
+        for (const qid of lesson.quiz_asset_ids ?? []) {
+          const asset = assetById.get(qid) as
+            | {
+                prompt_markdown?: string;
+                options?: Array<{ option_id?: string; id?: string; label?: string }>;
+                server_only?: {
+                  explanation_summary?: string;
+                  per_option_rationales?: Record<string, string>;
+                };
+              }
+            | undefined;
+          expect(
+            asset,
+            `Missing referenced quiz asset ${qid} in ${course.examCode}:${lesson.lesson_id}`
+          ).toBeDefined();
+          if (!asset) continue;
+
+          if (typeof asset.prompt_markdown === 'string') {
             assertRenderedClean(
-              `${qid}.per_option_rationales.${optId}`,
-              renderToStaticMarkup(React.createElement(InlineText, { text: rationale }))
+              `${course.examCode}:${qid}.prompt_markdown`,
+              renderToStaticMarkup(React.createElement(InlineText, { text: asset.prompt_markdown }))
             );
+          }
+          for (const opt of asset.options ?? []) {
+            if (typeof opt.label === 'string') {
+              assertRenderedClean(
+                `${course.examCode}:${qid}.option.${opt.option_id ?? opt.id}`,
+                renderToStaticMarkup(React.createElement(InlineText, { text: opt.label }))
+              );
+            }
+          }
+          if (typeof asset.server_only?.explanation_summary === 'string') {
+            assertRenderedClean(
+              `${course.examCode}:${qid}.explanation_summary`,
+              renderToStaticMarkup(
+                React.createElement(InlineText, { text: asset.server_only.explanation_summary })
+              )
+            );
+          }
+          for (const [optId, rationale] of Object.entries(
+            asset.server_only?.per_option_rationales ?? {}
+          )) {
+            if (typeof rationale === 'string') {
+              assertRenderedClean(
+                `${course.examCode}:${qid}.per_option_rationales.${optId}`,
+                renderToStaticMarkup(React.createElement(InlineText, { text: rationale }))
+              );
+            }
           }
         }
       }
     }
 
-    expect(verifiedTopic32Beat4).toBe(true);
-    expect(renderedCount).toBeGreaterThan(1000);
+    if (checkedCcarF) {
+      expect(verifiedTopic32Beat4).toBe(true);
+      expect(renderedCount).toBeGreaterThan(1000);
+    } else {
+      expect(renderedCount).toBeGreaterThan(0);
+    }
     expect(leaks).toEqual([]);
   });
 

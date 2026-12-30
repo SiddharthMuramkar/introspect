@@ -116,6 +116,7 @@ jobs:
       postgres: *postgres
     env:
       TEST_DATABASE_URL: postgresql://introspect:introspect@127.0.0.1:5439/introspect_test
+      INTROSPECT_TEST_ADAPTERS: '1'
     steps:
       - *checkout
       - *setup-pnpm
@@ -210,6 +211,7 @@ jobs:
       postgres: *postgres
     env:
       TZ: UTC
+      INTROSPECT_TEST_ADAPTERS: '1'
       TEST_DATABASE_URL: postgresql://introspect:introspect@postgres:5432/introspect_test
       DATABASE_URL: postgresql://introspect:introspect@postgres:5432/introspect_test
       DATABASE_URL_UNPOOLED: postgresql://introspect:introspect@postgres:5432/introspect_test

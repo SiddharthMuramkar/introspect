@@ -8,6 +8,7 @@ import {
   type ExamWordTextSlice,
 } from '@/lib/content/qa/exam-words';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
+import { resolveSweepCourses } from './course-registry';
 import { TOKENS_AS_COST_RE } from './price-tokens';
 
 /**
@@ -923,21 +924,41 @@ export function extractLearnerStringsFromSyllabusYaml(
   return out;
 }
 
-export function scanAllLearnerVisibleStrings(options?: { repoRoot?: string }): {
+export function scanAllLearnerVisibleStrings(options?: {
+  repoRoot?: string;
+  examCode?: string | null;
+}): {
   filesScanned: number;
   stringsScanned: number;
+  syllabiScanned: string[];
   violations: BannedViolation[];
 } {
   const repoRoot = options?.repoRoot ?? REPO_ROOT;
+  const courses = resolveSweepCourses({ examCode: options?.examCode });
   const uiFiles = [
     ...collectUiFiles('src/components', repoRoot),
     ...collectUiFiles('src/app', repoRoot),
   ];
-  const assetFiles = collectYamlFiles('content/assets', repoRoot);
-  const lessonFiles = collectYamlFiles('content/lessons', repoRoot);
-  const syllabusRel = 'content/syllabus.yaml';
-  const syllabusAbs = path.join(repoRoot, syllabusRel);
-  const hasSyllabus = fs.existsSync(syllabusAbs);
+
+  const assetFileSet = new Set<string>();
+  const lessonFileSet = new Set<string>();
+  const syllabusRelSet = new Set<string>();
+  for (const course of courses) {
+    for (const rel of collectYamlFiles(course.assetsDirRel, repoRoot)) {
+      assetFileSet.add(rel);
+    }
+    for (const rel of collectYamlFiles(course.lessonsDirRel, repoRoot)) {
+      lessonFileSet.add(rel);
+    }
+    const syllabusAbs = path.join(repoRoot, course.syllabusRelPath);
+    if (fs.existsSync(syllabusAbs)) {
+      syllabusRelSet.add(course.syllabusRelPath);
+    }
+  }
+  const assetFiles = Array.from(assetFileSet).sort();
+  const lessonFiles = Array.from(lessonFileSet).sort();
+  const syllabiScanned = Array.from(syllabusRelSet).sort();
+
   const violations: BannedViolation[] = [];
   let stringsScanned = 0;
   let libFilesScanned = 0;
@@ -987,7 +1008,8 @@ export function scanAllLearnerVisibleStrings(options?: { repoRoot?: string }): {
     violations.push(...lessonScan.violations);
   }
 
-  if (hasSyllabus) {
+  for (const syllabusRel of syllabiScanned) {
+    const syllabusAbs = path.join(repoRoot, syllabusRel);
     const raw = fs.readFileSync(syllabusAbs, 'utf8');
     const extracted = extractLearnerStringsFromSyllabusYaml(syllabusRel, raw);
     stringsScanned += extracted.length;
@@ -1006,8 +1028,9 @@ export function scanAllLearnerVisibleStrings(options?: { repoRoot?: string }): {
       libFilesScanned +
       assetFiles.length +
       lessonFiles.length +
-      (hasSyllabus ? 1 : 0),
+      syllabiScanned.length,
     stringsScanned,
+    syllabiScanned,
     violations,
   };
 }

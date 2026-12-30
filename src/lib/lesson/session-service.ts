@@ -21,16 +21,17 @@ import {
   listProductionSurfacesInternalInTx,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
-import {
-  buildTaskStatementDomainMap,
-  getExamContract,
-} from '@/lib/content/exam-contracts';
+import { getExamContract } from '@/lib/content/exam-contracts';
 import {
   examOfId,
   normalizeExamCode,
   type ExamCode,
 } from '@/lib/content/exam-registry';
-import type { ExamContext } from '@/lib/content/exam-visibility';
+import {
+  activeReleaseForExam,
+  createExamVisibilityCache,
+  type ExamContext,
+} from '@/lib/content/exam-visibility';
 import {
   getActiveReleasePair,
   getPublicLesson,
@@ -121,6 +122,7 @@ import {
   ensureStepWidgetsOpened,
   loadLessonAssetsForRelease,
   resolveAssetCitationIndices,
+  resolveTaskStatementDomainLookupForLesson,
   type RawLessonAssetRow,
   type TaskStatementDomainLookup,
 } from './step-widgets';
@@ -270,23 +272,6 @@ function extractTaskStatementIdsFromBlueprint(
     : [];
 }
 
-function resolveTaskStatementToDomainForExam(
-  examCode: ExamCode,
-  openExamsList?: readonly ExamContext[]
-): TaskStatementDomainLookup | undefined {
-  if (examCode === 'ccar-f') return undefined;
-  const fromOpen = openExamsList?.find((e) => e.examCode === examCode)?.contract;
-  if (fromOpen) return buildTaskStatementDomainMap(fromOpen);
-  if (examCode === 'demo-f') {
-    try {
-      return buildTaskStatementDomainMap(getExamContract('demo-f', '1.0'));
-    } catch {
-      return undefined;
-    }
-  }
-  return undefined;
-}
-
 function buildFallbackReleasePair(
   contentReleaseId: string,
   pineconeNamespace: string
@@ -397,7 +382,12 @@ async function applySharedLessonAddressOverlay(params: {
   const { contentLesson, addressExam, activeReleasePair, openExams } = params;
   const homeExamId = examOfId(contentLesson.lessonId);
   const homeTaskStatementIds = extractTaskStatementIdsFromBlueprint(contentLesson.blueprint);
-  const homeTaskStatementToDomain = resolveTaskStatementToDomainForExam(homeExamId, openExams);
+  const homeTaskStatementToDomain = await resolveTaskStatementDomainLookupForLesson({
+    lessonId: contentLesson.lessonId,
+    pinnedContentReleaseId: contentLesson.contentReleaseId,
+    pool: params.pool,
+    openExams,
+  });
 
   const addressReleaseId =
     addressExam?.releaseId ?? activeReleasePair?.contentReleaseId ?? null;
@@ -861,10 +851,12 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   const newQuizAssetIdSet = new Set(extractLessonQuizAssetIds(newLesson.blueprint));
   const newReferencedAssetIds = collectLessonReferencedAssetIds(newLesson.blueprint, newBeats);
   const newTaskStatementIds = extractTaskStatementIdsFromBlueprint(newLesson.blueprint);
-  const homeTaskStatementToDomain = resolveTaskStatementToDomainForExam(
-    examOfId(lessonId),
-    params.openExams
-  );
+  const homeTaskStatementToDomain = await resolveTaskStatementDomainLookupForLesson({
+    lessonId,
+    pinnedContentReleaseId: activePair.contentReleaseId,
+    pool,
+    openExams: params.openExams,
+  });
 
   // Load authored asset rows and fetch new-release Pinecone preload chunks OUTSIDE the DB lock
   // (ADR-0005: never hold Postgres locks across network/Pinecone calls).
@@ -1343,13 +1335,59 @@ async function maybeEnsureRequestedBeatWidgets(params: {
 }
 
 /**
+ * Refreshes caller-supplied `addressExam` and `openExams` release snapshots via
+ * `exam-visibility.ts` after a concurrent `ReleaseChangedError`, preventing retry loads from
+ * comparing fresh V2 sessions against stale pre-race V1 `ExamContext` snapshots and migrating
+ * backwards.
+ */
+async function refreshExamContextsAfterReleaseChange(
+  pool: DbQueryable,
+  addressExam: ExamContext | undefined,
+  openExamsList: readonly ExamContext[] | undefined
+): Promise<{
+  addressExam: ExamContext | undefined;
+  openExams: readonly ExamContext[] | undefined;
+}> {
+  if (!addressExam && (!openExamsList || openExamsList.length === 0)) {
+    return { addressExam, openExams: openExamsList };
+  }
+  const examCodes = new Set<ExamCode>();
+  if (addressExam) examCodes.add(addressExam.examCode);
+  for (const ctx of openExamsList ?? []) {
+    examCodes.add(ctx.examCode);
+  }
+  const freshCache = createExamVisibilityCache();
+  const byExamId = new Map<ExamCode, { releaseId: string; namespace: string }>();
+  for (const examCode of examCodes) {
+    const active = await activeReleaseForExam(examCode, pool, { cache: freshCache });
+    if (active) {
+      byExamId.set(examCode, { releaseId: active.releaseId, namespace: active.namespace });
+    }
+  }
+  const refreshCtx = (ctx: ExamContext): ExamContext => {
+    const fresh = byExamId.get(ctx.examCode);
+    if (!fresh) return ctx;
+    return {
+      ...ctx,
+      releaseId: fresh.releaseId,
+      namespace: fresh.namespace,
+    };
+  };
+  return {
+    addressExam: addressExam ? refreshCtx(addressExam) : undefined,
+    openExams: openExamsList ? openExamsList.map(refreshCtx) : undefined,
+  };
+}
+
+/**
  * Starts or resumes the learner's single current Lesson session.
  * Unfinished Lessons move to the active (content_release_id, pinecone_namespace) on reopen
  * (ADR-0005 v2, #62); completed Lessons stay pinned to their original release.
  *
  * Retries once when another request moves the session to a new release while this one is
  * opening quiz surfaces. The retry drops the caller's `existingSession` and `activeReleasePair`
- * snapshots: both predate the move, so reusing them would load (or migrate back to) the old one.
+ * snapshots and refreshes `addressExam` / `openExams` from `active_release`: all predate the
+ * move, so reusing them would load (or migrate back to) the old release.
  */
 export async function startOrResumeLessonSession(
   params: StartOrResumeLessonSessionParams
@@ -1358,10 +1396,18 @@ export async function startOrResumeLessonSession(
     return await loadLessonSession(params);
   } catch (err) {
     if (!(err instanceof ReleaseChangedError)) throw err;
+    const pool = await getDbPool();
+    const refreshed = await refreshExamContextsAfterReleaseChange(
+      pool,
+      params.addressExam,
+      params.openExams
+    );
     return loadLessonSession({
       ...params,
       existingSession: undefined,
       activeReleasePair: undefined,
+      addressExam: refreshed.addressExam,
+      openExams: refreshed.openExams,
     });
   }
 }
@@ -2743,12 +2789,17 @@ export async function applyLessonProgressActionForLearner(params: {
     } catch (err) {
       if (!(err instanceof ReleaseChangedError)) throw err;
       // The step change is already saved, and applying `advance_beat` again would skip a step.
-      // Load the session where it now stands on the new release instead.
+      // Refresh active-release exam snapshots and load the session where it now stands on the new release.
+      const refreshed = await refreshExamContextsAfterReleaseChange(
+        pool,
+        params.addressExam,
+        params.openExams
+      );
       const reloaded = await startOrResumeLessonSession({
         learnerId: params.learnerId,
         sessionId: session.id,
-        ...(params.addressExam ? { addressExam: params.addressExam } : {}),
-        ...(params.openExams ? { openExams: params.openExams } : {}),
+        ...(refreshed.addressExam ? { addressExam: refreshed.addressExam } : {}),
+        ...(refreshed.openExams ? { openExams: refreshed.openExams } : {}),
       });
       if (!reloaded.ok) {
         return { ok: false as const, code: 'SESSION_NOT_FOUND' as const, error: reloaded.error };

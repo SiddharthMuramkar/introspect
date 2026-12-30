@@ -1,5 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 
+if (
+  process.env.NODE_ENV !== 'production' &&
+  process.env.VERCEL_ENV !== 'production' &&
+  process.env.VERCEL_ENV !== 'preview' &&
+  (process.env.INTROSPECT_TEST_ADAPTERS === undefined ||
+    process.env.INTROSPECT_TEST_ADAPTERS.trim() === '')
+) {
+  process.env.INTROSPECT_TEST_ADAPTERS = '1';
+}
+
 const E2E_PORT = Number(process.env.PLAYWRIGHT_PORT || 3199);
 const E2E_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${E2E_PORT}`;
 const TEST_DB_URL =
@@ -28,6 +38,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-chrome',
+      grepInvert: /@mobile-only/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 800 },

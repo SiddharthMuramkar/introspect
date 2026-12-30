@@ -14,6 +14,7 @@ import {
   scanAllLearnerVisibleStrings,
   scanLessonYamlForBannedTerms,
 } from '../helpers/learner-copy-scanner';
+import { resolveSweepCourses } from '../helpers/course-registry';
 import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 
 /**
@@ -306,10 +307,14 @@ topics:
     expect(rules).toContain('internal-widget-class');
   });
 
-  it('finds zero banned strings across 100% of UI components, pages, learner-facing DTO copy, and syllabus/lesson/asset YAML with zero prototype exclusions', () => {
+  it('finds zero banned strings across 100% of UI components, pages, learner-facing DTO copy, and every registered course syllabus/lesson/asset YAML with zero prototype exclusions', () => {
+    const expectedSyllabi = resolveSweepCourses()
+      .map((c) => c.syllabusRelPath)
+      .sort();
     const result = scanAllLearnerVisibleStrings();
     expect(result.filesScanned).toBeGreaterThan(30);
     expect(result.stringsScanned).toBeGreaterThan(200);
+    expect(result.syllabiScanned).toEqual(expectedSyllabi);
 
     if (result.violations.length > 0) {
       const formatted = result.violations
@@ -318,6 +323,37 @@ topics:
       expect.fail(
         `Found ${result.violations.length} banned learner-visible string(s):\n${formatted}`
       );
+    }
+  });
+
+  it('scans every registered course syllabus (including tests/fixtures/demo-f/syllabus.yaml) and flags banned strings injected into any course syllabus (#210)', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-copy-scan-210-'));
+    try {
+      const demofSyllabusPath = path.join(tmpDir, 'tests/fixtures/demo-f/syllabus.yaml');
+      fs.mkdirSync(path.dirname(demofSyllabusPath), { recursive: true });
+      fs.writeFileSync(
+        demofSyllabusPath,
+        `
+exam_domains:
+  - domain_id: demof-d1
+    title: "Deterministic API Requests"
+topics:
+  - topic_id: demof-topic-requests
+    learner_title: "Clean request structure"
+`,
+        'utf8'
+      );
+
+      const res = scanAllLearnerVisibleStrings({ repoRoot: tmpDir, examCode: 'demo-f' });
+      expect(res.syllabiScanned).toEqual(['tests/fixtures/demo-f/syllabus.yaml']);
+      expect(res.violations).toEqual([
+        expect.objectContaining({
+          file: 'tests/fixtures/demo-f/syllabus.yaml',
+          rule: 'deterministic',
+        }),
+      ]);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });
@@ -511,7 +547,7 @@ finished_example:
     withTempRepo(
       { 'content/assets/synthetic_budget_check.yaml': cleanAssetYaml },
       (repoRoot) => {
-        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        const result = scanAllLearnerVisibleStrings({ repoRoot, examCode: 'ccar-f' });
         expect(result.filesScanned).toBe(1);
         expect(result.stringsScanned).toBe(extracted.length);
         expect(result.violations).toEqual([]);
@@ -533,7 +569,7 @@ widget_kind: concept_check
 prompt: ${JSON.stringify(text)}
 `;
       withTempRepo({ 'content/assets/bad_asset.yaml': badAssetYaml }, (repoRoot) => {
-        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        const result = scanAllLearnerVisibleStrings({ repoRoot, examCode: 'ccar-f' });
         expect(
           result.violations.map((v) => v.rule),
           `Asset YAML path in scanAllLearnerVisibleStrings should reject ${JSON.stringify(text)}`
@@ -564,7 +600,7 @@ topics:
     expect(extracted).toHaveLength(4);
 
     withTempRepo({ 'content/syllabus.yaml': cleanSyllabusYaml }, (repoRoot) => {
-      const result = scanAllLearnerVisibleStrings({ repoRoot });
+      const result = scanAllLearnerVisibleStrings({ repoRoot, examCode: 'ccar-f' });
       expect(result.filesScanned).toBe(1);
       expect(result.stringsScanned).toBe(4);
       expect(result.violations).toEqual([]);
@@ -588,7 +624,7 @@ topics:
     learner_title: "Clean topic title"
 `;
       withTempRepo({ 'content/syllabus.yaml': badSyllabusYaml }, (repoRoot) => {
-        const result = scanAllLearnerVisibleStrings({ repoRoot });
+        const result = scanAllLearnerVisibleStrings({ repoRoot, examCode: 'ccar-f' });
         expect(
           result.violations.map((v) => v.rule),
           `Syllabus YAML path in scanAllLearnerVisibleStrings should reject ${JSON.stringify(text)}`

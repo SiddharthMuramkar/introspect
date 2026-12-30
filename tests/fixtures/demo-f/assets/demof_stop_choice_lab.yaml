@@ -34,7 +34,7 @@ lab:
       fits: "max_tokens is set, while the policy rules sit inside a user message."
     - id: add_cap
       text: "Add a required max_tokens value first."
-      fits: "max_tokens is missing from the request payload."
+      fits: "No token cap is declared on this call yet."
   results:
     - when: { role_place: start, reply_cap: start, trace_hdr: start }
       best: send_now

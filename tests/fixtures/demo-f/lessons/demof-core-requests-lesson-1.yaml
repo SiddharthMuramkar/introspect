@@ -18,6 +18,32 @@ core_source_refs:
     ref_value: "platform/streaming"
     scope_constraint: standard
 out_of_scope_guardrails: []
+checked_facts:
+  - id: demof_system_top_level
+    wrong_belief: "System instructions belong in a message with role set to system inside the messages array."
+    fact: "The Messages API expects steady policy instructions in the top-level system field while messages accepts only user and assistant roles."
+    sources:
+      - "exam-guide/demo-f-v1.0#request-structure"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"
+    steps:
+      - step_request_anatomy
+      - step_quick_check
+  - id: demof_max_tokens_required
+    wrong_belief: "Short prompts can omit max_tokens because the Messages API supplies a default reply cap."
+    fact: "Every Messages API request must include an explicit integer max_tokens value or the call is rejected before generation starts."
+    sources:
+      - "exam-guide/demo-f-v1.0#required-fields"
+    official_url: "https://platform.claude.com/docs/en/api/messages"
+    steps:
+      - step_request_anatomy
+      - step_switching_facts
+  - id: demof_stream_stop_reason
+    wrong_belief: "The final stop_reason arrives in message_start or on the first content_block_delta text chunk."
+    fact: "In a streamed Messages API response, stop_reason starts null in message_start and arrives in message_delta right before message_stop."
+    sources: []
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/streaming"
+    steps:
+      - step_streaming_flow
 teaching_beats:
   - beat_id: step_request_anatomy
     title: "Inspect the top-level fields of a Messages API request"
@@ -27,26 +53,31 @@ teaching_beats:
     check_goal: "Identify each required top-level field of a Messages API request."
     asset_ids:
       - demof_request_blocks_diagram
+    pinned_source_refs:
+      - "exam-guide/demo-f-v1.0#request-structure"
+      - "exam-guide/demo-f-v1.0#required-fields"
     learner:
-      title: "See the parts of a Messages request"
-      explain: "A Messages request separates steady policy rules in the top-level system field from conversation turns inside messages, and it always sets max_tokens to cap reply length."
-      try_it: "Trace each box in the request map from top-level fields down to typed content blocks."
+      title: "Inspect a Messages call layout"
+      explain: "Every Messages API request carries three required top-level pieces alongside your optional steady instructions. The `model` field selects which Claude model handles the turn, `max_tokens` sets the upper bound on the generated reply, and `messages` lists alternating `user` and `assistant` turns built from typed content blocks. Keeping steady policy instructions in the top-level `system` parameter separates rules from untrusted user input and keeps every turn easier to read, test, and maintain as conversations grow across repeated calls."
+      try_it: "Follow the boxes in the request map from top-level fields down to typed content blocks."
       opener: "Look at the request map on screen. Why do policy rules sit outside the messages array?"
       starters:
         - "Why does max_tokens have to be set on every call?"
         - "What goes inside a content block array?"
         - "What changes if system instructions move into a user turn?"
   - beat_id: step_switching_facts
-    title: "Decide what to fix first when request fields change"
+    title: "Rank repairs as payload details shift"
     target_concept: "Missing max_tokens breaks the call immediately, misplaced policy rules need moving to system, and optional logging headers do not change validity."
     exam_traps:
       - "Treating an optional logging header as the reason a request fails."
     check_goal: "Predict which fix is best when one request fact switches."
     asset_ids:
       - demof_stop_choice_lab
+    pinned_source_refs:
+      - "exam-guide/demo-f-v1.0#required-fields"
     learner:
       title: "Test what breaks a request"
-      explain: "Not every field on a request carries the same weight. A missing max_tokens limit blocks the call right away, while an optional logging header changes nothing about request validity."
+      explain: "Not every detail on a Messages request carries the same weight when troubleshooting a broken call. Leaving out `max_tokens` causes the endpoint to reject the request immediately, so fixing a missing reply cap always comes first. Putting steady policy rules inside a `user` turn still sends a valid payload, yet it weakens separation and should move up to the top-level `system` field once required fields are present. By contrast, adding or removing a local trace header changes nothing about request validity."
       try_it: "Click the deciding sentence first, then switch one fact at a time in the activity."
       opener: "Start by clicking the sentence in the case that decides which action is best right now."
       starters:
@@ -61,10 +92,12 @@ teaching_beats:
     check_goal: "Pick the valid Messages API payload shape in a quick check."
     asset_ids:
       - demof_request_shape_check
+    pinned_source_refs:
+      - "exam-guide/demo-f-v1.0#request-structure"
     learner:
       title: "Quick check on request shape"
-      explain: "Before moving on, verify that you can spot the exact top-level shape the Messages API accepts when sending system guidance and a user turn."
-      try_it: "Choose the valid request option in the quick check below."
+      explain: "Before moving on to streamed events, pause and verify how the required top-level fields fit together in a real JSON payload. Every request must specify `model`, an integer `max_tokens`, and a `messages` array whose entries use only `user` or `assistant` roles. Putting a fake `system` role inside `messages` or hiding the model name inside a text block causes validation to fail immediately. Keeping steady policy text in the top-level `system` parameter gives Claude clear boundaries on every turn."
+      try_it: "Pick the valid request shape below and check your answer."
       opener: "Try the quick check below and see which payload shape the Messages API accepts."
       starters:
         - "Why is role system inside messages rejected?"
@@ -80,9 +113,9 @@ teaching_beats:
       - demof_stream_events_diagram
     learner:
       title: "Follow streamed reply events"
-      explain: "When Messages API streaming is enabled, text arrives across content_block_delta events and the final stop reason arrives in message_delta right before message_stop."
-      try_it: "Walk through the event sequence diagram from message_start to message_stop."
-      opener: "Follow the streamed event order on screen. Where does the final stop reason arrive?"
+      explain: "When you turn streaming on, the Messages API sends a strict sequence of server-sent events instead of waiting for one finished body. The stream opens with `message_start` while the stop reason is still empty, then delivers incremental text fragments through repeated `content_block_delta` events. Your client should accumulate each chunk without treating an early piece as the finished reply. Right before `message_stop` closes the stream, `message_delta` arrives with the final `stop_reason` so your code knows whether generation finished normally or hit the reply limit."
+      try_it: "Follow the event sequence diagram from message_start through message_delta to message_stop."
+      opener: "Look at the streamed event sequence on screen. Where does the final stop reason arrive?"
       starters:
         - "Which event carries incremental text chunks?"
         - "Why should code wait for message_delta before saving?"

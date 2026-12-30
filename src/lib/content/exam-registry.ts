@@ -163,11 +163,24 @@ const PREFIX_TO_EXAM_CODE: ReadonlyArray<readonly [ReservedExamPrefix, ExamCode]
 ];
 
 /**
- * Returns true only when running in a test environment (`NODE_ENV === 'test'`),
- * where the synthetic `demo-f` exam code and `demof-`/`demof_` prefixes are active.
+ * Returns true only when the non-production test-adapter gate is enabled
+ * (`NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`), and strictly false whenever
+ * `NODE_ENV === 'production'` or `VERCEL_ENV` is `'production'` or `'preview'`.
+ *
+ * When enabled, the synthetic `demo-f` exam code and `demof-`/`demof_` prefixes are active.
  */
 export function isTestExamEnvironment(): boolean {
-  return process.env.NODE_ENV === 'test';
+  if (
+    process.env.NODE_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'preview'
+  ) {
+    return false;
+  }
+  return (
+    process.env.NODE_ENV === 'test' ||
+    process.env.INTROSPECT_TEST_ADAPTERS === '1'
+  );
 }
 
 /**
@@ -180,7 +193,7 @@ export function listProductionExams(): readonly ExamRegistryEntry[] {
 
 /**
  * Lists currently registered Exam entries for the active environment
- * (includes `demo-f` strictly when `NODE_ENV === 'test'`).
+ * (includes `demo-f` strictly when `isTestExamEnvironment()` is true).
  */
 export function listRegisteredExams(): readonly ExamRegistryEntry[] {
   return isTestExamEnvironment() ? ALL_ENTRIES : PRODUCTION_EXAM_REGISTRY;
@@ -194,7 +207,7 @@ export function listRegisteredExams(): readonly ExamRegistryEntry[] {
  * - `CCDV-F` / `ccdv-f` -> `'ccdv-f'`
  * - `CCAR-P` / `ccar-p` -> `'ccar-p'`
  * - `CCDV-P` / `ccdv-p` -> `'ccdv-p'`
- * - `DEMO-F` / `demo-f` -> `'demo-f'` (ONLY when `NODE_ENV === 'test'`; throws otherwise)
+ * - `DEMO-F` / `demo-f` -> `'demo-f'` (ONLY when `isTestExamEnvironment()` is true; throws otherwise)
  *
  * Always throws `UnknownExamCodeError` on unrecognized inputs and never falls back to `ccar-f`.
  */
@@ -231,7 +244,7 @@ export function isRegisteredExamCode(raw: string): boolean {
 
 /**
  * Resolves a canonical Exam code or accepted alias to its registry metadata row.
- * Throws `UnknownExamCodeError` on unknown codes or test-only `demo-f` outside `NODE_ENV === 'test'`.
+ * Throws `UnknownExamCodeError` on unknown codes or test-only `demo-f` when `isTestExamEnvironment()` is false.
  */
 export function getExamRegistryEntry(examCodeOrAlias: string): ExamRegistryEntry {
   const code = normalizeExamCode(examCodeOrAlias);
@@ -240,7 +253,7 @@ export function getExamRegistryEntry(examCodeOrAlias: string): ExamRegistryEntry
 
 /**
  * Resolves an Exam registry entry by its numeric live-row ID (1, 2, 3, 4; or 90 in tests).
- * Throws `UnknownExamCodeError` if unrecognized or if `90` is requested outside `NODE_ENV === 'test'`.
+ * Throws `UnknownExamCodeError` if unrecognized or if `90` is requested when `isTestExamEnvironment()` is false.
  */
 export function getExamByLiveRowId(liveRowId: number): ExamRegistryEntry {
   if (!Number.isInteger(liveRowId)) {
