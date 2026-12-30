@@ -14,7 +14,7 @@ export function FocusedItemStepLinks({
         <li key={`${step.lessonId}::${step.beatId}`} className="break-words">
           <Link
             href={step.href}
-            className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 py-1.5 text-ui transition-colors sm:min-h-8 sm:py-0.5"
+            className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 py-1.5 text-ui transition-colors lg:min-h-10"
           >
             <span className="text-ink-muted">Review this:</span>
             <span className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover">

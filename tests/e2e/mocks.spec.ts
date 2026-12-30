@@ -78,6 +78,93 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     );
   });
 
+  test('keeps Mock briefing rules readable and readiness operable across display preferences', async ({
+    page,
+  }, testInfo) => {
+    const learnerKey = `wos_mock_briefing_${testInfo.project.name}_${Date.now()}`;
+    await page.goto('/');
+    const authStatus = await page.evaluate(async (workosUserId) => {
+      const response = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workosUserId, email: `${workosUserId}@example.com` }),
+      });
+      return response.status;
+    }, learnerKey);
+    expect(authStatus).toBe(200);
+    await page.goto('/mocks/mock-exam-2');
+
+    const policy = page.getByTestId('mock-briefing-policy');
+    await expect(policy).toHaveCSS('border-top-width', '1px');
+    await expect(policy).toHaveCSS('border-inline-start-width', '0px');
+    await expect(policy).toHaveCSS('border-bottom-width', '1px');
+    await expect(policy).toHaveCSS('background-color', /^rgb\(/);
+    await expect(policy).toHaveCSS('backdrop-filter', 'none');
+    await expect(policy).toContainText('Without the Tutor');
+
+    const readiness = page.getByTestId('mock-readiness-warning');
+    const summary = page.getByTestId('mock-readiness-summary');
+    const reviewLink = page.getByTestId('readiness-gap-link-d1');
+    const minimumSize = testInfo.project.name === 'mobile-390' ? 44 : 40;
+    await expect(readiness).not.toHaveAttribute('open');
+    await expect(summary.getByRole('heading')).toHaveCount(0);
+    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(minimumSize);
+    await summary.press('Enter');
+    await expect(reviewLink).toBeVisible();
+    expect((await reviewLink.boundingBox())!.height).toBeGreaterThanOrEqual(minimumSize);
+    await summary.press('Space');
+    await expect(reviewLink).toBeHidden();
+
+    const disclosureContrast = await summary.evaluate((element) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext('2d')!;
+      function luminance(color: string) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        const pixels = context.getImageData(0, 0, 1, 1).data;
+        return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+          const channel = pixels[index] / 255;
+          return sum + weight * (channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4);
+        }, 0);
+      }
+      const background = luminance(getComputedStyle(element.closest('main')!.parentElement!).backgroundColor);
+      const style = getComputedStyle(element);
+      return {
+        text: (luminance(style.color) + 0.05) / (background + 0.05),
+        focus: (luminance(style.outlineColor) + 0.05) / (background + 0.05),
+      };
+    });
+    expect(disclosureContrast.text).toBeGreaterThanOrEqual(4.5);
+    expect(disclosureContrast.focus).toBeGreaterThanOrEqual(3);
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(page.getByRole('banner')).toHaveCSS('backdrop-filter', 'none');
+    await expect(policy).toHaveCSS('background-color', /^rgb\(/);
+    await cdp.detach();
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await summary.press('Enter');
+    await expect(summary).toHaveCSS('outline-style', 'solid');
+    await expect(reviewLink).toBeVisible();
+    await expect(page.getByTestId('start-mock-button')).toBeEnabled();
+
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+      document.documentElement.style.letterSpacing = '0.12em';
+      document.documentElement.style.wordSpacing = '0.16em';
+    });
+    expect(await page.evaluate(() => {
+      const root = document.documentElement;
+      return root.scrollWidth - root.clientWidth;
+    })).toBeLessThanOrEqual(1);
+  });
+
   test('completes full Mock Exam lifecycle: /mocks index, Mock 2 readiness warning + Start anyway, Mock 1 cold baseline (no warning), 5:7 desktop split / scroll-preserving mobile Scenario|Question tabs, Scenario-grouped Navigator, Hide timer auto-expanding at <= 5:00, expiry auto-submit -> $0 Results -> Course Home & Topic Detail review flags & Practice retake label', async ({
     page,
   }, testInfo) => {
@@ -133,6 +220,15 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
         row.getByRole('link', { name: `Open mock exam ${idx + 1}`, exact: true })
       ).toHaveCount(1);
     }
+    const mockList = page.getByRole('region', { name: 'Mock exams list' });
+    const rows = mockList.getByRole('listitem');
+    await expect(rows).toHaveCount(4);
+    const firstRow = (await rows.nth(0).boundingBox())!;
+    const secondRow = (await rows.nth(1).boundingBox())!;
+    expect(Math.abs(secondRow.y - (firstRow.y + firstRow.height))).toBeLessThanOrEqual(1);
+    const rowLink = rows.nth(0).getByRole('link');
+    await rowLink.focus();
+    await expect(rowLink).toHaveCSS('outline-style', 'solid');
     const indexText = await page.getByTestId('mock-exams-index-view').innerText();
     expect(indexText).not.toContain('Optional cold baseline');
     expect(indexText).not.toContain('Retakes labeled Practice');

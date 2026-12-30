@@ -3,7 +3,6 @@
 import React, {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,7 +10,7 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Clock, Ellipsis, Eye, EyeOff, Flag } from 'lucide-react';
+import { CircleAlert, Clock, Eye, EyeOff, Flag } from 'lucide-react';
 import {
   clearAttemptLocalState,
   clearAttemptOfflineBuffer,
@@ -60,6 +59,9 @@ import {
   DOUBLE_CLICK_GUARD_MS,
   createDoubleClickGuard,
 } from '@/lib/ui/double-click-guard';
+import { AttemptOptions } from '@/components/assessments/AttemptOptions';
+import styles from '@/components/assessments/assessment-runner.module.css';
+import { AttemptAbandonDialog } from '@/components/assessments/AttemptAbandonDialog';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import {
   clearReviewHashIfDirect,
@@ -72,7 +74,6 @@ import {
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
   resolveLastTouchedItemPosition,
-  trapDialogTabKey,
   type LocalResponseMap,
 } from '@/components/assessments/runner-sync';
 
@@ -226,6 +227,7 @@ export interface MockExamTimerProps {
   expiredLock: boolean;
   isVerifying?: boolean;
   endedElsewhere?: boolean;
+  announcementsPaused?: boolean;
   onExpired: () => void;
 }
 
@@ -241,6 +243,7 @@ function MockExamTimerImpl({
   expiredLock,
   isVerifying = false,
   endedElsewhere = false,
+  announcementsPaused = false,
   onExpired,
 }: MockExamTimerProps) {
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() =>
@@ -248,6 +251,8 @@ function MockExamTimerImpl({
   );
   const [timerHidden, setTimerHidden] = useState<boolean>(false);
   const [announcement, setAnnouncement] = useState<string>('');
+  const announcementsPausedRef = useRef(announcementsPaused);
+  announcementsPausedRef.current = announcementsPaused;
 
   const notifiedExpiredRef = useRef<boolean>(expiredLock);
   const [announcedThresholds] = useState<Set<number>>(
@@ -285,9 +290,9 @@ function MockExamTimerImpl({
         setTimerHidden(false);
       }
 
-      const nextAnnouncement = resolveTimerThresholdAnnouncement(rem, announcedThresholds);
-      if (nextAnnouncement) {
-        setAnnouncement(nextAnnouncement);
+      if (!announcementsPausedRef.current) {
+        const nextAnnouncement = resolveTimerThresholdAnnouncement(rem, announcedThresholds);
+        if (nextAnnouncement) setAnnouncement(nextAnnouncement);
       }
 
       if (rem <= 0) {
@@ -330,18 +335,21 @@ function MockExamTimerImpl({
   const effectiveTimerHidden = timerHidden && !isUrgent && !expiredLock && !showPlaceholderClock;
 
   const timerClass =
-    timerState === 'waiting'
-      ? 'border-line bg-surface text-ink-muted'
-      : timerState === 'expired' || timerState === 'urgent'
-        ? 'border-bad bg-raised text-bad'
-        : timerState === 'warn'
-          ? 'border-warn bg-raised text-warn'
-          : 'border-line bg-surface text-ink';
+    timerState === 'expired' || timerState === 'urgent'
+      ? 'text-bad'
+      : timerState === 'warn'
+        ? 'text-warn'
+        : timerState === 'waiting'
+          ? 'text-ink-muted'
+          : 'text-ink';
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-stretch overflow-hidden rounded-lg border border-line-strong bg-surface">
       {effectiveTimerHidden ? (
-        <span data-testid="mock-timer-hidden-indicator" className="tag rounded-lg bg-surface py-1">
+        <span
+          data-testid="mock-timer-hidden-indicator"
+          className="inline-flex items-center px-2.5 text-note font-medium text-ink-muted"
+        >
           Timer hidden
         </span>
       ) : (
@@ -350,7 +358,7 @@ function MockExamTimerImpl({
           aria-live="off"
           data-testid="mock-timer-display"
           data-timer-state={timerState}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
         >
           <Clock aria-hidden="true" className="size-3.5 shrink-0" />
           {showPlaceholderClock ? (
@@ -380,7 +388,7 @@ function MockExamTimerImpl({
             setTimerHidden((prev) => !prev);
           }
         }}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border border-line-strong px-2.5 py-1 text-note font-medium text-ink-muted hover:bg-raised hover:text-ink disabled:opacity-50"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-s border-line px-2.5 py-1 text-note font-medium text-ink-muted outline-offset-[-3px] hover:bg-raised hover:text-ink disabled:opacity-60"
       >
         {effectiveTimerHidden ? (
           <>
@@ -397,7 +405,7 @@ function MockExamTimerImpl({
 
       <div
         role="status"
-        aria-live="polite"
+        aria-live={announcementsPaused ? 'off' : 'polite'}
         aria-atomic="true"
         data-testid="mock-timer-announcement"
         className="sr-only"
@@ -498,19 +506,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitNoReplyPolling, setSubmitNoReplyPolling] = useState<boolean>(false);
 
-  const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [abandonDialogOpen, setAbandonDialogOpen] = useState<boolean>(false);
   const [abandonBusy, setAbandonBusy] = useState<boolean>(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
 
-  const menuId = useId();
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState<number>(56);
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
-  const abandonDialogRef = useRef<HTMLDivElement | null>(null);
-  const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const scenarioTabRef = useRef<HTMLButtonElement | null>(null);
   const questionTabRef = useRef<HTMLButtonElement | null>(null);
   const submitFeedbackRef = useRef<HTMLDivElement | null>(null);
@@ -727,7 +730,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       setSavingForSubmit(false);
       setShowBlockedSubmitBox(false);
       setReviewLoading(false);
-      setMenuOpen(false);
+      menuPanelRef.current?.hidePopover();
       setAbandonDialogOpen(false);
       pendingAnswerPositionsRef.current = [];
       pendingFlagPositionsRef.current = [];
@@ -1729,7 +1732,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const openReviewScreenImmediate = useCallback(() => {
     if (modeRef.current === 'review' || expiredLockRef.current || endedElsewhereRef.current) return;
     saveCurrentScenarioScroll();
-    setMenuOpen(false);
+    menuPanelRef.current?.hidePopover();
     pendingReviewFocusRef.current = true;
     setMode('review');
     modeRef.current = 'review';
@@ -1965,7 +1968,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   );
 
   const handleRunnerClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
+    if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) {
       return;
     }
     if (!reviewSwapGuardRef.current.isGuarded()) {
@@ -2338,81 +2341,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  // Manage focus, arrow-key navigation, Escape, and outside click for overflow menu
-  useEffect(() => {
-    if (!menuOpen) return;
-    const getMenuItems = () =>
-      Array.from(
-        menuPanelRef.current?.querySelectorAll<HTMLButtonElement>(
-          '[role="menuitem"]:not(:disabled)'
-        ) ?? []
-      );
-    const itemsList = getMenuItems();
-    itemsList[0]?.focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setMenuOpen(false);
-        menuTriggerRef.current?.focus();
-        return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
-        const enabled = getMenuItems();
-        if (enabled.length === 0) return;
-        e.preventDefault();
-        const activeIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
-        let nextIdx = 0;
-        if (e.key === 'ArrowDown') {
-          nextIdx = activeIdx >= 0 ? (activeIdx + 1) % enabled.length : 0;
-        } else if (e.key === 'ArrowUp') {
-          nextIdx = activeIdx >= 0 ? (activeIdx - 1 + enabled.length) % enabled.length : enabled.length - 1;
-        } else if (e.key === 'End') {
-          nextIdx = enabled.length - 1;
-        }
-        enabled[nextIdx]?.focus();
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [menuOpen]);
-
   const closeAbandonDialog = useCallback(() => {
     setAbandonDialogOpen(false);
     setAbandonError(null);
-    requestAnimationFrame(() => {
-      menuTriggerRef.current?.focus();
-    });
   }, []);
-
-  // Manage focus, Escape dismissal, and Tab trap inside abandon confirmation modal
-  useEffect(() => {
-    if (!abandonDialogOpen) return;
-    abandonCancelButtonRef.current?.focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!abandonBusy) {
-          e.preventDefault();
-          closeAbandonDialog();
-        }
-        return;
-      }
-      trapDialogTabKey(e, abandonDialogRef.current);
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [abandonBusy, abandonDialogOpen, closeAbandonDialog]);
 
   const applyLocalResponseMutation = useCallback(
     (
@@ -2800,7 +2732,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   // Announce "Not saved yet" and "Saved" strictly once per state change
   useEffect(() => {
-    if (isTestEnded || sessionExpired) return;
+    if (abandonDialogOpen || isTestEnded || sessionExpired) return;
     const transition = resolveSaveAnnouncementTransition(
       prevAnnouncedBucketRef.current,
       visualSaveStatus
@@ -2809,7 +2741,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     if (transition.announcement !== null) {
       setSaveAnnouncement(transition.announcement);
     }
-  }, [isTestEnded, sessionExpired, visualSaveStatus]);
+  }, [abandonDialogOpen, isTestEnded, sessionExpired, visualSaveStatus]);
 
   const blockedSubmitCopy = useMemo(() => {
     const blankNumbers: number[] = [];
@@ -2848,11 +2780,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       data-testid="mock-exam-runner"
       onClickCapture={handleRunnerClickCapture}
       style={{ '--runner-sticky-h': `${stickyHeaderHeight}px` } as React.CSSProperties}
-      className="min-h-dvh bg-canvas text-ink"
+      className={`min-h-dvh bg-canvas text-ink ${styles.mock}`}
     >
       <div
         role="status"
-        aria-live="polite"
+        aria-live={abandonDialogOpen ? 'off' : 'polite'}
         aria-atomic="true"
         data-testid="question-nav-announcement"
         className="sr-only"
@@ -2861,22 +2793,22 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       </div>
       <div
         role="status"
-        aria-live="polite"
+        aria-live={abandonDialogOpen ? 'off' : 'polite'}
         aria-atomic="true"
         data-testid="save-status-announcement"
         className="sr-only"
       >
         {saveAnnouncement}
       </div>
-      <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
+      <div>
         {/* Single sticky header container prevents header/sub-bar growth from overlapping mobile tabs */}
-        <div ref={stickyHeaderRef} className="sticky top-0 z-30 bg-canvas">
+        <div ref={stickyHeaderRef} className="sticky top-0 z-30">
           {/* Distraction-free Mock Runner Bar — strictly ZERO TopNav or Course links */}
-          <header className="min-h-14 border-b border-line bg-canvas py-1.5">
-            <div className="mx-auto flex min-h-11 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-              <div className="min-w-0">
-                <p className="truncate text-ui font-medium text-ink">{title}</p>
-                <p className="truncate text-note text-ink-faint tabular-nums">
+          <header className="glass-chrome min-h-14 border-x-0 border-t-0 py-1.5">
+            <div className="mx-auto flex min-h-11 w-full max-w-7xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 sm:px-6">
+              <div className="min-w-[min(7rem,100%)] flex-1">
+                <p className="break-words text-ui font-medium text-ink">{title}</p>
+                <p className="text-note text-ink-muted tabular-nums">
                   <span className="lg:hidden">
                     Scenario {currentScenarioGroup?.scenarioNumber ?? 1} of {scenarioGroups.length}{' '}
                     ·{' '}
@@ -2885,13 +2817,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <div className="flex max-w-full flex-wrap items-center gap-2 sm:gap-3">
                 <MockExamTimer
                   expiresAtMs={timerClock.expiresAtMs}
                   serverOffsetMs={timerClock.serverOffsetMs}
                   expiredLock={expiredLock}
                   isVerifying={isVerifying}
                   endedElsewhere={isEndedElsewhere}
+                  announcementsPaused={abandonDialogOpen}
                   onExpired={handleTimerExpired}
                 />
 
@@ -2908,89 +2841,35 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </span>
                 )}
 
-                <div
-                  ref={menuContainerRef}
-                  className="relative"
-                  onBlur={(e) => {
-                    if (
-                      menuOpen &&
-                      e.relatedTarget instanceof Node &&
-                      !menuContainerRef.current?.contains(e.relatedTarget)
-                    ) {
-                      setMenuOpen(false);
-                    }
+                <AttemptOptions
+                  triggerRef={menuTriggerRef}
+                  menuRef={menuPanelRef}
+                  ended={isTestEnded}
+                  reviewLoading={reviewLoading}
+                  onReview={() => void requestOpenReviewScreen()}
+                  onAbandon={() => {
+                    reviewClickSpotRef.current = null;
+                    setAbandonDialogOpen(true);
                   }}
-                >
-                  <button
-                    ref={menuTriggerRef}
-                    type="button"
-                    aria-label="Attempt options"
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    aria-controls={menuOpen ? menuId : undefined}
-                    data-testid="runner-menu-trigger"
-                    onClick={() => setMenuOpen((v) => !v)}
-                    className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
-                  >
-                    <Ellipsis aria-hidden="true" className="size-5" />
-                  </button>
-
-                  {menuOpen && (
-                    <div
-                      ref={menuPanelRef}
-                      id={menuId}
-                      role="menu"
-                      aria-label="Attempt options"
-                      className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-line-strong bg-raised p-1.5 text-ui text-ink shadow-xl"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={isTestEnded || reviewLoading}
-                        data-testid="menu-review-submit"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          void requestOpenReviewScreen();
-                        }}
-                        className="lesson-menu-item disabled:opacity-50"
-                      >
-                        Review before submitting
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={isTestEnded}
-                        data-testid="runner-abandon-trigger"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          reviewClickSpotRef.current = null;
-                          setAbandonDialogOpen(true);
-                        }}
-                        className="lesson-menu-item text-bad disabled:opacity-50"
-                      >
-                        Abandon attempt
-                      </button>
-                    </div>
-                  )}
-                </div>
+                />
               </div>
             </div>
           </header>
 
-          {/* Full-width status sub-bar when offline or save failed (never stacked with 401 banner) */}
+          {/* Offline or failed saves use the status row unless the session expired. */}
           {showSaveIssueSubBar && (
             <div
               data-testid={
                 visualSaveStatus === 'offline' ? 'mock-offline-bar' : 'mock-save-status-bar'
               }
-              className="border-b border-line bg-raised px-4 py-2 text-center"
+              className={styles.notice}
             >
               <button
                 type="button"
                 disabled={isTestEnded}
                 onClick={() => void retryAllPendingNow({ force: true })}
                 data-testid="save-status"
-                className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4 sm:min-h-0"
+                className="inline-flex min-h-11 items-center text-note font-medium text-warn underline underline-offset-4"
               >
                 {visualSaveStatus === 'offline'
                   ? formatOfflineWaitingStatus(pendingAnswerPositions.length)
@@ -3004,16 +2883,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <div
               role="alert"
               data-testid="session-expired-banner"
-              className="border-b border-line bg-raised px-4 py-2.5 text-ui text-ink"
+              className={`${styles.notice} text-ui text-warn`}
             >
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <p className="text-warn">
                   <span data-testid="save-status" className="font-semibold">
                     Sign in required
                   </span>{' '}
                   — Your session expired. Your answers are saved in this browser.
                 </p>
-                <Link href={signInAttemptHref} className="btn-quiet text-accent">
+                <Link href={signInAttemptHref} className="btn-quiet min-h-11 text-accent">
                   Sign in to save your answers
                 </Link>
               </div>
@@ -3025,9 +2904,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <div
               role="alert"
               data-testid="ended-elsewhere-banner"
-              className="border-b border-line bg-raised px-4 py-3 text-ui text-bad"
+              className={`${styles.notice} text-ui text-bad`}
             >
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <p>
                   {endedElsewhere.reason === 'submitted'
                     ? 'You submitted this test in another tab or on another computer.'
@@ -3037,7 +2916,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   href={endedElsewhere.href}
                   replace
                   data-testid="ended-elsewhere-link"
-                  className="btn-quiet text-accent"
+                  className="btn-quiet min-h-11 text-accent"
                 >
                   {endedElsewhere.reason === 'submitted'
                     ? 'See results'
@@ -3052,9 +2931,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <div
               role="alert"
               data-testid="mock-expiry-lock-banner"
-              className="border-b border-line bg-raised px-4 py-3 text-ui text-bad"
+              className={`${styles.notice} text-ui text-bad`}
             >
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <p>
                   {expiredUnsavedBannerText && !sessionExpired
                     ? expiredUnsavedBannerText
@@ -3078,7 +2957,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     <Link
                       href={signInResultsHref}
                       data-testid="expiry-sign-in-link"
-                      className="btn-quiet text-accent"
+                      className="btn-quiet min-h-11 text-accent"
                     >
                       Sign in to open your results
                     </Link>
@@ -3086,7 +2965,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     <Link
                       href={resultsPath}
                       data-testid="expiry-open-results-link"
-                      className="btn-quiet text-accent"
+                      className="btn-quiet min-h-11 text-accent"
                     >
                       Open results
                     </Link>
@@ -3143,7 +3022,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:py-6 focus:outline-none"
+            className={`mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:py-6 focus:outline-none ${styles.reading}`}
           >
             {/* Scenario Brief Pane — Desktop col-span-5 with dynamic sticky offset & scroll; Mobile Scenario tab with scroll preservation */}
             <section
@@ -3161,7 +3040,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 if (!isDesktopSplit && mobileTab !== 'scenario') return;
                 scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
               }}
-              className={`panel max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
+              className={`panel max-h-[calc(100dvh-var(--runner-sticky-h,7rem)-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
                 mobileTab === 'scenario' ? 'block' : 'hidden'
               }`}
             >
@@ -3195,18 +3074,18 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               )}
 
               {currentScenarioGroup && currentScenarioGroup.artifacts.length > 0 && (
-                <div className="mt-6 space-y-4 border-t border-line pt-5">
-                  <p className="text-note text-ink-faint">Scenario artifacts</p>
+                <div className="mt-6 divide-y divide-line border-t border-line">
+                  <p className="py-3 text-note font-medium text-ink-muted">Scenario artifacts</p>
                   {currentScenarioGroup.artifacts.map((art, idx) => {
                     const rendered = renderScenarioArtifact(art, idx);
                     if (!rendered) return null;
                     return (
-                      <div key={idx} className="space-y-1.5">
+                      <div key={idx} className="space-y-2 py-3">
                         <p className="text-note font-medium text-ink-muted">
                           {rendered.title}
                         </p>
                         {rendered.kind === 'markdown' ? (
-                          <div className="rounded-xl border border-line bg-canvas px-4 py-3.5 text-ui text-ink-body">
+                          <div className="text-ui text-ink-body">
                             <PlainMarkdown
                               text={rendered.content}
                               allowLinks={false}
@@ -3293,7 +3172,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
                 {isVerifying && !isTestEnded && (
                   <p
-                    role="status"
+                    role={abandonDialogOpen ? undefined : 'status'}
                     data-testid="verifying-status"
                     className="mt-4 text-note text-ink-muted"
                   >
@@ -3301,7 +3180,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </p>
                 )}
 
-                <fieldset className="mt-6 disabled:opacity-50" disabled={isInteractionDisabled}>
+                <fieldset className="mt-6 min-w-0 disabled:opacity-50" disabled={isInteractionDisabled}>
                   <legend className="sr-only">
                     Select one best answer for Question {currentItem.itemPosition + 1}
                   </legend>
@@ -3471,7 +3350,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                                   aria-label={itemAriaLabel}
                                   aria-current={isCurrent ? 'step' : undefined}
                                   onClick={() => jumpToQuestion(item.itemPosition)}
-                                  className={`inline-flex min-h-11 w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
+                                  className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
                                     isCurrent
                                       ? 'border-accent bg-raised text-ink ring-1 ring-accent'
                                       : isFlagged
@@ -3542,7 +3421,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <section
               aria-labelledby="review-heading"
               data-testid="review-before-submit"
-              className="mx-auto max-w-3xl"
+              className={`mx-auto max-w-3xl ${styles.reading}`}
             >
               <h1
                 ref={reviewHeadingRef}
@@ -3557,7 +3436,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 graded incorrect.
               </p>
 
-              <dl className="panel mt-6 grid grid-cols-3 gap-4 p-5">
+              <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-3 border-y border-line bg-canvas py-3">
                 <div>
                   <dt className="text-note text-ink-faint">Answered</dt>
                   <dd
@@ -3591,12 +3470,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 </div>
               </dl>
 
-              <div className="mt-6 space-y-4">
+              <div className="divide-y divide-line border-b border-line bg-canvas">
                 {scenarioGroups.map((group) => (
-                  <div key={group.scenarioId} className="panel p-4">
-                    <p className="text-note font-medium text-ink-muted tabular-nums">
+                  <section key={group.scenarioId} className="py-3">
+                    <h2 className="text-ui font-medium text-ink tabular-nums">
                       {formatScenarioHeading(group.scenarioNumber, group.title)}
-                    </p>
+                    </h2>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {group.items.map((item) => {
                         const resp = responses[item.itemPosition];
@@ -3604,6 +3483,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                           ? item.options.find((o) => o.optionId === resp.selectedOptionId)
                           : null;
                         const isAnswered = Boolean(resp?.selectedOptionId);
+                        const isCurrent = item.itemPosition === currentPosition;
                         const isFlagged = Boolean(resp?.flagged);
                         const isPendingLocal = pendingAnswerPositions.includes(item.itemPosition);
                         const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
@@ -3622,8 +3502,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                             disabled={isTestEnded}
                             data-testid={`review-jump-${item.itemPosition}`}
                             aria-label={itemAriaLabel}
+                            aria-current={isCurrent ? 'step' : undefined}
                             onClick={() => jumpToQuestion(item.itemPosition)}
-                            className={`inline-flex min-h-11 w-[4.5rem] items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
+                            className={`inline-flex min-h-11 min-w-[4rem] items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${isCurrent ? 'ring-1 ring-accent' : ''} ${
                               isPendingLocal
                                 ? 'border-bad bg-raised text-ink hover:border-ink-muted'
                                 : isFlagged
@@ -3648,16 +3529,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                               <Flag aria-hidden="true" className="size-3 text-warn" />
                             )}
                             {isPendingLocal && (
-                              <span
-                                aria-hidden="true"
-                                className="size-1.5 rounded-full bg-bad"
-                              />
+                              <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
                             )}
                           </button>
                         );
                       })}
                     </div>
-                  </div>
+                  </section>
                 ))}
               </div>
 
@@ -3679,7 +3557,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   Flagged
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-1.5 rounded-full bg-bad" />
+                  <CircleAlert className="size-3.5 text-bad" />
                   Not saved yet
                 </span>
               </div>
@@ -3690,13 +3568,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   <div
                     role="alert"
                     data-testid="pre-submit-flush-guard"
-                    className="panel mt-6 border-l-2 border-l-warn p-5"
+                    className="mt-4 border-s-2 border-warn bg-surface px-4 py-3"
                   >
                     <h2 className="text-body font-medium text-ink">
                       Some answers are saved on this device only
                     </h2>
                     <p className="mt-1.5 text-ui text-ink-muted">{blockedSubmitCopy}</p>
-                    <div className="action-row mt-4">
+                    <div className="action-row mt-2">
                       <button
                         type="button"
                         disabled={savingForSubmit || submitBusy || isTestEnded}
@@ -3711,7 +3589,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                         disabled={savingForSubmit || submitBusy || isTestEnded}
                         data-testid="flush-submit-server-saved"
                         onClick={() => void handleSubmitWithoutUnsaved()}
-                        className="btn-quiet"
+                        className="btn-quiet min-h-11"
                       >
                         Submit without them
                       </button>
@@ -3723,19 +3601,19 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   <div
                     role="alert"
                     data-testid="submit-error"
-                    className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
+                    className="mt-4 border-s-2 border-bad bg-surface px-4 py-3 text-ui text-bad"
                   >
                     {submitError}
                   </div>
                 )}
 
-                <div className="action-row mt-8">
+                <div className="action-row mt-4">
                   <button
                     type="button"
                     disabled={submitBusy || savingForSubmit || isTestEnded || isVerifying}
                     data-testid="confirm-submit-button"
                     onClick={() => void handleRequestSubmit()}
-                    className="btn-primary btn-lg"
+                    className="btn-primary btn-lg max-w-full whitespace-normal"
                   >
                     {submitBusy
                       ? 'Submitting…'
@@ -3759,53 +3637,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         )}
       </div>
 
-      {/* Explicit Abandon Confirmation Modal */}
-      {abandonDialogOpen && (
-        <div
-          ref={abandonDialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="abandon-dialog-title"
-          data-testid="runner-abandon-dialog"
-          className="fixed inset-0 z-50 grid place-items-center bg-canvas/85 p-4"
-        >
-          <div className="panel w-full max-w-md border-line-strong bg-surface p-6">
-            <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
-              Abandon this mock exam?
-            </h2>
-            <p className="mt-2 text-ui text-ink-muted">
-              Abandoning ends this attempt immediately and unlocks the Tutor. No answers,
-              explanations, mock exam scores, history, or review suggestions will be saved.
-            </p>
-            {abandonError && (
-              <p role="alert" className="mt-3 text-note text-bad">
-                {abandonError}
-              </p>
-            )}
-            <div className="mt-6 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                disabled={abandonBusy || isTestEnded}
-                data-testid="runner-abandon-confirm"
-                onClick={() => void handleConfirmAbandon()}
-                className="btn-secondary text-bad"
-              >
-                {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
-              </button>
-              <button
-                ref={abandonCancelButtonRef}
-                type="button"
-                disabled={abandonBusy}
-                data-testid="runner-abandon-cancel"
-                onClick={closeAbandonDialog}
-                className="btn-quiet"
-              >
-                Keep working
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AttemptAbandonDialog
+        open={abandonDialogOpen}
+        busy={abandonBusy}
+        ended={isTestEnded}
+        error={abandonError}
+        triggerRef={menuTriggerRef}
+        onClose={closeAbandonDialog}
+        onConfirm={() => void handleConfirmAbandon()}
+        kind="mock-exam"
+      />
     </div>
   );
 }

@@ -21,7 +21,7 @@ import {
   type MasteryBand,
 } from '@/lib/mastery/types';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
-import { getMasteryTextClass, getScoreTagClass } from '@/lib/ui/score-bands';
+import { getMasteryTextClass, getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
@@ -337,7 +337,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
       ? [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder)
       : [];
 
-  const startedMockChips = displayMocks.filter((mock) => {
+  const startedMocks = displayMocks.filter((mock) => {
     const firstScore = mock.firstAttemptScore?.overallAccuracyPct;
     return (
       mock.isActiveAttempt ||
@@ -359,7 +359,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     primaryAction.isBrandNewLearner &&
     totals.completedLessons === 0 &&
     totals.inProgressLessons === 0 &&
-    startedMockChips.length === 0;
+    startedMocks.length === 0;
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
@@ -407,51 +407,27 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
               </p>
             </div>
 
-            <div className="mt-4 sm:mt-7">
-              {primaryAction.kind === 'fix_round' && primaryAction.fixRoundId ? (
-                <div className="action-row">
-                  <Link
-                    href={primaryAction.ctaHref}
-                    data-testid="primary-action-cta"
-                    className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
-                  >
-                    {primaryAction.ctaLabel}
-                  </Link>
-                  <CourseHomeStopRoundControl
-                    key={primaryAction.fixRoundId}
-                    roundId={primaryAction.fixRoundId}
-                  />
-                </div>
-              ) : primaryAction.kind === 'recall_questions' ? (
-                <div className="action-row">
-                  <Link
-                    href={primaryAction.ctaHref}
-                    data-testid="primary-action-cta"
-                    className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
-                  >
-                    {primaryAction.ctaLabel}
-                  </Link>
-                  <CourseHomeSkipRecallControl />
-                </div>
-              ) : (
-                <div>
-                  <Link
-                    href={primaryAction.ctaHref}
-                    data-testid="primary-action-cta"
-                    className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
-                  >
-                    {primaryAction.ctaLabel}
-                  </Link>
-                </div>
+            <div className="action-row mt-4 sm:mt-7">
+              <Link
+                href={primaryAction.ctaHref}
+                data-testid="primary-action-cta"
+                className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
+              >
+                {primaryAction.ctaLabel}
+              </Link>
+              {primaryAction.kind === 'fix_round' && primaryAction.fixRoundId && (
+                <CourseHomeStopRoundControl
+                  key={primaryAction.fixRoundId}
+                  roundId={primaryAction.fixRoundId}
+                />
               )}
-
+              {primaryAction.kind === 'recall_questions' && <CourseHomeSkipRecallControl />}
               {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
-                <div className="mt-3.5">
-                  <CourseHomeAbandonControl
-                    attemptId={primaryAction.attemptId}
-                    learnerId={data.learnerId}
-                  />
-                </div>
+                <CourseHomeAbandonControl
+                  key={primaryAction.attemptId}
+                  attemptId={primaryAction.attemptId}
+                  learnerId={data.learnerId}
+                />
               )}
             </div>
           </div>
@@ -496,13 +472,13 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
           <section
             aria-label="Mock exams"
             data-testid="mock-exams-summary"
-            className="mt-4 sm:mt-7"
+            className="mt-4 border-y border-line sm:mt-6"
           >
             <Link
               href="/mocks"
               data-testid="course-home-all-mocks-link"
-              className={`group flex rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors hover:border-line-strong hover:bg-raised sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4 ${
-                startedMockChips.length > 0
+              className={`group flex min-h-11 px-2 py-3 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-3 ${
+                startedMocks.length > 0
                   ? 'flex-col gap-2.5'
                   : 'items-center justify-between gap-3'
               }`}
@@ -519,22 +495,22 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                 </span>
               </span>
 
-              <span className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                {startedMockChips.length > 0 ? (
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {startedMockChips.map((mock, idx) => {
+              <span className="flex min-w-0 items-center gap-3 sm:justify-end">
+                {startedMocks.length > 0 ? (
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note font-medium tabular-nums">
+                    {startedMocks.map((mock, idx) => {
                       const num = mock.displayOrder || idx + 1;
                       const firstScore = mock.firstAttemptScore?.overallAccuracyPct;
                       if (mock.isActiveAttempt) {
                         return (
-                          <span key={mock.formId} className="tag text-warn">
+                          <span key={mock.formId} className="text-warn">
                             <span className="sr-only">Mock exam </span>
                             {num} · In progress
                           </span>
                         );
                       }
                       return (
-                        <span key={mock.formId} className={getScoreTagClass(firstScore!)}>
+                        <span key={mock.formId} className={getScoreTextClass(firstScore)}>
                           <span className="sr-only">Mock exam </span>
                           {num} · {formatAccuracyPct(firstScore)}
                         </span>
@@ -548,7 +524,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                 )}
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+                  className="size-4 shrink-0 text-ink-faint group-hover:text-ink"
                 />
               </span>
             </Link>

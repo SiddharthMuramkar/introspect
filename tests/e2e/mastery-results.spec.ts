@@ -147,6 +147,9 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
       'true'
     );
     await expect(page.getByTestId('topic-breakdown-topic-1-3')).toContainText('Below 80%');
+    await expect(page.getByTestId('topic-breakdown-topic-1-3').getByRole('meter')).toHaveAttribute(
+      'aria-valuetext', '33.3%'
+    );
     const belowTsRows = page.locator('[data-testid^="ts-breakdown-"][data-below-threshold="true"]');
     expect(await belowTsRows.count()).toBeGreaterThanOrEqual(1);
 
@@ -276,6 +279,30 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
       await page.getByTestId('confirm-submit-button').click();
       await expect(page).toHaveURL(/\/results$/, { timeout: 20_000 });
       await expectNoOverflow();
+
+      const review = page.getByTestId('results-review-first-step-cta');
+      const retake = page.getByTestId('results-retake-link');
+      const back = page.getByTestId('results-primary-cta');
+      const course = page.getByTestId('results-course-home-link');
+      await expect(review).toHaveText(/^Review this: /);
+      await expect(page.locator('main .btn-primary')).toHaveCount(1);
+      const viewports = testInfo.project.name === 'mobile-390'
+        ? [{ width: 390, height: 844 }]
+        : [{ width: 1512, height: 850 }, { width: 1728, height: 990 }];
+      for (const viewport of viewports) {
+        await page.setViewportSize(viewport);
+        await expectNoOverflow();
+        const [reviewBox, retakeBox, backBox, courseBox] = await Promise.all(
+          [review, retake, back, course].map((action) => action.boundingBox())
+        );
+        expect(courseBox!.y).toBe(backBox!.y);
+        expect(courseBox!.y).toBeGreaterThan(retakeBox!.y);
+        if (viewport.width > 390) {
+          expect(reviewBox!.y + reviewBox!.height / 2).toBeCloseTo(
+            retakeBox!.y + retakeBox!.height / 2
+          );
+        }
+      }
 
       // The step opens on its own heading, and the address no longer names it
       await page.getByTestId('results-review-first-step-cta').click();

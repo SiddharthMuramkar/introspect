@@ -1,0 +1,56 @@
+.topic {
+  --runner-width: 48rem;
+  --runner-gutter: 1.25rem;
+}
+
+.mock {
+  --runner-width: 80rem;
+  --runner-gutter: 1rem;
+}
+
+@media (width >= 40rem) {
+  .topic {
+    --runner-gutter: 2rem;
+  }
+
+  .mock {
+    --runner-gutter: 1.5rem;
+  }
+}
+
+.options {
+  inset: 3.75rem max(var(--runner-gutter), env(safe-area-inset-right, 0px), calc((100% - var(--runner-width)) / 2 + var(--runner-gutter))) auto auto;
+  width: 14rem;
+}
+
+@supports (position-area: block-end) {
+  .options {
+    inset: auto;
+  }
+}
+
+.notice {
+  inline-size: min(
+    calc(100% - 2 * var(--runner-gutter)),
+    calc(var(--runner-width) - 2 * var(--runner-gutter))
+  );
+  margin-inline: auto;
+  padding: 0.375rem 0.75rem;
+  border-block-end: 1px solid var(--color-line);
+  background-color: var(--color-surface);
+}
+
+.notice[role="alert"] {
+  border-inline-start: 2px solid currentColor;
+}
+
+.reading :global(.prose-code) {
+  padding-inline: 0.3em;
+  border: 0;
+}
+
+@media (forced-colors: active) {
+  .reading [aria-current="step"] {
+    border: 2px solid Highlight;
+  }
+}
