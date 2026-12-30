@@ -9,6 +9,7 @@ import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
 import { textContrast } from './helpers/text-contrast';
+import { expectWidgetTextReflow } from './helpers/widget-reflow';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -184,6 +185,8 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await expect(widget.getByTestId('config-finished-example-panel')).toBeVisible();
     await widget.getByTestId('config-file-tab-root_claude_md').click();
     await expect(editor).toBeVisible();
+
+    await expectWidgetTextReflow(widget);
 
     const gutterLine = widget.getByTestId('config-editor-gutter').locator('[data-line="1"]');
     expect(await textContrast(gutterLine)).toBeGreaterThanOrEqual(4.5);

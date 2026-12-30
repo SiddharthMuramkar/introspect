@@ -8,6 +8,7 @@ import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
 import { textContrast } from './helpers/text-contrast';
+import { expectWidgetTextReflow } from './helpers/widget-reflow';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -301,6 +302,8 @@ test.describe('Ticket #170 — Request Lab, order the parts (Lesson 5.1.1 Step 4
     await expect(widget.getByTestId('lab-part-message').getByTestId('lab-move-down')).toHaveCount(
       0
     );
+
+    await expectWidgetTextReflow(widget);
 
     const disabledUp = widget.getByTestId('lab-part-pitches').getByTestId('lab-move-up');
     await expect(disabledUp).toBeDisabled();

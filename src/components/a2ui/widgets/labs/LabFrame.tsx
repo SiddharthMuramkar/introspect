@@ -144,7 +144,7 @@ export function LabActions({
         ref={actionRef}
         type="button"
         data-testid="lab-act-button"
-        className="btn-primary"
+        className="btn-primary max-w-full"
         disabled={lab.busy || !canAct}
         onClick={(e) => void lab.act({ type: actionType }, e)}
       >
@@ -194,7 +194,7 @@ export function NextQuestionButton({
       ref={buttonRef}
       type="button"
       data-testid="lab-next-button"
-      className="btn-primary gap-1.5"
+      className="btn-primary max-w-full gap-1.5"
       disabled={lab.busy || !canGoOn}
       onClick={(e) => void lab.act({ type: 'next' }, e)}
     >

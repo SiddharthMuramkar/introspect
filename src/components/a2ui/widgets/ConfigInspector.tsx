@@ -2049,7 +2049,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               disabled={validating || tabs.length === 0}
               onClick={(e) => void handleValidateConfig(e)}
               data-testid="config-inspector-validate-btn"
-              className="btn-primary inline-flex items-center gap-2"
+              className="btn-primary max-w-full gap-2"
             >
               <Play className="size-4" aria-hidden="true" />
               {validating ? 'Checking…' : 'Check my work'}

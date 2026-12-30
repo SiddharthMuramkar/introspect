@@ -64,7 +64,7 @@ export function DraftConflictBanner({
           type="button"
           onClick={onKeepLocal}
           data-testid="conflict-keep-local"
-          className="btn-secondary"
+          className={compact ? 'btn-secondary max-w-full' : 'btn-secondary'}
         >
           {CONFLICT_KEEP_LOCAL_LABEL}
         </button>

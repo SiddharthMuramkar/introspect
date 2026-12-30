@@ -8,6 +8,7 @@ import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
 import { textContrast } from './helpers/text-contrast';
+import { expectWidgetTextReflow } from './helpers/widget-reflow';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -222,6 +223,8 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
     for (const ans of [answerA, answerB, answerC, answerD]) {
       await expect(ans.locator('input[type="radio"]')).toBeDisabled();
     }
+
+    await expectWidgetTextReflow(widget);
 
     await expect(widget.getByText('Read only during this step')).toBeVisible();
     expect(await textContrast(answerB.getByText('A success with an empty list'))).toBeGreaterThanOrEqual(4.5);
