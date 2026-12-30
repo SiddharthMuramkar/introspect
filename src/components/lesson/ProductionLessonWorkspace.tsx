@@ -4765,6 +4765,9 @@ export function ProductionLessonWorkspace({
       <DraftConflictBanner
         surfaceId={surfaceId}
         variant="lesson"
+        compact={stepSurfaces.some(
+          (surface) => surface.surfaceId === surfaceId && surface.widgetKind === 'config_inspector'
+        )}
         onKeepLocal={() => void handleResolveConflictKeepLocal(surfaceId)}
         onUseOther={() => handleResolveConflictUseServer(surfaceId)}
       />

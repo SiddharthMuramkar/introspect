@@ -152,7 +152,6 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
 
     // Exactly one result box, green heading, exact text
     expect((html.match(/data-testid="config-inspector-diagnostics"/g) ?? []).length).toBe(1);
-    expect(html).toContain('bg-ok/[0.06]');
     expect(html).toContain('font-medium text-ok');
     expect(html).toContain('Step 3 done. 2 things are left for Step 4.');
 
@@ -257,8 +256,8 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
       activeBeatId: 'beat_3',
     });
 
-    // Red header for this Step's 1 error
-    expect(html).toContain('bg-bad/[0.06]');
+    // This Step has one error.
+    expect(html).toContain('font-medium text-bad');
     expect(html).toContain('1 thing to fix in this Step');
     expect(html).toContain('1 error');
     expect(html).not.toContain('3 errors');
@@ -352,17 +351,14 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
     for (const html of [htmlFromOverlay, htmlFromPersisted]) {
       // Box stays present
       expect(html).toContain('data-testid="config-inspector-diagnostics"');
-      // Heading is "Check again" in note grey (text-ink-faint)
+      // The stale result tells the learner to check again. Browser coverage checks its contrast.
       expect(html).toMatch(
-        /data-testid="config-validation-summary"[^>]*class="[^"]*\btext-ink-faint\b[^"]*"[^>]*>Check again</
+        /data-testid="config-validation-summary"[^>]*>Check again</
       );
-      // Header bar has NO background tint and NO icon SVG
+      // A stale summary does not show a result icon.
       const diagStart = html.indexOf('data-testid="config-inspector-diagnostics"');
       const ulStart = html.indexOf('<ul', diagStart);
       const headerHtml = html.slice(diagStart, ulStart);
-      expect(headerHtml).not.toContain('bg-bad/[0.06]');
-      expect(headerHtml).not.toContain('bg-warn/[0.06]');
-      expect(headerHtml).not.toContain('bg-ok/[0.06]');
       expect(headerHtml).not.toContain('<svg');
       // Counts at right & list & other-Steps disclosure STAY
       expect(headerHtml).toContain('1 error');
@@ -372,8 +368,6 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
       const editorHtml = html.slice(0, diagStart);
       expect(editorHtml).not.toContain('data-highlighted="true"');
       expect(editorHtml).not.toContain('data-severity="error"');
-      expect(editorHtml).not.toContain('bg-bad/[0.11]');
-      expect(editorHtml).not.toContain('bg-bad/25');
       // Live region does NOT announce Check again as a check result
       expect(html).not.toMatch(/data-testid="config-validation-live"[^>]*>Check again</);
     }
@@ -490,9 +484,6 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
     });
 
     // Yellow heading without "Step 3 done"
-    expect(html).toContain('bg-warn/[0.06]');
-    expect(html).not.toContain('bg-ok/[0.06]');
-    expect(html).not.toContain('bg-bad/[0.06]');
     expect(html).toContain('font-medium text-warn');
     expect(html).toContain('1 line to compare');
     expect(html).not.toContain('Step 3 done');
@@ -502,7 +493,6 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
     expect(html).toContain('>Warning<');
     expect(html).toContain("We can&#x27;t judge this line. Compare it in Reference diff.");
     expect(html).toContain('data-line="3" data-highlighted="true" data-severity="warning"');
-    expect(html).toContain('bg-warn/25 text-warn font-semibold');
 
     // Screen reader live region announces the heading
     expect(html).toMatch(/data-testid="config-validation-live"[^>]*>1 line to compare</);

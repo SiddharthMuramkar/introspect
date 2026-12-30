@@ -9,6 +9,8 @@ import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
 
+import { textContrast } from './helpers/text-contrast';
+
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
@@ -460,6 +462,9 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(goal).not.toHaveAttribute('data-reached', 'true');
     await expect(result).toHaveAttribute('data-tone', 'neutral');
     await expect(result).toHaveText('Run again');
+    const changed = rowCutoffText.getByText('Changed', { exact: true });
+    await expect(changed).toBeVisible();
+    expect(await textContrast(changed)).toBeGreaterThanOrEqual(4.5);
     await widget.getByTestId('lab-option-stop_reason').click();
     await expect(goal).toHaveAttribute('data-reached', 'true');
     await expect(result).toHaveAttribute('data-tone', 'right');

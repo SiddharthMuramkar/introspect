@@ -9,7 +9,6 @@ import { ClaudeRepliesBox, ProgramSendsBox, type CodePart } from './boxes';
 import { ControlGroup, OptionCards, firstFocusableInput } from './controls';
 import {
   ASK_ABOUT_REPLY,
-  AskAboutButton,
   GoalLine,
   LabActions,
   LabFrame,
@@ -91,7 +90,6 @@ export function TurnsView({ context }: { context: ComponentContext }) {
               <PlainLine text={screen.reply.note} />
             </div>
           )}
-          <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
         </div>
       )}
       {screen.cards.length > 0 && (
@@ -120,6 +118,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
         actionType="send"
         canAct={canSend}
         actionRef={sendButtonRef}
+        askPrompt={screen.reply ? ASK_ABOUT_REPLY : undefined}
       />
     </LabFrame>
   );
