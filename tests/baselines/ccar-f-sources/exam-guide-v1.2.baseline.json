@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "examCode": "ccar-f",
+  "examGuideDocSlug": "exam-guide/ccar-f-v1.2",
+  "examGuideVersion": "1.2",
+  "sectionCount": 42,
+  "taskStatementSectionCount": 30,
+  "surroundingSectionCount": 12,
+  "excludedSampleSectionPages": {
+    "startPage": 28,
+    "endPage": 38,
+    "excludedHeadings": [
+      "9. Sample Questions",
+      "10. Sample Question Answer Key"
+    ]
+  },
+  "combinedSha256": "68fdb4a5781a6b34ba93d16eed58d616a0ce62390bb8f88ea50874c0303e2938",
+  "sections": [
+    {
+      "page": 2,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-2-exam-details-at-a-glance",
+      "heading": "3. Exam Details at a Glance",
+      "sha256": "f7845bc966e1a529998ce3e262974db78a6c127937974af2c69b98d603481d52"
+    },
+    {
+      "page": 3,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-3-exam-content-outline-blueprint",
+      "heading": "4. Exam Content Outline (Blueprint)",
+      "sha256": "c2736e42cc44dc5465fbd58b0d1012e86e063c7f1f898188883c69e850fd346f"
+    },
+    {
+      "page": 3,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-3-exam-scenarios",
+      "heading": "5. Exam Scenarios",
+      "sha256": "d6172dba9d280dce74800a77c4a079c66b26ed074a2aa464deed9615334d8adf"
+    },
+    {
+      "page": 5,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-5-detailed-objectives-by-domain",
+      "heading": "6. Detailed Objectives by Domain",
+      "sha256": "75e470be4beceaf5d7a1f36bc6fe252d24af78242f1f9aa2b3a4f5f7671525eb"
+    },
+    {
+      "page": 5,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a",
+      "heading": "Task Statement 1.1: Design and implement agentic loops for autonomous task execution",
+      "sha256": "e0812e36bfa8d542dfd5fa465ab9b5d519ad41e8b1a5688e390bb947b41bf1f4"
+    },
+    {
+      "page": 5,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen",
+      "heading": "Task Statement 1.2: Orchestrate multi-agent systems with coordinator-subagent patterns",
+      "sha256": "5e0eb914b17a086547ba0386da910c8935716e4e17f63e3be5ae7ba186f79687"
+    },
+    {
+      "page": 6,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv",
+      "heading": "Task Statement 1.3: Configure subagent invocation, context passing, and spawning",
+      "sha256": "703dc15d95659a36a38c94d2d9b7dd4a4de53e6c316bc64c29912d6715e202f0"
+    },
+    {
+      "page": 7,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w",
+      "heading": "Task Statement 1.4: Implement multi-step workflows with enforcement and handoff patterns",
+      "sha256": "026f14132a4622c9266d12663c9059148abf38f983d7603c9e8b4eb6ba364fde"
+    },
+    {
+      "page": 7,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-",
+      "heading": "Task Statement 1.5: Apply Agent SDK hooks for tool call interception and data normalization",
+      "sha256": "169187458042bbaaca1b88637320ca66ec845540c7c7bb35912cf0da8ec769c5"
+    },
+    {
+      "page": 8,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit",
+      "heading": "Task Statement 1.6: Design task decomposition strategies for complex workflows",
+      "sha256": "85af6c88cedd7f188ecb7a3c2b346e8f5665c012bee3a3defee35b5af572e55a"
+    },
+    {
+      "page": 8,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r",
+      "heading": "Task Statement 1.7: Manage session state, resumption, and forking",
+      "sha256": "2ac20c4024c5035e9e33a6e69b65372d7d45170139fe6c9e24af71cbf12fce33"
+    },
+    {
+      "page": 9,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-",
+      "heading": "Task Statement 2.1: Design effective tool interfaces with clear descriptions and boundaries",
+      "sha256": "f41bf798ae3fd52bfb476634a865078e2788b16ded70f8247dd4305436573e26"
+    },
+    {
+      "page": 9,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e",
+      "heading": "Task Statement 2.2: Implement structured error responses for MCP tools",
+      "sha256": "88d324aa9d1332012668b3c25e66acf2c4a3e972916f952f8376c94831530361"
+    },
+    {
+      "page": 10,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro",
+      "heading": "Task Statement 2.3: Distribute tools appropriately across agents and configure tool choice",
+      "sha256": "2229c3b0223f01faa0317495d572dd01507674b01237e3ec444d140bcc662ea0"
+    },
+    {
+      "page": 11,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-",
+      "heading": "Task Statement 2.4: Integrate MCP servers into Claude Code and agent workflows",
+      "sha256": "40e784d9f20058d0850f15b7d4c4411d8ecefc537c7d499fe4bafa555161581a"
+    },
+    {
+      "page": 11,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built",
+      "heading": "Task Statement 2.5: Select and apply built-in tools (Read, Write, Edit, Bash, Grep, Glob) effectively",
+      "sha256": "191e1d76b07cf856e964ad82a58f9addb5831899a1f56a6b1c2f756b1e40d5d0"
+    },
+    {
+      "page": 12,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-12-task-statement-31-configure-claudemd-fil",
+      "heading": "Task Statement 3.1: Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular",
+      "sha256": "b1b7e50709dcc0697392a5959d949ed8dab85f530723c4bf09fe0d26b83a931c"
+    },
+    {
+      "page": 13,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-13-task-statement-32-create-and-configure-c",
+      "heading": "Task Statement 3.2: Create and configure custom slash commands and skills",
+      "sha256": "ddb0b7f9f5146920922d40c09835f4ffc933a0554dc929caf9c598410d5df374"
+    },
+    {
+      "page": 13,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru",
+      "heading": "Task Statement 3.3: Apply path-specific rules for conditional convention loading",
+      "sha256": "5ad9628ca1470f2c2cd76d6e4c73fed6a552ec2e8ee9e2c77f3d170f6738acdc"
+    },
+    {
+      "page": 14,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-14-task-statement-34-determine-when-to-use-",
+      "heading": "Task Statement 3.4: Determine when to use plan mode vs direct execution",
+      "sha256": "4a929322431b3bfbb2c0c7d0a3289c75f02a0f8289c05b0889890d4d6d41a938"
+    },
+    {
+      "page": 15,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine",
+      "heading": "Task Statement 3.5: Apply iterative refinement techniques for progressive improvement",
+      "sha256": "2db4ab4a6d0480dc1807b79340fd4e800d1b61c81debe3f03c9c910512e158e5"
+    },
+    {
+      "page": 15,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-",
+      "heading": "Task Statement 3.6: Integrate Claude Code into CI/CD pipelines",
+      "sha256": "779ec14f85ed3c85de48619850dbdd5249cf13f5bb1e4cbb271943ee693bae70"
+    },
+    {
+      "page": 16,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex",
+      "heading": "Task Statement 4.1: Design prompts with explicit criteria to improve precision and reduce false",
+      "sha256": "50f741895d49a79c00d464c9a808324025a8c366ba9a41257c6362194defd0d6"
+    },
+    {
+      "page": 17,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-17-task-statement-42-apply-few-shot-prompti",
+      "heading": "Task Statement 4.2: Apply few-shot prompting to improve output consistency and quality",
+      "sha256": "6fe3ef7b0438a59ccf9f832c3c7ac94c47c8c0ca7dc22521b5df5107265fe762"
+    },
+    {
+      "page": 17,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out",
+      "heading": "Task Statement 4.3: Enforce structured output using tool use and JSON schemas",
+      "sha256": "7b5fafbfc3e04a428a7a0f24cb5e28d2acd24c523ee6d9c199e71ef3baff8570"
+    },
+    {
+      "page": 18,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r",
+      "heading": "Task Statement 4.4: Implement validation, retry, and feedback loops for extraction quality",
+      "sha256": "d0fd424221bf54bfc788ee27cea1897f9181cec18063fe1569ce25902cf1962c"
+    },
+    {
+      "page": 19,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-19-task-statement-45-design-efficient-batch",
+      "heading": "Task Statement 4.5: Design efficient batch processing strategies",
+      "sha256": "f98456668d1def695e42661ba64d1e1d0c08154292cab5df6da73a67fa102f3c"
+    },
+    {
+      "page": 20,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-",
+      "heading": "Task Statement 4.6: Design multi-instance and multi-pass review architectures",
+      "sha256": "fd1b26a08c85e846d0d0c22e113b665963a1d1edb4ec4df4054ce11ae667d3aa"
+    },
+    {
+      "page": 20,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co",
+      "heading": "Task Statement 5.1: Manage conversation context to preserve critical information across long",
+      "sha256": "87045b033e27909fab84b5c38b36001e1bf0d0d6ba3998642ff4d25d7e29a9bc"
+    },
+    {
+      "page": 21,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal",
+      "heading": "Task Statement 5.2: Design effective escalation and ambiguity resolution patterns",
+      "sha256": "ddda7a1b1b9cf4a93df49a117daa8a4197bd8d6c8c537fbefde59a010c8aafaa"
+    },
+    {
+      "page": 22,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag",
+      "heading": "Task Statement 5.3: Implement error propagation strategies across multi-agent systems",
+      "sha256": "911d38b2ec6222c2ad9a2222667ab727884eef41d0c9d1b344e9e9e83348a26d"
+    },
+    {
+      "page": 22,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-22-task-statement-54-manage-context-effecti",
+      "heading": "Task Statement 5.4: Manage context effectively in large codebase exploration",
+      "sha256": "4c0486f551b09a3b5e9995c310ab664df9d61d1b4a7ce9293169ee09c528e957"
+    },
+    {
+      "page": 23,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo",
+      "heading": "Task Statement 5.5: Design human review workflows and confidence calibration",
+      "sha256": "9ac7ada034d37441d0b93a59176bb765e1143752b0c47dd6255d9820e0ba5a0d"
+    },
+    {
+      "page": 24,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p",
+      "heading": "Task Statement 5.6: Preserve information provenance and handle uncertainty in multi-source",
+      "sha256": "f76006f582228c720129a35933350606815f31b1da0791ae6727c440bedb0712"
+    },
+    {
+      "page": 24,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-24-how-to-prepare",
+      "heading": "7. How to Prepare",
+      "sha256": "00dcce8c5ebdc77edd3faaca181919110a0f98f117d6cb216631660b1faa4aef"
+    },
+    {
+      "page": 25,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-25-preparation-exercises",
+      "heading": "8. Preparation Exercises",
+      "sha256": "366a56144f02c88297a4ec3a3949b27e1ad1580a380bb360425d6600bfaab35a"
+    },
+    {
+      "page": 25,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with",
+      "heading": "Exercise 1: Build a Multi-Tool Agent with Escalation Logic",
+      "sha256": "bb43ff52a5afca745ee335f56f604244acd700dfc353b2fa0ad6efc7dc17ad63"
+    },
+    {
+      "page": 26,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-26-exercise-2-configure-claude-code-for-a-t",
+      "heading": "Exercise 2: Configure Claude Code for a Team Development Workflow",
+      "sha256": "5381c8fa74df1d2e135686f68a471de04d40b2e98e50b65591b512f428c3f774"
+    },
+    {
+      "page": 27,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra",
+      "heading": "Exercise 3: Build a Structured Data Extraction Pipeline",
+      "sha256": "1dc1a425193dc9a89fa7edf6332b1d8db720ad5a18e9f3a75a9298a7cd676bf9"
+    },
+    {
+      "page": 27,
+      "scope_status": "core",
+      "section_key": "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen",
+      "heading": "Exercise 4: Design and Debug a Multi-Agent Research Pipeline",
+      "sha256": "3a3c21d044a3ee63072ca1a27fc4c323ae4e515a501b71104f6e96aa1436a9f9"
+    },
+    {
+      "page": 39,
+      "scope_status": "out_of_scope_rule",
+      "section_key": "exam-guide/ccar-f-v1.2#page-39-appendix",
+      "heading": "17. Appendix",
+      "sha256": "7ab7452f3607e9fc74fcc67433107637ab48969983320f73a24c2e9d4d972b25"
+    },
+    {
+      "page": 41,
+      "scope_status": "out_of_scope_rule",
+      "section_key": "exam-guide/ccar-f-v1.2#page-41-out-of-scope-topics",
+      "heading": "Out-of-Scope Topics",
+      "sha256": "95f48778681f3b476407efeafcdf490a72beff68a6c30842415df67866bdfb87"
+    }
+  ]
+}
