@@ -145,6 +145,17 @@ function renderContractSection(contract: ExamContract): string {
     );
   }
 
+  // Exam word patterns (when present)
+  const examWordPatterns = contract.examWordPatterns ?? [];
+  if (examWordPatterns.length > 0) {
+    lines.push('');
+    lines.push(
+      `**Exam word patterns (${examWordPatterns.length}):** ${examWordPatterns
+        .map((spec) => `\`${mdCell(spec.word)}\``)
+        .join(', ')}`
+    );
+  }
+
   // Allowed doc slugs
   if (contract.allowedDocSlugs.length > 0) {
     lines.push('');

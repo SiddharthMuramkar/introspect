@@ -782,6 +782,10 @@ describe('Author guide generated contract reference freshness (#204)', () => {
     for (const item of ccarf.offLimitsPolicy.aboutExamExclusions) {
       expect(generated).toContain(`\`${item.id}\``);
     }
+    expect(generated).toContain(`**Exam word patterns (${ccarf.examWordPatterns.length}):**`);
+    for (const spec of ccarf.examWordPatterns) {
+      expect(generated).toContain(`\`${spec.word}\``);
+    }
     for (const slug of ccarf.allowedDocSlugs) {
       expect(generated).toContain(`\`${slug}\``);
     }

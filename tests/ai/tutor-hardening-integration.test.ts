@@ -6,6 +6,8 @@ import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
 import { LITHOSAI_MODEL_ID, setTutorRetryTestOverrides } from '@/lib/ai/lithosai';
 import { abortActiveTurnInProcess, runProductionTutorTurn } from '@/lib/ai/tutor-turn-engine';
+import { getDefaultCcarFContract } from '@/lib/content/exam-contracts';
+import { isAllowedReferenceUrl } from '@/lib/content/exam-url-policy';
 import { detectOutOfScopeSubtree, isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { runMigrations } from '@/lib/db/migrate';
@@ -1303,15 +1305,16 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     expect(chunksRead).toBeLessThan(25);
     expect(streamCancelled).toBe(true);
 
-    // Official URL allowlist rejects non-default ports & percent-encoded §17 bypasses without crashing on bad escapes
+    // Official URL allowlist (Part 1) rejects non-default ports & bad escapes, while Part 2 / contract rules reject percent-encoded §17 bypasses
+    const ccarfOutOfScopeUrlRules = getDefaultCcarFContract().offLimitsPolicy.excludedUrlSubtreeRules;
     expect(isAllowedOfficialUrl('https://code.claude.com:8443/docs/en/agent-sdk/hooks')).toBe(false);
     expect(isAllowedOfficialUrl('https://platform.claude.com:9000/docs/en/messages')).toBe(false);
     expect(isAllowedOfficialUrl('https://code.claude.com:443/docs/en/agent-sdk/hooks')).toBe(true);
-    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/%62edrock/overview')).toBe(false);
-    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/amazon-bedrock%2Fguide')).toBe(false);
-    expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/%2562edrock/overview')).toBe(false);
-    expect(detectOutOfScopeSubtree('https://code.claude.com/docs/en/%62illing/overview').excluded).toBe(true);
-    expect(detectOutOfScopeSubtree('https://code.claude.com/docs/en/%E0%A4%A/hooks').excluded).toBe(false);
+    expect(isAllowedReferenceUrl('https://code.claude.com/docs/en/%62edrock/overview', 'ccar-f', { guideVersion: '1.2' })).toBe(false);
+    expect(isAllowedReferenceUrl('https://code.claude.com/docs/en/amazon-bedrock%2Fguide', 'ccar-f', { guideVersion: '1.2' })).toBe(false);
+    expect(isAllowedReferenceUrl('https://code.claude.com/docs/en/%2562edrock/overview', 'ccar-f', { guideVersion: '1.2' })).toBe(false);
+    expect(detectOutOfScopeSubtree('https://code.claude.com/docs/en/%62illing/overview', undefined, { examScopedRules: ccarfOutOfScopeUrlRules }).excluded).toBe(true);
+    expect(detectOutOfScopeSubtree('https://code.claude.com/docs/en/%E0%A4%A/hooks', undefined, { examScopedRules: ccarfOutOfScopeUrlRules }).excluded).toBe(false);
     // A path that never fully decodes could hide a §17 subtree, so the allowlist fails closed
     expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/%E0%A4%A/hooks')).toBe(false);
     expect(isAllowedOfficialUrl('https://platform.claude.com/docs/en/%62edrock/%ZZ')).toBe(false);

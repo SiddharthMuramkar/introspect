@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RetrievedChunk, SourceRef } from '@/lib/pinecone/client';
+import { CURATED_CORPUS_MANIFEST, EXAM_GUIDE_V1_2_PDF_URL } from '@/lib/pinecone/corpus-manifest';
 import { resetAllTestAdapters, setLithosAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
 import { collect } from '../../scripts/beginner/collect';
 import { guardOutgoing } from '../../scripts/beginner/outgoing-guard';
@@ -11,6 +12,7 @@ import { planVisits } from '../../scripts/beginner/plan';
 import type { RunItem } from '../../scripts/beginner/run-files';
 
 const PASSAGE_END = 'the last words of a long passage';
+const CANONICAL_URL_BY_SLUG = new Map(CURATED_CORPUS_MANIFEST.map((d) => [d.docSlug, d.canonicalUrl]));
 
 /** Answers every reference with one passage that is longer than the stored excerpt. */
 const fakeIndex: PineconeTestAdapter = {
@@ -22,7 +24,8 @@ const fakeIndex: PineconeTestAdapter = {
         id: `${sectionKey}#000`, score: null, sectionKey, docSlug, headingPath: 'Intro', docTitle: docSlug,
         chunkText: `${sectionKey} Your program runs it. ${'word '.repeat(200)}${PASSAGE_END}`,
         sourcePortal: 'platform', examDomains: ['d1'], taskStatements: ['1.1'], productArea: 'anthropic-api',
-        scopeStatus: 'in_scope', symbols: [], citationUrl: `https://platform.claude.com/docs/en/${docSlug}`,
+        scopeStatus: 'in_scope', symbols: [],
+        citationUrl: CANONICAL_URL_BY_SLUG.get(docSlug) ?? `https://platform.claude.com/docs/en/${docSlug}`,
         docVersion: '1', chunkIndex: 0, chunkCount: 1,
       };
     });
@@ -240,7 +243,7 @@ describe('collecting a run with a made-up model and index', () => {
   it('publishes #154 Step sources, scores sources.json from them, and saves all multi-chunk passage parts', async () => {
     for (const name of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'APP_ORIGIN']) vi.stubEnv(name, '');
     vi.stubEnv('LITHOSAI_API_KEY', 'made-up');
-    const stepSectionKey = 'platform/tool-use-overview#how-tool-use-works';
+    const stepSectionKey = 'platform/how-tool-use-works#how-tool-use-works';
     const part0End = 'first chunk of step source section';
     const part1End = 'second chunk of the same step source section';
 
@@ -264,7 +267,7 @@ describe('collecting a run with a made-up model and index', () => {
               productArea: 'exam-guide',
               scopeStatus: 'in_scope',
               symbols: [],
-              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview',
+              citationUrl: `${EXAM_GUIDE_V1_2_PDF_URL}#page=${idx + 1}`,
               docVersion: '1',
               chunkIndex: idx,
               chunkCount: 2,
@@ -276,13 +279,14 @@ describe('collecting a run with a made-up model and index', () => {
         };
       },
       async searchDocs(params) {
+        const toolUseUrl = CANONICAL_URL_BY_SLUG.get('platform/how-tool-use-works')!;
         return {
           chunks: [
             {
               id: `${stepSectionKey}#000`,
               score: 0.98,
               sectionKey: stepSectionKey,
-              docSlug: 'platform/tool-use-overview',
+              docSlug: 'platform/how-tool-use-works',
               headingPath: 'How tool use works',
               docTitle: 'Tool use overview',
               chunkText: `Tool loop part 0: ${part0End}`,
@@ -292,7 +296,7 @@ describe('collecting a run with a made-up model and index', () => {
               productArea: 'anthropic-api',
               scopeStatus: 'in_scope',
               symbols: ['tool_use'],
-              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/tool-use/overview',
+              citationUrl: toolUseUrl,
               docVersion: '1',
               chunkIndex: 0,
               chunkCount: 2,
@@ -301,7 +305,7 @@ describe('collecting a run with a made-up model and index', () => {
               id: `${stepSectionKey}#001`,
               score: 0.91,
               sectionKey: stepSectionKey,
-              docSlug: 'platform/tool-use-overview',
+              docSlug: 'platform/how-tool-use-works',
               headingPath: 'How tool use works',
               docTitle: 'Tool use overview',
               chunkText: `Tool loop part 1: ${part1End}`,
@@ -311,7 +315,7 @@ describe('collecting a run with a made-up model and index', () => {
               productArea: 'anthropic-api',
               scopeStatus: 'in_scope',
               symbols: ['tool_result'],
-              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/tool-use/overview',
+              citationUrl: toolUseUrl,
               docVersion: '1',
               chunkIndex: 1,
               chunkCount: 2,
