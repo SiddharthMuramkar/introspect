@@ -1767,13 +1767,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   // Announce "Not saved yet" and "Saved" strictly once per state change
   useEffect(() => {
-    if (endedElsewhere || sessionExpired) return;
+    if (abandonDialogOpen || endedElsewhere || sessionExpired) return;
     const transition = resolveSaveAnnouncementTransition(
       prevAnnouncedBucketRef.current,
       visualSaveStatus
     );
     prevAnnouncedBucketRef.current = transition.nextBucket;
-    if (transition.announcement !== null && !abandonDialogOpen) {
+    if (transition.announcement !== null) {
       setSaveAnnouncement(transition.announcement);
     }
   }, [abandonDialogOpen, endedElsewhere, sessionExpired, visualSaveStatus]);

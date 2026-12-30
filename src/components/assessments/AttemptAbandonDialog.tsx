@@ -76,7 +76,7 @@ export function AttemptAbandonDialog({
           disabled={busy || ended}
           data-testid={isMock ? 'runner-abandon-confirm' : 'abandon-confirm'}
           onClick={onConfirm}
-          className="btn-secondary whitespace-normal text-bad"
+          className="btn-secondary max-w-full whitespace-normal text-bad"
         >
           {busy ? 'Abandoning…' : 'Confirm abandon attempt'}
         </button>
@@ -86,7 +86,7 @@ export function AttemptAbandonDialog({
           disabled={busy}
           data-testid={isMock ? 'runner-abandon-cancel' : 'abandon-cancel'}
           onClick={() => dialogRef.current?.close()}
-          className="btn-primary"
+          className="btn-secondary max-w-full whitespace-normal"
         >
           Keep working
         </button>

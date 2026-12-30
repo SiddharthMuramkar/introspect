@@ -290,9 +290,9 @@ function MockExamTimerImpl({
         setTimerHidden(false);
       }
 
-      const nextAnnouncement = resolveTimerThresholdAnnouncement(rem, announcedThresholds);
-      if (nextAnnouncement && !announcementsPausedRef.current) {
-        setAnnouncement(nextAnnouncement);
+      if (!announcementsPausedRef.current) {
+        const nextAnnouncement = resolveTimerThresholdAnnouncement(rem, announcedThresholds);
+        if (nextAnnouncement) setAnnouncement(nextAnnouncement);
       }
 
       if (rem <= 0) {
@@ -2732,13 +2732,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   // Announce "Not saved yet" and "Saved" strictly once per state change
   useEffect(() => {
-    if (isTestEnded || sessionExpired) return;
+    if (abandonDialogOpen || isTestEnded || sessionExpired) return;
     const transition = resolveSaveAnnouncementTransition(
       prevAnnouncedBucketRef.current,
       visualSaveStatus
     );
     prevAnnouncedBucketRef.current = transition.nextBucket;
-    if (transition.announcement !== null && !abandonDialogOpen) {
+    if (transition.announcement !== null) {
       setSaveAnnouncement(transition.announcement);
     }
   }, [abandonDialogOpen, isTestEnded, sessionExpired, visualSaveStatus]);
