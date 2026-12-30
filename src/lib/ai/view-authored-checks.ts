@@ -3,6 +3,7 @@ import type { ConceptCheckKind } from '@/lib/contracts';
 import { runWidgetAssetQaDryRun } from '@/lib/content/qa/rpc-dry-run';
 import {
   scanSection17Exclusions,
+  type ScanSection17Options,
   type SyllabusOutOfScopeRuleLike,
 } from '@/lib/content/qa/section17-scanner';
 import { WidgetAssetSchema } from '@/lib/content/schemas';
@@ -228,22 +229,33 @@ function textsOf(value: unknown, field = ''): Array<{ field: string; text: strin
   );
 }
 
-/** Subjects that the exam guide leaves out may not appear anywhere in a new view. */
-export function checkScope(
-  view: NewView,
-  syllabusRules: readonly SyllabusOutOfScopeRuleLike[] = []
+/** Checks one or more text segments against the active exam contract and syllabus off-limits rules (#212). */
+export function checkTextScope(
+  segments: ReadonlyArray<{ field: string; text: string; targetId?: string }>,
+  syllabusRules: readonly SyllabusOutOfScopeRuleLike[] = [],
+  scanOptions?: ScanSection17Options
 ): ViewProblem[] {
   const found = scanSection17Exclusions(
-    textsOf(view.input).map(({ field, text }) => ({
+    segments.map(({ field, text, targetId }) => ({
       targetType: 'lesson_asset',
-      targetId: 'new_view',
+      targetId: targetId ?? 'new_view',
       field,
       text,
     })),
-    syllabusRules
+    syllabusRules,
+    scanOptions
   );
   return [...new Set(found.map((violation) => violation.matchedText))].map((matched) => ({
     code: 'out_of_scope',
     message: `"${matched}" isn't part of this exam. Use a case without it.`,
   }));
+}
+
+/** Subjects that the exam guide leaves out may not appear anywhere in a new view. */
+export function checkScope(
+  view: NewView,
+  syllabusRules: readonly SyllabusOutOfScopeRuleLike[] = [],
+  scanOptions?: ScanSection17Options
+): ViewProblem[] {
+  return checkTextScope(textsOf(view.input), syllabusRules, scanOptions);
 }

@@ -9,6 +9,8 @@ import {
   scrubSecretText,
   type SseRedactionState,
 } from '@/lib/a2ui/redaction';
+import type { ExamContract } from '@/lib/content/exam-contracts';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
 import type { ConfigFileFormat } from '@/lib/contracts';
 import { MAX_TASK_STATEMENT_FILTER_LENGTH } from '@/lib/pinecone/client';
 
@@ -769,9 +771,53 @@ function repairOpenArchitectureDiagram(
   return input;
 }
 
+function isCcarFExamCode(examCode: string | undefined): boolean {
+  if (examCode === undefined) return true;
+  return normalizeExamCode(examCode) === 'ccar-f';
+}
+
+export interface ResolveConceptCheckFallbackTaskStatementParams {
+  examCode?: string;
+  focusedTaskStatementId?: string | null;
+  preloadedTaskStatementId?: string | null;
+  lessonTaskStatementIds?: readonly string[] | null;
+  contract?: Pick<ExamContract, 'taskStatements' | 'examDomains'> | null;
+}
+
+/**
+ * Resolves the fallback `taskStatement` for `open_concept_check` (#212):
+ * prefers the focused item, first preloaded item, active Lesson skill, or active contract's
+ * primary skill/domain, and keeps the `'1.5'` fallback strictly for `ccar-f` only.
+ */
+export function resolveConceptCheckFallbackTaskStatement(
+  params: ResolveConceptCheckFallbackTaskStatementParams = {}
+): string | undefined {
+  const candidates: Array<string | null | undefined> = [
+    params.focusedTaskStatementId,
+    params.preloadedTaskStatementId,
+    params.lessonTaskStatementIds?.find((id) => typeof id === 'string' && id.trim().length > 0),
+    params.contract?.taskStatements[0]?.taskStatementId,
+    params.contract?.examDomains[0]?.domainId,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string') {
+      const clean = boundIdentifier(candidate, MAX_TASK_STATEMENT_FILTER_LENGTH);
+      if (clean.length > 0) return clean;
+    }
+  }
+  return isCcarFExamCode(params.examCode) ? '1.5' : undefined;
+}
+
+interface RepairOpenConceptCheckOptions {
+  examCode?: string;
+  defaultTaskStatement?: string;
+  contract?: Pick<ExamContract, 'taskStatements' | 'examDomains'> | null;
+}
+
 function repairOpenConceptCheck(
   input: Record<string, unknown>,
-  redactionState: SseRedactionState
+  redactionState: SseRedactionState,
+  options?: RepairOpenConceptCheckOptions
 ): Record<string, unknown> | null {
   // CRITICAL SECURITY INVARIANT: Register raw rationale & perOptionRationales into
   // redactionState IMMEDIATELY before any processing so no secret literal can EVER leak
@@ -798,7 +844,37 @@ function repairOpenConceptCheck(
     }
   }
   applyIdentifierBound(input, 'codeLanguage', 32);
-  applyIdentifierBound(input, 'taskStatement', 32);
+
+  const fallbackTaskStatement =
+    typeof options?.defaultTaskStatement === 'string' &&
+    options.defaultTaskStatement.trim().length > 0
+      ? boundIdentifier(options.defaultTaskStatement, MAX_TASK_STATEMENT_FILTER_LENGTH)
+      : resolveConceptCheckFallbackTaskStatement({
+          examCode: options?.examCode,
+          contract: options?.contract,
+        });
+
+  if (typeof input.taskStatement === 'string') {
+    const clean = boundIdentifier(input.taskStatement, MAX_TASK_STATEMENT_FILTER_LENGTH);
+    if (clean.length > 0) {
+      input.taskStatement = clean;
+    } else if (fallbackTaskStatement) {
+      input.taskStatement = fallbackTaskStatement;
+    } else {
+      delete input.taskStatement;
+    }
+  } else if (input.taskStatement === null) {
+    if (fallbackTaskStatement) {
+      input.taskStatement = fallbackTaskStatement;
+    } else {
+      delete input.taskStatement;
+    }
+  } else if (input.taskStatement === undefined && fallbackTaskStatement) {
+    // Only fill missing taskStatement with '1.5' for ccar-f (or with the active exam's
+    // explicit fallback / contract skill outside ccar-f).
+    input.taskStatement = fallbackTaskStatement;
+  }
+
   applyProseBound(input, 'examDomain', 120, knownSecrets, { trimFirst: true });
   applyProseBound(input, 'prompt', 600, knownSecrets, { trimFirst: true });
 
@@ -933,6 +1009,12 @@ export interface RepairTutorToolCallParams<
   redactionState: SseRedactionState;
   /** When true (Lesson "Show me another way"), never guess or alias invented tags (#167). */
   strictNewViewTags?: boolean;
+  /** Active exam code for exam-aware repairs (defaults to `'ccar-f'` when omitted; #212). */
+  examCode?: string;
+  /** Active-exam fallback `taskStatement` for `open_concept_check` when missing/blank (#212). */
+  defaultTaskStatement?: string;
+  /** Optional active ExamContract used for non-`ccar-f` fallback skill/domain lookup (#212). */
+  contract?: Pick<ExamContract, 'taskStatements' | 'examDomains'> | null;
 }
 
 /**
@@ -946,7 +1028,16 @@ export interface RepairTutorToolCallParams<
 export function repairTutorToolCall<
   TToolCall extends { toolName: string; input: string },
 >(params: RepairTutorToolCallParams<TToolCall>): TToolCall | null {
-  const { toolCall, error, tools, redactionState, strictNewViewTags = false } = params;
+  const {
+    toolCall,
+    error,
+    tools,
+    redactionState,
+    strictNewViewTags = false,
+    examCode,
+    defaultTaskStatement,
+    contract,
+  } = params;
   if (!InvalidToolInputError.isInstance(error)) {
     return null;
   }
@@ -988,7 +1079,11 @@ export function repairTutorToolCall<
       repaired = repairOpenArchitectureDiagram(working, knownSecrets, strictNewViewTags);
       break;
     case 'open_concept_check':
-      repaired = repairOpenConceptCheck(working, redactionState);
+      repaired = repairOpenConceptCheck(working, redactionState, {
+        examCode,
+        defaultTaskStatement,
+        contract,
+      });
       break;
     case 'patch_widget':
       repaired = repairPatchWidget(working, knownSecrets);
