@@ -5683,16 +5683,16 @@ export function ProductionLessonWorkspace({
           {guestMode ? (
             <header
               data-testid="guest-lesson-header"
-              className="h-12 border-b border-line bg-canvas sm:h-[3.25rem]"
+              className="site-header glass-chrome"
             >
-              <div className="page flex h-full items-center gap-3 sm:gap-6">
+              <div className="page gap-x-3 sm:gap-x-6">
                 <Logo />
-                <div className="ml-auto flex items-center gap-2.5 sm:gap-4">
+                <div className="ml-auto flex flex-wrap items-center gap-x-2.5 sm:gap-x-4">
                   <Link
                     href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
                     onClick={handlePrepareSignIn}
                     data-testid="guest-header-signin-link"
-                    className="btn-quiet whitespace-nowrap"
+                    className="btn-quiet"
                   >
                     Sign in
                   </Link>
@@ -5700,7 +5700,7 @@ export function ProductionLessonWorkspace({
                     href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
                     onClick={handlePrepareSignIn}
                     data-testid="guest-header-signup-link"
-                    className="btn-secondary px-3 text-note whitespace-nowrap sm:min-h-9 sm:px-4 sm:text-ui"
+                    className="btn-secondary px-3 sm:px-4"
                   >
                     Create a free account
                   </Link>

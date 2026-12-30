@@ -68,11 +68,11 @@ export function TopNav({ learnerEmail }: TopNavProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas">
-      <div className="page flex h-full items-center gap-3 sm:gap-8">
+    <header className="site-header glass-chrome">
+      <div className="page gap-x-3 sm:gap-x-8">
         <Logo />
 
-        <nav aria-label="Primary" className="flex h-full items-center gap-3 sm:gap-6">
+        <nav aria-label="Primary" className="flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-6">
           {LINKS.map(({ href, label, sections, onPhone }) => {
             const active =
               pathname === href || sections.some((section) => pathname.startsWith(section));
@@ -81,12 +81,8 @@ export function TopNav({ learnerEmail }: TopNavProps) {
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`relative min-h-11 items-center rounded-sm py-2 text-ui font-medium whitespace-nowrap transition-colors ${
+                className={`site-nav-link ${
                   onPhone ? 'inline-flex' : 'hidden sm:inline-flex'
-                } ${
-                  active
-                    ? 'text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent'
-                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {label}
@@ -102,14 +98,12 @@ export function TopNav({ learnerEmail }: TopNavProps) {
           aria-expanded={menuOpen}
           aria-controls={menuId}
           title={trimmedEmail ?? undefined}
-          className="ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-raised px-3 text-ui font-semibold text-ink uppercase transition-colors hover:bg-raised-hover aria-expanded:border-accent aria-expanded:bg-raised-hover sm:min-h-10 sm:px-2.5"
+          className="account-trigger btn-secondary ml-auto gap-1.5 px-3 uppercase sm:px-2.5"
         >
           {avatarInitial ?? <User aria-hidden="true" className="size-4 text-ink-muted" />}
           <ChevronDown
             aria-hidden="true"
-            className={`size-3.5 transition-transform ${
-              menuOpen ? 'rotate-180 text-ink' : 'text-ink-faint'
-            }`}
+            className="size-3.5 text-ink-muted"
           />
         </button>
 
@@ -129,11 +123,7 @@ export function TopNav({ learnerEmail }: TopNavProps) {
             href="/course/overview"
             aria-current={isOverviewActive ? 'page' : undefined}
             onClick={() => safeHidePopover(menuRef.current)}
-            className={`lesson-menu-item sm:hidden ${
-              isOverviewActive
-                ? 'relative bg-raised font-semibold text-ink before:absolute before:inset-y-2 before:left-1 before:w-0.5 before:rounded-full before:bg-accent'
-                : ''
-            }`}
+            className="lesson-menu-item sm:hidden"
           >
             About the exam
           </Link>

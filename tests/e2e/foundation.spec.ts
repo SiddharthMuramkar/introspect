@@ -51,12 +51,91 @@ async function measureContrastRatio(page: Page, selector: string): Promise<numbe
 }
 
 test.describe('Foundation landing page, settled chrome, accessibility & sign-out draft purge', () => {
+  test('the visitor header stays readable over scrolled content and respects display preferences', async ({
+    page,
+  }) => {
+    await page.goto('/course/overview');
+
+    const header = page.getByRole('banner');
+    const overview = header.getByRole('link', { name: 'About the exam' });
+    await expect(overview).toHaveAttribute('aria-current', 'page');
+    await expect(header).toHaveCSS('position', 'sticky');
+    expect((await header.boundingBox())?.height).toBe(56);
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await expect(page.locator('html')).toHaveCSS('scroll-padding-top', '56px');
+
+    const activeRail = await overview.evaluate((el) => ({
+      color: getComputedStyle(el, '::after').backgroundColor,
+      thickness: Number.parseFloat(getComputedStyle(el, '::after').blockSize),
+    }));
+    expect(activeRail.thickness).toBeGreaterThanOrEqual(2);
+
+    // Scroll a solid light element behind the sticky header to test the maximum glare case.
+    await page.evaluate(() => {
+      const content = document.createElement('div');
+      content.style.cssText =
+        'position: absolute; inset: 12rem 0 auto; height: 50rem; background: white';
+      document.body.append(content);
+      window.scrollTo(0, 250);
+    });
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(245);
+    const screenshot = await page.screenshot({ scale: 'css' });
+    const overLight = await page.evaluate(async ({ png, rail }) => {
+      const image = new Image();
+      image.src = png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const backdrop = ctx.getImageData(10, 28, 1, 1).data;
+      const overview = document.querySelector('header a[aria-current="page"]')!;
+      function luminance(pixel: ArrayLike<number>) {
+        return [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+          const value = pixel[channel] / 255;
+          return sum + weight * (
+            value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+          );
+        }, 0);
+      }
+      function contrast(color: string) {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const ink = luminance(ctx.getImageData(0, 0, 1, 1).data) + 0.05;
+        const glass = luminance(backdrop) + 0.05;
+        return Math.max(ink, glass) / Math.min(ink, glass);
+      }
+      return {
+        backdropRed: backdrop[0],
+        text: contrast(getComputedStyle(overview).color),
+        rail: contrast(rail),
+      };
+    }, { png: `data:image/png;base64,${screenshot.toString('base64')}`, rail: activeRail.color });
+    expect(overLight.backdropRed).toBeGreaterThan(32);
+    expect(overLight.text).toBeGreaterThanOrEqual(4.5);
+    expect(overLight.rail).toBeGreaterThanOrEqual(3);
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+
+    await cdp.detach();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    await expect(header).toHaveCSS('box-shadow', 'none');
+  });
+
   test('signed-out / renders the landing page with settled dark tokens, WCAG AA contrast, keyboard focus, and zero overflow', async ({
     page,
   }) => {
     await page.goto('/');
 
-    // Visual tokens: Editorial Obsidian canvas #0d0f12, single filled primary CTA #eef0f4 -> #0d0f12, Hanken Grotesk h1
+    // Graphite canvas, porcelain primary action, and Hanken Grotesk display type.
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bodyBg).toBe('rgb(13, 15, 18)');
 
@@ -83,7 +162,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       bg: getComputedStyle(el).backgroundColor,
       fg: getComputedStyle(el).color,
     }));
-    expect(ctaColors.bg).toBe('rgb(238, 240, 244)');
+    expect(ctaColors.bg).toBe('rgb(241, 240, 236)');
     expect(ctaColors.fg).toBe('rgb(13, 15, 18)');
 
     // CCA-F Course content present, zero prototype model/effort selectors
@@ -132,6 +211,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     const supportBox = await supportLink.boundingBox();
     const viewportWidth = page.viewportSize()?.width ?? 1280;
     expect(supportBox).not.toBeNull();
+    if (viewportWidth < 640) expect(supportBox!.height).toBeGreaterThanOrEqual(44);
     expect(supportBox!.x).toBeGreaterThanOrEqual(0);
     expect(supportBox!.x + supportBox!.width).toBeLessThanOrEqual(viewportWidth);
     await supportLink.focus();
@@ -268,10 +348,17 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     // Keyboard Escape closes the account popover and returns focus, then reopen and Sign out
     const accountBtn = page.getByRole('button', { name: 'Account' });
     const accountMenu = page.getByTestId('account-menu');
+    const accountTarget = await accountBtn.boundingBox();
+    expect(accountTarget?.height).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
+    expect(accountTarget?.width).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await accountBtn.focus();
     await page.keyboard.press('Enter');
     await expect(accountMenu).toBeVisible();
     await expect(accountMenu).toContainText(email);
+    await expect(accountMenu).toHaveCSS('opacity', '1');
+    await expect(accountMenu).toHaveCSS('transition-property', 'all');
+    await expect(accountBtn).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s');
     const menuOverview = accountMenu.getByRole('link', { name: 'About the exam' });
     if (isPhone) {
       await expect(menuOverview).toHaveAttribute('href', '/course/overview');
