@@ -614,6 +614,7 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(demo.blueprintLabel).toBe('DEMO-F v1.0');
     expect(demo.prerequisiteExamCode).toBeNull();
     expect(demo.guestLessonId).toBe('topic-1-1-lesson-1');
+    expect(demo.guide.docSlug).toBe('exam-guide/demo-f-v1.0');
     expect(demo.guide.checkedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(demo.testOnly).toBe(true);
 
@@ -637,6 +638,9 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(demo.examDomains.map((d) => d.plannedTopicCount)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
     for (const d of demo.examDomains) {
       expect(d.taskStatementRange).toBeUndefined();
+      expect(typeof d.plainLabel).toBe('string');
+      expect(d.plainLabel.trim().length).toBeGreaterThan(0);
+      expect(d.plainLabel).not.toMatch(/[\r\n]/);
     }
     expect(demo.examDomains.map((d) => d.domainId)).toEqual([
       'demof-d1',
@@ -713,7 +717,17 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
       aboutExamExclusions: [],
     });
     expect(demo.sampleFingerprintCount).toBe(3);
-    expect(demo.allowedDocSlugs.length).toBeGreaterThan(0);
+    expect(demo.allowedDocSlugs).toEqual([
+      'exam-guide/demo-f-v1.0',
+      'agent-sdk/agent-loop',
+      'agent-sdk/overview',
+      'anthropic-research/building-effective-agents',
+      'platform/handle-tool-calls',
+      'platform/handling-stop-reasons',
+      'platform/how-tool-use-works',
+    ]);
+    expect(demo.allowedDocSlugs).not.toContain('exam-guide/ccar-f-v1.2');
+    expect(demo.allowedDocSlugs).not.toContain('claude-code/hooks');
     expect(demo.goldenRetrievalQueries.length).toBeGreaterThan(0);
   });
 

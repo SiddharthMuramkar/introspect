@@ -530,6 +530,7 @@ export function buildDebriefMockSummary(params: {
   ): DebriefMockReviewSuggestionDTO => ({
     taskStatementId: ev.taskStatementId,
     title: ev.title,
+    ...(ev.learnerLabel ? { learnerLabel: ev.learnerLabel } : {}),
     topicId: ev.topicId,
     topicTitle: ev.topicTitle,
     topicHref: isCourseOpen ? `/topics/${encodeURIComponent(ev.topicId)}` : null,

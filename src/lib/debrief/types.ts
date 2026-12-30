@@ -117,6 +117,7 @@ export interface DebriefMockScenarioOverviewDTO {
 export interface DebriefMockReviewSuggestionDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   topicId: string;
   topicTitle: string;
   topicHref: string | null;

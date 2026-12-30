@@ -1,0 +1,184 @@
+lesson_id: demof-lesson-own
+topic_id: demof-topic-beta
+title: "Catalog Intake, Patron Cards, Holds, Transfers, and Return Audits"
+learner_title: "Running the library lending desk"
+slug: demof-lesson-own-library-lending-desk
+display_order: 1
+is_lab: false
+learning_goal: >
+  Design tool-backed Cedarbrook Municipal Library lending workflows that validate catalog
+  records, verify patron library cards, enforce checkout quotas and hold queues in server code,
+  route interlibrary transfers, escalate fine waivers, and audit return-bin scans cleanly.
+summary: >
+  Walks through the Cedarbrook Municipal Library lending service from book catalog intake and
+  patron card verification through loan limits, hold queues, branch transfers, fee-waiver
+  handoffs, and overnight drop-box audits.
+task_statement_ids:
+  - demof-ts-1
+  - demof-ts-2
+  - demof-ts-4
+  - demof-ts-5
+  - demof-ts-6
+  - demof-ts-7
+  - demof-ts-8
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - demof_lending_flow
+
+quiz_asset_ids:
+  - demof_own_quiz_1
+  - demof_own_quiz_2
+  - demof_own_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_catalog_intake
+    title: "Catalog Validation and Patron Card Checks"
+    target_concept: >
+      Validating incoming ISBN check digits, shelf call numbers, and active patron library card
+      status inside lending-service tools before creating any checkout record.
+    exam_traps:
+      - "Trusting raw patron card numbers typed in chat without querying the branch member directory"
+      - "Saving unvalidated ISBN strings directly into the municipal catalog table"
+    check_goal: >
+      Learner traces how Cedarbrook's lending harness runs catalog lookup and patron card
+      verification tools before authorizing a checkout.
+    asset_ids:
+      - demof_lending_flow
+    learner:
+      title: "Check books and library cards first"
+      explain: |
+        Cedarbrook Municipal Library runs a web service that helps front-desk staff check books in and out across neighborhood branches. Before lending any book, your code validates both the book record and the reader's library card.
+
+        First, a catalog tool verifies the thirteen-digit ISBN checksum and shelf call number so broken records never enter circulation. Next, a patron card tool checks whether the reader's card is active and matches their branch borrowing tier. Claude requests these tools, while your server code executes every lookup against the branch database.
+      try_it: "Run an event in the Cedarbrook lending simulator and trace how patron desk intake invokes catalog and card checks."
+      opener: "Look at the Cedarbrook lending simulator—why should your server check the reader's card status in code before issuing a book?"
+      starters:
+        - "Why verify ISBN digits in a tool?"
+        - "Who runs the patron card check?"
+        - "What if a library card expired?"
+
+  - beat_id: beat_2_loan_rules
+    title: "Checkout Quotas and Renewal Windows"
+    target_concept: >
+      Enforcing numeric borrowing quotas, renewal caps, and waiting-list renewal blocks in
+      server tool code and returning structured error flags when a rule blocks checkout.
+    exam_traps:
+      - "Relying on prompt prose to enforce the ten-book borrowing cap"
+      - "Silently dropping blocked renewal errors instead of returning is_error: true with the rule reason"
+    check_goal: >
+      Learner explains why loan quotas and renewal caps must live in server code and surface
+      clear structured error payloads back to Claude.
+    asset_ids:
+      - demof_lending_flow
+    learner:
+      title: "Enforce loan caps in server code"
+      explain: |
+        Every neighborhood branch enforces strict borrowing rules: adult cards may hold up to ten active books, youth cards may hold five, and no book with a waiting hold list can be renewed online.
+
+        Never rely on prompt wording alone to count active checkouts or check renewal windows. Put those numeric limits inside your lending service code. When a patron tries to borrow an eleventh book or renew a reserved novel, return a clear `tool_result` with `is_error: true` naming the exact quota rule so Claude explains the refusal accurately.
+      try_it: "Step through a tool error in the lending simulator to see how a rejected loan returns to the desk harness."
+      opener: "Suppose a reader already has ten checked-out novels and asks for one more—where should that limit be enforced?"
+      starters:
+        - "Why enforce quotas in server code?"
+        - "What should a blocked renewal return?"
+        - "How does is_error help Claude?"
+
+  - beat_id: beat_3_hold_queue
+    title: "Hold Queues and Interlibrary Transfers"
+    target_concept: >
+      Maintaining strict first-in-first-out hold queues, expiring unclaimed pickup holds on
+      schedule, and routing interlibrary branch transfers with tracked crate manifests.
+    exam_traps:
+      - "Allowing walk-in checkout of a returned copy while another patron sits first in the hold queue"
+      - "Sending a branch transfer without recording the destination desk and bookmobile crate barcode"
+    check_goal: >
+      Learner identifies how hold-queue ordering and branch-transfer routing keep book availability
+      fair and traceable across branches.
+    asset_ids:
+      - demof_lending_flow
+    learner:
+      title: "Keep holds and branch transfers fair"
+      explain: |
+        When a popular title returns to the Maple Street branch, your circulation service checks the hold queue before placing the copy back on open shelves. Patrons move through the queue strictly in request order, and unclaimed shelf holds expire automatically after seven calendar days.
+
+        If a reader requests a copy held only at the Riverview branch, the transfer tool reserves that copy, prints a transit slip with a crate barcode, and logs the bookmobile dispatch window so neither branch loses track of the book in transit.
+      try_it: "Run a multi-step tool loop in the lending simulator to follow how holds and transfers stay synchronized."
+      opener: "When a returned novel has three waiting patrons on the hold list, what should happen before anyone checks it out?"
+      starters:
+        - "How long should a shelf hold last?"
+        - "What goes on a branch transit slip?"
+        - "Why check holds before reshelving?"
+
+  - beat_id: beat_4_return_audit
+    title: "Fine Waivers and Overnight Return Audits"
+    target_concept: >
+      Escalating discretionary fee waivers above branch desk limits with structured context
+      packets and reconciling overnight drop-box scans against active loan ledgers.
+    exam_traps:
+      - "Auto-waiving damaged-book replacement fees above the twenty-dollar counter limit"
+      - "Closing an active loan when a drop-box barcode scan is unreadable without logging an inventory exception"
+    check_goal: >
+      Learner explains what fields belong in a librarian fee-waiver handoff and how return-bin
+      audits reconcile missing or torn barcodes.
+    asset_ids:
+      - demof_lending_flow
+    learner:
+      title: "Hand off waivers and audit returns"
+      explain: |
+        Counter clerks can forgive small overdue fines up to twenty dollars, while damaged-copy disputes or larger waivers require a senior branch librarian. When escalating a waiver request, your service builds a concise handoff packet holding the patron card ID, book barcode, fee total, damage note, and recommended desk action.
+
+        Each morning, the return-audit tool reconciles overnight drop-box scans against open loans. If a returned hardcover has a torn spine barcode, the audit logs an exception ticket rather than guessing which patron returned it.
+      try_it: "Run the lending simulator through completion and reset to inspect how escalations and return audits finish cleanly."
+      opener: "Why should a fine-waiver escalation send a structured packet instead of dumping the full chat log?"
+      starters:
+        - "What belongs in a waiver handoff?"
+        - "How are torn barcodes audited?"
+        - "When must a librarian review fines?"
+
+checked_facts:
+  - id: demof_fact_tool_boundary
+    wrong_belief: "Claude queries the library catalog database directly without running through the lending harness."
+    fact: "Claude only emits structured `tool_use` requests naming a tool and its inputs; your lending service code executes every database lookup and returns the result."
+    sources:
+      - "platform/how-tool-use-works#user-defined-tools-client-executed"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#user-defined-tools-client-executed"
+    steps:
+      - beat_1_catalog_intake
+      - beat_2_loan_rules
+
+  - id: demof_fact_error_flag
+    wrong_belief: "When a checkout quota blocks a loan, you should skip sending a `tool_result` block."
+    fact: "Every `tool_use` request needs a matching `tool_result` block in the next user message; set `is_error: true` when a lending rule blocks the call so Claude sees the failure."
+    sources:
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#handling-errors-with-iserror"
+    steps:
+      - beat_2_loan_rules
+      - beat_3_hold_queue
+
+  - id: demof_fact_full_history
+    wrong_belief: "The lending loop only needs to send the newest drop-box audit result because the API caches earlier turns."
+    fact: "Each API call is stateless by default, so the lending harness resends the prior conversation messages along with the assistant tool request and matching user tool results."
+    sources:
+      - "agent-sdk/agent-loop#turns-and-messages"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/agent-loop#turns-and-messages"
+    steps:
+      - beat_3_hold_queue
+      - beat_4_return_audit

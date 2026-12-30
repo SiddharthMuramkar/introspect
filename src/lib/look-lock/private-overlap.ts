@@ -27,8 +27,9 @@ import {
 export const DEMO_F_PUBLIC_FIXTURE_REL_DIR = 'tests/fixtures/demo-f' as const;
 
 /**
- * Dedicated second-Exam content fixture directory reserved for #214.
- * Included unconditionally on the public side whenever present on disk.
+ * Dedicated second-Exam content fixture directory (#214).
+ * Always included UNCONDITIONALLY on the public side alongside `tests/fixtures/demo-f`
+ * (never gated behind `INTROSPECT_TEST_ADAPTERS` or `NODE_ENV`).
  */
 export const SECOND_EXAM_CONTENT_FIXTURE_REL_DIR = 'content/fixtures/demo-f' as const;
 
@@ -79,21 +80,17 @@ const CONTAINMENT_THRESHOLD = 0.4;
 /**
  * Returns the default public-side directories scanned by `checkPrivateContentOverlap`:
  * - `content/fixtures/look-lock`
- * - `tests/visual/fixtures`
+ * - `content/fixtures/look-lock-frozen`
  * - `tests/fixtures/demo-f` (always included unconditionally, never test-adapter gated)
- * - `content/fixtures/demo-f` (included unconditionally once present on disk in #214)
+ * - `content/fixtures/demo-f` (always included unconditionally, never test-adapter gated)
  */
 export function resolveDefaultOverlapSampleDirs(repoRoot: string): string[] {
-  const dirs = [
+  return [
     path.join(repoRoot, LOOK_LOCK_SAMPLE_COURSE_REL_DIR),
     path.join(repoRoot, LOOK_LOCK_FROZEN_SAMPLES_REL_DIR),
     path.join(repoRoot, DEMO_F_PUBLIC_FIXTURE_REL_DIR),
+    path.join(repoRoot, SECOND_EXAM_CONTENT_FIXTURE_REL_DIR),
   ];
-  const secondExamContentDir = path.join(repoRoot, SECOND_EXAM_CONTENT_FIXTURE_REL_DIR);
-  if (fs.existsSync(secondExamContentDir)) {
-    dirs.push(secondExamContentDir);
-  }
-  return dirs;
 }
 
 function walkYamlFiles(dir: string): string[] {

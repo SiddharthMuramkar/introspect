@@ -1,3 +1,4 @@
+f2f01290162fb5a7c021d6ba91f0b2f5c79afd076db3d359748e9a49010e4a1a  content/fixtures/demo-f/lessons/demof-lesson-own.yaml
 c674b48a3f1b539963583b6b8ba6c25ff6fac81f041a2bb94fca7cb954b6696e  content/fixtures/look-lock-frozen/labs/lessons/topic-1-1-lesson-1.yaml
 6f04f553449abc6ea70e378172d8963d89d2418c8ab300e092f22cd4315b88ad  content/fixtures/look-lock-frozen/simulator-rules/lessons/topic-1-3-lesson-1.yaml
 f28f7a9a590e08a1bb680053c507e730c721d84221974bd8fe45ba80008c63b8  content/fixtures/look-lock/lessons/topic-1-1-lesson-1.yaml

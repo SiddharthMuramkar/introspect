@@ -520,6 +520,7 @@ interface RawAttemptItemForGrading {
   slot_id: string | null;
   primary_task_statement_id: string;
   task_statement_title: string;
+  task_statement_learner_label: string | null;
   domain_id: string;
   domain_display_order: number;
   task_statement_display_order: number;
@@ -636,6 +637,7 @@ export async function gradeAttemptInTx(
        COALESCE(ai.slot_id, i.slot_id) AS slot_id,
        i.primary_task_statement_id,
        ts.title AS task_statement_title,
+       NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
        ts.domain_id,
        ed.display_order AS domain_display_order,
        ts.display_order AS task_statement_display_order,
@@ -764,6 +766,7 @@ export async function gradeAttemptInTx(
     topicId: string | null;
     primaryTaskStatementId: string;
     taskStatementTitle: string;
+    taskStatementLearnerLabel: string | null;
     taskStatementDisplayOrder: number;
     selectedOptionId: string | null;
     selectedDisplayLetter: DisplayLetter | null;
@@ -827,6 +830,7 @@ export async function gradeAttemptInTx(
       topicId: resolvedTopicId,
       primaryTaskStatementId: row.primary_task_statement_id,
       taskStatementTitle: row.task_statement_title,
+      taskStatementLearnerLabel: row.task_statement_learner_label?.trim() || null,
       taskStatementDisplayOrder: Number(row.task_statement_display_order),
       selectedOptionId,
       selectedDisplayLetter: selectedOption?.display_letter ?? null,
@@ -911,6 +915,7 @@ export async function gradeAttemptInTx(
     {
       taskStatementId: string;
       title: string;
+      learnerLabel: string | null;
       topicId: string | null;
       domainId: string;
       domainDisplayOrder: number;
@@ -929,6 +934,7 @@ export async function gradeAttemptInTx(
       tsAggMap.set(r.primaryTaskStatementId, {
         taskStatementId: r.primaryTaskStatementId,
         title: r.taskStatementTitle,
+        learnerLabel: r.taskStatementLearnerLabel,
         topicId: r.topicId,
         domainId: r.domainId,
         domainDisplayOrder: r.domainDisplayOrder,
@@ -952,6 +958,7 @@ export async function gradeAttemptInTx(
     .map((ts) => ({
       taskStatementId: ts.taskStatementId,
       title: ts.title,
+      ...(ts.learnerLabel ? { learnerLabel: ts.learnerLabel } : {}),
       topicId: ts.topicId,
       domainId: ts.domainId,
       correct: ts.correct,
@@ -1566,6 +1573,7 @@ export async function getAttemptResultsForLearner(
       // migration 0018 yet: deploys don't run migrations, publishing a release does.
       raw_teaching_steps_json: unknown;
       target_release_id: string | null;
+      task_statement_learner_label: string | null;
       guide_diff_exam_guide_says: string | null;
       guide_diff_today_says: string | null;
     };
@@ -1593,6 +1601,7 @@ export async function getAttemptResultsForLearner(
              aoi.pinned_grading_source_refs_json,
              COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
              COALESCE($3::text, a.pinned_content_release_id) AS target_release_id,
+             NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
              COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
              COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
            FROM attempt_outcome_items aoi
@@ -1603,6 +1612,9 @@ export async function getAttemptResultsForLearner(
            LEFT JOIN items i
              ON i.content_release_id = a.pinned_content_release_id
             AND i.item_id = aoi.item_id
+           LEFT JOIN task_statements ts
+             ON ts.content_release_id = a.pinned_content_release_id
+            AND ts.task_statement_id = aoi.primary_task_statement_id
            LEFT JOIN item_guide_differences igd_pinned
              ON igd_pinned.content_release_id = a.pinned_content_release_id
             AND igd_pinned.item_id = aoi.item_id
@@ -1644,6 +1656,7 @@ export async function getAttemptResultsForLearner(
              aoi.pinned_grading_source_refs_json,
              COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
              COALESCE($3::text, a.pinned_content_release_id) AS target_release_id,
+             NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
              NULL::text AS guide_diff_exam_guide_says,
              NULL::text AS guide_diff_today_says
            FROM attempt_outcome_items aoi
@@ -1654,6 +1667,9 @@ export async function getAttemptResultsForLearner(
            LEFT JOIN items i
              ON i.content_release_id = a.pinned_content_release_id
             AND i.item_id = aoi.item_id
+           LEFT JOIN task_statements ts
+             ON ts.content_release_id = a.pinned_content_release_id
+            AND ts.task_statement_id = aoi.primary_task_statement_id
           WHERE aoi.attempt_id = $1
             AND aoi.learner_id = $2
           ORDER BY aoi.item_position ASC`,
@@ -1684,6 +1700,7 @@ export async function getAttemptResultsForLearner(
            aoi.pinned_grading_source_refs_json,
            COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
            COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
            COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
            COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
          FROM attempt_outcome_items aoi
@@ -1696,6 +1713,9 @@ export async function getAttemptResultsForLearner(
          LEFT JOIN items i
            ON i.content_release_id = a.pinned_content_release_id
           AND i.item_id = aoi.item_id
+         LEFT JOIN task_statements ts
+           ON ts.content_release_id = a.pinned_content_release_id
+          AND ts.task_statement_id = aoi.primary_task_statement_id
          LEFT JOIN unnest($3::text[], $4::text[]) AS ar(exam_id, content_release_id)
            ON ar.exam_id = cr.exam_id
          LEFT JOIN item_guide_differences igd_pinned
@@ -1739,6 +1759,7 @@ export async function getAttemptResultsForLearner(
            aoi.pinned_grading_source_refs_json,
            COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
            COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
            NULL::text AS guide_diff_exam_guide_says,
            NULL::text AS guide_diff_today_says
          FROM attempt_outcome_items aoi
@@ -1751,6 +1772,9 @@ export async function getAttemptResultsForLearner(
          LEFT JOIN items i
            ON i.content_release_id = a.pinned_content_release_id
           AND i.item_id = aoi.item_id
+         LEFT JOIN task_statements ts
+           ON ts.content_release_id = a.pinned_content_release_id
+          AND ts.task_statement_id = aoi.primary_task_statement_id
          LEFT JOIN unnest($3::text[], $4::text[]) AS ar(exam_id, content_release_id)
            ON ar.exam_id = cr.exam_id
         WHERE aoi.attempt_id = $1
@@ -2044,6 +2068,14 @@ export async function getAttemptResultsForLearner(
     rawTitle: attempt.form_title,
   });
 
+  const learnerLabelByTsId = new Map<string, string>();
+  for (const row of itemsRes.rows) {
+    const label = row.task_statement_learner_label?.trim();
+    if (label && !learnerLabelByTsId.has(row.primary_task_statement_id)) {
+      learnerLabelByTsId.set(row.primary_task_statement_id, label);
+    }
+  }
+
   const results: AttemptResultsDTO = {
     attemptId: attempt.id,
     learnerId: attempt.learner_id,
@@ -2083,7 +2115,15 @@ export async function getAttemptResultsForLearner(
         }))
       : [],
     taskStatementBreakdown: Array.isArray(outcome.task_statement_breakdown_json)
-      ? outcome.task_statement_breakdown_json
+      ? outcome.task_statement_breakdown_json.map((row) => {
+          const existingLabel =
+            typeof row.learnerLabel === 'string' && row.learnerLabel.trim()
+              ? row.learnerLabel.trim()
+              : null;
+          const resolvedLabel =
+            existingLabel ?? learnerLabelByTsId.get(row.taskStatementId) ?? null;
+          return resolvedLabel ? { ...row, learnerLabel: resolvedLabel } : row;
+        })
       : [],
     masteryDelta: normalizedMasteryDelta,
     items,

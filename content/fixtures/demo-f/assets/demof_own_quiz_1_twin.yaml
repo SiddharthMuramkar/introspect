@@ -1,0 +1,44 @@
+asset_id: demof_own_quiz_1_twin
+lesson_id: demof-lesson-own
+widget_kind: concept_check
+title: "Twin 1: Checking Patron Card Status Before Lending"
+check_id: chk_demof_own_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_catalog_intake
+twin_of_asset_id: demof_own_quiz_1
+task_statement_ids:
+  - demof-ts-2
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who queries the patron directory before releasing an audiobook: the server tool does, not
+  the model alone.
+prompt_markdown: >-
+  A visitor reads out a library card number at the Oakridge branch desk to borrow an audiobook.
+  How should your lending service verify the reader's borrowing eligibility?
+options:
+  - option_id: opt_dt1r6w3k
+    label: "Count ten digits in chat and release the audiobook right away."
+  - option_id: opt_dt1j8n5p
+    label: "Issue the audiobook under a temporary voucher, bypass directory checks, and review membership next week."
+  - option_id: opt_dt1m2v9c
+    label: "Ask the model to recall whether that reader visited the Oakridge branch earlier in the month."
+  - option_id: opt_dt1f4q7x
+    label: "Call a server patron tool verifying active card status and branch tier before lending."
+server_only:
+  correct_option_ids:
+    - opt_dt1f4q7x
+  per_option_rationales:
+    opt_dt1r6w3k: "Checking digit length alone cannot tell whether the library card is expired or suspended."
+    opt_dt1j8n5p: "Releasing items before verifying eligibility bypasses branch lending rules and creates lost loans."
+    opt_dt1m2v9c: "The model has no live access to branch membership records and cannot verify current card status."
+    opt_dt1f4q7x: "Calling a server patron tool confirms active status and borrowing tier before any loan is created."
+  explanation_summary: >-
+    Verify patron card status and borrowing tier through a server tool against the branch
+    directory before approving any checkout.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

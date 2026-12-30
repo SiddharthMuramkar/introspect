@@ -1,0 +1,21 @@
+schema_version: 1
+version_label: demo-f-fixture-v1
+pinecone_namespace: demo-f-knowledge-test-v1
+corpus_version: "2026-12-30"
+syllabus: syllabus.yaml
+shared_lessons: shared-lessons.yaml
+lessons:
+  - lessons/demof-lesson-own.yaml
+widget_assets:
+  - assets/demof_lending_flow.yaml
+  - assets/demof_own_quiz_1.yaml
+  - assets/demof_own_quiz_2.yaml
+  - assets/demof_own_quiz_3.yaml
+  - assets/demof_own_quiz_1_twin.yaml
+  - assets/demof_own_quiz_2_twin.yaml
+  - assets/demof_own_quiz_3_twin.yaml
+topic_tests:
+  - topic-tests/demof-tt-1.yaml
+mock_exams:
+  - mock-exams/demof-mock-1.yaml
+approvals: approvals.yaml

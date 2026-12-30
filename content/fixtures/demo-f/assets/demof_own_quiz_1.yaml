@@ -1,0 +1,43 @@
+asset_id: demof_own_quiz_1
+lesson_id: demof-lesson-own
+widget_kind: concept_check
+title: "Quiz 1: Validating New Book Records"
+check_id: chk_demof_own_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_catalog_intake
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to see that the server tool validates ISBN checksums before writing to the
+  catalog table, while Claude requests the tool rather than running database checks itself.
+prompt_markdown: >-
+  A branch clerk types a thirteen-digit ISBN for a donated cookbook into Cedarbrook's catalog
+  intake desk. How should your lending web service validate the record before saving it?
+options:
+  - option_id: opt_df1k7m2p
+    label: "Ask Claude to eyeball the digits in chat and accept the entry."
+  - option_id: opt_df1n4r8w
+    label: "Run a server catalog tool that checks the ISBN checksum and shelf code before saving."
+  - option_id: opt_df1q9v3x
+    label: "Save the donated cookbook row immediately, skip checksum checks, and schedule a monthly spreadsheet review later."
+  - option_id: opt_df1b6h5z
+    label: "Let the model open a direct database connection from its text reply to verify the cookbook record."
+server_only:
+  correct_option_ids:
+    - opt_df1n4r8w
+  per_option_rationales:
+    opt_df1k7m2p: "Asking the model to eyeball checksum math in chat can miss typos and lets bad ISBNs reach circulation."
+    opt_df1n4r8w: "Running a server catalog tool verifies the ISBN checksum and shelf code reliably before any database write."
+    opt_df1q9v3x: "Writing unvalidated records into live circulation breaks search and delays cleanup until weeks later."
+    opt_df1b6h5z: "Claude cannot connect directly to your branch database; your lending harness runs tools on your server."
+  explanation_summary: >-
+    Execute ISBN checksum and shelf-code validation inside your server catalog tool before
+    inserting records so broken metadata stays out of circulation.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard

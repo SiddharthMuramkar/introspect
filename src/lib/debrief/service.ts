@@ -454,10 +454,11 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Re-projects fresh read-only summary fields (especially the plain `formTitle`, `topicTitle`,
- * `masteryDelta`, `topicBreakdown`, `recommendedLessons`, notices, and `mockSummary`) onto a
- * persisted `stage_debrief_summary` surface when shown, without mutating stored DB rows and
- * while strictly preserving frozen scores and every Tutor-patched allowlisted field
- * (`tutorAnnotation`, `citations`, `hint`, `explanationNote`, `highlightedTopicId`).
+ * `masteryDelta`, `topicBreakdown`, `taskStatementBreakdown`, `recommendedLessons`, notices,
+ * and `mockSummary`) onto a persisted `stage_debrief_summary` surface when shown, without
+ * mutating stored DB rows and while strictly preserving frozen scores and every Tutor-patched
+ * allowlisted field (`tutorAnnotation`, `citations`, `hint`, `explanationNote`,
+ * `highlightedTopicId`).
  */
 export function reprojectDebriefSummarySurface(
   surface: PersistedSurfaceDTO,
@@ -476,6 +477,7 @@ export function reprojectDebriefSummarySurface(
     topicUrl: debriefSummary.topicUrl,
     masteryDelta: structuredClone(debriefSummary.masteryDelta),
     topicBreakdown: structuredClone(debriefSummary.topicBreakdown),
+    taskStatementBreakdown: structuredClone(debriefSummary.taskStatementBreakdown),
     recommendedLessons: structuredClone(debriefSummary.recommendedLessons),
     recommendedSteps: structuredClone(debriefSummary.recommendedSteps ?? []),
     ungradedDrillsNote: debriefSummary.ungradedDrillsNote,
