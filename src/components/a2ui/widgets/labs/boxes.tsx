@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Check, CheckCircle2, CircleDot, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, CircleDot, RotateCcw, X, XCircle } from 'lucide-react';
 import { highlightCodeLine, InlineText, type HighlightLanguage } from '../shared';
 
 /** Boxes of the lab forms: code, reply, result and feedback, in the style of today's widgets. */
@@ -25,7 +25,7 @@ export interface CodePart {
 }
 
 /**
- * A code box with a plain name above each part. It shows 14 lines (356 px), then scrolls inside.
+ * A code box with a plain name above each part. It shows 14 lines (336 px), then scrolls inside.
  * With `followNewest` the newest part comes into view when `parts` changes. The page doesn't move.
  */
 function CodeBox({
@@ -113,24 +113,24 @@ function CodeBox({
     <div
       ref={boxRef}
       data-testid={testId}
-      className="overflow-hidden rounded-xl border border-line bg-canvas"
+      className="overflow-hidden rounded-lg border border-code-line bg-code-bg forced-colors:border-[ButtonBorder]"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2 text-note">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-code-line bg-raised px-3 py-1.5 text-note forced-colors:border-[ButtonBorder]">
         <span className="font-medium text-ink">{label}</span>
         {headerRight ?? (
-          <span className="text-note text-ink-faint tabular-nums">
+          <span className="text-note text-ink-muted tabular-nums">
             {lineCount} {lineCount === 1 ? 'line' : 'lines'}
           </span>
         )}
       </div>
-      <div className="py-2.5">
+      <div className="py-2">
         <div
           ref={bodyRef}
           role="region"
           data-code-block="true"
           tabIndex={isScrollable ? 0 : undefined}
           aria-label={label}
-          className="max-h-[336px] overflow-y-auto overscroll-contain font-mono text-note leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          className="max-h-[336px] overflow-y-auto overscroll-contain font-mono text-note leading-[1.85] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           {numbered.map(({ part, lines, firstNumber }, idx) => (
             <div
@@ -178,7 +178,7 @@ function CodeBox({
                       </div>
                       <span
                         aria-hidden="true"
-                        className="w-7 shrink-0 select-none text-right text-ink-faint tabular-nums @md:order-1 @md:mr-4"
+                        className="w-7 shrink-0 select-none text-right text-ink-muted tabular-nums @md:order-1 @md:mr-4"
                       >
                         {firstNumber + lineIdx}
                       </span>
@@ -195,7 +195,7 @@ function CodeBox({
                   <div key={lineIdx} data-code-row="true" className="flex min-w-0 px-3">
                     <span
                       aria-hidden="true"
-                      className="mr-4 w-7 shrink-0 select-none text-right text-ink-faint tabular-nums"
+                      className="mr-4 w-7 shrink-0 select-none text-right text-ink-muted tabular-nums"
                     >
                       {firstNumber + lineIdx}
                     </span>
@@ -277,7 +277,7 @@ export function ClaudeRepliesBox({
       testId="lab-claude-replies"
       boxRef={boxRef}
       parts={splitReplyParts(code, headers)}
-      headerRight={<span className="tag shrink-0">Example reply</span>}
+      headerRight={<span className="text-ink-muted">Example reply</span>}
     />
   );
 }
@@ -294,11 +294,11 @@ export function ApiErrorBox({
 }) {
   return (
     <FeedbackBox tone="wrong" title="The API refuses" boxRef={boxRef}>
-      <code className="block rounded-md border border-code-line bg-code-bg px-2.5 py-1.5 font-mono text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-code-ink">
+      <code className="mt-1 block font-mono text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-code-ink">
         {code}
       </code>
       {why && (
-        <span className="mt-2 block">
+        <span className="mt-1.5 block text-ink-body [&_.prose-code]:border-0 [&_.prose-code]:bg-transparent [&_.prose-code]:p-0">
           <InlineText text={why} />
         </span>
       )}
@@ -333,7 +333,7 @@ function StatusCallout({
       ref={boxRef}
       data-testid={testId}
       data-tone={tone}
-      className={`flex items-start gap-3 rounded-lg border border-line border-l-2 bg-surface px-4 py-3 text-ui ${rail}`}
+      className={`flex items-start gap-3 border-l-2 bg-surface px-3 py-2.5 forced-colors:border-l-[ButtonBorder] text-ui ${rail}`}
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${icon}`} />
       <div className="min-w-0 max-w-[68ch] flex-1 break-words">
@@ -431,7 +431,7 @@ export function ResultRows({
 }: {
   rows: readonly ResultRow[];
   compact?: boolean;
-  /** Dims outcomes from a previous run when settings changed (`outOfDate`). */
+  /** Keeps outcomes from a previous run when settings changed (`outOfDate`). */
   stale?: boolean;
   boxRef?: Ref<HTMLOListElement>;
 }) {
@@ -441,7 +441,7 @@ export function ResultRows({
       ref={boxRef}
       data-testid="lab-rows"
       data-stale={stale ? 'true' : undefined}
-      className="panel divide-y divide-line overflow-hidden"
+      className={`divide-y divide-line ${stale ? 'bg-surface-pane' : 'bg-surface'}`}
     >
       {rows.map(({ id, title, detail, outcome }) => {
         const isStaleOutcome = Boolean(outcome && stale);
@@ -453,7 +453,7 @@ export function ResultRows({
               ? ' border-l-[3px] border-l-ok'
               : ' border-l-[3px] border-l-bad';
         const titleColor = isStaleOutcome ? 'text-ink-muted' : 'text-ink';
-        const bodyColor = isStaleOutcome ? 'text-ink-faint' : 'text-ink-muted';
+        const bodyColor = 'text-ink-muted';
         const iconColor = !outcome
           ? ''
           : isStaleOutcome
@@ -462,15 +462,15 @@ export function ResultRows({
               ? 'text-ok'
               : 'text-bad';
         const changedBadge = outcome?.changed ? (
-          <span className={`tag @md:ml-auto${isStaleOutcome ? ' opacity-60' : ''}`}>Changed</span>
+          <span className="text-note font-medium text-ink-body @md:ml-auto">Changed</span>
         ) : null;
         return (
           <li
             key={id}
             data-testid={`lab-row-${id}`}
             data-right={outcome ? String(outcome.right) : undefined}
-            className={`relative flex gap-3 px-4 text-ui sm:px-5 ${
-              oneLine ? 'items-center py-2' : 'py-3'
+            className={`relative flex gap-2.5 px-3 text-ui ${
+              oneLine ? 'items-center py-2' : 'py-2.5'
             }${rail}`}
           >
             {outcome && (
@@ -541,18 +541,20 @@ export function LabTag({
   tone,
   children,
 }: {
-  tone: 'right' | 'wrong' | 'plain';
+  tone: 'right' | 'wrong' | 'plain' | 'repeat';
   children: ReactNode;
 }) {
   const toneClass = {
     right: 'font-semibold text-ok',
     wrong: 'font-semibold text-bad',
     plain: 'text-ink-muted',
+    repeat: 'text-ink-muted',
   }[tone];
   return (
-    <span className={`tag gap-1 font-sans ${toneClass}`}>
+    <span className={`inline-flex items-center gap-1 font-sans text-note ${toneClass}`}>
       {tone === 'right' && <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />}
       {tone === 'wrong' && <XCircle aria-hidden="true" className="size-3.5 shrink-0" />}
+      {tone === 'repeat' && <RotateCcw aria-hidden="true" className="size-3.5 shrink-0" />}
       {children}
     </span>
   );
@@ -592,7 +594,7 @@ export function SizeLine({
         >
           {baseText}
         </p>
-        {isOverLimit && <span className="tag font-semibold text-bad">Over limit</span>}
+        {isOverLimit && <span className="text-note font-semibold text-bad">Over limit</span>}
       </div>
       <div
         role="progressbar"
@@ -601,10 +603,10 @@ export function SizeLine({
         aria-valuemax={safeLimit}
         aria-valuenow={clampedTokens}
         aria-valuetext={valueText}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-code-bg outline outline-line-strong forced-colors:outline-[ButtonBorder]"
       >
         <div
-          className={`h-full rounded-full transition-all ${fillClass}`}
+          className={`h-full rounded-full forced-colors:bg-[Highlight] ${fillClass}`}
           style={{ width: `${percent}%` }}
         />
       </div>

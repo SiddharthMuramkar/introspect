@@ -4,7 +4,7 @@ import type { ReactNode, Ref } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, ChevronUp, MessageSquare, RotateCcw } from 'lucide-react';
 import { focusElementAfterAction } from '@/lib/a2ui/step-resilience';
 import {
-  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   InlineText,
   Sources,
   TutorNote,
@@ -43,7 +43,7 @@ export function LabFrame({
   const regionLabel = plainLabText(lab.title).trim();
   return (
     <div
-      className={`@container flex min-w-0 flex-col gap-5${panel ? ' panel p-4 sm:p-5' : ''}`}
+      className={`@container flex min-w-0 flex-col gap-4${panel ? ' panel p-4 sm:p-5' : ''}`}
       data-testid={testId}
       data-lab-busy={lab.busy || lab.settling ? 'true' : undefined}
       {...(hideHeader && regionLabel.length > 0
@@ -127,6 +127,7 @@ export function LabActions({
   canAct,
   actionRef,
   resetRef,
+  askPrompt,
 }: {
   lab: AnyLab;
   label: string;
@@ -135,9 +136,10 @@ export function LabActions({
   canAct: boolean;
   actionRef?: Ref<HTMLButtonElement>;
   resetRef?: Ref<HTMLButtonElement>;
+  askPrompt?: string;
 }) {
   return (
-    <div className="action-row">
+    <div className="action-row gap-x-4 gap-y-1">
       <button
         ref={actionRef}
         type="button"
@@ -149,6 +151,7 @@ export function LabActions({
         {lab.busy ? busyLabel : label}
       </button>
       <ResetButton lab={lab} buttonRef={resetRef} />
+      {askPrompt && <AskAboutButton lab={lab} prompt={askPrompt} />}
     </div>
   );
 }
@@ -166,7 +169,7 @@ export function ResetButton({
       ref={buttonRef}
       type="button"
       data-testid="lab-reset-button"
-      className="btn-quiet inline-flex items-center gap-1.5"
+      className="btn-quiet min-h-11 min-w-11 gap-1.5 pointer-fine:min-h-10 pointer-fine:min-w-10"
       disabled={lab.busy}
       onClick={(e) => void lab.reset(e)}
     >
@@ -217,7 +220,7 @@ export function AskAboutButton({ lab, prompt }: { lab: AnyLab; prompt: string })
       type="button"
       data-testid="lab-ask-button"
       aria-disabled={disabled || undefined}
-      className={`btn-secondary inline-flex items-center gap-2 self-start text-left ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
+      className={`btn-quiet min-h-11 min-w-11 gap-2 text-left pointer-fine:min-h-10 pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
       onClick={(e) => {
         if (disabled) return;
         onAskTutorAboutElement(prompt, { surfaceId: lab.surfaceId, title: lab.title });
@@ -251,7 +254,7 @@ export function MoveButtons({
       <button
         type="button"
         data-testid={`lab-move-${label.toLowerCase()}`}
-        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-md border border-line bg-surface px-2.5 font-sans text-note leading-none font-medium text-ink-body transition-colors hover:border-line-strong hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:border-transparent disabled:bg-transparent disabled:text-ink-faint disabled:opacity-40 disabled:hover:border-transparent disabled:hover:bg-transparent disabled:hover:text-ink-faint @md:min-h-6 @md:min-w-6 @md:border-transparent @md:bg-transparent @md:px-1.5 @md:text-ink-muted @md:hover:border-line @md:hover:bg-raised @md:hover:text-ink"
+        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded border border-line-strong bg-surface px-1.5 font-sans text-note font-medium text-ink-body hover:bg-raised-hover hover:text-ink disabled:cursor-default disabled:border-transparent disabled:bg-code-bg disabled:text-ink-muted pointer-fine:min-h-10 pointer-fine:min-w-10 forced-colors:border-[ButtonBorder] forced-colors:disabled:border-transparent"
         aria-label={`${label}: ${cleanName}`}
         disabled={disabled || !enabled}
         onClick={() => onMove(by)}

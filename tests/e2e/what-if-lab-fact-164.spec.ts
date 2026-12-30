@@ -7,6 +7,8 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
+import { textContrast } from './helpers/text-contrast';
+
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
@@ -221,6 +223,9 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await expect(ans.locator('input[type="radio"]')).toBeDisabled();
     }
 
+    await expect(widget.getByText('Read only during this step')).toBeVisible();
+    expect(await textContrast(answerB.getByText('A success with an empty list'))).toBeGreaterThanOrEqual(4.5);
+
     await expect(widget.getByTestId('lab-feedback')).toHaveCount(0);
     await expect(widget.getByTestId('lab-result')).toHaveCount(0);
     await expect(widget.getByTestId('lab-summary')).toHaveCount(0);
@@ -289,6 +294,9 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
     );
     await expect(widget.getByTestId('lab-card-reply_size-other').locator('input')).toBeChecked();
     await expect(factGroups.locator('input:not(:disabled)')).toHaveCount(0);
+    await expect(widget.getByText('Locked for this question')).toBeVisible();
+    const lockedFact = widget.getByTestId('lab-card-reply_size-start');
+    expect(await textContrast(lockedFact.getByText('One reply holds 50 books.'))).toBeGreaterThanOrEqual(4.5);
     await expect(widget.locator('[data-result="right"]')).toHaveCount(0);
     for (const ans of [answerA, answerB, answerC, answerD]) {
       await expect(ans.locator('input[type="radio"]')).toBeEnabled();

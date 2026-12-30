@@ -289,19 +289,6 @@ async function tabUntilFocused(
   await expect(locator).toBeFocused();
 }
 
-async function shiftTabUntilFocused(
-  page: Page,
-  locator: Locator,
-  maxPresses = 12
-): Promise<void> {
-  for (let i = 0; i < maxPresses; i += 1) {
-    const isFocused = await locator.evaluate((el) => el === document.activeElement);
-    if (isFocused) return;
-    await page.keyboard.press('Shift+Tab');
-  }
-  await expect(locator).toBeFocused();
-}
-
 test.describe('Ticket #160 — Request Lab (turns form, Lesson 1.1.1 Step 1)', () => {
   let fixtureCleanup: (() => Promise<void>) | null = null;
   let activeReleaseId = '';
@@ -628,9 +615,13 @@ test.describe('Ticket #160 — Request Lab (turns form, Lesson 1.1.1 Step 1)', (
     const bookedRadio = optionCard(widget, 'Booked for 10:30').locator('input[type="radio"]');
     await expect(bookedRadio).toBeFocused();
 
-    // Activate "Ask about this" via keyboard -> sends "Explain this reply from Claude." to Tutor
+    // Tab through the shared action row. Send is disabled until an option is chosen.
     const askBtn = widget.getByTestId('lab-ask-button');
-    await shiftTabUntilFocused(page, askBtn);
+    await expect(actBtn).toBeDisabled();
+    await page.keyboard.press('Tab');
+    await expect(resetBtn).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(askBtn).toBeFocused();
 
     const [tutorReq] = await Promise.all([
       page.waitForRequest(

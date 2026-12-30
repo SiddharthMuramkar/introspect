@@ -177,8 +177,6 @@ describe('Shared parts of the lab forms (#138)', () => {
       outcome: { right: i < 4, text: i < 4 ? 'Got 1 invitation.' : 'Got none.', changed: i === 0 },
     }));
     const compactOut = html(<ResultRows rows={sevenRows} />);
-    expect(compactOut).toContain('py-2');
-    expect(compactOut).not.toContain('py-3');
     expect(compactOut).not.toContain('<p class="mt-1');
     expect(compactOut).toContain('Family 1');
     expect(compactOut).toContain('Got 1 invitation.');
@@ -186,7 +184,6 @@ describe('Shared parts of the lab forms (#138)', () => {
 
     // 4 or fewer rows keep the multi-line layout.
     const fourOut = html(<ResultRows rows={sevenRows.slice(0, 4)} />);
-    expect(fourOut).toContain('py-3');
     expect(fourOut).toContain('<p class="mt-1');
   });
 
@@ -268,15 +265,15 @@ describe('Shared parts of the lab forms (#138)', () => {
     expect(panelFrame).toMatch(/class="[^"]*\bpanel p-4 sm:p-5\b/);
 
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
-    const disabledRule = css.match(/\.choice:has\(:disabled\):not\(:has\(:checked\)\)[^{]*/)?.[0];
-    expect(disabledRule).toContain(':not([data-result])');
+    const disabledRule = css.match(/\.choice[^\n]*:has\(:disabled\)[^\n]*:not\([^\n]*\[data-result\][^\n]*\{/);
+    expect(disabledRule).not.toBeNull();
     expect(css).toContain('.choice[data-result="right"]');
     expect(css).toContain('.choice[data-result="wrong"]');
     expect(css).toContain('.choice[data-result="tried"]');
     expect(css).toContain('.choice[data-result="missed"]');
   });
 
-  it('softens disabled checked OptionCards and TickCards with opacity-80 (#33)', () => {
+  it('retains checked and unchecked input states on disabled lab choices', () => {
     const disabledTicks = html(
       <TickCards
         options={[
@@ -288,19 +285,9 @@ describe('Shared parts of the lab forms (#138)', () => {
         onToggle={() => {}}
       />
     );
-    const tickA = disabledTicks.match(/<label[^>]*data-testid="lab-option-a"[^>]*>/)?.[0] ?? '';
-    const tickB = disabledTicks.match(/<label[^>]*data-testid="lab-option-b"[^>]*>/)?.[0] ?? '';
-    expect(tickA).toContain('opacity-80');
-    expect(tickB).not.toContain('opacity-80');
-
-    const enabledTicks = html(
-      <TickCards
-        options={[{ id: 'a', label: 'Selected piece' }]}
-        values={['a']}
-        onToggle={() => {}}
-      />
-    );
-    expect(enabledTicks).not.toContain('opacity-80');
+    expect(disabledTicks).toMatch(/lab-option-a"[^>]*><input[^>]*disabled=""[^>]*checked=""/);
+    expect(disabledTicks).toMatch(/lab-option-b"[^>]*><input[^>]*disabled=""[^>]*>/);
+    expect(disabledTicks).not.toMatch(/lab-option-b"[^>]*><input[^>]*checked=""/);
 
     const disabledOptions = html(
       <OptionCards
@@ -313,10 +300,9 @@ describe('Shared parts of the lab forms (#138)', () => {
         onChange={() => {}}
       />
     );
-    const optX = disabledOptions.match(/<label[^>]*data-testid="lab-option-x"[^>]*>/)?.[0] ?? '';
-    const optY = disabledOptions.match(/<label[^>]*data-testid="lab-option-y"[^>]*>/)?.[0] ?? '';
-    expect(optX).toContain('opacity-80');
-    expect(optY).not.toContain('opacity-80');
+    expect(disabledOptions).toMatch(/lab-option-x"[^>]*><input[^>]*disabled=""[^>]*checked=""/);
+    expect(disabledOptions).toMatch(/lab-option-y"[^>]*><input[^>]*disabled=""[^>]*>/);
+    expect(disabledOptions).not.toMatch(/lab-option-y"[^>]*><input[^>]*checked=""/);
   });
 
   it('renders ResultBox heading as text-body font-semibold for non-neutral banners with why, keeping neutral Run again text-ui font-medium (#42)', () => {
@@ -350,8 +336,6 @@ describe('Shared parts of the lab forms (#138)', () => {
     const preLi = preRun.match(/<li[^>]*data-testid="lab-row-r1"[^>]*>[\s\S]*?<\/li>/)?.[0] ?? '';
     expect(preLi).not.toContain('border-l-[3px]');
     expect(preLi).not.toContain('size-5');
-    expect(preLi).toContain('px-4');
-    expect(preLi).toContain('sm:px-5');
 
     const postRun = html(
       <ResultRows
@@ -379,11 +363,11 @@ describe('Shared parts of the lab forms (#138)', () => {
         ]}
       />
     );
-    // py-2.5 wraps the scrollable [data-code-block="true"] div, which uses max-h-[336px] without py-2.5
-    expect(out).toMatch(/<div class="py-2\.5"><div role="region" data-code-block="true"/);
+    // Padding wraps the scroller to preserve a full row at each snap point.
+    expect(out).toMatch(/<div class="py-[^"]+"><div role="region" data-code-block="true"/);
     const scrollTag = out.match(/<div role="region" data-code-block="true"[^>]*>/)?.[0] ?? '';
     expect(scrollTag).toContain('max-h-[336px]');
-    expect(scrollTag).not.toContain('py-2.5');
+    expect(scrollTag).not.toMatch(/\bpy-/);
     expect(out).toContain('data-code-row="true"');
 
     // Non-scrolling CodeBox separates subsequent named parts with mt-2
