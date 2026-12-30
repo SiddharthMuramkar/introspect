@@ -61,12 +61,16 @@ function makeSnapshot(repoRoot: string, runtime: RuntimeDesignSnapshot = SAMPLE_
 }
 
 describe('Part 6: Design token and layout lock', () => {
-  it('extracts Editorial Obsidian theme tokens, Tailwind steps, and minimal outside-token text sizes and colours from the real repo', () => {
+  it('extracts graphite and glass theme tokens, Tailwind steps, and minimal outside-token text sizes and colours from the real repo', () => {
     const snap = extractStaticDesignSnapshot(process.cwd());
 
     expect(snap.themeTokens['--color-canvas']).toBe('#0d0f12');
-    expect(snap.themeTokens['--color-accent']).toBe('#8cb4e8');
-    expect(snap.themeTokens['--color-ink']).toBe('#eef0f4');
+    expect(snap.themeTokens['--color-accent']).toBe('#98b7db');
+    expect(snap.themeTokens['--color-ink']).toBe('#eceef1');
+    expect(snap.themeTokens['--color-porcelain']).toBe('#f1f0ec');
+    expect(snap.themeTokens['--color-glass-tint']).toBe(
+      'color-mix(in oklab, var(--color-glass-opaque) 88%, transparent)'
+    );
     expect(snap.themeTokens['--color-role-user']).toBe('#83c4e7');
     expect(snap.themeTokens['--font-sans']).toContain('--font-hanken-grotesk');
     expect(snap.themeTokens['--text-ui']).toBe('0.9375rem');
@@ -201,7 +205,7 @@ describe('Part 6: Design token and layout lock', () => {
 
       const cssPath = path.join(tmpDir, 'src/app/globals.css');
       const origCss = await fs.readFile(cssPath, 'utf8');
-      await fs.writeFile(cssPath, origCss.replace('--color-accent: #8cb4e8;', '--color-accent: #ff0000;'), 'utf8');
+      await fs.writeFile(cssPath, origCss.replace('--color-accent: #98b7db;', '--color-accent: #ff0000;'), 'utf8');
 
       await fs.writeFile(
         path.join(tmpDir, 'src/components/Sample.tsx'),
@@ -328,7 +332,7 @@ describe('Part 6: Design token and layout lock', () => {
       const origCss = await fs.readFile(cssPath, 'utf8');
       await fs.writeFile(
         cssPath,
-        origCss.replace('--color-accent: #8cb4e8;', '--color-accent: #90baf0;'),
+        origCss.replace('--color-accent: #98b7db;', '--color-accent: #90baf0;'),
         'utf8'
       );
 

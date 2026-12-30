@@ -15,7 +15,6 @@ import { ControlGroup, TickCards } from './controls';
 import {
   ASK_ABOUT_API_ERROR,
   ASK_ABOUT_REPLY,
-  AskAboutButton,
   GoalLine,
   LabActions,
   LabFrame,
@@ -242,19 +241,17 @@ export function BuildView({ context }: { context: ComponentContext }) {
         actionType="send"
         canAct={!screen.finished && draft.pieces.length > 0}
         actionRef={actRef}
+        askPrompt={screen.answer ? (screen.answer.type === 'error' ? ASK_ABOUT_API_ERROR : ASK_ABOUT_REPLY) : undefined}
         resetRef={resetRef}
       />
       {screen.answer !== null && (
         <div className="space-y-3">
           {screen.answer.type === 'error' ? (
-            <>
-              <ApiErrorBox
-                code={screen.answer.code}
-                why={screen.answer.why ?? ''}
-                boxRef={resultRef}
-              />
-              <AskAboutButton lab={lab} prompt={ASK_ABOUT_API_ERROR} />
-            </>
+            <ApiErrorBox
+              code={screen.answer.code}
+              why={screen.answer.why ?? ''}
+              boxRef={resultRef}
+            />
           ) : (
             <>
               <ClaudeRepliesBox
@@ -267,7 +264,6 @@ export function BuildView({ context }: { context: ComponentContext }) {
                   <PlainLine text={screen.answer.why} />
                 </div>
               )}
-              <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
             </>
           )}
         </div>

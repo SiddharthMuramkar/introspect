@@ -614,10 +614,8 @@ describe('Issue #189 — MockExamsIndexView rendering', () => {
     );
     const card2 = extractByTestId(mainHtml, 'mock-index-card-mock-exam-2');
     expect(card2).toContain('data-suggested="true"');
-    expect(card2).toContain('border-line bg-surface');
     const card3 = extractByTestId(mainHtml, 'mock-index-card-mock-exam-3');
     expect(card3).not.toContain('data-suggested="true"');
-    expect(card3).toContain('border-line bg-surface');
 
     // Reassurance note appends plural sentence on the same line
     expect(stripHtml(extractByTestId(mainHtml, 'mocks-index-nothing-starts-note'))).toBe(
@@ -659,14 +657,8 @@ describe('Issue #189 — MockExamsIndexView rendering', () => {
     expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-3')).toContain(
       'data-suggested="true"'
     );
-    expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-1')).toContain(
-      'border-line bg-surface'
-    );
     expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-1')).not.toContain(
       'data-suggested="true"'
-    );
-    expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-2')).toContain(
-      'border-line bg-surface'
     );
     expect(extractByTestId(mainHtml, 'mock-index-card-mock-exam-2')).not.toContain(
       'data-suggested="true"'

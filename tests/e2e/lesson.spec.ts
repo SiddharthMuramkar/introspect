@@ -3,10 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { expect, test, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
+import { assertCompactLessonNavigation } from '../helpers/lesson-navigation';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -143,44 +145,6 @@ async function authenticateLearner(page: Page, workosUserId: string): Promise<vo
   expect(res).toBe(200);
 }
 
-async function assertBottomBarInViewAndNotOverlapping(
-  page: Page,
-  navTestId: 'step-navigation' | 'quiz-navigation',
-  isMobile: boolean
-): Promise<void> {
-  const layout = await page.evaluate((targetNavTestId) => {
-    const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
-    const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
-    const nav = document.querySelector(`[data-testid="${targetNavTestId}"]`);
-    if (!pane || !bar || !nav) return null;
-    const paneRect = pane.getBoundingClientRect();
-    const barRect = bar.getBoundingClientRect();
-    const navRect = nav.getBoundingClientRect();
-    const askBtn = bar.querySelector('[data-testid="open-tutor-sheet-button"]');
-    const askRect = askBtn ? askBtn.getBoundingClientRect() : null;
-    return {
-      viewportHeight: window.innerHeight,
-      paneBottom: paneRect.bottom,
-      barTop: barRect.top,
-      barBottom: barRect.bottom,
-      navBottom: navRect.bottom,
-      barContainsNav: bar.contains(nav),
-      askVisible: askRect ? askRect.width > 0 && askRect.height > 0 : false,
-      askBottom: askRect?.bottom ?? null,
-    };
-  }, navTestId);
-
-  expect(layout, `${navTestId} missing persistent bottom bar`).not.toBeNull();
-  expect(layout!.barContainsNav).toBe(true);
-  expect(layout!.barTop).toBeGreaterThanOrEqual(layout!.paneBottom - 1);
-  expect(layout!.barBottom).toBeLessThanOrEqual(layout!.viewportHeight + 1);
-  expect(layout!.navBottom).toBeLessThanOrEqual(layout!.viewportHeight + 1);
-  if (isMobile) {
-    expect(layout!.askVisible).toBe(true);
-    expect(layout!.askBottom!).toBeLessThanOrEqual(layout!.viewportHeight + 1);
-  }
-}
-
 async function openTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
   if (!isMobile) return;
   const sheet = page.getByTestId('tutor-sheet');
@@ -203,7 +167,6 @@ interface SourceCardSnapshot {
   title: string;
   headingPath: string;
   excerpt: string;
-  url: string;
   linkText: string;
   linkHref: string;
 }
@@ -341,13 +304,11 @@ async function readSourceCardSnapshot(page: Page): Promise<SourceCardSnapshot> {
     const excerpt = (
       el.querySelector('[data-testid="source-card-excerpt"]')?.textContent ?? ''
     ).trim();
-    const url = (el.querySelector('[data-testid="source-card-url"]')?.textContent ?? '').trim();
     const anchor = el.querySelector('a[href]') as HTMLAnchorElement | null;
     return {
       title,
       headingPath,
       excerpt,
-      url,
       linkText: (anchor?.textContent ?? '').trim(),
       linkHref: anchor?.getAttribute('href') ?? '',
       linkTarget: anchor?.getAttribute('target') ?? '',
@@ -361,7 +322,6 @@ async function readSourceCardSnapshot(page: Page): Promise<SourceCardSnapshot> {
     title: snapshot.title,
     headingPath: snapshot.headingPath,
     excerpt: snapshot.excerpt,
-    url: snapshot.url,
     linkText: snapshot.linkText,
     linkHref: snapshot.linkHref,
   };
@@ -411,8 +371,10 @@ async function assertSourcesStripGeometry(page: Page, isMobile: boolean): Promis
     expect(btn.scrollWidth - btn.clientWidth, `Text clipped inside button: ${btn.text}`).toBeLessThanOrEqual(
       2
     );
-    if (isMobile && btn.testId === 'lesson-sources-more-toggle') {
-      expect(btn.height, 'Toggle touch target height at 390px').toBeGreaterThanOrEqual(24);
+    if (btn.testId === 'lesson-sources-more-toggle') {
+      const minimum = isMobile ? 44 : 40;
+      expect(btn.width, 'Toggle touch target width').toBeGreaterThanOrEqual(minimum);
+      expect(btn.height, 'Toggle touch target height').toBeGreaterThanOrEqual(minimum);
     }
   }
 }
@@ -632,7 +594,33 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     // Issue #87: authored step widget hides its duplicate built-in header
     await expect(step1Surface.locator('h3')).toHaveCount(0);
     // Issue #87 AC #1: persistent bottom bar visible without scrolling and never covers teaching pane
-    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+    await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
+    if (!isMobile) {
+      const projectViewport = page.viewportSize()!;
+      for (const [width, height] of [[1512, 850], [1728, 990]]) {
+        await page.setViewportSize({ width, height });
+        await assertCompactLessonNavigation(page, 'step-navigation', false);
+      }
+      await page.setViewportSize(projectViewport);
+
+      const controls = page.getByTestId('step-navigation').locator('.glass-chrome');
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+      });
+      await expect(controls).toHaveCSS('backdrop-filter', 'none');
+      await expect(controls).toHaveCSS('background-color', /^rgb\(/);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.detach();
+
+      await page.emulateMedia({ forcedColors: 'active' });
+      await expect(controls).toHaveCSS('backdrop-filter', 'none');
+      await expect(controls).toHaveCSS('box-shadow', 'none');
+      await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' });
+      await expect(controls).toHaveCSS('backdrop-filter', 'none');
+      await expect(page.getByTestId('step-next-button')).toHaveCSS('transition-duration', '0s');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
     expect(tutorCalls).toBe(0);
 
     // AC 5: All removed v1 controls, counters, numbered pills bar, and Stage tab bar are GONE
@@ -667,6 +655,25 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(indicatorBox).not.toBeNull();
       expect(indicatorBox!.height).toBeGreaterThanOrEqual(44);
     }
+
+    // The step picker stays legible in forced colors and uses the native popover focus order.
+    await stepIndicator.focus();
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('navigation', { name: 'Lesson steps' });
+    await expect(picker).toBeVisible();
+    await expect(picker).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await page.keyboard.press('Tab');
+    const firstStep = picker.getByRole('button', { name: /An agent is a loop/ });
+    await expect(firstStep).toBeFocused();
+    await expect(firstStep).toHaveCSS('border-top-width', '0px');
+    await expect(firstStep).toHaveCSS('outline-style', 'solid');
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(picker).toHaveCSS('backdrop-filter', 'none');
+    await expect(picker).toHaveCSS('box-shadow', 'none');
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(stepIndicator).toBeFocused();
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
 
     // Keyboard: Enter opens menu with all 4 step titles and Current marker on Step 1; Escape restores focus
     await stepIndicator.focus();
@@ -709,7 +716,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(openMenuBounds.left).toBeGreaterThanOrEqual(0);
     expect(openMenuBounds.right).toBeLessThanOrEqual(openMenuBounds.viewportWidth + 1);
     await page.keyboard.press('Escape');
-    await expect(stepMenu).toHaveCount(0);
+    await expect(stepMenu).toBeHidden();
     await expect(stepIndicator).toHaveAttribute('aria-expanded', 'false');
     await expect(stepIndicator).toBeFocused();
 
@@ -717,7 +724,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.keyboard.press('Space');
     await expect(stepMenu).toBeVisible();
     await stepMenu.getByTestId('step-menu-item-0').click();
-    await expect(stepMenu).toHaveCount(0);
+    await expect(stepMenu).toBeHidden();
     await expect(page.getByTestId('step-title')).toBeFocused();
 
     // Layout check: desktop split (Lesson left, ~400px Tutor right) vs mobile 390px full width + sheet
@@ -791,6 +798,58 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       const sheet = page.getByTestId('tutor-sheet');
       await expect(sheet).toBeVisible();
+      expect(await sheet.evaluate((element) => element.matches(':modal'))).toBe(true);
+      const close = sheet.getByRole('button', { name: 'Close', exact: true });
+      const closeTarget = await close.boundingBox();
+      expect(closeTarget!.height).toBeGreaterThanOrEqual(44);
+      expect(closeTarget!.width).toBeGreaterThanOrEqual(44);
+
+      await expect(sheet.getByTestId('tutor-footer')).toHaveCSS('background-color', /^rgb\(/);
+      await expect(sheet.getByRole('textbox', { name: 'Ask about this step' }))
+        .toHaveCSS('background-color', /^rgb\(/);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+      });
+      await expect(sheet).toHaveCSS('backdrop-filter', 'none');
+      await expect(sheet).toHaveCSS('background-color', /^rgb\(/);
+      const backdrop = (element: Element) => {
+        const style = getComputedStyle(element, '::backdrop');
+        return { filter: style.backdropFilter, background: style.backgroundColor };
+      };
+      expect(await sheet.evaluate(backdrop)).toEqual({
+        filter: 'none',
+        background: expect.stringMatching(/^rgb\(/),
+      });
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await cdp.detach();
+      await page.emulateMedia({ forcedColors: 'active' });
+      await expect(sheet).toHaveCSS('backdrop-filter', 'none');
+      await expect(sheet).toHaveCSS('box-shadow', 'none');
+      expect(await sheet.evaluate(backdrop)).toEqual({
+        filter: 'none',
+        background: expect.stringMatching(/^rgb\(/),
+      });
+      await page.emulateMedia({ forcedColors: 'none' });
+
+      const frame = (await sheet.boundingBox())!;
+      const outsideSheetY = frame.y / 2;
+      await page.mouse.move(frame.x + frame.width / 2, frame.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(frame.x + frame.width / 2, outsideSheetY, { steps: 3 });
+      await page.mouse.up();
+      await expect(sheet).toBeVisible();
+
+      await page.mouse.click(frame.x + frame.width / 2, outsideSheetY);
+      await expect(sheet).toHaveCount(0);
+      await expect(askBtn).toBeFocused();
+
+      // Touch activation can open the sheet without focusing its trigger first.
+      await page.getByTestId('step-next-button').focus();
+      await askBtn.evaluate((button) => (button as HTMLButtonElement).click());
+      await close.focus();
+      await page.keyboard.press('Shift+Tab');
+      expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
       await expect(sheet.getByTestId('message-assistant').first()).toContainText(
         "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       );
@@ -801,10 +860,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       const scrollAfterClose = await lessonPane.evaluate((el) => el.scrollTop);
       expect(Math.abs(scrollAfterClose - scrollBeforeSheet)).toBeLessThanOrEqual(2);
-      const focusedAfterClose = await page.evaluate(() =>
-        document.activeElement?.getAttribute('data-testid')
-      );
-      expect(focusedAfterClose).toBe('open-tutor-sheet-button');
+      await expect(askBtn).toBeFocused();
     }
 
     // AC 4: Named document sources appear under the widget and open the source card
@@ -842,6 +898,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(nextStepBody.progress?.completedBeats).toEqual([0]);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('Deciding when the loop ends');
+    const proseCode = page.getByTestId('step-explanation').locator('code:not(pre code)').first();
+    await expect(proseCode).toBeVisible();
+    await expect(proseCode).toHaveCSS('border-top-width', '0px');
+    await expect(proseCode).toHaveCSS('backdrop-filter', 'none');
     await expect(
       page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_stop_rule_lab')
     ).toBeVisible();
@@ -851,7 +911,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       scrollTop: document.querySelector('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1,
     }));
     expect(step2FocusAndScroll).toEqual({ activeTestId: 'step-title', scrollTop: 0 });
-    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+    await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
     expect(tutorCalls).toBe(0);
 
     // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
@@ -887,7 +947,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-menu-item-1')).toHaveAttribute('aria-current', 'step');
     await expect(page.getByTestId('step-menu-item-1')).toContainText('Current');
     await page.getByTestId('step-menu-item-3').click();
-    await expect(page.getByTestId('step-menu-list')).toHaveCount(0);
+    await expect(page.getByTestId('step-menu-list')).toBeHidden();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
       'Putting a limit on rounds'
@@ -895,7 +955,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     ).toBe('step-title');
-    await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+    await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
     const limitCard = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_round_limit_lab');
     await expect(limitCard).toBeVisible();
     await expect(limitCard).toContainText('eight warehouses');
@@ -963,7 +1023,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(
         await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
       ).toBe('step-title');
-      await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
+      await assertCompactLessonNavigation(page, 'step-navigation', isMobile);
 
       // Issue #87 #1: failed step transition shows its error alert inside the persistent bottom bar
       await page.route('**/api/lesson/progress', async (route) => {
@@ -992,6 +1052,136 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('keeps the step picker legible over content and strengthens the scroll cue on request', async ({
+    page,
+  }, testInfo) => {
+    await authenticateLearner(page, `wos_e2e_reading_${testInfo.project.name}_${Date.now()}`);
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    const pane = page.getByTestId('lesson-teaching-pane');
+    await expect(page.getByTestId('step-title')).toBeVisible();
+    if (testInfo.project.name === 'desktop-chrome') {
+      const originalViewport = page.viewportSize()!;
+      for (const viewport of [{ width: 1512, height: 850 }, { width: 1728, height: 990 }]) {
+        await page.setViewportSize(viewport);
+        const widths = await pane.locator(':scope > div').first().evaluate((el) => {
+          const style = getComputedStyle(el);
+          const outerWidth = el.getBoundingClientRect().width;
+          return {
+            outerWidth,
+            innerWidth: outerWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight),
+          };
+        });
+        expect(widths).toEqual({ outerWidth: 768, innerWidth: 712 });
+        expect((await page.getByTestId('workspace-tutor-pane').boundingBox())?.width).toBe(400);
+      }
+      await page.setViewportSize(originalViewport);
+    }
+    const trigger = page.getByTestId('step-indicator');
+    const picker = page.getByRole('navigation', { name: 'Lesson steps' });
+    await trigger.focus();
+    await trigger.press('Space');
+    await expect(picker).toBeVisible();
+
+    const firstRow = picker.getByTestId('step-menu-item-0');
+    const rowHeight = (await firstRow.boundingBox())?.height ?? 0;
+    expect(rowHeight).toBeGreaterThanOrEqual(testInfo.project.name === 'mobile-390' ? 44 : 40);
+    const triggerBox = (await trigger.boundingBox())!;
+    const pickerBox = (await picker.boundingBox())!;
+    expect(pickerBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+    expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+    // Simulate a light surface under the menu and sample the composited pixels beside a row title.
+    await pane.evaluate((el) => {
+      const content = document.createElement('div');
+      content.id = 'step-picker-contrast-sample';
+      content.style.cssText = 'position:fixed;inset:0;background:white;z-index:100;pointer-events:none';
+      el.append(content);
+    });
+    const screenshot = await page.screenshot({ animations: 'disabled', scale: 'css' });
+    const row = picker.getByTestId('step-menu-item-1');
+    await row.focus();
+    const rowBox = (await row.boundingBox())!;
+    const colors = await row.evaluate(async (el, { png, x, y }) => {
+      const image = new Image();
+      image.src = png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const backdrop = context.getImageData(x, y, 1, 1).data;
+      const sample = (color: string) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data);
+      };
+      const scrollColors = getComputedStyle(document.querySelector('[data-testid="lesson-teaching-pane"]')!)
+        .scrollbarColor.match(/rgb\([^)]*\)/g)!;
+      return {
+        backdrop: Array.from(backdrop),
+        text: sample(getComputedStyle(el).color),
+        edge: sample(getComputedStyle(el.closest('nav')!).borderColor),
+        focus: sample(getComputedStyle(el).outlineColor),
+        scrollbarThumb: sample(scrollColors[0]),
+        scrollbarTrack: sample(scrollColors[1]),
+      };
+    }, {
+      png: `data:image/png;base64,${screenshot.toString('base64')}`,
+      x: Math.floor(rowBox.x + rowBox.width - 6),
+      y: Math.floor(rowBox.y + rowBox.height / 2),
+    });
+    expect(colors.backdrop[0]).toBeGreaterThan(32);
+    expect(contrastRatio(colors.text, colors.backdrop)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors.edge, colors.backdrop)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colors.focus, colors.backdrop)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colors.scrollbarThumb, colors.scrollbarTrack)).toBeGreaterThanOrEqual(3);
+    await page.locator('#step-picker-contrast-sample').evaluate((el) => el.remove());
+
+    const defaultScrollbar = await pane.evaluate((el) => getComputedStyle(el).scrollbarColor);
+    const media = await page.context().newCDPSession(page);
+    await media.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-transparency', value: 'reduce' },
+        { name: 'prefers-contrast', value: 'more' },
+      ],
+    });
+    await expect(picker).toHaveCSS('backdrop-filter', 'none');
+    await expect(picker).toHaveCSS('background-color', 'rgb(24, 27, 32)');
+    expect(await pane.evaluate((el) => getComputedStyle(el).scrollbarColor)).not.toBe(defaultScrollbar);
+    await media.detach();
+
+    await page.mouse.click(4, 4);
+    await expect(picker).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    if (testInfo.project.name === 'mobile-390') {
+      await page.addStyleTag({ content: `
+        html { font-size: 32px; }
+        .lesson-reading-pane :is(h1, h2, p, button, a, span) {
+          line-height: 1.5 !important;
+          letter-spacing: 0.12em !important;
+          word-spacing: 0.16em !important;
+        }
+        .lesson-reading-pane p { margin-block-end: 2em !important; }
+      ` });
+      await trigger.press('Space');
+      await expect(picker).toBeVisible();
+      const enlargedTrigger = (await trigger.boundingBox())!;
+      const enlargedPicker = (await picker.boundingBox())!;
+      expect(enlargedPicker.x).toBeGreaterThanOrEqual(0);
+      expect(enlargedPicker.x + enlargedPicker.width).toBeLessThanOrEqual(390);
+      expect(enlargedPicker.y).toBeGreaterThanOrEqual(0);
+      expect(enlargedPicker.y + enlargedPicker.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+      expect(
+        enlargedPicker.y >= enlargedTrigger.y + enlargedTrigger.height ||
+        enlargedPicker.y + enlargedPicker.height <= enlargedTrigger.y
+      ).toBe(true);
+      expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
   });
 
   test('gives a second try on a step check by keyboard, and a slow draft save does not undo the first (#106)', async ({
@@ -1049,6 +1239,8 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(feedback).toContainText('try once more');
     await expect(wrong.locator('input')).toBeDisabled();
     await expect(wrong.locator('input')).not.toBeChecked();
+    await expect(wrong.getByText('Tried', { exact: true })).toBeVisible();
+    await expect(wrong).toHaveCSS('opacity', '1');
     const borderOf = (option: typeof wrong) =>
       option.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await borderOf(wrong)).not.toBe(await borderOf(right));
@@ -1222,7 +1414,8 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(sourceCard).toBeVisible();
     await expect(sourceCard).toContainText('Claude Agent SDK — Hooks');
     await expect(sourceCard).toContainText('Claude Agent SDK Hooks > Hook Outputs');
-    await expect(sourceCard.getByTestId('source-card-url')).toContainText(
+    await expect(sourceCard.getByRole('link', { name: 'Read official docs' })).toHaveAttribute(
+      'href',
       'https://code.claude.com/docs/en/agent-sdk/hooks#outputs'
     );
     await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText(
@@ -2169,6 +2362,20 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await openTutorIfMobile(page, isMobile);
 
+    // Starters follow the opener inside the scrolling conversation and leave the footer compact.
+    const conversation = page.getByRole('region', { name: 'Tutor conversation' });
+    const starters = conversation.getByRole('region', { name: 'Suggested questions' });
+    await expect(starters).toBeVisible();
+    const starterTarget = (await starters.getByRole('button').first().boundingBox())!;
+    expect(starterTarget.height).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
+    expect(await conversation.evaluate((element) => {
+      const opener = element.querySelector('[data-message-kind="opener"]');
+      const questions = element.querySelector('[data-testid="tutor-starters"]');
+      return !!(opener && questions && opener.compareDocumentPosition(questions) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })).toBe(true);
+    await expect(page.getByTestId('tutor-footer').getByTestId('tutor-starter-0')).toHaveCount(0);
+    expect((await page.getByTestId('tutor-footer').boundingBox())!.height).toBeLessThanOrEqual(120);
+
     // 1. Fresh step shows all 3 suggested questions unfolded, no toggle button, and Show me another way visible
     await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
@@ -2180,6 +2387,17 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('show-another-way-button')).toBeVisible();
     await expect(page.getByTestId('show-another-way-button')).toHaveText('Show me another way');
 
+    const composer = page.getByRole('textbox', { name: 'Ask about this step' });
+    await composer.fill('Composing an unsent question');
+    await composer.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await composer.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+    await expect(composer).toHaveValue('Composing an unsent question');
+    await expect(page.getByTestId('message-user')).toHaveCount(0);
+    await composer.press('End');
+    await composer.press('Shift+Enter');
+    await expect(composer).toHaveValue('Composing an unsent question\n');
+    await composer.fill('');
+
     // 2. Activating a starter via keyboard folds starters and moves focus to composer (never document.body)
     await page.getByTestId('tutor-starter-0').focus();
     await page.keyboard.press('Enter');
@@ -2189,6 +2407,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const showAnotherBtn = page.getByTestId('show-another-way-button');
     await expect(toggleBtn).toBeVisible();
     await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    const questionsId = await toggleBtn.getAttribute('aria-controls');
+    expect(questionsId).toBeTruthy();
+    expect(await page.evaluate((id) => document.getElementById(id!)?.hidden, questionsId)).toBe(true);
     await expect(toggleBtn).toHaveText('Suggested questions');
     await expect(showAnotherBtn).toBeVisible();
     await expect(showAnotherBtn).toHaveText('Show me another way');
@@ -2614,7 +2835,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
     const cardSnap = await readSourceCardSnapshot(page);
     expect(cardSnap.title).toBe('Anthropic Research — Building Effective Agents');
-    expect(cardSnap.url).toBe(
+    expect(cardSnap.linkHref).toBe(
       'https://www.anthropic.com/research/building-effective-agents#workflows-and-agents'
     );
     expect(cardSnap.excerpt).toContain('dynamically direct their own tool usage');
@@ -2818,8 +3039,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(stripCard1.title).toBe('Claude Agent SDK — The Agent Loop');
     expect(stripCard1.headingPath).toBe('Agent SDK > The Agent Loop');
     expect(stripCard1.excerpt).toContain('until stop_reason is end_turn');
-    expect(stripCard1.url).toBe('https://code.claude.com/docs/en/agent-sdk/agent-loop#overview');
-    expect(stripCard1.linkHref).toBe(stripCard1.url);
+    expect(stripCard1.linkHref).toBe('https://code.claude.com/docs/en/agent-sdk/agent-loop#overview');
     expect(stripCard1.linkText).toBe('Read official docs');
 
     // Switching to another visible source updates SourceCard cleanly without stale content
@@ -2837,7 +3057,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
     const stripCard3 = await readSourceCardSnapshot(page);
     expect(stripCard3.title).toBe('Claude API — Handle Tool Calls and Errors');
-    expect(stripCard3.url).toBe(
+    expect(stripCard3.linkHref).toBe(
       'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#tool-results'
     );
     await page.locator('#source-card button[popovertargetaction="hide"]').click();
@@ -2862,11 +3082,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
     const stripCard5 = await readSourceCardSnapshot(page);
     expect(stripCard5.title).toBe('Anthropic Research — Building Effective Agents');
-    expect(stripCard5.url).toBe(
+    expect(stripCard5.linkHref).toBe(
       'https://www.anthropic.com/research/building-effective-agents#workflows-and-agents'
     );
     expect(stripCard5.excerpt).toContain('dynamically direct their own tool usage');
-    expect(stripCard5.linkHref).toBe(stripCard5.url);
     await page.keyboard.press('Escape');
     await expect(page.locator('#source-card')).not.toBeVisible();
 
@@ -2894,6 +3113,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const pill1 = lastReply.locator('button.citation-pill[data-citation-index="1"]');
     const pill5 = lastReply.locator('button.citation-pill[data-citation-index="5"]');
     await expect(pill1).toBeVisible();
+    const citationTarget = (await pill1.boundingBox())!;
+    expect(citationTarget.width).toBeGreaterThanOrEqual(24);
+    expect(citationTarget.height).toBeGreaterThanOrEqual(24);
     await expect(pill1).toHaveAttribute(
       'aria-label',
       'Source 1: Claude Agent SDK — The Agent Loop'
@@ -2911,6 +3133,39 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
     const tutorCard1 = await readSourceCardSnapshot(page);
     expect(tutorCard1).toEqual(stripCard1);
+
+    const popover = page.locator('#source-card');
+    const sourceColors = await popover.evaluate((element) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d')!;
+      const sample = (color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      };
+      sample('white');
+      const background = sample(getComputedStyle(element).backgroundColor);
+      return { background, text: sample(getComputedStyle(element.querySelector('a')!).color) };
+    });
+    expect(contrastRatio(sourceColors.text, sourceColors.background)).toBeGreaterThanOrEqual(4.5);
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(popover).toHaveCSS('background-color', /^rgb\(/);
+    await expect(popover).toHaveCSS('backdrop-filter', 'none');
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    await cdp.detach();
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(popover).toHaveCSS('backdrop-filter', 'none');
+    await expect(popover).toHaveCSS('box-shadow', 'none');
+    const motionDuration = await popover.evaluate((element) =>
+      Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat))
+    );
+    expect(motionDuration).toBeLessThanOrEqual(0.00001);
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
 
     const cardInViewport = await page.locator('#source-card').evaluate((el) => {
       const r = el.getBoundingClientRect();

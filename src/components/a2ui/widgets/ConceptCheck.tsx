@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { Bug, CheckCircle2, Code2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import type {
   ConceptCheckFirstAttempt,
   ConceptCheckGradingResult,
@@ -20,7 +20,7 @@ import {
   normalizeLessonActionError,
 } from '@/lib/a2ui/step-resilience';
 import {
-  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   highlightCodeLine,
   InlineText,
   isRecord,
@@ -581,7 +581,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       data-surface-id={surfaceId}
       data-check-kind={checkKind}
       data-attempt-state={isFinished ? 'finished' : isBetweenTries ? 'second_try' : 'unanswered'}
-      className="panel min-w-0 border-[color:var(--ccaf-surface-border)] bg-[var(--ccaf-surface-bg)] p-4 sm:p-5"
+      className="teaching-widget min-w-0 border-t border-line bg-surface p-3 sm:px-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!isFinished && !isBusy) void handleSubmit();
@@ -601,8 +601,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
               </span>
             )}
             {checkKind === 'spot_the_bug' && (
-              <span className="inline-flex items-center gap-1 text-note font-medium text-ink-muted">
-                <Bug className="size-3.5 text-ink-faint" aria-hidden="true" />
+              <span className="text-note font-medium text-ink-muted">
                 Spot the bug
               </span>
             )}
@@ -621,11 +620,10 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       {codeSnippet && codeLanguageMeta && (
         <div
           id={codeSnippetId}
-          className={`${showHeaderRow ? 'mt-3 ' : ''}overflow-hidden rounded-xl border border-line bg-canvas`}
+          className={`${showHeaderRow ? 'mt-3 ' : ''}overflow-hidden rounded-md bg-canvas`}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2 text-note">
-            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-              <Code2 className="size-3.5 shrink-0 text-ink-faint" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-note">
+            <span className="font-medium text-ink-muted">
               {codeLanguageMeta.label}
             </span>
             <span className="text-note text-ink-faint tabular-nums">
@@ -646,7 +644,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 <div key={lineIdx} className="flex min-w-0 px-3">
                   <span
                     aria-hidden="true"
-                    className="mr-4 w-7 shrink-0 select-none text-right text-ink-faint tabular-nums"
+                    className="mr-4 w-7 shrink-0 select-none text-right font-sans text-ink-faint tabular-nums"
                   >
                     {lineIdx + 1}
                   </span>
@@ -663,12 +661,12 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       <fieldset
         disabled={isFinished || isBusy || isCheckingAgain}
         aria-describedby={codeSnippet && codeLanguageMeta ? codeSnippetId : undefined}
-        className={`${showHeaderRow || Boolean(codeSnippet && codeLanguageMeta) ? 'mt-4 ' : ''}min-w-0 w-full`}
+        className={`${showHeaderRow || Boolean(codeSnippet && codeLanguageMeta) ? 'mt-3 ' : ''}min-w-0 w-full`}
       >
         <legend className="text-body leading-snug font-medium break-words text-ink">
           <InlineText text={prompt} />
         </legend>
-        <div className="mt-4 flex min-w-0 flex-col gap-2.5">
+        <div className="mt-2 flex min-w-0 flex-col">
           {options.map((opt, idx) => {
             const isChecked = selectedIds.includes(opt.id);
             const isCorrectOpt = Boolean(grading && correctSet.has(opt.id));
@@ -676,7 +674,6 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             const isRightPicked = isCorrectOpt && wasPicked;
             const isMissedCorrect = isCorrectOpt && !wasPicked;
             const isWrongPick = Boolean(grading && wasPicked && !isCorrectOpt);
-            const isUnselectedDistractor = Boolean(grading && !isCorrectOpt && !wasPicked);
             const isTriedBetween = Boolean(isBetweenTries && triedSet.has(opt.id));
             const isSingleTriedLocked = isTriedBetween && checkKind !== 'multi_select';
             const letterBadge = String.fromCharCode(65 + idx);
@@ -693,21 +690,10 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                     ? 'tried'
                     : undefined;
 
-            const chipClass =
-              isRightPicked || isMissedCorrect
-                ? 'border-line bg-raised text-ok'
-                : isWrongPick || isSingleTriedLocked
-                  ? 'border-line bg-raised text-bad'
-                  : !grading && isChecked
-                    ? 'border-accent bg-raised text-ink'
-                    : 'border-line bg-raised text-ink-muted';
-
             return (
               <label
                 key={opt.id}
-                className={`choice min-w-0 transition-colors ${
-                  isUnselectedDistractor || isSingleTriedLocked ? 'opacity-80' : ''
-                }`}
+                className="choice teaching-choice min-w-0"
                 data-testid={`concept-check-option-${opt.id}`}
                 data-display-letter={letterBadge}
                 data-result={resultAttr}
@@ -727,7 +713,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 />
                 <span
                   aria-hidden="true"
-                  className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold transition-colors ${chipClass}`}
+                  className="shrink-0 text-note font-semibold text-ink-muted"
                 >
                   {letterBadge}
                 </span>
@@ -772,7 +758,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                     </span>
                   )}
                   {optionRationale && (
-                    <span className="mt-2 block border-t border-line pt-1.5 text-note text-ink-muted">
+                    <span className="mt-1 block text-ui text-ink-muted">
                       <InlineText text={optionRationale} />
                     </span>
                   )}
@@ -793,7 +779,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {isBetweenTries && firstAttempt && (
-          <div className="mt-5 flex items-start gap-3 rounded-lg border border-line border-l-2 border-l-bad bg-raised px-4 py-3">
+          <div className="mt-3 flex items-start gap-2.5 border-s-2 border-bad bg-raised px-3 py-2">
             <XCircle className="mt-0.5 size-5 shrink-0 text-bad" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-bad">
@@ -808,8 +794,8 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
         {grading && (
           <div
-            className={`mt-5 flex items-start gap-3 rounded-lg border border-line border-l-2 bg-raised px-4 py-3 ${
-              grading.isCorrect ? 'border-l-ok' : 'border-l-bad'
+            className={`mt-3 flex items-start gap-2.5 border-s-2 bg-raised px-3 py-2 ${
+              grading.isCorrect ? 'border-ok' : 'border-bad'
             }`}
           >
             {grading.isCorrect ? (
@@ -849,7 +835,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         </div>
       )}
 
-      <div className="mt-5 empty:hidden">
+      <div className="mt-3 empty:hidden">
         <TutorNote state={grading ? { ...ccState, hint: undefined } : ccState} />
       </div>
 
@@ -858,21 +844,21 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
           role="status"
           aria-live="polite"
           data-testid="concept-check-checking-again"
-          className="mt-5 border-l-2 border-line-strong pl-4 text-ui text-ink-muted"
+          className="mt-3 border-l-2 border-line-strong pl-4 text-ui text-ink-muted"
         >
           <p>{QUIZ_CHECKING_AGAIN_MESSAGE}</p>
         </div>
       )}
 
       {!isCheckingAgain && rpcError && (
-        <div className="mt-5">
+        <div className="mt-3">
           <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="concept-check-error">
             {rpcError.message}
           </WidgetError>
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         {grading ? (
           <button
             key="discuss"
@@ -880,7 +866,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             type="button"
             onClick={handleDiscuss}
             aria-disabled={callbacks.isTutorStreaming || undefined}
-            className={`btn-secondary ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
+            className={`teaching-target btn-quiet ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
           >
             Discuss with tutor
           </button>

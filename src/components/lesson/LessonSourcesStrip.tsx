@@ -13,10 +13,10 @@ export interface LessonSourcesStripProps {
 }
 
 const SOURCE_LINK_CLASS =
-  'inline-flex min-h-11 max-w-full items-center break-words text-left text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink-muted sm:inline sm:min-h-0';
+  'inline-flex min-h-11 max-w-full items-center break-words text-left text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink hover:decoration-ink-muted sm:pointer-fine:inline sm:pointer-fine:min-h-0';
 
 const TOGGLE_BUTTON_CLASS =
-  'inline-flex min-h-11 max-w-full items-center rounded-md border border-line-strong bg-raised px-3 py-2 text-left text-note font-medium text-ink-muted transition-colors hover:border-ink-muted hover:bg-raised-hover hover:text-ink sm:min-h-6 sm:px-2 sm:py-0.5';
+  'btn-quiet min-h-11 min-w-11 max-w-full rounded-sm text-left text-note wrap-anywhere underline decoration-line-strong underline-offset-4 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10';
 
 export function LessonSourcesStrip({
   stepKey,
@@ -43,9 +43,9 @@ export function LessonSourcesStrip({
     <section
       aria-label="Step sources"
       data-testid="lesson-sources"
-      className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 text-note text-ink-faint"
+      className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-note text-ink-faint"
     >
-      <span className="shrink-0">Sources:</span>
+      <span className="shrink-0 font-semibold text-ink-muted">Sources:</span>
       {visibleSources.map((source, idx) => (
         <React.Fragment key={`${source.docSlug}-${source.index}`}>
           {idx > 0 && <span aria-hidden="true">·</span>}

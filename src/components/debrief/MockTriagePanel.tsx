@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Layers, MessageSquare, Target } from 'lucide-react';
 import { InlineText } from '@/components/a2ui/widgets/shared';
+import { ScoreMeter } from '@/components/assessments/ScoreMeter';
 import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
 import type {
   DebriefMockScenarioOverviewDTO,
@@ -13,14 +14,8 @@ import type {
 import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import {
-  getScoreBarClass,
-  getScoreTagClass,
   getScoreTextClass,
 } from '@/lib/ui/score-bands';
-
-function clampPct(pct: number): number {
-  return Math.max(0, Math.min(100, pct));
-}
 
 export interface MockTriagePanelProps {
   mockSummary: DebriefMockSummaryDTO;
@@ -59,11 +54,11 @@ export function MockTriagePanel({
   return (
     <div data-testid="debrief-mock-triage-panel" className="space-y-6">
       {/* Attempt Kind + Expiry Status Strip */}
-      <div className="flex flex-wrap items-center gap-2 text-note">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note">
         <span
           data-testid="debrief-mock-attempt-kind"
           data-attempt-kind={mockSummary.attemptKind}
-          className={`tag ${mockSummary.isFirstAttempt ? 'text-ink' : 'text-ink-muted'}`}
+          className={`font-medium ${mockSummary.isFirstAttempt ? 'text-ink' : 'text-ink-muted'}`}
         >
           {mockSummary.isFirstAttempt ? 'First attempt' : 'Practice'}
         </span>
@@ -71,7 +66,7 @@ export function MockTriagePanel({
         {mockSummary.autoSubmittedOnExpiry && (
           <span
             data-testid="debrief-mock-expiry-badge"
-            className="tag text-warn"
+            className="font-medium text-warn"
           >
             Auto-submitted at time limit
           </span>
@@ -98,7 +93,7 @@ export function MockTriagePanel({
                 <InlineText text={cluster.summary} />
               </p>
             </div>
-            <span className={`${getScoreTagClass(clusterAccuracyPct)} shrink-0 font-semibold`}>
+            <span className={`${getScoreTextClass(clusterAccuracyPct)} shrink-0 text-note font-semibold tabular-nums`}>
               {cluster.missedInCluster}/{cluster.totalInCluster} missed
             </span>
           </div>
@@ -123,7 +118,7 @@ export function MockTriagePanel({
                   {ts.topicHref && (
                     <Link
                       href={ts.topicHref}
-                      className="inline-flex min-h-11 items-center text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-6"
+                      className="inline-flex min-h-11 items-center text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
                     >
                       Study topic
                     </Link>
@@ -216,15 +211,7 @@ export function MockTriagePanel({
                     </span>
                   </div>
                 </div>
-                <div
-                  aria-hidden="true"
-                  className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
-                >
-                  <div
-                    className={`h-full rounded-full ${getScoreBarClass(row.accuracyPct)}`}
-                    style={{ width: `${clampPct(row.accuracyPct)}%` }}
-                  />
-                </div>
+                <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-full" />
               </li>
             ))}
           </ul>
@@ -344,7 +331,7 @@ export function MockTriagePanel({
                         <Link
                           href={ev.topicHref}
                           data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
-                          className="inline-flex min-h-11 items-center gap-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-6"
+                          className="inline-flex min-h-11 items-center gap-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
                         >
                           <span>Study topic</span>
                           <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />

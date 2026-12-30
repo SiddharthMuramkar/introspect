@@ -7,6 +7,9 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
+import { textContrast } from './helpers/text-contrast';
+import { expectWidgetTextReflow } from './helpers/widget-reflow';
+
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
@@ -300,7 +303,17 @@ test.describe('Ticket #170 — Request Lab, order the parts (Lesson 5.1.1 Step 4
       0
     );
 
-    await expect(widget.getByTestId('lab-part-pitches').getByTestId('lab-move-up')).toBeDisabled();
+    await expectWidgetTextReflow(widget);
+
+    const disabledUp = widget.getByTestId('lab-part-pitches').getByTestId('lab-move-up');
+    await expect(disabledUp).toBeDisabled();
+    expect(await textContrast(disabledUp)).toBeGreaterThanOrEqual(4.5);
+    const targetSize = testInfo.project.name === 'mobile-390' ? 44 : 40;
+    for (const move of await widget.getByRole('button', { name: /^(Up|Down):/ }).all()) {
+      const target = await move.boundingBox();
+      expect(target?.width).toBeGreaterThanOrEqual(targetSize);
+      expect(target?.height).toBeGreaterThanOrEqual(targetSize);
+    }
     await expect(widget.getByTestId('lab-part-pitches').getByTestId('lab-move-down')).toBeEnabled();
     await expect(widget.getByTestId('lab-part-rules').getByTestId('lab-move-up')).toBeEnabled();
     await expect(widget.getByTestId('lab-part-rules').getByTestId('lab-move-down')).toBeEnabled();

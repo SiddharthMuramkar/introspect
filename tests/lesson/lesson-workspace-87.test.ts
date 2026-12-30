@@ -336,7 +336,7 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
     expect(signedInMulti).toContain('href="/topics/topic-1-1"');
     expect(signedInMulti).toContain('data-testid="lesson-topic-link"');
     expect(signedInMulti).toContain('Lesson 1 of 2');
-    expect(signedInMulti).toMatch(/<h1[^>]*class="[^"]*text-ui[^"]*text-ink-muted[^"]*"[^>]*>How an agent knows when to stop<\/h1>/);
+    expect(signedInMulti).toMatch(/<h1[^>]*class="[^"]*text-ui[^"]*"[^>]*>How an agent knows when to stop<\/h1>/);
     expect(signedInMulti).not.toMatch(/<h1[^>]*text-display/);
 
     // Signed-in, single-lesson Topic -> link, count OMITTED
@@ -618,7 +618,6 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
       })
     );
     expect(stepBarHtml).toContain('data-testid="lesson-bottom-bar"');
-    expect(stepBarHtml).toContain('shrink-0 border-t border-line');
     expect(stepBarHtml).toContain('data-testid="step-navigation"');
     expect(stepBarHtml).toContain('data-testid="step-back-button"');
     expect(stepBarHtml).toContain('data-testid="step-next-button"');

@@ -8,9 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import Link from 'next/link';
 import type { UIMessage } from 'ai';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   CitationRecord,
   LessonQuizQuestionMetaDTO,
@@ -26,6 +24,7 @@ import {
   TutorStreamSilenceError,
   buildOrderedTutorTranscript,
   describeRequestError,
+  extractAssessmentLockFrom403,
   extractDegradationNotice,
   readTutorStream,
   type DegradationNoticeState,
@@ -41,24 +40,28 @@ import {
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
 import { SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
-import { trapDialogTabKey } from '@/components/assessments/runner-sync';
 import { TopNav } from '@/components/chrome/TopNav';
+import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import {
+  LESSON_BOTTOM_BAR_NAV_CLASS,
+  LESSON_BOTTOM_BAR_ROW_CLASS,
   LESSON_BOTTOM_BAR_SHELL_CLASS,
-  MOBILE_ASK_TUTOR_BUTTON_CLASS,
-  MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS,
+  LESSON_SCROLL_PADDING_CLASS,
   TUTOR_COMPOSER_SHELL_CLASS,
   TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
+import { LessonMobileTutorButton } from '@/components/lesson/LessonMobileTutorButton';
 import {
   LessonEndScreen,
+  LessonQuizNavButtons,
   LessonQuizPanel,
-  computeLessonQuizProgress,
 } from '@/components/lesson/LessonQuizPanel';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
+import { TutorMobileSheet } from '@/components/lesson/TutorMobileSheet';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
+import type { ActiveAssessmentAttemptSummary, AssessmentGateStatusDTO } from '@/lib/assessments/types';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import type {
   RecallAnswerRevealDTO,
@@ -129,6 +132,8 @@ export function RecallQuestionsWorkspace({
   const [localInterruptedTurn, setLocalInterruptedTurn] =
     useState<LocalInterruptedTurnState | null>(null);
   const [tutorBusy, setTutorBusy] = useState(false);
+  const [assessmentLock, setAssessmentLock] = useState<ActiveAssessmentAttemptSummary | null>(null);
+  const [checkingLock, setCheckingLock] = useState(false);
   const [turnError, setTurnError] = useState<string | null>(null);
   const [turnSignedOut, setTurnSignedOut] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -138,13 +143,16 @@ export function RecallQuestionsWorkspace({
 
   const [isDesktop, setIsDesktop] = useState(true);
   const [tutorSheetOpen, setTutorSheetOpen] = useState(false);
+  const [mobileTutorUnreadCount, setMobileTutorUnreadCount] = useState(0);
 
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const quizHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const quizProgressRef = useRef<HTMLParagraphElement | null>(null);
   const endHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
-  const tutorSheetRef = useRef<HTMLDivElement | null>(null);
+  const tutorSheetRef = useRef<HTMLDialogElement | null>(null);
+  const savedReadingScrollTop = useRef(0);
+  const savedTutorTrigger = useRef<HTMLElement | null>(null);
   const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -171,6 +179,7 @@ export function RecallQuestionsWorkspace({
     questions,
     questionIndex,
     tutorBusy,
+    assessmentLock,
     isDesktop,
     tutorSheetOpen,
   });
@@ -179,6 +188,7 @@ export function RecallQuestionsWorkspace({
     questions,
     questionIndex,
     tutorBusy,
+    assessmentLock,
     isDesktop,
     tutorSheetOpen,
   };
@@ -191,26 +201,11 @@ export function RecallQuestionsWorkspace({
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  useEffect(() => {
-    if (!tutorSheetOpen || isDesktop) return;
-    const sheetEl = tutorSheetRef.current;
-    sheetEl?.focus({ preventScroll: true });
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (document.getElementById(SOURCE_CARD_ID)?.matches(':popover-open')) {
-          return;
-        }
-        e.preventDefault();
-        setTutorSheetOpen(false);
-        openTutorSheetBtnRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      if (e.key === 'Tab' && sheetEl) {
-        trapDialogTabKey(e, sheetEl);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+  useLayoutEffect(() => {
+    const sheet = tutorSheetRef.current;
+    if (!sheet || sheet.open) return;
+    sheet.showModal();
+    composerRef.current?.focus({ preventScroll: true });
   }, [tutorSheetOpen, isDesktop]);
 
   useEffect(() => {
@@ -250,14 +245,59 @@ export function RecallQuestionsWorkspace({
     [questions]
   );
 
-  const openTutorSheet = useCallback(() => {
+  const openTutorSheet = useCallback((trigger?: HTMLElement | null) => {
+    if (stateRef.current.isDesktop || stateRef.current.tutorSheetOpen) return;
+    const active = document.activeElement;
+    savedTutorTrigger.current = trigger ?? (active instanceof HTMLElement ? active : null);
+    savedReadingScrollTop.current = lessonScrollRef.current?.scrollTop ?? 0;
+    setMobileTutorUnreadCount(0);
     setTutorSheetOpen(true);
   }, []);
 
   const closeTutorSheet = useCallback(() => {
+    tutorSheetRef.current?.close();
     setTutorSheetOpen(false);
-    openTutorSheetBtnRef.current?.focus({ preventScroll: true });
+    const scrollTop = savedReadingScrollTop.current;
+    const trigger = savedTutorTrigger.current;
+    requestAnimationFrame(() => {
+      if (stateRef.current.tutorSheetOpen) return;
+      if (lessonScrollRef.current) lessonScrollRef.current.scrollTop = scrollTop;
+      const focusTarget = trigger?.isConnected ? trigger : openTutorSheetBtnRef.current;
+      focusTarget?.focus({ preventScroll: true });
+    });
   }, []);
+
+  const checkAssessmentLock = useCallback(async () => {
+    setCheckingLock(true);
+    try {
+      const response = await fetch('/api/assessments/gate-status', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (response.ok) {
+        const status = (await response.json()) as AssessmentGateStatusDTO;
+        setAssessmentLock(status.activeAttempt ?? null);
+      }
+    } catch {
+      // Keep the last confirmed lock until the status can be checked again.
+    } finally {
+      setCheckingLock(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const recheck = () => {
+      if (stateRef.current.assessmentLock && document.visibilityState === 'visible') {
+        void checkAssessmentLock();
+      }
+    };
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [checkAssessmentLock]);
 
   const refreshRecallSession = useCallback(async (): Promise<PersistedSurfaceDTO[] | null> => {
     try {
@@ -490,7 +530,7 @@ export function RecallQuestionsWorkspace({
       options?: { logicalTurnId?: string; retry?: boolean }
     ) => {
       const trimmed = promptText.trim();
-      if (!trimmed || stateRef.current.tutorBusy) return;
+      if (!trimmed || stateRef.current.tutorBusy || stateRef.current.assessmentLock) return;
       if (!isUserMessageWithinLimit(trimmed)) {
         setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
         return;
@@ -574,9 +614,13 @@ export function RecallQuestionsWorkspace({
           refused = true;
         } else if (!res.ok) {
           const errJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+          const lock = res.status === 403 ? extractAssessmentLockFrom403(errJson) : null;
           const notice =
             res.status === 429 || res.status === 503 ? extractDegradationNotice(errJson) : null;
-          if (notice) {
+          if (lock) {
+            setAssessmentLock(lock);
+            setComposerInput((draft) => draft || trimmed);
+          } else if (notice) {
             setDegradationNotice(notice);
           } else {
             failure = describeRequestError(
@@ -633,6 +677,9 @@ export function RecallQuestionsWorkspace({
             }
             if (assistantMsg) {
               setLiveAnnouncement(assistantText.slice(0, 280));
+              if (!stateRef.current.isDesktop && !stateRef.current.tutorSheetOpen) {
+                setMobileTutorUnreadCount((count) => count + 1);
+              }
             }
           } else if (result.errorText) {
             failure = result.errorText;
@@ -706,11 +753,9 @@ export function RecallQuestionsWorkspace({
   }, [sessionId]);
 
   const handleContinueInChat = useCallback(() => {
-    if (!stateRef.current.isDesktop) {
-      setTutorSheetOpen(true);
-    }
-    requestAnimationFrame(() => composerRef.current?.focus());
-  }, []);
+    openTutorSheet();
+    requestAnimationFrame(() => composerRef.current?.focus({ preventScroll: true }));
+  }, [openTutorSheet]);
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -753,31 +798,27 @@ export function RecallQuestionsWorkspace({
   );
 
   const sheetCoversContent = !isDesktop && tutorSheetOpen;
-  const canSendTutorMessage = Boolean(composerInput.trim() && sessionId && !tutorBusy);
-  const bottomBarShellClass = LESSON_BOTTOM_BAR_SHELL_CLASS;
-  const { safeIndex, currentGrading, firstUnansweredIndex, allGraded, isLastQuestion } =
-    computeLessonQuizProgress(quizQuestions, questionIndex, surfaces);
+  const canSendTutorMessage = Boolean(composerInput.trim() && sessionId && !tutorBusy && !assessmentLock);
 
   const errorBanner = navSignedOut ? (
-    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
       <SignedOutInlineMessage signInHref="/sign-in?returnTo=%2Fquestions" />
     </p>
   ) : navError ? (
-    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
       {navError}
     </p>
   ) : null;
 
   const mobileAskTutorButton = (
-    <button
-      ref={openTutorSheetBtnRef}
-      type="button"
-      onClick={openTutorSheet}
-      data-testid="open-tutor-sheet-button"
-      className={MOBILE_ASK_TUTOR_BUTTON_CLASS}
-    >
-      Ask the Tutor
-    </button>
+    <LessonMobileTutorButton
+      buttonRef={openTutorSheetBtnRef}
+      onOpen={() => openTutorSheet(openTutorSheetBtnRef.current)}
+      paused={Boolean(assessmentLock)}
+      replying={tutorBusy}
+      unreadCount={mobileTutorUnreadCount}
+      fullWidth={completed}
+    />
   );
 
   const tutorInner = (
@@ -799,12 +840,20 @@ export function RecallQuestionsWorkspace({
             type="button"
             onClick={closeTutorSheet}
             data-testid="tutor-sheet-close"
-            className="btn-quiet shrink-0"
+            className="btn-quiet min-h-11 min-w-11 shrink-0 justify-center"
           >
             Close
           </button>
         )}
       </div>
+
+      {assessmentLock && (
+        <AssessmentLockBanner
+          lock={assessmentLock}
+          checking={checkingLock}
+          onCheckAgain={() => void checkAssessmentLock()}
+        />
+      )}
 
       {!isDesktop && tutorSheetOpen && degradationNotice && (
         <DegradationNotice
@@ -1128,7 +1177,7 @@ export function RecallQuestionsWorkspace({
                 ref={lessonScrollRef}
                 tabIndex={-1}
                 data-testid="lesson-teaching-pane"
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+                className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${LESSON_SCROLL_PADDING_CLASS}`}
               >
                 <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 pb-8 sm:px-7 sm:pt-5 sm:pb-8">
                   <header className="border-b border-line pb-3">
@@ -1184,104 +1233,39 @@ export function RecallQuestionsWorkspace({
                 </div>
               </div>
 
-              {completed ? (
-                <div
-                  data-testid="lesson-bottom-bar"
-                  className={`${bottomBarShellClass} ${navError || navSignedOut ? '' : 'lg:hidden'}`}
-                >
-                  <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7">
+              <div
+                data-testid="lesson-bottom-bar"
+                className={`${LESSON_BOTTOM_BAR_SHELL_CLASS} ${completed && !errorBanner ? 'lg:hidden' : ''}`}
+              >
+                {completed ? (
+                  <div className={LESSON_BOTTOM_BAR_NAV_CLASS}>
                     {errorBanner}
-                    <div className="flex items-center justify-end lg:hidden">
-                      <button
-                        ref={openTutorSheetBtnRef}
-                        type="button"
-                        onClick={openTutorSheet}
-                        data-testid="open-tutor-sheet-button"
-                        className={MOBILE_ASK_TUTOR_FULL_WIDTH_BUTTON_CLASS}
-                      >
-                        Ask the Tutor
-                      </button>
+                    <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} lg:hidden`}>
+                      {mobileAskTutorButton}
                     </div>
                   </div>
-                </div>
-              ) : (
-                <div data-testid="lesson-bottom-bar" className={bottomBarShellClass}>
+                ) : (
                   <nav
                     aria-label="Questions navigation"
                     data-testid="quiz-navigation"
-                    className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
+                    className={LESSON_BOTTOM_BAR_NAV_CLASS}
                   >
                     {errorBanner}
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                      {safeIndex > 0 ? (
-                        <button
-                          type="button"
-                          disabled={navBusy}
-                          onClick={() => void handleSelectQuestion(safeIndex - 1)}
-                          data-testid="quiz-prev-button"
-                          className="btn-secondary gap-1.5"
-                        >
-                          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-                          <span>Previous question</span>
-                        </button>
-                      ) : (
-                        <Link
-                          href="/course"
-                          data-testid="quiz-back-to-course-link"
-                          className="btn-secondary gap-1.5"
-                        >
-                          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-                          <span>Back to course</span>
-                        </Link>
-                      )}
-
-                      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        {mobileAskTutorButton}
-
-                        {currentGrading &&
-                          (!isLastQuestion ? (
-                            <button
-                              type="button"
-                              disabled={navBusy}
-                              onClick={() => void handleSelectQuestion(safeIndex + 1)}
-                              data-testid="quiz-next-button"
-                              className="btn-primary gap-1.5"
-                            >
-                              <span>Next question</span>
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            </button>
-                          ) : allGraded ? (
-                            <button
-                              type="button"
-                              disabled={navBusy}
-                              onClick={() => void handleFinishQuiz()}
-                              data-testid="quiz-finish-button"
-                              className="btn-primary gap-1.5"
-                            >
-                              <span>Finish recall</span>
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={navBusy}
-                              onClick={() =>
-                                void handleSelectQuestion(
-                                  firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0
-                                )
-                              }
-                              data-testid="quiz-next-button"
-                              className="btn-primary gap-1.5"
-                            >
-                              <span>Answer remaining question</span>
-                              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            </button>
-                          ))}
-                      </div>
-                    </div>
+                    <LessonQuizNavButtons
+                      mode="recall"
+                      quizQuestions={quizQuestions}
+                      questionIndex={questionIndex}
+                      surfaces={surfaces}
+                      totalBeats={0}
+                      busy={navBusy}
+                      onSelectQuestion={handleSelectQuestion}
+                      onGoToStep={() => {}}
+                      onFinishQuiz={handleFinishQuiz}
+                      mobileSlot={mobileAskTutorButton}
+                    />
                   </nav>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {isDesktop ? (
@@ -1293,30 +1277,17 @@ export function RecallQuestionsWorkspace({
                 {tutorInner}
               </section>
             ) : tutorSheetOpen ? (
-              <div
-                data-testid="tutor-sheet-backdrop"
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) closeTutorSheet();
-                }}
-                className="fixed inset-0 z-50 flex flex-col justify-end bg-canvas/75"
-              >
-                <div
-                  ref={tutorSheetRef}
-                  tabIndex={-1}
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Tutor"
-                  data-testid="tutor-sheet"
-                  className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface-pane"
-                >
-                  {tutorInner}
-                </div>
-              </div>
+              <TutorMobileSheet sheetRef={tutorSheetRef} onClose={closeTutorSheet}>
+                {tutorInner}
+                <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
+              </TutorMobileSheet>
             ) : null}
           </div>
         </main>
 
-        <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
+        {!sheetCoversContent && (
+          <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
+        )}
       </div>
     </WidgetCallbacksContext.Provider>
   );

@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Circle,
+  CircleDot,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -20,6 +22,10 @@ import type {
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
 import type { RecallQuestionMetaDTO } from '@/lib/recall/types';
+import {
+  LESSON_BOTTOM_BAR_ROW_CLASS,
+  LESSON_NAVIGATION_CONTROLS_CLASS,
+} from './lesson-chrome-styles';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 import {
   getScoreRailClass,
@@ -159,41 +165,40 @@ export function LessonQuizNavButtons({
     computeLessonQuizProgress(quizQuestions, questionIndex, surfaces);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      {safeIndex > 0 ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onSelectQuestion(safeIndex - 1)}
-          data-testid="quiz-prev-button"
-          className="btn-secondary gap-1.5"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>Previous question</span>
-        </button>
-      ) : mode === 'recall' ? (
-        <Link
-          href="/course"
-          data-testid="quiz-back-to-course-link"
-          className="btn-secondary gap-1.5"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>Back to course</span>
-        </Link>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
-          data-testid="quiz-back-to-step-button"
-          className="btn-secondary gap-1.5"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>Back to Step {totalBeats}</span>
-        </button>
-      )}
-
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+    <div className={LESSON_BOTTOM_BAR_ROW_CLASS}>
+      <div className={LESSON_NAVIGATION_CONTROLS_CLASS}>
+        {safeIndex > 0 ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSelectQuestion(safeIndex - 1)}
+            data-testid="quiz-prev-button"
+            className="btn-secondary gap-1.5"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Previous question</span>
+          </button>
+        ) : mode === 'recall' ? (
+          <Link
+            href="/course"
+            data-testid="quiz-back-to-course-link"
+            className="btn-secondary gap-1.5"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Back to course</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
+            data-testid="quiz-back-to-step-button"
+            className="btn-secondary gap-1.5"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Back to Step {totalBeats}</span>
+          </button>
+        )}
         {mobileSlot}
 
         {currentGrading &&
@@ -216,7 +221,7 @@ export function LessonQuizNavButtons({
               data-testid="quiz-finish-button"
               className="btn-primary gap-1.5"
             >
-              <span>Finish quiz</span>
+              <span>{mode === 'recall' ? 'Finish recall' : 'Finish quiz'}</span>
               <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
             </button>
           ) : (
@@ -258,7 +263,7 @@ export interface LessonQuizPanelProps {
 }
 
 const MISSED_STEP_ACTION_LINK_CLASS =
-  'inline-flex min-h-11 max-w-full min-w-0 items-center text-left text-ui font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
+  'inline-flex min-h-11 min-w-11 max-w-full items-center text-left text-ui font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10';
 
 export function LessonQuizPanel({
   mode = 'lesson',
@@ -279,6 +284,7 @@ export function LessonQuizPanel({
   renderConflictBanner,
 }: LessonQuizPanelProps) {
   const parentCallbacks = useWidgetCallbacks();
+  const isLesson = mode === 'lesson';
   const quizCallbacks = useMemo(
     () => ({ ...parentCallbacks, isLessonQuiz: true }),
     [parentCallbacks]
@@ -324,8 +330,10 @@ export function LessonQuizPanel({
                 data-testid="quiz-missed-step-link"
                 className={MISSED_STEP_ACTION_LINK_CLASS}
               >
-                Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
-                <InlineText text={currentQuestion.coversStepTitle} />
+                <span className="min-w-0 wrap-anywhere">
+                  Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
+                  <InlineText text={currentQuestion.coversStepTitle} />
+                </span>
               </button>
             ),
           }
@@ -335,15 +343,15 @@ export function LessonQuizPanel({
     <section
       aria-label={mode === 'recall' ? 'Questions from earlier lessons' : 'Lesson quiz'}
       data-testid="lesson-quiz-panel"
-      className="flex min-w-0 flex-col gap-6"
+      className={`flex min-w-0 flex-col ${isLesson ? 'lesson-quiz-prose gap-4' : 'gap-6'}`}
     >
-      <div className="space-y-3">
+      <div className={isLesson ? 'space-y-0.5' : 'space-y-3'}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             ref={headingRef}
             tabIndex={-1}
             data-testid="quiz-heading"
-            className="font-display text-display text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="font-display text-display text-balance text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Quiz
           </h2>
@@ -351,7 +359,9 @@ export function LessonQuizPanel({
             ref={questionProgressRef}
             tabIndex={-1}
             data-testid="quiz-progress-indicator"
-            className="tag bg-surface text-ink-muted tabular-nums focus:outline-none"
+            className={isLesson
+              ? 'text-note font-semibold text-ink-muted tabular-nums focus:outline-none'
+              : 'tag bg-surface text-ink-muted tabular-nums focus:outline-none'}
           >
             Question {safeIndex + 1} of {quizQuestions.length}
             {gradedCount > 0 ? ` · ${correctCount} of ${quizQuestions.length} right` : ''}
@@ -361,7 +371,7 @@ export function LessonQuizPanel({
         <div
           role="group"
           aria-label="Quiz questions"
-          className="flex items-center gap-2"
+          className={isLesson ? 'flex items-center gap-2' : 'flex flex-wrap items-center gap-x-2'}
         >
           {quizQuestions.map((q, idx) => {
             const g = extractSurfaceGrading(surfaceById.get(q.surfaceId));
@@ -381,6 +391,8 @@ export function LessonQuizPanel({
                   : canJump
                     ? 'bg-line-strong group-hover:bg-ink-muted'
                     : 'bg-line opacity-60';
+            const ProgressIcon = g?.isCorrect ? Check : g ? X : isCurrent ? CircleDot : Circle;
+            const segmentColor = g?.isCorrect ? 'text-ok' : g ? 'text-bad' : isCurrent ? 'text-accent' : 'text-ink-faint';
             return (
               <button
                 key={q.assetId}
@@ -390,29 +402,38 @@ export function LessonQuizPanel({
                 aria-label={`Question ${idx + 1} of ${quizQuestions.length}: ${statusText}${isCurrent ? ' (current)' : ''}`}
                 data-testid={`quiz-dot-${idx}`}
                 onClick={() => onSelectQuestion(idx)}
-                className={`group flex min-h-11 min-w-0 flex-1 items-center gap-1.5 py-3 disabled:cursor-default sm:min-h-7 sm:py-1.5 ${
-                  !canJump ? 'opacity-65' : ''
-                }`}
+                className={isLesson
+                  ? `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 ${segmentColor}`
+                  : `group flex min-h-11 min-w-11 flex-1 items-center gap-1.5 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${!canJump ? 'opacity-65' : ''}`}
               >
                 <span className="sr-only">{statusText}</span>
-                <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
-                  {g?.isCorrect ? (
-                    <Check className="h-3.5 w-3.5 text-ok" />
-                  ) : g ? (
-                    <X className="h-3.5 w-3.5 text-bad" />
-                  ) : (
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                        isCurrent
-                          ? 'bg-accent'
-                          : canJump
-                            ? 'bg-line-strong group-hover:bg-ink-muted'
-                            : 'bg-line'
-                      }`}
-                    />
-                  )}
-                </span>
-                <span className={`block h-1.5 w-full rounded-full transition-colors ${barClass}`} />
+                {isLesson ? (
+                  <>
+                    <ProgressIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span aria-hidden="true" className={`flex-1 border-t-current ${isCurrent ? 'border-t-2' : 'border-t'}`} />
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
+                      {g?.isCorrect ? (
+                        <Check className="h-3.5 w-3.5 text-ok" />
+                      ) : g ? (
+                        <X className="h-3.5 w-3.5 text-bad" />
+                      ) : (
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                            isCurrent
+                              ? 'bg-accent'
+                              : canJump
+                                ? 'bg-line-strong group-hover:bg-ink-muted'
+                                : 'bg-line'
+                          }`}
+                        />
+                      )}
+                    </span>
+                    <span className={`block h-1.5 w-full rounded-full transition-colors ${barClass}`} />
+                  </>
+                )}
               </button>
             );
           })}
@@ -462,11 +483,13 @@ export function LessonQuizPanel({
       {missedStepCallout && (
         <div
           data-testid="quiz-missed-step-callout"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-2 border-l-warn bg-surface px-4 py-3 text-ui"
+          className={isLesson
+            ? 'flex flex-wrap items-start justify-between gap-x-4 gap-y-0 border-s-2 border-warn ps-4 text-ui'
+            : 'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line border-l-2 border-l-warn bg-surface px-4 py-3 text-ui'}
         >
-          <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
-            <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-            <span>{missedStepCallout.prompt}</span>
+          <p className="min-w-0 text-pretty wrap-anywhere text-ink-muted">
+            {!isLesson && <RotateCcw aria-hidden="true" className="me-2 inline size-4 text-warn" />}
+            {missedStepCallout.prompt}
           </p>
           {missedStepCallout.action}
         </div>
@@ -476,7 +499,7 @@ export function LessonQuizPanel({
 }
 
 const UNCOVERED_STEP_LINK_CLASS =
-  'text-accent underline underline-offset-4 hover:text-accent-hover cursor-pointer disabled:cursor-default disabled:opacity-60';
+  'min-h-11 min-w-11 text-accent underline underline-offset-4 hover:text-accent-hover cursor-pointer disabled:cursor-default disabled:opacity-60 sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0';
 
 export interface LessonQuizStepCoverage {
   coveredSteps: number[];
@@ -579,6 +602,7 @@ export function LessonEndScreen({
   onGoToStep,
   onRetakeQuiz,
 }: LessonEndScreenProps) {
+  const isLesson = mode === 'lesson';
   const surfaceById = new Map(surfaces.map((s) => [s.surfaceId, s]));
 
   const reviewItems = quizQuestions.map((q) => {
@@ -676,19 +700,21 @@ export function LessonEndScreen({
     <section
       aria-label={mode === 'recall' ? 'Done for today' : 'Lesson complete'}
       data-testid="lesson-end-screen"
-      className="flex min-w-0 flex-col gap-6"
+      className={`flex min-w-0 flex-col ${isLesson ? 'lesson-end-reading lesson-quiz-prose gap-4' : 'gap-6'}`}
     >
-      <div className="space-y-4">
+      <div className={isLesson ? 'space-y-3' : 'space-y-4'}>
         <div
-          className={`space-y-2 rounded-xl border border-line border-l-2 ${scoreRailClass} bg-surface px-5 py-4`}
+          className={isLesson
+            ? 'space-y-1.5'
+            : `space-y-2 rounded-xl border border-line border-l-2 ${scoreRailClass} bg-surface px-5 py-4`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${scoreTextClass}`}>
-              <ScoreIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              {!isLesson && <ScoreIcon aria-hidden="true" className="h-4 w-4 shrink-0" />}
               <span>{mode === 'recall' ? 'Done for today' : 'Lesson complete'}</span>
             </p>
             {totalQuestions > 0 && (
-              <span className={`${scoreTagClass} font-semibold tabular-nums`}>
+              <span className={isLesson ? 'text-note font-semibold text-ink-muted tabular-nums' : `${scoreTagClass} font-semibold tabular-nums`}>
                 {Math.round(scorePct)}%
               </span>
             )}
@@ -697,11 +723,11 @@ export function LessonEndScreen({
             ref={headingRef}
             tabIndex={-1}
             data-testid="lesson-quiz-score"
-            className="font-display text-display text-ink tabular-nums focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="font-display text-display text-balance text-ink tabular-nums focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             You got {correctCount} out of {totalQuestions}
           </h2>
-          <p className="max-w-[60ch] text-body text-ink-muted">{scoreSummaryNode}</p>
+          <p className="max-w-[60ch] text-body text-pretty text-ink-muted">{scoreSummaryNode}</p>
         </div>
 
         <div data-testid="lesson-end-actions" className="flex flex-col gap-3 pt-1">
@@ -710,7 +736,7 @@ export function LessonEndScreen({
               <Link
                 href="/course"
                 data-testid="lesson-end-next-cta"
-                className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
+                className="btn-primary btn-lg max-w-full gap-2 text-center wrap-anywhere"
               >
                 <span>Back to course</span>
                 <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
@@ -724,7 +750,7 @@ export function LessonEndScreen({
                     <Link
                       href={`/sign-up?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
                       data-testid="lesson-end-next-cta"
-                      className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
+                      className="btn-primary btn-lg max-w-full gap-2 text-center wrap-anywhere"
                     >
                       <span>{primaryLabel}</span>
                       <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
@@ -741,7 +767,7 @@ export function LessonEndScreen({
                     <Link
                       href={effectiveNextStep.href}
                       data-testid="lesson-end-next-cta"
-                      className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
+                      className="btn-primary btn-lg max-w-full gap-2 text-center wrap-anywhere"
                     >
                       <span>{primaryLabel}</span>
                       <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
@@ -805,14 +831,14 @@ export function LessonEndScreen({
                   <div className="flex items-start gap-3">
                     <span
                       aria-hidden="true"
-                      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line bg-raised ${
-                        isCorrect ? 'text-ok' : 'text-bad'
-                      }`}
+                      className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center ${
+                        isLesson ? '' : 'rounded-full border border-line bg-raised'
+                      } ${isCorrect ? 'text-ok' : 'text-bad'}`}
                     >
                       {isCorrect ? <Check className="size-3.5" /> : <X className="size-3.5" />}
                     </span>
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <p className="text-ui font-medium break-words text-ink">
+                      <p className="text-ui font-medium text-pretty wrap-anywhere text-ink">
                         <span className="mr-2 text-note text-ink-faint tabular-nums">
                           Q{meta.questionIndex + 1}
                         </span>
@@ -822,7 +848,7 @@ export function LessonEndScreen({
                         {isCorrect ? 'Correct' : 'Missed'}
                       </p>
                       {!isCorrect && grading?.rationale && (
-                        <p className="text-note break-words text-ink-muted">
+                        <p className="text-note text-pretty wrap-anywhere text-ink-muted">
                           <InlineText text={grading.rationale} />
                         </p>
                       )}
@@ -848,8 +874,10 @@ export function LessonEndScreen({
                               data-testid={`end-missed-step-link-${meta.questionIndex}`}
                               className={MISSED_STEP_ACTION_LINK_CLASS}
                             >
-                              Review Step {meta.coversBeatIndex + 1}:{' '}
-                              <InlineText text={meta.coversStepTitle} />
+                              <span className="min-w-0 wrap-anywhere">
+                                Review Step {meta.coversBeatIndex + 1}:{' '}
+                                <InlineText text={meta.coversStepTitle} />
+                              </span>
                             </button>
                           </div>
                         ))}

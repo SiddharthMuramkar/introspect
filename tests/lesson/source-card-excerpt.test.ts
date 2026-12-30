@@ -378,7 +378,7 @@ describe('SourceCard display-time cleaning & safety', () => {
     expect(html).not.toContain('handle_trunca');
   });
 
-  it('omits data-testid="source-card-excerpt" when only a truncated code block remains while keeping title, heading path, URL, official link, and close control', () => {
+  it('omits data-testid="source-card-excerpt" when only a truncated code block remains while keeping title, heading path, official link, and close control', () => {
     const citation = makeCitation({
       excerpt:
         '[Claude API — Handling Stop Reasons > Handling stop reasons] <CodeGroup exclude="shell"> ```python def handle_trunca...',
@@ -389,9 +389,9 @@ describe('SourceCard display-time cleaning & safety', () => {
     expect(html).not.toContain('data-testid="source-card-excerpt"');
     expect(html).toContain('Claude API — Handling Stop Reasons');
     expect(html).toContain('>Handling stop reasons<');
-    expect(html).toContain('data-testid="source-card-url"');
+    expect(html).not.toContain(`>${citation.citationUrl}<`);
     expect(html).toContain('Read official docs');
-    expect(html).toContain(citation.citationUrl);
+    expect(html).toContain(`href="${citation.citationUrl}"`);
     expect(html).toMatch(/popovertarget="source-card"/i);
     expect(html).toContain('Close');
   });

@@ -241,6 +241,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
               <ActionCards
                 key={sentence.id}
                 columns
+                readOnly={screen.phase === 'trick'}
                 label={`Fact: ${plainLabText(fact.start)}`}
                 cards={[
                   {
@@ -294,6 +295,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
         </div>
         <ActionCards
           label="Answers"
+          readOnly={screen.phase !== 'trick' || screen.solved}
           cards={screen.answers.map((answer, i): ActionCard => {
             const letter = String.fromCharCode(65 + i);
             const isBest = screen.bestAnswerId === answer.id;
@@ -337,7 +339,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
         </div>
       )}
 
-      <div className="action-row">
+      <div className="action-row gap-x-4 gap-y-1">
         {screen.phase !== 'free' && (
           <NextQuestionButton lab={lab} canGoOn={screen.solved} buttonRef={nextRef} />
         )}

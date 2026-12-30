@@ -7,6 +7,7 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LESSON_111_ASSET_IDS, LESSON_112_ASSET_IDS } from '../helpers/lesson-assets';
+import { assertCompactLessonNavigation } from '../helpers/lesson-navigation';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -342,25 +343,15 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await takeQuizBtn.click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 1 of 3');
+    await expect(page.getByTestId('quiz-progress-indicator')).toHaveCSS('border-top-width', '0px');
+    const quizQuestions = page.getByRole('group', { name: 'Quiz questions' });
+    await expect(quizQuestions.getByRole('button', { name: 'Question 1 of 3: Unanswered (current)' })).toHaveAttribute('aria-current', 'step');
+    await expect(quizQuestions.getByRole('button', { name: 'Question 3 of 3: Unanswered' })).toBeDisabled();
     await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(1));
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     ).toBe('quiz-progress-indicator');
-    const quizBarLayout = await page.evaluate(() => {
-      const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
-      const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
-      const quizNav = bar?.querySelector('[data-testid="quiz-navigation"]');
-      if (!pane || !bar || !quizNav) return null;
-      return {
-        paneBottom: pane.getBoundingClientRect().bottom,
-        barTop: bar.getBoundingClientRect().top,
-        barBottom: bar.getBoundingClientRect().bottom,
-        viewportHeight: window.innerHeight,
-      };
-    });
-    expect(quizBarLayout).not.toBeNull();
-    expect(quizBarLayout!.barTop).toBeGreaterThanOrEqual(quizBarLayout!.paneBottom - 1);
-    expect(quizBarLayout!.barBottom).toBeLessThanOrEqual(quizBarLayout!.viewportHeight + 1);
+    await assertCompactLessonNavigation(page, 'quiz-navigation', (page.viewportSize()?.width ?? 1280) < 1024);
     expect(tutorCalls).toBe(0);
 
     // Verify zero correct answers or rationales reached the browser before picking an answer
@@ -390,10 +381,14 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(missedStepLink).toBeVisible();
     await expect(missedStepLink).toContainText('Step 2');
     await expect(missedStepLink).toContainText('Deciding when the loop ends');
+    const minReviewTarget = testInfo.project.name === 'mobile-390' ? 44 : 40;
+    const reviewTarget = (await missedStepLink.boundingBox())!;
+    expect(reviewTarget.width).toBeGreaterThanOrEqual(minReviewTarget);
+    expect(reviewTarget.height).toBeGreaterThanOrEqual(minReviewTarget);
 
     // A long step title wraps instead of running off the screen
     const linkFit = await missedStepLink.evaluate((link) => {
-      link.append(' and a much longer step title that needs a second line on a phone screen');
+      link.querySelector('span')!.append(' and a much longer step title that needs a second line on a phone screen');
       const callout = link.closest('[data-testid="quiz-missed-step-callout"]')!;
       return {
         linkRight: link.getBoundingClientRect().right,
@@ -443,7 +438,11 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     const endScreen = page.getByTestId('lesson-end-screen');
     await expect(endScreen).toBeVisible();
     await expect(page.getByTestId('lesson-quiz-score')).toContainText('2 out of 3');
-    await expect(page.getByTestId('end-missed-step-link-0')).toContainText('Step 2');
+    const endMissedStepLink = page.getByTestId('end-missed-step-link-0');
+    await expect(endMissedStepLink).toContainText('Step 2');
+    const endReviewTarget = (await endMissedStepLink.boundingBox())!;
+    expect(endReviewTarget.width).toBeGreaterThanOrEqual(minReviewTarget);
+    expect(endReviewTarget.height).toBeGreaterThanOrEqual(minReviewTarget);
     await expect(page.getByTestId('end-missed-step-link-1')).toHaveCount(0);
     await expect(page.getByTestId('end-missed-step-link-2')).toHaveCount(0);
 

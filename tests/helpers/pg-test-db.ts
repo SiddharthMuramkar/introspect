@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Client } from 'pg';
+import { Client, Pool, type PoolClient } from 'pg';
 
 export const DEFAULT_LOCAL_TEST_POSTGRES_URL =
   'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
@@ -8,6 +8,28 @@ export interface IsolatedTestDatabase {
   dbName: string;
   connectionString: string;
   drop(): Promise<void>;
+}
+
+export function createDrainingTestPool(connectionString: string) {
+  const pool = new Pool({ connectionString });
+  const pendingRemovals = new Map<PoolClient, PromiseWithResolvers<void>>();
+
+  pool.on('connect', (client) => {
+    pendingRemovals.set(client, Promise.withResolvers<void>());
+  });
+  pool.on('remove', (client) => {
+    pendingRemovals.get(client)?.resolve();
+    pendingRemovals.delete(client);
+  });
+
+  return {
+    pool,
+    async close() {
+      await pool.end();
+      // pg-pool can resolve end() before idle clients finish closing their sockets.
+      await Promise.all(Array.from(pendingRemovals.values(), ({ promise }) => promise));
+    },
+  };
 }
 
 /**

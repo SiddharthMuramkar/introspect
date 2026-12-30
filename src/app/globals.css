@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 /*
- * Introspect visual system — Editorial Obsidian
+ * Introclaude visual system
  *
- * Calm obsidian canvas, flat porcelain primary action, quiet steel-blue
- * interactive accent, one sans family. Hierarchy comes from size and weight.
+ * Graphite surfaces, porcelain primary action, and steel-blue interactive accent.
+ * Glass is reserved for navigation, floating controls, and overlays.
  * The monospace face is for real code only.
  *
  * Build new UI with these tokens only:
- *   colour  canvas, surface, surface-pane, raised, raised-hover, line, line-strong,
+ *   colour  canvas, surface, surface-pane, raised, raised-hover, raised-pressed, line, line-strong,
  *           ink, ink-body, ink-muted, ink-faint, accent, accent-hover
  *   status  ok, warn, bad (never decoration)
  *   roles   role-user, role-agent, role-policy, role-tool, role-hook, role-human
@@ -24,30 +24,34 @@
   --font-display: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* De-blued obsidian neutral surface ramp */
+  /* Graphite surface ramp, with a separate high-contrast control boundary. */
   --color-canvas: #0d0f12;
-  --color-surface: #14171c;
-  --color-surface-pane: #111419;
-  --color-raised: #1c2028;
-  --color-raised-hover: #242934;
-  --color-line: #272d38;
-  --color-line-strong: #636c7c;
-  --color-selection: #26354a;
+  --color-surface: #181b20;
+  --color-surface-pane: #14171b;
+  --color-raised: #21252b;
+  --color-raised-hover: #292e36;
+  --color-raised-pressed: #333a44;
+  --color-line: #353b44;
+  --color-line-strong: #818995;
+  --color-selection: #304052;
 
-  /* Calm high-contrast inks (zero pure-#ffffff glare) */
-  --color-ink: #eef0f4;
-  --color-ink-body: #cfd5df;
-  --color-ink-muted: #9fa8b8;
-  --color-ink-faint: #8892a3;
+  --color-ink: #eceef1;
+  --color-ink-body: #d2d5db;
+  --color-ink-muted: #b3bbc6;
+  --color-ink-faint: #a0a8b4;
+
+  --color-porcelain: #f1f0ec;
+  --color-porcelain-hover: #e5e8ed;
+  --color-porcelain-pressed: #d1dce8;
 
   /* Quiet steel-blue interactive accent (links, active tab indicator, focus ring) */
-  --color-accent: #8cb4e8;
-  --color-accent-hover: #a7c8f2;
+  --color-accent: #98b7db;
+  --color-accent-hover: #b3cbe8;
 
   /* Calibrated semantic status tokens (never decoration) */
-  --color-ok: #4cc99b;
-  --color-warn: #dfa952;
-  --color-bad: #e87a8c;
+  --color-ok: #71cbaa;
+  --color-warn: #dfb779;
+  --color-bad: #ed93a0;
 
   /* Unified equal-luminance (L≈0.79) muted entity & diagram role palette globally */
   --color-role-user: #83c4e7;
@@ -58,9 +62,20 @@
   --color-role-human: #ee9fc4;
 
   /* Neutral slate-silver inline code tokens (distinct from role-user) */
-  --color-code-ink: #c8d6e5;
-  --color-code-bg: #191e26;
-  --color-code-line: #2c3442;
+  --color-code-ink: #ccd6e2;
+  --color-code-bg: #1d2128;
+  --color-code-line: #373e49;
+
+  --color-glass-opaque: var(--color-surface);
+  --color-glass-tint: color-mix(in oklab, var(--color-glass-opaque) 88%, transparent);
+  --color-glass-highlight: #414953;
+  --color-glass-shadow-near: color-mix(in oklab, black 22%, transparent);
+  --color-glass-shadow-far: color-mix(in oklab, black 26%, transparent);
+  --color-dialog-scrim: color-mix(in oklab, var(--color-canvas) 65%, transparent);
+  --blur-glass: 12px;
+  --spacing-site-header: 3.5rem;
+  --shadow-glass: inset 0 1px var(--color-glass-highlight), 0 2px 6px var(--color-glass-shadow-near), 0 12px 24px var(--color-glass-shadow-far);
+  --shadow-glass-header: inset 0 1px var(--color-glass-highlight), 0 2px 6px var(--color-glass-shadow-near);
 
   /* Anything a learner has to read is at least text-ui. text-note is for status and captions. */
   --text-display: clamp(1.625rem, 1.25rem + 1.2vw, 2.05rem);
@@ -79,6 +94,8 @@
   --text-ui--line-height: 1.5;
   --text-note: 0.8125rem;
   --text-note--line-height: 1.5;
+  --text-reading-code: 0.9em;
+  --text-reading-code-fallback: 0.875em;
 }
 
 /*
@@ -117,10 +134,15 @@
     scrollbar-gutter: stable;
   }
 
+  html:has(.site-header) {
+    scroll-padding-block-start: calc(var(--spacing-site-header) + env(safe-area-inset-top, 0px));
+  }
+
   html,
   body {
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
   }
 
   ::selection {
@@ -156,6 +178,98 @@
     }
   }
 
+  :is(.glass-chrome, .lesson-menu, .account-menu, .source-card, .side-panel) {
+    border: 1px solid var(--color-line-strong);
+    background-color: var(--color-glass-tint);
+    color: var(--color-ink);
+    -webkit-backdrop-filter: blur(var(--blur-glass));
+    backdrop-filter: blur(var(--blur-glass));
+    box-shadow: var(--shadow-glass);
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      background-color: var(--color-glass-opaque);
+      box-shadow: none;
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      background-color: var(--color-glass-opaque);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+  }
+
+  .site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 30;
+    padding-block-start: env(safe-area-inset-top, 0px);
+    border-width: 0 0 1px;
+    border-color: var(--color-line);
+    box-shadow: var(--shadow-glass-header);
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      box-shadow: none;
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      box-shadow: none;
+    }
+  }
+
+  .site-header > .page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-block-size: calc(var(--spacing-site-header) - 1px);
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+
+    @media (width >= 40rem) {
+      padding-left: max(2rem, env(safe-area-inset-left, 0px));
+      padding-right: max(2rem, env(safe-area-inset-right, 0px));
+    }
+  }
+
+  .site-header :is(.site-nav-link, .account-trigger, .btn-quiet) {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    justify-content: center;
+
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+      min-inline-size: 2.5rem;
+    }
+  }
+
+  .site-nav-link {
+    position: relative;
+    align-items: center;
+    padding-block: 0.375rem;
+    border-radius: 0.25rem;
+    color: var(--color-ink-muted);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+    font-weight: 500;
+    transition: color 120ms ease;
+  }
+
+  .site-nav-link:is(:hover, [aria-current="page"]) {
+    color: var(--color-ink);
+  }
+
+  .site-nav-link:active {
+    color: var(--color-accent);
+  }
+
+  .site-nav-link[aria-current="page"]::after {
+    position: absolute;
+    inset: auto 0 0;
+    block-size: 2px;
+    background-color: var(--color-accent);
+    content: "";
+  }
+
   /* One main button and the quiet links beside it. */
   .action-row {
     display: flex;
@@ -186,28 +300,34 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    min-height: 2.75rem;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
     padding: 0.5rem 1.25rem;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 0.5rem;
     font-size: var(--text-ui);
     font-weight: 600;
     line-height: 1.25;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 
-    @media (width >= 40rem) {
-      min-height: 2.5rem;
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+      min-inline-size: 2.5rem;
     }
   }
 
   /* Flat porcelain primary CTA — high contrast, zero glow, distinct from interactive accent. */
   .btn-primary {
-    background-color: var(--color-ink);
+    background-color: var(--color-porcelain);
     color: var(--color-canvas);
   }
 
-  .btn-primary:hover {
-    background-color: color-mix(in oklab, var(--color-ink) 88%, var(--color-accent));
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-porcelain-hover);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    background-color: var(--color-porcelain-pressed);
   }
 
   .btn-secondary {
@@ -216,8 +336,13 @@
     color: var(--color-ink);
   }
 
-  .btn-secondary:hover {
+  .btn-secondary:hover:not(:disabled) {
     background-color: var(--color-raised-hover);
+  }
+
+  .btn-secondary:is(:active, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) {
+    border-color: var(--color-accent);
+    background-color: var(--color-raised-pressed);
   }
 
   .btn-primary:disabled,
@@ -229,7 +354,7 @@
   }
 
   .btn-lg {
-    min-height: 3.25rem;
+    min-block-size: 3.25rem;
     padding-inline: 1.75rem;
     font-size: var(--text-body);
   }
@@ -237,21 +362,26 @@
   .btn-quiet {
     display: inline-flex;
     align-items: center;
-    min-height: 2.75rem;
+    min-block-size: 2.75rem;
     padding-block: 0.375rem;
     color: var(--color-ink-muted);
     font-size: var(--text-ui);
     font-weight: 500;
     text-underline-offset: 0.25em;
+    transition: color 120ms ease;
 
     @media (width >= 40rem) {
-      min-height: auto;
+      min-block-size: auto;
     }
   }
 
-  .btn-quiet:hover {
+  .btn-quiet:hover:not(:disabled) {
     color: var(--color-ink);
     text-decoration-line: underline;
+  }
+
+  .btn-quiet:active:not(:disabled) {
+    color: var(--color-accent);
   }
 
   .btn-quiet:disabled {
@@ -263,18 +393,15 @@
   /* Floating popover menus (shared visual foundation). */
   .lesson-menu,
   .account-menu {
-    max-height: calc(100dvh - 5rem);
+    max-block-size: calc(100dvh - 5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-inline-size: calc(100% - 2.5rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     margin: 0;
     padding: 0.375rem;
-    border: 1px solid var(--color-line-strong);
     border-radius: 0.75rem;
-    background-color: var(--color-surface);
-    color: var(--color-ink);
     font-size: var(--text-ui);
     line-height: var(--text-ui--line-height);
-    box-shadow: 0 12px 32px color-mix(in oklab, black 55%, transparent);
   }
 
   .lesson-menu {
@@ -284,33 +411,179 @@
 
   /* Under the site header, aligned with .page's inner right edge across all breakpoints. */
   .account-menu {
-    inset: 3.75rem max(1.25rem, calc(50% - 30rem)) auto auto;
+    inset: calc(var(--spacing-site-header) + 0.375rem + env(safe-area-inset-top, 0px)) max(1.25rem, env(safe-area-inset-right, 0px), calc(50% - 30rem)) auto auto;
     width: 15rem;
 
     @media (width >= 40rem) {
-      inset: 3.75rem max(2rem, calc(50% - 30rem)) auto auto;
+      inset-inline-end: max(2rem, env(safe-area-inset-right, 0px), calc(50% - 30rem));
+    }
+  }
+
+  @supports (position-area: block-end) {
+    :is(.account-menu, .lesson-menu) {
+      inset: auto;
+      margin-block-start: 0.375rem;
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-inline, flip-block;
     }
   }
 
   .lesson-menu-item {
     display: flex;
     width: 100%;
-    min-height: 2.75rem;
+    min-block-size: 2.75rem;
     align-items: center;
     gap: 0.625rem;
     padding: 0.5rem 0.75rem;
+    position: relative;
     border-radius: 0.5rem;
     text-align: start;
+    transition: background-color 120ms ease, color 120ms ease;
   }
 
-  .lesson-menu-item:hover {
-    background-color: var(--color-raised);
+  .lesson-menu-item:is(:hover, :focus-visible, [aria-current="page"]):not(:disabled) {
+    background-color: var(--color-raised-hover);
+  }
+
+  .lesson-menu-item:active:not(:disabled) {
+    background-color: var(--color-raised-pressed);
+  }
+
+  .lesson-menu-item[aria-current="page"]::before {
+    position: absolute;
+    inset-block: 0.5rem;
+    inset-inline-start: 0.25rem;
+    inline-size: 2px;
+    background-color: var(--color-accent);
+    content: "";
+  }
+
+  .lesson-menu-item[aria-current="page"] {
+    font-weight: 600;
   }
 
   .lesson-menu-item:disabled {
     background-color: transparent;
     color: var(--color-ink-faint);
     cursor: not-allowed;
+  }
+
+  .lesson-step-picker {
+    inline-size: min(20rem, calc(100dvw - 1.5rem));
+    max-inline-size: none;
+
+    @supports (position-area: block-end) {
+      margin-block: 0.375rem;
+      margin-inline: 0;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline,
+        --step-picker-below, --step-picker-above;
+      position-try-order: most-height;
+      position-visibility: anchors-visible;
+      max-block-size: min(24rem, max(0px, calc(100% - 0.75rem)));
+    }
+
+    @supports not (position-area: block-end) {
+      inset: var(--step-menu-top, auto) auto var(--step-menu-bottom, auto) var(--step-menu-left, 0.75rem);
+      max-block-size: min(24rem, var(--step-menu-space, 65dvh));
+    }
+  }
+
+  .lesson-step-picker .lesson-step-picker-row {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.625rem;
+    color: var(--color-ink-muted);
+    outline-offset: -2px;
+
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+    }
+  }
+
+  .lesson-step-picker-row[aria-current="step"] {
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  .lesson-step-picker-row:disabled {
+    color: var(--color-ink-faint);
+  }
+
+  .lesson-reading-frame::after {
+    flex: none;
+    block-size: 1px;
+    background-color: var(--color-line);
+    content: "";
+  }
+
+  .lesson-reading-pane {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) var(--color-canvas);
+    scroll-padding-block: 0.75rem 3rem;
+
+    @media (width < 64rem) {
+      scroll-padding-block-end: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    @media (prefers-contrast: more) {
+      scrollbar-color: var(--color-ink) var(--color-canvas);
+    }
+  }
+
+  @supports not (scrollbar-color: auto) {
+    .lesson-reading-pane::-webkit-scrollbar {
+      width: 0.5rem;
+      height: 0.5rem;
+    }
+
+    .lesson-reading-pane::-webkit-scrollbar-track {
+      background-color: var(--color-canvas);
+    }
+
+    .lesson-reading-pane::-webkit-scrollbar-thumb {
+      border-radius: 0.25rem;
+      background-color: var(--color-line-strong);
+
+      @media (prefers-contrast: more) {
+        background-color: var(--color-ink);
+      }
+    }
+  }
+
+  @supports (timeline-scope: --lesson-reading) and (animation-timeline: --lesson-reading) {
+    @media (prefers-reduced-motion: no-preference) {
+      .lesson-reading-frame {
+        timeline-scope: --lesson-reading;
+      }
+
+      .lesson-reading-pane {
+        scroll-timeline: --lesson-reading block;
+      }
+
+      .lesson-reading-frame::after {
+        background-color: var(--color-line-strong);
+        animation: lesson-reading-edge linear both;
+        animation-timeline: --lesson-reading;
+      }
+    }
+  }
+
+  .lesson-end-reading .btn-quiet {
+    min-inline-size: 2.75rem;
+    text-decoration-line: underline;
+
+    @media (pointer: coarse) {
+      min-block-size: 2.75rem;
+    }
+  }
+
+  .lesson-reading-prose .prose-tutor {
+    max-inline-size: min(68ch, 100%);
+  }
+
+  .lesson-quiz-prose p {
+    text-wrap: pretty;
   }
 
   /* Tutor & lesson markdown */
@@ -428,7 +701,11 @@
     font-weight: 600;
   }
 
-  .prose-tutor :is(th, td) code {
+  .prose-tutor .prose-table-wrap :is(th, td) code {
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    white-space: nowrap;
     overflow-wrap: normal;
     word-break: normal;
   }
@@ -469,6 +746,26 @@
     font-size: 0.84em;
     margin-inline: 0.1em;
     vertical-align: baseline;
+  }
+
+  :where(
+    .lesson-reading-prose,
+    .lesson-step-picker,
+    .lesson-quiz-prose,
+    .teaching-widget,
+    [aria-labelledby="another-way-heading"]
+  ) :is(code.prose-code, .prose-tutor code):not(pre code) {
+    padding: 0.04em 0.22em;
+    border: 0;
+    border-radius: 0.2em;
+    font-size: var(--text-reading-code);
+    font-size-adjust: from-font;
+    letter-spacing: normal;
+    vertical-align: baseline;
+
+    @supports not (font-size-adjust: from-font) {
+      font-size: var(--text-reading-code-fallback);
+    }
   }
 
   .prose-tutor pre {
@@ -533,15 +830,16 @@
     justify-content: center;
     min-width: 1.5rem;
     min-height: 1.5rem;
-    margin-inline: 0.1875rem;
-    padding: 0.1875rem 0.375rem;
-    border-radius: 0.375rem;
+    margin-inline: 0.125rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
     background-color: var(--color-raised);
     color: var(--color-accent);
     font-size: var(--text-note);
+    font-variant-numeric: tabular-nums;
     font-weight: 500;
     line-height: 1;
-    vertical-align: super;
+    vertical-align: baseline;
     cursor: pointer;
   }
 
@@ -555,30 +853,33 @@
    * positioning, it sits at the bottom of the screen.
    */
   .source-card {
-    inset: auto 1rem 1rem;
-    width: min(26rem, calc(100vw - 2rem));
-    max-width: none;
+    inset: auto 1rem max(1rem, env(safe-area-inset-bottom, 0px));
+    inline-size: min(26rem, calc(100vw - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    overflow: auto;
     margin: 0 auto;
     padding: 1rem 1.125rem;
-    border: 1px solid var(--color-line-strong);
     border-radius: 0.75rem;
-    background-color: var(--color-raised);
-    color: var(--color-ink);
     font-size: var(--text-ui);
     line-height: var(--text-ui--line-height);
     overscroll-behavior: contain;
-    opacity: 0;
-    box-shadow: 0 12px 32px color-mix(in oklab, black 55%, transparent);
-    transition: opacity 120ms ease, display 120ms allow-discrete, overlay 120ms allow-discrete;
   }
 
-  .source-card:popover-open {
-    opacity: 1;
-  }
-
-  @starting-style {
-    .source-card:popover-open {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.account-menu, .lesson-menu, .source-card)[popover] {
       opacity: 0;
+      transition: opacity 120ms ease, display 120ms, overlay 120ms;
+      transition-behavior: allow-discrete;
+    }
+
+    :is(.account-menu, .lesson-menu, .source-card):popover-open {
+      opacity: 1;
+    }
+
+    @starting-style {
+      :is(.account-menu, .lesson-menu, .source-card):popover-open {
+        opacity: 0;
+      }
     }
   }
 
@@ -597,20 +898,37 @@
   /* Set aria-selected or aria-pressed on the button. The selected look follows from it. */
   .tab {
     flex-shrink: 0;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
     padding-block: 0.625rem;
     border-bottom: 2px solid transparent;
     color: var(--color-ink-faint);
     font-size: var(--text-ui);
     font-weight: 500;
+    transition: color 120ms ease, border-color 120ms ease;
+
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+      min-inline-size: 2.5rem;
+    }
   }
 
-  .tab:hover {
+  .tab:hover:not(:disabled) {
     color: var(--color-ink);
+  }
+
+  .tab:active:not(:disabled) {
+    color: var(--color-accent);
   }
 
   .tab:is([aria-selected="true"], [aria-pressed="true"]) {
     border-bottom-color: var(--color-accent);
     color: var(--color-ink);
+  }
+
+  .tab:disabled {
+    color: var(--color-ink-faint);
+    cursor: not-allowed;
   }
 
   /* One group of related controls or results. */
@@ -626,19 +944,25 @@
     align-items: flex-start;
     gap: 0.75rem;
     padding: 0.75rem 1rem;
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-line-strong);
     border-radius: 0.625rem;
+    background-color: var(--color-surface);
     cursor: pointer;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
 
-  .choice:hover {
-    border-color: var(--color-line-strong);
+  .choice:hover:not(:disabled, :has(:disabled)) {
+    border-color: var(--color-ink-muted);
+    background-color: var(--color-raised-hover);
+  }
+
+  .choice:active:not(:disabled, :has(:disabled)) {
+    background-color: var(--color-raised-pressed);
   }
 
   .choice:has(:checked) {
     border-color: var(--color-accent);
-    background-color: color-mix(in oklab, var(--color-accent) 9%, var(--color-surface));
+    background-color: var(--color-selection);
   }
 
   .choice:has(:focus-visible) {
@@ -646,34 +970,34 @@
     outline-offset: 2px;
   }
 
-  .choice:has(:disabled) {
+  .choice:is(:disabled, :has(:disabled)) {
     cursor: default;
   }
 
-  .choice:has(:disabled):not(:has(:checked)):not([data-result]) {
+  .choice:is(:disabled, :has(:disabled)):not(:has(:checked), [data-result]) {
     border-color: var(--color-line);
-    background-color: transparent;
+    background-color: var(--color-surface);
   }
 
   .choice[data-result="right"] {
     border-color: var(--color-ok);
-    background-color: color-mix(in oklab, var(--color-ok) 8%, transparent);
+    background-color: color-mix(in oklab, var(--color-ok) 8%, var(--color-surface));
   }
 
   .choice[data-result="wrong"] {
     border-color: var(--color-bad);
-    background-color: color-mix(in oklab, var(--color-bad) 8%, transparent);
+    background-color: color-mix(in oklab, var(--color-bad) 8%, var(--color-surface));
   }
 
   .choice[data-result="tried"] {
-    border-color: color-mix(in oklab, var(--color-bad) 55%, transparent);
-    background-color: color-mix(in oklab, var(--color-bad) 5%, transparent);
+    border-color: var(--color-bad);
+    background-color: color-mix(in oklab, var(--color-bad) 5%, var(--color-surface));
   }
 
   .choice[data-result="missed"] {
-    border-color: color-mix(in oklab, var(--color-ok) 65%, transparent);
+    border-color: var(--color-ok);
     border-style: dashed;
-    background-color: color-mix(in oklab, var(--color-ok) 5%, transparent);
+    background-color: color-mix(in oklab, var(--color-ok) 5%, var(--color-surface));
   }
 
   :is(input[type="checkbox"], input[type="radio"]) {
@@ -699,9 +1023,92 @@
     outline: none;
   }
 
+  .widget-source {
+    min-block-size: 1.5rem;
+  }
+
+  /* Teaching controls share a readable row treatment and expandable targets. */
+  .teaching-target,
+  .teaching-widget .widget-source,
+  .choice.teaching-choice,
+  .diagram-part {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+      min-inline-size: 2.5rem;
+    }
+  }
+
+  .teaching-widget :is(button, summary) {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .teaching-widget .widget-tutor-note {
+    border-block: 0;
+    border-inline-end: 0;
+    border-radius: 0;
+  }
+
+  .choice.teaching-choice {
+    gap: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    border-color: transparent transparent var(--color-line);
+    border-radius: 0;
+
+    :is(input[type="radio"], input[type="checkbox"]):disabled {
+      opacity: 1;
+    }
+  }
+
+  .choice.teaching-choice:has(:checked):not([data-result]) {
+    border-color: transparent transparent var(--color-accent);
+    background-color: var(--color-raised-pressed);
+  }
+
+  .choice.teaching-choice:is([data-result="right"], [data-result="missed"]) {
+    border-color: var(--color-ok);
+  }
+
+  .choice.teaching-choice:is([data-result="wrong"], [data-result="tried"]) {
+    border-color: var(--color-bad);
+  }
+
+  .diagram-part {
+    border: 1px solid transparent;
+    border-bottom-color: var(--color-line-strong);
+    background-color: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .diagram-part:hover {
+    background-color: var(--color-raised-hover);
+  }
+
+  .diagram-part[data-edge-direction="back"] {
+    border-color: var(--color-line-strong);
+    border-style: dashed;
+  }
+
+  .diagram-part[aria-current="true"] {
+    border-color: var(--color-accent);
+    background-color: var(--color-raised-pressed);
+  }
+
+  .diagram-part[data-trace-active="true"] {
+    border-inline-start: 3px solid var(--color-accent);
+  }
+
+  .diagram-part[data-edge-direction="back"][data-trace-active="true"] {
+    border-inline-start-style: dashed;
+  }
+
   /* 1rem keeps iOS from zooming in when the field takes focus. */
   .field {
-    min-height: 2.75rem;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-line-strong);
     border-radius: 0.5rem;
@@ -709,9 +1116,11 @@
     color: var(--color-ink);
     font-size: var(--text-body);
     line-height: 1.5;
+    transition: border-color 120ms ease;
 
-    @media (width >= 40rem) {
-      min-height: 2.5rem;
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+      min-inline-size: 2.5rem;
     }
   }
 
@@ -719,13 +1128,22 @@
     color: var(--color-ink-faint);
   }
 
-  .field:hover {
+  .field:hover:not(:disabled) {
     border-color: var(--color-ink-muted);
+  }
+
+  .field:active:not(:disabled) {
+    border-color: var(--color-accent);
+  }
+
+  .field:disabled {
+    background-color: var(--color-surface);
+    color: var(--color-ink-faint);
+    cursor: not-allowed;
   }
 
   .field[aria-invalid="true"] {
     border-color: var(--color-bad);
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-bad) 35%, transparent);
   }
 
   /* Browsers paint their own background on saved logins; large inset shadow covers tall fields too. */
@@ -744,41 +1162,221 @@
     max-height: none;
     margin: 0;
     padding: 0;
-    border: 0;
-    border-left: 1px solid var(--color-line);
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    border-width: 0 0 0 1px;
   }
 
-  .side-panel:modal {
+  dialog:modal,
+  dialog::backdrop {
     overscroll-behavior: contain;
   }
 
-  .side-panel::backdrop {
-    background-color: color-mix(in oklab, var(--color-canvas) 65%, transparent);
+  dialog::backdrop {
+    overflow: hidden;
+  }
+
+  dialog:modal::backdrop {
+    background-color: var(--color-dialog-scrim);
+  }
+}
+
+@keyframes lesson-reading-edge {
+  from, 90% { opacity: 0.75; }
+  to { opacity: 0.4; }
+}
+
+@position-try --step-picker-below {
+  position-area: block-end span-all;
+  justify-self: center;
+}
+
+@position-try --step-picker-above {
+  position-area: block-start span-all;
+  justify-self: center;
+}
+
+.lesson-tutor-sheet:modal {
+  display: flex;
+  flex-direction: column;
+  inset: auto 0 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: min(92dvh, 100dvh - 2.5rem);
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-width: 1px 0 0;
+  border-radius: 1rem 1rem 0 0;
+}
+
+.lesson-tutor-sheet:modal::backdrop {
+  background-color: var(--color-dialog-scrim);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: var(--color-glass-opaque);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: var(--color-glass-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
 @media (forced-colors: active) {
-  .btn-primary,
-  .btn-secondary,
-  .citation-pill,
-  .choice,
-  .panel,
-  .field,
-  .tag {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.lesson-navigation-controls.glass-chrome {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-inline-size: 100%;
+  padding: 1px 0.1875rem;
+  border-radius: 0.75rem;
+
+  > :is(button, a) {
+    flex-shrink: 1;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width < 64rem) {
+    inline-size: 100%;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+
+    > :is(button, a) {
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+      padding: 0.125rem 0.5rem;
+      line-height: 1.2;
+    }
+
+    > :is(button, a) > svg {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    > :is(button, a) {
+      transition: none;
+    }
+  }
+
+  @media (width >= 64rem) and (prefers-reduced-motion: reduce) and (forced-colors: none) {
+    background-color: var(--color-glass-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-mobile-tutor-button {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .lesson-reading-pane {
+    scrollbar-color: auto;
+  }
+
+  :is(.glass-chrome, .lesson-menu, .account-menu, .source-card, .side-panel, dialog:modal) {
+    border-color: ButtonBorder;
+    background-color: Canvas;
+    color: CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :is(.btn-primary, .btn-secondary, .citation-pill, .choice, .panel, .field, .tag) {
+    border: 1px solid ButtonBorder;
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  :is(.btn-quiet, .tab, .site-nav-link, .lesson-menu-item) {
+    color: LinkText;
+  }
+
+  :is(.btn-primary, .btn-secondary, .btn-quiet, .field, .tab, .lesson-menu-item):disabled {
+    color: GrayText;
+  }
+
+  .lesson-step-trigger {
+    color: ButtonText;
+  }
+
+  .lesson-step-picker .lesson-step-picker-row[aria-current="step"] {
+    background-color: Highlight;
+    color: HighlightText;
+
+    > span {
+      color: inherit;
+    }
+  }
+
+  .lesson-step-picker .lesson-step-picker-row:focus-visible {
+    outline-offset: -2px;
+
+    &[aria-current="step"] {
+      outline-color: HighlightText;
+    }
+  }
+
+  .site-nav-link[aria-current="page"]::after,
+  .lesson-menu-item[aria-current="page"]::before {
+    background-color: Highlight;
+  }
+
+  .choice:has(:checked),
+  .tab:is([aria-selected="true"], [aria-pressed="true"]),
+  .btn-secondary:is([aria-pressed="true"], [aria-expanded="true"]) {
+    border-color: Highlight;
+  }
+
+  .diagram-part {
+    border-color: ButtonBorder;
+  }
+
+  .diagram-part:is([aria-current="true"], [data-trace-active="true"]),
+  .teaching-choice[data-result] {
+    border-color: Highlight;
+  }
+
+  .teaching-choice[data-result="missed"] {
+    border-style: dashed;
+  }
+
+  .simulation-meter {
     border: 1px solid ButtonBorder;
   }
 
-  .choice:has(:checked) {
-    outline: 2px solid Highlight;
+  .simulation-meter > span {
+    background-color: Highlight;
   }
 
-  .tab:is([aria-selected="true"], [aria-pressed="true"]) {
-    border-bottom-color: Highlight;
-  }
-
-  :focus-visible {
+  :focus-visible,
+  .choice:has(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -790,7 +1388,12 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  :where(:not(.btn-primary, .btn-secondary, .btn-quiet, .site-nav-link, .lesson-menu-item, .choice, .field, .tab)),
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
   }
 }

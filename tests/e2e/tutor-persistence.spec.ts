@@ -7,6 +7,7 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
+import { textContrast } from './helpers/text-contrast';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -281,7 +282,11 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await expect(page.getByTestId('tutor-status-notice').last()).toHaveText(
       'Stopped before the reply began.'
     );
-    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(retry).toHaveCSS('text-decoration-line', 'underline');
+    expect(await textContrast(retry)).toBeGreaterThanOrEqual(4.5);
+    expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
 
     // Reload preserves stopped-early notice + Try again
     await page.reload();
@@ -512,7 +517,11 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     const elapsedMs = Date.now() - startedAt;
     expect(elapsedMs).toBeGreaterThanOrEqual(14_000);
     expect(elapsedMs).toBeLessThan(20_000);
-    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(retry).toHaveCSS('text-decoration-line', 'underline');
+    expect(await textContrast(retry)).toBeGreaterThanOrEqual(4.5);
+    expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
     await expect(page.getByTestId('message-user')).toHaveCount(1);
 
     // Click Try again -> asks same question once and replaces with full reply

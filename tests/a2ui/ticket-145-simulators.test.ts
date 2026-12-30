@@ -1235,7 +1235,7 @@ describe('Ticket #145 — Seam 3: SimulationLabView tags, colours, legends, no p
     expect(changedHtml).not.toContain('PASS (4/4)');
     expect(changedHtml).not.toContain('data-testid="simulation-score-badge"');
     expect(changedHtml).toMatch(
-      /role="status"[^>]*aria-live="polite"[^>]*class="panel flex flex-wrap items-start gap-3 px-4 py-3 text-ui\s*"/
+      /role="status"[^>]*aria-live="polite"[^>]*>[^]*?data-testid="simulation-verdict"[^>]*>Check again<[^]*?<\/div>/
     );
     expect(changedHtml).toContain('aria-label="Hook evaluation trace"');
     expect(changedHtml).toContain('Refund over the limit');

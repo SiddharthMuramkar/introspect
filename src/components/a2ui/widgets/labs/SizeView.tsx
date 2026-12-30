@@ -19,7 +19,6 @@ import { ControlsPanel, SettingsControls, firstFocusableInput } from './controls
 import {
   ASK_ABOUT_API_ERROR,
   ASK_ABOUT_REPLY,
-  AskAboutButton,
   GoalLine,
   LabActions,
   LabFrame,
@@ -155,15 +154,13 @@ export function SizeView({ context }: { context: ComponentContext }) {
           actionType="send"
           canAct
           actionRef={sendBtnRef}
+          askPrompt={activeReply ? (activeReply.error === true ? ASK_ABOUT_API_ERROR : ASK_ABOUT_REPLY) : undefined}
         />
       </div>
       {activeReply ? (
         <div className="space-y-3">
           {activeReply.error === true ? (
-            <>
-              <ApiErrorBox code={activeReply.code} why={activeReply.why} boxRef={replyBoxRef} />
-              <AskAboutButton lab={lab} prompt={ASK_ABOUT_API_ERROR} />
-            </>
+            <ApiErrorBox code={activeReply.code} why={activeReply.why} boxRef={replyBoxRef} />
           ) : (
             <>
               <ClaudeRepliesBox
@@ -175,7 +172,6 @@ export function SizeView({ context }: { context: ComponentContext }) {
               <div ref={replyWhyRef}>
                 <PlainLine text={activeReply.why} />
               </div>
-              <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
             </>
           )}
         </div>

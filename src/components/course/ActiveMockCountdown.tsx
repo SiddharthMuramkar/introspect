@@ -226,7 +226,7 @@ export function ActiveMockCountdown({
           type="button"
           onClick={handleManualRefresh}
           data-testid="course-home-active-mock-refresh"
-          className="text-note font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+          className="inline-flex min-h-11 items-center py-1 text-note font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-10"
         >
           Refresh status
         </button>
