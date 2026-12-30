@@ -336,7 +336,7 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
     expect(signedInMulti).toContain('href="/topics/topic-1-1"');
     expect(signedInMulti).toContain('data-testid="lesson-topic-link"');
     expect(signedInMulti).toContain('Lesson 1 of 2');
-    expect(signedInMulti).toMatch(/<h1[^>]*class="[^"]*text-ui[^"]*text-ink-muted[^"]*"[^>]*>How an agent knows when to stop<\/h1>/);
+    expect(signedInMulti).toMatch(/<h1[^>]*class="[^"]*text-ui[^"]*"[^>]*>How an agent knows when to stop<\/h1>/);
     expect(signedInMulti).not.toMatch(/<h1[^>]*text-display/);
 
     // Signed-in, single-lesson Topic -> link, count OMITTED

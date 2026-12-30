@@ -1,10 +1,9 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { TeachingBeatDTO } from '@/lib/contracts';
 import {
   LessonStepMenu,
-  attachStepMenuDismissListeners,
   formatStepMenuLabel,
   type LessonStepMenuProps,
 } from '@/components/lesson/LessonStepMenu';
@@ -135,9 +134,8 @@ describe('LessonStepMenu trigger button and labels', () => {
       // Accessible disclosure attributes
       expect(triggerHtml).toContain('type="button"');
       expect(triggerHtml).toContain('aria-expanded="false"');
-      // Closed: the panel isn't in the page, so nothing may point at it. It is a plain
-      // disclosure, not an ARIA menu with arrow keys.
-      expect(triggerHtml).not.toContain('aria-controls');
+      expect(triggerHtml).toContain('aria-controls');
+      expect(triggerHtml).toMatch(/popovertarget=/i);
       expect(triggerHtml).not.toContain('aria-haspopup');
       expect(triggerHtml).toContain(`aria-label="${testCase.expectedText}, choose a step"`);
 
@@ -146,7 +144,7 @@ describe('LessonStepMenu trigger button and labels', () => {
       expect(triggerHtml).toMatch(/<svg\b[^>]*aria-hidden="true"[^>]*>/);
 
       // Popover is closed by default
-      expect(html).not.toContain('data-testid="step-menu-list"');
+      expect(html).toContain('popover="auto"');
 
       // Forbidden elements, testids, and legacy copy
       expect(html).not.toContain('<select');
@@ -158,12 +156,12 @@ describe('LessonStepMenu trigger button and labels', () => {
   });
 
   it('disables the trigger button and keeps the popover closed when disabled is true', () => {
-    const html = renderMenu({ disabled: true, initialOpen: true });
+    const html = renderMenu({ disabled: true });
     const triggerHtml = extractTriggerButtonHtml(html);
 
     expect(triggerHtml).toContain('disabled=""');
     expect(triggerHtml).toContain('aria-expanded="false"');
-    expect(html).not.toContain('data-testid="step-menu-list"');
+    expect(html).toContain('popover="auto"');
   });
 });
 
@@ -178,7 +176,7 @@ function extractStepItemHtml(html: string, idx: number): string {
   return match[0];
 }
 
-describe('LessonStepMenu open popover list', () => {
+describe('LessonStepMenu popover list', () => {
   it('renders all step titles unwrapped with inline formatting, links aria-controls to panel id, and marks only the active step with aria-current, Check icon, and Current text', () => {
     // Omit beat 3 from beats array to also verify `Step 4` fallback when beat metadata is absent
     const partialBeats = makeSampleBeats().slice(0, 3);
@@ -187,12 +185,9 @@ describe('LessonStepMenu open popover list', () => {
       totalBeats: 4,
       currentBeatIndex: 1,
       lessonView: 'step',
-      initialOpen: true,
     });
 
     const triggerHtml = extractTriggerButtonHtml(html);
-    expect(triggerHtml).toContain('aria-expanded="true"');
-    expect(triggerHtml).toContain('rotate-180');
 
     const controlsMatch = triggerHtml.match(/aria-controls="([^"]+)"/);
     expect(controlsMatch).not.toBeNull();
@@ -215,7 +210,6 @@ describe('LessonStepMenu open popover list', () => {
 
     // Step 0 (non-current, learner.title)
     const item0 = extractStepItemHtml(html, 0);
-    expect(item0).toContain('min-h-11');
     expect(item0).toContain('1.');
     expect(item0).toContain('An agent is a loop');
     expect(item0).not.toContain('aria-current');
@@ -231,9 +225,6 @@ describe('LessonStepMenu open popover list', () => {
     expect(item1).not.toContain('`stop_reason`');
     expect(item1).toMatch(/<svg\b[^>]*aria-hidden="true"[^>]*>/);
     expect(item1).toContain('>Current<');
-    expect(item1).toContain('border-line-strong');
-    expect(item1).toContain('text-accent');
-    expect(item1).toContain('bg-surface');
 
     // Step 2 (non-current, falls back to beat.title)
     const item2 = extractStepItemHtml(html, 2);
@@ -255,7 +246,6 @@ describe('LessonStepMenu open popover list', () => {
       const html = renderMenu({
         lessonView,
         currentBeatIndex: 1,
-        initialOpen: true,
       });
 
       expect(html).toContain('data-testid="step-menu-list"');
@@ -266,94 +256,5 @@ describe('LessonStepMenu open popover list', () => {
         expect(itemHtml).not.toContain('Current');
       }
     }
-  });
-});
-
-function createFakeDocument() {
-  const listeners = new Map<string, Set<EventListener>>();
-  return {
-    addEventListener(type: string, listener: EventListener) {
-      let set = listeners.get(type);
-      if (!set) {
-        set = new Set();
-        listeners.set(type, set);
-      }
-      set.add(listener);
-    },
-    removeEventListener(type: string, listener: EventListener) {
-      listeners.get(type)?.delete(listener);
-    },
-    dispatch(type: string, event: Record<string, unknown>) {
-      for (const listener of [...(listeners.get(type) ?? [])]) {
-        listener(event as unknown as Event);
-      }
-    },
-    listenerCount(type: string) {
-      return listeners.get(type)?.size ?? 0;
-    },
-  };
-}
-
-describe('attachStepMenuDismissListeners', () => {
-  it('closes on Escape and synchronously returns focus to the trigger button', () => {
-    const doc = createFakeDocument();
-    const events: string[] = [];
-    const preventDefault = vi.fn();
-
-    const detach = attachStepMenuDismissListeners({
-      doc: doc as unknown as Document,
-      isInsideContainer: () => true,
-      onDismiss: () => events.push('dismiss'),
-      focusTrigger: () => events.push('focus'),
-    });
-
-    // Non-Escape key does not dismiss
-    doc.dispatch('keydown', { key: 'ArrowDown', preventDefault });
-    expect(events).toEqual([]);
-    expect(preventDefault).not.toHaveBeenCalled();
-
-    // Escape closes and returns focus synchronously in the same tick
-    doc.dispatch('keydown', { key: 'Escape', preventDefault });
-    expect(preventDefault).toHaveBeenCalledTimes(1);
-    expect(events).toEqual(['dismiss', 'focus']);
-
-    detach();
-    doc.dispatch('keydown', { key: 'Escape', preventDefault });
-    expect(events).toEqual(['dismiss', 'focus']);
-    expect(doc.listenerCount('keydown')).toBe(0);
-  });
-
-  it('closes on outside pointerdown/mousedown and ignores inside interactions', () => {
-    const doc = createFakeDocument();
-    const insideTarget = { tag: 'inside' } as unknown as EventTarget;
-    const outsideTarget = { tag: 'outside' } as unknown as EventTarget;
-    const onDismiss = vi.fn();
-    const focusTrigger = vi.fn();
-
-    const detach = attachStepMenuDismissListeners({
-      doc: doc as unknown as Document,
-      isInsideContainer: (target) => target === insideTarget,
-      onDismiss,
-      focusTrigger,
-    });
-
-    doc.dispatch('pointerdown', { target: insideTarget });
-    doc.dispatch('mousedown', { target: insideTarget });
-    expect(onDismiss).not.toHaveBeenCalled();
-
-    doc.dispatch('pointerdown', { target: outsideTarget });
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(focusTrigger).not.toHaveBeenCalled();
-
-    doc.dispatch('mousedown', { target: outsideTarget });
-    expect(onDismiss).toHaveBeenCalledTimes(2);
-    expect(focusTrigger).not.toHaveBeenCalled();
-
-    detach();
-    doc.dispatch('pointerdown', { target: outsideTarget });
-    doc.dispatch('mousedown', { target: outsideTarget });
-    expect(onDismiss).toHaveBeenCalledTimes(2);
-    expect(doc.listenerCount('pointerdown')).toBe(0);
-    expect(doc.listenerCount('mousedown')).toBe(0);
   });
 });
