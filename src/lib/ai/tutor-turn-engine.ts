@@ -22,6 +22,7 @@ import {
   SecretLeakError,
   assertZeroSecretsSerialized,
   createSseRedactionState,
+  createStreamingSecretFilter,
   redactSecretsDeep,
   registerTurnSecrets,
   sanitizeSseChunkForClient,
@@ -47,11 +48,13 @@ import {
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import { loadLessonFacts, loadLessonGuideDifferences } from '@/lib/content/lesson-facts';
-import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
-import { activeReleaseForExam } from '@/lib/content/exam-visibility';
+import type { ExamContract } from '@/lib/content/exam-contracts';
+import { examOfId, normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import { activeReleaseForExam, type ExamContext } from '@/lib/content/exam-visibility';
 import {
   getActiveReleasePair,
   getCourseOutline,
+  getReleaseOutOfScopeRules,
   getReleasePairMetadata,
   type ActiveReleasePairDTO,
 } from '@/lib/content/projections';
@@ -97,6 +100,7 @@ import { cardAfterReply, cardBeforeReply, questionFocusPart } from '@/lib/debrie
 import { MAX_TASK_STATEMENT_FILTER_LENGTH } from '@/lib/pinecone/client';
 import { PRODUCT_AREAS } from '@/lib/pinecone/corpus-manifest';
 import {
+  createTutorProseUrlFilter,
   isAllowedOfficialUrl,
 } from '@/lib/lesson/citations';
 import {
@@ -134,9 +138,10 @@ import {
   SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION,
   buildNewViewIntroClosingInstruction,
   buildShowAnotherWayDirective,
+  buildSimulationLabToolDescription,
 } from './another-way';
 import {
-  loadReleaseSimulatorAssets,
+  loadActiveReleaseSimulatorAssets,
   openableSimulators,
   readAllowedSimulatorsForBeat,
   simulatorForStep,
@@ -144,9 +149,13 @@ import {
   type SimulatorStep,
 } from './another-way-simulators';
 import { extractWrongFirstTry } from './prompt/first-try-block';
-import { scanSection17Exclusions } from '@/lib/content/qa/section17-scanner';
 import { WIDGET_MAX_DEFAULT_HEIGHT_PX } from '@/lib/widget-heights/check';
-import { NewViewRefusedError, assertNewViewMayBeShown, type ViewProblem } from './view-checks';
+import {
+  NewViewRefusedError,
+  assertNewViewMayBeShown,
+  checkTutorAnnotationScope,
+  type ViewProblem,
+} from './view-checks';
 import {
   checkViewText,
   describeFinishedView,
@@ -167,6 +176,7 @@ import {
   buildDebriefCompactedPromptContext,
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
+  detectMixedExamChat,
   estimateModelInputTokens,
   estimateTokens,
   extractPlainTextFromMessage,
@@ -187,8 +197,17 @@ import {
   resolveTutorTurnPolicy,
   type TutorTurnKind,
 } from './lithosai';
-import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
-import { OPEN_QUESTION_REFUSAL, notesGiveOpenAnswerAway } from './open-question-filter';
+import {
+  createTutorProseFilter,
+  runInOrder,
+  type TutorProseFilter,
+  type TutorProseFilterContext,
+} from './prose-filters';
+import {
+  OPEN_QUESTION_REFUSAL,
+  createOpenQuestionFilter,
+  notesGiveOpenAnswerAway,
+} from './open-question-filter';
 import {
   PLAIN_PRACTICE_INTRO,
   SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR,
@@ -200,14 +219,17 @@ import {
   type PracticeQuestion,
 } from './practice-intro';
 import {
+  resolveOfficialSkillTitle,
+  resolvePromptExamMeta,
+  type PromptExamInput,
+} from './prompt/exam-prompt-meta';
+import { buildRecallSystemPrompt } from './prompt/recall-prompt';
+import {
   QUESTION_SOURCES_LABEL,
   joinPassage,
   searchedSource,
   stepSourcesLines,
 } from './prompt/sources-block';
-import { lessonCitationRulesSection } from './prompt/citation-rules';
-import { questionOnScreenLines } from './prompt/question-on-screen-block';
-import { trustBoundarySection } from './prompt/trust-boundary';
 import {
   onlyChecksOnScreen,
   questionOfSurface,
@@ -216,9 +238,19 @@ import {
   type QuestionOnScreen,
 } from './question-on-screen';
 import { createSourceBudget, foundPassages } from './source-budget';
-import { createSourceMarkLog } from './source-mark-filter';
-import { repairTutorToolCall } from './tool-call-repair';
-import { resolveTurnSources, type CitationPassages } from './turn-sources';
+import { createSourceMarkFilter, createSourceMarkLog } from './source-mark-filter';
+import {
+  repairTutorToolCall,
+  resolveConceptCheckFallbackTaskStatement,
+} from './tool-call-repair';
+import {
+  filterCitationsForTurn,
+  filterPassagesByAllowedCitations,
+  isCitationAllowedForTurn,
+  resolveTurnSources,
+  type CitationPassages,
+  type TurnCitationFilterOptions,
+} from './turn-sources';
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
 const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
@@ -359,6 +391,71 @@ const STATIC_TOOL_NAMES = new Set([
   'open_scenario_walkthrough',
   'patch_widget',
 ]);
+
+/** Per-exam cache key for static tool token estimates so exam-varying tools never collide (#212). */
+export function getStaticToolTokenEstimateCacheKey(
+  examCode: ExamCode | string,
+  toolName: string
+): string {
+  return `${normalizeExamCode(examCode)}:${toolName}`;
+}
+
+/** Exposes current per-exam cache keys for deterministic unit/integration tests (#212). */
+export function getStaticToolTokenEstimateCacheKeys(): string[] {
+  return [...STATIC_TOOL_TOKEN_ESTIMATE_CACHE.keys()];
+}
+
+/**
+ * Exam-aware tool description for `search_docs` (#212):
+ * names the active exam (`CCA-F` for `ccar-f`, `<full name> (<blueprint label>)` outside `ccar-f`),
+ * active Exam Domains, and skill filter ID format (prefixed outside `ccar-f`).
+ */
+export function buildSearchDocsToolDescription(exam?: PromptExamInput | null): string {
+  const meta = resolvePromptExamMeta(exam ?? { examCode: 'ccar-f' });
+  const examLabel = meta.isCcarF ? 'CCA-F' : `${meta.fullName} (${meta.blueprintLabel})`;
+  const orderedDomains = [...(meta.contract?.examDomains ?? [])].sort(
+    (a, b) => a.displayOrder - b.displayOrder || a.domainId.localeCompare(b.domainId)
+  );
+  const domainSummary =
+    orderedDomains.length > 0
+      ? ` Exam Domains: ${orderedDomains.map((d) => `${d.domainId} (${d.title})`).join(', ')}.`
+      : '';
+  const sampleSkillIds = (meta.contract?.taskStatements ?? [])
+    .slice(0, 3)
+    .map((ts) => ts.taskStatementId);
+  const skillSummary = meta.isCcarF
+    ? sampleSkillIds.length > 0
+      ? ` Filter by taskStatement using unprefixed IDs (e.g. ${sampleSkillIds.map((id) => `"${id}"`).join(', ')}).`
+      : ''
+    : sampleSkillIds.length > 0
+      ? ` Filter by taskStatement using prefixed skill IDs (e.g. ${sampleSkillIds.map((id) => `"${id}"`).join(', ')}).`
+      : ` Filter by taskStatement using prefixed skill IDs (e.g. "${meta.examCode}:1.1").`;
+  return `Hybrid search (2-clause dense + BM25 RRF) across the active curated ${examLabel} official documentation corpus.${domainSummary}${skillSummary} Returns passages, each with its [n].`;
+}
+
+function buildTurnProseFilter(
+  ctx: TutorProseFilterContext,
+  citationFilter: TurnCitationFilterOptions | null
+): TutorProseFilter {
+  if (!citationFilter) {
+    return createTutorProseFilter(ctx);
+  }
+  const filters: TutorProseFilter[] = [
+    createStreamingSecretFilter(ctx.redactionState),
+    createTutorProseUrlFilter(),
+  ];
+  if (!ctx.skipOpenQuestionFilter) {
+    filters.push(createOpenQuestionFilter(ctx));
+  }
+  filters.push(
+    createSourceMarkFilter({
+      ...ctx,
+      log: ctx.sourceMarks ?? createSourceMarkLog(),
+      citationFilter,
+    })
+  );
+  return runInOrder(filters);
+}
 
 /** What the Tutor gets for one number that a search found in this turn. */
 interface SearchEvidence {
@@ -632,8 +729,16 @@ export interface RunProductionTutorTurnParams {
   existingSession?: TutorSessionRow;
   /** Pre-fetched active release pair from route handler to avoid duplicate DB lookups. */
   activeReleasePair?: ActiveReleasePairDTO | null;
-  /** Exam code resolved by the route handler (used for Debrief same-exam context). */
+  /** Exam code resolved by the route handler (Lesson, Debrief, and Recall). */
   examCode?: ExamCode;
+  /** Verified active ExamContext resolved by the route handler (#206, #212). */
+  examContext?: ExamContext;
+  /** Open courses for the current viewer (`openExams(viewer)`) for Shared Lesson & exam-naming checks. */
+  openExams?: readonly ExamContext[];
+  /** Number of open courses sharing the active Lesson (2+ triggers the shared-chat exam-naming sentence). */
+  sharedLessonOpenCourseCount?: number;
+  /** Optional explicit override for tests simulating a shared chat with 2+ open courses. */
+  isSharedChat?: boolean;
   /** Whether the Debrief attempt's Course is currently open to the viewer. */
   isCourseOpen?: boolean;
   /** Open-Course Lesson IDs when `!isCourseOpen` (preserves open Shared Lesson links). */
@@ -736,6 +841,7 @@ async function runProductionTutorTurnRegistered(
   const resolveRecallExamId = async (
     pinnedContentReleaseId: string
   ): Promise<ExamCode> => {
+    if (params.examContext?.examCode) return params.examContext.examCode;
     if (params.examCode) return params.examCode;
     const pool = await getDbPool();
     const relRes = await pool.query<{ exam_id: string }>(
@@ -750,6 +856,8 @@ async function runProductionTutorTurnRegistered(
       return 'ccar-f';
     }
   };
+  let resolvedRecallExamCode: ExamCode = params.examContext?.examCode ?? params.examCode ?? 'ccar-f';
+  const fallbackActiveExamCode: ExamCode = params.examContext?.examCode ?? params.examCode ?? 'ccar-f';
 
   if (hasVerifiedSession && params.existingSession) {
     sessionRow = params.existingSession;
@@ -766,10 +874,11 @@ async function runProductionTutorTurnRegistered(
                 ? getReleasePairMetadata(pool, active.releaseId, active.namespace)
                 : null;
             })
-          : getDbPool().then((pool) => getActiveReleasePair(pool));
+          : getDbPool().then((pool) => getActiveReleasePair(pool, fallbackActiveExamCode));
 
     if (isRecallInit) {
       const recallExamId = await resolveRecallExamId(sessionRow.pinnedContentReleaseId);
+      resolvedRecallExamCode = recallExamId;
       const [loadedRecall, loadedMessages, loadedSurfaces, loadedCitations, resolvedPair, hasUserMsg] =
         await Promise.all([
           getRecallQuestionContextForTutor({
@@ -861,6 +970,8 @@ async function runProductionTutorTurnRegistered(
           sessionId,
           existingSession: sessionRow,
           activeReleasePair: params.activeReleasePair,
+          addressExam: params.examContext,
+          openExams: params.openExams,
           forTutorTurn: true,
         }),
         resolvedActivePairPromise,
@@ -897,7 +1008,7 @@ async function runProductionTutorTurnRegistered(
       getTutorSessionForLearner(sessionId, learnerId),
       params.activeReleasePair !== undefined
         ? Promise.resolve(params.activeReleasePair)
-        : getActiveReleasePair(pool),
+        : getActiveReleasePair(pool, fallbackActiveExamCode),
       hasCommittedUserMessageForLogicalTurn(sessionId, turn.logicalTurnId),
     ]);
     if (!sessionRow) {
@@ -920,6 +1031,7 @@ async function runProductionTutorTurnRegistered(
 
     if (sessionRow.sessionKind === 'recall') {
       const recallExamId = await resolveRecallExamId(sessionRow.pinnedContentReleaseId);
+      resolvedRecallExamCode = recallExamId;
       if (params.activeReleasePair === undefined) {
         const active = await activeReleaseForExam(recallExamId, pool);
         activePair = active
@@ -1006,6 +1118,8 @@ async function runProductionTutorTurnRegistered(
         sessionId,
         existingSession: sessionRow,
         activeReleasePair: activePair,
+        addressExam: params.examContext,
+        openExams: params.openExams,
         forTutorTurn: true,
       });
       if (!loadedLesson.ok) {
@@ -1035,6 +1149,143 @@ async function runProductionTutorTurnRegistered(
 
   const isDebrief = sessionRow.sessionKind === 'debrief';
   const isRecall = sessionRow.sessionKind === 'recall';
+  const activeExamCode: ExamCode = (() => {
+    if (params.examContext?.examCode) return params.examContext.examCode;
+    if (params.examCode) return normalizeExamCode(params.examCode);
+    if (isRecall) return resolvedRecallExamCode;
+    if (isDebrief && debriefContext?.examCode) return debriefContext.examCode;
+    if (lessonLoadedContext?.sharedLessonProjection?.addressExamCode) {
+      return lessonLoadedContext.sharedLessonProjection.addressExamCode;
+    }
+    if (lessonLoadedContext?.lesson.lessonId) {
+      return examOfId(lessonLoadedContext.lesson.lessonId);
+    }
+    return 'ccar-f';
+  })();
+  const activeExamMeta = resolvePromptExamMeta({
+    examCode: activeExamCode,
+    ...(params.examContext?.contract ? { contract: params.examContext.contract } : {}),
+  });
+  const activeExamContract: ExamContract | null =
+    params.examContext?.contract ?? activeExamMeta.contract;
+  const promptExamInput: PromptExamInput | undefined =
+    activeExamCode === 'ccar-f'
+      ? undefined
+      : activeExamContract ?? { examCode: activeExamCode };
+
+  const lessonHomeExam = lessonLoadedContext
+    ? lessonLoadedContext.lesson.homeExamId
+      ? normalizeExamCode(lessonLoadedContext.lesson.homeExamId)
+      : examOfId(lessonLoadedContext.lesson.lessonId)
+    : null;
+  const isHomeCourse =
+    !lessonLoadedContext?.sharedLessonProjection &&
+    (lessonHomeExam === null || lessonHomeExam === activeExamCode);
+  const isNonHomeTurn = !isDebrief && !isRecall && !isHomeCourse;
+  const isMixedExamTurn =
+    !isDebrief &&
+    !isRecall &&
+    detectMixedExamChat(committedMessages, { examCode: activeExamCode });
+
+  let isSharedChat = false;
+  if (!isDebrief && !isRecall && lessonLoadedContext) {
+    if (params.isSharedChat !== undefined) {
+      isSharedChat = params.isSharedChat;
+    } else if (typeof params.sharedLessonOpenCourseCount === 'number') {
+      isSharedChat = params.sharedLessonOpenCourseCount >= 2;
+    } else if (params.openExams && params.openExams.length >= 2) {
+      const openReleaseIds = params.openExams.map((e) => e.releaseId);
+      const pool = await getDbPool();
+      const sharedRes = await pool.query<{ exam_count: string }>(
+        `SELECT COUNT(DISTINCT cr.exam_id)::text AS exam_count
+           FROM lessons l
+           INNER JOIN content_releases cr ON cr.id = l.content_release_id
+          WHERE l.lesson_id = $1
+            AND l.content_release_id = ANY($2::text[])`,
+        [lessonLoadedContext.lesson.lessonId, openReleaseIds]
+      );
+      isSharedChat = Number(sharedRes.rows[0]?.exam_count ?? 0) >= 2;
+    }
+  }
+  const sharedChatExamName = isSharedChat ? activeExamMeta.fullName : null;
+
+  const isDebriefMockExam = isDebrief && debriefContext?.results.formKind === 'mock_exam';
+  const debriefHasScenarios =
+    isDebriefMockExam && debriefContext
+      ? (debriefContext.mockMeta?.scenarios.length ?? 0) > 0 ||
+        (debriefContext.debriefSummary.mockSummary?.scenarioBreakdown.length ?? 0) > 0
+      : undefined;
+  const debriefTimeLimitMinutes =
+    isDebriefMockExam && debriefContext && (activeExamCode !== 'ccar-f' || debriefHasScenarios === false)
+      ? (debriefContext.debriefSummary.mockSummary?.timeLimitMinutes ??
+          activeExamContract?.mockShape.timeLimitMinutes ??
+          undefined)
+      : undefined;
+
+  // Enforce Part 2 allowed-documents filtering on mixed-exam turns, every non-home turn,
+  // every non-ccar-f turn, and scenario-free Mock Exam Debriefs while keeping single-course
+  // ccar-f Home Course turns unchanged (preserving legacy Part 1 tests and Neon citation rows).
+  const enforcePart2CitationFilter =
+    isMixedExamTurn ||
+    isNonHomeTurn ||
+    activeExamCode !== 'ccar-f' ||
+    (isDebrief && debriefHasScenarios === false);
+  const activeTurnCitationFilter: TurnCitationFilterOptions | null = enforcePart2CitationFilter
+    ? {
+        examCode: activeExamCode,
+        ...(activeExamContract ? { contract: activeExamContract } : {}),
+      }
+    : null;
+  const isCitationAllowedForActiveTurn = (
+    citation: Pick<CitationRecord, 'citationUrl' | 'docSlug' | 'sectionKey'>
+  ): boolean =>
+    activeTurnCitationFilter
+      ? isCitationAllowedForTurn(citation, activeTurnCitationFilter)
+      : isAllowedOfficialUrl(citation.citationUrl);
+  const filterAllowedWidgetCitationIndices = (
+    requested: readonly number[] | undefined
+  ): number[] => {
+    if (!requested || requested.length === 0) return [];
+    const allowedIndices = new Set(
+      currentCitations
+        .filter((citation) => isCitationAllowedForActiveTurn(citation))
+        .map((citation) => citation.index)
+    );
+    const seen = new Set<number>();
+    const out: number[] = [];
+    for (const idx of requested) {
+      if (allowedIndices.has(idx) && !seen.has(idx)) {
+        seen.add(idx);
+        out.push(idx);
+      }
+    }
+    return out;
+  };
+  const filterAllowedChoiceCitations = (
+    requested: readonly (string | number)[] | undefined
+  ): (string | number)[] | undefined => {
+    if (!requested) return undefined;
+    const allowedIndices = new Set(
+      currentCitations
+        .filter((citation) => isCitationAllowedForActiveTurn(citation))
+        .map((citation) => citation.index)
+    );
+    const out: (string | number)[] = [];
+    for (const item of requested) {
+      let parsedIndex = NaN;
+      if (typeof item === 'number') {
+        parsedIndex = item;
+      } else {
+        const m = /^\s*\[?(\d+)\]?\s*$/.exec(item);
+        if (m) parsedIndex = Number(m[1]);
+      }
+      if (Number.isInteger(parsedIndex) && allowedIndices.has(parsedIndex)) {
+        out.push(item);
+      }
+    }
+    return out;
+  };
+
   const effectiveLessonView = !isDebrief && !isRecall
     ? (requestBody.lessonView ?? turn.lessonView ?? loadedSession.lessonView ?? 'step')
     : 'step';
@@ -1561,6 +1812,7 @@ async function runProductionTutorTurnRegistered(
     questionOnScreen,
     releaseSimulatorAssets,
     openQuestionsOnPage,
+    recallOutOfScopeRules,
   ] = await Promise.all([
     resolveTurnSources({
       ...turnContext,
@@ -1579,6 +1831,7 @@ async function runProductionTutorTurnRegistered(
       citations: initialCitations,
       activeRelease: activePair,
       fencedTurn,
+      citationFilter: activeTurnCitationFilter,
     }),
     lessonLoadedContext
       ? loadLessonFacts({
@@ -1597,12 +1850,25 @@ async function runProductionTutorTurnRegistered(
       learnerText: latestUserText,
       surfaceProjections: shownProjections,
     }),
-    !isDebrief && isLessonStepView && lessonLoadedContext?.lesson.contentReleaseId
+    !isDebrief && !isRecall && isLessonStepView && lessonLoadedContext
       ? getDbPool().then((pool) =>
-          loadReleaseSimulatorAssets(pool, lessonLoadedContext.lesson.contentReleaseId)
+          loadActiveReleaseSimulatorAssets(pool, {
+            releaseId: activePair?.contentReleaseId ?? null,
+            examCode: activeExamCode,
+            sanitizeNonHome: isNonHomeTurn,
+          })
         )
       : ([] as SimulatorAsset[]),
     loadOpenQuestionsOnCurrentStep(),
+    isRecall && recallContext && activeExamCode !== 'ccar-f'
+      ? getDbPool().then((pool) =>
+          getReleaseOutOfScopeRules(
+            pool,
+            activePair?.contentReleaseId ?? loadedSession.pinnedContentReleaseId,
+            activeExamCode
+          )
+        )
+      : Promise.resolve([]),
   ]);
   const sourceBudget = createSourceBudget(turnSources);
   const messageSources = sourceBudget.current();
@@ -1614,6 +1880,31 @@ async function runProductionTutorTurnRegistered(
     .reverse()
     .find((m) => m.role === 'assistant' && !m.message.id.startsWith('step_opener_'));
   const previousReplyStopped = lastNonOpenerAssistant?.messageStatus === 'stopped';
+
+  const activeSkillTitlesById: Record<string, string> | null = (() => {
+    if (lessonLoadedContext?.lesson.taskStatementTitles) {
+      return lessonLoadedContext.lesson.taskStatementTitles;
+    }
+    if (debriefContext) {
+      const entries: Array<[string, string]> = [];
+      for (const ts of debriefContext.debriefSummary.taskStatementBreakdown) {
+        if (ts.title?.trim()) entries.push([ts.taskStatementId, ts.title.trim()]);
+      }
+      for (const it of debriefContext.preloadedItems) {
+        if (it.primaryTaskStatementTitle?.trim()) {
+          entries.push([it.primaryTaskStatementId, it.primaryTaskStatementTitle.trim()]);
+        }
+      }
+      if (debriefContext.focusedItem?.primaryTaskStatementTitle?.trim()) {
+        entries.push([
+          debriefContext.focusedItem.primaryTaskStatementId,
+          debriefContext.focusedItem.primaryTaskStatementTitle.trim(),
+        ]);
+      }
+      if (entries.length > 0) return Object.fromEntries(entries);
+    }
+    return null;
+  })();
 
   /** The prompt of a Debrief has the official text of its questions at the end. */
   const debriefSystemPrompt = (
@@ -1628,6 +1919,14 @@ async function runProductionTutorTurnRegistered(
       preloadedCitations,
       sources,
       outOfScopeRules: context.outOfScopeRules,
+      ...(promptExamInput ? { exam: promptExamInput } : {}),
+      ...(promptExamInput && activeSkillTitlesById
+        ? { skillTitlesById: activeSkillTitlesById }
+        : {}),
+      ...(debriefHasScenarios !== undefined ? { hasScenarios: debriefHasScenarios } : {}),
+      ...(debriefTimeLimitMinutes !== undefined
+        ? { timeLimitMinutes: debriefTimeLimitMinutes }
+        : {}),
     });
 
   const recallActiveSurface =
@@ -1652,78 +1951,13 @@ async function runProductionTutorTurnRegistered(
   }
 
   if (isRecall && recallContext) {
-    const factLines = recallContext.checkedFacts.flatMap((f) => {
-      if (!f || typeof f !== 'object' || Array.isArray(f)) return [];
-      const obj = f as Record<string, unknown>;
-      const rawWrong =
-        typeof obj.wrong_belief === 'string'
-          ? obj.wrong_belief
-          : typeof obj.wrongBelief === 'string'
-            ? obj.wrongBelief
-            : '';
-      const rawFact = typeof obj.fact === 'string' ? obj.fact : '';
-      const wrongBelief = rawWrong.replace(/\s+/g, ' ').trim();
-      const factText = rawFact.replace(/\s+/g, ' ').trim();
-      if (!factText) return [];
-      const sources = Array.isArray(obj.sources) ? obj.sources : [];
-      const suffix = sources.length === 0 ? ' (no passage)' : '';
-      return [
-        wrongBelief
-          ? `- Some believe: ${wrongBelief} In fact: ${factText}${suffix}`
-          : `- In fact: ${factText}${suffix}`,
-      ];
+    const immutableSystemPrompt = buildRecallSystemPrompt({
+      recallContext,
+      stepSources: messageSources.stepSources,
+      questionOnScreen: recallQuestionOnScreen,
+      ...(promptExamInput ? { exam: promptExamInput } : {}),
+      outOfScopeRules: recallOutOfScopeRules,
     });
-    const refLines = recallContext.sourceRefs.map(
-      (r) => `- ${r.refType}: ${r.refValue} (${r.scopeConstraint})`
-    );
-    const originPolicy = recallContext.answered
-      ? `The Learner has answered this question. It comes from Lesson "${recallContext.lessonTitle}", Step "${recallContext.stepTitle}". You may explain it freely and point them to that Step if helpful.`
-      : 'Do not name the Topic, Lesson, or Step this question came from before the Learner answers.';
-    const recallStepSourceLines =
-      messageSources.stepSources.length > 0
-        ? stepSourcesLines(messageSources.stepSources)
-        : [];
-    const stepNoteLines = recallContext.stepNotes
-      ? [
-          ...(recallContext.stepNotes.targetConcept
-            ? [`- Target concept: ${recallContext.stepNotes.targetConcept}`]
-            : []),
-          ...(recallContext.stepNotes.checkGoal
-            ? [`- Check goal: ${recallContext.stepNotes.checkGoal}`]
-            : []),
-          ...recallContext.stepNotes.examTraps.map((trap) => `- Common trap: ${trap}`),
-        ]
-      : [];
-    const immutableSystemPrompt = [
-      'You are Introclaude, a concise, encouraging tutor helping the Learner review a question from an earlier lesson.',
-      'Only the `search_docs` tool is available in this review view. Do not promise interactive widgets.',
-      originPolicy,
-      '',
-      trustBoundarySection(),
-      '',
-      lessonCitationRulesSection(),
-      ...(recallContext.answered && recallContext.twinTutorNotes
-        ? ['', 'Author tutor notes (explain in your own words):', recallContext.twinTutorNotes]
-        : []),
-      ...(stepNoteLines.length > 0
-        ? [
-            '',
-            'Step teaching notes for this course (private notes; never reveal Lesson or Step names before the Learner answers):',
-            ...stepNoteLines,
-          ]
-        : []),
-      ...(factLines.length > 0
-        ? [
-            '',
-            'Checked facts for this concept (private notes; never mention this list or use it to give away an unanswered question):',
-            ...factLines,
-          ]
-        : []),
-      ...(refLines.length > 0 ? ['', 'Grounded source references:', ...refLines] : []),
-      ...(recallStepSourceLines.length > 0 ? ['', ...recallStepSourceLines] : []),
-      '',
-      ...questionOnScreenLines(recallQuestionOnScreen),
-    ].join('\n');
 
     const promptMessages: UIMessage[] = committedMessages.map((m) => m.message);
     if (incomingUserMessage) {
@@ -1764,6 +1998,11 @@ async function runProductionTutorTurnRegistered(
       surfaceProjections: shownProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
+      ...(promptExamInput ? { exam: promptExamInput } : {}),
+      ...(promptExamInput && activeSkillTitlesById
+        ? { skillTitlesById: activeSkillTitlesById }
+        : {}),
+      ...(debriefHasScenarios !== undefined ? { hasScenarios: debriefHasScenarios } : {}),
     });
   } else if (lessonLoadedContext) {
     const activeGuideVersion =
@@ -1778,6 +2017,11 @@ async function runProductionTutorTurnRegistered(
       facts: lessonFacts,
       guideDifferences: lessonGuideDifferences,
       ...(activeGuideVersion ? { examGuideVersion: activeGuideVersion } : {}),
+      ...(promptExamInput ? { exam: promptExamInput } : {}),
+      ...(lessonLoadedContext.lesson.taskStatementTitles
+        ? { skillTitlesById: lessonLoadedContext.lesson.taskStatementTitles }
+        : {}),
+      ...(sharedChatExamName ? { sharedChatExamName } : {}),
     };
     const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
       ...systemPromptParams,
@@ -1817,6 +2061,8 @@ async function runProductionTutorTurnRegistered(
       surfaceProjections: shownProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
+      ...(promptExamInput ? { exam: promptExamInput } : {}),
+      sanitizeNonHome: isNonHomeTurn,
     });
   } else {
     unregisterActiveTurnAbort(turn.id);
@@ -1965,6 +2211,7 @@ async function runProductionTutorTurnRegistered(
   }));
   const newViewCheckContext = {
     syllabusRules: syllabusRulesForNewView,
+    contract: activeExamContract,
     openQuestions: openQuestionsOnPage,
   };
 
@@ -2051,6 +2298,8 @@ async function runProductionTutorTurnRegistered(
       })),
       wrongFirstTry: currentStepWrongFirstTry,
       capReached: opts.capReached,
+      examCode: activeExamCode,
+      isHomeCourse,
     });
 
   // Unified "Show me another way" state shared by BOTH the button and typed widget requests (#66)
@@ -2187,7 +2436,7 @@ async function runProductionTutorTurnRegistered(
       hasVisibleOutput: hasVisibleWord || Boolean(assistantMessageText),
       estimatedInputTokens: estInput,
       estimatedCompletionTokens: estCompletion > 0 ? estCompletion : null,
-      compactionSummary: compacted.compacted ? compacted.updatedSummary : null,
+      compactionSummary: !isMixedExamTurn && compacted.compacted ? compacted.updatedSummary : null,
     });
     return { committed: res.committed, fenced: res.fenced };
   };
@@ -2197,14 +2446,46 @@ async function runProductionTutorTurnRegistered(
     ...(incomingUserMessage ? [incomingUserMessage as TutorUIMessage] : []),
   ];
 
-  const defaultDrillTaskStatement =
-    debriefContext?.focusedItem?.primaryTaskStatementId ??
-    debriefContext?.preloadedItems[0]?.primaryTaskStatementId ??
-    '1.5';
+  const lessonTaskStatementIds: string[] = (() => {
+    if (!lessonLoadedContext) return [];
+    const bp = lessonLoadedContext.lesson.blueprint;
+    const fit = lessonLoadedContext.lesson.courseFitJson as
+      | { skills?: unknown }
+      | null
+      | undefined;
+    if (
+      lessonLoadedContext.lesson.homeExamId &&
+      fit &&
+      Array.isArray(fit.skills) &&
+      fit.skills.length > 0
+    ) {
+      return fit.skills.map(String).filter(Boolean);
+    }
+    return Array.isArray(bp.task_statement_ids)
+      ? bp.task_statement_ids.map(String).filter(Boolean)
+      : [];
+  })();
+
+  const defaultDrillTaskStatement = resolveConceptCheckFallbackTaskStatement({
+    examCode: activeExamCode,
+    focusedTaskStatementId: debriefContext?.focusedItem?.primaryTaskStatementId,
+    preloadedTaskStatementId: debriefContext?.preloadedItems[0]?.primaryTaskStatementId,
+    lessonTaskStatementIds,
+    contract: activeExamContract,
+  });
   const defaultDrillExamDomain =
     debriefContext?.focusedItem?.domainId ??
     debriefContext?.preloadedItems[0]?.domainId ??
-    LESSON_EXAM_DOMAIN;
+    (activeExamCode === 'ccar-f'
+      ? LESSON_EXAM_DOMAIN
+      : activeExamContract?.examDomains[0]?.domainId ?? LESSON_EXAM_DOMAIN);
+  const conceptCheckTaskStatementSchema = defaultDrillTaskStatement
+    ? z
+        .string()
+        .min(1)
+        .max(MAX_TASK_STATEMENT_FILTER_LENGTH)
+        .default(defaultDrillTaskStatement)
+    : z.string().min(1).max(MAX_TASK_STATEMENT_FILTER_LENGTH).optional();
 
   const stream = createUIMessageStream<TutorUIMessage>({
     originalMessages: originalUiMessages,
@@ -2605,11 +2886,12 @@ async function runProductionTutorTurnRegistered(
         }),
 
         search_docs: tool({
-          description:
-            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official documentation corpus. Returns passages, each with its [n].',
+          description: buildSearchDocsToolDescription(
+            promptExamInput ?? { examCode: activeExamCode }
+          ),
           inputSchema: z.object({
             query: z.string().min(2).max(300),
-            examDomain: z.string().trim().min(1).max(32).optional(),
+            examDomain: z.string().trim().min(1).max(64).optional(),
             taskStatement: z
               .string()
               .trim()
@@ -2678,6 +2960,8 @@ async function runProductionTutorTurnRegistered(
                     topK: input.topK ?? 5,
                     expandNeighbors: true,
                     namespace: resolvedNamespace,
+                    examCode: activeExamCode,
+                    ...(activeExamContract ? { contract: activeExamContract } : {}),
                   },
                   {
                     ruTracking: { learnerId },
@@ -2744,18 +3028,33 @@ async function runProductionTutorTurnRegistered(
                   resolvedCorpusVersion,
                   { fencedTurn }
                 );
-                currentCitations = upserted.allCitations;
-                currentPassages = upserted.passages;
+                // Filter upserted.allCitations via active-exam Part 2 policy BEFORE updating
+                // currentCitations, emitting data-citation, or admitting search results so
+                // search_docs never re-introduces disallowed Home Course citations while Neon
+                // citation rows stay untouched (#212).
+                const allowedAllCitations = activeTurnCitationFilter
+                  ? filterCitationsForTurn(upserted.allCitations, activeTurnCitationFilter)
+                  : upserted.allCitations;
+                const allowedPassages = activeTurnCitationFilter
+                  ? filterPassagesByAllowedCitations(upserted.passages, allowedAllCitations)
+                  : upserted.passages;
+                const allowedResolvedByChunk = activeTurnCitationFilter
+                  ? upserted.resolvedByChunk.filter(({ citation }) =>
+                      isCitationAllowedForTurn(citation, activeTurnCitationFilter)
+                    )
+                  : upserted.resolvedByChunk;
+                currentCitations = allowedAllCitations;
+                currentPassages = allowedPassages;
 
                 if (!turnAbort.signal.aborted) {
                   writer.write({
                     type: 'data-citation',
-                    data: { citations: upserted.allCitations },
+                    data: { citations: allowedAllCitations },
                     transient: true,
                   });
                 }
 
-                const results = upserted.resolvedByChunk.map(({ chunk, citation }) => ({
+                const results = allowedResolvedByChunk.map(({ chunk, citation }) => ({
                   citationIndex: citation.index,
                   handle: `[${citation.index}]`,
                   docTitle: citation.docTitle,
@@ -2768,8 +3067,8 @@ async function runProductionTutorTurnRegistered(
 
                 const admitted = sourceBudget.admit(
                   foundPassages(
-                    upserted.resolvedByChunk.slice(0, MAX_MODEL_SEARCH_HITS),
-                    upserted.passages
+                    allowedResolvedByChunk.slice(0, MAX_MODEL_SEARCH_HITS),
+                    allowedPassages
                   )
                 );
                 const evidence = [...admitted].map(([index, parts]): SearchEvidence => {
@@ -2969,9 +3268,7 @@ async function runProductionTutorTurnRegistered(
                       newViewCheckContext
                     );
                   }
-                  const citations = currentCitations
-                    .filter((citation) => input.citations?.includes(citation.index) && isAllowedOfficialUrl(citation.citationUrl))
-                    .map((citation) => citation.index);
+                  const citations = filterAllowedWidgetCitationIndices(input.citations);
                   const compiled = compileConfigInspectorSurface({
                     surfaceId: targetSurfaceId,
                     useStagePrefix: true,
@@ -3136,6 +3433,10 @@ async function runProductionTutorTurnRegistered(
                       newViewCheckContext
                     );
                   }
+                  const citations =
+                    input.citations !== undefined
+                      ? filterAllowedWidgetCitationIndices(input.citations)
+                      : undefined;
                   const compiled = compileArchitectureDiagramSurface({
                     surfaceId: targetSurfaceId,
                     useStagePrefix: true,
@@ -3149,7 +3450,7 @@ async function runProductionTutorTurnRegistered(
                     activeTraceNodeIds: input.activeTraceNodeIds,
                     activeTraceEdgeIds: input.activeTraceEdgeIds,
                     tutorAnnotation: input.tutorAnnotation,
-                    citations: input.citations,
+                    citations,
                   });
 
                   const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
@@ -3215,10 +3516,9 @@ async function runProductionTutorTurnRegistered(
           },
         }),
 
-        // 3. open_simulation_lab (Stage — all 5 CCA-F archetypes)
+        // 3. open_simulation_lab (Stage — exam-aware simulation archetypes)
         open_simulation_lab: tool({
-          description:
-            'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). On a Lesson step it opens with its own Lesson title and case; leave tutorAnnotation blank unless you have a very short 1-sentence note so the view stays within the 1,140 px opening height.',
+          description: buildSimulationLabToolDescription(activeExamCode),
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             archetype: z
@@ -3288,23 +3588,13 @@ async function runProductionTutorTurnRegistered(
                       ),
                     ];
                     if (input.tutorAnnotation?.trim()) {
-                      const scopeHits = scanSection17Exclusions(
-                        [
-                          {
-                            targetType: 'lesson_asset',
-                            targetId: simLookup.asset.asset_id,
-                            field: 'tutorAnnotation',
-                            text: input.tutorAnnotation,
-                          },
-                        ],
-                        syllabusRulesForNewView
+                      simProblems.push(
+                        ...checkTutorAnnotationScope(
+                          input.tutorAnnotation,
+                          newViewCheckContext,
+                          simLookup.asset.asset_id
+                        )
                       );
-                      for (const matched of new Set(scopeHits.map((v) => v.matchedText))) {
-                        simProblems.push({
-                          code: 'out_of_scope',
-                          message: `"${matched}" isn't part of this exam. Use a case without it.`,
-                        });
-                      }
                     }
                     const simHeight = estimateSimulationOpeningHeight(simLookup.asset, {
                       tutorAnnotation: input.tutorAnnotation,
@@ -3320,10 +3610,11 @@ async function runProductionTutorTurnRegistered(
                     if (simProblems.length > 0) {
                       throw new NewViewRefusedError(simProblems);
                     }
+                    const allowedSimCitations = filterAllowedWidgetCitationIndices(input.citations);
                     const authoredCompiled = compileAuthoredWidgetAsset({
                       asset: { ...simLookup.asset, asset_id: targetSurfaceId || `sim_${input.archetype}` },
                       sessionId,
-                      citationIndices: input.citations ?? [],
+                      citationIndices: allowedSimCitations,
                     });
                     if (input.tutorAnnotation?.trim()) {
                       const patched = applyAllowlistedPatch(
@@ -3346,6 +3637,10 @@ async function runProductionTutorTurnRegistered(
                       };
                     }
                   } else {
+                    const allowedSimCitations =
+                      input.citations !== undefined
+                        ? filterAllowedWidgetCitationIndices(input.citations)
+                        : undefined;
                     compiled = compileSimulationLabSurface({
                       surfaceId: targetSurfaceId || `sim_${input.archetype}`,
                       useStagePrefix: true,
@@ -3354,7 +3649,7 @@ async function runProductionTutorTurnRegistered(
                       scenarioSummary: input.scenarioSummary,
                       config: input.archetype === 'hook_lifecycle' ? DEFAULT_SIMULATION_CONFIG : undefined,
                       tutorAnnotation: input.tutorAnnotation,
-                      citations: input.citations,
+                      citations: allowedSimCitations,
                     });
                   }
 
@@ -3507,17 +3802,32 @@ async function runProductionTutorTurnRegistered(
                     });
                   }
                   const publicInput = withoutRightChoices(input);
+                  const filteredWalkthroughCitations =
+                    publicInput.citations !== undefined
+                      ? filterAllowedWidgetCitationIndices(publicInput.citations)
+                      : undefined;
+                  const filteredStages = publicInput.stages.map((stage) => ({
+                    ...stage,
+                    choices: stage.choices.map((choice) =>
+                      choice.citations !== undefined
+                        ? {
+                            ...choice,
+                            citations: filterAllowedChoiceCitations(choice.citations),
+                          }
+                        : choice
+                    ),
+                  }));
                   const compiled = compileScenarioWalkthroughSurface({
                     surfaceId: targetSurfaceId,
                     sessionId,
                     scenarioId: publicInput.scenarioId,
                     title: publicInput.title,
                     subtitle: publicInput.subtitle,
-                    stages: publicInput.stages,
+                    stages: filteredStages,
                     tutorAnnotation: publicInput.tutorAnnotation,
                     explanationNote: publicInput.explanationNote,
                     hint: publicInput.hint,
-                    citations: publicInput.citations,
+                    citations: filteredWalkthroughCitations,
                   });
 
                   const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
@@ -3594,7 +3904,7 @@ async function runProductionTutorTurnRegistered(
             codeSnippet: z.string().max(3000).optional(),
             codeLanguage: z.string().max(32).optional(),
             examDomain: z.string().min(2).max(120).default(defaultDrillExamDomain),
-            taskStatement: z.string().min(1).max(32).default(defaultDrillTaskStatement),
+            taskStatement: conceptCheckTaskStatementSchema,
             options: z
               .array(
                 z.object({
@@ -3646,10 +3956,18 @@ async function runProductionTutorTurnRegistered(
               'inline',
               'concept_check'
             );
-            const validCitationSet = new Set(currentCitations.map((c) => c.index));
-            const namedCitationIndices = (input.citationIndices ?? []).filter((idx) =>
-              validCitationSet.has(idx)
-            );
+            const namedCitationIndices = filterAllowedWidgetCitationIndices(input.citationIndices);
+            const resolvedTaskStatement =
+              typeof input.taskStatement === 'string' && input.taskStatement.trim().length > 0
+                ? input.taskStatement.trim()
+                : (defaultDrillTaskStatement ?? '');
+            const resolvedSkillTitle =
+              activeExamCode === 'ccar-f'
+                ? null
+                : resolveOfficialSkillTitle(resolvedTaskStatement, {
+                    exam: promptExamInput,
+                    skillTitlesById: activeSkillTitlesById,
+                  });
 
             let succeeded = false;
             try {
@@ -3673,7 +3991,10 @@ async function runProductionTutorTurnRegistered(
                     codeSnippet: input.codeSnippet,
                     codeLanguage: input.codeLanguage,
                     examDomain: input.examDomain,
-                    taskStatement: input.taskStatement,
+                    taskStatement: resolvedTaskStatement,
+                    examCode: activeExamCode,
+                    contract: activeExamContract,
+                    skillTitle: resolvedSkillTitle,
                     options: input.options,
                     answerKey: input.answerKey,
                     correctOptionIds: input.correctOptionIds,
@@ -3871,7 +4192,17 @@ async function runProductionTutorTurnRegistered(
                     );
                   }
 
-                  const scrubbedAllowed = redactSecretsDeep(validatedPatch.data, {
+                  const filteredPatchData =
+                    validatedPatch.data.citations !== undefined
+                      ? {
+                          ...validatedPatch.data,
+                          citations: filterAllowedWidgetCitationIndices(
+                            validatedPatch.data.citations
+                          ),
+                        }
+                      : validatedPatch.data;
+
+                  const scrubbedAllowed = redactSecretsDeep(filteredPatchData, {
                     scrubStrings: true,
                     knownSecretLiterals: redactionState.knownSecretLiterals,
                   });
@@ -3947,14 +4278,24 @@ async function runProductionTutorTurnRegistered(
                 abortSignal: turnAbort.signal,
                 fencedTurn,
                 onTurnFenced: abortFencedTurn,
-                admitSources: sourceBudget.admit,
+                admitSources: (found) => {
+                  if (!activeTurnCitationFilter) return sourceBudget.admit(found);
+                  const allowedIndices = new Set(currentCitations.map((c) => c.index));
+                  return sourceBudget.admit(found.filter((entry) => allowedIndices.has(entry.index)));
+                },
                 onCitationsUpdated: (updatedCitations, updatedPassages) => {
-                  currentCitations = updatedCitations;
-                  currentPassages = updatedPassages;
+                  const allowedUpdatedCitations = activeTurnCitationFilter
+                    ? filterCitationsForTurn(updatedCitations, activeTurnCitationFilter)
+                    : updatedCitations;
+                  const allowedUpdatedPassages = activeTurnCitationFilter
+                    ? filterPassagesByAllowedCitations(updatedPassages, allowedUpdatedCitations)
+                    : updatedPassages;
+                  currentCitations = allowedUpdatedCitations;
+                  currentPassages = allowedUpdatedPassages;
                   if (!turnAbort.signal.aborted) {
                     writer.write({
                       type: 'data-citation',
-                      data: { citations: updatedCitations },
+                      data: { citations: allowedUpdatedCitations },
                       transient: true,
                     });
                   }
@@ -4174,8 +4515,9 @@ async function runProductionTutorTurnRegistered(
 
       const toolInputTokens = new Map(await Promise.all(
         Object.entries(tools).map(async ([name, definition]) => {
+          const cacheKey = getStaticToolTokenEstimateCacheKey(activeExamCode, name);
           if (STATIC_TOOL_NAMES.has(name)) {
-            const cached = STATIC_TOOL_TOKEN_ESTIMATE_CACHE.get(name);
+            const cached = STATIC_TOOL_TOKEN_ESTIMATE_CACHE.get(cacheKey);
             if (cached !== undefined) {
               return [name, cached] as const;
             }
@@ -4189,7 +4531,7 @@ async function runProductionTutorTurnRegistered(
             },
           });
           if (STATIC_TOOL_NAMES.has(name)) {
-            STATIC_TOOL_TOKEN_ESTIMATE_CACHE.set(name, tokens);
+            STATIC_TOOL_TOKEN_ESTIMATE_CACHE.set(cacheKey, tokens);
           }
           return [name, tokens] as const;
         })
@@ -4314,6 +4656,9 @@ async function runProductionTutorTurnRegistered(
             tools,
             redactionState,
             strictNewViewTags: !isDebrief && showAnotherWayMode,
+            examCode: activeExamCode,
+            defaultTaskStatement: defaultDrillTaskStatement,
+            contract: activeExamContract,
           });
           if (repaired) return repaired;
 
@@ -4483,7 +4828,7 @@ async function runProductionTutorTurnRegistered(
         const proseFilters = new Map<string, TutorProseFilter>();
         const sourceMarks = createSourceMarkLog(({ index, mark, excerpt }) => {
           const citation = currentCitations.find((c) => c.index === index);
-          if (!citation) return;
+          if (!citation || !isCitationAllowedForActiveTurn(citation)) return;
           writer.write({
             type: 'data-citation',
             data: { citations: [{ ...citation, markExcerpts: [{ mark, excerpt }] }] },
@@ -4610,17 +4955,20 @@ async function runProductionTutorTurnRegistered(
               }
               proseFilters.set(
                 safeChunk.id,
-                createTutorProseFilter({
-                  isDebrief,
-                  redactionState,
-                  questionOnScreen: questionNow,
-                  wasOpenedThisTurn: questionNow !== questionOnScreen,
-                  skipOpenQuestionFilter: isDebrief && openedPractice.size > 0,
-                  learnerText: latestUserText,
-                  getCitations: () => currentCitations,
-                  getPassages: () => currentPassages,
-                  sourceMarks,
-                })
+                buildTurnProseFilter(
+                  {
+                    isDebrief,
+                    redactionState,
+                    questionOnScreen: questionNow,
+                    wasOpenedThisTurn: questionNow !== questionOnScreen,
+                    skipOpenQuestionFilter: isDebrief && openedPractice.size > 0,
+                    learnerText: latestUserText,
+                    getCitations: () => currentCitations,
+                    getPassages: () => currentPassages,
+                    sourceMarks,
+                  },
+                  activeTurnCitationFilter
+                )
               );
               if (shouldBufferAnotherWayProse()) {
                 bufferedParts.set(safeChunk.id, { raw: '' });

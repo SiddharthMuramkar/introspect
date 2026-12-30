@@ -89,12 +89,17 @@ import { isNeonOutageError } from '@/lib/limits/degradation';
 import type { TutorUsage } from '@/lib/limits/tutor-usage';
 import {
   DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+  fetchCoreLessonSources,
   type RetrievedChunk,
   type SourceRef,
 } from '@/lib/pinecone/client';
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import { fetchLessonSources, getServerClock } from '@/lib/testing/adapters';
+import {
+  fetchLessonSources,
+  getPineconeAdapter,
+  getServerClock,
+} from '@/lib/testing/adapters';
 import { makeSafeExcerpt } from './citations';
 import {
   needsLessonOpenWorkStamp,
@@ -258,10 +263,76 @@ function derivePhaseFromProgress(progress: LessonProgressDTO): LessonPhase {
 
 async function loadOutOfScopeRulesForRelease(
   releaseId: string,
-  dbOverride?: DbQueryable
+  dbOverride?: DbQueryable,
+  examCode?: ExamCode
 ): Promise<OutOfScopeRuleSummary[]> {
   const db = dbOverride ?? (await getDbPool());
-  return getReleaseOutOfScopeRules(db, releaseId);
+  return getReleaseOutOfScopeRules(db, releaseId, examCode);
+}
+
+function inferExamCodeForRelease(
+  releaseId: string,
+  lessonId: string,
+  addressExam?: ExamContext,
+  openExams?: readonly ExamContext[]
+): ExamCode | undefined {
+  if (addressExam && addressExam.releaseId === releaseId) {
+    return addressExam.examCode;
+  }
+  const matchedOpen = openExams?.find((exam) => exam.releaseId === releaseId);
+  if (matchedOpen) {
+    return matchedOpen.examCode;
+  }
+  const homeExam = examOfId(lessonId);
+  if (!addressExam || addressExam.examCode === homeExam) {
+    return homeExam;
+  }
+  return undefined;
+}
+
+async function resolvePreloadExamCode(params: {
+  pool: DbQueryable;
+  releaseId: string;
+  lessonId: string;
+  addressExam?: ExamContext;
+  openExams?: readonly ExamContext[];
+}): Promise<ExamCode> {
+  const inferred = inferExamCodeForRelease(
+    params.releaseId,
+    params.lessonId,
+    params.addressExam,
+    params.openExams
+  );
+  if (inferred) return inferred;
+  return resolveExamCodeForRelease(
+    params.pool,
+    params.releaseId,
+    params.addressExam?.examCode ?? examOfId(params.lessonId)
+  );
+}
+
+async function fetchPreloadLessonSources(
+  refs: SourceRef[],
+  options: {
+    namespace?: string;
+    maxChunks?: number;
+    taskStatementIds?: ReadonlyArray<string>;
+    examCode?: ExamCode;
+  }
+): Promise<{
+  chunks: RetrievedChunk[];
+  pineconeMs: number;
+  resolvedNamespace: string;
+  ruUnitsConsumed?: number;
+}> {
+  const adapter = getPineconeAdapter();
+  if (adapter) {
+    return adapter.fetchCoreLessonSources(
+      refs,
+      options as Parameters<typeof fetchLessonSources>[1]
+    );
+  }
+  return fetchCoreLessonSources(refs, options);
 }
 
 function extractTaskStatementIdsFromBlueprint(
@@ -447,6 +518,9 @@ async function applySharedLessonAddressOverlay(params: {
       ? {
           topicId: addressLesson.topicId,
           ...(addressLesson.topicTitle ? { topicTitle: addressLesson.topicTitle } : {}),
+          ...(addressLesson.taskStatementTitles
+            ? { taskStatementTitles: addressLesson.taskStatementTitles }
+            : {}),
           ...(addressLesson.lessonPositionInTopic !== undefined
             ? { lessonPositionInTopic: addressLesson.lessonPositionInTopic }
             : {}),
@@ -480,8 +554,12 @@ async function applySharedLessonAddressOverlay(params: {
       : baseBeats;
 
   const effectiveOutOfScopeRules =
-    effectiveAddressReleaseId !== contentLesson.contentReleaseId
-      ? await loadOutOfScopeRulesForRelease(effectiveAddressReleaseId, params.pool)
+    effectiveAddressReleaseId !== contentLesson.contentReleaseId || addressExamId !== homeExamId
+      ? await loadOutOfScopeRulesForRelease(
+          effectiveAddressReleaseId,
+          params.pool,
+          addressExamId
+        )
       : params.contentOutOfScopeRules;
 
   const addressContract =
@@ -607,7 +685,7 @@ export async function ensureTutorSessionPreloaded(
   session: TutorSessionRow,
   lesson: PublicLessonDTO,
   corpusVersionHint?: string | null,
-  options?: { preserveUpdatedAt?: boolean }
+  options?: { preserveUpdatedAt?: boolean; examCode?: ExamCode }
 ): Promise<number | undefined> {
   if (!lessonNeedsPreload(session)) return undefined;
 
@@ -620,12 +698,15 @@ export async function ensureTutorSessionPreloaded(
   const taskStatementIds = Array.isArray(lesson.blueprint.task_statement_ids)
     ? lesson.blueprint.task_statement_ids.map(String)
     : [];
+  const preloadExamCode =
+    options?.examCode ?? (lesson.lessonId ? examOfId(lesson.lessonId) : 'ccar-f');
 
   try {
-    const preloadRes = await fetchLessonSources(sourceRefs, {
+    const preloadRes = await fetchPreloadLessonSources(sourceRefs, {
       namespace: session.pinnedCorpusNamespace,
       maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
       taskStatementIds,
+      examCode: preloadExamCode,
     });
     await refreshTutorSessionPreloadCitations({
       sessionId: session.id,
@@ -861,13 +942,21 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
   // Load authored asset rows and fetch new-release Pinecone preload chunks OUTSIDE the DB lock
   // (ADR-0005: never hold Postgres locks across network/Pinecone calls).
   const newSourceRefs = mapPublicSourceRefsToPinecone(newLesson);
+  const migrationPreloadExamCode = await resolvePreloadExamCode({
+    pool,
+    releaseId: activePair.contentReleaseId,
+    lessonId,
+    addressExam: params.addressExam,
+    openExams: params.openExams,
+  });
   const preloadPromise: Promise<{ chunks: RetrievedChunk[]; pineconeMs: number } | null> =
     newSourceRefs.length === 0
       ? Promise.resolve({ chunks: [], pineconeMs: 0 })
-      : fetchLessonSources(newSourceRefs, {
+      : fetchPreloadLessonSources(newSourceRefs, {
           namespace: activePair.pineconeNamespace,
           maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
           taskStatementIds: newTaskStatementIds,
+          examCode: migrationPreloadExamCode,
         })
           .then((res) => ({ chunks: res.chunks, pineconeMs: res.pineconeMs }))
           .catch((err) => {
@@ -1114,7 +1203,16 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
       : getLessonProgress(learnerId, contentLesson.lessonId),
     getRunningTurnForSession(finalSession.id),
     getSessionUnfinishedTurns(finalSession.id),
-    loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
+    loadOutOfScopeRulesForRelease(
+      finalSession.pinnedContentReleaseId,
+      pool,
+      inferExamCodeForRelease(
+        finalSession.pinnedContentReleaseId,
+        lessonId,
+        params.addressExam,
+        params.openExams
+      )
+    ),
     getActiveFixRoundForLearner(
       pool,
       learnerId,
@@ -1465,7 +1563,16 @@ async function loadLessonSession(
         forTutorTurn
           ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
           : getSessionUnfinishedTurns(session.id),
-        loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+        loadOutOfScopeRulesForRelease(
+          session.pinnedContentReleaseId,
+          pool,
+          inferExamCodeForRelease(
+            session.pinnedContentReleaseId,
+            session.lessonId,
+            params.addressExam,
+            params.openExams
+          )
+        ),
         params.activeReleasePair !== undefined
           ? Promise.resolve(params.activeReleasePair)
           : getActiveReleasePair(pool),
@@ -1731,8 +1838,16 @@ async function loadLessonSession(
     if (deferPreload) {
       preloadPending = true;
     } else {
+      const preloadExamCode = await resolvePreloadExamCode({
+        pool,
+        releaseId: session.pinnedContentReleaseId,
+        lessonId: lesson.lessonId,
+        addressExam: params.addressExam,
+        openExams: params.openExams,
+      });
       preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson, undefined, {
         preserveUpdatedAt: Boolean(params.fromLookup),
+        examCode: preloadExamCode,
       });
     }
   } else {
@@ -1766,7 +1881,16 @@ async function loadLessonSession(
           forTutorTurn
             ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
             : getSessionUnfinishedTurns(session.id),
-          loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+          loadOutOfScopeRulesForRelease(
+            session.pinnedContentReleaseId,
+            pool,
+            inferExamCodeForRelease(
+              session.pinnedContentReleaseId,
+              targetLessonId,
+              params.addressExam,
+              params.openExams
+            )
+          ),
           params.activeReleasePair !== undefined
             ? Promise.resolve(params.activeReleasePair)
             : getActiveReleasePair(pool),
@@ -2037,8 +2161,16 @@ async function loadLessonSession(
       if (deferPreload) {
         preloadPending = true;
       } else {
+        const preloadExamCode = await resolvePreloadExamCode({
+          pool,
+          releaseId: session.pinnedContentReleaseId,
+          lessonId: lesson.lessonId,
+          addressExam: params.addressExam,
+          openExams: params.openExams,
+        });
         preloadPineconeMs = await ensureTutorSessionPreloaded(session, lesson, undefined, {
           preserveUpdatedAt: Boolean(params.fromLookup),
+          examCode: preloadExamCode,
         });
       }
     } else {
@@ -2163,11 +2295,21 @@ async function loadLessonSession(
       if (deferPreload && lessonNeedsPreload(session)) {
         preloadPending = true;
       } else {
+        const preloadExamCode = await resolvePreloadExamCode({
+          pool,
+          releaseId: session.pinnedContentReleaseId,
+          lessonId: lesson.lessonId,
+          addressExam: params.addressExam,
+          openExams: params.openExams,
+        });
         preloadPineconeMs = await ensureTutorSessionPreloaded(
           session,
           lesson,
           initialCorpusVersion,
-          { preserveUpdatedAt: Boolean(params.fromLookup) }
+          {
+            preserveUpdatedAt: Boolean(params.fromLookup),
+            examCode: preloadExamCode,
+          }
         );
       }
     }
@@ -2192,7 +2334,16 @@ async function loadLessonSession(
     forTutorTurn
       ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
       : getSessionUnfinishedTurns(session.id),
-    loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
+    loadOutOfScopeRulesForRelease(
+      session.pinnedContentReleaseId,
+      pool,
+      inferExamCodeForRelease(
+        session.pinnedContentReleaseId,
+        lesson.lessonId,
+        params.addressExam,
+        params.openExams
+      )
+    ),
     activePair !== null || params.activeReleasePair !== undefined
       ? Promise.resolve(activePair)
       : getActiveReleasePair(pool),

@@ -32,8 +32,11 @@ import { resolveAttemptResultsVisibilityOptions } from '@/lib/assessments/gradin
 import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
 import {
   activeReleaseForExam,
+  openExams,
+  openExamsForLesson,
   requireExam,
   withExamVisibilityCache,
+  type ExamContext,
 } from '@/lib/content/exam-visibility';
 import {
   getReleasePairMetadata,
@@ -532,18 +535,25 @@ export async function POST(request: Request) {
     // Enforce exam visibility by session_kind BEFORE turn admission, progress writes, or spend reservation.
     let activePair: ActiveReleasePairDTO | null = null;
     let resolvedExamCode: ExamCode | undefined;
+    let resolvedExamContext: ExamContext | undefined;
+    let resolvedOpenExams: ExamContext[] | undefined;
+    let resolvedSharedLessonOpenCourseCount = 0;
     let resolvedIsCourseOpen: boolean | undefined;
     let resolvedOpenLessonIds: ReadonlySet<string> | null | undefined;
     try {
       const visibilityRes = await withExamVisibilityCache(async () => {
         if (prodSession.sessionKind === 'lesson') {
           if (!prodSession.lessonId) return null;
-          const examCtx = await requireExam(
-            learner,
-            { lessonId: prodSession.lessonId, exam: requestedExam },
-            pool,
-            { request }
-          );
+          const [examCtx, lessonOpenCourses, allOpenExams] = await Promise.all([
+            requireExam(
+              learner,
+              { lessonId: prodSession.lessonId, exam: requestedExam },
+              pool,
+              { request }
+            ),
+            openExamsForLesson(learner, prodSession.lessonId, pool, { request }),
+            openExams(learner, pool, { request }),
+          ]);
           if (!examCtx) return null;
           const pair = await getReleasePairMetadata(
             pool,
@@ -553,6 +563,9 @@ export async function POST(request: Request) {
           return {
             activePair: pair,
             examCode: examCtx.examCode,
+            examContext: examCtx,
+            openExams: allOpenExams,
+            sharedLessonOpenCourseCount: lessonOpenCourses.openCourses.length,
             isCourseOpen: true,
             openLessonIds: null as ReadonlySet<string> | null,
           };
@@ -586,6 +599,9 @@ export async function POST(request: Request) {
           return {
             activePair: pair,
             examCode: vis.resolution.exam.examCode,
+            examContext: vis.resolution.exam,
+            openExams: undefined as ExamContext[] | undefined,
+            sharedLessonOpenCourseCount: 0,
             isCourseOpen: vis.isCourseOpen,
             openLessonIds: vis.openLessonIds,
           };
@@ -620,6 +636,9 @@ export async function POST(request: Request) {
           return {
             activePair: pair,
             examCode: examCtx.examCode,
+            examContext: examCtx,
+            openExams: undefined as ExamContext[] | undefined,
+            sharedLessonOpenCourseCount: 0,
             isCourseOpen: true,
             openLessonIds: null as ReadonlySet<string> | null,
           };
@@ -633,6 +652,9 @@ export async function POST(request: Request) {
       }
       activePair = visibilityRes.activePair;
       resolvedExamCode = visibilityRes.examCode;
+      resolvedExamContext = visibilityRes.examContext;
+      resolvedOpenExams = visibilityRes.openExams;
+      resolvedSharedLessonOpenCourseCount = visibilityRes.sharedLessonOpenCourseCount;
       resolvedIsCourseOpen = visibilityRes.isCourseOpen;
       resolvedOpenLessonIds = visibilityRes.openLessonIds;
     } catch (err) {
@@ -726,6 +748,7 @@ export async function POST(request: Request) {
         learnerId: learner.learnerId,
         logicalTurnId,
         resolvedNamespace,
+        examId: resolvedExamCode ?? null,
         submissionId: body.submissionId ?? null,
         showAnotherWay: Boolean(body.showAnotherWay),
         userMessageJson: initialUserMessageJson,
@@ -1451,6 +1474,9 @@ export async function POST(request: Request) {
           existingSession: turnSession,
           activeReleasePair: activePair,
           examCode: resolvedExamCode,
+          examContext: resolvedExamContext,
+          openExams: resolvedOpenExams,
+          sharedLessonOpenCourseCount: resolvedSharedLessonOpenCourseCount,
           isCourseOpen: resolvedIsCourseOpen,
           openLessonIds: resolvedOpenLessonIds,
         })
