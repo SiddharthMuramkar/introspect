@@ -698,7 +698,7 @@ export function TopicTestBriefingView({
                   Abandoning ends this attempt now and unlocks the Tutor. No answers, explanations,
                   history, or progress will be saved.
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-3">
+                <div className={`${assessmentActionRow} mt-3`}>
                   <button
                     type="button"
                     disabled={abandonBusy}
