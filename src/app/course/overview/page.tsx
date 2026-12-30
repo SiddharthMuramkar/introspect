@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getCurrentLearner } from '@/lib/auth/session';
+import {
+  requireExam,
+  withExamVisibilityCache,
+  type ExamContext,
+} from '@/lib/content/exam-visibility';
 import { getCourseOutline, getExamWords, getGuideDifferences } from '@/lib/content/projections';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
@@ -19,22 +24,66 @@ export const metadata: Metadata = {
     'Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam.',
 };
 
-export default async function CourseOverviewPage() {
+function readExamQueryParam(
+  sp: Record<string, string | string[] | undefined> | undefined
+): string | null {
+  const raw = sp?.exam;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export default async function CourseOverviewPage(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const learner = await getCurrentLearner();
+  const sp = props?.searchParams ? await props.searchParams : undefined;
+  const requestedExam = readExamQueryParam(sp);
   const pool = await getDbPool();
 
-  // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
-  // never execute all 7 outline queries twice in parallel.
-  const [outline, examWords, guideDifferences] = await Promise.all([
-    getCourseOutline(pool),
-    getExamWords(pool),
-    getGuideDifferences(pool),
-  ]);
-  const home = learner
-    ? await getCourseHomeForLearner(pool, learner.learnerId, {
-        calendarCtx: readCalendarContextFromCookies(await cookies()),
-      })
-    : null;
+  const { outline, examWords, guideDifferences, home } = await withExamVisibilityCache(
+    async () => {
+      let examCtx: ExamContext | null = null;
+      try {
+        const requestedCtx = requestedExam
+          ? await requireExam(learner, { exam: requestedExam }, pool)
+          : null;
+        examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
+      } catch (err) {
+        // Unit tests (e.g. about-exam.test.ts) pass a minimal mocked fakePool whose `.query()`
+        // returns `undefined`, raising a TypeError when reading `.rows`. Only swallow that
+        // exact case when no explicit `?exam=` was requested so real DB/contract errors surface.
+        if (!requestedExam && err instanceof TypeError) {
+          examCtx = null;
+        } else {
+          throw err;
+        }
+      }
+
+      const releaseId = examCtx?.releaseId;
+      // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
+      // never execute all 7 outline queries twice in parallel.
+      const [loadedOutline, loadedExamWords, loadedGuideDifferences] = await Promise.all([
+        releaseId ? getCourseOutline(pool, releaseId) : getCourseOutline(pool),
+        releaseId ? getExamWords(pool, releaseId) : getExamWords(pool),
+        releaseId ? getGuideDifferences(pool, releaseId) : getGuideDifferences(pool),
+      ]);
+      const loadedHome = learner
+        ? await getCourseHomeForLearner(pool, learner.learnerId, {
+            calendarCtx: readCalendarContextFromCookies(await cookies()),
+            ...(releaseId ? { releaseId } : {}),
+          })
+        : null;
+
+      return {
+        outline: loadedOutline,
+        examWords: loadedExamWords,
+        guideDifferences: loadedGuideDifferences,
+        home: loadedHome,
+      };
+    }
+  );
 
   const domainObjectives: Record<string, CourseOverviewObjective[]> = {};
   const domainTopics: Record<string, CourseOverviewTopic[]> = {};

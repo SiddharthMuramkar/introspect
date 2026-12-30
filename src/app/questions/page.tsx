@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import {
   listTutorSessionCitations,
   listTutorSessionMessages,
@@ -17,7 +19,19 @@ export const metadata: Metadata = {
   title: 'Questions from earlier lessons',
 };
 
-export default async function RecallQuestionsPage() {
+function readExamQueryParam(
+  sp: Record<string, string | string[] | undefined> | undefined
+): string | null {
+  const raw = sp?.exam;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export default async function RecallQuestionsPage(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const learner = await getCurrentLearner();
   if (!learner) {
     redirect('/sign-in?returnTo=%2Fquestions');
@@ -28,11 +42,30 @@ export default async function RecallQuestionsPage() {
     redirect('/course');
   }
 
+  const sp = props?.searchParams ? await props.searchParams : undefined;
+  const requestedExam = readExamQueryParam(sp);
   const cookieStore = await cookies();
   const calendarCtx = readCalendarContextFromCookies(cookieStore);
-  const session = await getOrCreateDailyRecallSession({
-    learnerId: learner.learnerId,
-    calendarCtx,
+  const pool = await getDbPool();
+  const session = await withExamVisibilityCache(async () => {
+    const requestedCtx = requestedExam
+      ? await requireExam(learner, { exam: requestedExam }, pool)
+      : null;
+    const examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
+    return getOrCreateDailyRecallSession({
+      learnerId: learner.learnerId,
+      calendarCtx,
+      ...(examCtx
+        ? {
+            examContext: {
+              examCode: examCtx.examCode,
+              releaseId: examCtx.releaseId,
+              namespace: examCtx.namespace,
+            },
+          }
+        : {}),
+      viewer: learner,
+    });
   });
   if (!session) {
     redirect('/course');

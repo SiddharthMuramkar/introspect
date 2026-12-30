@@ -725,6 +725,19 @@ export function MockExamResultsView({
         label: 'Back to course',
       };
 
+  const isCourseOpen = results.isCourseOpen !== false;
+  const isCompletedFixRound =
+    mockMeta.isFirstAttempt && fixRoundSummary?.round?.status === 'completed';
+  const showFixRoundPanel = Boolean(
+    mockMeta.isFirstAttempt &&
+      fixRoundSummary &&
+      (isCourseOpen ? fixRoundSummary.steps.length > 0 : isCompletedFixRound)
+  );
+  const completedFixRoundAction =
+    isCourseOpen && fixRoundSummary
+      ? fixRoundSummary.suggestedNextAction
+      : { kind: 'course' as const, label: 'Back to course', href: '/course' };
+
   const isExpiredAutoSubmit =
     mockMeta.autoSubmittedOnExpiry || results.status === 'expired';
   const breadcrumbMockTitle =
@@ -773,12 +786,16 @@ export function MockExamResultsView({
             </li>
             <li aria-hidden="true">/</li>
             <li>
-              <Link
-                href={results.returnUrl}
-                className="hover:text-ink hover:underline underline-offset-4"
-              >
-                {breadcrumbMockTitle}
-              </Link>
+              {isCourseOpen ? (
+                <Link
+                  href={results.returnUrl}
+                  className="hover:text-ink hover:underline underline-offset-4"
+                >
+                  {breadcrumbMockTitle}
+                </Link>
+              ) : (
+                <span>{breadcrumbMockTitle}</span>
+              )}
             </li>
             <li aria-hidden="true">/</li>
             <li aria-current="page" className="text-ink">
@@ -924,17 +941,19 @@ export function MockExamResultsView({
 
             {prioritizeDebrief ? (
               <>
-                <Link
-                  href={results.returnUrl}
-                  data-testid="results-practice-retake-link"
-                  className="btn-secondary"
-                >
-                  Practice retake
-                </Link>
+                {isCourseOpen && (
+                  <Link
+                    href={results.returnUrl}
+                    data-testid="results-practice-retake-link"
+                    className="btn-secondary"
+                  >
+                    Practice retake
+                  </Link>
+                )}
                 <Link
                   href="/course"
                   data-testid="results-course-home-link"
-                  className="btn-quiet max-w-full shrink whitespace-normal text-center"
+                  className={`${isCourseOpen ? 'btn-quiet' : 'btn-secondary'} max-w-full shrink whitespace-normal text-center`}
                 >
                   Back to course
                 </Link>
@@ -950,13 +969,15 @@ export function MockExamResultsView({
                     {debriefCtaLabel}
                   </Link>
                 )}
-                <Link
-                  href={results.returnUrl}
-                  data-testid="results-practice-retake-link"
-                  className="btn-quiet"
-                >
-                  Practice retake
-                </Link>
+                {isCourseOpen && (
+                  <Link
+                    href={results.returnUrl}
+                    data-testid="results-practice-retake-link"
+                    className="btn-quiet"
+                  >
+                    Practice retake
+                  </Link>
+                )}
               </>
             )}
 
@@ -1068,7 +1089,7 @@ export function MockExamResultsView({
           ) : (
             <div className="mt-4 space-y-5">
               {mockMeta.reviewSuggestionsRaised.length > 0 &&
-                (mockMeta.isFirstAttempt && fixRoundSummary && fixRoundSummary.steps.length > 0 ? (
+                (showFixRoundPanel && fixRoundSummary ? (
                   <div
                     data-testid="mock-results-raised-flags"
                     className="panel p-5"
@@ -1088,45 +1109,48 @@ export function MockExamResultsView({
                       })}
                     </p>
 
-                    <ul className="mt-3 divide-y divide-line border-t border-line">
-                      {fixRoundSummary.steps.map((step, idx) => (
-                        <li
-                          key={`${step.lessonId}::${step.beatId}`}
-                          data-testid={`mock-results-fix-step-row-${idx}`}
-                          className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-ui font-medium text-ink break-words">
-                              {step.stepTitle}
-                            </p>
-                            <p className="mt-0.5 text-note text-ink-faint">{step.lessonTitle}</p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-4">
-                            <span className="text-note font-medium tabular-nums text-bad">
-                              {formatQuestionMissedLabel(step.missedCount)}
-                            </span>
-                            <Link
-                              href={step.href}
-                              data-testid={`mock-results-open-step-${idx}`}
-                              className="btn-quiet"
-                            >
-                              Open Step
-                            </Link>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
+                    {isCourseOpen && fixRoundSummary.steps.length > 0 && (
+                      <ul className="mt-3 divide-y divide-line border-t border-line">
+                        {fixRoundSummary.steps.map((step, idx) => (
+                          <li
+                            key={`${step.lessonId}::${step.beatId}`}
+                            data-testid={`mock-results-fix-step-row-${idx}`}
+                            className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-ui font-medium text-ink break-words">
+                                {step.stepTitle}
+                              </p>
+                              <p className="mt-0.5 text-note text-ink-faint">{step.lessonTitle}</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-4">
+                              <span className="text-note font-medium tabular-nums text-bad">
+                                {formatQuestionMissedLabel(step.missedCount)}
+                              </span>
+                              <Link
+                                href={step.href}
+                                data-testid={`mock-results-open-step-${idx}`}
+                                className="btn-quiet"
+                              >
+                                Open Step
+                              </Link>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
 
                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                       {fixRoundSummary.round?.status === 'completed' ? (
                         <Link
-                          href={fixRoundSummary.suggestedNextAction.href}
+                          href={completedFixRoundAction.href}
                           data-testid="mock-results-fix-round-cta"
                           className="btn-secondary"
                         >
-                          {fixRoundSummary.suggestedNextAction.label}
+                          {completedFixRoundAction.label}
                         </Link>
-                      ) : fixRoundSummary.round?.status === 'open' &&
+                      ) : isCourseOpen &&
+                        fixRoundSummary.round?.status === 'open' &&
                         fixRoundSummary.round.currentStep ? (
                         <Link
                           href={fixRoundSummary.round.currentStep.href}
@@ -1135,7 +1159,7 @@ export function MockExamResultsView({
                         >
                           Go on
                         </Link>
-                      ) : (
+                      ) : isCourseOpen ? (
                         <button
                           type="button"
                           disabled={startingRound}
@@ -1146,7 +1170,7 @@ export function MockExamResultsView({
                         >
                           {startingRound ? 'Starting review…' : 'Start with the first one'}
                         </button>
-                      )}
+                      ) : null}
 
                       <button
                         type="button"
@@ -1195,12 +1219,14 @@ export function MockExamResultsView({
                               >
                                 {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                               </span>
-                              <Link
-                                href={`/topics/${encodeURIComponent(ev.topicId)}`}
-                                className="btn-quiet"
-                              >
-                                Study topic
-                              </Link>
+                              {isCourseOpen && (
+                                <Link
+                                  href={`/topics/${encodeURIComponent(ev.topicId)}`}
+                                  className="btn-quiet"
+                                >
+                                  Study topic
+                                </Link>
+                              )}
                             </div>
                           </li>
                         ))}
@@ -1245,12 +1271,14 @@ export function MockExamResultsView({
                             >
                               {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                             </span>
-                            <Link
-                              href={`/topics/${encodeURIComponent(ev.topicId)}`}
-                              className="btn-quiet"
-                            >
-                              Study topic
-                            </Link>
+                            {isCourseOpen && (
+                              <Link
+                                href={`/topics/${encodeURIComponent(ev.topicId)}`}
+                                className="btn-quiet"
+                              >
+                                Study topic
+                              </Link>
+                            )}
                           </div>
                         </li>
                       ))}
