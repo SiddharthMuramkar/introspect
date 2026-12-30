@@ -7,7 +7,9 @@ import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import type { PineconeTestAdapter } from '@/lib/testing/adapters';
 import type { ExamContract } from './exam-contracts';
 import {
+  UnknownExamCodeError,
   getExamRegistryEntry,
+  isRegisteredExamCode,
   listRegisteredExams,
   normalizeExamCode,
   type ExamCode,
@@ -2041,7 +2043,11 @@ export async function activateRelease(
         pineconeNamespace: namespace,
       });
       // Published before Step sources existed (legacy ccar-f): the Tutor works with it as it did then.
-      if (storedStepSources.length === 0 && !persisted.publishedWithStepSources) {
+      if (
+        examId === 'ccar-f' &&
+        storedStepSources.length === 0 &&
+        !persisted.publishedWithStepSources
+      ) {
         storedStepSources = null;
       }
     } finally {
@@ -3185,20 +3191,45 @@ export async function getReleaseStatus(options?: {
 
         let openGaps: SafeAggregateOpenGaps | null = null;
         if (!isRow1 && ar.live_since === null) {
-          const persisted = await loadPersistedReleaseForGates(gapClient, ar.content_release_id);
-          const storedStepSources = await readStoredStepSourceSummaries(gapClient, activePair);
-          openGaps = await evaluateDbOnlyOpenGaps({
-            loaded: persisted.loaded,
-            namespace: ar.pinecone_namespace,
-            persistedSampleFingerprints: persisted.persistedSampleFingerprints,
-            missingItemKeys: persisted.missingItemKeys,
-            manifestHashMismatch: persisted.manifestHashMismatch,
-            legacyPre0016ItemHashCandidates: persisted.legacyPre0016ItemHashCandidates,
-            legacyPre0016SupersededWithoutNotesItemIds:
-              persisted.legacyPre0016SupersededWithoutNotesItemIds,
-            storedStepSources,
-            examContractOverride: options?.examContractOverride,
-          });
+          if (!isRegisteredExamCode(meta.examId)) {
+            openGaps = {
+              readyToOpen: false,
+              blockerCount: 1,
+              blockerCountsByCode: { STATUS_UNREGISTERED_EXAM_CONTRACT: 1 },
+              blockerCountsByCategory: { release_inventory: 1 },
+            };
+          } else {
+            try {
+              const persisted = await loadPersistedReleaseForGates(
+                gapClient,
+                ar.content_release_id
+              );
+              const storedStepSources = await readStoredStepSourceSummaries(gapClient, activePair);
+              openGaps = await evaluateDbOnlyOpenGaps({
+                loaded: persisted.loaded,
+                namespace: ar.pinecone_namespace,
+                persistedSampleFingerprints: persisted.persistedSampleFingerprints,
+                missingItemKeys: persisted.missingItemKeys,
+                manifestHashMismatch: persisted.manifestHashMismatch,
+                legacyPre0016ItemHashCandidates: persisted.legacyPre0016ItemHashCandidates,
+                legacyPre0016SupersededWithoutNotesItemIds:
+                  persisted.legacyPre0016SupersededWithoutNotesItemIds,
+                storedStepSources,
+                examContractOverride: options?.examContractOverride,
+              });
+            } catch (err) {
+              if (err instanceof UnknownExamCodeError) {
+                openGaps = {
+                  readyToOpen: false,
+                  blockerCount: 1,
+                  blockerCountsByCode: { STATUS_UNREGISTERED_EXAM_CONTRACT: 1 },
+                  blockerCountsByCategory: { release_inventory: 1 },
+                };
+              } else {
+                throw err;
+              }
+            }
+          }
         }
 
         exams.push({

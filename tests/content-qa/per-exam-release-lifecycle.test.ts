@@ -1868,6 +1868,28 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
         })
       ).rejects.toThrow(ReleaseConflictError);
 
+      // Re-publishing the same releaseId under a different --exam also fails with ReleaseConflictError
+      await expect(
+        publishRelease({
+          dir: MILESTONE_1_DIR,
+          exam: 'ccar-f',
+          releaseId: 'rel-demof-hidden-1',
+          namespace: 'ns-ccarf-conflict-1',
+          databaseUrl: db.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(ReleaseConflictError);
+      await expect(
+        publishRelease({
+          dir: MILESTONE_1_DIR,
+          exam: 'ccar-f',
+          releaseId: 'rel-demof-hidden-1',
+          namespace: 'ns-ccarf-conflict-1',
+          databaseUrl: db.connectionString,
+          releaseProfile: 'fixture_slice',
+        })
+      ).rejects.toThrow(/already exists for exam "demo-f"/i);
+
       // 6. Activate refuses omitted --exam for non-Architect release!
       await expect(
         activateRelease({
@@ -3547,6 +3569,105 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
       await db.drop();
       await demoA.cleanup();
       await demoB.cleanup();
+    }
+  });
+
+  it('reports STATUS_UNREGISTERED_EXAM_CONTRACT without throwing for an extra unregistered hidden active_release row and enforces stored step sources on non-ccar-f activation', async () => {
+    const db = await createIsolatedTestDatabase('status_unreg_extra_205');
+    const pool = new Pool({ connectionString: db.connectionString });
+    const lessonDemo = await createDemoFFixture({
+      mode: 'lesson_only',
+      namespace: 'ns-demof-nostep',
+      includeFingerprintsInPrivate: 'none',
+    });
+
+    try {
+      await runMigrations({ connectionString: db.connectionString });
+
+      // 1. Activate registered row 1 (ccar-f) so status also reports registered exams alongside the extra row
+      await publishRelease({
+        dir: MILESTONE_1_DIR,
+        exam: 'ccar-f',
+        releaseId: 'rel-extra-ccarf',
+        namespace: 'ns-extra-ccarf',
+        databaseUrl: db.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+      await activateRelease({
+        exam: 'ccar-f',
+        releaseId: 'rel-extra-ccarf',
+        namespace: 'ns-extra-ccarf',
+        databaseUrl: db.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+
+      // 2. Insert an extra unregistered hidden active_release row (exam_id = 'abcd-f', matching 0033's format check)
+      await pool.query(
+        `INSERT INTO content_releases (id, exam_id, manifest_hash, version_label, manifest_json)
+         VALUES ('rel-extra-abcdf', 'abcd-f', 'sha256_extra_abcdf', 'v1.0-abcdf', '{}'::jsonb)`
+      );
+      await pool.query(
+        `INSERT INTO courses (content_release_id, course_id, title, exam_code, exam_guide_version)
+         VALUES ('rel-extra-abcdf', 'abcd-f-v1.0', 'Unregistered Future Exam', 'abcd-f', '1.0')`
+      );
+      await pool.query(
+        `INSERT INTO release_pairs (content_release_id, pinecone_namespace)
+         VALUES ('rel-extra-abcdf', 'ns-extra-abcdf')`
+      );
+      await pool.query(
+        `INSERT INTO active_release (singleton_id, exam_id, content_release_id, pinecone_namespace, live_since)
+         VALUES (91, 'abcd-f', 'rel-extra-abcdf', 'ns-extra-abcdf', NULL)`
+      );
+
+      const status = await getReleaseStatus({ databaseUrl: db.connectionString });
+      expect(status.ok).toBe(true);
+      expect(status.active?.contentReleaseId).toBe('rel-extra-ccarf');
+
+      const ccarEntry = status.exams.find((e) => e.examId === 'ccar-f')!;
+      expect(ccarEntry.state).toBe('live');
+      expect(ccarEntry.openGaps).toBeNull();
+
+      const ccdvEntry = status.exams.find((e) => e.examId === 'ccdv-f')!;
+      expect(ccdvEntry.state).toBe('not_activated');
+
+      const extraEntry = status.exams.find((e) => e.examId === 'abcd-f')!;
+      expect(extraEntry).toBeDefined();
+      expect(extraEntry.liveRowId).toBe(91);
+      expect(extraEntry.state).toBe('hidden');
+      expect(extraEntry.active?.contentReleaseId).toBe('rel-extra-abcdf');
+      expect(extraEntry.openGaps).toEqual({
+        readyToOpen: false,
+        blockerCount: 1,
+        blockerCountsByCode: { STATUS_UNREGISTERED_EXAM_CONTRACT: 1 },
+        blockerCountsByCategory: { release_inventory: 1 },
+      });
+
+      // 3. Non-ccar-f release published under fixture_slice without stepSources must NOT bypass
+      //    Gate 3 checkStepSources when activated under hidden_course (legacy fallback is ccar-f only).
+      await publishRelease({
+        dir: lessonDemo.publicDir,
+        exam: 'demo-f',
+        releaseId: 'rel-demof-nostep',
+        namespace: 'ns-demof-nostep',
+        databaseUrl: db.connectionString,
+        releaseProfile: 'fixture_slice',
+      });
+
+      await expect(
+        activateRelease({
+          exam: 'demo-f',
+          releaseId: 'rel-demof-nostep',
+          namespace: 'ns-demof-nostep',
+          databaseUrl: db.connectionString,
+          releaseProfile: 'hidden_course',
+          pineconeAdapter: lessonDemo.pineconeAdapter,
+          goldenQueries: lessonDemo.goldenQueries,
+        })
+      ).rejects.toThrow(/GATE3_STEP_WITHOUT_SOURCES/);
+    } finally {
+      await pool.end();
+      await db.drop();
+      await lessonDemo.cleanup();
     }
   });
 });
