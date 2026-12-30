@@ -2002,7 +2002,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   </p>
                 )}
 
-                <fieldset className="mt-6 disabled:opacity-50" disabled={isInteractionDisabled}>
+                <fieldset className="mt-6 min-w-0 disabled:opacity-50" disabled={isInteractionDisabled}>
                   <legend className="sr-only">
                     Select one best answer for Question {currentItem.itemPosition + 1}
                   </legend>
