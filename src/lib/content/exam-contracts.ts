@@ -5,6 +5,15 @@ import {
   type ReservedEntityIdPrefix,
   type ReservedWidgetIdPrefix,
 } from './exam-registry';
+import {
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+  EXAM_GUIDE_V1_2_PDF_URL,
+} from '../lesson/official-urls';
+import {
+  CURATED_CORPUS_MANIFEST,
+  type CuratedDocEntry,
+  type ProductArea,
+} from '../pinecone/corpus-manifest';
 
 /**
  * Server-only versioned Exam contracts keyed by `(examCode, guideVersion)`.
@@ -143,13 +152,18 @@ export interface ExamGoldenRetrievalQuery {
   readonly query: string;
   readonly category: string;
   readonly examDomain?: string;
-  readonly productArea?: string;
+  readonly productArea?: ProductArea;
   readonly symbols?: readonly string[];
   readonly expectedDocSlugs: readonly string[];
   readonly expectedTerm?: string;
   readonly expectedSectionKeys?: readonly string[];
   readonly taskStatements?: readonly string[];
   readonly isMixedTopic?: boolean;
+}
+
+export interface ExamWordPatternSpec {
+  readonly word: string;
+  readonly pattern: RegExp;
 }
 
 export interface ExamContract {
@@ -175,10 +189,30 @@ export interface ExamContract {
   readonly guessingCap: ExamGuessingCap;
   readonly offLimitsPolicy: ExamOffLimitsPolicy;
   readonly allowedDocSlugs: readonly string[];
+  /**
+   * Per-exam curated corpus manifest reconciled with `allowedDocSlugs` (#211).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly corpusManifest?: readonly CuratedDocEntry[];
+  /**
+   * Per-exam word pattern specs enforced by `evaluateLessonExamWords` and learner copy checks (#211).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly examWordPatterns?: readonly ExamWordPatternSpec[];
   /** Integer count only — sample-question fingerprint values always stay in the private repo. */
   readonly sampleFingerprintCount: number;
   readonly goldenRetrievalQueries: readonly ExamGoldenRetrievalQuery[];
   readonly testOnly: boolean;
+}
+
+/**
+ * Immutable registered Exam contract returned by `getExamContract`, `getDefaultCcarFContract`,
+ * `listProductionExamContracts`, and `listRegisteredExamContracts`. Guarantees non-optional
+ * `corpusManifest` (reconciled with `allowedDocSlugs`) and `examWordPatterns`.
+ */
+export interface RegisteredExamContract extends ExamContract {
+  readonly corpusManifest: readonly CuratedDocEntry[];
+  readonly examWordPatterns: readonly ExamWordPatternSpec[];
 }
 
 export class UnknownExamContractError extends Error {
@@ -193,7 +227,120 @@ export class UnknownExamContractError extends Error {
   }
 }
 
-const CCAR_F_V1_2_CONTRACT: ExamContract = {
+export const CCAR_F_EXAM_WORD_PATTERNS: readonly ExamWordPatternSpec[] = [
+  { word: 'deterministic', pattern: /\b(?:non)?deterministic(?:ally)?\b/gi },
+  { word: 'probabilistic', pattern: /\b(?:non)?probabilistic(?:ally)?\b/gi },
+  { word: 'orthogonal', pattern: /\borthogonal(?:ly)?\b/gi },
+  { word: 'brittle', pattern: /\bbrittle(?:ness)?\b/gi },
+  { word: 'DAG', pattern: /\bDAGs?\b/g },
+] as const;
+
+const DEMO_F_CORPUS_MANIFEST: readonly CuratedDocEntry[] = [
+  {
+    docSlug: 'exam-guide/demo-f-v1.0',
+    docTitle: 'Claude Certified Demo – Foundations Exam Guide (v1.0)',
+    sourceUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
+    canonicalUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
+    sourcePortal: 'exam_guide',
+    examDomains: [
+      'demof-d1',
+      'demof-d2',
+      'demof-d3',
+      'demof-d4',
+      'demof-d5',
+      'demof-d6',
+      'demof-d7',
+      'demof-d8',
+    ],
+    taskStatements: [
+      'demof-ts-1',
+      'demof-ts-2',
+      'demof-ts-3',
+      'demof-ts-4',
+      'demof-ts-5',
+      'demof-ts-6',
+      'demof-ts-7',
+      'demof-ts-8',
+    ],
+    productArea: 'exam-guide',
+    scopeStatus: 'core',
+    kind: 'exam_guide_pdf',
+  },
+  {
+    docSlug: 'agent-sdk/agent-loop',
+    docTitle: 'Claude Agent SDK — The Agent Loop',
+    sourceUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop.md',
+    canonicalUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop',
+    sourcePortal: 'code_docs',
+    examDomains: ['demof-d3'],
+    taskStatements: ['demof-ts-3'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'agent-sdk/overview',
+    docTitle: 'Claude Agent SDK — Overview',
+    sourceUrl: 'https://code.claude.com/docs/en/agent-sdk/overview.md',
+    canonicalUrl: 'https://code.claude.com/docs/en/agent-sdk/overview',
+    sourcePortal: 'code_docs',
+    examDomains: ['demof-d3'],
+    taskStatements: ['demof-ts-3'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'anthropic-research/building-effective-agents',
+    docTitle: 'Anthropic Research — Building Effective Agents',
+    sourceUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    canonicalUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    sourcePortal: 'anthropic_research',
+    examDomains: ['demof-d3'],
+    taskStatements: ['demof-ts-3'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'html_article',
+  },
+  {
+    docSlug: 'platform/handle-tool-calls',
+    docTitle: 'Claude API — Handle Tool Calls and Errors',
+    sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+    sourcePortal: 'platform_docs',
+    examDomains: ['demof-d1'],
+    taskStatements: ['demof-ts-1'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/handling-stop-reasons',
+    docTitle: 'Claude API — Handling Stop Reasons',
+    sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+    sourcePortal: 'platform_docs',
+    examDomains: ['demof-d1', 'demof-d3'],
+    taskStatements: ['demof-ts-1', 'demof-ts-3'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/how-tool-use-works',
+    docTitle: 'Claude API — How to Implement Tool Use',
+    sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+    sourcePortal: 'platform_docs',
+    examDomains: ['demof-d2'],
+    taskStatements: ['demof-ts-2'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+] as const;
+
+const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> = {
   examCode: 'ccar-f',
   guideVersion: '1.2',
   aliases: ['CCA-F', 'CCAR-F', 'ccar-f-v1.2'],
@@ -207,7 +354,7 @@ const CCAR_F_V1_2_CONTRACT: ExamContract = {
   guestLessonId: 'topic-1-1-lesson-1',
   guide: {
     version: '1.2',
-    url: 'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf',
+    url: EXAM_GUIDE_V1_2_PDF_URL,
     docSlug: 'exam-guide/ccar-f-v1.2',
     checkedDate: '2026-12-27',
   },
@@ -715,6 +862,7 @@ const CCAR_F_V1_2_CONTRACT: ExamContract = {
     'anthropic-research/multi-agent-research-system',
     'anthropic-articles/effective-context-engineering',
   ],
+  examWordPatterns: CCAR_F_EXAM_WORD_PATTERNS,
   sampleFingerprintCount: 12,
   goldenRetrievalQueries: [
     // === Domain 1: Agentic Architecture & Orchestration ===
@@ -1002,9 +1150,9 @@ const CCAR_F_V1_2_CONTRACT: ExamContract = {
 
 /**
  * Test-only synthetic Exam contract for `('demo-f', '1.0')`.
- * Active strictly when `NODE_ENV === 'test'` and excluded from `listProductionExamContracts()`.
+ * Active strictly when `isTestExamEnvironment()` is true and excluded from `listProductionExamContracts()`.
  */
-const DEMO_F_V1_0_CONTRACT: ExamContract = {
+const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
   examCode: 'demo-f',
   guideVersion: '1.0',
   aliases: ['DEMO-F'],
@@ -1018,7 +1166,7 @@ const DEMO_F_V1_0_CONTRACT: ExamContract = {
   guestLessonId: 'topic-1-1-lesson-1',
   guide: {
     version: '1.0',
-    url: 'https://example.invalid/exam-guides/demo-f-v1.0.pdf',
+    url: DEMO_F_EXAM_GUIDE_PDF_URL,
     docSlug: 'exam-guide/demo-f-v1.0',
     checkedDate: '2026-01-01',
   },
@@ -1195,12 +1343,9 @@ const DEMO_F_V1_0_CONTRACT: ExamContract = {
     excludedUrlSubtreeRules: [],
     aboutExamExclusions: [],
   },
-  allowedDocSlugs: [
-    'exam-guide/demo-f-v1.0',
-    'platform/how-tool-use-works',
-    'platform/structured-outputs',
-    'platform/streaming',
-  ],
+  allowedDocSlugs: DEMO_F_CORPUS_MANIFEST.map((entry) => entry.docSlug),
+  corpusManifest: DEMO_F_CORPUS_MANIFEST,
+  examWordPatterns: [],
   sampleFingerprintCount: 3,
   goldenRetrievalQueries: [
     {
@@ -1225,23 +1370,72 @@ const DEMO_F_V1_0_CONTRACT: ExamContract = {
   testOnly: true,
 };
 
-const PRODUCTION_EXAM_CONTRACTS: readonly ExamContract[] = [CCAR_F_V1_2_CONTRACT] as const;
-
-const ALL_EXAM_CONTRACTS: readonly ExamContract[] = [
-  ...PRODUCTION_EXAM_CONTRACTS,
-  DEMO_F_V1_0_CONTRACT,
-] as const;
-
 function contractKey(examCode: ExamCode, guideVersion: string): string {
   return `${examCode}::${guideVersion}`;
 }
 
-const CONTRACT_BY_KEY: ReadonlyMap<string, ExamContract> = new Map(
-  ALL_EXAM_CONTRACTS.map((contract) => [
-    contractKey(contract.examCode, contract.guideVersion),
-    contract,
-  ])
-);
+function assertContractManifestReconciled(contract: RegisteredExamContract): void {
+  const manifestSlugs = contract.corpusManifest.map((entry) => entry.docSlug);
+  if (
+    manifestSlugs.length !== contract.allowedDocSlugs.length ||
+    manifestSlugs.some((slug, idx) => slug !== contract.allowedDocSlugs[idx])
+  ) {
+    throw new Error(
+      `Exam contract (${contract.examCode}, ${contract.guideVersion}) corpusManifest slugs do not match allowedDocSlugs`
+    );
+  }
+  const uniqueSlugs = new Set(manifestSlugs);
+  if (uniqueSlugs.size !== manifestSlugs.length) {
+    throw new Error(
+      `Exam contract (${contract.examCode}, ${contract.guideVersion}) corpusManifest contains duplicate docSlugs`
+    );
+  }
+}
+
+interface ContractRegistryState {
+  readonly ccarF: RegisteredExamContract;
+  readonly demoF: RegisteredExamContract;
+  readonly productionContracts: readonly RegisteredExamContract[];
+  readonly allContracts: readonly RegisteredExamContract[];
+  readonly byKey: ReadonlyMap<string, RegisteredExamContract>;
+}
+
+let cachedContractState: ContractRegistryState | null = null;
+
+/**
+ * Lazily initializes and memoizes registered Exam contracts so binding `('ccar-f', '1.2')`
+ * verbatim to `CURATED_CORPUS_MANIFEST` never hits ESM circular-import TDZ when
+ * `corpus-manifest.ts` or `exam-url-policy.ts` is imported first.
+ */
+function getContractState(): ContractRegistryState {
+  if (cachedContractState) {
+    return cachedContractState;
+  }
+  const ccarF: RegisteredExamContract = {
+    ...CCAR_F_V1_2_CONTRACT_BASE,
+    corpusManifest: CURATED_CORPUS_MANIFEST,
+  };
+  const demoF: RegisteredExamContract = DEMO_F_V1_0_CONTRACT;
+  const productionContracts: readonly RegisteredExamContract[] = [ccarF] as const;
+  const allContracts: readonly RegisteredExamContract[] = [ccarF, demoF] as const;
+  for (const contract of allContracts) {
+    assertContractManifestReconciled(contract);
+  }
+  const byKey: ReadonlyMap<string, RegisteredExamContract> = new Map(
+    allContracts.map((contract) => [
+      contractKey(contract.examCode, contract.guideVersion),
+      contract,
+    ])
+  );
+  cachedContractState = {
+    ccarF,
+    demoF,
+    productionContracts,
+    allContracts,
+    byKey,
+  };
+  return cachedContractState;
+}
 
 /**
  * Looks up the immutable server-only contract for `(examCode, guideVersion)`.
@@ -1251,13 +1445,13 @@ const CONTRACT_BY_KEY: ReadonlyMap<string, ExamContract> = new Map(
  * - Throws `UnknownExamContractError` if no contract is registered for `(examCode, guideVersion)`
  *   (e.g., unregistered real exams `ccdv-f`, `ccar-p`, `ccdv-p` until their specs add contracts).
  */
-export function getExamContract(examCode: string, guideVersion: string): ExamContract {
+export function getExamContract(examCode: string, guideVersion: string): RegisteredExamContract {
   const normalizedCode = normalizeExamCode(examCode);
   if (typeof guideVersion !== 'string' || guideVersion.trim().length === 0) {
     throw new UnknownExamContractError(normalizedCode, String(guideVersion));
   }
   const normalizedVersion = guideVersion.trim();
-  const contract = CONTRACT_BY_KEY.get(contractKey(normalizedCode, normalizedVersion));
+  const contract = getContractState().byKey.get(contractKey(normalizedCode, normalizedVersion));
   if (!contract) {
     throw new UnknownExamContractError(normalizedCode, normalizedVersion);
   }
@@ -1283,16 +1477,17 @@ export function hasExamContract(examCode: string, guideVersion: string): boolean
  * Lists all production Exam contracts, ALWAYS excluding test-only `demo-f`
  * (even when `NODE_ENV === 'test'`) so doc generation and Vitest match identically.
  */
-export function listProductionExamContracts(): readonly ExamContract[] {
-  return PRODUCTION_EXAM_CONTRACTS;
+export function listProductionExamContracts(): readonly RegisteredExamContract[] {
+  return getContractState().productionContracts;
 }
 
 /**
  * Lists all Exam contracts active in the current environment (includes `demo-f` only under
  * `isTestExamEnvironment()`, matching `getExamContract`).
  */
-export function listRegisteredExamContracts(): readonly ExamContract[] {
-  return isTestExamEnvironment() ? ALL_EXAM_CONTRACTS : PRODUCTION_EXAM_CONTRACTS;
+export function listRegisteredExamContracts(): readonly RegisteredExamContract[] {
+  const state = getContractState();
+  return isTestExamEnvironment() ? state.allContracts : state.productionContracts;
 }
 
 /**
@@ -1303,7 +1498,8 @@ export function listRegisteredExamContracts(): readonly ExamContract[] {
 export function listRegisteredGuideDocSlugs(
   extraContract?: ExamContract | null
 ): ReadonlySet<string> {
-  const slugs = new Set<string>([CCAR_F_V1_2_CONTRACT.guide.docSlug]);
+  const state = getContractState();
+  const slugs = new Set<string>([state.ccarF.guide.docSlug]);
   for (const contract of listRegisteredExamContracts()) {
     slugs.add(contract.guide.docSlug);
   }
@@ -1336,9 +1532,10 @@ export function resolveHomeGuideMetadata(
     return { docSlug: c.guide.docSlug, url: c.guide.url };
   }
   if (homeExamCode === 'ccar-f') {
+    const ccarF = getContractState().ccarF;
     return {
-      docSlug: CCAR_F_V1_2_CONTRACT.guide.docSlug,
-      url: CCAR_F_V1_2_CONTRACT.guide.url,
+      docSlug: ccarF.guide.docSlug,
+      url: ccarF.guide.url,
     };
   }
   const match = listRegisteredExamContracts().find((c) => c.examCode === homeExamCode);
@@ -1356,8 +1553,8 @@ export function resolveHomeGuideMetadata(
 /**
  * Returns the canonical Architect Foundations (`ccar-f`, `1.2`) Exam contract.
  */
-export function getDefaultCcarFContract(): ExamContract {
-  return CCAR_F_V1_2_CONTRACT;
+export function getDefaultCcarFContract(): RegisteredExamContract {
+  return getContractState().ccarF;
 }
 
 /**
