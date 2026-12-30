@@ -3,7 +3,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  getExamRegistryEntry,
+  isRegisteredExamCode,
+  type ExamCode,
+} from '@/lib/content/exam-registry';
 import { computeCanonicalSha256 } from '@/lib/content/hash';
 import type { NearDuplicatePairFlag } from './types';
 
@@ -43,21 +47,61 @@ export const SampleQuestionFingerprintSchema = z
 
 export type SampleQuestionFingerprint = z.infer<typeof SampleQuestionFingerprintSchema>;
 
-const SampleFingerprintsFileSchema = z.union([
+export const SampleFingerprintsFileSchema = z.union([
   z.array(SampleQuestionFingerprintSchema),
   z
     .object({
       schema_version: z.literal(1).optional(),
+      guide: z.string().trim().min(1).optional(),
       samples: z.array(SampleQuestionFingerprintSchema),
     })
     .strict(),
   z
     .object({
       schema_version: z.literal(1).optional(),
+      guide: z.string().trim().min(1).optional(),
       fingerprints: z.array(SampleQuestionFingerprintSchema),
     })
     .strict(),
 ]);
+
+/**
+ * Infers a human-readable guide label from a sample-question fingerprints filename stem
+ * when the optional `guide` field is omitted:
+ * - `exam-guide-v1.2-samples` → `Exam Guide v1.2`
+ * - `exam-guide-<code>-samples` → registered exam code/label (or `<code>` if unregistered)
+ */
+export function inferGuideLabelFromFingerprintPath(filePath: string): string {
+  const base = path.basename(filePath);
+  const stem = base.replace(/\.(?:yaml|yml|json)$/i, '');
+  if (stem === 'exam-guide-v1.2-samples') {
+    return 'Exam Guide v1.2';
+  }
+  const examMatch = /^exam-guide-([a-z0-9-]+)-samples$/i.exec(stem);
+  if (examMatch) {
+    const code = examMatch[1].toLowerCase();
+    if (isRegisteredExamCode(code)) {
+      const entry = getExamRegistryEntry(code);
+      return `${entry.code} (${entry.shortName})`;
+    }
+    return code;
+  }
+  return stem || 'Exam Guide';
+}
+
+export interface SampleFingerprintScanSet {
+  guideLabel: string;
+  fingerprints: ReadonlyArray<SampleQuestionFingerprint>;
+  /** Optional resolved file path (never emitted in safe-aggregate reports). */
+  filePath?: string;
+}
+
+export interface LoadedSampleFingerprintsFile {
+  fingerprints: SampleQuestionFingerprint[];
+  guide?: string;
+  guideLabel: string;
+  filePath: string;
+}
 
 /**
  * Normalizes prose/markdown for deterministic duplicate & sample-question fingerprinting:
@@ -175,7 +219,7 @@ export function computeSampleFingerprintsReleaseBinding(
 
 /**
  * Strictly validates that the canonical sample-question fingerprints prerequisite is met:
- * at least `requiredCount` (default 12 for `ccar-f`) distinct sample_ids, distinct
+ * EXACTLY `requiredCount` (default 12 for `ccar-f`) distinct sample_ids, distinct
  * stem_sha256 digests, and non-empty shingle_hashes on every entry.
  */
 export function validateCanonicalSampleFingerprints(
@@ -212,9 +256,9 @@ export function validateCanonicalSampleFingerprints(
   }
 
   const distinctCount = Math.min(seenIds.size, seenHashes.size);
-  if (distinctCount < requiredCount) {
+  if (fingerprints.length !== requiredCount || distinctCount !== requiredCount) {
     errors.push(
-      `Full-release QA requires at least ${requiredCount} distinct canonical ${label} sample fingerprints, found ${distinctCount}`
+      `Full-release QA requires exactly ${requiredCount} distinct canonical ${label} sample fingerprints, found ${distinctCount} (${fingerprints.length} total)`
     );
   }
 
@@ -227,9 +271,9 @@ export function validateCanonicalSampleFingerprints(
   };
 }
 
-export async function loadSampleFingerprintsFile(
+export async function loadSampleFingerprintsFileWithMetadata(
   filePath: string
-): Promise<SampleQuestionFingerprint[]> {
+): Promise<LoadedSampleFingerprintsFile> {
   const raw = await fs.readFile(filePath, 'utf8');
   const parsed: unknown = filePath.endsWith('.json')
     ? JSON.parse(raw)
@@ -244,12 +288,28 @@ export async function loadSampleFingerprintsFile(
   }
 
   if (Array.isArray(validated.data)) {
-    return validated.data;
+    return {
+      fingerprints: validated.data,
+      guideLabel: inferGuideLabelFromFingerprintPath(filePath),
+      filePath,
+    };
   }
-  if ('samples' in validated.data) {
-    return validated.data.samples;
-  }
-  return validated.data.fingerprints;
+  const guide = validated.data.guide;
+  const fingerprints =
+    'samples' in validated.data ? validated.data.samples : validated.data.fingerprints;
+  return {
+    fingerprints,
+    ...(guide !== undefined ? { guide } : {}),
+    guideLabel: guide ?? inferGuideLabelFromFingerprintPath(filePath),
+    filePath,
+  };
+}
+
+export async function loadSampleFingerprintsFile(
+  filePath: string
+): Promise<SampleQuestionFingerprint[]> {
+  const loaded = await loadSampleFingerprintsFileWithMetadata(filePath);
+  return loaded.fingerprints;
 }
 
 export interface FingerprintCandidateItem {
@@ -274,6 +334,7 @@ export interface DuplicateOptionMatch {
 export interface ExamGuideSampleMatch {
   itemId: string;
   sampleId: string;
+  guideLabel: string;
   matchKind: 'exact_sha256' | 'shingle_overlap';
   jaccard?: number;
   containment?: number;
@@ -308,10 +369,19 @@ export function detectDuplicateAndSampleMatches(
   items: ReadonlyArray<FingerprintCandidateItem>,
   options?: {
     sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+    defaultGuideLabel?: string;
+    sampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
     nearDuplicateThreshold?: number;
   }
 ): DuplicateAndSampleScanResult {
   const sampleFingerprints = options?.sampleFingerprints ?? [];
+  const defaultGuideLabel = options?.defaultGuideLabel ?? 'Exam Guide v1.2';
+  const scanSets: SampleFingerprintScanSet[] = [
+    ...(sampleFingerprints.length > 0
+      ? [{ guideLabel: defaultGuideLabel, fingerprints: sampleFingerprints }]
+      : []),
+    ...(options?.sampleFingerprintSets ?? []),
+  ];
   const nearThreshold =
     options?.nearDuplicateThreshold ?? DEFAULT_NEAR_DUPLICATE_JACCARD_THRESHOLD;
 
@@ -329,11 +399,14 @@ export function detectDuplicateAndSampleMatches(
     shingles: Set<string>;
   }> = [];
 
-  // Cache per shingle size for sample comparisons
-  const sampleShingleSets = sampleFingerprints.map((fp) => ({
-    fp,
-    shingles: new Set(fp.shingle_hashes),
-  }));
+  // Cache per shingle size for sample comparisons across all scanned guides
+  const sampleShingleSets = scanSets.flatMap((set) =>
+    set.fingerprints.map((fp) => ({
+      guideLabel: set.guideLabel,
+      fp,
+      shingles: new Set(fp.shingle_hashes),
+    }))
+  );
 
   for (const item of items) {
     const stemHash = computeTextFingerprint(item.stem);
@@ -373,9 +446,9 @@ export function detectDuplicateAndSampleMatches(
       });
     }
 
-    // 3. Compare against Exam Guide v1.2 12-sample-question fingerprints
+    // 3. Compare against all scanned Exam Guide sample-question fingerprint sets
     const shingleCacheBySize = new Map<number, Set<string>>();
-    for (const { fp, shingles: sampleShingles } of sampleShingleSets) {
+    for (const { guideLabel, fp, shingles: sampleShingles } of sampleShingleSets) {
       if (
         stemHash === fp.stem_sha256 ||
         (fp.full_text_sha256 && fullHash === fp.full_text_sha256)
@@ -383,6 +456,7 @@ export function detectDuplicateAndSampleMatches(
         sampleMatches.push({
           itemId: item.itemId,
           sampleId: fp.sample_id,
+          guideLabel,
           matchKind: 'exact_sha256',
           jaccard: 1,
           containment: 1,
@@ -410,6 +484,7 @@ export function detectDuplicateAndSampleMatches(
           sampleMatches.push({
             itemId: item.itemId,
             sampleId: fp.sample_id,
+            guideLabel,
             matchKind: 'shingle_overlap',
             jaccard: Number(jaccard.toFixed(4)),
             containment: Number(containment.toFixed(4)),

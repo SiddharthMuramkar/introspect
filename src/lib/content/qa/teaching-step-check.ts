@@ -17,9 +17,16 @@ export interface TeachingStepCheckOptions {
   /**
    * Per-form severity override for missing/empty `teaching_steps` on active graded items,
    * keyed by `form_id` (falling back to `stable_form_id` if different).
-   * Forms omitted from this map default to `'warning'` unless `releaseMode` is true.
+   * Forms omitted from this map default to `defaultModeForMissingForm` (`'warning'`) unless
+   * `releaseMode` is true.
    */
   modeByFormId?: Record<string, TeachingStepMode>;
+  /**
+   * Fallback mode when a form is omitted from `modeByFormId` and `releaseMode` is false.
+   * Defaults to `'warning'` for `ccar-f` and direct callers; callers validating non-Architect
+   * full-syllabus releases may set `'blocker'` so partial maps fail closed.
+   */
+  defaultModeForMissingForm?: TeachingStepMode;
   /**
    * When true, missing/empty `teaching_steps` on any active graded item is a `'blocker'`
    * regardless of `modeByFormId`.
@@ -116,9 +123,15 @@ export function runTeachingStepCheck(
     }
 
     if (!steps || steps.length === 0) {
+      const modeMap = options?.modeByFormId;
       const formMode =
-        options?.modeByFormId?.[formId] ??
-        (stableFormId ? options?.modeByFormId?.[stableFormId] : undefined);
+        modeMap && Object.prototype.hasOwnProperty.call(modeMap, formId)
+          ? modeMap[formId]
+          : modeMap &&
+              stableFormId &&
+              Object.prototype.hasOwnProperty.call(modeMap, stableFormId)
+            ? modeMap[stableFormId]
+            : (options?.defaultModeForMissingForm ?? 'warning');
       const severity: QaFindingSeverity =
         options?.releaseMode || formMode === 'blocker' ? 'blocker' : 'warning';
 

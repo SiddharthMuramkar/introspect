@@ -70,9 +70,9 @@ import { runRetrievalEval } from '@/lib/pinecone/eval';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import { getPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
 import {
-  CANONICAL_EXAM_GUIDE_SAMPLE_COUNT,
   computeSampleFingerprintsReleaseBinding,
   validateCanonicalSampleFingerprints,
+  type SampleFingerprintScanSet,
   type SampleQuestionFingerprint,
 } from './fingerprints';
 import type { QaFinding, ReleaseGatesReport, ReleaseProfile } from './types';
@@ -117,22 +117,29 @@ export function resolveGuideDocSlugForRelease(
 export function getSampleFingerprintRequirementsForRelease(
   loaded: LoadedContentRelease,
   examContractOverride?: ExamContract
-): { requiredCount: number; label: string } {
+): { requiredCount: number | null; label: string; hasContract: boolean } {
   try {
     const { examCode, guideVersion, contract } = resolveExamContractForRelease(
       loaded,
       examContractOverride
     );
-    const requiredCount = contract?.sampleFingerprintCount ?? CANONICAL_EXAM_GUIDE_SAMPLE_COUNT;
     const label =
       examCode === 'ccar-f'
         ? 'Exam Guide v1.2'
         : `${examCode} Exam Guide v${guideVersion}`;
-    return { requiredCount, label };
+    if (!contract) {
+      return { requiredCount: null, label, hasContract: false };
+    }
+    return {
+      requiredCount: contract.sampleFingerprintCount,
+      label,
+      hasContract: true,
+    };
   } catch {
     return {
-      requiredCount: CANONICAL_EXAM_GUIDE_SAMPLE_COUNT,
-      label: 'Exam Guide v1.2',
+      requiredCount: null,
+      label: `${loaded.syllabus.exam_code} Exam Guide v${loaded.syllabus.exam_guide_version}`,
+      hasContract: false,
     };
   }
 }
@@ -206,6 +213,14 @@ export interface EvaluateReleaseGatesOptions {
   publicDir?: string;
   privateDir?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
+  /** Human-readable guide label for `sampleFingerprints` (own exam's file). */
+  ownSampleGuideLabel?: string;
+  /**
+   * Additional cross-guide sample fingerprint sets scanned in Draft PR QA (e.g., sibling
+   * `fingerprints/exam-guide-*-samples` files under `--private-dir` or injected test sets).
+   * Never mixed into Gate 0 exact-count validation or release binding digests.
+   */
+  additionalSampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
   /**
    * True when `--fingerprints-file` or explicit sample fingerprints were supplied by the caller
    * (used by `hidden_course` Gate 0 to enforce fingerprints even on a Lesson-only course).
@@ -261,12 +276,13 @@ function evaluateGate0PrivatePrerequisites(
     persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
     missingItemKeys?: ReadonlyArray<string>;
     fingerprintsExplicitlySupplied?: boolean;
-    requiredFingerprintCount: number;
+    hasContract: boolean;
+    requiredFingerprintCount: number | null;
     fingerprintLabel: string;
   }
 ): { blockers: QaFinding[]; sampleFingerprintsChecked: number } {
   const blockers: QaFinding[] = [];
-  const { releaseProfile, requiredFingerprintCount, fingerprintLabel } = options;
+  const { releaseProfile, hasContract, requiredFingerprintCount, fingerprintLabel } = options;
 
   // 1. Private graded bank completeness (Topic Tests + Mock Exams + server-only item_keys)
   // In `hidden_course`, relax non-empty Topic-Test / Mock-Exam requirement when graded forms
@@ -324,6 +340,21 @@ function evaluateGate0PrivatePrerequisites(
     return { blockers, sampleFingerprintsChecked: 0 };
   }
 
+  if (!hasContract || requiredFingerprintCount === null) {
+    blockers.push({
+      code: 'GATE0_UNREGISTERED_EXAM_CONTRACT',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      targetType: 'course',
+      targetId: loaded.syllabus.course_id,
+      message: `No registered Exam contract for (${loaded.syllabus.exam_code}, ${loaded.syllabus.exam_guide_version}); Gate 0 requires a registered Exam contract`,
+    });
+    return {
+      blockers,
+      sampleFingerprintsChecked: provided?.length ?? persisted?.checkedCount ?? 0,
+    };
+  }
+
   let checkedCount = 0;
 
   if (provided !== undefined) {
@@ -369,7 +400,7 @@ function evaluateGate0PrivatePrerequisites(
   } else if (persisted) {
     checkedCount = persisted.checkedCount;
     if (
-      persisted.checkedCount < requiredFingerprintCount ||
+      persisted.checkedCount !== requiredFingerprintCount ||
       !persisted.digestSha256 ||
       !/^[a-f0-9]{64}$/.test(persisted.digestSha256)
     ) {
@@ -379,7 +410,7 @@ function evaluateGate0PrivatePrerequisites(
         category: 'private_prerequisites',
         targetType: 'course',
         targetId: loaded.syllabus.course_id,
-        message: `Persisted release lacks verified ${requiredFingerprintCount}-fingerprint canonical ${fingerprintLabel} check (recorded count=${persisted.checkedCount})`,
+        message: `Persisted release lacks verified exact ${requiredFingerprintCount}-fingerprint canonical ${fingerprintLabel} check (recorded count=${persisted.checkedCount})`,
       });
     } else {
       const expectedBinding = computeSampleFingerprintsReleaseBinding(
@@ -409,7 +440,7 @@ function evaluateGate0PrivatePrerequisites(
       category: 'private_prerequisites',
       targetType: 'course',
       targetId: loaded.syllabus.course_id,
-      message: `Full-course release requires ${requiredFingerprintCount} distinct canonical ${fingerprintLabel} sample fingerprints`,
+      message: `Full-course release requires exactly ${requiredFingerprintCount} distinct canonical ${fingerprintLabel} sample fingerprints`,
     });
   }
 
@@ -967,12 +998,15 @@ function evaluateGate1InventoryAndSplits(
     }
     allMockActiveItems.push(...mockItems);
 
-    // Exact 16 / 11 / 12 / 12 / 9 Exam Domain split
+    // Exact 16 / 11 / 12 / 12 / 9 Exam Domain split derived from syllabus task_statements
+    const domainByTsId = new Map(
+      loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id])
+    );
     const domainCounts: Record<string, number> = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
     const tsInMock = new Set<string>();
     for (const item of mockItems) {
-      const d = `d${item.primary_task_statement_id.split('.')[0]}`;
-      if (d in domainCounts) domainCounts[d] += 1;
+      const d = domainByTsId.get(item.primary_task_statement_id);
+      if (d && d in domainCounts) domainCounts[d] += 1;
       tsInMock.add(item.primary_task_statement_id);
     }
 
@@ -1809,8 +1843,10 @@ async function evaluateGate3PineconeAnchorsAndEval(
         });
       }
     }
+    const excludedUrlSubtreeRules =
+      options.contract?.offLimitsPolicy.excludedUrlSubtreeRules ?? [];
     const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug, {
-      includeExamScopedRules: examCode === 'ccar-f',
+      examScopedRules: excludedUrlSubtreeRules,
     });
     if (subtreeCheck.excluded && tutorField !== 'excluded_source_refs') {
       const dedupKey = `oos_subtree:${ownerType}:${ownerId}:${ref.ref_value}`;
@@ -2050,14 +2086,19 @@ export async function evaluateReleaseGates(
   const registeredGuideDocSlugs =
     options.registeredGuideDocSlugs ??
     listRegisteredGuideDocSlugs(resolvedContract ?? options.examContractOverride);
-  const { requiredCount: requiredFingerprintCount, label: fingerprintLabel } =
-    getSampleFingerprintRequirementsForRelease(loaded, options.examContractOverride);
+  const {
+    requiredCount: requiredFingerprintCount,
+    label: fingerprintLabel,
+    hasContract: hasFingerprintContract,
+  } = getSampleFingerprintRequirementsForRelease(loaded, options.examContractOverride);
 
   // Step 0: Deterministic Draft PR QA checks (A2UI, 4-RPC dry-runs, §17, duplicates, sample fingerprints)
   const draftQa = runDraftPrQaOnLoadedRelease(loaded, {
     publicDir: options.publicDir,
     privateDir: options.privateDir,
     sampleFingerprints: options.sampleFingerprints,
+    ownSampleGuideLabel: options.ownSampleGuideLabel,
+    additionalSampleFingerprintSets: options.additionalSampleFingerprintSets,
     strictGateModes: releaseProfile === 'full_course',
     publishedBeforeChecks: options.publishedBeforeContentChecks,
     examContractOverride: options.examContractOverride,
@@ -2140,6 +2181,7 @@ export async function evaluateReleaseGates(
     persistedSampleFingerprints: options.persistedSampleFingerprints,
     missingItemKeys: options.missingItemKeys,
     fingerprintsExplicitlySupplied: options.fingerprintsExplicitlySupplied,
+    hasContract: hasFingerprintContract,
     requiredFingerprintCount,
     fingerprintLabel,
   });
@@ -2300,6 +2342,7 @@ export async function evaluateDbOnlyOpenGaps(options: {
     releaseProfile: 'full_course',
     persistedSampleFingerprints: options.persistedSampleFingerprints,
     missingItemKeys: options.missingItemKeys,
+    hasContract: true,
     requiredFingerprintCount: contract.sampleFingerprintCount,
     fingerprintLabel,
   });

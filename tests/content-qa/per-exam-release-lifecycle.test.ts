@@ -567,25 +567,25 @@ function buildQuizAssetForLesson(params: {
     ', keeping clean state; auditing normal steps',
     ', keeping clean state; logs (policy checked)',
   ];
-  const lenShift = params.quizIdx % 4;
-  const punctShift = (params.quizIdx + 1) % 4;
+  // Keep the correct option in the middle length tier with zero joining punctuation so each
+  // 3-item Exam Domain Lesson set stays at <= 25% blind-guessing accuracy under #210's 30% cap.
   const posShift = params.quizIdx % 4;
   const rawOpts = [
     {
       option_id: opt0,
-      label: `Use official schema rule ${params.quizIdx + 1} ${lenTiers[(0 + lenShift) % 4]}${punctTiers[(0 + punctShift) % 4]}`,
+      label: `Use official schema rule ${params.quizIdx + 1} ${lenTiers[1]}${punctTiers[0]}`,
     },
     {
       option_id: opt1,
-      label: `Repeat free-form prose ${params.quizIdx + 1}   ${lenTiers[(1 + lenShift) % 4]}${punctTiers[(1 + punctShift) % 4]}`.replace('   ', ' '),
+      label: `Repeat free-form prose ${params.quizIdx + 1} ${lenTiers[0]}${punctTiers[0]}`,
     },
     {
       option_id: opt2,
-      label: `Set custom HTTP header ${params.quizIdx + 1}   ${lenTiers[(2 + lenShift) % 4]}${punctTiers[(2 + punctShift) % 4]}`.replace('   ', ' '),
+      label: `Set custom HTTP header ${params.quizIdx + 1} ${lenTiers[3]}${punctTiers[3]}`,
     },
     {
       option_id: opt3,
-      label: `Defer schema checks run ${params.quizIdx + 1}  ${lenTiers[(3 + lenShift) % 4]}${punctTiers[(3 + punctShift) % 4]}`.replace('  ', ' '),
+      label: `Defer schema checks run ${params.quizIdx + 1} ${lenTiers[2]}${punctTiers[1]}`,
     },
   ];
   const options = [
@@ -1499,6 +1499,7 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
       expect(validJson.summary.sampleFingerprintsChecked).toBe(3);
 
       // manifest.fingerprints takes priority over auto-discovered exam-guide-demo-f-samples.yaml
+      // (#210 exact count: 5 samples passes Draft PR scanning and is rejected in releaseMode for count=3)
       const manifestFpFile = path.join(splitYaml.privateDir, 'fingerprints', 'manifest-5.yaml');
       await fs.writeFile(
         manifestFpFile,
@@ -1515,20 +1516,29 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
         stringifyYaml({ ...rawManifest, fingerprints: 'private:fingerprints/manifest-5.yaml' }),
         'utf8'
       );
-      const manifestFpReport = await validateContentRelease({
+      const manifestFpDraftReport = await validateContentRelease({
+        publicDir: splitYaml.publicDir,
+        privateDir: splitYaml.privateDir,
+        exam: 'demo-f',
+      });
+      expect(manifestFpDraftReport.ok).toBe(true);
+      expect(manifestFpDraftReport.summary.sampleFingerprintsChecked).toBe(5);
+      const manifestFpReleaseReport = await validateContentRelease({
         publicDir: splitYaml.publicDir,
         privateDir: splitYaml.privateDir,
         exam: 'demo-f',
         releaseMode: true,
       });
-      expect(manifestFpReport.ok).toBe(true);
-      expect(manifestFpReport.summary.sampleFingerprintsChecked).toBe(5);
+      expect(manifestFpReleaseReport.ok).toBe(false);
+      expect(
+        manifestFpReleaseReport.blockers.some((b) => b.code === 'GATE0_MISSING_SAMPLE_FINGERPRINTS')
+      ).toBe(true);
 
       // Explicit --fingerprints-file takes priority over manifest.fingerprints and auto-discovered file
-      const overrideFpFile = path.join(splitYaml.privateDir, 'fingerprints', 'custom-4.yaml');
+      const overrideFpFile = path.join(splitYaml.privateDir, 'fingerprints', 'custom-3.yaml');
       await fs.writeFile(
         overrideFpFile,
-        stringifyYaml({ schema_version: 1, samples: buildDemoFSampleFingerprints(4) }),
+        stringifyYaml({ schema_version: 1, samples: buildDemoFSampleFingerprints(3) }),
         'utf8'
       );
       const overrideReport = await validateContentRelease({
@@ -1539,7 +1549,26 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
         releaseMode: true,
       });
       expect(overrideReport.ok).toBe(true);
-      expect(overrideReport.summary.sampleFingerprintsChecked).toBe(4);
+      expect(overrideReport.summary.sampleFingerprintsChecked).toBe(3);
+
+      // Exact count check rejects 4 samples for demo-f (contract requires exactly 3)
+      const overrideFourFile = path.join(splitYaml.privateDir, 'fingerprints', 'custom-4.yaml');
+      await fs.writeFile(
+        overrideFourFile,
+        stringifyYaml({ schema_version: 1, samples: buildDemoFSampleFingerprints(4) }),
+        'utf8'
+      );
+      const overrideFourReport = await validateContentRelease({
+        publicDir: splitYaml.publicDir,
+        privateDir: splitYaml.privateDir,
+        exam: 'demo-f',
+        fingerprintsFile: overrideFourFile,
+        releaseMode: true,
+      });
+      expect(overrideFourReport.ok).toBe(false);
+      expect(
+        overrideFourReport.blockers.some((b) => b.code === 'GATE0_MISSING_SAMPLE_FINGERPRINTS')
+      ).toBe(true);
       // Restore manifest without manifest.fingerprints
       await fs.writeFile(manifestPath, stringifyYaml(rawManifest), 'utf8');
 

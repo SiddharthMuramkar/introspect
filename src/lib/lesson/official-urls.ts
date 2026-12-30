@@ -78,6 +78,12 @@ export interface OutOfScopeSubtreeCheckOptions {
    * Defaults to `true` so existing callers and direct tests keep `ccar-f` strictness unchanged.
    */
   includeExamScopedRules?: boolean;
+  /**
+   * Optional contract-provided exam-scoped URL-subtree rules. When supplied (including `[]`),
+   * replaces the default `ccar-f` exam-scoped rules while keeping site-wide
+   * `authored_content_forbidden` unconditionally active.
+   */
+  examScopedRules?: ReadonlyArray<OutOfScopeSubtreeRule>;
 }
 
 function isExactExamGuidePdfUrl(parsed: URL): boolean {
@@ -124,6 +130,17 @@ export function detectOutOfScopeSubtree(
   options?: OutOfScopeSubtreeCheckOptions
 ): SubtreeCheckResult {
   const includeExamScopedRules = options?.includeExamScopedRules ?? true;
+  const siteWideRules = OUT_OF_SCOPE_SUBTREE_RULES.filter(
+    (r) => r.ruleId === 'authored_content_forbidden'
+  );
+  const activeRules: ReadonlyArray<OutOfScopeSubtreeRule> = !includeExamScopedRules
+    ? siteWideRules
+    : options?.examScopedRules !== undefined
+      ? [
+          ...options.examScopedRules.filter((r) => r.ruleId !== 'authored_content_forbidden'),
+          ...siteWideRules,
+        ]
+      : OUT_OF_SCOPE_SUBTREE_RULES;
   let pathToInspect = rawUrl;
   try {
     const parsed = new URL(rawUrl.trim());
@@ -139,10 +156,7 @@ export function detectOutOfScopeSubtree(
   const decodedPath = decodePercentEncoding(pathToInspect).decoded;
   const decodedSlug = docSlug ? decodePercentEncoding(docSlug).decoded : undefined;
 
-  for (const rule of OUT_OF_SCOPE_SUBTREE_RULES) {
-    if (!includeExamScopedRules && rule.ruleId !== 'authored_content_forbidden') {
-      continue;
-    }
+  for (const rule of activeRules) {
     if (rule.pattern.test(pathToInspect) || rule.pattern.test(decodedPath)) {
       return {
         excluded: true,

@@ -75,7 +75,7 @@ export interface DraftPrQaSummary {
   blockerCount: number;
   warningCount: number;
   manifestHash?: string;
-  mockDomainSplits?: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>>;
+  mockDomainSplits?: Record<string, Record<string, number>>;
 }
 
 export interface DraftPrQaReport {
@@ -206,7 +206,7 @@ export function formatDraftPrQaMarkdown(report: DraftPrQaReport): string {
     `| Widget Assets (Compiled + RPC Dry-Run) | ${report.summary.widgetAssets} (${report.summary.widgetDryRunsExecuted} ran) |`,
     `| Topic Tests / Items | ${report.summary.topicTests} / ${report.summary.topicTestItems} |`,
     `| Mock Exams / Scenarios / Items | ${report.summary.mockExams} / ${report.summary.scenarios} / ${report.summary.mockExamItems} |`,
-    `| Exam Guide v1.2 Sample Fingerprints Checked | ${report.summary.sampleFingerprintsChecked} |`,
+    `| Sample Fingerprints Checked | ${report.summary.sampleFingerprintsChecked} |`,
   ];
 
   appendGuessingMarkdownSection(lines, report.guessingCheck);

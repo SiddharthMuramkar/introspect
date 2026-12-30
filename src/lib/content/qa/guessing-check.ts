@@ -1,10 +1,21 @@
+import {
+  getDefaultCcarFContract,
+  getExamContract,
+  hasExamContract,
+  type ExamContract,
+  type ExamGuessingCap,
+  type RateBasedGuessingCap,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { LoadedContentRelease } from '@/lib/content/loader';
 import {
   GUESSING_CHECK_MODE,
   LESSON_SET_IDS,
   LESSON_SET_LABELS,
-  resolveReleaseGateMode,
+  buildGuessingGateModeMapForRelease,
+  lessonSetIdForExamDomain,
   resolveLessonSetIdForTopic,
+  resolveReleaseGateMode,
   type LessonSetId,
   type QaGateMode,
 } from './gate-config';
@@ -15,7 +26,26 @@ export const GUESSING_MOCK_EXAM_MAX_CORRECT = 20 as const;
 export const GUESSING_MOCK_EXAM_CANONICAL_ITEMS = 60 as const;
 export const GUESSING_BANK_MAX_RATE = 0.35 as const;
 
+/**
+ * Default non-Architect guessing cap policy (used on registered non-`ccar-f` production
+ * exams during `publicOnly`/`subset` fallback before their contract lands):
+ * - Single-answer forms: `ceil(itemCount * 0.30)`; Lesson sets & bank totals: `30%`.
+ * - Multiple-response (`pickCount > 1`): `ceil(1.2 * sum(1 / C(optionCount_i, pickCount_i)))`
+ *   per form; `1.2 * meanLuck` on Lesson sets & bank totals.
+ */
+export const DEFAULT_NON_CCAR_F_GUESSING_CAP: RateBasedGuessingCap = {
+  kind: 'rate_based',
+  singleAnswerFormMaxRate: 0.3,
+  singleAnswerFormRounding: 'ceil',
+  singleAnswerBankMaxRate: 0.3,
+  multipleResponseCap: {
+    averageLuckMultiplier: 1.2,
+    rounding: 'ceil',
+  },
+};
+
 const FLOAT_EPSILON = 1e-9;
+const CEIL_EPSILON = 1e-12;
 
 export const BLIND_GUESSING_STRATEGIES = [
   'longest_option',
@@ -196,6 +226,134 @@ function binomial(n: number, k: number): number {
     res = (res * (n - r + i)) / i;
   }
   return res;
+}
+
+/**
+ * Random-guessing luck probability `1 / C(optionCount, pickCount)` for one question.
+ */
+export function computeQuestionRandomLuck(optionCount: number, pickCount: number): number {
+  if (optionCount <= 0 || pickCount <= 0 || pickCount > optionCount) return 0;
+  const ways = binomial(optionCount, pickCount);
+  return ways > 0 ? 1 / ways : 0;
+}
+
+export interface ComputedGuessingLimit {
+  limitKind: GuessingLimitKind;
+  limitCount?: number;
+  limitRate?: number;
+  hasMultipleResponse: boolean;
+  meanLuck: number;
+}
+
+/**
+ * Computes the effective guessing cap for a question set from an Exam contract's
+ * `ExamGuessingCap`:
+ * - `legacy_ccar_f` (Architect Foundations): exact legacy caps unchanged (`3` per Topic Test;
+ *   `20` on 60-item Mock Exam; `20/60` rate on partial Mock Exams; `35%` on Lesson sets & banks).
+ * - `rate_based` (non-Architect courses):
+ *   - Per-form count cap (Topic Tests, full or partial Mock Exams):
+ *     - Single-answer: `ceil(itemCount * singleAnswerFormMaxRate)` (e.g., `3`/8, `21`/70).
+ *     - Multiple-response (`pickCount > 1` on any item when `multipleResponseCap` is set):
+ *       `ceil(multiplier * sum(1 / C(optionCount_i, pickCount_i)))` = `ceil(itemCount * multiplier * meanLuck)`.
+ *   - Rate cap (Lesson sets and bank totals):
+ *     - Single-answer: `singleAnswerBankMaxRate` (`30%`).
+ *     - Multiple-response (`pickCount > 1` on any item when `multipleResponseCap` is set):
+ *       `multiplier * meanLuck` (`1.2 * meanLuck`).
+ */
+export function computeGuessingCapForSet(params: {
+  kind: GuessingSetScore['kind'];
+  questions: ReadonlyArray<Pick<GuessingQuestion, 'options' | 'correctOptionIds'>>;
+  guessingCap: ExamGuessingCap;
+}): ComputedGuessingLimit {
+  const { kind, questions, guessingCap } = params;
+  const itemCount = questions.length;
+  let sumLuck = 0;
+  let hasMultipleResponse = false;
+
+  for (const q of questions) {
+    const pickCount = q.correctOptionIds.length;
+    if (pickCount > 1) hasMultipleResponse = true;
+    sumLuck += computeQuestionRandomLuck(q.options.length, pickCount);
+  }
+  const meanLuck = itemCount > 0 ? sumLuck / itemCount : 0;
+
+  if (guessingCap.kind === 'legacy_ccar_f') {
+    if (kind === 'topic_test') {
+      return {
+        limitKind: 'count',
+        limitCount: guessingCap.topicTestMaxCorrect,
+        hasMultipleResponse,
+        meanLuck,
+      };
+    }
+    if (kind === 'mock_exam') {
+      if (itemCount === guessingCap.mockExamCanonicalItems) {
+        return {
+          limitKind: 'count',
+          limitCount: guessingCap.mockExamMaxCorrect,
+          hasMultipleResponse,
+          meanLuck,
+        };
+      }
+      return {
+        limitKind: 'rate',
+        limitRate: guessingCap.mockExamSmallerFormMaxRate,
+        hasMultipleResponse,
+        meanLuck,
+      };
+    }
+    return {
+      limitKind: 'rate',
+      limitRate: guessingCap.bankAndLessonSetMaxRate,
+      hasMultipleResponse,
+      meanLuck,
+    };
+  }
+
+  const useMultiResponseFormula =
+    hasMultipleResponse && guessingCap.multipleResponseCap !== null;
+
+  if (kind === 'topic_test' || kind === 'mock_exam') {
+    if (itemCount === 0) {
+      return {
+        limitKind: 'count',
+        limitCount: 0,
+        hasMultipleResponse,
+        meanLuck,
+      };
+    }
+    if (useMultiResponseFormula) {
+      const multiplier = guessingCap.multipleResponseCap!.averageLuckMultiplier;
+      return {
+        limitKind: 'count',
+        limitCount: Math.ceil(multiplier * sumLuck - CEIL_EPSILON),
+        hasMultipleResponse,
+        meanLuck,
+      };
+    }
+    return {
+      limitKind: 'count',
+      limitCount: Math.ceil(itemCount * guessingCap.singleAnswerFormMaxRate - CEIL_EPSILON),
+      hasMultipleResponse,
+      meanLuck,
+    };
+  }
+
+  if (useMultiResponseFormula) {
+    const multiplier = guessingCap.multipleResponseCap!.averageLuckMultiplier;
+    return {
+      limitKind: 'rate',
+      limitRate: multiplier * meanLuck,
+      hasMultipleResponse,
+      meanLuck,
+    };
+  }
+  return {
+    limitKind: 'rate',
+    limitRate: guessingCap.singleAnswerBankMaxRate,
+    hasMultipleResponse,
+    meanLuck,
+  };
 }
 
 function computeOptionMetric(text: string, strategy: TextGuessingStrategyId): number {
@@ -453,12 +611,25 @@ function buildFindingForExceededRule(
         : 'course';
 
   const pct = (rule.rate * 100).toFixed(1);
+  const formatLimitRatePct = (rate: number): string => {
+    const pctVal = rate * 100;
+    const roundedInt = Math.round(pctVal);
+    if (Math.abs(pctVal - roundedInt) < 0.05) {
+      return `${roundedInt}%`;
+    }
+    if (
+      Math.abs(rate - GUESSING_MOCK_EXAM_MAX_CORRECT / GUESSING_MOCK_EXAM_CANONICAL_ITEMS) < 1e-4
+    ) {
+      return '33%';
+    }
+    return `${pctVal.toFixed(1)}%`;
+  };
   const limitDescription =
     setScore.limitKind === 'count' && setScore.limitCount !== undefined
       ? setScore.kind === 'mock_exam'
-        ? `${setScore.limitCount}/${GUESSING_MOCK_EXAM_CANONICAL_ITEMS}`
+        ? `${setScore.limitCount}/${setScore.itemCount}`
         : `${setScore.limitCount}`
-      : `${((setScore.limitRate ?? GUESSING_BANK_MAX_RATE) * 100).toFixed(0)}%`;
+      : formatLimitRatePct(setScore.limitRate ?? GUESSING_BANK_MAX_RATE);
 
   // Strictly safe message: form/set ID, strategy name, numeric counts/rates ONLY (zero graded text or option IDs)
   return {
@@ -506,28 +677,80 @@ function collectLocalItemDetails(
   return details;
 }
 
+export interface EvaluateReleaseGuessingChecksOptions {
+  releaseMode?: boolean;
+  gateModeOverrides?: Readonly<Record<string, QaGateMode>>;
+  /**
+   * Optional explicit gate mode map (e.g., partial mode map in tests).
+   * - For `ccar-f`, defaults to `GUESSING_CHECK_MODE`.
+   * - For non-Architect courses, defaults to the manifest/syllabus-driven map with every loaded
+   *   Exam Domain Lesson set, Topic Test, Mock Exam, and bank total set to `'blocker'` (or
+   *   `'warning'` on contract-less non-release fallback).
+   * - For non-Architect full-syllabus releases with a contract (excluding `subset` and
+   *   `publishedBeforeChecks`), keys omitted from a partial map fail closed to `'blocker'`
+   *   even when `releaseMode` is false (honoring `gateModeOverrides`).
+   */
+  gateModeMap?: Readonly<Record<string, QaGateMode>>;
+  /**
+   * Optional server-only Exam contract. When omitted (`undefined`), auto-resolved from
+   * `(loaded.syllabus.exam_code, loaded.syllabus.exam_guide_version)`. Pass `null` explicitly
+   * for contract-less non-release fallback (non-Architect caps in warning mode).
+   */
+  contract?: ExamContract | null;
+  includeLocalItemDetails?: boolean;
+  publishedBeforeChecks?: boolean;
+}
+
 /**
  * Evaluates all blind guessing strategies across every Topic Test, Mock Exam, Lesson
  * set (step checks + Lesson Quiz questions), and bank-wide totals in a loaded release.
  */
 export function evaluateReleaseGuessingChecks(
   loaded: LoadedContentRelease,
-  options?: {
-    releaseMode?: boolean;
-    gateModeOverrides?: Readonly<Record<string, QaGateMode>>;
-    includeLocalItemDetails?: boolean;
-    publishedBeforeChecks?: boolean;
-  }
+  options?: EvaluateReleaseGuessingChecksOptions
 ): GuessingCheckEvaluationResult {
+  let examCode: ExamCode | null = null;
+  try {
+    examCode = normalizeExamCode(loaded.syllabus.exam_code);
+  } catch {
+    examCode = null;
+  }
+  const isCcarF = examCode === 'ccar-f';
+  const guideVersion = loaded.syllabus.exam_guide_version.trim();
+  const contract: ExamContract | null =
+    options && 'contract' in options
+      ? (options.contract ?? null)
+      : examCode && hasExamContract(examCode, guideVersion)
+        ? getExamContract(examCode, guideVersion)
+        : null;
+
+  const guessingCap: ExamGuessingCap = contract
+    ? contract.guessingCap
+    : isCcarF
+      ? getDefaultCcarFContract().guessingCap
+      : DEFAULT_NON_CCAR_F_GUESSING_CAP;
+
+  const isContractlessFallback = !isCcarF && contract === null && !options?.releaseMode;
+  const effectiveGateModeMap =
+    options?.gateModeMap ??
+    (isCcarF
+      ? GUESSING_CHECK_MODE
+      : buildGuessingGateModeMapForRelease(loaded, {
+          isCcarF: false,
+          defaultMode: isContractlessFallback ? 'warning' : 'blocker',
+        }));
+  const failClosedOnMissingKey = !isCcarF && !isContractlessFallback;
+
   const gateModeFor = (setId: string): QaGateMode =>
-    resolveReleaseGateMode(GUESSING_CHECK_MODE, setId, {
+    resolveReleaseGateMode(effectiveGateModeMap, setId, {
       syllabusScope: loaded.syllabus.syllabus_scope,
       releaseMode: options?.releaseMode,
       overrides: options?.gateModeOverrides,
       publishedBeforeChecks: options?.publishedBeforeChecks,
+      failClosedOnMissingKey,
     });
 
-  // 1. Topic Tests (shuffled at runtime; limit <= 3 correct per form)
+  // 1. Topic Tests (shuffled at runtime; cap derived from Exam contract)
   const topicTestScores: GuessingSetScore[] = [];
   const allTopicTestQuestions: GuessingQuestion[] = [];
   for (const tt of loaded.topicTests) {
@@ -545,6 +768,7 @@ export function evaluateReleaseGuessingChecks(
         correctOptionIds: [item.answer_key.correct_option_id],
       }));
     allTopicTestQuestions.push(...questions);
+    const cap = computeGuessingCapForSet({ kind: 'topic_test', questions, guessingCap });
 
     topicTestScores.push(
       evaluateQuestionSet({
@@ -553,14 +777,15 @@ export function evaluateReleaseGuessingChecks(
         kind: 'topic_test',
         questions,
         shuffled: true,
-        limitKind: 'count',
-        limitCount: GUESSING_TOPIC_TEST_MAX_CORRECT,
+        limitKind: cap.limitKind,
+        limitCount: cap.limitCount,
+        limitRate: cap.limitRate,
         gateMode: gateModeFor(tt.form_id),
       })
     );
   }
 
-  // 2. Mock Exams (shuffled at runtime; limit <= 20 of 60 per form)
+  // 2. Mock Exams (shuffled at runtime; Scenario-wrapped until #213; cap derived from Exam contract)
   const mockExamScores: GuessingSetScore[] = [];
   const allMockExamQuestions: GuessingQuestion[] = [];
   for (const mock of loaded.mockExams) {
@@ -582,6 +807,7 @@ export function evaluateReleaseGuessingChecks(
       }
     }
     allMockExamQuestions.push(...questions);
+    const cap = computeGuessingCapForSet({ kind: 'mock_exam', questions, guessingCap });
 
     mockExamScores.push(
       evaluateQuestionSet({
@@ -590,30 +816,52 @@ export function evaluateReleaseGuessingChecks(
         kind: 'mock_exam',
         questions,
         shuffled: true,
-        // A partial form (not 60 items) is held to the same 20-in-60 ratio
-        ...(questions.length === GUESSING_MOCK_EXAM_CANONICAL_ITEMS
-          ? { limitKind: 'count' as const, limitCount: GUESSING_MOCK_EXAM_MAX_CORRECT }
-          : {
-              limitKind: 'rate' as const,
-              limitRate: GUESSING_MOCK_EXAM_MAX_CORRECT / GUESSING_MOCK_EXAM_CANONICAL_ITEMS,
-            }),
+        limitKind: cap.limitKind,
+        limitCount: cap.limitCount,
+        limitRate: cap.limitRate,
         gateMode: gateModeFor(mock.form_id),
       })
     );
   }
 
-  // 3. Lesson questions (step checks + Lesson Quiz questions; limit <= 35% per set). The server
-  //    shuffles their options when it opens them (#105), so authored position does not apply.
+  // 3. Lesson questions (step checks + Lesson Quiz questions). The server shuffles their options
+  //    when it opens them (#105), so authored position does not apply.
+  //    - `ccar-f`: keeps its 7 canonical Lesson sets untouched.
+  //    - Non-Architect courses: groups by Exam Domain from syllabus (never `'lessons_other'`).
   const lessonSetBuckets = new Map<
     string,
     { label: string; stepChecks: GuessingQuestion[]; quizzes: GuessingQuestion[] }
   >();
-  for (const setId of LESSON_SET_IDS) {
-    lessonSetBuckets.set(setId, {
-      label: LESSON_SET_LABELS[setId],
-      stepChecks: [],
-      quizzes: [],
-    });
+  const topicToDomainId = new Map(
+    loaded.syllabus.topics.map((t) => [t.topic_id.trim(), t.domain_id.trim()] as const)
+  );
+  const tsToDomainId = new Map(
+    loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id.trim(), ts.domain_id.trim()] as const)
+  );
+  const domainTitleById = new Map(
+    loaded.syllabus.exam_domains.map((d) => [d.domain_id.trim(), d.title] as const)
+  );
+
+  if (isCcarF) {
+    for (const setId of LESSON_SET_IDS) {
+      lessonSetBuckets.set(setId, {
+        label: LESSON_SET_LABELS[setId],
+        stepChecks: [],
+        quizzes: [],
+      });
+    }
+  } else {
+    const orderedDomains = [...loaded.syllabus.exam_domains].sort(
+      (a, b) => a.display_order - b.display_order
+    );
+    for (const domain of orderedDomains) {
+      const setId = lessonSetIdForExamDomain(domain.domain_id);
+      lessonSetBuckets.set(setId, {
+        label: domain.title,
+        stepChecks: [],
+        quizzes: [],
+      });
+    }
   }
 
   const allStepChecks: GuessingQuestion[] = [];
@@ -622,12 +870,30 @@ export function evaluateReleaseGuessingChecks(
   for (const bundle of loaded.lessons) {
     const lesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
     const quizIds = new Set(lesson.quiz_asset_ids);
-    const resolvedSetId: LessonSetId | string =
-      resolveLessonSetIdForTopic(lesson.topic_id) ?? 'lessons_other';
+    let resolvedSetId: LessonSetId | string;
+    let resolvedLabel: string;
+
+    if (isCcarF) {
+      resolvedSetId = resolveLessonSetIdForTopic(lesson.topic_id) ?? 'lessons_other';
+      resolvedLabel =
+        resolvedSetId in LESSON_SET_LABELS
+          ? LESSON_SET_LABELS[resolvedSetId as LessonSetId]
+          : resolvedSetId;
+    } else {
+      const domainId =
+        topicToDomainId.get(lesson.topic_id.trim()) ??
+        (lesson.task_statement_ids[0]
+          ? tsToDomainId.get(lesson.task_statement_ids[0].trim())
+          : undefined) ??
+        loaded.syllabus.exam_domains[0]?.domain_id.trim() ??
+        lesson.topic_id.trim();
+      resolvedSetId = lessonSetIdForExamDomain(domainId);
+      resolvedLabel = domainTitleById.get(domainId) ?? domainId;
+    }
 
     if (!lessonSetBuckets.has(resolvedSetId)) {
       lessonSetBuckets.set(resolvedSetId, {
-        label: resolvedSetId,
+        label: resolvedLabel,
         stepChecks: [],
         quizzes: [],
       });
@@ -663,6 +929,11 @@ export function evaluateReleaseGuessingChecks(
   for (const [setId, bucket] of lessonSetBuckets.entries()) {
     const combined = [...bucket.stepChecks, ...bucket.quizzes];
     if (combined.length === 0) continue;
+    const cap = computeGuessingCapForSet({
+      kind: 'lesson_set',
+      questions: combined,
+      guessingCap,
+    });
     lessonSetScores.push(
       evaluateQuestionSet({
         setId,
@@ -670,8 +941,9 @@ export function evaluateReleaseGuessingChecks(
         kind: 'lesson_set',
         questions: combined,
         shuffled: true,
-        limitKind: 'rate',
-        limitRate: GUESSING_BANK_MAX_RATE,
+        limitKind: cap.limitKind,
+        limitCount: cap.limitCount,
+        limitRate: cap.limitRate,
         gateMode: gateModeFor(setId),
         stepCheckCount: bucket.stepChecks.length,
         lessonQuizCount: bucket.quizzes.length,
@@ -679,64 +951,94 @@ export function evaluateReleaseGuessingChecks(
     );
   }
 
-  // 4. Bank-wide totals (limit <= 35%)
+  // 4. Per-exam bank-wide totals (no cross-exam pooling; cap derived from Exam contract)
   const allLessonQuestionsList = [...allStepChecks, ...allQuizQuestions];
 
+  const allTopicTestsCap = computeGuessingCapForSet({
+    kind: 'bank_total',
+    questions: allTopicTestQuestions,
+    guessingCap,
+  });
   const allTopicTestsScore = evaluateQuestionSet({
     setId: 'all_topic_tests',
     label: 'All Topic Tests',
     kind: 'bank_total',
     questions: allTopicTestQuestions,
     shuffled: true,
-    limitKind: 'rate',
-    limitRate: GUESSING_BANK_MAX_RATE,
+    limitKind: allTopicTestsCap.limitKind,
+    limitCount: allTopicTestsCap.limitCount,
+    limitRate: allTopicTestsCap.limitRate,
     gateMode: gateModeFor('all_topic_tests'),
   });
 
+  const allMockExamsCap = computeGuessingCapForSet({
+    kind: 'bank_total',
+    questions: allMockExamQuestions,
+    guessingCap,
+  });
   const allMockExamsScore = evaluateQuestionSet({
     setId: 'all_mock_exams',
     label: 'All Mock Exams',
     kind: 'bank_total',
     questions: allMockExamQuestions,
     shuffled: true,
-    limitKind: 'rate',
-    limitRate: GUESSING_BANK_MAX_RATE,
+    limitKind: allMockExamsCap.limitKind,
+    limitCount: allMockExamsCap.limitCount,
+    limitRate: allMockExamsCap.limitRate,
     gateMode: gateModeFor('all_mock_exams'),
   });
 
+  const allLessonQuestionsCap = computeGuessingCapForSet({
+    kind: 'bank_total',
+    questions: allLessonQuestionsList,
+    guessingCap,
+  });
   const allLessonQuestionsScore = evaluateQuestionSet({
     setId: 'all_lesson_questions',
     label: 'All Lesson Questions',
     kind: 'bank_total',
     questions: allLessonQuestionsList,
     shuffled: true,
-    limitKind: 'rate',
-    limitRate: GUESSING_BANK_MAX_RATE,
+    limitKind: allLessonQuestionsCap.limitKind,
+    limitCount: allLessonQuestionsCap.limitCount,
+    limitRate: allLessonQuestionsCap.limitRate,
     gateMode: gateModeFor('all_lesson_questions'),
     stepCheckCount: allStepChecks.length,
     lessonQuizCount: allQuizQuestions.length,
   });
 
   // Informational breakdowns of the enforced `all_lesson_questions` total: never blockers.
+  const lessonStepChecksCap = computeGuessingCapForSet({
+    kind: 'bank_total',
+    questions: allStepChecks,
+    guessingCap,
+  });
   const lessonStepChecksScore = evaluateQuestionSet({
     setId: 'lesson_step_checks',
     label: 'Lesson Step Checks',
     kind: 'bank_total',
     questions: allStepChecks,
     shuffled: true,
-    limitKind: 'rate',
-    limitRate: GUESSING_BANK_MAX_RATE,
+    limitKind: lessonStepChecksCap.limitKind,
+    limitCount: lessonStepChecksCap.limitCount,
+    limitRate: lessonStepChecksCap.limitRate,
     gateMode: 'warning',
   });
 
+  const lessonQuizQuestionsCap = computeGuessingCapForSet({
+    kind: 'bank_total',
+    questions: allQuizQuestions,
+    guessingCap,
+  });
   const lessonQuizQuestionsScore = evaluateQuestionSet({
     setId: 'lesson_quiz_questions',
     label: 'Lesson Quiz Questions',
     kind: 'bank_total',
     questions: allQuizQuestions,
     shuffled: true,
-    limitKind: 'rate',
-    limitRate: GUESSING_BANK_MAX_RATE,
+    limitKind: lessonQuizQuestionsCap.limitKind,
+    limitCount: lessonQuizQuestionsCap.limitCount,
+    limitRate: lessonQuizQuestionsCap.limitRate,
     gateMode: 'warning',
   });
 
