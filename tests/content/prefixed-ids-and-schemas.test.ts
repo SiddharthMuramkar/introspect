@@ -1252,23 +1252,25 @@ describe('Draft validation gating & zero-import official-urls.ts (#204)', () => 
     expect(source).not.toMatch(/^\s*import\s/m);
     expect(source).not.toMatch(/\brequire\s*\(/);
 
-    // Direct defaults remain unchanged (all 8 exam-scoped rules + authored_content_forbidden)
+    // Under #211 Part 1 / Part 2 split, Part 1 outer allowlist keeps only site-wide
+    // authored_content_forbidden, while ccar-f's 8 §17 subtree rules live on the ccar-f contract!
+    const ccarfSubtreeRules = getDefaultCcarFContract().offLimitsPolicy.excludedUrlSubtreeRules;
+    expect(
+      detectOutOfScopeSubtree('https://platform.claude.com/docs/en/build-with-claude/streaming', undefined, {
+        examScopedRules: ccarfSubtreeRules,
+      }).excluded
+    ).toBe(true);
+    expect(
+      isAllowedOfficialUrl('https://platform.claude.com/docs/en/build-with-claude/streaming', {
+        examScopedRules: ccarfSubtreeRules,
+      })
+    ).toBe(false);
     expect(
       detectOutOfScopeSubtree('https://platform.claude.com/docs/en/build-with-claude/streaming')
         .excluded
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isAllowedOfficialUrl('https://platform.claude.com/docs/en/build-with-claude/streaming')
-    ).toBe(false);
-    expect(
-      detectOutOfScopeSubtree('https://platform.claude.com/docs/en/build-with-claude/streaming', undefined, {
-        includeExamScopedRules: false,
-      }).excluded
-    ).toBe(false);
-    expect(
-      isAllowedOfficialUrl('https://platform.claude.com/docs/en/build-with-claude/streaming', {
-        includeExamScopedRules: false,
-      })
     ).toBe(true);
 
     // Site-wide authored_content_forbidden STILL blocks even when includeExamScopedRules: false
@@ -1502,10 +1504,11 @@ describe('Draft validation gating & zero-import official-urls.ts (#204)', () => 
       ['sec17_embeddings_and_finetuning', 'platform/embeddings', 'https://platform.claude.com/docs/en/embeddings'],
       ['sec17_remote_mcp_hosting', 'mcp/remote-mcp-hosting', 'https://modelcontextprotocol.io/remote-mcp-hosting'],
     ];
+    expect(OUT_OF_SCOPE_SUBTREE_RULES.map((r) => r.ruleId)).toEqual([
+      'authored_content_forbidden',
+    ]);
     expect(examScopedSubtreeSamples.map(([id]) => id)).toEqual(
-      OUT_OF_SCOPE_SUBTREE_RULES.filter((r) => r.ruleId !== 'authored_content_forbidden').map(
-        (r) => r.ruleId
-      )
+      getDefaultCcarFContract().offLimitsPolicy.excludedUrlSubtreeRules.map((r) => r.ruleId)
     );
 
     for (const [ruleId, refSlug, urlInText] of examScopedSubtreeSamples) {

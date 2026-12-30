@@ -1,15 +1,23 @@
 import crypto from 'node:crypto';
 import { marked, type Token, type Tokens } from 'marked';
 import {
+  getExamContract,
+  hasExamContract,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import {
+  evaluateIndexedCorpusUrl,
+  type PolicyExamContractLike,
+  type PolicyManifestEntry,
+} from '@/lib/content/exam-url-policy';
+import {
   detectDuplicateAndSampleMatches,
   type SampleQuestionFingerprint,
 } from '@/lib/content/qa/fingerprints';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
 import {
   DOC_VERSION,
   EXAM_GUIDE_VERSION,
-  detectOutOfScopeSubtree,
-  isAllowedOfficialHostUrl,
-  isApprovedCitationUrl,
   type CuratedDocEntry,
   type ScopeStatus,
 } from './corpus-manifest';
@@ -97,6 +105,9 @@ export function slugifyAnchor(heading: string): string {
 const SAMPLE_QUESTION_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
   { label: 'sample_question_numbered', regex: /\bsample\s+question\s+\d+\b/i },
   { label: 'section_9_sample_questions', regex: /(?:^|\n)\s*(?:#{1,4}\s*)?9\.\s*sample\s+questions\b/i },
+  { label: 'section_7_sample_questions', regex: /(?:^|\n)\s*(?:#{1,4}\s*)?7\.\s*sample\s+questions\b/i },
+  { label: 'unnumbered_sample_item', regex: /(?:^|\n)\s*(?:#{1,4}\s*)?sample\s+[1-9]\d*\s*(?:[:–—-]|$)/im },
+  { label: 'answer_key_and_rationale', regex: /\banswer\s+key\s+and\s+rationale\b/i },
   { label: 'correct_answer_key', regex: /\bcorrect\s+answer\s*:\s*[A-D]\b/i },
   { label: 'exam_answer_key_heading', regex: /(?:^|\n)\s*(?:#{1,4}\s*)?(?:10\.\s*)?sample\s+question\s+answer\s+key\b/i },
 ];
@@ -170,49 +181,114 @@ export function detectAuthoredContent(text: string): string | null {
   return null;
 }
 
+export interface ChunkPolicyOptions {
+  examCode?: string;
+  guideVersion?: string;
+  contract?: PolicyExamContractLike | null;
+  manifest?: ReadonlyArray<PolicyManifestEntry>;
+  env?: GuideUrlGateEnv;
+}
+
+export interface UnnumberedExamGuideDomainSpec {
+  readonly domainNumber: number;
+  readonly domainId: string;
+  readonly title?: string;
+}
+
+export interface UnnumberedExamGuideSkillSpec {
+  readonly domainId: string;
+  readonly taskStatementId: string;
+  readonly title: string;
+}
+
+export interface UnnumberedExamGuideSpec {
+  readonly examCode: string;
+  readonly guideVersion: string;
+  readonly domains: readonly UnnumberedExamGuideDomainSpec[];
+  readonly skills: readonly UnnumberedExamGuideSkillSpec[];
+}
+
 /**
- * Validates that a manifest entry passes strict official URL allowlist and §17 subtree guards.
+ * Builds an unnumbered Exam Guide cutter spec purely from a typed ExamContract
+ * (ordered domains -> 1-indexed domain numbers, official skill titles -> prefixed
+ * skill/domain IDs, and guide version). Never reads a syllabus file from disk.
  */
-export function assertEntryAllowedForIngestion(entry: CuratedDocEntry): void {
-  if (!isAllowedOfficialHostUrl(entry.sourceUrl)) {
+export function buildUnnumberedExamGuideSpecFromContract(
+  contract: Pick<ExamContract, 'examCode' | 'guideVersion' | 'examDomains' | 'taskStatements'>
+): UnnumberedExamGuideSpec {
+  const orderedDomains = [...contract.examDomains].sort(
+    (a, b) => a.displayOrder - b.displayOrder
+  );
+  const domains: UnnumberedExamGuideDomainSpec[] = orderedDomains.map((d, idx) => ({
+    domainNumber: idx + 1,
+    domainId: d.domainId,
+    title: d.title,
+  }));
+  const orderedSkills = [...contract.taskStatements].sort(
+    (a, b) => a.displayOrder - b.displayOrder
+  );
+  const skills: UnnumberedExamGuideSkillSpec[] = orderedSkills.map((ts) => ({
+    domainId: ts.domainId,
+    taskStatementId: ts.taskStatementId,
+    title: ts.title,
+  }));
+  return {
+    examCode: contract.examCode,
+    guideVersion: contract.guideVersion,
+    domains,
+    skills,
+  };
+}
+
+/**
+ * Validates that a manifest entry passes Part 2 Indexed-corpus URL rules for its exam,
+ * rejecting `linkOnly: true` entries, off-limits subtrees, unmanifested URLs, and other
+ * exams' guide PDFs.
+ */
+export function assertEntryAllowedForIngestion(
+  entry: CuratedDocEntry,
+  options?: ChunkPolicyOptions
+): void {
+  if (entry.linkOnly === true) {
     throw new CorpusRejectionError(
       'DISALLOWED_URL',
       entry.docSlug,
-      `sourceUrl "${entry.sourceUrl}" is not on the approved official documentation allowlist`
-    );
-  }
-  if (!isAllowedOfficialHostUrl(entry.canonicalUrl)) {
-    throw new CorpusRejectionError(
-      'DISALLOWED_URL',
-      entry.docSlug,
-      `canonicalUrl "${entry.canonicalUrl}" is not on the approved official documentation allowlist`
+      `Manifest entry "${entry.docSlug}" is marked linkOnly: true and cannot be ingested`
     );
   }
 
-  const sourceSubtree = detectOutOfScopeSubtree(entry.sourceUrl, entry.docSlug);
-  if (sourceSubtree.excluded) {
-    throw new CorpusRejectionError(
-      'OUT_OF_SCOPE_SUBTREE',
-      entry.docSlug,
-      sourceSubtree.reason ?? 'Excluded §17 out-of-scope documentation subtree'
-    );
-  }
+  const examCode = options?.examCode ?? options?.contract?.examCode ?? 'ccar-f';
+  const guideVersion = options?.guideVersion ?? options?.contract?.guideVersion;
+  const contract =
+    options?.contract !== undefined
+      ? options.contract
+      : guideVersion && hasExamContract(examCode, guideVersion)
+        ? getExamContract(examCode, guideVersion)
+        : undefined;
+  const policyOpts = {
+    guideVersion,
+    contract,
+    manifest: options?.manifest,
+    docSlug: entry.docSlug,
+    env: options?.env,
+  };
 
-  const canonicalSubtree = detectOutOfScopeSubtree(entry.canonicalUrl, entry.docSlug);
-  if (canonicalSubtree.excluded) {
-    throw new CorpusRejectionError(
-      'OUT_OF_SCOPE_SUBTREE',
-      entry.docSlug,
-      canonicalSubtree.reason ?? 'Excluded §17 out-of-scope documentation subtree'
-    );
-  }
-
-  if (!isApprovedCitationUrl(entry.canonicalUrl) || !isApprovedCitationUrl(entry.sourceUrl)) {
-    throw new CorpusRejectionError(
-      'DISALLOWED_URL',
-      entry.docSlug,
-      `Entry URL failed approved citation allowlist check`
-    );
+  for (const [label, url] of [
+    ['sourceUrl', entry.sourceUrl],
+    ['canonicalUrl', entry.canonicalUrl],
+  ] as const) {
+    const res = evaluateIndexedCorpusUrl(url, examCode, policyOpts);
+    if (!res.allowed) {
+      const code: CorpusRejectionCode =
+        res.ruleId && res.ruleId !== 'authored_content_forbidden'
+          ? 'OUT_OF_SCOPE_SUBTREE'
+          : 'DISALLOWED_URL';
+      throw new CorpusRejectionError(
+        code,
+        entry.docSlug,
+        `${label} "${url}" rejected by Indexed-corpus policy: ${res.reason ?? 'disallowed URL'}`
+      );
+    }
   }
 }
 
@@ -288,6 +364,8 @@ interface RawSection {
   explicitAnchor?: string;
   blocks: ContentBlock[];
   scopeStatusOverride?: ScopeStatus;
+  examDomainsOverride?: string[];
+  taskStatementsOverride?: string[];
   pdfPage?: number;
 }
 
@@ -716,21 +794,27 @@ function chunkSectionBlocks(section: RawSection): string[] {
   return emittedBodies.map(({ body }) => `${headerPrefix}${body}`);
 }
 
-export interface ChunkMarkdownOptions {
+export interface ChunkMarkdownOptions extends ChunkPolicyOptions {
   extraSampleQuestionFingerprints?: ReadonlyArray<SampleQuestionFingerprintInput>;
+  examGuideVersion?: string;
+}
+
+export interface ChunkUnnumberedExamGuideOptions extends ChunkMarkdownOptions {
+  guideSpec?: UnnumberedExamGuideSpec;
+  contract?: ExamContract;
 }
 
 /**
  * Chunks an official Markdown document using Markdown-AST heading boundaries (H1–H4),
- * enforcing the strict official URL allowlist, §17 doc subtree exclusion, zero sample-question
- * leakage, and zero app-authored Lesson/Assessment content.
+ * enforcing the Part 2 Indexed-corpus URL policy, contract subtree exclusions, zero
+ * sample-question leakage, and zero app-authored Lesson/Assessment content.
  */
 export function chunkMarkdownDocument(
   entry: CuratedDocEntry,
   markdown: string,
   options?: ChunkMarkdownOptions
 ): ChunkDocument[] {
-  assertEntryAllowedForIngestion(entry);
+  assertEntryAllowedForIngestion(entry, options);
 
   const authoredReason = detectAuthoredContent(markdown);
   if (authoredReason) {
@@ -746,7 +830,7 @@ export function chunkMarkdownDocument(
   }
 
   const sections = parseMarkdownSectionsAst(markdown, entry.docTitle, entry.overviewOnly);
-  return materializeSections(entry, sections, options?.extraSampleQuestionFingerprints);
+  return materializeSections(entry, sections, options);
 }
 
 /**
@@ -759,7 +843,7 @@ export function chunkExamGuidePdfText(
   rawPdfText: string,
   options?: ChunkMarkdownOptions
 ): ChunkDocument[] {
-  assertEntryAllowedForIngestion(entry);
+  assertEntryAllowedForIngestion(entry, options);
 
   const pages = rawPdfText.split('\f');
   const sections: RawSection[] = [];
@@ -859,16 +943,303 @@ export function chunkExamGuidePdfText(
   }
   flush();
 
-  return materializeSections(entry, sections, options?.extraSampleQuestionFingerprints);
+  return materializeSections(entry, sections, options);
+}
+
+function normalizeUnnumberedGuideHeading(text: string): string {
+  return text
+    .replace(/^[•·▪‣◦*-]\s+/, '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[:.;\s]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function isUnnumberedGuideRunningHeaderOrPageNumber(trimmedLine: string): boolean {
+  if (/^claude\s+certification\s+program(?:\s*[|·•–—-]\s*exam\s+guide)?$/i.test(trimmedLine)) {
+    return true;
+  }
+  if (/^exam\s+guide$/i.test(trimmedLine)) {
+    return true;
+  }
+  if (/^(?:page\s+)?\d{1,3}(?:\s+of\s+\d{1,3})?$/i.test(trimmedLine)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Second Exam Guide PDF cutter for unnumbered exam guides (`ccdv-f`, `ccar-p`, `ccdv-p`,
+ * and test fixtures like `demo-f`), driven strictly by a typed exam-contract guide spec
+ * (never reading a syllabus file from disk).
+ *
+ * - Strips running headers (`Claude Certification Program` / `Exam guide`) and page numbers.
+ * - Drops sections `1.`–`3.`, `7. Sample Questions` (`Sample 1`–`Sample 3`,
+ *   `Answer key and rationale`, through `8. How the Exam Is Scored`), and `9.` onward.
+ * - Keeps `4.` (`Exam Details at a Glance`), `5.` (`Exam Content Outline (Blueprint)`,
+ *   cutting at every `Domain N:` and matching official skill heading), `6.` (`How to Prepare`),
+ *   and `8.` (`How the Exam Is Scored`).
+ * - Applies per-section `exam_domains` and `task_statements` overrides:
+ *   - Matched official skill under `Domain N:`: `[domainId]` / `[skillId]`
+ *   - `Domain N:` intro prose before first skill: `[domainId]` / `[]`
+ *   - Kept non-domain sections (`4.`, `5.` intro, `6.`, `8.`): all exam domain IDs / `[]`
+ * - Stamps `exam_guide_version` from the guide spec / contract (never hard-coded `'1.2'`).
+ */
+export function chunkUnnumberedExamGuidePdfText(
+  entry: CuratedDocEntry,
+  rawPdfText: string,
+  options: ChunkUnnumberedExamGuideOptions
+): ChunkDocument[] {
+  const guideSpec =
+    options.guideSpec ??
+    (options.contract ? buildUnnumberedExamGuideSpecFromContract(options.contract) : null);
+  if (!guideSpec) {
+    throw new Error(
+      `chunkUnnumberedExamGuidePdfText requires a typed guideSpec or ExamContract for "${entry.docSlug}"`
+    );
+  }
+
+  const examCode = options.examCode ?? guideSpec.examCode;
+  const guideVersion = options.examGuideVersion ?? options.guideVersion ?? guideSpec.guideVersion;
+  const effectiveOpts: ChunkMarkdownOptions = {
+    ...options,
+    examCode,
+    guideVersion,
+    examGuideVersion: guideVersion,
+  };
+
+  assertEntryAllowedForIngestion(entry, effectiveOpts);
+
+  const orderedDomains = [...guideSpec.domains].sort(
+    (a, b) => a.domainNumber - b.domainNumber
+  );
+  const allDomainIds = orderedDomains.map((d) => d.domainId);
+  const domainByNumber = new Map<number, UnnumberedExamGuideDomainSpec>(
+    orderedDomains.map((d) => [d.domainNumber, d])
+  );
+
+  const skillsByDomainId = new Map<string, Map<string, UnnumberedExamGuideSkillSpec>>();
+  for (const skill of guideSpec.skills) {
+    const key = normalizeUnnumberedGuideHeading(skill.title);
+    if (!key) continue;
+    let domainMap = skillsByDomainId.get(skill.domainId);
+    if (!domainMap) {
+      domainMap = new Map();
+      skillsByDomainId.set(skill.domainId, domainMap);
+    }
+    domainMap.set(key, skill);
+  }
+
+  const pages = rawPdfText.split('\f');
+  const sections: RawSection[] = [];
+
+  let currentSectionNumber = 0;
+  let currentSectionTitle = 'Overview';
+  let currentAnchor = 'overview';
+  let currentPage = 1;
+  let currentDomainId: string | null = null;
+  let currentDomainHeading: string | null = null;
+  let currentExamDomains: string[] = allDomainIds;
+  let currentTaskStatements: string[] = [];
+  let inKeptSection = false;
+  let excludedSampleSection = false;
+  let droppedTailSection = false;
+  let buffer: string[] = [];
+
+  const flush = () => {
+    const body = buffer.join('\n').trim();
+    buffer = [];
+    if (!body || !inKeptSection || excludedSampleSection || droppedTailSection) {
+      return;
+    }
+    sections.push({
+      headingPath: `${entry.docTitle} > ${currentSectionTitle}`,
+      sectionAnchor: currentAnchor,
+      blocks: [{ kind: 'prose', text: body }],
+      scopeStatusOverride: entry.scopeStatus,
+      examDomainsOverride: [...currentExamDomains],
+      taskStatementsOverride: [...currentTaskStatements],
+      pdfPage: currentPage,
+    });
+  };
+
+  for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+    const pageNum = pIdx + 1;
+    const rawLines = pages[pIdx].split('\n').map((l) => l.trimEnd());
+
+    for (let lIdx = 0; lIdx < rawLines.length; lIdx++) {
+      const line = rawLines[lIdx];
+      const trimmed = line.trim();
+      if (!trimmed) {
+        if (inKeptSection && !excludedSampleSection && !droppedTailSection) {
+          buffer.push('');
+        }
+        continue;
+      }
+
+      if (isUnnumberedGuideRunningHeaderOrPageNumber(trimmed)) {
+        continue;
+      }
+
+      // Check top-level numbered section heading (1..15)
+      const secMatch = trimmed.match(/^(\d{1,2})\.\s+([A-Z][^\n]{2,120})$/);
+      const secMatchNum = secMatch ? Number(secMatch[1]) : null;
+      const secHeadingText = secMatch ? secMatch[2].trim() : '';
+      const looksLikeSentence = /[.?!,;:]\s*$/.test(secHeadingText);
+      const canTransitionOutOfSample =
+        !excludedSampleSection ||
+        (secMatchNum === 8 && /\bscor(?:ed|ing)\b/i.test(secHeadingText)) ||
+        (secMatchNum !== null &&
+          secMatchNum >= 9 &&
+          /\b(?:registration|scheduling|policies|retake|accommodations|security|validity|document\s+control|resources|support|appendix)\b/i.test(
+            secHeadingText
+          ));
+
+      const isTopLevelSection =
+        secMatch !== null &&
+        secMatchNum !== null &&
+        secMatchNum > currentSectionNumber &&
+        secMatchNum <= 20 &&
+        !looksLikeSentence &&
+        canTransitionOutOfSample;
+
+      if (isTopLevelSection && secMatchNum !== null) {
+        flush();
+        currentSectionNumber = secMatchNum;
+        currentSectionTitle = `${secMatchNum}. ${secHeadingText}`;
+        currentAnchor = `page-${pageNum}-${slugifyAnchor(secHeadingText).slice(0, 40)}`;
+        currentPage = pageNum;
+        currentDomainId = null;
+        currentDomainHeading = null;
+        currentExamDomains = allDomainIds;
+        currentTaskStatements = [];
+
+        if (secMatchNum === 7 || /\bsample\s+questions\b/i.test(secHeadingText)) {
+          excludedSampleSection = true;
+          inKeptSection = false;
+          droppedTailSection = false;
+        } else if (secMatchNum >= 9) {
+          excludedSampleSection = false;
+          inKeptSection = false;
+          droppedTailSection = true;
+        } else if (secMatchNum === 4 || secMatchNum === 5 || secMatchNum === 6 || secMatchNum === 8) {
+          excludedSampleSection = false;
+          droppedTailSection = false;
+          inKeptSection = true;
+        } else {
+          // 1..3 dropped
+          excludedSampleSection = false;
+          droppedTailSection = false;
+          inKeptSection = false;
+        }
+        continue;
+      }
+
+      if (excludedSampleSection || droppedTailSection || !inKeptSection) {
+        continue;
+      }
+
+      // Inside section 5 (Exam Content Outline): cut at Domain N: and official skill headings
+      if (currentSectionNumber === 5) {
+        const domainMatch = trimmed.match(/^(Domain\s+([1-9]\d*)\s*[:–—-]\s*.{2,160})$/i);
+        if (domainMatch) {
+          const domNum = Number(domainMatch[2]);
+          const domSpec = domainByNumber.get(domNum);
+          if (domSpec) {
+            flush();
+            currentDomainId = domSpec.domainId;
+            currentDomainHeading = domainMatch[1].trim();
+            currentSectionTitle = currentDomainHeading;
+            currentAnchor = `page-${pageNum}-${slugifyAnchor(currentDomainHeading).slice(0, 40)}`;
+            currentPage = pageNum;
+            currentExamDomains = [domSpec.domainId];
+            currentTaskStatements = [];
+            continue;
+          }
+        }
+
+        if (currentDomainId) {
+          const domainSkills = skillsByDomainId.get(currentDomainId);
+          if (domainSkills && domainSkills.size > 0) {
+            const singleNorm = normalizeUnnumberedGuideHeading(trimmed);
+            let matchedSkill = domainSkills.get(singleNorm);
+            let inlineRemainder = '';
+
+            // Support wrapped 2-line skill heading when pdftotext breaks a long title across lines
+            if (!matchedSkill && lIdx + 1 < rawLines.length) {
+              const nextTrimmed = rawLines[lIdx + 1].trim();
+              if (
+                nextTrimmed &&
+                !isUnnumberedGuideRunningHeaderOrPageNumber(nextTrimmed)
+              ) {
+                const combinedNorm = normalizeUnnumberedGuideHeading(`${trimmed} ${nextTrimmed}`);
+                const twoLineSkill = domainSkills.get(combinedNorm);
+                if (twoLineSkill) {
+                  matchedSkill = twoLineSkill;
+                  lIdx += 1;
+                }
+              }
+            }
+
+            // Support "Official skill title: inline detail..."
+            if (!matchedSkill) {
+              const colonIdx = trimmed.indexOf(':');
+              if (colonIdx > 0) {
+                const beforeColon = normalizeUnnumberedGuideHeading(trimmed.slice(0, colonIdx));
+                const prefixSkill = domainSkills.get(beforeColon);
+                if (prefixSkill) {
+                  matchedSkill = prefixSkill;
+                  inlineRemainder = trimmed.slice(colonIdx + 1).trim();
+                }
+              }
+            }
+
+            if (matchedSkill) {
+              flush();
+              currentSectionTitle = currentDomainHeading
+                ? `${currentDomainHeading} > ${matchedSkill.title}`
+                : matchedSkill.title;
+              currentAnchor = `page-${pageNum}-${slugifyAnchor(matchedSkill.title).slice(0, 40)}`;
+              currentPage = pageNum;
+              currentExamDomains = [matchedSkill.domainId];
+              currentTaskStatements = [matchedSkill.taskStatementId];
+              if (inlineRemainder) {
+                buffer.push(inlineRemainder);
+              }
+              continue;
+            }
+          }
+        }
+      }
+
+      buffer.push(line);
+    }
+  }
+  flush();
+
+  return materializeSections(entry, sections, effectiveOpts);
 }
 
 function materializeSections(
   entry: CuratedDocEntry,
   sections: RawSection[],
-  extraSampleQuestionFingerprints?: ReadonlyArray<SampleQuestionFingerprintInput>
+  options?: ChunkMarkdownOptions
 ): ChunkDocument[] {
   const docs: ChunkDocument[] = [];
   const usedSectionKeys = new Map<string, number>();
+  const extraSampleQuestionFingerprints = options?.extraSampleQuestionFingerprints;
+  const examCode = options?.examCode ?? options?.contract?.examCode ?? 'ccar-f';
+  const guideVersion = options?.guideVersion ?? options?.contract?.guideVersion;
+  const contract =
+    options?.contract !== undefined
+      ? options.contract
+      : guideVersion && hasExamContract(examCode, guideVersion)
+        ? getExamContract(examCode, guideVersion)
+        : undefined;
+  const examGuideVersion = options?.examGuideVersion ?? guideVersion ?? EXAM_GUIDE_VERSION;
 
   for (const sec of sections) {
     const rawKey = `${entry.docSlug}#${sec.sectionAnchor}`;
@@ -906,11 +1277,18 @@ function materializeSections(
         ? `${entry.canonicalUrl}#${citationAnchor}`
         : entry.canonicalUrl;
 
-      if (!isApprovedCitationUrl(citationUrl)) {
+      const citationCheck = evaluateIndexedCorpusUrl(citationUrl, examCode, {
+        guideVersion,
+        contract,
+        manifest: options?.manifest,
+        docSlug: entry.docSlug,
+        env: options?.env,
+      });
+      if (!citationCheck.allowed) {
         throw new CorpusRejectionError(
           'DISALLOWED_URL',
           entry.docSlug,
-          `Computed citationUrl "${citationUrl}" failed strict official allowlist`
+          `Computed citationUrl "${citationUrl}" failed Indexed-corpus URL policy: ${citationCheck.reason ?? 'disallowed URL'}`
         );
       }
 
@@ -922,12 +1300,12 @@ function materializeSections(
         section_key: sectionKey,
         doc_slug: entry.docSlug,
         source_portal: entry.sourcePortal,
-        exam_domains: entry.examDomains,
-        task_statements: entry.taskStatements,
+        exam_domains: sec.examDomainsOverride ?? entry.examDomains,
+        task_statements: sec.taskStatementsOverride ?? entry.taskStatements,
         product_area: entry.productArea,
         scope_status: sec.scopeStatusOverride ?? entry.scopeStatus,
         symbols,
-        exam_guide_version: EXAM_GUIDE_VERSION,
+        exam_guide_version: examGuideVersion,
         doc_version: DOC_VERSION,
         canonical_url: entry.canonicalUrl,
         section_anchor: sectionAnchor,

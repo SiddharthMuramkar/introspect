@@ -8,6 +8,7 @@ import {
   type ExamContract,
 } from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import { isAllowedIndexedCorpusUrl } from '@/lib/content/exam-url-policy';
 import {
   computeItemContentSha256,
   computeLessonBundleSha256,
@@ -59,6 +60,7 @@ import {
 } from '@/lib/content/step-sources';
 import {
   fetchCoreLessonSources,
+  resolvePineconeNamespace,
   searchDocs,
   selectPreloadChunks,
   type PineconeSearchTransport,
@@ -1614,6 +1616,9 @@ function collectAllReleaseSourceRefs(
 interface ReleaseIndexOptions {
   pineconeAdapter?: PineconeTestAdapter;
   pineconeSearchTransport?: PineconeSearchTransport;
+  examCode?: ExamCode;
+  guideVersion?: string;
+  contract?: ExamContract | null;
 }
 
 /** Reads the document index for the gates: a test's own one, or the real one without counting its use. */
@@ -1627,8 +1632,26 @@ function openReleaseIndex(options: ReleaseIndexOptions): PineconeTestAdapter {
     ruTracking: { enabled: false },
   };
   return {
-    fetchCoreLessonSources: (refs, opts) => fetchCoreLessonSources(refs, { ...opts, ...deps }),
-    searchDocs: (params) => searchDocs(params, deps),
+    fetchCoreLessonSources: (refs, opts) =>
+      fetchCoreLessonSources(refs, {
+        ...opts,
+        ...deps,
+        ...(options.examCode ? { examCode: options.examCode } : {}),
+        ...(options.guideVersion ? { guideVersion: options.guideVersion } : {}),
+        ...(options.contract ? { contract: options.contract } : {}),
+      }),
+    searchDocs: (params) =>
+      searchDocs(
+        {
+          ...params,
+          ...(options.examCode ? { examCode: params.examCode ?? options.examCode } : {}),
+          ...(options.guideVersion
+            ? { guideVersion: params.guideVersion ?? options.guideVersion }
+            : {}),
+          ...(options.contract ? { contract: params.contract ?? options.contract } : {}),
+        },
+        deps
+      ),
   };
 }
 
@@ -1731,16 +1754,34 @@ async function evaluateGate3PineconeAnchorsAndEval(
   retrievalEvalSummary?: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
 }> {
   const blockers: QaFinding[] = [];
-  const index = openReleaseIndex(options);
   const examCode = options.examCode ?? 'ccar-f';
-  const guideDocSlug = options.guideDocSlug ?? EXAM_GUIDE_DOC_SLUG;
+  const resolvedNamespace = resolvePineconeNamespace(namespace, examCode);
+  const effectiveContract = options.contract ?? options.examContractOverride ?? null;
+  const guideVersion = loaded.syllabus.exam_guide_version;
+  const index = openReleaseIndex({
+    ...options,
+    examCode,
+    guideVersion,
+    contract: effectiveContract,
+  });
+  const guideDocSlug =
+    options.guideDocSlug ?? effectiveContract?.guide.docSlug ?? EXAM_GUIDE_DOC_SLUG;
   const effectiveRegisteredGuides =
-    options.registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs(options.contract ?? options.examContractOverride);
+    options.registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs(effectiveContract ?? undefined);
   const effectiveAllowedDocSlugs =
     options.allowedDocSlugs ??
-    (examCode !== 'ccar-f' && options.contract
-      ? new Set([...options.contract.allowedDocSlugs, options.contract.guide.docSlug])
+    (examCode !== 'ccar-f' && effectiveContract
+      ? new Set([...effectiveContract.allowedDocSlugs, effectiveContract.guide.docSlug])
       : undefined);
+  const effectiveIsAllowedUrl: (url: string, docSlug: string) => boolean =
+    options.isAllowedUrl ??
+    ((url: string, docSlug: string) =>
+      isAllowedIndexedCorpusUrl(url, examCode, {
+        guideVersion,
+        contract: effectiveContract,
+        manifest: effectiveContract?.corpusManifest,
+        docSlug,
+      }));
 
   const ownedRefs = collectAllReleaseSourceRefs(loaded, options.examContractOverride);
 
@@ -1882,10 +1923,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
     // Any passage may be left out of a Step.
     if (tutorField === 'excluded_source_refs') continue;
 
-    if (
-      options.isAllowedUrl &&
-      matchedChunks.some((c) => !options.isAllowedUrl!(c.citationUrl, c.docSlug))
-    ) {
+    if (matchedChunks.some((c) => !effectiveIsAllowedUrl(c.citationUrl, c.docSlug))) {
       const dedupKey = `disallowed_url:${ownerType}:${ownerId}:${ref.ref_value}`;
       if (!reportedScopeViolations.has(dedupKey)) {
         reportedScopeViolations.add(dedupKey);
@@ -1960,22 +1998,32 @@ async function evaluateGate3PineconeAnchorsAndEval(
   let retrievalEvalReport: ReleaseGatesReport['retrievalEvalReport'];
   let retrievalEvalSummary: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
   try {
+    const effectiveQueries =
+      options.goldenQueries ??
+      (effectiveContract && effectiveContract.goldenRetrievalQueries.length > 0
+        ? effectiveContract.goldenRetrievalQueries
+        : undefined);
     retrievalEvalReport = await runRetrievalEval({
-      namespace,
+      namespace: resolvedNamespace,
+      examCode,
+      guideVersion,
+      contract: effectiveContract ?? undefined,
+      manifest: effectiveContract?.corpusManifest,
       modes: ['rrf2'],
-      queries: options.goldenQueries,
+      queries: effectiveQueries,
       requiredAnchors: requiredAnchorRefs,
       enforceLatencyGate: options.enforceLatencyGate ?? true,
       warmupCount: 1,
-      searchFn: (params) => index.searchDocs({ ...params, namespace }),
+      searchFn: (params) =>
+        index.searchDocs({ ...params, namespace: resolvedNamespace, examCode }),
       fetchRefsFn: async (refs, fetchOpts) => ({
         chunks: selectPreloadChunks(cachedAnchorChunks, refs, {
           maxChunks: fetchOpts?.maxChunks ?? Number.POSITIVE_INFINITY,
         }),
         pineconeMs: 0,
-        resolvedNamespace: namespace,
+        resolvedNamespace,
       }),
-      ...(options.isAllowedUrl ? { isAllowedUrl: options.isAllowedUrl } : {}),
+      isAllowedUrl: effectiveIsAllowedUrl,
     });
 
     const primaryMode = retrievalEvalReport.modes[0];
@@ -2029,20 +2077,23 @@ async function evaluateGate3PineconeAnchorsAndEval(
   }
   const stepCheck = await checkStepSources(
     loaded,
-    namespace,
+    resolvedNamespace,
     index,
     options.stepSources ??
       (async () =>
         summarizeStepSources(
           await selectStepSources(
             loaded.lessons.map((l) => l.sharedCopy?.effectiveLesson ?? l.lesson),
-            namespace,
+            resolvedNamespace,
             index,
             {
+              examCode,
+              guideVersion,
+              contract: effectiveContract ?? undefined,
               guideDocSlug,
               registeredGuideDocSlugs: effectiveRegisteredGuides,
               allowedDocSlugs: effectiveAllowedDocSlugs,
-              isAllowedUrl: options.isAllowedUrl,
+              isAllowedUrl: effectiveIsAllowedUrl,
               effectiveSkillsByLessonId,
               useNumberedGuideHeadings: examCode === 'ccar-f',
             }
@@ -2126,7 +2177,12 @@ export async function evaluateReleaseGates(
       ? await checkStepSources(
           loaded,
           namespace,
-          openReleaseIndex(options),
+          openReleaseIndex({
+            ...options,
+            examCode,
+            guideVersion: loaded.syllabus.exam_guide_version,
+            contract: resolvedContract,
+          }),
           options.stepSources,
           guideDocSlug,
           registeredGuideDocSlugs
@@ -2659,7 +2715,7 @@ export async function loadPersistedReleaseForGates(
     }>;
     guide_differences?: Array<{
       diff_id: string;
-      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      domain_id: string;
       exam_objective: string;
       situation: string;
       exam_guide_says: string;

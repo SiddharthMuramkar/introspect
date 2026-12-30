@@ -3,12 +3,19 @@ import path from 'node:path';
 import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 import {
+  getExamContract,
+  hasExamContract,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
+import {
+  EXAM_WORD_PATTERNS,
   evaluateLessonExamWords,
   isExamWordRule,
+  type ExamWordPatternSpec,
   type ExamWordTextSlice,
 } from '@/lib/content/qa/exam-words';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
-import { resolveSweepCourses } from './course-registry';
+import { resolveSweepCourses, type CourseSweepEntry } from './course-registry';
 import { TOKENS_AS_COST_RE } from './price-tokens';
 
 /**
@@ -817,7 +824,8 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
  */
 export function scanLessonYamlForBannedTerms(
   file: string,
-  rawYaml: string
+  rawYaml: string,
+  options?: { examWordPatterns?: readonly ExamWordPatternSpec[] }
 ): { stringsScanned: number; violations: BannedViolation[] } {
   const parsed = parseYaml(rawYaml) as
     | {
@@ -882,9 +890,10 @@ export function scanLessonYamlForBannedTerms(
     }
   }
 
-  // 2. Enforce #104 exam-word rule across the whole Lesson (once per Lesson, next to plain explanation)
+  // 2. Enforce contract exam-word rule across the whole Lesson (once per Lesson, next to plain explanation)
   const examWordResult = evaluateLessonExamWords(
-    slices.map((s) => ({ field: s.field, text: s.text }))
+    slices.map((s) => ({ field: s.field, text: s.text })),
+    { patterns: options?.examWordPatterns ?? EXAM_WORD_PATTERNS }
   );
   for (const v of examWordResult.violations) {
     violations.push({
@@ -924,6 +933,38 @@ export function extractLearnerStringsFromSyllabusYaml(
   return out;
 }
 
+function resolveExamWordPatternsForCourse(
+  course: CourseSweepEntry,
+  repoRoot: string
+): readonly ExamWordPatternSpec[] {
+  const syllabusAbs = path.join(repoRoot, course.syllabusRelPath);
+  let examCode = course.examCode;
+  let guideVersion = '';
+  if (fs.existsSync(syllabusAbs)) {
+    try {
+      const parsed = parseYaml(fs.readFileSync(syllabusAbs, 'utf8')) as
+        | { exam_code?: unknown; exam_guide_version?: unknown }
+        | null;
+      if (typeof parsed?.exam_code === 'string' && parsed.exam_code.trim()) {
+        examCode = normalizeExamCode(parsed.exam_code);
+      }
+      if (typeof parsed?.exam_guide_version === 'string' && parsed.exam_guide_version.trim()) {
+        guideVersion = parsed.exam_guide_version.trim();
+      }
+    } catch {
+      // Fall back to course registry examCode below
+    }
+  }
+  if (guideVersion && hasExamContract(examCode, guideVersion)) {
+    return getExamContract(examCode, guideVersion).examWordPatterns;
+  }
+  const fallbackVersion = examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : '';
+  if (fallbackVersion && hasExamContract(examCode, fallbackVersion)) {
+    return getExamContract(examCode, fallbackVersion).examWordPatterns;
+  }
+  return examCode === 'ccar-f' ? EXAM_WORD_PATTERNS : [];
+}
+
 export function scanAllLearnerVisibleStrings(options?: {
   repoRoot?: string;
   examCode?: string | null;
@@ -942,13 +983,16 @@ export function scanAllLearnerVisibleStrings(options?: {
 
   const assetFileSet = new Set<string>();
   const lessonFileSet = new Set<string>();
+  const lessonExamWordPatternsByFile = new Map<string, readonly ExamWordPatternSpec[]>();
   const syllabusRelSet = new Set<string>();
   for (const course of courses) {
+    const courseExamWordPatterns = resolveExamWordPatternsForCourse(course, repoRoot);
     for (const rel of collectYamlFiles(course.assetsDirRel, repoRoot)) {
       assetFileSet.add(rel);
     }
     for (const rel of collectYamlFiles(course.lessonsDirRel, repoRoot)) {
       lessonFileSet.add(rel);
+      lessonExamWordPatternsByFile.set(rel, courseExamWordPatterns);
     }
     const syllabusAbs = path.join(repoRoot, course.syllabusRelPath);
     if (fs.existsSync(syllabusAbs)) {
@@ -1003,7 +1047,9 @@ export function scanAllLearnerVisibleStrings(options?: {
 
   for (const rel of lessonFiles) {
     const raw = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
-    const lessonScan = scanLessonYamlForBannedTerms(rel, raw);
+    const lessonScan = scanLessonYamlForBannedTerms(rel, raw, {
+      examWordPatterns: lessonExamWordPatternsByFile.get(rel),
+    });
     stringsScanned += lessonScan.stringsScanned;
     violations.push(...lessonScan.violations);
   }

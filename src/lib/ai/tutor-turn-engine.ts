@@ -51,6 +51,7 @@ import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import {
   getActiveReleasePair,
+  getCourseOutline,
   getReleasePairMetadata,
   type ActiveReleasePairDTO,
 } from '@/lib/content/projections';
@@ -93,6 +94,8 @@ import {
   type LoadedDebriefSessionContext,
 } from '@/lib/debrief';
 import { cardAfterReply, cardBeforeReply, questionFocusPart } from '@/lib/debrief/card-focus';
+import { MAX_TASK_STATEMENT_FILTER_LENGTH } from '@/lib/pinecone/client';
+import { PRODUCT_AREAS } from '@/lib/pinecone/corpus-manifest';
 import {
   isAllowedOfficialUrl,
 } from '@/lib/lesson/citations';
@@ -1763,12 +1766,18 @@ async function runProductionTutorTurnRegistered(
       maxInputTokens: historyInputBudget,
     });
   } else if (lessonLoadedContext) {
+    const activeGuideVersion =
+      lessonGuideDifferences.length > 0 && activePair?.contentReleaseId
+        ? (await getCourseOutline(await getDbPool(), activePair.contentReleaseId))?.course
+            .examGuideVersion
+        : undefined;
     const systemPromptParams = {
       lesson: lessonLoadedContext.lesson,
       beats: lessonLoadedContext.beats,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
       facts: lessonFacts,
       guideDifferences: lessonGuideDifferences,
+      ...(activeGuideVersion ? { examGuideVersion: activeGuideVersion } : {}),
     };
     const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
       ...systemPromptParams,
@@ -2597,14 +2606,17 @@ async function runProductionTutorTurnRegistered(
 
         search_docs: tool({
           description:
-            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Returns passages, each with its [n].',
+            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official documentation corpus. Returns passages, each with its [n].',
           inputSchema: z.object({
             query: z.string().min(2).max(300),
-            examDomain: z.enum(['d1', 'd2', 'd3', 'd4', 'd5']).optional(),
-            taskStatement: z.string().max(12).optional(),
-            productArea: z
-              .enum(['agent-sdk', 'claude-code', 'anthropic-api', 'mcp', 'exam-guide'])
+            examDomain: z.string().trim().min(1).max(32).optional(),
+            taskStatement: z
+              .string()
+              .trim()
+              .min(1)
+              .max(MAX_TASK_STATEMENT_FILTER_LENGTH)
               .optional(),
+            productArea: z.enum(PRODUCT_AREAS).optional(),
             symbols: z
               .union([z.array(searchSymbolSchema).max(6), searchSymbolSchema])
               .optional(),

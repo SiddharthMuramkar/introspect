@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { stringify as stringifyYaml } from 'yaml';
+import { getExamContract } from '@/lib/content/exam-contracts';
 import { createSampleFingerprint } from '@/lib/content/qa/fingerprints';
 import {
   CURATED_CORPUS_MANIFEST,
@@ -428,5 +429,161 @@ describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seam
       if (prevPath !== undefined) process.env.PATH = prevPath;
       else delete process.env.PATH;
     }
+  });
+
+  it('#211: supports --exam per-exam ingest with unnumbered guide cutter, rejects blank/missing namespaces, and refuses linkOnly & cross-exam docs before upsert', async () => {
+    const demoContract = getExamContract('demo-f', '1.0');
+    const upserted: ChunkDocument[] = [];
+    const demoFetcher: CorpusFetcher = {
+      async fetchMarkdown(entry) {
+        return `# ${entry.docTitle}\n\n## Core Rules\n\n${entry.docTitle} explains Messages API and tool handling cleanly. `.repeat(6);
+      },
+      async fetchExamGuidePdfText() {
+        return [
+          '1. Introduction\nDropped intro.',
+          '4. Exam Details at a Glance\nDemo exam format across eight competency areas.',
+          [
+            '5. Exam Content Outline (Blueprint)',
+            'Overview of all eight demo-f blueprint areas.',
+            ...demoContract.examDomains.flatMap((domain, idx) => {
+              const skills = demoContract.taskStatements.filter((ts) => ts.domainId === domain.domainId);
+              return [
+                `Domain ${idx + 1}: ${domain.title} (${domain.weightPercent}%)`,
+                `Overview prose for ${domain.domainId}.`,
+                ...skills.flatMap((skill) => [
+                  skill.title,
+                  `Skill guidance for ${skill.taskStatementId}.`,
+                ]),
+              ];
+            }),
+          ].join('\n'),
+          '6. How to Prepare\nPractice hands-on requests.\n7. Sample Questions\nSample 1\nSecret demo sample.\nAnswer key and rationale\nSecret demo key.',
+          '8. How the Exam Is Scored\nScaled score 100-1000.\n9. Registration and Scheduling\nDropped registration.',
+        ].join('\f');
+      },
+    };
+
+    // 1. CLI --exam demo-f --namespace demo-f-ns-v1 routes exam_guide_pdf to unnumbered cutter
+    const report = await runCorpusIngestCli(
+      ['--exam', 'demo-f', '--namespace', 'demo-f-ns-v1'],
+      {
+        fetcher: demoFetcher,
+        transportFactory: () => ({
+          async ensureNamespace() {},
+          async upsertDocuments(docs) {
+            upserted.push(...docs);
+            return { upsertedCount: docs.length };
+          },
+        }),
+      }
+    );
+
+    expect(report.examCode).toBe('demo-f');
+    expect(report.namespace).toBe('demo-f-ns-v1');
+    expect(report.pageCount).toBe(demoContract.corpusManifest.length);
+    const guideChunks = upserted.filter((c) => c.doc_slug === 'exam-guide/demo-f-v1.0');
+    expect(guideChunks.length).toBeGreaterThanOrEqual(8);
+    expect(guideChunks.every((c) => c.exam_guide_version === '1.0')).toBe(true);
+    expect(guideChunks.some((c) => c.chunk_text.includes('Secret demo sample'))).toBe(false);
+    const ts1Chunk = guideChunks.find((c) => c.task_statements.includes('demof-ts-1'));
+    expect(ts1Chunk?.exam_domains).toEqual(['demof-d1']);
+    expect(ts1Chunk?.task_statements).toEqual(['demof-ts-1']);
+
+    // 2. Blank/whitespace namespace throws everywhere (including ccar-f)
+    for (const blank of ['', '   ']) {
+      await expect(
+        ingestCorpus({
+          namespace: blank,
+          manifest: createMockManifestSlice(),
+          fetcher: createMockFetcher(),
+          transport: { async upsertDocuments(docs) { return { upsertedCount: docs.length }; } },
+        })
+      ).rejects.toThrow(/namespace/i);
+      await expect(
+        runCorpusIngestCli(['--namespace', blank], {
+          manifestOverride: createMockManifestSlice(),
+          fetcher: createMockFetcher(),
+          transportFactory: () => ({
+            async upsertDocuments(docs) { return { upsertedCount: docs.length }; },
+          }),
+        })
+      ).rejects.toThrow(/namespace/i);
+    }
+
+    // 3. Omitted namespace throws immediately when examCode !== 'ccar-f'
+    await expect(
+      ingestCorpus({
+        examCode: 'demo-f',
+        fetcher: demoFetcher,
+        transport: { async upsertDocuments(docs) { return { upsertedCount: docs.length }; } },
+      })
+    ).rejects.toThrow(/namespace/i);
+    await expect(
+      runCorpusIngestCli(['--exam', 'demo-f'], {
+        fetcher: demoFetcher,
+        transportFactory: () => ({
+          async upsertDocuments(docs) { return { upsertedCount: docs.length }; },
+        }),
+      })
+    ).rejects.toThrow(/namespace/i);
+
+    // 4. Refuses linkOnly: true entries (Google SRE / Azure) BEFORE fetch or upsert
+    const fetchSpy = vi.fn(demoFetcher.fetchMarkdown);
+    const upsertSpy = vi.fn();
+    const linkOnlyGoogleSre: CuratedDocEntry = {
+      docSlug: 'google-sre/service-level-objectives',
+      docTitle: 'Google SRE — Service Level Objectives',
+      sourceUrl: 'https://sre.google/sre-book/service-level-objectives/',
+      canonicalUrl: 'https://sre.google/sre-book/service-level-objectives/',
+      sourcePortal: 'google_sre',
+      examDomains: ['demof-d1'],
+      taskStatements: ['demof-ts-1'],
+      productArea: 'reliability-resilience',
+      scopeStatus: 'core',
+      kind: 'html_article',
+      linkOnly: true,
+    };
+    const linkOnlyAzure: CuratedDocEntry = {
+      docSlug: 'azure-docs/circuit-breaker',
+      docTitle: 'Azure Architecture Center — Circuit Breaker',
+      sourceUrl: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker',
+      canonicalUrl: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker',
+      sourcePortal: 'azure_docs',
+      examDomains: ['demof-d2'],
+      taskStatements: ['demof-ts-2'],
+      productArea: 'reliability-resilience',
+      scopeStatus: 'core',
+      kind: 'html_article',
+      linkOnly: true,
+    };
+    for (const linkOnlyDoc of [linkOnlyGoogleSre, linkOnlyAzure]) {
+      await expect(
+        ingestCorpus({
+          examCode: 'demo-f',
+          namespace: 'demo-f-link-only-test',
+          manifest: [linkOnlyDoc],
+          fetcher: {
+            fetchMarkdown: fetchSpy,
+            fetchExamGuidePdfText: demoFetcher.fetchExamGuidePdfText,
+          },
+          transport: { upsertDocuments: upsertSpy },
+        })
+      ).rejects.toThrow(CorpusRejectionError);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(upsertSpy).not.toHaveBeenCalled();
+
+    // 5. Refuses cross-exam docs (ccar-f guide & ccar-f-only docs inside demo-f ingest) BEFORE upsert
+    const ccarfGuide = CURATED_CORPUS_MANIFEST.find((e) => e.docSlug === 'exam-guide/ccar-f-v1.2')!;
+    await expect(
+      ingestCorpus({
+        examCode: 'demo-f',
+        namespace: 'demo-f-cross-exam-test',
+        manifest: [ccarfGuide],
+        fetcher: demoFetcher,
+        transport: { upsertDocuments: upsertSpy },
+      })
+    ).rejects.toThrow(/manifest|disallowed|cross-exam|validation/i);
+    expect(upsertSpy).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,11 @@ import {
 } from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import {
+  buildCanonicalUrlForManifestRef,
+  evaluateIndexedCorpusUrl,
+  evaluateReferenceUrl,
+} from '@/lib/content/exam-url-policy';
+import {
   ContentValidationError,
   assertPathStrictlyContained,
   assertRelativePathHasNoEscape,
@@ -32,11 +37,11 @@ import {
 import { findSimulatorListProblems } from '@/lib/ai/another-way-simulators';
 import { listAuthoredTutorRefs } from '@/lib/content/authored-tutor-refs';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
+import { detectOutOfScopeSubtree } from '@/lib/lesson/official-urls';
 import {
-  detectOutOfScopeSubtree,
-  isAllowedOfficialUrl,
-} from '@/lib/lesson/official-urls';
-import { CURATED_CORPUS_MANIFEST } from '@/lib/pinecone/corpus-manifest';
+  CURATED_CORPUS_MANIFEST,
+  type CuratedDocEntry,
+} from '@/lib/pinecone/corpus-manifest';
 import {
   detectDuplicateAndSampleMatches,
   getDefaultSampleFingerprintRelPaths,
@@ -47,7 +52,11 @@ import {
   type SampleFingerprintScanSet,
   type SampleQuestionFingerprint,
 } from './fingerprints';
-import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
+import {
+  EXAM_WORD_PATTERNS,
+  evaluateLessonExamWords,
+  type ExamWordTextSlice,
+} from './exam-words';
 import { runConfigRulesQaCheck } from './config-rules-check';
 import { runLessonFactsCheck } from './lesson-facts-check';
 import {
@@ -280,10 +289,17 @@ export function runGuideDifferencesAndExamWordsQaCheck(
   loaded: Pick<
     LoadedContentRelease,
     'syllabus' | 'lessons' | 'topicTests' | 'mockExams' | 'guideDifferences' | 'examWords' | 'questionDifferences'
-  >
+  >,
+  options?: {
+    contract?: ExamContract | null;
+    examContractOverride?: ExamContract;
+  }
 ): QaFinding[] {
   const findings: QaFinding[] = [];
-  const lessonById = new Map(loaded.lessons.map((b) => [b.lesson.lesson_id, b.lesson]));
+  const lessonById = new Map(
+    loaded.lessons.map((b) => [b.lesson.lesson_id, b.sharedCopy?.effectiveLesson ?? b.lesson])
+  );
+  const domainIdSet = new Set(loaded.syllabus.exam_domains.map((d) => d.domain_id));
   const tsById = new Map(
     loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts])
   );
@@ -304,7 +320,18 @@ export function runGuideDifferencesAndExamWordsQaCheck(
           : `Unknown syllabus exam_code "${loaded.syllabus.exam_code}"`,
     });
   }
-  const isCcarF = examCode === 'ccar-f';
+  const guideVersion = loaded.syllabus.exam_guide_version.trim();
+  const contract: ExamContract | null =
+    options?.contract !== undefined
+      ? options.contract
+      : examCode &&
+          options?.examContractOverride &&
+          options.examContractOverride.examCode === examCode &&
+          options.examContractOverride.guideVersion === guideVersion
+        ? options.examContractOverride
+        : examCode && hasExamContract(examCode, guideVersion)
+          ? getExamContract(examCode, guideVersion)
+          : null;
 
   const guideDifferences = loaded.guideDifferences ?? [];
   const examWords = loaded.examWords ?? [];
@@ -332,6 +359,17 @@ export function runGuideDifferencesAndExamWordsQaCheck(
         countQaWords(diff.situation) +
         countQaWords(diff.exam_guide_says) +
         countQaWords(diff.today_says);
+
+      if (!domainIdSet.has(diff.domain_id)) {
+        findings.push({
+          code: 'GUIDE_DIFFERENCE_UNKNOWN_DOMAIN',
+          severity: 'blocker',
+          category: 'guide_differences',
+          targetType: 'guide_differences',
+          targetId: diff.id,
+          message: `Guide difference "${diff.id}" declares unknown domain_id "${diff.domain_id}" not in this syllabus`,
+        });
+      }
 
       const objectiveTs = tsById.get(diff.exam_objective);
       if (!objectiveTs) {
@@ -387,15 +425,27 @@ export function runGuideDifferencesAndExamWordsQaCheck(
         }
       }
 
-      if (!isAllowedOfficialUrl(diff.doc_url, { includeExamScopedRules: isCcarF })) {
-        findings.push({
-          code: 'GUIDE_DIFFERENCE_UNOFFICIAL_URL',
-          severity: 'blocker',
-          category: 'guide_differences',
-          targetType: 'guide_differences',
-          targetId: diff.id,
-          message: `Guide difference "${diff.id}" doc_url "${diff.doc_url}" is not an allowed official docs URL`,
+      if (examCode) {
+        const urlCheck = evaluateReferenceUrl(diff.doc_url, examCode, {
+          guideVersion,
+          contract,
+          docSlug: diff.doc_slug,
         });
+        if (!urlCheck.allowed) {
+          findings.push({
+            code: 'GUIDE_DIFFERENCE_UNOFFICIAL_URL',
+            severity: 'blocker',
+            category: 'guide_differences',
+            targetType: 'guide_differences',
+            targetId: diff.id,
+            message: `Guide difference "${diff.id}" doc_url "${diff.doc_url}" is not an allowed official docs URL: ${urlCheck.reason ?? 'disallowed reference URL'}`,
+            detail: {
+              docUrl: diff.doc_url,
+              ...(urlCheck.ruleId ? { ruleId: urlCheck.ruleId } : {}),
+              ...(urlCheck.reason ? { reason: urlCheck.reason } : {}),
+            },
+          });
+        }
       }
     }
 
@@ -491,15 +541,26 @@ export function runGuideDifferencesAndExamWordsQaCheck(
         }
       }
 
-      if (!isAllowedOfficialUrl(entry.doc_url, { includeExamScopedRules: isCcarF })) {
-        findings.push({
-          code: 'EXAM_WORD_UNOFFICIAL_URL',
-          severity: 'blocker',
-          category: 'exam_words',
-          targetType: 'exam_words',
-          targetId: entry.id,
-          message: `Exam word "${entry.id}" doc_url "${entry.doc_url}" is not an allowed official docs URL`,
+      if (examCode) {
+        const urlCheck = evaluateReferenceUrl(entry.doc_url, examCode, {
+          guideVersion,
+          contract,
         });
+        if (!urlCheck.allowed) {
+          findings.push({
+            code: 'EXAM_WORD_UNOFFICIAL_URL',
+            severity: 'blocker',
+            category: 'exam_words',
+            targetType: 'exam_words',
+            targetId: entry.id,
+            message: `Exam word "${entry.id}" doc_url "${entry.doc_url}" is not an allowed official docs URL: ${urlCheck.reason ?? 'disallowed reference URL'}`,
+            detail: {
+              docUrl: entry.doc_url,
+              ...(urlCheck.ruleId ? { ruleId: urlCheck.ruleId } : {}),
+              ...(urlCheck.reason ? { reason: urlCheck.reason } : {}),
+            },
+          });
+        }
       }
     }
   }
@@ -1245,7 +1306,11 @@ export function runDraftPrQaOnLoadedRelease(
         }
       }
     }
-    const examWordEval = evaluateLessonExamWords(learnerSlices);
+    const examWordPatterns =
+      contract?.examWordPatterns ?? (isCcarF ? EXAM_WORD_PATTERNS : []);
+    const examWordEval = evaluateLessonExamWords(learnerSlices, {
+      patterns: examWordPatterns,
+    });
     for (const v of examWordEval.violations) {
       blockers.push({
         code: 'LESSON_EXAM_WORD_VIOLATION',
@@ -1475,21 +1540,29 @@ export function runDraftPrQaOnLoadedRelease(
           }
         }
       }
-      if (fact.official_url) {
-        const subtree = detectOutOfScopeSubtree(fact.official_url, undefined, {
-          examScopedRules: excludedUrlSubtreeRules,
+      if (fact.official_url && examCode) {
+        const refCheck = evaluateReferenceUrl(fact.official_url, examCode, {
+          guideVersion,
+          contract,
         });
-        if (subtree.excluded) {
+        if (!refCheck.allowed) {
+          const isSubtreeExclusion = Boolean(refCheck.ruleId);
           blockers.push({
-            code: 'SECTION_17_EXCLUSION_VIOLATION',
+            code: isSubtreeExclusion
+              ? 'SECTION_17_EXCLUSION_VIOLATION'
+              : 'LESSON_FACTS_DISALLOWED_URL',
             severity: 'blocker',
-            category: 'section_17',
+            category: isSubtreeExclusion ? 'section_17' : 'structural_integrity',
             targetType: 'lesson',
             targetId: lesson.lesson_id,
-            message: `Excluded checked_facts official_url on lesson:${lesson.lesson_id} (checked_facts.${fact.id}.official_url, rule=${subtree.ruleId ?? 'sec17_excluded_subtree'}): ${subtree.reason ?? 'out-of-scope documentation subtree'}`,
+            message: isSubtreeExclusion
+              ? `Excluded checked_facts official_url on lesson:${lesson.lesson_id} (checked_facts.${fact.id}.official_url, rule=${refCheck.ruleId}): ${refCheck.reason ?? 'out-of-scope documentation subtree'}`
+              : `Disallowed checked_facts official_url on lesson:${lesson.lesson_id} (checked_facts.${fact.id}.official_url): ${refCheck.reason ?? 'disallowed reference URL'}`,
             detail: {
-              ruleId: subtree.ruleId ?? 'sec17_excluded_subtree',
               field: `checked_facts.${fact.id}.official_url`,
+              officialUrl: fact.official_url,
+              ...(refCheck.ruleId ? { ruleId: refCheck.ruleId } : {}),
+              ...(refCheck.reason ? { reason: refCheck.reason } : {}),
             },
           });
         }
@@ -2151,10 +2224,81 @@ export function runDraftPrQaOnLoadedRelease(
   warnings.push(...guessingResult.warnings);
 
   // ============================================================================
-  // 7. Teaching-Step Links on Graded Items, Config Exercise Rules & Checked Facts
+  // 7. Graded-Source Release Gate, Teaching-Step Links, Config Exercise Rules & Checked Facts
   // ============================================================================
-  const factsAllowedDocSlugs =
-    !isCcarF && contract
+  // Graded-source release gate (#211): runs across full_course, hidden_course, and
+  // fixture_slice (skipped under --public-only where private banks are absent), independent
+  // of Pinecone. Every active Topic Test and Mock Exam `answer_key.grading_source_refs` entry
+  // must resolve via the exam's non-linkOnly corpusManifest under Part 2 Indexed-corpus rules.
+  if (!options?.publicOnly && examCode) {
+    const gradedCorpusManifest: ReadonlyArray<CuratedDocEntry> | null =
+      contract?.corpusManifest ?? (isCcarF ? CURATED_CORPUS_MANIFEST : null);
+    const gradedManifestBySlug = new Map(
+      (gradedCorpusManifest ?? []).map((entry) => [entry.docSlug, entry] as const)
+    );
+    const activeGradedItems: Array<TopicTestItemDocument | MockExamItemDocument> = [
+      ...loaded.topicTests.flatMap((tt) => tt.items.filter((i) => i.status === 'active')),
+      ...loaded.mockExams.flatMap((m) =>
+        m.scenarios.flatMap((s) => s.items.filter((i) => i.status === 'active'))
+      ),
+    ];
+    for (const item of activeGradedItems) {
+      for (const ref of item.answer_key.grading_source_refs) {
+        const rawVal = ref.ref_value.trim();
+        const hashIdx = rawVal.indexOf('#');
+        const docSlug = hashIdx >= 0 ? rawVal.slice(0, hashIdx) : rawVal;
+        const anchor = hashIdx >= 0 ? rawVal.slice(hashIdx + 1) : null;
+
+        let reason: string | null = null;
+        let resolvedUrl: string | undefined;
+
+        if (!gradedCorpusManifest) {
+          reason = `No corpusManifest registered for exam "${examCode}" (guide v${guideVersion})`;
+        } else {
+          const entry = gradedManifestBySlug.get(docSlug);
+          if (!entry) {
+            reason = `docSlug "${docSlug}" is not listed on exam "${examCode}" corpusManifest`;
+          } else if (entry.linkOnly === true) {
+            reason = `Manifest entry "${docSlug}" is marked linkOnly: true and cannot back graded items`;
+          } else {
+            resolvedUrl = buildCanonicalUrlForManifestRef(entry, anchor);
+            const urlCheck = evaluateIndexedCorpusUrl(resolvedUrl, examCode, {
+              guideVersion,
+              contract,
+              manifest: gradedCorpusManifest,
+              docSlug,
+            });
+            if (!urlCheck.allowed) {
+              reason =
+                urlCheck.reason ??
+                `Resolved URL "${resolvedUrl}" rejected by Part 2 Indexed-corpus rule for exam "${examCode}"`;
+            }
+          }
+        }
+
+        if (reason) {
+          blockers.push({
+            code: 'GRADED_SOURCE_REF_DISALLOWED',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'item',
+            targetId: item.item_id,
+            message: `Active graded item "${item.item_id}" grading_source_refs entry "${rawVal}" is disallowed: ${reason}`,
+            detail: {
+              ref_value: rawVal,
+              docSlug,
+              ...(resolvedUrl ? { resolvedUrl } : {}),
+              reason,
+            },
+          });
+        }
+      }
+    }
+  }
+
+  const factsAllowedDocSlugs = contract?.corpusManifest
+    ? new Set([...contract.corpusManifest.map((entry) => entry.docSlug), contract.guide.docSlug])
+    : contract
       ? new Set([...contract.allowedDocSlugs, contract.guide.docSlug])
       : undefined;
 
@@ -2210,8 +2354,12 @@ export function runDraftPrQaOnLoadedRelease(
       releaseMode: strictGateModes,
       isActivation: options?.publishedBeforeChecks !== undefined,
       allowedDocSlugs: factsAllowedDocSlugs,
+      corpusManifest: contract?.corpusManifest,
     }),
-    ...runGuideDifferencesAndExamWordsQaCheck(loaded),
+    ...runGuideDifferencesAndExamWordsQaCheck(loaded, {
+      contract,
+      examContractOverride: options?.examContractOverride,
+    }),
     ...sharedExamAnswerFindings,
   ];
   for (const finding of linkAndRuleFindings) {

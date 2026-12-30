@@ -1060,6 +1060,7 @@ async function hydrateDebriefContext(params: {
         focusedItem,
         activeNamespace: activeReleasePair?.pineconeNamespace ?? null,
         corpusVersionHint: activeReleasePair?.corpusVersion ?? session.pinnedCorpusNamespace,
+        examCode: resolvedExamCode ?? (await resolveEffectiveExamCodeForActivePair()),
       })
     : undefined;
 

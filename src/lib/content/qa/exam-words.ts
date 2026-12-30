@@ -23,7 +23,7 @@ export type ExamWord = (typeof EXAM_WORDS)[number];
 const EXAM_WORD_SET: ReadonlySet<string> = new Set(EXAM_WORDS);
 
 export interface ExamWordPatternSpec {
-  readonly word: ExamWord;
+  readonly word: string;
   readonly pattern: RegExp;
 }
 
@@ -41,7 +41,7 @@ export interface ExamWordTextSlice {
 }
 
 export interface ExamWordOccurrence {
-  word: ExamWord;
+  word: string;
   matchedText: string;
   field: string;
   hasPlainExplanation: boolean;
@@ -49,7 +49,7 @@ export interface ExamWordOccurrence {
 }
 
 export interface ExamWordViolation {
-  word: ExamWord;
+  word: string;
   reason: 'missing_plain_explanation' | 'used_more_than_once';
   count: number;
   field: string;
@@ -60,7 +60,7 @@ export interface ExamWordViolation {
 export interface LessonExamWordEvaluation {
   ok: boolean;
   occurrences: ExamWordOccurrence[];
-  countsByWord: Record<ExamWord, number>;
+  countsByWord: Record<string, number>;
   violations: ExamWordViolation[];
 }
 
@@ -173,9 +173,7 @@ function tokenizeWords(fragment: string): string[] {
     .filter((w) => w.length > 0 && /[a-z0-9]/.test(w));
 }
 
-function containsExamWord(fragment: string, word: ExamWord): boolean {
-  const spec = EXAM_WORD_PATTERNS.find((p) => p.word === word);
-  if (!spec) return false;
+function containsExamWord(fragment: string, spec: ExamWordPatternSpec): boolean {
   const fresh = new RegExp(spec.pattern.source, spec.pattern.flags.replace('g', ''));
   return fresh.test(fragment);
 }
@@ -187,13 +185,13 @@ function containsExamWord(fragment: string, word: ExamWord): boolean {
  */
 function isSubstantivePlainExplanation(
   fragment: string,
-  word: ExamWord,
+  spec: ExamWordPatternSpec,
   minTotalWords: number,
   minContentWords: number
 ): boolean {
   const cleaned = fragment.trim();
   if (!cleaned) return false;
-  if (containsExamWord(cleaned, word)) return false;
+  if (containsExamWord(cleaned, spec)) return false;
   if (POINTER_RE.test(cleaned)) return false;
 
   const words = tokenizeWords(cleaned);
@@ -270,7 +268,7 @@ function hasAdjacentPlainExplanation(
   sentence: string,
   offsetStart: number,
   offsetEnd: number,
-  word: ExamWord
+  spec: ExamWordPatternSpec
 ): boolean {
   const before = sentence.slice(0, offsetStart);
   const after = sentence.slice(offsetEnd);
@@ -289,15 +287,15 @@ function hasAdjacentPlainExplanation(
       const wholeSentence = `${precedingPlain} ${after.slice(closeParenAfterRel + 1)}`;
       if (
         ASIDE_FRAMING_CUE_RE.test(asideContent) &&
-        (isSubstantivePlainExplanation(precedingPlain, word, 4, 3) ||
-          (isSubstantivePlainExplanation(precedingPlain, word, 2, 2) &&
-            isSubstantivePlainExplanation(wholeSentence, word, 4, 3)))
+        (isSubstantivePlainExplanation(precedingPlain, spec, 4, 3) ||
+          (isSubstantivePlainExplanation(precedingPlain, spec, 2, 2) &&
+            isSubstantivePlainExplanation(wholeSentence, spec, 4, 3)))
       ) {
         return true;
       }
       // Also allow "(deterministic: enforced in code, every time)" inside parens
       const afterInParen = after.slice(0, closeParenAfterRel).replace(/^[\s,;—–:-]+/, '');
-      if (isSubstantivePlainExplanation(afterInParen, word, 4, 3)) {
+      if (isSubstantivePlainExplanation(afterInParen, spec, 4, 3)) {
         return true;
       }
     }
@@ -311,7 +309,7 @@ function hasAdjacentPlainExplanation(
     const asideFragment = `${dashAsideBefore[2]}${sentence.slice(offsetStart, offsetEnd)}${after.split(/[—–]/)[0] ?? ''}`;
     if (
       ASIDE_FRAMING_CUE_RE.test(asideFragment) &&
-      isSubstantivePlainExplanation(precedingPlain, word, 4, 3)
+      isSubstantivePlainExplanation(precedingPlain, spec, 4, 3)
     ) {
       return true;
     }
@@ -322,7 +320,7 @@ function hasAdjacentPlainExplanation(
   // e.g. "The exam calls this deterministic (enforced in code, every time)."
   // Rejects short labels like "DAG (Left -> Right)" via minTotalWords=4, minContentWords=3.
   const parenAfterMatch = after.match(PAREN_AFTER_RE);
-  if (parenAfterMatch && isSubstantivePlainExplanation(parenAfterMatch[2], word, 4, 3)) {
+  if (parenAfterMatch && isSubstantivePlainExplanation(parenAfterMatch[2], spec, 4, 3)) {
     return true;
   }
 
@@ -338,7 +336,7 @@ function hasAdjacentPlainExplanation(
       modifiers.trim() === '' ||
       ASIDE_FRAMING_CUE_RE.test(before) ||
       DEFINITION_LEAD_RE.test(gloss);
-    if (definesWord && isSubstantivePlainExplanation(gloss, word, 4, 3)) {
+    if (definesWord && isSubstantivePlainExplanation(gloss, spec, 4, 3)) {
       return true;
     }
   }
@@ -349,7 +347,7 @@ function hasAdjacentPlainExplanation(
   const defAfterMatch = after.match(INLINE_DEFINITION_AFTER_RE);
   if (defAfterMatch) {
     const gloss = defAfterMatch[1].replace(/[.!?]+$/, '');
-    if (isSubstantivePlainExplanation(gloss, word, 4, 3)) {
+    if (isSubstantivePlainExplanation(gloss, spec, 4, 3)) {
       return true;
     }
   }
@@ -359,7 +357,7 @@ function hasAdjacentPlainExplanation(
   const defBeforeMatch = before.match(INLINE_FRAMING_BEFORE_RE);
   if (defBeforeMatch) {
     const plainClause = defBeforeMatch[1];
-    if (isSubstantivePlainExplanation(plainClause, word, 4, 3)) {
+    if (isSubstantivePlainExplanation(plainClause, spec, 4, 3)) {
       return true;
     }
   }
@@ -373,15 +371,22 @@ function hasAdjacentPlainExplanation(
  */
 export function findExamWordOccurrencesInText(
   text: string,
-  field = 'text'
+  field = 'text',
+  patterns: readonly ExamWordPatternSpec[] = EXAM_WORD_PATTERNS
 ): ExamWordOccurrence[] {
+  if (patterns.length === 0) return [];
   const cleanText = stripMarkdownFormatting(text);
   const occurrences: ExamWordOccurrence[] = [];
 
-  for (const spec of EXAM_WORD_PATTERNS) {
-    const re = new RegExp(spec.pattern.source, spec.pattern.flags);
+  for (const spec of patterns) {
+    const flags = spec.pattern.flags.includes('g') ? spec.pattern.flags : `${spec.pattern.flags}g`;
+    const re = new RegExp(spec.pattern.source, flags);
     let match: RegExpExecArray | null;
     while ((match = re.exec(cleanText)) !== null) {
+      if (match[0].length === 0) {
+        re.lastIndex += 1;
+        continue;
+      }
       const start = match.index;
       const end = start + match[0].length;
       const { sentence, offsetStart, offsetEnd } = extractContainingSentence(
@@ -397,7 +402,7 @@ export function findExamWordOccurrencesInText(
           sentence,
           offsetStart,
           offsetEnd,
-          spec.word
+          spec
         ),
         sentence,
       });
@@ -408,27 +413,45 @@ export function findExamWordOccurrencesInText(
 }
 
 /**
- * Evaluates all learner-facing text slices of a single Lesson against #104's exam-word rule:
- * each exam word may appear AT MOST ONCE per Lesson, and ONLY next to a plain explanation.
+ * Evaluates all learner-facing text slices of a single Lesson against #104/#211's exam-word rule:
+ * each exam word in `patterns` (defaulting to `ccar-f`'s five `EXAM_WORD_PATTERNS`) may appear
+ * AT MOST ONCE per Lesson, and ONLY next to a plain explanation.
  */
 export function evaluateLessonExamWords(
-  slices: ReadonlyArray<ExamWordTextSlice>
+  slices: ReadonlyArray<ExamWordTextSlice>,
+  options?: { patterns?: readonly ExamWordPatternSpec[] } | readonly ExamWordPatternSpec[]
 ): LessonExamWordEvaluation {
+  const patterns: readonly ExamWordPatternSpec[] = Array.isArray(options)
+    ? options
+    : (options && 'patterns' in options && options.patterns !== undefined
+        ? options.patterns
+        : EXAM_WORD_PATTERNS);
+
   const occurrences: ExamWordOccurrence[] = [];
-  const countsByWord: Record<ExamWord, number> = {
-    deterministic: 0,
-    probabilistic: 0,
-    orthogonal: 0,
-    brittle: 0,
-    DAG: 0,
-  };
+  const countsByWord: Record<string, number> = {};
+  const orderedWords: string[] = [];
+  for (const spec of patterns) {
+    if (!(spec.word in countsByWord)) {
+      countsByWord[spec.word] = 0;
+      orderedWords.push(spec.word);
+    }
+  }
+
+  if (patterns.length === 0) {
+    return {
+      ok: true,
+      occurrences: [],
+      countsByWord: {},
+      violations: [],
+    };
+  }
 
   for (const slice of slices) {
     if (!slice.text || !slice.text.trim()) continue;
-    const found = findExamWordOccurrencesInText(slice.text, slice.field);
+    const found = findExamWordOccurrencesInText(slice.text, slice.field, patterns);
     for (const occ of found) {
       occurrences.push(occ);
-      countsByWord[occ.word] += 1;
+      countsByWord[occ.word] = (countsByWord[occ.word] ?? 0) + 1;
     }
   }
 
@@ -439,7 +462,7 @@ export function evaluateLessonExamWords(
       violations.push({
         word: occ.word,
         reason: 'missing_plain_explanation',
-        count: countsByWord[occ.word],
+        count: countsByWord[occ.word] ?? 1,
         field: occ.field,
         matchedText: occ.matchedText,
         message: `Exam word "${occ.word}" in ${occ.field} must appear next to a plain-English explanation (for example: "enforced in code, every time (the exam says *${occ.word}*)").`,
@@ -447,10 +470,12 @@ export function evaluateLessonExamWords(
     }
   }
 
-  for (const word of EXAM_WORDS) {
-    const count = countsByWord[word];
+  for (const word of orderedWords) {
+    const count = countsByWord[word] ?? 0;
     if (count > 1) {
-      const secondOcc = occurrences.filter((o) => o.word === word)[1] ?? occurrences.find((o) => o.word === word)!;
+      const secondOcc =
+        occurrences.filter((o) => o.word === word)[1] ??
+        occurrences.find((o) => o.word === word)!;
       violations.push({
         word,
         reason: 'used_more_than_once',

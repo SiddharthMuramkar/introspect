@@ -1563,6 +1563,9 @@ export async function publishRelease(
             namespace,
             index,
             {
+              examCode: examId,
+              guideVersion: loaded.syllabus.exam_guide_version,
+              contract: resolvedContract ?? undefined,
               guideDocSlug,
               registeredGuideDocSlugs,
               allowedDocSlugs: effectiveAllowedDocSlugs,

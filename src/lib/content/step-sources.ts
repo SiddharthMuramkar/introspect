@@ -1,14 +1,30 @@
 import { computeChunkSha256 } from '@/lib/lesson/citations';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
-import type { RetrievedChunk, SearchDocsParams, SourceRef } from '@/lib/pinecone/client';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
+import {
+  resolvePineconeNamespace,
+  type RetrievedChunk,
+  type SearchDocsParams,
+  type SourceRef,
+} from '@/lib/pinecone/client';
+import {
+  getExamContract,
+  hasExamContract,
+  listRegisteredGuideDocSlugs,
+  type ExamContract,
+} from './exam-contracts';
+import { normalizeExamCode, type ExamCode } from './exam-registry';
+import {
+  isAllowedIndexedCorpusUrl,
+  type PolicyManifestEntry,
+} from './exam-url-policy';
 import type { DbQueryable } from './projections';
 import { DEFAULT_NEAR_DUPLICATE_JACCARD_THRESHOLD, extractWordShingles } from './qa/fingerprints';
 import type { LessonDocument } from './schemas';
 
 /**
- * Why an entry is there: `docs` is among the passages closest to the Step, `exam_guide` is the text
- * of one of the Lesson's exam objectives. A search can also find other parts of the exam guide:
- * those are `docs` and give way like any other. `docSlug` tells which document an entry is from.
+ * Why an entry is there: `docs` is among the non-guide passages closest to the Step,
+ * `exam_guide` is the text of one of the Lesson's exam objectives, and `pinned` is an authored
+ * Step pin. No exam guide ever counts as `docs`. `docSlug` tells which document an entry is from.
  */
 export type StepSourceOrigin = 'docs' | 'exam_guide' | 'pinned';
 
@@ -117,13 +133,22 @@ export interface SelectedStepSources {
 }
 
 export interface SelectStepSourcesOptions {
-  /** Target exam's guide docSlug (defaults to `EXAM_GUIDE_DOC_SLUG`). */
+  /** Target exam code (defaults to `'ccar-f'` for legacy callers). */
+  examCode?: string;
+  /** Target exam guide version for contract lookup. */
+  guideVersion?: string;
+  /** Optional explicit exam contract override. */
+  contract?: ExamContract;
+  /** Optional explicit manifest override for Part 2 Indexed-corpus URL checks. */
+  manifest?: ReadonlyArray<PolicyManifestEntry>;
+  /** Optional env override for deterministic testing of the test-only guide URL gate. */
+  env?: GuideUrlGateEnv;
+  /** Target exam's guide docSlug (defaults to contract guide slug or `EXAM_GUIDE_DOC_SLUG`). */
   guideDocSlug?: string;
-  /** Registered guide docSlugs across all exams (non-target guides are excluded from docs/pins). */
+  /** Registered guide docSlugs across all exams (no exam's guide ever counts as docs). */
   registeredGuideDocSlugs?: ReadonlySet<string>;
   /**
-   * Optional server-side URL predicate bypassing `isAllowedOfficialUrl` inside `isUsable` when
-   * injected (server-side contract/DI seam before #211's client URL split).
+   * Optional server-side URL predicate overriding the default Part 2 Indexed-corpus check.
    */
   isAllowedUrl?: (url: string, docSlug: string) => boolean;
   /**
@@ -146,9 +171,25 @@ export interface SelectStepSourcesOptions {
 
 type TeachingBeat = LessonDocument['teaching_beats'][number];
 
+function resolveStepSourceContract(
+  examCode: ExamCode,
+  options?: SelectStepSourcesOptions
+): ExamContract | undefined {
+  if (options?.contract) return options.contract;
+  const version =
+    options?.guideVersion?.trim() ||
+    (examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : '');
+  if (version && hasExamContract(examCode, version)) {
+    return getExamContract(examCode, version);
+  }
+  return undefined;
+}
+
 function buildIsUsablePredicate(
+  examCode: ExamCode,
   guideDocSlug: string,
   otherGuideDocSlugs: ReadonlySet<string>,
+  contract: ExamContract | undefined,
   options?: SelectStepSourcesOptions
 ): (chunk: RetrievedChunk) => boolean {
   const isAllowedUrl = options?.isAllowedUrl;
@@ -163,7 +204,13 @@ function buildIsUsablePredicate(
     if (isAllowedUrl) {
       return isAllowedUrl(chunk.citationUrl, chunk.docSlug);
     }
-    return isAllowedOfficialUrl(chunk.citationUrl);
+    return isAllowedIndexedCorpusUrl(chunk.citationUrl, examCode, {
+      guideVersion: options?.guideVersion ?? contract?.guideVersion,
+      contract,
+      manifest: options?.manifest,
+      docSlug: chunk.docSlug,
+      env: options?.env,
+    });
   };
 }
 
@@ -227,6 +274,7 @@ function chooseForStep(input: {
   objectives: ReadonlyArray<readonly RetrievedChunk[]>;
   namespace: string;
   isUsable: (chunk: RetrievedChunk) => boolean;
+  allGuideDocSlugs: ReadonlySet<string>;
   otherGuideDocSlugs: ReadonlySet<string>;
 }): StepSource[] {
   const excluded = new Set(input.beat.excluded_source_refs);
@@ -249,7 +297,14 @@ function chooseForStep(input: {
   const closest: RetrievedChunk[] = [];
   for (const chunk of input.found) {
     if (kept.length >= CLOSEST_PASSAGES_PER_STEP) break;
-    if (!input.isUsable(chunk) || taken.has(chunk.sectionKey) || excluded.has(chunk.sectionKey)) continue;
+    if (
+      input.allGuideDocSlugs.has(chunk.docSlug) ||
+      !input.isUsable(chunk) ||
+      taken.has(chunk.sectionKey) ||
+      excluded.has(chunk.sectionKey)
+    ) {
+      continue;
+    }
     const words = wordTriples(chunk);
     const isCopy = kept.some(
       (k) => k.chunk.docSlug !== chunk.docSlug && hasAlmostTheSameText(k.words, words)
@@ -273,9 +328,9 @@ function chooseForStep(input: {
  * Chooses the sources of every Step, with the Tutor's own search and without the reranker. Called
  * when content is published, so a Learner never waits for it.
  *
- * A Step gets its pinned passages, then the passages closest to its title and text up to 14 in
- * all, then the exam guide's text for the Lesson's objectives. Several parts of one section count
- * as several passages but become one entry.
+ * A Step gets its pinned passages, then the non-guide docs passages closest to its title and text
+ * up to 14 in all, then the exam guide's text for the Lesson's objectives. Several parts of one
+ * section count as several passages but become one entry.
  */
 export async function selectStepSources(
   lessons: readonly LessonDocument[],
@@ -283,18 +338,31 @@ export async function selectStepSources(
   index: StepSourceIndex,
   options?: SelectStepSourcesOptions
 ): Promise<SelectedStepSources[]> {
-  const guideDocSlug = options?.guideDocSlug ?? EXAM_GUIDE_DOC_SLUG;
+  const examCode = normalizeExamCode(options?.examCode ?? options?.contract?.examCode ?? 'ccar-f');
+  const resolvedNamespace = resolvePineconeNamespace(namespace, examCode);
+  const contract = resolveStepSourceContract(examCode, options);
+  const guideDocSlug =
+    options?.guideDocSlug ?? contract?.guide.docSlug ?? EXAM_GUIDE_DOC_SLUG;
+  const allGuideDocSlugs = new Set<string>(
+    options?.registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs(contract)
+  );
+  allGuideDocSlugs.add(guideDocSlug);
+  allGuideDocSlugs.add(EXAM_GUIDE_DOC_SLUG);
+
   const otherGuideDocSlugs = new Set<string>();
-  for (const slug of options?.registeredGuideDocSlugs ?? []) {
+  for (const slug of allGuideDocSlugs) {
     if (slug && slug !== guideDocSlug) {
       otherGuideDocSlugs.add(slug);
     }
   }
-  if (guideDocSlug !== EXAM_GUIDE_DOC_SLUG) {
-    otherGuideDocSlugs.add(EXAM_GUIDE_DOC_SLUG);
-  }
 
-  const isUsable = buildIsUsablePredicate(guideDocSlug, otherGuideDocSlugs, options);
+  const isUsable = buildIsUsablePredicate(
+    examCode,
+    guideDocSlug,
+    otherGuideDocSlugs,
+    contract,
+    options
+  );
   const useNumberedHeadings =
     options?.useNumberedGuideHeadings ?? guideDocSlug === EXAM_GUIDE_DOC_SLUG;
 
@@ -311,7 +379,7 @@ export async function selectStepSources(
       { type: 'page', docSlug: guideDocSlug },
       ...pinnedKeys.map((sectionKey) => ({ type: 'section' as const, sectionKey })),
     ],
-    { namespace, maxChunks: Number.POSITIVE_INFINITY }
+    { namespace: resolvedNamespace, maxChunks: Number.POSITIVE_INFINITY }
   );
   const usable = chunks.filter(isUsable);
   const pinnable = Map.groupBy(usable, (chunk) => chunk.sectionKey);
@@ -339,6 +407,7 @@ export async function selectStepSources(
     }
   }
 
+  const forwardExamCode = Boolean(options?.examCode || options?.contract);
   const selected: SelectedStepSources[] = [];
   let next = 0;
   const work = async () => {
@@ -347,9 +416,10 @@ export async function selectStepSources(
       const { lesson, beat } = steps[position];
       const { chunks: found } = await index.searchDocs({
         query: `${beat.learner.title}\n\n${beat.learner.explain}`,
-        namespace,
+        namespace: resolvedNamespace,
         mode: 'rrf2',
         topK: SEARCH_RESULTS_PER_STEP,
+        ...(forwardExamCode ? { examCode } : {}),
       });
       const effectiveSkills =
         options?.effectiveSkillsByLessonId?.get(lesson.lesson_id) ?? lesson.task_statement_ids;
@@ -364,8 +434,9 @@ export async function selectStepSources(
           found,
           pinnable,
           objectives,
-          namespace,
+          namespace: resolvedNamespace,
           isUsable,
+          allGuideDocSlugs,
           otherGuideDocSlugs,
         }),
       };

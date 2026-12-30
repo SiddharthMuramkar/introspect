@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stringify as stringifyYaml } from 'yaml';
 import type { ExamContract } from '@/lib/content/exam-contracts';
+import { DEMO_F_EXAM_GUIDE_PDF_URL } from '@/lib/content/exam-url-policy';
 import {
   computeItemContentSha256,
   computeLessonBundleSha256,
@@ -65,8 +66,7 @@ import {
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const DEMO_F_GUIDE_DOC_SLUG = 'exam-guide/demo-f-v1.0';
-const DEMO_F_GUIDE_URL =
-  'https://platform.claude.com/docs/en/build-with-claude/overview';
+const DEMO_F_GUIDE_URL = DEMO_F_EXAM_GUIDE_PDF_URL;
 const DEMO_F_DOCS_SLUG_1 = 'platform/how-tool-use-works';
 const DEMO_F_DOCS_SLUG_2 = 'platform/structured-outputs';
 const HOME_GUIDE_URL =
@@ -193,6 +193,45 @@ function createSharedDemoFContract(
       aboutExamExclusions: [],
     },
     allowedDocSlugs: [DEMO_F_GUIDE_DOC_SLUG, DEMO_F_DOCS_SLUG_1, DEMO_F_DOCS_SLUG_2],
+    corpusManifest: [
+      {
+        docSlug: DEMO_F_GUIDE_DOC_SLUG,
+        docTitle: 'Claude Certified Demo – Foundations Exam Guide (v1.0)',
+        sourceUrl: DEMO_F_GUIDE_URL,
+        canonicalUrl: DEMO_F_GUIDE_URL,
+        sourcePortal: 'exam_guide',
+        productArea: 'exam-guide',
+        kind: 'exam_guide_pdf',
+        examDomains: ['demof-d1', 'demof-d2'],
+        taskStatements: ['demof-ts-1', 'demof-ts-2'],
+        scopeStatus: 'core',
+      },
+      {
+        docSlug: DEMO_F_DOCS_SLUG_1,
+        docTitle: 'Claude API — How to Implement Tool Use',
+        sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md',
+        canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+        sourcePortal: 'platform_docs',
+        productArea: 'anthropic-api',
+        kind: 'markdown',
+        examDomains: ['demof-d1'],
+        taskStatements: ['demof-ts-1'],
+        scopeStatus: 'core',
+      },
+      {
+        docSlug: DEMO_F_DOCS_SLUG_2,
+        docTitle: 'Claude API — Structured Outputs',
+        sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md',
+        canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/structured-outputs',
+        sourcePortal: 'platform_docs',
+        productArea: 'anthropic-api',
+        kind: 'markdown',
+        examDomains: ['demof-d2'],
+        taskStatements: ['demof-ts-2'],
+        scopeStatus: 'core',
+      },
+    ],
+    examWordPatterns: [],
     sampleFingerprintCount: 3,
     goldenRetrievalQueries: [
       {
@@ -1080,7 +1119,7 @@ function createDemoFPineconeAdapter(opts?: {
   includeHomeGuideChunk?: boolean;
   extraChunks?: RetrievedChunk[];
 }): PineconeTestAdapter {
-  const guideUrl = opts?.guideUrl ?? `${DEMO_F_GUIDE_URL}#tool-loops`;
+  const guideUrl = opts?.guideUrl ?? `${DEMO_F_GUIDE_URL}#page=4`;
   const chunks: RetrievedChunk[] = [
     makeChunk({
       id: 'chunk_demo_docs_1',
@@ -1089,7 +1128,7 @@ function createDemoFPineconeAdapter(opts?: {
       sectionKey: `${DEMO_F_DOCS_SLUG_1}#tool-loop`,
       headingPath: 'Tool Use > Tool Loop',
       citationUrl:
-        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview#tool-loop',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#tool-loop',
       chunkText:
         'Tool-use loops branch on response.stop_reason for tool_use to decide when to invoke tools and send tool_result blocks cleanly.',
       examDomains: ['demof-d1'],
@@ -1115,7 +1154,7 @@ function createDemoFPineconeAdapter(opts?: {
       docTitle: 'Demo Foundations Exam Guide',
       sectionKey: `${DEMO_F_GUIDE_DOC_SLUG}#skill-schema`,
       headingPath: 'Domain 2 > Structured Output Validation',
-      citationUrl: `${DEMO_F_GUIDE_URL}#structured-validation`,
+      citationUrl: `${DEMO_F_GUIDE_URL}#page=5`,
       chunkIndex: 1,
       chunkText:
         'Demo Foundations guide: validate structured outputs in application code.',

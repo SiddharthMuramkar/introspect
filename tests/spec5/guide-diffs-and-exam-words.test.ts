@@ -61,8 +61,25 @@ import {
   type ExamWordDTO,
   type GuideDifferenceDTO,
 } from '@/lib/content/projections';
+import { stringify as stringifyYaml } from 'yaml';
+import {
+  CCAR_F_EXAM_WORD_PATTERNS,
+  getDefaultCcarFContract,
+  getExamContract,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import {
+  CCAR_F_EXPLICITLY_FORBIDDEN_PLATFORM_URLS,
+  CCAR_F_LEGACY_EXAM_GUIDE_PDF_URL,
+  CCDV_F_EXAM_GUIDE_PDF_URL,
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+} from '@/lib/content/exam-url-policy';
 import { loadPersistedReleaseForGates } from '@/lib/content/qa/release-gates';
-import { runGuideDifferencesAndExamWordsQaCheck } from '@/lib/content/qa/validator';
+import {
+  runDraftPrQaOnLoadedRelease,
+  runGuideDifferencesAndExamWordsQaCheck,
+} from '@/lib/content/qa/validator';
+import { scanLessonYamlForBannedTerms } from '../helpers/learner-copy-scanner';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import {
   CheckedFactSchema,
@@ -1316,5 +1333,348 @@ describe('Spec 5 (#187) — buildLessonImmutableSystemPrompt integration', () =>
     expect(prompt).toContain("## Exam Guide vs. Today's Docs for This Lesson");
     expect(prompt).toContain('Exam guide: Loop on tool_use and stop on end_turn.');
     expect(prompt).toContain('Today: Check all nine stop_reason values.');
+  });
+});
+
+describe('Ticket #211 — Per-Exam Guide Differences, Real Guide Versions, and Contract examWordPatterns', () => {
+  it('renders real examGuideVersion in lessonGuideDifferencesBlock & buildLessonImmutableSystemPrompt and omits empty/deduplicated blocks', async () => {
+    const sampleDiff: LessonGuideDifference = {
+      diffId: 'diff_211_ver',
+      situation: 'Checking stop_reason values in a loop',
+      examGuideSays: 'Loop on tool_use and stop on end_turn.',
+      todaySays: 'Handle all current stop_reason values.',
+      beatId: 'beat_1',
+      docUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+      docSlug: 'platform/handling-stop-reasons',
+    };
+
+    // Default preserves ccar-f v1.2 wording verbatim
+    const defaultBlock = lessonGuideDifferencesBlock([sampleDiff], []);
+    expect(defaultBlock).toContain('exam guide v1.2');
+
+    // Non-ccar-f guide version renders the real version (never hardcoded v1.2)
+    const v11Block = lessonGuideDifferencesBlock([sampleDiff], [], '1.1');
+    expect(v11Block).toContain('exam guide v1.1');
+    expect(v11Block).not.toContain('exam guide v1.2');
+
+    // Empty or fully deduplicated against checked_facts omits the entire block
+    expect(lessonGuideDifferencesBlock([], [], '1.1')).toBe('');
+    const coveringFact: LessonFact = {
+      id: 'fact_covers_diff',
+      wrongBelief: 'Only two stop_reason values exist.',
+      fact: 'The exam guide lists two stop_reason values, while today docs list nine.',
+      sources: ['platform/handling-stop-reasons#stop-reasons'],
+      officialUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+      beatIds: ['beat_1'],
+    };
+    expect(lessonGuideDifferencesBlock([sampleDiff], [coveringFact], '1.1')).toBe('');
+
+    const loaded = await loadContentRelease({ dir: LOOK_LOCK_DIR, requireApprovals: false });
+    const rawLesson = loaded.lessons.find((l) => l.lesson.lesson_id === 'topic-1-1-lesson-1')!;
+    const lessonBase = {
+      contentReleaseId: 'rel-test-211',
+      lessonId: rawLesson.lesson.lesson_id,
+      topicId: rawLesson.lesson.topic_id,
+      title: rawLesson.lesson.title,
+      learnerTitle: rawLesson.lesson.learner_title ?? null,
+      slug: rawLesson.lesson.slug,
+      displayOrder: rawLesson.lesson.display_order,
+      isLab: rawLesson.lesson.is_lab,
+      contentSha256: rawLesson.contentSha256,
+      blueprint: rawLesson.lesson as unknown as Record<string, unknown>,
+      widgetAssets: [],
+      sourceRefs: [],
+    };
+    const promptV10 = buildLessonImmutableSystemPrompt({
+      lesson: lessonBase,
+      beats: [],
+      preloadedCitations: [],
+      outOfScopeRules: [],
+      facts: [],
+      guideDifferences: [sampleDiff],
+      examGuideVersion: '1.0',
+    });
+    expect(promptV10).toContain('exam guide v1.0');
+    expect(promptV10).not.toContain('exam guide v1.2');
+
+    const promptEmpty = buildLessonImmutableSystemPrompt({
+      lesson: lessonBase,
+      beats: [],
+      preloadedCitations: [],
+      outOfScopeRules: [],
+      facts: [],
+      guideDifferences: [],
+      examGuideVersion: '1.0',
+    });
+    expect(promptEmpty).not.toContain("## Exam Guide vs. Today's Docs for This Lesson");
+  });
+
+  it('validates per-exam guide differences & exam words: prefixed domainIds, unknown area refusal, 1,200-word cap, and Part 2 Reference-link rules', async () => {
+    const loaded = await loadContentRelease({ dir: LOOK_LOCK_DIR, requireApprovals: false });
+    const demoContract = getExamContract('demo-f', '1.0');
+
+    // 1. ccar-f rejects all 5 leaking URLs, approved outside pages, and other exams' guides in doc_url
+    for (const badCcarfUrl of [
+      ...CCAR_F_EXPLICITLY_FORBIDDEN_PLATFORM_URLS,
+      'https://genai.owasp.org/llm-top-10/',
+      'https://sre.google/sre-book/service-level-objectives/',
+      'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker',
+      `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=4`,
+      `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=4`,
+    ]) {
+      const badDiffLoaded = structuredClone(loaded);
+      badDiffLoaded.guideDifferences![0].doc_url = badCcarfUrl;
+      const diffIssues = runGuideDifferencesAndExamWordsQaCheck(badDiffLoaded);
+      expect(
+        diffIssues.some((i) => i.code === 'GUIDE_DIFFERENCE_UNOFFICIAL_URL'),
+        `ccar-f guide_differences must reject ${badCcarfUrl}`
+      ).toBe(true);
+
+      const badWordLoaded = structuredClone(loaded);
+      badWordLoaded.examWords![0].doc_url = badCcarfUrl;
+      const wordIssues = runGuideDifferencesAndExamWordsQaCheck(badWordLoaded);
+      expect(
+        wordIssues.some((i) => i.code === 'EXAM_WORD_UNOFFICIAL_URL'),
+        `ccar-f exam_words must reject ${badCcarfUrl}`
+      ).toBe(true);
+    }
+
+    // 2. Non-ccar-f (demo-f) with prefixed domainId ('demof-d1') & objective ('demof-ts-1')
+    const demoLoaded = structuredClone(loaded);
+    demoLoaded.syllabus.exam_code = 'DEMO-F';
+    demoLoaded.syllabus.exam_guide_version = '1.0';
+    demoLoaded.syllabus.exam_domains = [
+      {
+        domain_id: 'demof-d1',
+        title: 'Demo Foundations Core Requests',
+        weight_percent: 100,
+        display_order: 1,
+      },
+    ];
+    demoLoaded.syllabus.task_statements = [
+      {
+        task_statement_id: 'demof-ts-1',
+        domain_id: 'demof-d1',
+        title: 'Construct valid Messages API requests',
+        learner_label: 'Building well-formed Messages API requests',
+        description: 'Build valid requests.',
+        exam_guide_version: '1.0',
+        is_v1_2_addition: false,
+        display_order: 1,
+      },
+    ];
+    demoLoaded.guideDifferences = [
+      {
+        ...demoLoaded.guideDifferences![0],
+        id: 'diff_demof_01',
+        domain_id: 'demof-d1',
+        exam_objective: 'demof-ts-1',
+        doc_url: 'https://sre.google/sre-book/service-level-objectives/',
+      },
+    ];
+    demoLoaded.examWords = [
+      {
+        ...demoLoaded.examWords![0],
+        id: 'word_demof_slo',
+        word: 'SLO',
+        doc_url: 'https://genai.owasp.org/llm-top-10/',
+      },
+    ];
+    demoLoaded.questionDifferences = {};
+
+    // Approved outside pages (OWASP, Google SRE) PASS Reference-link rule on demo-f!
+    expect(
+      runGuideDifferencesAndExamWordsQaCheck(demoLoaded, { contract: demoContract }).filter(
+        (i) => i.severity === 'blocker'
+      )
+    ).toEqual([]);
+
+    // Unknown area -> GUIDE_DIFFERENCE_UNKNOWN_DOMAIN
+    const unknownDomain = structuredClone(demoLoaded);
+    unknownDomain.guideDifferences![0].domain_id = 'demof-d99';
+    expect(
+      runGuideDifferencesAndExamWordsQaCheck(unknownDomain, { contract: demoContract }).some(
+        (i) => i.code === 'GUIDE_DIFFERENCE_UNKNOWN_DOMAIN'
+      )
+    ).toBe(true);
+
+    // Cross-exam ccar-f guide URL on demo-f -> GUIDE_DIFFERENCE_UNOFFICIAL_URL
+    const crossExamGuide = structuredClone(demoLoaded);
+    crossExamGuide.guideDifferences![0].doc_url = `${CCAR_F_LEGACY_EXAM_GUIDE_PDF_URL}#page=5`;
+    expect(
+      runGuideDifferencesAndExamWordsQaCheck(crossExamGuide, { contract: demoContract }).some(
+        (i) => i.code === 'GUIDE_DIFFERENCE_UNOFFICIAL_URL'
+      )
+    ).toBe(true);
+
+    // 1,200-word cap enforced on demo-f too
+    const overBudget = structuredClone(demoLoaded);
+    overBudget.guideDifferences![0].today_says = Array.from(
+      { length: 1205 },
+      (_, idx) => `w${idx}`
+    ).join(' ');
+    expect(
+      runGuideDifferencesAndExamWordsQaCheck(overBudget, { contract: demoContract }).some(
+        (i) => i.code === 'GUIDE_DIFFERENCES_READING_TIME_EXCEEDED'
+      )
+    ).toBe(true);
+  });
+
+  it('isolates guide_differences (with prefixed domainId: string) and exam_words per release in Postgres', async () => {
+    const isoDb = await createIsolatedTestDatabase('spec5_211_isolation');
+    const isoPool = new Pool({ connectionString: isoDb.connectionString });
+    try {
+      await runMigrations({ connectionString: isoDb.connectionString });
+
+      // Insert two distinct releases: ccar-f ('d1') and demo-f ('demof-d1')
+      for (const [relId, examId, domainId, tsId, lessonId, diffId, wordId] of [
+        ['rel-iso-ccarf', 'ccar-f', 'd1', '1.1', 'topic-1-1-lesson-1', 'diff_ccarf_1', 'word_ccarf_1'],
+        ['rel-iso-demof', 'demo-f', 'demof-d1', 'demof-ts-1', 'demof-lesson-1', 'diff_demof_1', 'word_demof_1'],
+      ] as const) {
+        await isoPool.query(
+          `INSERT INTO content_releases (id, exam_id, manifest_hash, version_label, status, manifest_json, created_by)
+           VALUES ($1, $2, $3, $1, 'published', '{}'::jsonb, 'test')`,
+          [relId, examId, sha256(relId)]
+        );
+        await isoPool.query(
+          `INSERT INTO courses (content_release_id, course_id, title, exam_code, exam_guide_version, summary, out_of_scope_rules_json)
+           VALUES ($1, $2, $2, $3, '1.0', 'summary', '[]'::jsonb)`,
+          [relId, `${examId}-course`, examId.toUpperCase()]
+        );
+        await isoPool.query(
+          `INSERT INTO exam_domains (content_release_id, domain_id, course_id, title, weight_percent, display_order)
+           VALUES ($1, $2, $3, 'Domain', 100, 1)`,
+          [relId, domainId, `${examId}-course`]
+        );
+        await isoPool.query(
+          `INSERT INTO task_statements (content_release_id, task_statement_id, domain_id, title, description, exam_guide_version, is_v1_2_addition, display_order)
+           VALUES ($1, $2, $3, 'Skill', 'Desc', '1.0', FALSE, 1)`,
+          [relId, tsId, domainId]
+        );
+        await isoPool.query(
+          `INSERT INTO topics (content_release_id, topic_id, domain_id, title, summary, display_order)
+           VALUES ($1, $2, $3, 'Topic', 'Summary', 1)`,
+          [relId, `${examId}-topic-1`, domainId]
+        );
+        await isoPool.query(
+          `INSERT INTO lessons (content_release_id, lesson_id, topic_id, title, slug, display_order, is_lab, blueprint_json, content_sha256)
+           VALUES ($1, $2, $3, 'Lesson Title', $2, 1, FALSE, '{}'::jsonb, $4)`,
+          [relId, lessonId, `${examId}-topic-1`, sha256(lessonId)]
+        );
+        await isoPool.query(
+          `INSERT INTO guide_differences (content_release_id, diff_id, domain_id, exam_objective, situation, exam_guide_says, today_says, lesson_id, lesson_title, beat_id, step_number, doc_title, doc_url, doc_slug, checked_date, display_order)
+           VALUES ($1, $2, $3, $4, 'Situation', 'Guide says', 'Today says', $5, 'Lesson Title', 'beat_1', 1, 'Doc', 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons', 'platform/handling-stop-reasons', '2026-12-29', 0)`,
+          [relId, diffId, domainId, tsId, lessonId]
+        );
+        await isoPool.query(
+          `INSERT INTO exam_words (content_release_id, word_id, word, plain_sentence, web_dev_comparison, lesson_id, lesson_title, beat_id, step_number, doc_url, display_order)
+           VALUES ($1, $2, 'Term', 'Plain explanation.', NULL, $3, 'Lesson Title', 'beat_1', 1, 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons', 0)`,
+          [relId, wordId, lessonId]
+        );
+      }
+
+      const [ccarfDiffs, demofDiffs, ccarfWords, demofWords, demofLessonDiffs] = await Promise.all([
+        getGuideDifferences(isoPool, 'rel-iso-ccarf'),
+        getGuideDifferences(isoPool, 'rel-iso-demof'),
+        getExamWords(isoPool, 'rel-iso-ccarf'),
+        getExamWords(isoPool, 'rel-iso-demof'),
+        getGuideDifferencesForLesson(isoPool, 'demof-lesson-1', 'rel-iso-demof'),
+      ]);
+
+      expect(ccarfDiffs.map((d) => ({ id: d.diffId, domainId: d.domainId }))).toEqual([
+        { id: 'diff_ccarf_1', domainId: 'd1' },
+      ]);
+      expect(demofDiffs.map((d) => ({ id: d.diffId, domainId: d.domainId }))).toEqual([
+        { id: 'diff_demof_1', domainId: 'demof-d1' },
+      ]);
+      expect(ccarfWords.map((w) => w.wordId)).toEqual(['word_ccarf_1']);
+      expect(demofWords.map((w) => w.wordId)).toEqual(['word_demof_1']);
+      expect(demofLessonDiffs.map((d) => d.diffId)).toEqual(['diff_demof_1']);
+      expect(await getGuideDifferencesForLesson(isoPool, 'demof-lesson-1', 'rel-iso-ccarf')).toEqual(
+        []
+      );
+    } finally {
+      await isoPool.end();
+      await isoDb.drop();
+    }
+  });
+
+  it('drives BOTH runDraftPrQaOnLoadedRelease and learner-copy-scanner from contract examWordPatterns', async () => {
+    const ccarfContract = getDefaultCcarFContract();
+    const demoContract = getExamContract('demo-f', '1.0');
+    expect(ccarfContract.examWordPatterns).toEqual(CCAR_F_EXAM_WORD_PATTERNS);
+    expect(demoContract.examWordPatterns).toEqual([]);
+
+    const loaded = await loadContentRelease({ dir: LOOK_LOCK_DIR, requireApprovals: false });
+    const unglossedLessonText =
+      'Use a deterministic DAG pipeline here so every step runs cleanly in sequence.';
+
+    // 1. On ccar-f: unglossed "deterministic" and "DAG" trigger LESSON_EXAM_WORD_VIOLATION in draft QA & scanner
+    const ccarfBad = structuredClone(loaded);
+    ccarfBad.lessons[0].lesson.teaching_beats[0].learner!.explain = unglossedLessonText;
+    const ccarfReport = runDraftPrQaOnLoadedRelease(ccarfBad, {
+      publicOnly: true,
+      strictGateModes: true,
+    });
+    expect(
+      ccarfReport.blockers.filter((b) => b.code === 'LESSON_EXAM_WORD_VIOLATION').length
+    ).toBeGreaterThanOrEqual(2);
+
+    const rawYaml = stringifyYaml(ccarfBad.lessons[0].lesson);
+    const scannerCcarf = scanLessonYamlForBannedTerms('lesson.yaml', rawYaml, {
+      examWordPatterns: ccarfContract.examWordPatterns,
+    });
+    expect(scannerCcarf.violations.some((v) => v.rule === 'deterministic')).toBe(true);
+    expect(scannerCcarf.violations.some((v) => v.rule === 'DAG')).toBe(true);
+
+    // 2. On demo-f (examWordPatterns: []): ZERO Architect-only violations in BOTH draft QA & scanner!
+    const demoCopy = structuredClone(ccarfBad);
+    demoCopy.syllabus.exam_code = 'DEMO-F';
+    demoCopy.syllabus.exam_guide_version = '1.0';
+    const demoReport = runDraftPrQaOnLoadedRelease(demoCopy, {
+      publicOnly: true,
+      strictGateModes: true,
+      examContractOverride: demoContract,
+    });
+    expect(
+      demoReport.blockers.filter((b) => b.code === 'LESSON_EXAM_WORD_VIOLATION')
+    ).toEqual([]);
+
+    const scannerDemo = scanLessonYamlForBannedTerms('lesson.yaml', rawYaml, {
+      examWordPatterns: demoContract.examWordPatterns,
+    });
+    expect(
+      scannerDemo.violations.filter((v) => v.rule === 'deterministic' || v.rule === 'DAG')
+    ).toEqual([]);
+
+    // 3. Custom contract examWordPatterns enforces custom words in BOTH draft QA & scanner!
+    const customPatterns = [
+      { word: 'idempotent', pattern: /\bidempotent(?:ly)?\b/gi },
+    ] as const;
+    const customContract: ExamContract = {
+      ...demoContract,
+      examWordPatterns: customPatterns,
+    };
+    const customLoaded = structuredClone(demoCopy);
+    customLoaded.lessons[0].lesson.teaching_beats[0].learner!.explain =
+      'Make every retry idempotent before storing the final ledger state.';
+    const customReport = runDraftPrQaOnLoadedRelease(customLoaded, {
+      publicOnly: true,
+      strictGateModes: true,
+      examContractOverride: customContract,
+    });
+    expect(
+      customReport.blockers.filter((b) => b.code === 'LESSON_EXAM_WORD_VIOLATION')
+    ).toHaveLength(1);
+    expect(
+      customReport.blockers.find((b) => b.code === 'LESSON_EXAM_WORD_VIOLATION')?.detail?.word
+    ).toBe('idempotent');
+
+    const scannerCustom = scanLessonYamlForBannedTerms(
+      'lesson.yaml',
+      stringifyYaml(customLoaded.lessons[0].lesson),
+      { examWordPatterns: customPatterns }
+    );
+    expect(scannerCustom.violations.some((v) => v.rule === 'idempotent')).toBe(true);
   });
 });

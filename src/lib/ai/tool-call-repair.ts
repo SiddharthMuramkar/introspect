@@ -10,6 +10,7 @@ import {
   type SseRedactionState,
 } from '@/lib/a2ui/redaction';
 import type { ConfigFileFormat } from '@/lib/contracts';
+import { MAX_TASK_STATEMENT_FILTER_LENGTH } from '@/lib/pinecone/client';
 
 const MAX_SEARCH_SYMBOL_LENGTH = 80;
 const MAX_SEARCH_SYMBOLS = 6;
@@ -318,7 +319,18 @@ function repairSearchDocs(
   knownSecrets: readonly string[]
 ): Record<string, unknown> | null {
   applyProseBound(input, 'query', 300, knownSecrets, { trimFirst: true });
-  applyIdentifierBound(input, 'taskStatement', 12);
+
+  if (typeof input.taskStatement === 'string') {
+    const trimmed = input.taskStatement.trim();
+    if (trimmed.length === 0) {
+      delete input.taskStatement;
+    } else if (trimmed.length > MAX_TASK_STATEMENT_FILTER_LENGTH) {
+      // Never truncate over-long taskStatement filter values (#211).
+      return null;
+    } else {
+      input.taskStatement = trimmed;
+    }
+  }
 
   if (typeof input.topK === 'number' && Number.isFinite(input.topK)) {
     input.topK = Math.min(8, Math.max(1, Math.round(input.topK)));
