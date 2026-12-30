@@ -138,7 +138,9 @@ async function assertWidgetPresentation(widget: Locator, minTarget: number) {
   try {
     await assertNoSidewaysScrollOutsideCodeBlocks(widget, 'Teaching widget at 200% text size with adjusted spacing');
   } finally {
-    await spacing.evaluate((style) => style.remove());
+    await spacing.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
   }
 }
 
