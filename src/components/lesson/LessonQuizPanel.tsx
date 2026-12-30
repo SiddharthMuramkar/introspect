@@ -358,7 +358,7 @@ export function LessonQuizPanel({
             tabIndex={-1}
             data-testid="quiz-progress-indicator"
             className={isLesson
-              ? 'text-note font-semibold text-ink-muted tabular-nums'
+              ? 'text-note font-semibold text-ink-muted tabular-nums focus:outline-none'
               : 'tag bg-surface text-ink-muted tabular-nums focus:outline-none'}
           >
             Question {safeIndex + 1} of {quizQuestions.length}
