@@ -3,28 +3,36 @@ import { z } from 'zod';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
-import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
+import { examOfId } from '@/lib/content/exam-registry';
 import {
   examOfAttempt,
   requireExam,
   withExamVisibilityCache,
+  type ExamContext,
 } from '@/lib/content/exam-visibility';
 import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import type { SurfaceStatePatchResponse } from '@/lib/contracts';
+import type { PersistedSurfaceDTO, SurfaceStatePatchResponse } from '@/lib/contracts';
 import { findForbiddenSecretKeyPath } from '@/lib/a2ui/redaction';
 import {
   applyLearnerDraftMerge,
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
+import {
+  buildAddressExamCitationPolicy,
+  projectSurfaceForSharedLesson,
+} from '@/lib/a2ui/shared-lesson-projection';
 import { patchProductionSurfaceWithRevision } from '@/lib/a2ui/surface-store';
 import { getServerClock } from '@/lib/testing/adapters';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
-import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
+import {
+  getTutorSessionForLearner,
+  listTutorSessionCitations,
+} from '@/lib/db/tutor-sessions';
 import { touchLessonWorkedForExam } from '@/lib/lesson/progress';
 
 export const dynamic = 'force-dynamic';
@@ -149,7 +157,7 @@ export async function PATCH(
   try {
     return await withExamVisibilityCache(async () => {
       const pool = await getDbPool();
-      let resolvedLessonExamCode: ExamCode | null = null;
+      let resolvedLessonExamCtx: ExamContext | null = null;
       if (prodSession.sessionKind === 'lesson') {
         if (!prodSession.lessonId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
@@ -163,7 +171,7 @@ export async function PATCH(
         if (!examCtx) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
-        resolvedLessonExamCode = examCtx.examCode;
+        resolvedLessonExamCtx = examCtx;
       } else if (prodSession.sessionKind === 'debrief') {
         if (!prodSession.attemptId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
@@ -221,7 +229,42 @@ export async function PATCH(
         return NextResponse.json({ error: `Surface "${surfaceId}" not found` }, { status: 404 });
       }
 
+      const projectForSharedLesson = async (
+        surface: PersistedSurfaceDTO,
+        rawState: Record<string, unknown>
+      ): Promise<{ surface: PersistedSurfaceDTO; state: Record<string, unknown> }> => {
+        if (
+          prodSession.sessionKind === 'lesson' &&
+          prodSession.lessonId &&
+          resolvedLessonExamCtx &&
+          resolvedLessonExamCtx.examCode !== examOfId(prodSession.lessonId)
+        ) {
+          const homeExamCode = examOfId(prodSession.lessonId);
+          const sessionCitations = await listTutorSessionCitations(prodSession.id);
+          const policy = buildAddressExamCitationPolicy({
+            addressExamCode: resolvedLessonExamCtx.examCode,
+            homeExamCode,
+            addressContract: resolvedLessonExamCtx.contract,
+          });
+          const projectedSurface = projectSurfaceForSharedLesson(surface, {
+            policy,
+            sessionCitations,
+          });
+          return {
+            surface: projectedSurface,
+            state:
+              projectedSurface.state ??
+              extractSurfaceState(projectedSurface.createSurfaceMessage),
+          };
+        }
+        return { surface, state: rawState };
+      };
+
       if (patchRes.status === 'conflict') {
+        const projected = await projectForSharedLesson(
+          patchRes.currentSurface,
+          patchRes.currentState
+        );
         const conflictBody: SurfaceStatePatchResponse = {
           ok: false,
           conflict: true,
@@ -229,8 +272,8 @@ export async function PATCH(
           surfaceId,
           revision: patchRes.currentRevision,
           currentRevision: patchRes.currentRevision,
-          currentState: patchRes.currentState,
-          surface: patchRes.currentSurface,
+          currentState: projected.state,
+          surface: projected.surface,
         };
         return NextResponse.json(conflictBody, { status: 409 });
       }
@@ -243,17 +286,18 @@ export async function PATCH(
         await touchLessonWorkedForExam(pool, {
           learnerId: learner.learnerId,
           lessonId: prodSession.lessonId,
-          examCode: resolvedLessonExamCode ?? examOfId(prodSession.lessonId),
+          examCode: resolvedLessonExamCtx?.examCode ?? examOfId(prodSession.lessonId),
           now: getServerClock().now(),
         });
       }
 
+      const projected = await projectForSharedLesson(patchRes.surface, patchRes.state);
       const okBody: SurfaceStatePatchResponse = {
         ok: true,
         surfaceId,
         revision: patchRes.revision,
-        state: patchRes.state,
-        surface: patchRes.surface,
+        state: projected.state,
+        surface: projected.surface,
       };
       return NextResponse.json(okBody, { status: 200 });
     });

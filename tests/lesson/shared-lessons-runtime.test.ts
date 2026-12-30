@@ -108,6 +108,7 @@ import {
 import { GET as lessonSessionGet } from '@/app/api/lesson/session/route';
 import { POST as lessonProgressPost } from '@/app/api/lesson/progress/route';
 import { POST as a2uiRpcPost } from '@/app/api/a2ui/rpc/route';
+import { PATCH as a2uiSurfaceStatePatch } from '@/app/api/a2ui/surfaces/[surfaceId]/state/route';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const APP_ORIGIN = 'http://127.0.0.1:3207';
@@ -2753,6 +2754,302 @@ describe('Shared Lessons runtime Postgres integration (#207)', () => {
       outcome.results.lessonOrderById
     );
     expect(primaryStep?.lessonId).toBe(DEMO_OWN_LESSON_ID);
+  });
+
+  it('projects PATCH /api/a2ui/surfaces/[surfaceId]/state responses on non-home Shared Lessons for both 200 and 409 without mutating persisted DB state', async () => {
+    setPineconeAdapter(createInMemoryPineconeAdapter(CHUNKS));
+
+    const learner = await upsertLearnerByWorkOsUserId(
+      'wos_shared_patch_proj',
+      'shared-patch-proj@example.com'
+    );
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email ?? 'shared-patch-proj@example.com',
+    });
+
+    const sessionRes = await lessonSessionGet(
+      new Request(
+        `${APP_ORIGIN}/api/lesson/session?lessonId=${SHARED_LESSON_ID}&exam=demo-f`,
+        {
+          method: 'GET',
+          headers: { cookie: cookieHeader(token) },
+        }
+      )
+    );
+    expect(sessionRes.status).toBe(200);
+    const sessionPayload = await sessionRes.json();
+
+    const simSurface = sessionPayload.surfaces.find(
+      (s: PersistedSurfaceDTO) => s.widgetKind === 'simulation_lab'
+    ) as PersistedSurfaceDTO;
+    const chkSurface = sessionPayload.surfaces.find(
+      (s: PersistedSurfaceDTO) => s.widgetKind === 'concept_check'
+    ) as PersistedSurfaceDTO;
+    expect(simSurface).toBeTruthy();
+    expect(chkSurface).toBeTruthy();
+
+    const homeGuideIndex = sessionPayload.citations.find(
+      (c: CitationRecord) => c.docSlug === 'exam-guide/ccar-f-v1.2'
+    )?.index;
+    const toolUseIndex = sessionPayload.citations.find(
+      (c: CitationRecord) => c.docSlug === 'platform/how-tool-use-works'
+    )?.index;
+    expect(homeGuideIndex).toBeTruthy();
+    expect(toolUseIndex).toBeTruthy();
+
+    // 1. ConceptCheck draft PATCH (200) under `exam: 'demo-f'` strips taskStatement & Home-only citations
+    const chkPatch200Res = await a2uiSurfaceStatePatch(
+      new Request(
+        `${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(chkSurface.surfaceId)}/state`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: cookieHeader(token),
+            origin: APP_ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: sessionPayload.sessionId,
+            expectedRevision: chkSurface.revision,
+            patch: { selectedOptionId: 'opt_k7m2p9x4' },
+            exam: 'demo-f',
+          }),
+        }
+      ),
+      { params: Promise.resolve({ surfaceId: chkSurface.surfaceId }) }
+    );
+    expect(chkPatch200Res.status).toBe(200);
+    const chkPatch200 = await chkPatch200Res.json();
+    expect(chkPatch200.ok).toBe(true);
+    expect(chkPatch200.state).toEqual(chkPatch200.surface.state);
+    expect(
+      (chkPatch200.surface.createSurfaceMessage.createSurface.components[0] as Record<
+        string,
+        unknown
+      >).taskStatement
+    ).toBe('');
+    expect(chkPatch200.state.citations).not.toContain(homeGuideIndex);
+    expect(chkPatch200.state.citations).toContain(toolUseIndex);
+    expect(chkPatch200.surface.state.citations).not.toContain(homeGuideIndex);
+    expect(chkPatch200.surface.state.citations).toContain(toolUseIndex);
+    expect(JSON.stringify(chkPatch200)).not.toMatch(/Exam\s+objectives?/i);
+
+    // Grade ConceptCheck via RPC (bumps revision & writes Home-guide citation index into persisted grading.citationIndices)
+    const chkRpcRes = await a2uiRpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          cookie: cookieHeader(token),
+          origin: APP_ORIGIN,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: sessionPayload.sessionId,
+          surfaceId: chkSurface.surfaceId,
+          submissionId: 'sub_patch_proj_chk',
+          fn: 'checkConceptAnswer',
+          args: { selectedOptionId: 'opt_k7m2p9x4' },
+          exam: 'demo-f',
+        }),
+      })
+    );
+    expect(chkRpcRes.status).toBe(200);
+
+    // 2. ConceptCheck stale-revision PATCH (409) under `exam: 'demo-f'` returns projected surface & currentState (including grading.citationIndices)
+    const chkPatch409Res = await a2uiSurfaceStatePatch(
+      new Request(
+        `${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(chkSurface.surfaceId)}/state`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: cookieHeader(token),
+            origin: APP_ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: sessionPayload.sessionId,
+            expectedRevision: 1,
+            patch: { selectedOptionId: 'opt_r4n8v2q6' },
+            exam: 'demo-f',
+          }),
+        }
+      ),
+      { params: Promise.resolve({ surfaceId: chkSurface.surfaceId }) }
+    );
+    expect(chkPatch409Res.status).toBe(409);
+    const chkPatch409 = await chkPatch409Res.json();
+    expect(chkPatch409.ok).toBe(false);
+    expect(chkPatch409.conflict).toBe(true);
+    expect(chkPatch409.currentState).toEqual(chkPatch409.surface.state);
+    expect(
+      (chkPatch409.surface.createSurfaceMessage.createSurface.components[0] as Record<
+        string,
+        unknown
+      >).taskStatement
+    ).toBe('');
+    expect(chkPatch409.currentState.citations).not.toContain(homeGuideIndex);
+    expect(chkPatch409.currentState.citations).toContain(toolUseIndex);
+    expect(chkPatch409.currentState.grading.citationIndices).not.toContain(homeGuideIndex);
+    expect(chkPatch409.currentState.grading.citationIndices).toContain(toolUseIndex);
+    expect(chkPatch409.surface.state.grading.citationIndices).not.toContain(homeGuideIndex);
+    expect(chkPatch409.surface.state.grading.citationIndices).toContain(toolUseIndex);
+
+    // 3. Step SimulationLab to populate persisted "Exam objective 1.1 trap:" traces, then PATCH (200 & 409)
+    const simStep1Res = await a2uiRpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          cookie: cookieHeader(token),
+          origin: APP_ORIGIN,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: sessionPayload.sessionId,
+          surfaceId: simSurface.surfaceId,
+          submissionId: 'sub_patch_proj_sim_1',
+          fn: 'stepSimulation',
+          args: { action: 'step', event: 'send_user_request' },
+          exam: 'demo-f',
+        }),
+      })
+    );
+    expect(simStep1Res.status).toBe(200);
+    const simStep2Res = await a2uiRpcPost(
+      new Request(`${APP_ORIGIN}/api/a2ui/rpc`, {
+        method: 'POST',
+        headers: {
+          cookie: cookieHeader(token),
+          origin: APP_ORIGIN,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: sessionPayload.sessionId,
+          surfaceId: simSurface.surfaceId,
+          submissionId: 'sub_patch_proj_sim_2',
+          fn: 'stepSimulation',
+          args: { action: 'step', event: 'inject_parse_text_antipattern' },
+          exam: 'demo-f',
+        }),
+      })
+    );
+    expect(simStep2Res.status).toBe(200);
+    const simStep2Body = await simStep2Res.json();
+
+    // SimulationLab PATCH (200) under `exam: 'demo-f'` strips all "Exam objective(s) ..." & Home citations
+    const simPatch200Res = await a2uiSurfaceStatePatch(
+      new Request(
+        `${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(simSurface.surfaceId)}/state`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: cookieHeader(token),
+            origin: APP_ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: sessionPayload.sessionId,
+            expectedRevision: simStep2Body.revision,
+            patch: {
+              config: {
+                requireIdentityGate: false,
+                learnerNotes: 'Testing stop_reason draft sync',
+              },
+            },
+            exam: 'demo-f',
+          }),
+        }
+      ),
+      { params: Promise.resolve({ surfaceId: simSurface.surfaceId }) }
+    );
+    expect(simPatch200Res.status).toBe(200);
+    const simPatch200 = await simPatch200Res.json();
+    expect(simPatch200.ok).toBe(true);
+    expect(simPatch200.state).toEqual(simPatch200.surface.state);
+    expect(simPatch200.state.notes).toBe('Testing stop_reason draft sync');
+    expect(simPatch200.state.machine.trace.length).toBeGreaterThan(0);
+    expect(JSON.stringify(simPatch200)).not.toMatch(/Exam\s+objectives?/i);
+    expect(simPatch200.state.citations).not.toContain(homeGuideIndex);
+    expect(simPatch200.state.citations).toContain(toolUseIndex);
+    expect(simPatch200.surface.state.citations).not.toContain(homeGuideIndex);
+    expect(simPatch200.surface.state.citations).toContain(toolUseIndex);
+
+    // SimulationLab stale-revision PATCH (409) under `exam: 'demo-f'` returns projected surface & currentState
+    const simPatch409Res = await a2uiSurfaceStatePatch(
+      new Request(
+        `${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(simSurface.surfaceId)}/state`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: cookieHeader(token),
+            origin: APP_ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: sessionPayload.sessionId,
+            expectedRevision: 1,
+            patch: { notes: 'Stale draft update' },
+            exam: 'demo-f',
+          }),
+        }
+      ),
+      { params: Promise.resolve({ surfaceId: simSurface.surfaceId }) }
+    );
+    expect(simPatch409Res.status).toBe(409);
+    const simPatch409 = await simPatch409Res.json();
+    expect(simPatch409.ok).toBe(false);
+    expect(simPatch409.conflict).toBe(true);
+    expect(simPatch409.currentState).toEqual(simPatch409.surface.state);
+    expect(simPatch409.currentState.machine.trace.length).toBeGreaterThan(0);
+    expect(JSON.stringify(simPatch409)).not.toMatch(/Exam\s+objectives?/i);
+    expect(simPatch409.currentState.citations).not.toContain(homeGuideIndex);
+    expect(simPatch409.currentState.citations).toContain(toolUseIndex);
+    expect(simPatch409.surface.state.citations).not.toContain(homeGuideIndex);
+    expect(simPatch409.surface.state.citations).toContain(toolUseIndex);
+
+    // 4. Persisted DB rows MUST remain unmutated (preserving Home copy & citations for Architect Foundations)
+    const rawDbSurfaces = await pool.query<{
+      surface_id: string;
+      public_snapshot_json: string;
+      state_json: string;
+    }>(
+      `SELECT surface_id, public_snapshot_json, state_json
+         FROM surfaces
+        WHERE session_id = $1`,
+      [sessionPayload.sessionId]
+    );
+    const rawSim = rawDbSurfaces.rows.find((r) => r.surface_id === simSurface.surfaceId);
+    const rawChk = rawDbSurfaces.rows.find((r) => r.surface_id === chkSurface.surfaceId);
+    expect(rawSim?.public_snapshot_json).toContain('Exam objective 1.1');
+    expect(rawSim?.state_json).toContain('Exam objective 1.1 trap:');
+    expect(rawChk?.public_snapshot_json).toContain('"taskStatement":"1.1"');
+    expect(JSON.parse(rawChk!.state_json).grading.citationIndices).toContain(homeGuideIndex);
+
+    // 5. Home exam (`exam: 'ccar-f'`) PATCH keeps verbatim Home text & Home-guide citations untouched
+    const homePatch409Res = await a2uiSurfaceStatePatch(
+      new Request(
+        `${APP_ORIGIN}/api/a2ui/surfaces/${encodeURIComponent(simSurface.surfaceId)}/state`,
+        {
+          method: 'PATCH',
+          headers: {
+            cookie: cookieHeader(token),
+            origin: APP_ORIGIN,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: sessionPayload.sessionId,
+            expectedRevision: 1,
+            patch: { notes: 'Home stale check' },
+            exam: 'ccar-f',
+          }),
+        }
+      ),
+      { params: Promise.resolve({ surfaceId: simSurface.surfaceId }) }
+    );
+    expect(homePatch409Res.status).toBe(409);
+    const homePatch409 = await homePatch409Res.json();
+    expect(JSON.stringify(homePatch409.surface)).toContain('Exam objective 1.1');
+    expect(homePatch409.currentState.citations).toContain(homeGuideIndex);
   });
 
   it('falls back to address-exam-allowed session preload citations when lesson_step_sources is empty for a copy', async () => {
