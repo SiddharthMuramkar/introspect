@@ -36,12 +36,26 @@ import type {
   DebriefSummaryDTO,
 } from '@/lib/debrief/types';
 import { parseTeachingBeats, type OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import {
+  SHA256_HEX_RE,
+  assertGoldenFilesMatchManifest,
+  sha256Hex,
+  type PromptGoldenManifest,
+} from '../baselines/ccar-f-prompts/helpers';
 
 /**
  * The exact text the model receives, recorded from c1730c7 before the prompt was split into
- * sections. After a wording change on purpose, run this file with `-u` and read the diff.
+ * sections. Protected as read-only strict-equality Architect Foundations baselines pinned by
+ * SHA-256 manifest (#203) so `vitest -u` can never overwrite them on disk.
  */
 const GOLDEN_DIR = path.join(import.meta.dirname, 'prompt-golden');
+const GOLDEN_MANIFEST_PATH = path.resolve(
+  import.meta.dirname,
+  '../baselines/ccar-f-prompts/prompt-golden-manifest.json'
+);
+const GOLDEN_MANIFEST = JSON.parse(
+  fs.readFileSync(GOLDEN_MANIFEST_PATH, 'utf8')
+) as PromptGoldenManifest;
 
 const FIXED_NOW = new Date('2026-12-28T00:00:00.000Z');
 beforeAll(() => {
@@ -583,8 +597,32 @@ const CASES: Record<string, () => string> = {
 };
 
 describe('exact prompt text', () => {
-  it.each(Object.keys(CASES))('%s', async (name) => {
-    await expect(CASES[name]()).toMatchFileSnapshot(path.join(GOLDEN_DIR, `${name}.txt`));
+  it.each(Object.keys(CASES))('%s', (name) => {
+    const fileName = `${name}.txt`;
+    const expected = fs.readFileSync(path.join(GOLDEN_DIR, fileName), 'utf8');
+    const actual = CASES[name]();
+    expect(actual).toBe(expected);
+
+    const expectedSha = GOLDEN_MANIFEST.files[fileName];
+    expect(expectedSha).toMatch(SHA256_HEX_RE);
+    expect(sha256Hex(expected)).toBe(expectedSha);
+    expect(sha256Hex(actual)).toBe(expectedSha);
+  });
+
+  it('pins all 28 golden files on disk and in rendered output against the committed SHA-256 manifest', () => {
+    expect(GOLDEN_MANIFEST.totalFiles).toBe(28);
+    expect(Object.keys(CASES)).toHaveLength(28);
+    expect(Object.keys(GOLDEN_MANIFEST.files)).toHaveLength(28);
+
+    const renderedCases: Record<string, string> = {};
+    for (const [name, render] of Object.entries(CASES)) {
+      renderedCases[name] = render();
+    }
+    assertGoldenFilesMatchManifest({
+      goldenDir: GOLDEN_DIR,
+      expectedFiles: GOLDEN_MANIFEST.files,
+      renderedCases,
+    });
   });
 });
 
