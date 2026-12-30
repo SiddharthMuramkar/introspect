@@ -913,16 +913,16 @@ export function LessonStepContent({
         ))}
 
         {extraSurfaces.length > 0 && (
-          <div
+          <section
             aria-labelledby="another-way-heading"
             data-testid="extra-widgets-region"
-            className="flex flex-col gap-5 border-t border-line pt-5"
+            className="flex flex-col gap-3 border-t border-line bg-surface-pane pt-3"
           >
             <h3
               id="another-way-heading"
               tabIndex={-1}
               data-testid="another-way-heading"
-              className="text-lead font-semibold text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="text-note font-medium text-ink-muted"
             >
               Another way to see it
             </h3>
@@ -944,7 +944,7 @@ export function LessonStepContent({
                 />
               </div>
             ))}
-          </div>
+          </section>
         )}
       </section>
 

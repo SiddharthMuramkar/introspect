@@ -704,23 +704,20 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     }
   });
 
-  it('hides refund-lab "Enforced" / "Warning only" / "Prompt only" badges until Check rules, then reveals them and hides again on Reset', () => {
+  it('hides refund-lab "Enforced" / "Warning only" / "Prompt only" labels until Check rules, then reveals them and hides again on Reset', () => {
     const compiled = compileSimulationLabSurface({
-      surfaceId: 'sim_refund_badges',
+      surfaceId: 'sim_refund_labels',
       archetype: 'hook_lifecycle',
       config: DEFAULT_SIMULATION_CONFIG,
     });
 
-    // 1. Before Check rules: NO enforcement badges on the 3 refund radio cards
+    // 1. Before Check rules: NO enforcement labels on the 3 refund radio choices
     const beforeHtml = renderSimSurfaceHtml(compiled.createSurfaceMessage);
     expect(beforeHtml).not.toContain('>Enforced<');
     expect(beforeHtml).not.toContain('>Warning only<');
-    // Note: "Prompt only" appears as the radio option's label text, NOT as a rounded-full pill badge
-    expect(beforeHtml).not.toMatch(/rounded-full[^>]*>Prompt only<\/span>/);
-    expect(beforeHtml).not.toMatch(/rounded-full[^>]*>Enforced<\/span>/);
-    expect(beforeHtml).not.toMatch(/rounded-full[^>]*>Warning only<\/span>/);
+    expect(beforeHtml.match(/>Prompt only</g)).toHaveLength(1);
 
-    // 2. After Check rules: badges appear
+    // 2. After Check rules: labels appear
     const checked = executeDeclarativeSimulationStep({
       archetype: 'hook_lifecycle',
       currentMachine: compiled.state.machine as SimulationMachineState,
@@ -730,18 +727,18 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       nowIso: NOW_ISO,
     });
     const afterSurface = compileSimulationLabSurface({
-      surfaceId: 'sim_refund_badges',
+      surfaceId: 'sim_refund_labels',
       archetype: 'hook_lifecycle',
       config: checked.config,
       machine: checked.machine,
       lastRun: checked.lastRun,
     });
     const afterHtml = renderSimSurfaceHtml(afterSurface.createSurfaceMessage);
-    expect(afterHtml).toMatch(/rounded-full[^>]*>Enforced<\/span>/);
-    expect(afterHtml).toMatch(/rounded-full[^>]*>Warning only<\/span>/);
-    expect(afterHtml).toMatch(/rounded-full[^>]*>Prompt only<\/span>/);
+    expect(afterHtml).toContain('>Enforced<');
+    expect(afterHtml).toContain('>Warning only<');
+    expect(afterHtml.match(/>Prompt only</g)).toHaveLength(2);
 
-    // 3. After Reset: lastRun is null and badges hide again
+    // 3. After Reset: lastRun is null and labels hide again
     const reset = executeDeclarativeSimulationStep({
       archetype: 'hook_lifecycle',
       currentMachine: checked.machine,
@@ -754,16 +751,16 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     });
     expect(reset.lastRun).toBeNull();
     const resetSurface = compileSimulationLabSurface({
-      surfaceId: 'sim_refund_badges',
+      surfaceId: 'sim_refund_labels',
       archetype: 'hook_lifecycle',
       config: reset.config,
       machine: reset.machine,
       lastRun: reset.lastRun,
     });
     const resetHtml = renderSimSurfaceHtml(resetSurface.createSurfaceMessage);
-    expect(resetHtml).not.toMatch(/rounded-full[^>]*>Enforced<\/span>/);
-    expect(resetHtml).not.toMatch(/rounded-full[^>]*>Warning only<\/span>/);
-    expect(resetHtml).not.toMatch(/rounded-full[^>]*>Prompt only<\/span>/);
+    expect(resetHtml).not.toContain('>Enforced<');
+    expect(resetHtml).not.toContain('>Warning only<');
+    expect(resetHtml.match(/>Prompt only</g)).toHaveLength(1);
   });
 
   it('keeps #100 choice-type header row removed and keeps Lessons 1.1.2, 2.1.2, 4.2.3, and 5.1.2 synced with on-screen simulator labels (#93)', () => {

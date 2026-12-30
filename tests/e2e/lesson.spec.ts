@@ -1246,6 +1246,8 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(feedback).toContainText('try once more');
     await expect(wrong.locator('input')).toBeDisabled();
     await expect(wrong.locator('input')).not.toBeChecked();
+    await expect(wrong.getByText('Tried', { exact: true })).toBeVisible();
+    await expect(wrong).toHaveCSS('opacity', '1');
     const borderOf = (option: typeof wrong) =>
       option.evaluate((el) => getComputedStyle(el).borderTopColor);
     expect(await borderOf(wrong)).not.toBe(await borderOf(right));

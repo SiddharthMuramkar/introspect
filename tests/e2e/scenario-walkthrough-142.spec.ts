@@ -578,13 +578,12 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
     await row1Toggle.click();
     await expect(widget.getByTestId('scenario-history-details-0')).not.toHaveAttribute('open', '');
     await expect(widget.getByTestId('scenario-history-details-1')).toHaveAttribute('open', '');
-    const row1InView = await widget.getByTestId('scenario-history-entry-1').evaluate((li) => {
-      const pane = li.closest('[data-testid="lesson-teaching-pane"]') as HTMLElement | null;
+    await expect.poll(() => row1Toggle.evaluate((summary) => {
+      const pane = summary.closest('[data-testid="lesson-teaching-pane"]');
       const bounds = pane ? pane.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-      const r = li.getBoundingClientRect();
-      return r.top >= bounds.top - 2 && r.top <= bounds.bottom;
-    });
-    expect(row1InView).toBe(true);
+      const rect = summary.getBoundingClientRect();
+      return rect.top >= bounds.top - 2 && rect.bottom <= bounds.bottom + 2;
+    })).toBe(true);
 
     // Go back to Step 2 -> Decision 2 outcome at top with label "Decision outcome" (since Decision 3 exists!),
     // complete box below, and timeline rows 1 & 3!

@@ -582,10 +582,11 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
       expect(dagHtml).toContain(`data-testid="arch-node-${node.id}"`);
     }
 
-    // Forward edges and back-edges are both represented and visibly distinct
+    // Forward edges and back-edges are both selectable, with direction identified for learners
     expect(dagHtml).toContain('data-edge-direction="forward"');
     expect(dagHtml).toContain('data-edge-direction="back"');
-    expect(dagHtml).toMatch(/border-dashed/);
+    expect(dagHtml).toMatch(/<button[^>]+data-edge-direction="back"/);
+    expect(dagText).toContain('Returns to');
 
     // Nothing is selected yet: one line of help, no inspector, and no filled button competing with Next step
     expect(dagHtml).not.toContain('data-testid="ask-tutor-node-');
@@ -628,6 +629,7 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(seqHtml).toContain('data-flow-direction="top-to-bottom"');
     expect(seqHtml).toContain('data-edge-direction="forward"');
     expect(seqHtml).toContain('data-edge-direction="back"');
+    expect(stripTagsToVisibleText(seqHtml)).toContain('returns earlier');
     expect(seqHtml).not.toContain('data-testid="ask-tutor-node-');
     expect(seqHtml).not.toContain('data-testid="ask-tutor-edge-');
     expect(seqHtml).not.toContain('data-testid="architecture-ask-about-selected"');

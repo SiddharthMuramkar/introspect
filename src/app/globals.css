@@ -94,6 +94,8 @@
   --text-ui--line-height: 1.5;
   --text-note: 0.8125rem;
   --text-note--line-height: 1.5;
+  --text-reading-code: 0.9em;
+  --text-reading-code-fallback: 0.875em;
 }
 
 /*
@@ -746,18 +748,23 @@
     vertical-align: baseline;
   }
 
-  :where(.lesson-reading-prose, .lesson-step-picker, .lesson-quiz-prose, [aria-labelledby="another-way-heading"])
-    :is(code.prose-code, .prose-tutor code):not(pre code) {
+  :where(
+    .lesson-reading-prose,
+    .lesson-step-picker,
+    .lesson-quiz-prose,
+    .teaching-widget,
+    [aria-labelledby="another-way-heading"]
+  ) :is(code.prose-code, .prose-tutor code):not(pre code) {
     padding: 0.04em 0.22em;
     border: 0;
     border-radius: 0.2em;
-    font-size: 0.9em;
+    font-size: var(--text-reading-code);
     font-size-adjust: from-font;
     letter-spacing: normal;
     vertical-align: baseline;
 
     @supports not (font-size-adjust: from-font) {
-      font-size: 0.875em;
+      font-size: var(--text-reading-code-fallback);
     }
   }
 
@@ -1016,6 +1023,83 @@
     outline: none;
   }
 
+  .widget-source {
+    min-block-size: 1.5rem;
+  }
+
+  /* Teaching controls share a readable row treatment and expandable targets. */
+  .teaching-target,
+  .teaching-widget .widget-source,
+  .choice.teaching-choice,
+  .diagram-part {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+      min-inline-size: 2.5rem;
+    }
+  }
+
+  .teaching-widget .widget-tutor-note {
+    border-block: 0;
+    border-inline-end: 0;
+    border-radius: 0;
+  }
+
+  .choice.teaching-choice {
+    gap: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    border-color: transparent transparent var(--color-line);
+    border-radius: 0;
+
+    :is(input[type="radio"], input[type="checkbox"]):disabled {
+      opacity: 1;
+    }
+  }
+
+  .choice.teaching-choice:has(:checked):not([data-result]) {
+    border-color: transparent transparent var(--color-accent);
+    background-color: var(--color-raised-pressed);
+  }
+
+  .choice.teaching-choice:is([data-result="right"], [data-result="missed"]) {
+    border-color: var(--color-ok);
+  }
+
+  .choice.teaching-choice:is([data-result="wrong"], [data-result="tried"]) {
+    border-color: var(--color-bad);
+  }
+
+  .diagram-part {
+    border: 1px solid transparent;
+    border-bottom-color: var(--color-line-strong);
+    background-color: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .diagram-part:hover {
+    background-color: var(--color-raised-hover);
+  }
+
+  .diagram-part[data-edge-direction="back"] {
+    border-color: var(--color-line-strong);
+    border-style: dashed;
+  }
+
+  .diagram-part[aria-current="true"] {
+    border-color: var(--color-accent);
+    background-color: var(--color-raised-pressed);
+  }
+
+  .diagram-part[data-trace-active="true"] {
+    border-inline-start: 3px solid var(--color-accent);
+  }
+
+  .diagram-part[data-edge-direction="back"][data-trace-active="true"] {
+    border-inline-start-style: dashed;
+  }
+
   /* 1rem keeps iOS from zooming in when the field takes focus. */
   .field {
     min-block-size: 2.75rem;
@@ -1263,6 +1347,27 @@
   .tab:is([aria-selected="true"], [aria-pressed="true"]),
   .btn-secondary:is([aria-pressed="true"], [aria-expanded="true"]) {
     border-color: Highlight;
+  }
+
+  .diagram-part {
+    border-color: ButtonBorder;
+  }
+
+  .diagram-part:is([aria-current="true"], [data-trace-active="true"]),
+  .teaching-choice[data-result] {
+    border-color: Highlight;
+  }
+
+  .teaching-choice[data-result="missed"] {
+    border-style: dashed;
+  }
+
+  .simulation-meter {
+    border: 1px solid ButtonBorder;
+  }
+
+  .simulation-meter > span {
+    background-color: Highlight;
   }
 
   :focus-visible,
