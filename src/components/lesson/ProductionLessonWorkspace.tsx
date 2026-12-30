@@ -127,7 +127,6 @@ import {
   LESSON_BOTTOM_BAR_ROW_CLASS,
   LESSON_BOTTOM_BAR_SHELL_CLASS,
   LESSON_NAVIGATION_CONTROLS_CLASS,
-  LESSON_SCROLL_PADDING_CLASS,
   TUTOR_COMPOSER_SHELL_CLASS,
   TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
@@ -482,66 +481,58 @@ export function LessonWorkspaceHeader({
 
   return (
     <header
-      className="border-b border-line pb-2.5"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-line pb-3"
       data-release-id={pinnedReleaseId || undefined}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
-        {topicTitle && (
-          <p
-            data-testid="lesson-topic-context"
-            className="order-1 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-note leading-snug text-ink-faint sm:order-none"
-          >
-            {!isGuest && topicId ? (
-              <Link
-                href={`/topics/${encodeURIComponent(topicId)}`}
-                data-testid="lesson-topic-link"
-                className="text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
-              >
-                {topicTitle}
-              </Link>
-            ) : (
-              <span data-testid="lesson-topic-name" className="text-ink-muted">
-                {topicTitle}
-              </span>
-            )}
-            {showPositionInTopic && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span data-testid="lesson-topic-position" className="tabular-nums">
-                  Lesson {lessonPositionInTopic} of {topicLessonCount}
-                </span>
-              </>
-            )}
-          </p>
-        )}
-
-        {topicTitle && (
-          <span aria-hidden="true" className="hidden text-note text-ink-faint sm:inline">
-            /
-          </span>
-        )}
-
-        <h1
-          className={`${
-            topicTitle ? 'order-3 col-span-2 sm:order-none sm:col-span-1' : 'order-1'
-          } min-w-0 text-ui leading-snug font-medium text-ink-muted`}
+      {topicTitle && (
+        <div
+          data-testid="lesson-topic-context"
+          className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2 text-note leading-snug text-ink-faint"
         >
-          {displayLessonTitle}
-        </h1>
+          {!isGuest && topicId ? (
+            <Link
+              href={`/topics/${encodeURIComponent(topicId)}`}
+              data-testid="lesson-topic-link"
+              className="inline-flex min-h-11 max-w-full items-center rounded-sm font-medium text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink sm:pointer-fine:min-h-10"
+            >
+              <span className="min-w-0 wrap-anywhere">{topicTitle}</span>
+            </Link>
+          ) : (
+            <span data-testid="lesson-topic-name" className="max-w-full wrap-anywhere text-ink-muted">
+              {topicTitle}
+            </span>
+          )}
+          {showPositionInTopic && (
+            <span className="inline-flex gap-2 tabular-nums">
+              <span aria-hidden="true">·</span>
+              <span data-testid="lesson-topic-position">
+                Lesson {lessonPositionInTopic} of {topicLessonCount}
+              </span>
+            </span>
+          )}
+        </div>
+      )}
 
-        <LessonStepMenu
-          beats={beats}
-          totalBeats={totalBeats}
-          currentBeatIndex={currentBeatIndex}
-          lessonView={lessonView}
-          disabled={progressBusy}
-          hasQuiz={hasQuiz}
-          quizDisabled={quizDisabled}
-          onSelectStep={onGoToStep}
-          onSelectQuiz={onSelectQuiz}
-          className="order-2 justify-self-end sm:order-none sm:ml-auto"
-        />
-      </div>
+      <h1
+        className={`min-w-0 text-balance wrap-anywhere text-ui leading-snug font-semibold text-ink ${
+          topicTitle ? 'col-span-2 row-start-2 sm:col-span-1' : 'col-start-1 row-start-1'
+        }`}
+      >
+        {displayLessonTitle}
+      </h1>
+
+      <LessonStepMenu
+        beats={beats}
+        totalBeats={totalBeats}
+        currentBeatIndex={currentBeatIndex}
+        lessonView={lessonView}
+        disabled={progressBusy}
+        hasQuiz={hasQuiz}
+        quizDisabled={quizDisabled}
+        onSelectStep={onGoToStep}
+        onSelectQuiz={onSelectQuiz}
+        className="col-start-2 row-start-1 min-w-0 max-w-[40vw] justify-self-end sm:row-span-2"
+      />
     </header>
   );
 }
@@ -622,7 +613,7 @@ export function LessonPersistentBottomBar({
     lessonCompleted && !quizRetakeInProgress && quizQuestions.length > 0 && allQuizGraded;
 
   const errorBanner = progressSignedOut ? (
-    <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
+    <p role="alert" data-testid="step-navigation-error" className="w-full border-t border-line px-2 py-1 text-center text-note wrap-anywhere text-bad [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center sm:pointer-fine:[&_a]:min-h-0">
       <SignedOutInlineMessage signInHref={signInHref} onPrepareSignIn={onPrepareSignIn} />
     </p>
   ) : progressError ? (
@@ -835,11 +826,11 @@ export function LessonStepContent({
     <>
       {/* Step Teaching Text */}
       {currentBeat?.learner && (
-        <section aria-label="Step explanation" className="space-y-2">
+        <section aria-label="Step explanation" className="lesson-reading-prose min-w-0 space-y-2.5">
           <h2
             ref={stepHeadingRef}
             tabIndex={-1}
-            className="font-display text-display text-balance text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="font-display text-display text-balance wrap-anywhere text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             data-testid="step-title"
           >
             <InlineText text={currentBeat.learner.title} />
@@ -854,9 +845,9 @@ export function LessonStepContent({
           {currentBeat.learner.tryIt && (
             <div
               data-testid="step-try-it"
-              className="mt-4 mb-1 flex items-start gap-2.5 border-l-2 border-line-strong py-0.5 pl-3.5 text-ui leading-snug text-ink"
+              className="mt-4 mb-1 border-s-2 border-line-strong py-0.5 ps-3.5 text-ui text-ink-body"
             >
-              <p className="min-w-0 leading-snug">
+              <p className="max-w-[68ch] text-pretty wrap-anywhere">
                 <span className="font-semibold text-ink">Try it.</span>{' '}
                 <InlineText text={currentBeat.learner.tryIt} />
               </p>
@@ -4808,7 +4799,7 @@ export function ProductionLessonWorkspace({
       inert={sheetCoversLesson}
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="lesson-reading-frame relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div
           ref={lessonScrollRef}
           tabIndex={-1}
@@ -4837,7 +4828,7 @@ export function ProductionLessonWorkspace({
               pendingManualViewScrollRef.current = null;
             }
           }}
-          className={`min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${LESSON_SCROLL_PADDING_CLASS}`}
+          className="lesson-reading-pane min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-canvas focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
         >
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-14 sm:px-7 sm:pt-3 sm:pb-16">
             <LessonWorkspaceHeader

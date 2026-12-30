@@ -466,6 +466,124 @@
     cursor: not-allowed;
   }
 
+  .lesson-step-picker {
+    inline-size: min(20rem, calc(100dvw - 1.5rem));
+    max-inline-size: none;
+
+    @supports (position-area: block-end) {
+      margin-block: 0.375rem;
+      margin-inline: 0;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline,
+        --step-picker-below, --step-picker-above;
+      position-try-order: most-height;
+      position-visibility: anchors-visible;
+      max-block-size: min(24rem, max(0px, calc(100% - 0.75rem)));
+    }
+
+    @supports not (position-area: block-end) {
+      inset: var(--step-menu-top, auto) auto var(--step-menu-bottom, auto) var(--step-menu-left, 0.75rem);
+      max-block-size: min(24rem, var(--step-menu-space, 65dvh));
+    }
+  }
+
+  .lesson-step-picker .lesson-step-picker-row {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.625rem;
+    color: var(--color-ink-muted);
+    outline-offset: -2px;
+
+    @media (width >= 40rem) and (pointer: fine) {
+      min-block-size: 2.5rem;
+    }
+  }
+
+  .lesson-step-picker-row[aria-current="step"] {
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  .lesson-step-picker-row:disabled {
+    color: var(--color-ink-faint);
+  }
+
+  .lesson-reading-frame::after {
+    flex: none;
+    block-size: 1px;
+    background-color: var(--color-line);
+    content: "";
+  }
+
+  .lesson-reading-pane {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) var(--color-canvas);
+    scroll-padding-block: 0.75rem 3rem;
+
+    @media (width < 64rem) {
+      scroll-padding-block-end: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    @media (prefers-contrast: more) {
+      scrollbar-color: var(--color-ink) var(--color-canvas);
+    }
+  }
+
+  @supports not (scrollbar-color: auto) {
+    .lesson-reading-pane::-webkit-scrollbar {
+      width: 0.5rem;
+      height: 0.5rem;
+    }
+
+    .lesson-reading-pane::-webkit-scrollbar-track {
+      background-color: var(--color-canvas);
+    }
+
+    .lesson-reading-pane::-webkit-scrollbar-thumb {
+      border-radius: 0.25rem;
+      background-color: var(--color-line-strong);
+
+      @media (prefers-contrast: more) {
+        background-color: var(--color-ink);
+      }
+    }
+  }
+
+  @supports (timeline-scope: --lesson-reading) and (animation-timeline: --lesson-reading) {
+    @media (prefers-reduced-motion: no-preference) {
+      .lesson-reading-frame {
+        timeline-scope: --lesson-reading;
+      }
+
+      .lesson-reading-pane {
+        scroll-timeline: --lesson-reading block;
+      }
+
+      .lesson-reading-frame::after {
+        background-color: var(--color-line-strong);
+        animation: lesson-reading-edge linear both;
+        animation-timeline: --lesson-reading;
+      }
+    }
+  }
+
+  .lesson-end-reading .btn-quiet {
+    min-inline-size: 2.75rem;
+    text-decoration-line: underline;
+
+    @media (pointer: coarse) {
+      min-block-size: 2.75rem;
+    }
+  }
+
+  .lesson-reading-prose .prose-tutor {
+    max-inline-size: min(68ch, 100%);
+  }
+
+  .lesson-quiz-prose p {
+    text-wrap: pretty;
+  }
+
   /* Tutor & lesson markdown */
   .prose-tutor {
     min-width: 0;
@@ -622,6 +740,21 @@
     font-size: 0.84em;
     margin-inline: 0.1em;
     vertical-align: baseline;
+  }
+
+  :where(.lesson-reading-prose, .lesson-step-picker, .lesson-quiz-prose, [aria-labelledby="another-way-heading"])
+    :is(code.prose-code, .prose-tutor code):not(pre code) {
+    padding: 0.04em 0.22em;
+    border: 0;
+    border-radius: 0.2em;
+    font-size: 0.9em;
+    font-size-adjust: from-font;
+    letter-spacing: normal;
+    vertical-align: baseline;
+
+    @supports not (font-size-adjust: from-font) {
+      font-size: 0.875em;
+    }
   }
 
   .prose-tutor pre {
@@ -952,6 +1085,21 @@
   }
 }
 
+@keyframes lesson-reading-edge {
+  from, 90% { opacity: 0.75; }
+  to { opacity: 0.4; }
+}
+
+@position-try --step-picker-below {
+  position-area: block-end span-all;
+  justify-self: center;
+}
+
+@position-try --step-picker-above {
+  position-area: block-start span-all;
+  justify-self: center;
+}
+
 .lesson-navigation-controls.glass-chrome {
   display: flex;
   align-items: center;
@@ -1009,6 +1157,10 @@
 }
 
 @media (forced-colors: active) {
+  .lesson-reading-pane {
+    scrollbar-color: auto;
+  }
+
   :is(.glass-chrome, .lesson-menu, .account-menu, .source-card, .side-panel, dialog:modal) {
     border-color: ButtonBorder;
     background-color: Canvas;
@@ -1031,6 +1183,27 @@
 
   :is(.btn-primary, .btn-secondary, .btn-quiet, .field, .tab, .lesson-menu-item):disabled {
     color: GrayText;
+  }
+
+  .lesson-step-trigger {
+    color: ButtonText;
+  }
+
+  .lesson-step-picker .lesson-step-picker-row[aria-current="step"] {
+    background-color: Highlight;
+    color: HighlightText;
+
+    > span {
+      color: inherit;
+    }
+  }
+
+  .lesson-step-picker .lesson-step-picker-row:focus-visible {
+    outline-offset: -2px;
+
+    &[aria-current="step"] {
+      outline-color: HighlightText;
+    }
   }
 
   .site-nav-link[aria-current="page"]::after,

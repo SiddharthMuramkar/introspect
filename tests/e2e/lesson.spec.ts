@@ -657,6 +657,25 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(indicatorBox!.height).toBeGreaterThanOrEqual(44);
     }
 
+    // The step picker stays legible in forced colors and uses the native popover focus order.
+    await stepIndicator.focus();
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('navigation', { name: 'Lesson steps' });
+    await expect(picker).toBeVisible();
+    await expect(picker).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await page.keyboard.press('Tab');
+    const firstStep = picker.getByRole('button', { name: /An agent is a loop/ });
+    await expect(firstStep).toBeFocused();
+    await expect(firstStep).toHaveCSS('border-top-width', '0px');
+    await expect(firstStep).toHaveCSS('outline-style', 'solid');
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(picker).toHaveCSS('backdrop-filter', 'none');
+    await expect(picker).toHaveCSS('box-shadow', 'none');
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(stepIndicator).toBeFocused();
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
+
     // Keyboard: Enter opens menu with all 4 step titles and Current marker on Step 1; Escape restores focus
     await stepIndicator.focus();
     await page.keyboard.press('Enter');
@@ -698,7 +717,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(openMenuBounds.left).toBeGreaterThanOrEqual(0);
     expect(openMenuBounds.right).toBeLessThanOrEqual(openMenuBounds.viewportWidth + 1);
     await page.keyboard.press('Escape');
-    await expect(stepMenu).toHaveCount(0);
+    await expect(stepMenu).toBeHidden();
     await expect(stepIndicator).toHaveAttribute('aria-expanded', 'false');
     await expect(stepIndicator).toBeFocused();
 
@@ -706,7 +725,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.keyboard.press('Space');
     await expect(stepMenu).toBeVisible();
     await stepMenu.getByTestId('step-menu-item-0').click();
-    await expect(stepMenu).toHaveCount(0);
+    await expect(stepMenu).toBeHidden();
     await expect(page.getByTestId('step-title')).toBeFocused();
 
     // Layout check: desktop split (Lesson left, ~400px Tutor right) vs mobile 390px full width + sheet
@@ -790,10 +809,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       const scrollAfterClose = await lessonPane.evaluate((el) => el.scrollTop);
       expect(Math.abs(scrollAfterClose - scrollBeforeSheet)).toBeLessThanOrEqual(2);
-      const focusedAfterClose = await page.evaluate(() =>
-        document.activeElement?.getAttribute('data-testid')
-      );
-      expect(focusedAfterClose).toBe('open-tutor-sheet-button');
+      await expect(askBtn).toBeFocused();
     }
 
     // AC 4: Named document sources appear under the widget and open the source card
@@ -831,6 +847,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(nextStepBody.progress?.completedBeats).toEqual([0]);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('Deciding when the loop ends');
+    const proseCode = page.getByTestId('step-explanation').locator('code:not(pre code)').first();
+    await expect(proseCode).toBeVisible();
+    await expect(proseCode).toHaveCSS('border-top-width', '0px');
+    await expect(proseCode).toHaveCSS('backdrop-filter', 'none');
     await expect(
       page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_stop_rule_lab')
     ).toBeVisible();
@@ -876,7 +896,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-menu-item-1')).toHaveAttribute('aria-current', 'step');
     await expect(page.getByTestId('step-menu-item-1')).toContainText('Current');
     await page.getByTestId('step-menu-item-3').click();
-    await expect(page.getByTestId('step-menu-list')).toHaveCount(0);
+    await expect(page.getByTestId('step-menu-list')).toBeHidden();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
       'Putting a limit on rounds'
@@ -981,6 +1001,146 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('keeps the step picker legible over content and strengthens the scroll cue on request', async ({
+    page,
+  }, testInfo) => {
+    await authenticateLearner(page, `wos_e2e_reading_${testInfo.project.name}_${Date.now()}`);
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    const pane = page.getByTestId('lesson-teaching-pane');
+    await expect(page.getByTestId('step-title')).toBeVisible();
+    if (testInfo.project.name === 'desktop-chrome') {
+      const originalViewport = page.viewportSize()!;
+      for (const viewport of [{ width: 1512, height: 850 }, { width: 1728, height: 990 }]) {
+        await page.setViewportSize(viewport);
+        const widths = await pane.locator(':scope > div').first().evaluate((el) => {
+          const style = getComputedStyle(el);
+          const outerWidth = el.getBoundingClientRect().width;
+          return {
+            outerWidth,
+            innerWidth: outerWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight),
+          };
+        });
+        expect(widths).toEqual({ outerWidth: 768, innerWidth: 712 });
+        expect((await page.getByTestId('workspace-tutor-pane').boundingBox())?.width).toBe(400);
+      }
+      await page.setViewportSize(originalViewport);
+    }
+    const trigger = page.getByTestId('step-indicator');
+    const picker = page.getByRole('navigation', { name: 'Lesson steps' });
+    await trigger.focus();
+    await trigger.press('Space');
+    await expect(picker).toBeVisible();
+
+    const firstRow = picker.getByTestId('step-menu-item-0');
+    const rowHeight = (await firstRow.boundingBox())?.height ?? 0;
+    expect(rowHeight).toBeGreaterThanOrEqual(testInfo.project.name === 'mobile-390' ? 44 : 40);
+    const triggerBox = (await trigger.boundingBox())!;
+    const pickerBox = (await picker.boundingBox())!;
+    expect(pickerBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+    expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+    // Simulate a light surface under the menu and sample the composited pixels beside a row title.
+    await pane.evaluate((el) => {
+      const content = document.createElement('div');
+      content.id = 'step-picker-contrast-sample';
+      content.style.cssText = 'position:fixed;inset:0;background:white;z-index:100;pointer-events:none';
+      el.append(content);
+    });
+    const screenshot = await page.screenshot({ animations: 'disabled', scale: 'css' });
+    const row = picker.getByTestId('step-menu-item-1');
+    await row.focus();
+    const rowBox = (await row.boundingBox())!;
+    const contrast = await row.evaluate(async (el, { png, x, y }) => {
+      const image = new Image();
+      image.src = png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const backdrop = context.getImageData(x, y, 1, 1).data;
+      const pixel = (color: string) => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return context.getImageData(0, 0, 1, 1).data;
+      };
+      const luminance = (color: ArrayLike<number>) => [0.2126, 0.7152, 0.0722].reduce(
+        (sum, weight, channel) => {
+          const value = color[channel] / 255;
+          return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        },
+        0
+      );
+      const ratio = (foreground: ArrayLike<number>, background: ArrayLike<number>) => {
+        const lightness = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+        return (lightness[0] + 0.05) / (lightness[1] + 0.05);
+      };
+      const scrollColors = getComputedStyle(document.querySelector('[data-testid="lesson-teaching-pane"]')!)
+        .scrollbarColor.match(/rgb\([^)]*\)/g)!;
+      return {
+        backdropRed: backdrop[0],
+        text: ratio(pixel(getComputedStyle(el).color), backdrop),
+        edge: ratio(pixel(getComputedStyle(el.closest('nav')!).borderColor), backdrop),
+        focus: ratio(pixel(getComputedStyle(el).outlineColor), backdrop),
+        scrollbar: ratio(pixel(scrollColors[0]), pixel(scrollColors[1])),
+      };
+    }, {
+      png: `data:image/png;base64,${screenshot.toString('base64')}`,
+      x: Math.floor(rowBox.x + rowBox.width - 6),
+      y: Math.floor(rowBox.y + rowBox.height / 2),
+    });
+    expect(contrast.backdropRed).toBeGreaterThan(32);
+    expect(contrast.text).toBeGreaterThanOrEqual(4.5);
+    expect(contrast.edge).toBeGreaterThanOrEqual(3);
+    expect(contrast.focus).toBeGreaterThanOrEqual(3);
+    expect(contrast.scrollbar).toBeGreaterThanOrEqual(3);
+    await page.locator('#step-picker-contrast-sample').evaluate((el) => el.remove());
+
+    const defaultScrollbar = await pane.evaluate((el) => getComputedStyle(el).scrollbarColor);
+    const media = await page.context().newCDPSession(page);
+    await media.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-transparency', value: 'reduce' },
+        { name: 'prefers-contrast', value: 'more' },
+      ],
+    });
+    await expect(picker).toHaveCSS('backdrop-filter', 'none');
+    await expect(picker).toHaveCSS('background-color', 'rgb(24, 27, 32)');
+    expect(await pane.evaluate((el) => getComputedStyle(el).scrollbarColor)).not.toBe(defaultScrollbar);
+    await media.detach();
+
+    await page.mouse.click(4, 4);
+    await expect(picker).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    if (testInfo.project.name === 'mobile-390') {
+      await page.addStyleTag({ content: `
+        html { font-size: 32px; }
+        .lesson-reading-pane :is(h1, h2, p, button, a, span) {
+          line-height: 1.5 !important;
+          letter-spacing: 0.12em !important;
+          word-spacing: 0.16em !important;
+        }
+        .lesson-reading-pane p { margin-block-end: 2em !important; }
+      ` });
+      await trigger.press('Space');
+      await expect(picker).toBeVisible();
+      const enlargedTrigger = (await trigger.boundingBox())!;
+      const enlargedPicker = (await picker.boundingBox())!;
+      expect(enlargedPicker.x).toBeGreaterThanOrEqual(0);
+      expect(enlargedPicker.x + enlargedPicker.width).toBeLessThanOrEqual(390);
+      expect(enlargedPicker.y).toBeGreaterThanOrEqual(0);
+      expect(enlargedPicker.y + enlargedPicker.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+      expect(
+        enlargedPicker.y >= enlargedTrigger.y + enlargedTrigger.height ||
+        enlargedPicker.y + enlargedPicker.height <= enlargedTrigger.y
+      ).toBe(true);
+      expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
   });
 
   test('gives a second try on a step check by keyboard, and a slow draft save does not undo the first (#106)', async ({

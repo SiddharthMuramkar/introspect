@@ -343,6 +343,10 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await takeQuizBtn.click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 1 of 3');
+    await expect(page.getByTestId('quiz-progress-indicator')).toHaveCSS('border-top-width', '0px');
+    const quizQuestions = page.getByRole('group', { name: 'Quiz questions' });
+    await expect(quizQuestions.getByRole('button', { name: 'Question 1 of 3: Unanswered (current)' })).toHaveAttribute('aria-current', 'step');
+    await expect(quizQuestions.getByRole('button', { name: 'Question 3 of 3: Unanswered' })).toBeDisabled();
     await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(1));
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
