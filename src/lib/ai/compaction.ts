@@ -7,6 +7,7 @@ import {
   scrubSecretText,
   stripServerOnlyToolInput,
 } from '@/lib/a2ui/redaction';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { LessonFact, LessonGuideDifference } from '@/lib/content/lesson-facts';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
@@ -44,6 +45,11 @@ import {
 } from './prompt/debrief-attempt';
 import { debriefPracticeRulesSection } from './prompt/debrief-practice-rules';
 import { debriefReplyRulesSection } from './prompt/debrief-reply-rules';
+import {
+  resolvePromptExamMeta,
+  type PromptExamInput,
+  type SkillTitlesLookup,
+} from './prompt/exam-prompt-meta';
 import { firstTryLines } from './prompt/first-try-block';
 import { lessonFactsBlock, lessonGuideDifferencesBlock } from './prompt/lesson-facts-block';
 import {
@@ -335,8 +341,38 @@ export function buildLessonImmutableSystemPrompt(params: {
   guideDifferences?: readonly LessonGuideDifference[];
   examGuideVersion?: string;
   sources?: Parameters<typeof officialSourcesSection>[1];
+  exam?: PromptExamInput | null;
+  skillTitlesById?: SkillTitlesLookup | null;
+  sharedChatExamName?: string | null;
 }): string {
-  return `${lessonIdentitySection(params.lesson)}
+  const misconceptions = misconceptionRulesSection({ exam: params.exam });
+  const facts = lessonFactsBlock(params.facts ?? []);
+  const guideDiffs = lessonGuideDifferencesBlock(
+    params.guideDifferences ?? [],
+    params.facts ?? [],
+    params.examGuideVersion
+  );
+  const middleRaw = `${misconceptions}${facts}${guideDiffs}`;
+  const middleBlock = misconceptions
+    ? `\n\n${middleRaw}`
+    : middleRaw
+      ? `\n\n${middleRaw.replace(/^\n+/, '')}`
+      : '';
+  const sourcesOptions =
+    params.exam !== undefined || params.sources
+      ? {
+          ...params.sources,
+          ...(params.sources?.exam === undefined && params.exam !== undefined
+            ? { exam: params.exam }
+            : {}),
+        }
+      : undefined;
+
+  return `${lessonIdentitySection(params.lesson, {
+    exam: params.exam,
+    skillTitlesById: params.skillTitlesById,
+    sharedChatExamName: params.sharedChatExamName,
+  })}
 
 ${trustBoundarySection()}
 
@@ -344,17 +380,15 @@ ${lessonStepsSection(params.beats)}
 
 ${lessonWidgetAssetsSection(params.lesson)}
 
-${lessonReplyRulesSection(lessonOpenQuestionReplyRules())}
+${lessonReplyRulesSection(lessonOpenQuestionReplyRules(), { exam: params.exam })}
 
 ${lessonCitationRulesSection()}
 
 ${lessonViewRulesSection(lessonOpenQuestionViewRules())}
 
-${lessonLookupAndScopeSection(params.outOfScopeRules)}
+${lessonLookupAndScopeSection(params.outOfScopeRules, { exam: params.exam })}${middleBlock}
 
-${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}${lessonGuideDifferencesBlock(params.guideDifferences ?? [], params.facts ?? [], params.examGuideVersion)}
-
-${officialSourcesSection(params.preloadedCitations, params.sources)}`;
+${officialSourcesSection(params.preloadedCitations, sourcesOptions)}`;
 }
 
 /** Sits right after the learner's message, where the model follows it more reliably than the long system prompt. */
@@ -399,6 +433,73 @@ function buildReplyReminder(
   return `reply_rules: ${rules.join('. ')}.`;
 }
 
+const PAREN_CITATION_GROUP_RE =
+  /[ \t]*\([ \t]*(?:(?:see|sources?|docs?)[ \t]*:?[ \t]*)?\[\d{1,3}\](?:[ \t]*(?:[,;&–-][ \t]*)?(?:(?:and|or)[ \t]+)?\[\d{1,3}\])*[ \t]*\)/gi;
+const INLINE_CITATION_GROUP_RE =
+  /[ \t]*\[\d{1,3}\](?:[ \t]*(?:[,;&–-][ \t]*)?(?:(?:and|or)[ \t]+)?\[\d{1,3}\])*/gi;
+
+/**
+ * Strips `[n]` citation handles (including parenthetical `(see [1], [2])` groups) from
+ * earlier other-exam Assistant text in model input ONLY (never mutates stored Neon rows).
+ */
+export function stripCitationMarkersForMixedExam(text: string): string {
+  const stripped = text
+    .replace(PAREN_CITATION_GROUP_RE, '')
+    .replace(INLINE_CITATION_GROUP_RE, '');
+  return stripped
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
+}
+
+function resolveRowExamCode(row: StoredMessageRow): ExamCode | null {
+  // Turnless rows (including step_opener_*) never have a turn exam_id and NEVER trigger mixed-exam mode.
+  if (row.turnId === null || (row.role === 'assistant' && isStepOpenerMessage(row.message))) {
+    return null;
+  }
+  if (typeof row.turnExamId === 'string' && row.turnExamId.trim().length > 0) {
+    return normalizeExamCode(row.turnExamId);
+  }
+  // Pre-#208 turn-bearing rows without an explicit exam_id default to 'ccar-f'.
+  return 'ccar-f';
+}
+
+/**
+ * Returns true iff ANY committed turn-bearing message in `committedMessages` was produced under
+ * a different exam than `activeExam`. Turnless `step_opener_*` rows NEVER trigger mixed-exam mode.
+ */
+export function detectMixedExamChat(
+  committedMessages: readonly StoredMessageRow[],
+  activeExam?: PromptExamInput | null
+): boolean {
+  const activeExamCode = resolvePromptExamMeta(activeExam).examCode;
+  for (const row of committedMessages) {
+    const rowExam = resolveRowExamCode(row);
+    if (rowExam !== null && rowExam !== activeExamCode) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function transformOtherExamAssistantForModelInput(
+  row: StoredMessageRow,
+  otherExamCode: ExamCode
+): UIMessage {
+  const otherExamName = resolvePromptExamMeta({ examCode: otherExamCode }).fullName;
+  const plainText = extractPlainTextFromMessage(row.message);
+  const cleaned = stripCitationMarkersForMixedExam(plainText);
+  const taggedText = cleaned
+    ? `[Earlier reply for ${otherExamName}] ${cleaned}`
+    : `[Earlier reply for ${otherExamName}]`;
+  return {
+    id: row.message.id,
+    role: 'assistant',
+    parts: [{ type: 'text', text: taggedText }],
+  };
+}
+
 function buildDynamicContextTail(params: {
   beats: TeachingBeatDTO[];
   progress: LessonProgressDTO;
@@ -411,6 +512,9 @@ function buildDynamicContextTail(params: {
   questionOnScreen?: QuestionOnScreen | null;
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
+  exam?: PromptExamInput | null;
+  sanitizeNonHome?: boolean;
+  mixedExamActiveLine?: string | null;
 }): string {
   const currentBeat = params.beats[params.progress.currentBeatIndex] ?? params.beats[0];
   const lessonView = params.lessonView ?? 'step';
@@ -479,7 +583,7 @@ function buildDynamicContextTail(params: {
     }
   }
 
-  lines.push(...questionOnScreenLines(params.questionOnScreen ?? null));
+  lines.push(...questionOnScreenLines(params.questionOnScreen ?? null, { exam: params.exam }));
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
@@ -503,12 +607,20 @@ function buildDynamicContextTail(params: {
           })
         : params.surfaceProjections;
     const shown = orderedForView.slice(0, 12);
-    lines.push(...shown.map((p) => formatSurfaceProjectionLine(p, 1200)));
+    lines.push(
+      ...shown.map((p) =>
+        formatSurfaceProjectionLine(p, 1200, { sanitizeNonHome: params.sanitizeNonHome })
+      )
+    );
     lines.push(...firstTryLines(shown));
   }
 
   lines.push(...stepSourcesLines(params.stepSources ?? []));
   lines.push(...searchCitationLines(params.dynamicCitations));
+
+  if (params.mixedExamActiveLine) {
+    lines.push(params.mixedExamActiveLine);
+  }
 
   if (params.previousReplyStopped) {
     lines.push(
@@ -571,8 +683,10 @@ function summarizeDroppedMessages(params: {
   existingSummary: CompactionSummary | null;
   beats: TeachingBeatDTO[];
   progress: LessonProgressDTO;
+  mixedExam?: boolean;
+  activeExamCode?: ExamCode;
 }): CompactionSummary {
-  const { dropped, existingSummary, beats, progress } = params;
+  const { dropped, existingSummary, beats, progress, mixedExam = false, activeExamCode } = params;
   const nowIso = getServerClock().now().toISOString();
 
   const learnerGoals: string[] = [
@@ -593,6 +707,17 @@ function summarizeDroppedMessages(params: {
   }
 
   for (const row of dropped) {
+    if (row.role === 'assistant' && isStepOpenerMessage(row.message)) {
+      continue;
+    }
+    // In mixed-exam mode, keep learner turns and current-exam Assistant turns while omitting
+    // other-exam Assistant turns so prior-exam advice/claims never enter the active-exam recap.
+    if (mixedExam && row.role === 'assistant' && activeExamCode) {
+      const rowExam = resolveRowExamCode(row);
+      if (rowExam === null || rowExam !== activeExamCode) {
+        continue;
+      }
+    }
     const snippet = sanitizeSummarySnippet(extractPlainTextFromMessage(row.message));
     if (!snippet) continue;
     if (row.role === 'user') {
@@ -668,6 +793,8 @@ export interface CompactedPromptResult {
   compacted: boolean;
   updatedSummary: CompactionSummary | null;
   projectedInputTokens: number;
+  /** True when committed turn-bearing messages include at least one other-exam turn (#212). */
+  mixedExam?: boolean;
 }
 
 /**
@@ -692,8 +819,29 @@ export function buildCompactedPromptContext(params: {
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
   maxInputTokens?: number;
+  exam?: PromptExamInput | null;
+  sanitizeNonHome?: boolean;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
+  const activeMeta = resolvePromptExamMeta(params.exam);
+  const isMixedExam = detectMixedExamChat(params.committedMessages, params.exam);
+  // In mixed-exam mode, NEVER read or write stored `compaction_summary_json` (#212).
+  const effectiveExistingSummary = isMixedExam ? null : params.existingSummary;
+  const mixedExamActiveLine = isMixedExam
+    ? `active_exam: ${activeMeta.fullName} (${activeMeta.blueprintLabel})`
+    : null;
+
+  const projectRowForModelInput = (row: StoredMessageRow): UIMessage => {
+    if (!isMixedExam || row.role !== 'assistant') {
+      return row.message;
+    }
+    const rowExam = resolveRowExamCode(row);
+    if (rowExam !== null && rowExam !== activeMeta.examCode) {
+      return transformOtherExamAssistantForModelInput(row, rowExam);
+    }
+    return row.message;
+  };
+
   const systemTokens = estimateTokens(
     params.shortSources?.immutableSystemPrompt ?? params.immutableSystemPrompt
   );
@@ -707,6 +855,9 @@ export function buildCompactedPromptContext(params: {
     questionOnScreen: params.questionOnScreen,
     surfaceProjections: params.surfaceProjections,
     previousReplyStopped: params.previousReplyStopped,
+    exam: params.exam,
+    sanitizeNonHome: params.sanitizeNonHome,
+    mixedExamActiveLine,
   };
   const dynamicTail = buildDynamicContextTail({
     ...tailParams,
@@ -728,8 +879,8 @@ export function buildCompactedPromptContext(params: {
     (r) => !(r.role === 'assistant' && isStepOpenerMessage(r.message))
   );
 
-  // Build full uncompacted message list
-  const fullMessages: UIMessage[] = modelHistoryRows.map((r) => r.message);
+  // Build full uncompacted message list (model input only — never mutates stored rows)
+  const fullMessages: UIMessage[] = modelHistoryRows.map(projectRowForModelInput);
   if (params.pendingUserMessage) {
     fullMessages.push(params.pendingUserMessage);
   }
@@ -744,6 +895,7 @@ export function buildCompactedPromptContext(params: {
       compacted: false,
       updatedSummary: null,
       projectedInputTokens: fullProjected,
+      ...(isMixedExam ? { mixedExam: true } : {}),
     };
   }
 
@@ -781,9 +933,11 @@ export function buildCompactedPromptContext(params: {
 
     const summary = summarizeDroppedMessages({
       dropped: droppedRows.length > 0 ? droppedRows : historyRows,
-      existingSummary: params.existingSummary,
+      existingSummary: effectiveExistingSummary,
       beats: params.beats,
       progress: params.progress,
+      mixedExam: isMixedExam,
+      activeExamCode: activeMeta.examCode,
     });
 
     const summaryMsg: UIMessage = {
@@ -794,7 +948,7 @@ export function buildCompactedPromptContext(params: {
 
     const candidateList: UIMessage[] = [
       summaryMsg,
-      ...keptRows.map((r) => r.message),
+      ...keptRows.map(projectRowForModelInput),
       ...(activeUserMessage ? [activeUserMessage] : []),
     ];
 
@@ -841,8 +995,10 @@ export function buildCompactedPromptContext(params: {
     immutableSystemPrompt: params.immutableSystemPrompt,
     promptMessages: attachTailToLatestUserMessage(chosenMessages, dynamicTail, syntheticSummaries),
     compacted: true,
-    updatedSummary: chosenSummary,
+    // Mixed-exam mode rebuilds recaps strictly in memory and NEVER writes compaction_summary_json.
+    updatedSummary: isMixedExam ? null : chosenSummary,
     projectedInputTokens: chosenTokens,
+    ...(isMixedExam ? { mixedExam: true } : {}),
   };
 }
 
@@ -867,30 +1023,49 @@ export function buildDebriefImmutableSystemPrompt(params: {
   preloadedCitations: CitationRecord[];
   sources?: Parameters<typeof officialSourcesSection>[1];
   outOfScopeRules: OutOfScopeRuleSummary[];
+  exam?: PromptExamInput | null;
+  skillTitlesById?: SkillTitlesLookup | null;
+  timeLimitMinutes?: number | null;
+  hasScenarios?: boolean;
 }): string {
   const { debriefSummary, preloadedItems } = params;
+  const debriefPromptOptions = {
+    ...(params.exam !== undefined ? { exam: params.exam } : {}),
+    ...(params.skillTitlesById !== undefined ? { skillTitlesById: params.skillTitlesById } : {}),
+    ...(params.timeLimitMinutes !== undefined ? { timeLimitMinutes: params.timeLimitMinutes } : {}),
+    ...(params.hasScenarios !== undefined ? { hasScenarios: params.hasScenarios } : {}),
+  };
+  const sourcesOptions =
+    params.exam !== undefined || params.sources
+      ? {
+          ...params.sources,
+          ...(params.sources?.exam === undefined && params.exam !== undefined
+            ? { exam: params.exam }
+            : {}),
+        }
+      : undefined;
 
-  return `${debriefIdentitySection(debriefSummary)}
-${mockExamSummaryBlock(debriefSummary)}
+  return `${debriefIdentitySection(debriefSummary, debriefPromptOptions)}
+${mockExamSummaryBlock(debriefSummary, debriefPromptOptions)}
 
 ${trustBoundarySection()}
 
-${debriefReplyRulesSection(debriefSummary.formKind === 'mock_exam')}
+${debriefReplyRulesSection(debriefSummary.formKind === 'mock_exam', debriefPromptOptions)}
 
-${examObjectiveBreakdownSection(debriefSummary)}
+${examObjectiveBreakdownSection(debriefSummary, debriefPromptOptions)}
 
 ${debriefTriageSection(params.triageSummaryLines)}
-${mockExamLoadersBlock(debriefSummary, preloadedItems)}
+${mockExamLoadersBlock(debriefSummary, preloadedItems, debriefPromptOptions)}
 
 ${debriefCitationRulesSection()}
 
-${debriefPracticeRulesSection()}
+${debriefPracticeRulesSection({ exam: params.exam })}
 
-${debriefLookupAndScopeSection(params.outOfScopeRules)}
+${debriefLookupAndScopeSection(params.outOfScopeRules, { exam: params.exam })}
 
-${pinnedQuestionsSection(preloadedItems)}
+${pinnedQuestionsSection(preloadedItems, debriefPromptOptions)}
 
-${officialSourcesSection(params.preloadedCitations, params.sources)}`;
+${officialSourcesSection(params.preloadedCitations, sourcesOptions)}`;
 }
 
 function buildDebriefDynamicContextTail(params: {
@@ -903,6 +1078,9 @@ function buildDebriefDynamicContextTail(params: {
   questionOnScreen?: QuestionOnScreen | null;
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
+  exam?: PromptExamInput | null;
+  skillTitlesById?: SkillTitlesLookup | null;
+  hasScenarios?: boolean;
 }): string {
   const lines: string[] = [
     '[LIVE_DEBRIEF_CONTEXT]',
@@ -910,8 +1088,17 @@ function buildDebriefDynamicContextTail(params: {
     `overall_score: ${params.debriefSummary.overallScore.accuracyPct}% (${params.debriefSummary.overallScore.correctCount}/${params.debriefSummary.overallScore.totalItems})`,
   ];
 
-  lines.push(...focusedQuestionLines(params));
-  lines.push(...questionOnScreenLines(params.questionOnScreen ?? null));
+  lines.push(
+    ...focusedQuestionLines({
+      preloadedItems: params.preloadedItems,
+      focusedItem: params.focusedItem,
+      focusedScenario: params.focusedScenario,
+      exam: params.exam,
+      skillTitlesById: params.skillTitlesById,
+      hasScenarios: params.hasScenarios,
+    })
+  );
+  lines.push(...questionOnScreenLines(params.questionOnScreen ?? null, { exam: params.exam }));
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
@@ -1011,6 +1198,9 @@ export function buildDebriefCompactedPromptContext(params: {
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
   maxInputTokens?: number;
+  exam?: PromptExamInput | null;
+  skillTitlesById?: SkillTitlesLookup | null;
+  hasScenarios?: boolean;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
   const short = params.shortSources;

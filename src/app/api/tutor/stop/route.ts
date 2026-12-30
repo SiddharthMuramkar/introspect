@@ -82,7 +82,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const { sessionId, turnId, logicalTurnId, exam: requestedExam } = parsed.data;
+  const { sessionId, turnId, logicalTurnId } = parsed.data;
+  const requestedExam =
+    parsed.data.exam ?? (new URL(request.url).searchParams.get('exam')?.trim() || undefined);
   try {
     return await withExamVisibilityCache(async () => {
       const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
@@ -114,7 +116,7 @@ export async function POST(request: Request) {
         }
         const examCtx = await requireExam(
           learner,
-          { lessonId: session.lessonId },
+          { lessonId: session.lessonId, exam: requestedExam },
           pool,
           { request }
         );
