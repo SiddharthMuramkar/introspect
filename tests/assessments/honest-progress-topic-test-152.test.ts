@@ -394,8 +394,11 @@ describe('Issue #152 Part 4 — Most-missed Step selection & CTA across Results,
     );
 
     expect(html).toContain('Review Step: Route failures back to the coordinator');
-    expect(html).toContain('data-testid="topic-secondary-retake-cta"');
-    expect(html).toContain('class="btn-quiet">Retake topic test</a>');
+    const retakeLink = html.match(
+      /<a [^>]*data-testid="topic-secondary-retake-cta"[^>]*>Retake topic test<\/a>/
+    )?.[0];
+    const retakeClasses = retakeLink?.match(/ class="([^"]*)"/)?.[1].split(/\s+/);
+    expect(retakeClasses).toContain('btn-quiet');
     expect(html).not.toContain('data-testid="topic-primary-test-title"');
     // Test 2 row keeps its "Next" tag!
     expect(html).toMatch(
