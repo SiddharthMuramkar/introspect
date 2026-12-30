@@ -1602,7 +1602,7 @@ export async function scanDependentSharedLessonsOnDisk(
 
     let manifestObj: Record<string, unknown>;
     try {
-      const rawManifest = await fs.readFile(manifestFile, 'utf8');
+      const rawManifest = await fs.readFile(/*turbopackIgnore: true*/ manifestFile, 'utf8');
       const parsed = parseYaml(rawManifest, { uniqueKeys: true });
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
       manifestObj = parsed as Record<string, unknown>;
@@ -1632,7 +1632,7 @@ export async function scanDependentSharedLessonsOnDisk(
 
     let doc: SharedLessonsDocument;
     try {
-      const rawShared = await fs.readFile(sharedFile, 'utf8');
+      const rawShared = await fs.readFile(/*turbopackIgnore: true*/ sharedFile, 'utf8');
       const parsed = parseYaml(rawShared, { uniqueKeys: true });
       doc = SharedLessonsDocumentSchema.parse(parsed);
     } catch (err) {

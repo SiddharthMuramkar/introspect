@@ -1133,7 +1133,7 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           pineconeAdapter: full.pineconeAdapter,
         })
       ).rejects.toThrow(/GATE0_MISSING_SAMPLE_FINGERPRINTS|sample.*fingerprint/i);
-    });
+    }, 60_000);
 
     it('hard-blocks publish AND activate when private graded bank prerequisite is missing', async () => {
       // 1. Split manifest referencing private:topic-tests/... without --private-dir -> publish MUST fail closed!

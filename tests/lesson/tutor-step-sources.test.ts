@@ -183,6 +183,7 @@ describe('Sources of the Step in a Tutor message', () => {
   const listedA = chunk('agent-sdk/hooks#outputs', 0, passage('Listed A'));
   const listedB = chunk('claude-code/hooks#posttooluse', 0, passage('Listed B'), {
     productArea: 'claude-code',
+    citationUrl: 'https://code.claude.com/docs/en/hooks#posttooluse',
   });
 
   beforeAll(async () => {

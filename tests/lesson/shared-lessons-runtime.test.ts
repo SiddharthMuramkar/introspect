@@ -91,6 +91,7 @@ import {
   buildProductionSessionStateResponse,
   startOrResumeLessonSession,
 } from '@/lib/lesson/session-service';
+import { DEMO_F_EXAM_GUIDE_PDF_URL } from '@/lib/lesson/official-urls';
 import { partitionStepSources } from '@/lib/lesson/step-sources';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import {
@@ -1283,7 +1284,7 @@ describe('Shared Lessons runtime unit invariants (#207)', () => {
           {
             docSlug: 'exam-guide/demo-f-v1.0',
             sectionKey: 'exam-guide/demo-f-v1.0#sec-1',
-            citationUrl: 'https://example.invalid/exam-guides/demo-f-v1.0.pdf',
+            citationUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
           },
           demoPolicy
         )
@@ -1978,21 +1979,21 @@ describe('Shared Lessons runtime Postgres integration (#207)', () => {
             {
               rank: 1,
               origin: 'docs',
-              sectionKey: 'platform/structured-outputs#schema',
-              docSlug: 'platform/structured-outputs',
-              docTitle: 'Structured outputs',
-              headingPath: 'Structured outputs > JSON Schema',
-              citationUrl: STRUCTURED_OUTPUTS_URL,
+              sectionKey: 'platform/handle-tool-calls#errors',
+              docSlug: 'platform/handle-tool-calls',
+              docTitle: 'Handle Tool Calls and Errors',
+              headingPath: 'Tool use > Handle tool calls',
+              citationUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
               scopeStatus: 'in_scope',
               corpusVersion: 'cv_demo',
-              closestChunkId: 'demo_chunk_struct_1',
+              closestChunkId: 'demo_chunk_tool_calls_1',
               parts: [
                 {
-                  chunkId: 'demo_chunk_struct_1',
+                  chunkId: 'demo_chunk_tool_calls_1',
                   chunkIndex: 0,
-                  contentSha256: 'sha_struct_1',
-                  citationUrl: STRUCTURED_OUTPUTS_URL,
-                  text: 'Demo-F step 1 structured outputs passage.',
+                  contentSha256: 'sha_tool_calls_1',
+                  citationUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+                  text: 'Demo-F step 1 handle tool calls passage.',
                 },
               ],
             },
@@ -2152,7 +2153,7 @@ describe('Shared Lessons runtime Postgres integration (#207)', () => {
     // Decoupled `stepSources` populated from Demo's `lesson_step_sources`, while `citations` keeps Home preload untouched
     expect(Array.isArray(demoPayload.stepSources)).toBe(true);
     expect(demoPayload.stepSources.map((s: CitationRecord) => s.docSlug)).toEqual([
-      'platform/structured-outputs',
+      'platform/handle-tool-calls',
       'platform/how-tool-use-works',
     ]);
     expect(

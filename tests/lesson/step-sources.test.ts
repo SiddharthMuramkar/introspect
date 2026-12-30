@@ -360,7 +360,7 @@ describe('partitionStepSources (#99)', () => {
     expect(result.foldedSources).toEqual([]);
   });
 
-  it('filters out unverified and §17 out-of-scope URLs from both visibleSources and foldedSources', () => {
+  it('filters out unverified and site-wide authored-content-forbidden URLs from both visibleSources and foldedSources', () => {
     const citations: CitationRecord[] = [
       makeCitation({
         index: 1,
@@ -376,9 +376,9 @@ describe('partitionStepSources (#99)', () => {
       }),
       makeCitation({
         index: 3,
-        docSlug: 'amazon-bedrock',
-        docTitle: 'Bedrock deployment',
-        citationUrl: 'https://code.claude.com/docs/en/amazon-bedrock',
+        docSlug: 'content/lessons/secret',
+        docTitle: 'Authored lesson leak',
+        citationUrl: 'https://code.claude.com/docs/en/content/lessons/secret.yaml',
       }),
       makeCitation({
         index: 4,
