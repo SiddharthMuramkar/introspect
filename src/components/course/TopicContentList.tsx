@@ -65,24 +65,12 @@ export function TopicContentList({
     return null;
   }
 
-  const isCompact = density === 'compact';
-
-  const rowSpacingClass =
-    density === 'comfortable'
-      ? 'min-h-11 py-2'
-      : 'min-h-11 py-1 leading-snug sm:min-h-0 sm:py-1.5';
-
-  const rowHorizontalClass = isCompact ? 'px-2 sm:px-2.5' : 'px-2.5';
-  const rowLayoutClass = isCompact
-    ? 'flex items-center justify-between gap-2 sm:gap-2.5'
+  const rowLayoutClass = density === 'compact'
+    ? 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1'
     : 'flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5';
-  const rowMetaClass = isCompact
-    ? 'inline-flex shrink-0 items-center gap-2'
-    : 'inline-flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-5 sm:pl-0';
-  const titleInnerGapClass = isCompact ? 'gap-2' : 'gap-2';
-  const firstTestDividerClass = isCompact
-    ? 'mt-1 border-t border-dashed border-line pt-1 sm:mt-1.5 sm:pt-1.5'
-    : 'mt-1.5 border-t border-dashed border-line pt-1.5';
+  const rowClass = `group/row ${rowLayoutClass} min-h-11 border-l-2 px-2 py-1.5 text-ui leading-snug transition-colors sm:min-h-10 sm:px-3`;
+  const rowMetaClass = 'inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1';
+  const rowDividerClass = 'border-t border-line first:border-t-0';
 
   const listLabel = topicTitle ? `${topicTitle} lessons and topic tests` : 'Lessons and topic tests';
   const sequence = buildTopicContentSequence(lessons, topicTests);
@@ -91,9 +79,6 @@ export function TopicContentList({
     <ul
       aria-label={listLabel}
       data-testid={`topic-content-list-${topicId}`}
-      className={
-        density === 'comfortable' ? 'space-y-0.5' : 'mt-1 space-y-px sm:mt-1.5 sm:space-y-0.5'
-      }
     >
       {sequence.map((entry) => {
         if (entry.kind === 'lesson') {
@@ -112,18 +97,19 @@ export function TopicContentList({
               key={`lesson:${lesson.lessonId}`}
               data-testid={`topic-content-lesson-${lesson.lessonId}`}
               data-next-step={isNext ? 'true' : undefined}
+              className={rowDividerClass}
             >
               <Link
                 href={href}
                 data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
                 aria-current={isNext ? 'step' : undefined}
-                className={`group/row ${rowLayoutClass} ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+                className={`${rowClass} ${
                   isNext
-                    ? 'border-l-2 border-accent bg-raised text-ink font-medium'
-                    : 'text-ink-muted hover:bg-raised hover:text-ink'
+                    ? 'border-accent bg-raised text-ink font-medium'
+                    : 'border-transparent text-ink-muted hover:bg-raised hover:text-ink'
                 }`}
               >
-                <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
+                <span className="flex min-w-0 flex-1 items-start gap-2">
                   {isLab ? (
                     <FlaskConical
                       aria-hidden="true"
@@ -148,18 +134,12 @@ export function TopicContentList({
                     {' '}
                     <span className={rowMetaClass}>
                       {isLab && (
-                        <span
-                          className={`inline-flex shrink-0 items-center rounded border border-line px-1.5 py-0.5 text-note font-medium leading-tight text-ink-muted ${
-                            isNext ? 'bg-surface' : 'bg-raised'
-                          }`}
-                        >
-                          Lab
-                        </span>
+                        <span className="text-note font-medium text-ink-muted">Lab</span>
                       )}
                       {hasStatus && (
                         <span
                           data-testid={`lesson-status-${lesson.lessonId}`}
-                          className="inline-flex shrink-0 items-center gap-1.5 text-note"
+                          className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-note"
                         >
                           {isNext && <span className="font-medium text-accent">Next</span>}
                           {isNext && (isInProgress || hasReviewFlag) && (
@@ -219,21 +199,21 @@ export function TopicContentList({
             key={`test:${test.formId}`}
             data-testid={`topic-content-test-${test.formId}`}
             data-next-step={isHighlighted ? 'true' : undefined}
-            className={showTopDivider ? firstTestDividerClass : undefined}
+            className={`${rowDividerClass}${showTopDivider ? ' border-dashed' : ''}`}
           >
             <Link
               href={href}
               data-testid={`${testLinkTestIdPrefix}${test.formId}`}
               aria-current={isHighlighted ? 'step' : undefined}
-              className={`group/row ${rowLayoutClass} ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+              className={`${rowClass} ${
                 isActive
-                  ? 'border-l-2 border-warn bg-raised text-ink font-medium'
+                  ? 'border-warn bg-raised text-ink font-medium'
                   : isNext
-                    ? 'border-l-2 border-accent bg-raised text-ink font-medium'
-                    : 'text-ink-muted hover:bg-raised hover:text-ink'
+                    ? 'border-accent bg-raised text-ink font-medium'
+                    : 'border-transparent text-ink-muted hover:bg-raised hover:text-ink'
               }`}
             >
-              <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
+              <span className="flex min-w-0 flex-1 items-start gap-2">
                 <ClipboardCheck
                   aria-hidden="true"
                   className={`mt-[3px] size-3.5 shrink-0 ${
@@ -262,7 +242,7 @@ export function TopicContentList({
                     {hasStatus && (
                       <span
                         data-testid={`topic-test-status-${test.formId}`}
-                        className="inline-flex shrink-0 items-center gap-1.5 text-note"
+                        className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-note"
                       >
                         {isActive && <span className="font-medium text-warn">In progress</span>}
                         {isNext && <span className="font-medium text-accent">Next</span>}

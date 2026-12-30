@@ -64,7 +64,7 @@ export function CourseHomeStopRoundControl({
           setConfirmOpen(true);
         }}
         data-testid="course-stop-fix-round"
-        className="btn-quiet"
+        className="btn-quiet min-h-11 sm:min-h-10"
       >
         {isPending ? 'Stopping…' : 'Stop this round'}
       </button>
@@ -76,7 +76,7 @@ export function CourseHomeStopRoundControl({
       role="region"
       aria-label="Confirm stopping this round"
       data-testid="course-stop-fix-round-confirm-panel"
-      className="panel basis-full max-w-md border-l-2 border-l-warn p-4"
+      className="basis-full max-w-md border-l-2 border-warn py-1 pl-3"
     >
       <p className="text-ui text-ink-muted">
         Stopping ends this review round right away. Your lesson progress stays saved.
@@ -86,7 +86,7 @@ export function CourseHomeStopRoundControl({
           {error}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
           disabled={isPending}
@@ -106,7 +106,7 @@ export function CourseHomeStopRoundControl({
             clearError();
           }}
           data-testid="course-stop-fix-round-cancel"
-          className="btn-quiet"
+          className="btn-quiet min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
         >
           Cancel
         </button>

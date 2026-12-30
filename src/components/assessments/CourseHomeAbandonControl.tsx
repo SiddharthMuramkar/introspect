@@ -25,6 +25,7 @@ export function CourseHomeAbandonControl({
   const [abandoned, setAbandoned] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const inFlightRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
@@ -53,7 +54,8 @@ export function CourseHomeAbandonControl({
   }, [abandoned, busy, confirmOpen]);
 
   const handleConfirmAbandon = async () => {
-    if (busy || abandoned) return;
+    if (inFlightRef.current || abandoned) return;
+    inFlightRef.current = true;
     setBusy(true);
     setError(null);
     let didRefresh = false;
@@ -88,21 +90,24 @@ export function CourseHomeAbandonControl({
       setError(ABANDON_NO_REPLY_MESSAGE);
     } finally {
       if (!didRefresh) {
+        inFlightRef.current = false;
         setBusy(false);
       }
     }
   };
 
   return (
-    <div className="inline-flex flex-col items-start gap-2">
+    <>
       {!confirmOpen ? (
         <button
           ref={triggerRef}
           type="button"
           disabled={abandoned || busy}
+          aria-busy={abandoned || busy}
+          aria-expanded={false}
           onClick={() => setConfirmOpen(true)}
           data-testid="course-home-abandon-trigger"
-          className="btn-quiet transition-colors hover:text-bad"
+          className="btn-quiet min-h-11 hover:text-bad sm:min-h-10"
         >
           {abandoned ? 'Abandoning…' : 'Abandon attempt'}
         </button>
@@ -111,7 +116,7 @@ export function CourseHomeAbandonControl({
           role="region"
           aria-label="Confirm abandon attempt"
           data-testid="course-home-abandon-confirm-panel"
-          className="panel mt-2 max-w-md border-l-2 border-l-warn p-4"
+          className="basis-full max-w-md border-l-2 border-warn py-1 pl-3"
         >
           <p className="text-ui text-ink-muted">
             Abandoning ends this attempt immediately and unlocks the Tutor. No answers, history, or
@@ -122,10 +127,11 @@ export function CourseHomeAbandonControl({
               {error}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               disabled={busy}
+              aria-busy={busy}
               onClick={() => void handleConfirmAbandon()}
               data-testid="course-home-abandon-confirm"
               className="btn-secondary text-bad"
@@ -141,13 +147,13 @@ export function CourseHomeAbandonControl({
                 setError(null);
               }}
               data-testid="course-home-abandon-cancel"
-              className="btn-quiet"
+              className="btn-quiet min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
             >
               Cancel
             </button>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
