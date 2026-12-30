@@ -1,6 +1,6 @@
 # Author Guide: Request Lab and What-if Lab Interactive Widgets
 
-This guide covers authoring **Request Lab** (`request_lab`) and **What-if Lab** (`what_if_lab`) **Interactive Widgets** for **Lessons** in the **Course**. It is self-contained: following the schemas, rules, and validation steps below produces valid YAML assets that pass `pnpm content:cli validate` with no code changes.
+This guide covers authoring **Request Lab** (`request_lab`) and **What-if Lab** (`what_if_lab`) **Interactive Widgets** for **Lessons** across Introclaude's **Courses** (one **Course** per **Exam**). It is self-contained: following the schemas, rules, and validation steps below produces valid YAML assets that pass `pnpm content:cli validate` with no code changes.
 
 > **Core architectural boundary (ADR-0001):** Both lab kinds are typed, server-compiled widgets whose entire result table is written by hand in YAML. No model is called while a learner waits, no API key is needed, and the result table stays on the server (`serverSecrets.lab`). **Request Lab** and **What-if Lab** are used in **Lessons** only—never in **Topic Tests** or **Mock Exams**—and the **Tutor** never opens or generates either kind.
 
@@ -69,19 +69,35 @@ Keep using the five original kinds when the concept does not need a request/repl
 
 - **Assistant replies MUST have `content` as a non-empty array of content blocks.** In `turns` (`replies[].code`), `build` (non-`error` outcomes), `size` (`results[].code`), and `order` (`first_request.code`, `second_request.code`), `code` must parse as JSON with `"role": "assistant"` and `"content": [{ "type": "text", "text": "..." }]` (or `tool_use` blocks). A bare string like `"content": "Hello"` fails schema validation.
 - **User messages and build pieces:** In `turns`, `messages[].code` must parse as a JSON message with `"role": "user" | "assistant"` and `"content"`; `results[].message.code` must have `"role": "user"`. In `build`, `messages[].code` must parse as a JSON message and every `pieces[].code` must be valid JSON (a content block object).
-- **Match official Claude Platform and MCP docs.** Request Lab automatically displays `"Example reply"` once on the reply box. In What-if Lab, whenever a row quotes Claude, include `"Example reply"` in that row's `title` (e.g., `Example reply 1: ...` or `Example reply to the parent`). Error messages must match the documented Messages API / MCP error shapes.
-- **Exam Guide vs current docs:** Where the CCA-F v1.2 Exam Guide and current official docs differ (for example, `stop_reason` having nine documented values today vs the two/three highlighted in the guide, or MCP tool search deferring definitions by default), state both cleanly in two short sentences.
-- **Respect CCAR-F §17 and `conceptual_only` boundaries:** Do not mention out-of-scope implementation syntax or topics in Lesson or asset text—never include `cache_control`, `ephemeral_cache`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `count_tokens`, `tiktoken`, `bpe_tokenizer`, `sse`, `text/event-stream`, `content_block_delta`, `oauth`, `screenshot`, `computer_use`, `embeddings`, `fine-tuning`, or third-party cloud providers (Bedrock, Vertex, Foundry).
+- **Match official docs allowed by the Exam's contract.** Request Lab automatically displays `"Example reply"` once on the reply box. In What-if Lab, whenever a row quotes Claude, include `"Example reply"` in that row's `title` (e.g., `Example reply 1: ...` or `Example reply to the parent`). Error messages must match the documented Messages API / MCP error shapes (and any approved outside docs permitted for that **Exam**).
+- **Exam Guide vs current docs:** Where an **Exam**'s official guide (such as the CCAR-F v1.2 Exam Guide for Architect Foundations) and current official docs differ (for example, `stop_reason` having nine documented values today vs the two/three highlighted in the guide, or MCP tool search deferring definitions by default), state both cleanly in two short sentences.
+
+#### Per-Exam contracts, scope, and ID conventions
+
+Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Scope exclusions, allowed documentation sources, and structural identifiers are defined **per Exam** by each **Exam**'s contract and schemas rather than by a single site-wide list:
+
+- **Per-Exam scope and allowed docs:** Each **Exam**'s scope boundaries, `conceptual_only` topics, allowed official and approved outside documentation sources (ADR-0002), and exclusion rules come from that **Exam**'s contract. Topics excluded from Architect Foundations (such as prompt-caching syntax, `count_tokens`, streaming/SSE, OAuth, computer use, embeddings, fine-tuning, or third-party cloud providers) may be in scope for another **Exam** when its contract includes them.
+- **Prefixed IDs:** Architect Foundations (`ccar-f`) keeps its existing unprefixed IDs, while the other three **Exams** use non-colliding ID prefixes—`ccdvf-` (Developer – Foundations), `ccarp-` (Architect – Professional), and `ccdvp-` (Developer – Professional)—governed by each **Exam**'s contract and schemas.
+- **Multi-domain folders and `out_of_scope_rules`:** Asset folders (`domain-1` through `domain-<n>`) follow each **Exam**'s **Exam Domains** (five to eight **Exam Domains** per **Exam**), and each **Exam**'s contract and schemas govern whether `out_of_scope_rules` in `syllabus.yaml` is populated or optionally left empty when an **Exam** declares no separate out-of-scope rules.
+- **Current validation examples:** The YAML schemas and standalone validation examples in Section 3 remain Architect Foundations examples so every snippet in this guide still passes `pnpm content:cli validate` today. Updated multi-exam schema guidance, a compact second-exam example, and a generated contract reference arrive in #204.
+
+#### Architect Foundations
+
+For **Architect Foundations** (`ccar-f`, CCAR-F v1.2), respect CCAR-F §17 and `conceptual_only` boundaries—do not mention out-of-scope implementation syntax or topics in Architect Foundations **Lesson** or widget asset text:
+
+- Never include `cache_control`, `ephemeral_cache`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `count_tokens`, `tiktoken`, `bpe_tokenizer`, `sse`, `text/event-stream`, `content_block_delta`, `oauth`, `screenshot`, `computer_use`, `embeddings`, `fine-tuning`, or third-party cloud providers (Bedrock, Vertex, and Foundry).
 
 ### 2.3 Learner-facing copy rules (scanner-enforced)
 
-Every learner-facing string in a lab asset (the asset `title` and every non-ID string in `lab`, including `change_a_fact`'s `rounds[].replies` values) is scanned by `tests/helpers/learner-copy-scanner.ts` and the §17 scanner:
+Every learner-facing string in a lab asset (the asset `title` and every non-ID string in `lab`, including `change_a_fact`'s `rounds[].replies` values) is scanned by `tests/helpers/learner-copy-scanner.ts` and the scope exclusion scanner (currently CCAR-F §17 for Architect Foundations):
 
-- **Never show `"Request Lab"` or `"What-if Lab"` on screen.** Also never show `RequestLab`, `WhatIfLab`, `ConfigInspector`, `ScenarioWalkthrough`, `Concept Check`, `A2UI`, `TS 1.x`, `Task Statement`, `archetype`, `$0`, software versions like `v1.0.0`, or title-cased `Topic Tests` / `Mock Exams`.
-- **`token` is allowed as a size unit only, never as a price or quota:**
-  - **Allowed:** `"About 52,000 of 200,000 tokens"`, `"most models hold 1,000,000 tokens"`, `"A token is a piece of text"`.
-  - **Rejected by scanner:** `0 tokens`, `$0 tokens`, `tokens used`, `tokens spent`, `tokens billed`, `tokens per turn`, `token limit`, `token usage`, `token budget`, `token cost`, `token burn`, `token quota`, `completion token(s)`, and parenthetical token counts such as `(50,000 tokens)`.
-  - Note: Domain 2 tests still reject `token` in Domain 2 Lesson prose (it is not needed there), and Domains 2 and 5 reject `harness`, `canonical`, `synced`, and `DAG`.
+- **Never show `"Request Lab"` or `"What-if Lab"` on screen.** Also never show `RequestLab`, `WhatIfLab`, `ConfigInspector`, `ScenarioWalkthrough`, `Concept Check`, `A2UI`, `TS 1.x`, `Task Statement`, `archetype`, `$0`, software versions like `v1.0.0`, or title-cased `Topic Tests` / `Mock Exams` (and per the glossary, never display prefixed exam IDs such as `ccdvf-…`, `ccarp-…`, or `ccdvp-…` in learner-facing text).
+- **Split `token` copy rule (Lesson/widget/syllabus YAML vs app UI and Tutor chrome):** The copy check splits into two surfaces so **Lessons** can teach Claude API sizing and token economics while Introclaude's own interface never displays app running costs or billing units:
+  - **Lesson, widget, and syllabus YAML (API-economics rule):** Applies to `scanLessonYamlForBannedTerms`, widget-asset YAML (`extractLearnerStringsFromAssetYaml`), syllabus YAML (`extractLearnerStringsFromSyllabusYaml`), `TOKENS_AS_COST_RE`, and the widget-column layout browser check.
+    - **Allowed:** Size and context-window units (`"About 52,000 of 200,000 tokens"`, `"most models hold 1,000,000 tokens"`, `"A token is a piece of text"`) and Claude API token-economics terms: `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per request`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`.
+    - **Still rejected:** `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and every internal-jargon rule listed above.
+  - **App UI, learner-facing UI libraries, and Tutor chrome (strict rule unchanged):** `checkLearnerStringForBannedTerms` stays strict by default for UI components (`extractUiStringsFromSource`), learner-facing UI libraries (`extractLearnerLibStringsFromSource`), and **Tutor** chrome—rejecting `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`, as well as `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and all internal jargon.
+  - **Architect Foundations domain-specific notes:** Domain 2 content tests still reject `token` in Architect Foundations Domain 2 **Lesson** prose (it is not needed there), and Domains 2 and 5 still reject `harness`, `canonical`, `synced`, and `DAG`.
 - **Exam words (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`):**
   - **Forbidden** anywhere inside widget asset YAML (the copy scanner rejects them).
   - In **Lesson** learner prose (`learner_title`, `title`, `explain`, `try_it`, `opener`, `starters`), each exam word may appear **at most once per Lesson**, and **only** right beside a substantive plain-English explanation (at least 4 words / 3 content words), e.g., `enforced in code every time (the exam says *deterministic*)`.
@@ -113,7 +129,7 @@ Always use `why` (never `rationale`) for result explanations.
 
 ## 3. Exact YAML Schemas, Result Tables, and Working Examples
 
-Every object in both lab schemas is `.strict()`—any typo or extra key fails validation immediately.
+Every object in both lab schemas is `.strict()`—any typo or extra key fails validation immediately. The YAML schemas and standalone examples below stay on Architect Foundations (`ccar-f`) IDs and layout so every example passes `pnpm content:cli validate` today; per-Exam prefixed IDs (`ccdvf-`, `ccarp-`, `ccdvp-`), multi-domain folders, and optional empty `out_of_scope_rules` are governed by each **Exam**'s contract and schemas (updated schema guidance and contract reference arrive in #204).
 
 ### 3.1 Common asset envelope (required on every lab file)
 
@@ -925,10 +941,10 @@ server_only:
 
 #### What `pnpm content:cli validate` checks vs what you must run separately
 
-- **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, §17 exclusions, and Lesson exam-word rules.
+- **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, per-Exam scope exclusions (currently CCAR-F §17 for Architect Foundations), and Lesson exam-word rules.
 - **Not checked by `pnpm content:cli validate` (run separately for Course PRs):**
-  - `pnpm test tests/a2ui/learner-copy-scanner.test.ts` — checks banned copy (`Request Lab`, `What-if Lab`, `tokens-as-cost`, exam words inside assets).
-  - Domain content tests (`tests/lesson/domain-1-content-open.test.ts`, `tests/content/domain-2-lessons-open.test.ts`, `tests/lesson/domain-5-content.test.ts`) — enforce the `60`–`120` word `explain` window and domain-specific bans.
+  - `pnpm test tests/a2ui/learner-copy-scanner.test.ts` — checks banned copy (`Request Lab`, `What-if Lab`, banned billing/quota `token` phrases under the split token rule, exam words inside assets).
+  - Architect Foundations domain content tests (`tests/lesson/domain-1-content-open.test.ts`, `tests/content/domain-2-lessons-open.test.ts`, `tests/lesson/domain-5-content.test.ts`) — enforce the `60`–`120` word `explain` window and domain-specific bans.
   - `pnpm heights:check` — verifies opening widget height `<= 1,140 px` (also check tallest post-action/error state in E2E).
   - `pnpm look:check-overlap` — verifies frozen samples have zero overlap with the private graded bank.
   - Manual review — spoiler audit and line-by-line comparison of every reply/error against official docs.
