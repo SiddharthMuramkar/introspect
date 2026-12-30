@@ -322,7 +322,7 @@ describe('Slice 2 — Fix Rounds results views (MockExamResultsView & TopicTestR
       /<button[^>]*data-testid="mock-results-fix-round-cta"[^>]*class="btn-secondary"[^>]*>Start with the first one<\/button>/
     );
     expect(html).toMatch(
-      /<button[^>]*aria-expanded="false"[^>]*data-testid="mock-results-toggle-all-objectives"[^>]*class="btn-quiet"[^>]*>Show all objectives<\/button>/
+      /<button[^>]*aria-expanded="false"[^>]*data-testid="mock-results-toggle-all-objectives"[^>]*class="[^"]*\bbtn-quiet\b[^"]*"[^>]*>Show all objectives<\/button>/
     );
     expect(html).not.toContain('data-testid="mock-results-all-objectives-list"');
 

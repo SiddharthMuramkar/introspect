@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import type { UIMessage } from 'ai';
-import { ChevronDown, ExternalLink, X } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import type {
   CitationRecord,
   DataA2uiPayload,
@@ -40,7 +40,6 @@ import {
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { citedSources } from '@/lib/lesson/cited-sources';
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { sourceName } from '@/lib/lesson/source-names';
 import {
   applyDataA2uiToSurfaces,
@@ -86,12 +85,12 @@ import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
-import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import {
+  TUTOR_COMPOSER_ACTION_CLASS,
   TUTOR_COMPOSER_SHELL_CLASS,
   TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
@@ -129,8 +128,7 @@ import {
   wasMessageSaved,
   type DraftBase,
 } from './debrief-client';
-import { FocusedItemPicks } from './FocusedItemPicks';
-import { FocusedItemStepLinks } from './FocusedItemStepLinks';
+import { FocusedQuestion } from './FocusedQuestion';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -2595,7 +2593,7 @@ export function DebriefWorkspace({
       key={key}
       role="status"
       data-testid="widget-fallback-banner"
-      className="panel border-l-2 border-l-warn p-4 text-ui"
+      className="border-l-2 border-l-warn bg-surface px-3.5 py-3 text-ui"
     >
       <p className="font-medium text-ink">Extra practice unavailable</p>
       <p className="mt-1 text-ink-muted">
@@ -2649,7 +2647,7 @@ export function DebriefWorkspace({
   );
 
   const tutorColumn = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
       <div
         ref={tutorScrollRef}
         style={{ overflowAnchor: 'none' }}
@@ -2674,7 +2672,7 @@ export function DebriefWorkspace({
             hasStage ? 'max-w-2xl' : 'max-w-4xl'
           }`}
         >
-          <header className="space-y-2" data-release-id={pinnedReleaseId || undefined}>
+          <header className="space-y-2 border-b border-line pb-4" data-release-id={pinnedReleaseId || undefined}>
             <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
@@ -2726,7 +2724,7 @@ export function DebriefWorkspace({
               </ol>
             </nav>
 
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <div className="space-y-1.5">
               <h1 className="font-display text-title text-balance text-ink">
                 {debriefSummary?.formTitle ||
                   (isMockExamDebrief ? 'Mock exam review' : 'Topic test review')}
@@ -2756,7 +2754,7 @@ export function DebriefWorkspace({
                   data-citation-index={c.index}
                   onClick={(e) => handleOpenCitation(c.index, e.currentTarget)}
                   title={sourceName(c).label}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-line-strong bg-raised px-2.5 py-1 text-note tabular-nums text-ink-muted transition-colors hover:bg-raised-hover hover:text-ink sm:min-h-8 sm:min-w-8"
+                  className="citation-pill max-lg:min-h-11 max-lg:min-w-11 lg:min-h-8 lg:min-w-8"
                   aria-label={`Source ${c.index}: ${sourceName(c).label}`}
                 >
                   {c.index}
@@ -2766,22 +2764,26 @@ export function DebriefWorkspace({
           )}
 
           {/* Conversation & Inline Extra Practice */}
-          <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-6 pb-4">
+          <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-5 pb-4 max-lg:[&_.citation-pill]:min-h-11 max-lg:[&_.citation-pill]:min-w-11">
             {orderedTranscript.length === 0 && !tutorBusy && (
-              <div className="panel p-5">
+              <div>
                 <p className="text-ui text-ink-muted">
                   Ask about any missed or flagged question, or ask for extra practice.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
+                <div className="mt-2 flex flex-col">
                   {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
                       disabled={Boolean(assessmentLock) || tutorBusy}
-                      onClick={() => handleSendMessage(prompt)}
-                      className="min-h-11 rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-left text-ui text-ink transition-colors hover:bg-raised-hover disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => {
+                        handleSendMessage(prompt);
+                        composerRef.current?.focus();
+                      }}
+                      className="-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-10"
                     >
-                      {prompt}
+                      <span>{prompt}</span>
+                      <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-ink-faint" />
                     </button>
                   ))}
                 </div>
@@ -2805,7 +2807,7 @@ export function DebriefWorkspace({
                   >
                     <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
                     {isUser ? (
-                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                      <p className="max-w-[85%] rounded-xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                         {text}
                       </p>
                     ) : (
@@ -2854,7 +2856,7 @@ export function DebriefWorkspace({
                     {userText && (
                       <div data-testid="message-user" className="flex justify-end">
                         <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                        <p className="max-w-[85%] rounded-xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                           {userText}
                         </p>
                       </div>
@@ -2883,7 +2885,7 @@ export function DebriefWorkspace({
                     {userText && (
                       <div data-testid="message-user" className="flex justify-end">
                         <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                        <p className="max-w-[85%] rounded-xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                           {userText}
                         </p>
                       </div>
@@ -2913,7 +2915,7 @@ export function DebriefWorkspace({
                     {userText && (
                       <div data-testid="message-user" className="flex justify-end">
                         <span className="sr-only">You said</span>
-                        <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                        <p className="max-w-[85%] rounded-xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                           {userText}
                         </p>
                       </div>
@@ -2956,7 +2958,7 @@ export function DebriefWorkspace({
                         <div
                           role="alert"
                           data-testid="tutor-turn-error"
-                          className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
+                          className="border-l-2 border-l-bad bg-surface px-3.5 py-3 text-ui text-ink"
                         >
                           <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
                           <button
@@ -2983,7 +2985,7 @@ export function DebriefWorkspace({
                   {localUserText && (
                     <div data-testid="message-user" className="flex justify-end">
                       <span className="sr-only">You said</span>
-                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                      <p className="max-w-[85%] rounded-xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                         {localUserText}
                       </p>
                     </div>
@@ -3035,7 +3037,7 @@ export function DebriefWorkspace({
                       <div
                         role="alert"
                         data-testid="tutor-turn-error"
-                        className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
+                        className="border-l-2 border-l-bad bg-surface px-3.5 py-3 text-ui text-ink"
                       >
                         <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
                         <button
@@ -3107,7 +3109,7 @@ export function DebriefWorkspace({
               <div
                 role="status"
                 data-testid="running-reply-banner"
-                className="panel p-4 text-ui"
+                className="border-l-2 border-l-line-strong bg-surface px-3.5 py-3 text-ui"
               >
                 <p className="text-ink">The Tutor is still working on an earlier reply.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -3121,7 +3123,7 @@ export function DebriefWorkspace({
                   <button
                     type="button"
                     onClick={() => void refreshExistingDebrief(sessionId)}
-                    className="btn-quiet"
+                    className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Check again
                   </button>
@@ -3133,7 +3135,7 @@ export function DebriefWorkspace({
               <div
                 role="alert"
                 data-testid="incomplete-reply-banner"
-                className="panel border-l-2 border-l-warn p-4 text-ui"
+                className="border-l-2 border-l-warn bg-surface px-3.5 py-3 text-ui"
               >
                 <p className="text-ink">
                   {incompleteTurn.status === 'incomplete_length'
@@ -3156,7 +3158,7 @@ export function DebriefWorkspace({
               <div
                 role="alert"
                 data-testid="tutor-turn-error"
-                className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
+                className="border-l-2 border-l-bad bg-surface px-3.5 py-3 text-ui text-ink"
               >
                 {turnError}
               </div>
@@ -3168,146 +3170,20 @@ export function DebriefWorkspace({
       </div>
 
       {/* Focused Question Context Strip + Bottom Composer */}
-      <div className="shrink-0 border-t border-line bg-canvas px-4 py-2.5 sm:px-6">
+      <div className="shrink-0 border-t border-line bg-canvas px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:px-6">
         <div className={`mx-auto w-full space-y-2 ${hasStage ? 'max-w-2xl' : 'max-w-4xl'}`}>
           {focusedItem && (
-            <div
-              tabIndex={focusedItemCollapsed ? undefined : 0}
-              role="region"
-              aria-label={`Focused Question ${focusedItem.questionNumber}`}
-              data-testid="debrief-focused-item-card"
-              data-focus-position={focusedItem.itemPosition}
-              className={`rounded-xl border border-line bg-surface px-3.5 ${
-                focusedItemCollapsed
-                  ? 'py-2'
-                  : 'max-h-[min(32vh,16rem)] overflow-y-auto overscroll-contain py-2.5'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="min-w-0 truncate text-note font-medium text-ink-muted tabular-nums">
-                  <span className="text-ink">Question {focusedItem.questionNumber}</span>
-                  {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''}
-                  {' · '}
-                  {formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}
-                </p>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    aria-expanded={!focusedItemCollapsed}
-                    aria-controls={focusedItemCollapsed ? undefined : 'debrief-focused-item-details'}
-                    aria-label={
-                      focusedItemCollapsed
-                        ? 'Expand focused question'
-                        : 'Collapse focused question'
-                    }
-                    data-testid="toggle-focused-item-collapse"
-                    onClick={() => setFocusedItemCollapsed((prev) => !prev)}
-                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink sm:min-h-8 sm:min-w-8"
-                  >
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`size-4 transition-transform ${
-                        focusedItemCollapsed ? '' : 'rotate-180'
-                      }`}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Clear focused question"
-                    data-testid="clear-focused-item"
-                    onClick={() => setCardFocus(null)}
-                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink sm:min-h-8 sm:min-w-8"
-                  >
-                    <X aria-hidden="true" className="size-4" />
-                  </button>
-                </div>
-              </div>
-
-              {!focusedItemCollapsed && (
-                <div
-                  id="debrief-focused-item-details"
-                  className="mt-2 space-y-2.5 border-t border-line pt-2.5"
-                >
-                  <PlainMarkdown
-                    text={focusedItem.stemMarkdown}
-                    className="space-y-1.5 text-ui text-ink"
-                  />
-                  <FocusedItemPicks item={focusedItem} />
-
-                  {focusedItem.explanationSummary && (
-                    <div
-                      data-testid="debrief-focused-item-rationale"
-                      className="space-y-1"
-                    >
-                      <p className="text-note font-medium text-ink-faint">Explanation</p>
-                      <PlainMarkdown
-                        text={focusedItem.explanationSummary}
-                        className="space-y-1.5 text-ui text-ink-body"
-                      />
-                    </div>
-                  )}
-
-                  <FocusedItemStepLinks item={focusedItem} />
-
-                  {focusedScenario && (
-                    <details
-                      data-testid="debrief-focused-scenario-context"
-                      className="group border-t border-line pt-2"
-                    >
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-ui font-medium text-ink select-none [&::-webkit-details-marker]:hidden sm:min-h-8">
-                        <span>
-                          {formatScenarioHeading(
-                            focusedScenario.scenarioNumber,
-                            focusedScenario.title
-                          )}
-                        </span>
-                        <ChevronDown
-                          aria-hidden="true"
-                          className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
-                        />
-                      </summary>
-                      <div
-                        role="region"
-                        aria-label="Scenario text"
-                        className="mt-1.5 text-ui text-ink-body"
-                      >
-                        <PlainMarkdown
-                          text={focusedScenario.bodyMarkdown}
-                          className="space-y-1.5"
-                        />
-                      </div>
-                    </details>
-                  )}
-
-                  {(() => {
-                    const verifiedFocusedRefs = focusedItem.sourceRefs.filter((r) =>
-                      isAllowedOfficialUrl(r.url)
-                    );
-                    if (verifiedFocusedRefs.length === 0) return null;
-                    return (
-                      <div
-                        data-testid="debrief-focused-item-sources"
-                        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2 text-note"
-                      >
-                        <span className="text-ink-faint">Official sources:</span>
-                        {verifiedFocusedRefs.map((ref) => (
-                          <a
-                            key={ref.url}
-                            href={ref.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center gap-1 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover break-words sm:min-h-6"
-                          >
-                            <span>{ref.label}</span>
-                            <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
-                          </a>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-            </div>
+            <FocusedQuestion
+              key={focusedItem.itemPosition}
+              item={focusedItem}
+              scenario={focusedScenario}
+              collapsed={focusedItemCollapsed}
+              onToggle={() => setFocusedItemCollapsed((prev) => !prev)}
+              onClear={() => {
+                setCardFocus(null);
+                composerRef.current?.focus({ preventScroll: true });
+              }}
+            />
           )}
 
           <form
@@ -3341,7 +3217,7 @@ export function DebriefWorkspace({
               <button
                 type="button"
                 onClick={() => void handleStopTurn()}
-                className="btn-secondary"
+                className={`btn-secondary ${TUTOR_COMPOSER_ACTION_CLASS}`}
                 data-testid="tutor-stop-button"
               >
                 Stop
@@ -3360,13 +3236,7 @@ export function DebriefWorkspace({
                 <button
                   type="submit"
                   disabled={!sendReady}
-                  className={
-                    !hasActiveInteractiveDrill
-                      ? 'btn-primary'
-                      : sendReady
-                        ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-ink-muted bg-raised-hover px-5 py-2 text-ui leading-tight font-semibold text-ink transition-colors hover:border-ink hover:bg-raised sm:min-h-10'
-                        : 'btn-secondary'
-                  }
+                  className={`${hasActiveInteractiveDrill ? 'btn-secondary' : 'btn-primary'} ${TUTOR_COMPOSER_ACTION_CLASS}`}
                   data-testid="tutor-send-button"
                 >
                   Send
@@ -3506,6 +3376,7 @@ export function DebriefWorkspace({
         {/* Calm Dependency Degradation / Quota / Outage Notice */}
         {degradationNotice && (
           <DegradationNotice
+            appearance="tutor"
             mode={degradationNotice.mode}
             message={degradationNotice.message}
             retryAfterSeconds={degradationNotice.retryAfterSeconds}
@@ -3585,7 +3456,7 @@ export function DebriefWorkspace({
                   </button>
                   <Link
                     href={`/attempts/${encodeURIComponent(attemptId)}/results`}
-                    className="btn-quiet"
+                    className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Back to results
                   </Link>
@@ -3607,7 +3478,7 @@ export function DebriefWorkspace({
                   </Link>
                   <Link
                     href={`/attempts/${encodeURIComponent(attemptId)}/results`}
-                    className="btn-quiet"
+                    className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Back to results
                   </Link>
