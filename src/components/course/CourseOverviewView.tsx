@@ -118,7 +118,7 @@ const SUMMARY_CLASS =
   'flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui font-medium text-ink transition-colors hover:bg-raised group-open:bg-surface focus-visible:outline-offset-[-2px] sm:min-h-10 sm:px-3 sm:text-body [&::-webkit-details-marker]:hidden';
 
 const INLINE_LINK_CLASS =
-  'inline-flex min-h-11 items-center py-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-10';
+  'inline-flex min-h-11 min-w-11 items-center py-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-10 sm:min-w-10';
 
 export function CourseOverviewView({
   learnerEmail = null,

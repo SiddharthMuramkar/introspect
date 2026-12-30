@@ -190,7 +190,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             <li>
               <Link
                 href="/course"
-                className="inline-flex min-h-11 items-center py-1 text-ink-muted transition-colors hover:text-ink hover:underline underline-offset-4 sm:min-h-10"
+                className="inline-flex min-h-11 min-w-11 items-center py-1 text-ink-muted transition-colors hover:text-ink hover:underline underline-offset-4 sm:min-h-10 sm:min-w-10"
               >
                 Course
               </Link>
@@ -439,7 +439,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                         href={attempt.resultsUrl}
                         aria-label={`Results for ${attempt.formTitle} (${attemptDate})`}
                         data-testid={`topic-past-attempt-link-${attempt.attemptId}`}
-                        className="btn-quiet min-h-11 text-note sm:min-h-10"
+                        className="btn-quiet min-h-11 min-w-11 text-note sm:min-h-10 sm:min-w-10"
                       >
                         Results
                       </Link>

@@ -106,7 +106,7 @@ export function CourseHomeStopRoundControl({
             clearError();
           }}
           data-testid="course-stop-fix-round-cancel"
-          className="btn-quiet min-h-11 sm:min-h-10"
+          className="btn-quiet min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
         >
           Cancel
         </button>

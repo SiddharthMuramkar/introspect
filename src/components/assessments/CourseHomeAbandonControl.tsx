@@ -147,7 +147,7 @@ export function CourseHomeAbandonControl({
                 setError(null);
               }}
               data-testid="course-home-abandon-cancel"
-              className="btn-quiet min-h-11 sm:min-h-10"
+              className="btn-quiet min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
             >
               Cancel
             </button>
