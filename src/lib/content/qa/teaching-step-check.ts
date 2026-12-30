@@ -1,5 +1,9 @@
 import type { LoadedContentRelease } from '@/lib/content/loader';
-import type { MockExamItemDocument, TopicTestItemDocument } from '@/lib/content/schemas';
+import {
+  getMockExamItems,
+  type MockExamItemDocument,
+  type TopicTestItemDocument,
+} from '@/lib/content/schemas';
 import type { QaFinding, QaFindingSeverity } from './types';
 
 export const TEACHING_STEP_ISSUE_CODES = {
@@ -92,15 +96,13 @@ export function runTeachingStepCheck(
   }
 
   for (const mock of loaded.mockExams) {
-    for (const scenario of mock.scenarios) {
-      for (const item of scenario.items) {
-        if (item.status === 'active') {
-          activeItems.push({
-            formId: mock.form_id,
-            stableFormId: mock.stable_form_id,
-            item,
-          });
-        }
+    for (const item of getMockExamItems(mock)) {
+      if (item.status === 'active') {
+        activeItems.push({
+          formId: mock.form_id,
+          stableFormId: mock.stable_form_id,
+          item,
+        });
       }
     }
   }

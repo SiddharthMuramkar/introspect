@@ -18,7 +18,11 @@ import { loadContentRelease, type LoadedContentRelease } from '@/lib/content/loa
 import { runLessonFactsCheck } from '@/lib/content/qa/lesson-facts-check';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import { runDraftPrQaOnLoadedRelease } from '@/lib/content/qa/validator';
-import type { CheckedFactDocument, LessonDocument } from '@/lib/content/schemas';
+import {
+  getMockExamItems,
+  type CheckedFactDocument,
+  type LessonDocument,
+} from '@/lib/content/schemas';
 import { summarizeStepSources } from '@/lib/content/step-sources';
 import { computeChunkSha256 } from '@/lib/lesson/citations';
 import type { CuratedDocEntry } from '@/lib/pinecone/corpus-manifest';
@@ -86,19 +90,26 @@ describe('Ticket #211 — Graded-source release gate (GRADED_SOURCE_REF_DISALLOW
         ];
       }
     }
-    for (const mock of loaded.mockExams) {
-      for (const scen of mock.scenarios) {
-        for (const item of scen.items) {
-          item.answer_key.grading_source_refs = [
+    loaded.mockExams = loaded.mockExams.map((mock) => {
+      const flatItems = getMockExamItems(mock).map((item) => ({
+        ...item,
+        answer_key: {
+          ...item.answer_key,
+          grading_source_refs: [
             {
-              ref_type: 'section_key',
+              ref_type: 'section_key' as const,
               ref_value: 'platform/handling-stop-reasons#stop-reasons',
-              scope_constraint: 'standard',
+              scope_constraint: 'standard' as const,
             },
-          ];
-        }
-      }
-    }
+          ],
+        },
+      }));
+      const { scenarios: _omitted, ...rest } = mock;
+      return {
+        ...rest,
+        items: flatItems,
+      };
+    });
     return { loaded, contract: contractOverride ?? baseDemo };
   }
 
@@ -185,7 +196,7 @@ describe('Ticket #211 — Graded-source release gate (GRADED_SOURCE_REF_DISALLOW
 
     const { loaded: mutated } = cloneLookLockAsDemoF(extendedDemoContract);
     const ttItems = mutated.topicTests.flatMap((tt) => tt.items);
-    const mockItems = mutated.mockExams.flatMap((m) => m.scenarios.flatMap((s) => s.items));
+    const mockItems = mutated.mockExams.flatMap((m) => getMockExamItems(m));
     expect(ttItems.length).toBeGreaterThanOrEqual(4);
     expect(mockItems.length).toBeGreaterThanOrEqual(3);
 
@@ -292,7 +303,7 @@ describe('Ticket #211 — Graded-source release gate (GRADED_SOURCE_REF_DISALLOW
       corpusManifest: [...ccarfContract.corpusManifest, leakingEntry],
     };
     const ccarfMutated = structuredClone(lookLock);
-    const firstMockItem = ccarfMutated.mockExams[0].scenarios[0].items[0];
+    const firstMockItem = ccarfMutated.mockExams[0].scenarios![0].items[0];
     firstMockItem.answer_key.grading_source_refs = [
       {
         ref_type: 'doc_slug',

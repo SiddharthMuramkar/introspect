@@ -298,7 +298,7 @@ describe('Architect Foundations 402 graded question baseline hashes (#203)', () 
 
       // 2. Simulated new schema default injected into a schema-parsed item (e.g., exam_code default)
       const parsedMockItem = MockExamItemSchema.parse(
-        loadedSyntheticRelease.mockExams[0].scenarios[0].items[0]
+        loadedSyntheticRelease.mockExams[0].scenarios![0].items[0]
       );
       const itemWithDefault = {
         ...parsedMockItem,
@@ -373,12 +373,12 @@ describe('Architect Foundations 402 graded question baseline hashes (#203)', () 
         status: 'retired',
       });
       const retiredMockItem = MockExamItemSchema.parse({
-        ...cloned.mockExams[0].scenarios[0].items[0],
+        ...cloned.mockExams[0].scenarios![0].items[0],
         item_id: 'item_mk1_s1_99_v0',
         status: 'retired',
       });
       cloned.topicTests[0].items.push(retiredTtItem);
-      cloned.mockExams[0].scenarios[0].items.push(retiredMockItem);
+      cloned.mockExams[0].scenarios![0].items.push(retiredMockItem);
 
       const collected = collectActiveItemHashesFromRelease(cloned);
       expect(collected.counts.totalActiveItems).toBe(EXPECTED_TOTAL_ACTIVE_ITEMS);

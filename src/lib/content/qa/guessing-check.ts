@@ -8,6 +8,7 @@ import {
 } from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { LoadedContentRelease } from '@/lib/content/loader';
+import { getMockExamItems } from '@/lib/content/schemas';
 import {
   GUESSING_CHECK_MODE,
   LESSON_SET_IDS,
@@ -785,26 +786,24 @@ export function evaluateReleaseGuessingChecks(
     );
   }
 
-  // 2. Mock Exams (shuffled at runtime; Scenario-wrapped until #213; cap derived from Exam contract)
+  // 2. Mock Exams (shuffled at runtime; supports both Scenario-grouped and flat items; cap derived from Exam contract)
   const mockExamScores: GuessingSetScore[] = [];
   const allMockExamQuestions: GuessingQuestion[] = [];
   for (const mock of loaded.mockExams) {
     const questions: GuessingQuestion[] = [];
-    for (const scen of mock.scenarios) {
-      for (const item of scen.items) {
-        if (item.status !== 'active') continue;
-        questions.push({
-          questionId: item.item_id,
-          source: 'mock_exam',
-          setId: mock.form_id,
-          shuffled: true,
-          options: item.options.map((o) => ({
-            optionId: o.option_id,
-            text: o.text_markdown,
-          })),
-          correctOptionIds: [item.answer_key.correct_option_id],
-        });
-      }
+    for (const item of getMockExamItems(mock)) {
+      if (item.status !== 'active') continue;
+      questions.push({
+        questionId: item.item_id,
+        source: 'mock_exam',
+        setId: mock.form_id,
+        shuffled: true,
+        options: item.options.map((o) => ({
+          optionId: o.option_id,
+          text: o.text_markdown,
+        })),
+        correctOptionIds: [item.answer_key.correct_option_id],
+      });
     }
     allMockExamQuestions.push(...questions);
     const cap = computeGuessingCapForSet({ kind: 'mock_exam', questions, guessingCap });

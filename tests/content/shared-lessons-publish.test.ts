@@ -157,7 +157,7 @@ function createSharedDemoFContract(
       mockExams: 1,
       questionsPerMock: 4,
       scoredQuestionsPerMock: 4,
-      timeLimitMinutes: 30,
+      timeLimitMinutes: 120,
       passMark: 700,
       maxScaledScore: 1000,
       scenariosEnabled: true,
@@ -1378,6 +1378,7 @@ describe('#207 Shared Lessons publish, cross-area Topics, coverage, Gate 2/3 & s
       dir: demoPub,
       privateDir: demoPriv,
       requireApprovals: false,
+      examContractOverride: createSharedDemoFContract(),
     });
     await writeDemoFCopyFixture(demoPub, demoPriv, {
       omitLearnerLabel: false,
@@ -1387,6 +1388,7 @@ describe('#207 Shared Lessons publish, cross-area Topics, coverage, Gate 2/3 & s
       dir: demoPub,
       privateDir: demoPriv,
       requireApprovals: false,
+      examContractOverride: createSharedDemoFContract(),
     });
     expect(loadedA.manifestHash).toBe(loadedB.manifestHash);
   });
@@ -2064,6 +2066,7 @@ describe('#207 Shared Lessons publish, cross-area Topics, coverage, Gate 2/3 & s
         privateDir: demoPriv,
         homePublicDir: homeDir,
         requireApprovals: true,
+        examContractOverride: createSharedDemoFContract(),
       })
     ).rejects.toThrow(/Missing exact-revision approval for shared_lesson:topic-1-1-lesson-1/);
 

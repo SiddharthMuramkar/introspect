@@ -170,7 +170,7 @@ function createScenarioEnabledDemoFContract(): ExamContract {
       mockExams: 1,
       questionsPerMock: 8,
       scoredQuestionsPerMock: 8,
-      timeLimitMinutes: 30,
+      timeLimitMinutes: 120,
       passMark: 700,
       maxScaledScore: 1000,
       scenariosEnabled: true,
@@ -3355,9 +3355,9 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
       const demoFlatEntry = statusNoOverride.exams.find((e) => e.examId === 'demo-f')!;
       expect(demoFlatEntry.state).toBe('hidden');
       expect(demoFlatEntry.openGaps?.readyToOpen).toBe(false);
-      expect(demoFlatEntry.openGaps?.blockerCountsByCode).toEqual({
-        STATUS_UNSUPPORTED_FLAT_MOCK_CONTRACT: 1,
-      });
+      expect(demoFlatEntry.openGaps?.blockerCountsByCode.GATE0_MISSING_PRIVATE_GRADED_BANK).toBe(1);
+      expect(demoFlatEntry.openGaps?.blockerCountsByCode.GATE1_DOMAIN_COUNT_MISMATCH).toBe(1);
+      expect(demoFlatEntry.openGaps?.blockerCountsByCode.GATE1_MOCK_EXAM_COUNT_MISMATCH).toBe(1);
       expect(demoFlatEntry.differingSharedLessonCopies).toEqual([]);
 
       const unactivatedEntry = statusNoOverride.exams.find((e) => e.examId === 'ccar-p')!;

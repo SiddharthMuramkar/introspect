@@ -8,6 +8,7 @@ import {
   buildTaskStatementDomainMap,
   getDefaultCcarFContract,
   getExamContract,
+  type ExamContract,
 } from '@/lib/content/exam-contracts';
 import { examOfId, normalizeExamCode } from '@/lib/content/exam-registry';
 import { computeCanonicalSha256 } from '@/lib/content/hash';
@@ -1174,10 +1175,21 @@ describe('Closed entity-ID clash guards & nested-ID exemptions on load (#204)', 
       question_differences: 'question-differences.yaml',
     });
 
+    const ccdvContractOverride: ExamContract = {
+      ...getExamContract('demo-f', '1.0'),
+      examCode: 'ccdv-f',
+      guideVersion: '1.0',
+      mockShape: {
+        ...getExamContract('demo-f', '1.0').mockShape,
+        scenariosEnabled: true,
+        timeLimitMinutes: 120,
+      },
+    };
     const fullLoaded = await loadContentRelease({
       dir,
       publicOnly: false,
       requireApprovals: false,
+      examContractOverride: ccdvContractOverride,
     });
     expect(fullLoaded.topicTests).toHaveLength(1);
     expect(fullLoaded.mockExams).toHaveLength(1);
@@ -1192,7 +1204,12 @@ describe('Closed entity-ID clash guards & nested-ID exemptions on load (#204)', 
     ttDoc.items[0].slot_id = 'bare-slot-01';
     await writeYaml(badTtPath, ttDoc);
     await expect(
-      loadContentRelease({ dir, publicOnly: false, requireApprovals: false })
+      loadContentRelease({
+        dir,
+        publicOnly: false,
+        requireApprovals: false,
+        examContractOverride: ccdvContractOverride,
+      })
     ).rejects.toThrow(ContentValidationError);
   });
 });

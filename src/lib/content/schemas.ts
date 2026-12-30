@@ -1813,18 +1813,87 @@ export const MockExamManifestSchema = z
       .string()
       .trim()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    time_limit_seconds: z.literal(7200),
+    time_limit_seconds: z.number().int().positive(),
     display_order: z.number().int().min(1),
     description: z.string().trim().default(''),
-    scenarios: z.array(z.union([z.string().trim().min(1), MockScenarioSchema])).min(1),
+    scenarios: z
+      .array(z.union([z.string().trim().min(1), MockScenarioSchema]))
+      .min(1)
+      .optional(),
+    items: z.array(MockExamItemSchema).min(1).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    const hasScenarios = val.scenarios !== undefined;
+    const hasItems = val.items !== undefined;
+    if (!hasScenarios && !hasItems) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['items'],
+        message: `Mock Exam "${val.form_id}" must declare either non-empty scenarios or non-empty flat items`,
+      });
+      return;
+    }
+    if (hasScenarios && hasItems) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['items'],
+        message: `Mock Exam "${val.form_id}" cannot declare both scenarios and flat items`,
+      });
+      return;
+    }
+    if (val.items) {
+      const itemIds = new Set<string>();
+      const activeSlotIds = new Set<string>();
+      for (let i = 0; i < val.items.length; i++) {
+        const item = val.items[i];
+        if (itemIds.has(item.item_id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['items', i, 'item_id'],
+            message: `Duplicate item_id "${item.item_id}" in flat Mock Exam "${val.form_id}"`,
+          });
+        }
+        itemIds.add(item.item_id);
+        if (item.status === 'active' && item.slot_id) {
+          if (activeSlotIds.has(item.slot_id)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['items', i, 'slot_id'],
+              message: `Duplicate active slot_id "${item.slot_id}" in flat Mock Exam "${val.form_id}"`,
+            });
+          }
+          activeSlotIds.add(item.slot_id);
+        }
+      }
+    }
+  });
 
 export type MockExamManifestDocument = z.infer<typeof MockExamManifestSchema>;
 
 export interface ResolvedMockExamDocument
-  extends Omit<MockExamManifestDocument, 'scenarios'> {
-  scenarios: MockScenarioDocument[];
+  extends Omit<MockExamManifestDocument, 'scenarios' | 'items'> {
+  scenarios?: MockScenarioDocument[];
+  items?: MockExamItemDocument[];
+}
+
+/**
+ * Returns every item belonging to a Mock Exam regardless of whether the form uses
+ * Scenario-grouped items or flat top-level `items` (in authored / display order).
+ */
+export function getMockExamItems(
+  mock: Pick<ResolvedMockExamDocument, 'scenarios' | 'items'>
+): MockExamItemDocument[] {
+  const out: MockExamItemDocument[] = [];
+  if (mock.scenarios) {
+    for (const scenario of mock.scenarios) {
+      out.push(...scenario.items);
+    }
+  }
+  if (mock.items) {
+    out.push(...mock.items);
+  }
+  return out;
 }
 
 // ============================================================================

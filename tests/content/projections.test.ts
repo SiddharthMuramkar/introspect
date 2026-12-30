@@ -260,7 +260,7 @@ describe('Explicit public read projections & secret-leakage defense-in-depth (re
     for (const flaw of DISTRACTOR_FLAW_TYPES) {
       expect(mockJson, `Mock Exam projection leaked flaw_type "${flaw}"`).not.toContain(flaw);
     }
-    for (const srcItem of rawFixture.mockExams[0].scenarios[0].items) {
+    for (const srcItem of rawFixture.mockExams[0].scenarios![0].items) {
       expect(mockJson).not.toContain(srcItem.answer_key.explanation_summary.slice(0, 32));
       for (const rationale of Object.values(srcItem.answer_key.per_option_rationales)) {
         expect(mockJson).not.toContain(rationale.slice(0, 32));

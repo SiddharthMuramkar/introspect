@@ -70,9 +70,10 @@ import {
   validateContentRelease,
   type ResolvedSampleFingerprintBundle,
 } from './qa/validator';
-import type {
-  ExamWordEntryDocument,
-  GuideDifferenceEntryDocument,
+import {
+  getMockExamItems,
+  type ExamWordEntryDocument,
+  type GuideDifferenceEntryDocument,
   MockExamItemDocument,
   SourceRefInput,
   TopicTestItemDocument,
@@ -1387,6 +1388,7 @@ export async function publishRelease(
       homePublicDir: options.homePublicDir,
       coursesDir: options.coursesDir,
       requireApprovals: false,
+      examContractOverride: options.examContractOverride,
     });
   } catch (err) {
     if (
@@ -1591,7 +1593,10 @@ export async function publishRelease(
     }
 
     const totalAssets = loaded.lessons.reduce((sum, l) => sum + l.assets.length, 0);
-    const totalScenarios = loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0);
+    const totalScenarios = loaded.mockExams.reduce(
+      (sum, m) => sum + (m.scenarios?.length ?? 0),
+      0
+    );
     const counts = {
       examDomains: loaded.syllabus.exam_domains.length,
       taskStatements: loaded.syllabus.task_statements.length,
@@ -1617,14 +1622,14 @@ export async function publishRelease(
       }
     }
     for (const mock of loaded.mockExams) {
-      for (const scen of mock.scenarios) {
+      for (const scen of mock.scenarios ?? []) {
         if (scen.section_17_boundary_note) {
           scenarioBoundaryNotes[scen.scenario_id] = scen.section_17_boundary_note;
         }
-        for (const item of scen.items) {
-          if (item.section_17_boundary_note) {
-            itemBoundaryNotes[item.item_id] = item.section_17_boundary_note;
-          }
+      }
+      for (const item of getMockExamItems(mock)) {
+        if (item.section_17_boundary_note) {
+          itemBoundaryNotes[item.item_id] = item.section_17_boundary_note;
         }
       }
     }
@@ -2020,27 +2025,43 @@ export async function publishRelease(
         });
 
         let formOrder = 0;
-        const orderedScenarios = [...mock.scenarios].sort((a, b) => a.display_order - b.display_order);
-        for (const scenario of orderedScenarios) {
-          scenarioRows.push({
-            scenarioId: scenario.scenario_id,
-            formId: mock.form_id,
-            archetype: scenario.archetype,
-            title: scenario.title,
-            bodyMarkdown: scenario.body_markdown,
-            artifactsJson: JSON.stringify(scenario.artifacts),
-            displayOrder: scenario.display_order,
-          });
-          collectSourceRefs('scenario', scenario.scenario_id, scenario.source_refs);
+        if (mock.scenarios && mock.scenarios.length > 0) {
+          const orderedScenarios = [...mock.scenarios].sort(
+            (a, b) => a.display_order - b.display_order
+          );
+          for (const scenario of orderedScenarios) {
+            scenarioRows.push({
+              scenarioId: scenario.scenario_id,
+              formId: mock.form_id,
+              archetype: scenario.archetype,
+              title: scenario.title,
+              bodyMarkdown: scenario.body_markdown,
+              artifactsJson: JSON.stringify(scenario.artifacts),
+              displayOrder: scenario.display_order,
+            });
+            collectSourceRefs('scenario', scenario.scenario_id, scenario.source_refs);
 
-          for (const item of scenario.items) {
+            for (const item of scenario.items) {
+              formOrder += 1;
+              gradedItemRows.push({
+                itemKind: 'mock_exam',
+                item,
+                itemHash: loaded.itemHashes.get(item.item_id)!,
+                formId: mock.form_id,
+                scenarioId: scenario.scenario_id,
+                formDisplayOrder: formOrder,
+              });
+            }
+          }
+        } else {
+          for (const item of mock.items ?? []) {
             formOrder += 1;
             gradedItemRows.push({
               itemKind: 'mock_exam',
               item,
               itemHash: loaded.itemHashes.get(item.item_id)!,
               formId: mock.form_id,
-              scenarioId: scenario.scenario_id,
+              scenarioId: null,
               formDisplayOrder: formOrder,
             });
           }

@@ -3,7 +3,12 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { z } from 'zod';
 import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/surface-ids';
-import { resolveHomeGuideMetadata } from './exam-contracts';
+import {
+  getExamContract,
+  hasExamContract,
+  resolveHomeGuideMetadata,
+  type ExamContract,
+} from './exam-contracts';
 import { examOfId, normalizeExamCode, type ExamCode } from './exam-registry';
 import {
   CopyCheckedFactSchema,
@@ -235,6 +240,8 @@ export interface LoadContentReleaseOptions {
   requireApprovals?: boolean;
   /** Validate ONLY public Course YAML (syllabus, lessons, widget assets), skipping private graded banks & approvals. */
   publicOnly?: boolean;
+  /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f` contract). */
+  examContractOverride?: ExamContract;
 }
 
 async function fileExists(targetPath: string): Promise<boolean> {
@@ -588,6 +595,15 @@ export async function loadContentRelease(
   const syllabusPath = await resolveContentFilePath(manifest.syllabus, publicDir, privateDir, false);
   const syllabus = await readAndParseYaml(syllabusPath, SyllabusSchema, manifest.syllabus);
   const examCode: ExamCode = normalizeExamCode(syllabus.exam_code);
+  const guideVersion = syllabus.exam_guide_version.trim();
+  const examContract: ExamContract | null =
+    options.examContractOverride &&
+    options.examContractOverride.examCode === examCode &&
+    options.examContractOverride.guideVersion === guideVersion
+      ? options.examContractOverride
+      : hasExamContract(examCode, guideVersion)
+        ? getExamContract(examCode, guideVersion)
+        : null;
 
   const topicById = new Map(syllabus.topics.map((t) => [t.topic_id, t]));
   const taskStatementById = new Map(
@@ -1279,6 +1295,14 @@ export async function loadContentRelease(
     topicTests.push(tt);
   }
 
+  const hasGradedManifestForms =
+    !publicOnly && (manifest.topic_tests.length > 0 || manifest.mock_exams.length > 0);
+  if (hasGradedManifestForms && !examContract) {
+    crossIssues.push(
+      `No registered Exam contract for (${examCode}, ${guideVersion}); non-public-only graded content requires a registered Exam contract`
+    );
+  }
+
   const mockExams: ResolvedMockExamDocument[] = [];
   for (const relMockPath of publicOnly ? [] : manifest.mock_exams) {
     const mockPath = await resolveContentFilePath(relMockPath, publicDir, privateDir, true);
@@ -1304,61 +1328,100 @@ export async function loadContentRelease(
     }
     formSlugs.add(mockManifest.slug);
 
-    const mockBaseDir = path.dirname(mockPath);
-    const resolvedScenarios: MockScenarioDocument[] = [];
+    if (examContract) {
+      if (examContract.mockShape.scenariosEnabled && !mockManifest.scenarios) {
+        crossIssues.push(
+          `Mock Exam "${mockManifest.form_id}" declares flat items, but Exam contract (${examCode}, ${guideVersion}) requires Scenarios (scenariosEnabled=true)`
+        );
+      } else if (!examContract.mockShape.scenariosEnabled && !mockManifest.items) {
+        crossIssues.push(
+          `Mock Exam "${mockManifest.form_id}" declares scenarios, but Exam contract (${examCode}, ${guideVersion}) requires flat items (scenariosEnabled=false)`
+        );
+      }
+      const expectedTimeLimitSeconds = examContract.mockShape.timeLimitMinutes * 60;
+      if (mockManifest.time_limit_seconds !== expectedTimeLimitSeconds) {
+        crossIssues.push(
+          `Mock Exam "${mockManifest.form_id}" declares time_limit_seconds=${mockManifest.time_limit_seconds}, but Exam contract (${examCode}, ${guideVersion}) requires ${expectedTimeLimitSeconds} seconds (${examContract.mockShape.timeLimitMinutes} minutes)`
+        );
+      }
+    }
 
-    for (const scenarioRef of mockManifest.scenarios) {
-      let scenario: MockScenarioDocument;
-      if (typeof scenarioRef === 'string') {
-        const scenarioCandidate = safeJoin(mockBaseDir, scenarioRef);
-        if (!(await fileExists(scenarioCandidate))) {
-          throw new ContentValidationError(
-            `Mock Exam "${mockManifest.form_id}" scenario file not found: ${scenarioRef}`
+    const { scenarios: rawScenarios, items: rawFlatItems, ...manifestRest } = mockManifest;
+
+    if (rawScenarios) {
+      const mockBaseDir = path.dirname(mockPath);
+      const resolvedScenarios: MockScenarioDocument[] = [];
+
+      for (const scenarioRef of rawScenarios) {
+        let scenario: MockScenarioDocument;
+        if (typeof scenarioRef === 'string') {
+          const scenarioCandidate = safeJoin(mockBaseDir, scenarioRef);
+          if (!(await fileExists(scenarioCandidate))) {
+            throw new ContentValidationError(
+              `Mock Exam "${mockManifest.form_id}" scenario file not found: ${scenarioRef}`
+            );
+          }
+          const scenarioPath = await assertPathStrictlyContained(
+            mockBaseDir,
+            scenarioRef,
+            `${relMockPath}:${scenarioRef}`
           );
+          scenario = await readAndParseYaml(
+            scenarioPath,
+            MockScenarioSchema,
+            `${relMockPath}:${scenarioRef}`
+          );
+        } else {
+          scenario = scenarioRef;
         }
-        const scenarioPath = await assertPathStrictlyContained(
-          mockBaseDir,
-          scenarioRef,
-          `${relMockPath}:${scenarioRef}`
+
+        checkClosedEntityId(
+          'scenario',
+          scenario.scenario_id,
+          `Mock Exam "${mockManifest.form_id}" scenario_id`
         );
-        scenario = await readAndParseYaml(
-          scenarioPath,
-          MockScenarioSchema,
-          `${relMockPath}:${scenarioRef}`
-        );
-      } else {
-        scenario = scenarioRef;
+        if (scenarioIds.has(scenario.scenario_id)) {
+          crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
+        }
+        scenarioIds.add(scenario.scenario_id);
+        scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
+
+        for (const item of scenario.items) {
+          if (item.status === 'active' && item.slot_id) {
+            if (globalActiveSlotIds.has(item.slot_id)) {
+              crossIssues.push(
+                `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id}/${scenario.scenario_id})`
+              );
+            }
+            globalActiveSlotIds.add(item.slot_id);
+          }
+          validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
+        }
+        resolvedScenarios.push(scenario);
       }
 
-      checkClosedEntityId(
-        'scenario',
-        scenario.scenario_id,
-        `Mock Exam "${mockManifest.form_id}" scenario_id`
-      );
-      if (scenarioIds.has(scenario.scenario_id)) {
-        crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
-      }
-      scenarioIds.add(scenario.scenario_id);
-      scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
-
-      for (const item of scenario.items) {
+      mockExams.push({
+        ...manifestRest,
+        scenarios: resolvedScenarios,
+      });
+    } else if (rawFlatItems) {
+      for (const item of rawFlatItems) {
         if (item.status === 'active' && item.slot_id) {
           if (globalActiveSlotIds.has(item.slot_id)) {
             crossIssues.push(
-              `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id}/${scenario.scenario_id})`
+              `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id})`
             );
           }
           globalActiveSlotIds.add(item.slot_id);
         }
-        validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
+        validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}`);
       }
-      resolvedScenarios.push(scenario);
-    }
 
-    mockExams.push({
-      ...mockManifest,
-      scenarios: resolvedScenarios,
-    });
+      mockExams.push({
+        ...manifestRest,
+        items: rawFlatItems,
+      });
+    }
   }
 
   // 4b. Guide differences (#187), Exam words (#188), and server-only question_differences mapping

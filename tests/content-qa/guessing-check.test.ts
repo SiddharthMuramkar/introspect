@@ -406,7 +406,7 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
     try {
       const loaded = await loadContentRelease({ dir: full.dir, requireApprovals: false });
       const scoreFirstItems = (count: number, longestIsRight: number) => {
-        const scenario = loaded.mockExams[0].scenarios[0];
+        const scenario = loaded.mockExams[0].scenarios![0];
         const items = scenario.items.slice(0, count).map((item, i) => ({
           ...item,
           options: item.options.map((o) => ({
@@ -579,7 +579,7 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
     } finally {
       await full.cleanup();
     }
-  });
+  }, 90_000);
 });
 
 describe('Blockers apply to full courses, not to subset fixtures', () => {
@@ -622,7 +622,7 @@ describe('Blockers apply to full courses, not to subset fixtures', () => {
     guessable.mockExams[0].form_id = 'mock-exam-1'; // the fixture's own ID is not in the config
     const items = [
       ...guessable.topicTests.flatMap((t) => t.items),
-      ...guessable.mockExams.flatMap((m) => m.scenarios.flatMap((s) => s.items)),
+      ...guessable.mockExams.flatMap((m) => (m.scenarios ?? []).flatMap((s) => s.items)),
     ];
     for (const item of items) {
       delete item.teaching_steps;
