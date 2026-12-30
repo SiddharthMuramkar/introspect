@@ -11,6 +11,7 @@ import {
 } from '@/lib/a2ui/finished-example';
 import { RequestLabSchema, WhatIfLabSchema } from '@/lib/labs/lab-schemas';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { SCENARIO_ARCHETYPES, type ScenarioArchetype } from './scenario-archetypes';
 
 /**
  * Controlled 6-tag distractor flaw_type enum locked in CCAR-F content authoring spec.
@@ -50,8 +51,7 @@ export const WIDGET_KINDS = [
 
 export type ContentWidgetKind = (typeof WIDGET_KINDS)[number];
 
-export const SCENARIO_ARCHETYPES = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'] as const;
-export type ScenarioArchetype = (typeof SCENARIO_ARCHETYPES)[number];
+export { SCENARIO_ARCHETYPES, type ScenarioArchetype };
 
 export const ITEM_DIFFICULTIES = [
   'foundational',

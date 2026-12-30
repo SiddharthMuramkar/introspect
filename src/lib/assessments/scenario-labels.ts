@@ -1,4 +1,4 @@
-import { SCENARIO_ARCHETYPES, type ScenarioArchetype } from '@/lib/content/schemas';
+import { SCENARIO_ARCHETYPES, type ScenarioArchetype } from '@/lib/content/scenario-archetypes';
 
 const SCENARIO_PREFIX_RE = /^Scenario\s+\d+\s*[:—–-]\s*/i;
 
