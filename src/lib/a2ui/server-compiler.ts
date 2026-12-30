@@ -2,6 +2,11 @@ import { RendererState } from '@a2ui/agent';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { cryptoShuffle } from '@/lib/assessments/shuffle';
 import {
+  listRegisteredExamContracts,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import {
   CCAF_CATALOG_ID,
   assertValidUax31Identifier,
   createCcafServerCatalog,
@@ -512,6 +517,11 @@ export function compileConceptCheckSurface(params: {
   codeLanguage?: string;
   examDomain: string;
   taskStatement: string;
+  /** Optional exam context for non-`ccar-f` official guide skill titles (omitted defaults to `ccar-f`). */
+  examCode?: ExamCode | string | null;
+  contract?: ExamContract | null;
+  /** Explicit official guide skill name (`task_statements.title`) for non-`ccar-f` titles. */
+  skillTitle?: string | null;
   options: ConceptCheckOption[];
   answerKey?: string;
   correctOptionIds?: string[];
@@ -653,9 +663,40 @@ export function compileConceptCheckSurface(params: {
   });
 
   validateA2uiMessages([createSurfaceMessage]);
+
+  let title: string;
+  const resolvedExamCode: ExamCode = (() => {
+    if (params.contract) return params.contract.examCode;
+    if (typeof params.examCode === 'string' && params.examCode.trim().length > 0) {
+      return normalizeExamCode(params.examCode);
+    }
+    return 'ccar-f';
+  })();
+
+  if (resolvedExamCode === 'ccar-f') {
+    title = `Quick check (${params.taskStatement})`;
+  } else {
+    const trimmedTs = params.taskStatement.trim();
+    const explicitSkillTitle =
+      typeof params.skillTitle === 'string' && params.skillTitle.trim().length > 0
+        ? params.skillTitle.trim()
+        : null;
+    const contractForExam =
+      params.contract ??
+      listRegisteredExamContracts().find((c) => c.examCode === resolvedExamCode) ??
+      null;
+    const mappedSkillTitle =
+      explicitSkillTitle ??
+      contractForExam?.taskStatements
+        .find((ts) => ts.taskStatementId === trimmedTs)
+        ?.title?.trim() ??
+      null;
+    title = mappedSkillTitle ? `Quick check (${mappedSkillTitle})` : 'Quick check';
+  }
+
   return {
     surfaceId,
-    title: `Quick check (${params.taskStatement})`,
+    title,
     state,
     createSurfaceMessage,
     serverSecrets,

@@ -13,7 +13,7 @@ import type {
   TurnStatus,
   TurnSummaryDTO,
 } from '@/lib/contracts';
-import type { ExamCode } from '@/lib/content/exam-registry';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { SourcePassagePart, StepSource } from '@/lib/content/step-sources';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { isAllowedOfficialUrl } from '@/lib/lesson/citations';
@@ -131,6 +131,11 @@ export interface StoredMessageRow {
   id: number;
   sessionId: string;
   turnId: string | null;
+  /**
+   * Exam code recorded on the message's `turns.exam_id` row (`null` for turnless rows such as
+   * `step_opener_*`; pre-#208 turn-bearing rows default to `'ccar-f'`).
+   */
+  turnExamId?: ExamCode | null;
   seq: number;
   role: 'user' | 'assistant';
   messageText: string;
@@ -185,6 +190,7 @@ interface RawTurnRow {
   beat_index?: number | null;
   beat_id?: string | null;
   lesson_view?: string | null;
+  exam_id?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -193,6 +199,7 @@ interface RawMessageRow {
   id: string | number;
   session_id: string;
   turn_id: string | null;
+  turn_exam_id?: string | null;
   seq: number;
   role: 'user' | 'assistant';
   message_text: string;
@@ -400,12 +407,22 @@ function parseStoredUiMessage(row: RawMessageRow): UIMessage {
   };
 }
 
+function normalizeStoredTurnExamId(raw: string | null | undefined): ExamCode {
+  if (typeof raw !== 'string' || raw.trim().length === 0) return 'ccar-f';
+  try {
+    return normalizeExamCode(raw);
+  } catch {
+    return 'ccar-f';
+  }
+}
+
 function mapStoredMessageRow(row: RawMessageRow): StoredMessageRow {
   const status = row.message_status === 'stopped' ? 'stopped' : null;
   return {
     id: Number(row.id),
     sessionId: row.session_id,
     turnId: row.turn_id,
+    turnExamId: row.turn_id === null ? null : normalizeStoredTurnExamId(row.turn_exam_id),
     seq: Number(row.seq),
     role: row.role,
     messageText: row.message_text,
@@ -1196,9 +1213,15 @@ export async function refreshTutorSessionPreloadCitations(params: {
 export async function listTutorSessionMessages(sessionId: string): Promise<StoredMessageRow[]> {
   const now = getServerClock().now();
   const res = await dbQuery<RawMessageRow>(
-    `SELECT id, session_id, turn_id, seq, role, message_text,
-            message_status, hidden_for_attempt_id, created_at
+    `SELECT m.id, m.session_id, m.turn_id, m.seq, m.role, m.message_text,
+            m.message_status, m.hidden_for_attempt_id, m.created_at,
+            CASE
+              WHEN m.turn_id IS NULL THEN NULL
+              ELSE COALESCE(NULLIF(BTRIM(t.exam_id), ''), 'ccar-f')
+            END AS turn_exam_id
        FROM messages m
+       LEFT JOIN turns t
+         ON t.id = m.turn_id
       WHERE m.session_id = $1
         AND (
           m.hidden_for_attempt_id IS NULL
@@ -2076,7 +2099,7 @@ const TURN_SELECT_COLUMNS = `id, session_id, learner_id, logical_turn_id, genera
                 cached_tokens, resolved_namespace, submission_id, show_another_way,
                 user_message_json, partial_assistant_text, anchor_seq, has_visible_output,
                 estimated_input_tokens, estimated_completion_tokens, hidden_for_attempt_id,
-                beat_index, beat_id, lesson_view,
+                beat_index, beat_id, lesson_view, exam_id,
                 created_at, updated_at`;
 
 const PRE_EXECUTION_FAILURE_REASONS = [
@@ -2101,6 +2124,7 @@ export async function admitTutorTurn(params: {
   learnerId: string;
   logicalTurnId: string;
   resolvedNamespace: string;
+  examId?: ExamCode | string | null;
   submissionId?: string | null;
   showAnotherWay?: boolean;
   userMessageJson?: string | null;
@@ -2139,6 +2163,7 @@ export async function admitTutorTurn(params: {
         beat_index?: number | null;
         beat_id?: string | null;
         lesson_view?: string | null;
+        exam_id?: string | null;
       } | null;
       max_gen: string | number | null;
       next_anchor_seq: string | number | null;
@@ -2262,7 +2287,7 @@ export async function admitTutorTurn(params: {
           LIMIT 1
        ),
        prior_incomplete AS (
-         SELECT show_another_way, anchor_seq, user_message_json, beat_index, beat_id, lesson_view
+         SELECT show_another_way, anchor_seq, user_message_json, beat_index, beat_id, lesson_view, exam_id
            FROM turns
           WHERE session_id = $2
             AND logical_turn_id = $4
@@ -2371,6 +2396,12 @@ export async function admitTutorTurn(params: {
           : null;
     const effectiveBeatId = params.beatId ?? prior?.beat_id ?? null;
     const effectiveLessonView = params.lessonView ?? prior?.lesson_view ?? null;
+    const effectiveExamId: ExamCode =
+      typeof params.examId === 'string' && params.examId.trim().length > 0
+        ? normalizeExamCode(params.examId)
+        : prior?.exam_id
+          ? normalizeStoredTurnExamId(prior.exam_id)
+          : 'ccar-f';
     const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     const insertRes = await client.query<RawTurnRow>(
@@ -2378,9 +2409,9 @@ export async function admitTutorTurn(params: {
          id, session_id, learner_id, logical_turn_id, generation, status,
          lease_expires_at, resolved_namespace, submission_id, show_another_way,
          user_message_json, anchor_seq, beat_index, beat_id, lesson_view,
-         created_at, updated_at
+         exam_id, created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
        RETURNING ${TURN_SELECT_COLUMNS}`,
       [
         turnId,
@@ -2397,6 +2428,7 @@ export async function admitTutorTurn(params: {
         effectiveBeatIndex,
         effectiveBeatId,
         effectiveLessonView,
+        effectiveExamId,
         now,
       ]
     );

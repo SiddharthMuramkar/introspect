@@ -2,8 +2,26 @@ import { PRODUCT_NAME } from '@/lib/brand';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import { CourseFitJsonSchema } from '@/lib/content/shared-lessons';
 import type { TeachingBeatDTO } from '@/lib/contracts';
+import {
+  formatExamDomainsLine,
+  formatExamHeaderLine,
+  formatSharedChatExamNamingSentence,
+  resolveOfficialSkillNames,
+  resolvePromptExamMeta,
+  type PromptExamInput,
+  type SkillTitlesLookup,
+} from './exam-prompt-meta';
 
-export function lessonIdentitySection(lesson: PublicLessonDTO): string {
+export interface LessonIdentityPromptOptions {
+  exam?: PromptExamInput | null;
+  skillTitlesById?: SkillTitlesLookup | null;
+  sharedChatExamName?: string | null;
+}
+
+export function lessonIdentitySection(
+  lesson: PublicLessonDTO,
+  options?: LessonIdentityPromptOptions
+): string {
   const blueprint = lesson.blueprint;
   const learningGoal =
     typeof blueprint.learning_goal === 'string' ? blueprint.learning_goal.trim() : '';
@@ -17,16 +35,45 @@ export function lessonIdentitySection(lesson: PublicLessonDTO): string {
     : typeof blueprint.summary === 'string'
       ? blueprint.summary.trim()
       : '';
-  const taskStatements = parsedFit?.success
-    ? parsedFit.data.skills.join(', ')
+  const effectiveSkillIds = parsedFit?.success
+    ? parsedFit.data.skills
     : Array.isArray(blueprint.task_statement_ids)
-      ? blueprint.task_statement_ids.map(String).join(', ')
-      : '';
+      ? blueprint.task_statement_ids.map(String)
+      : [];
+  const sharedChatExamName =
+    typeof options?.sharedChatExamName === 'string' && options.sharedChatExamName.trim().length > 0
+      ? options.sharedChatExamName.trim()
+      : null;
+  const meta = resolvePromptExamMeta(options?.exam);
 
-  return `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lesson.title}".
+  if (meta.isCcarF) {
+    const taskStatements = effectiveSkillIds.join(', ');
+    const sharedChatSuffix = sharedChatExamName
+      ? `\n${formatSharedChatExamNamingSentence(sharedChatExamName)}`
+      : '';
+    return `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lesson.title}".
 Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${taskStatements ? ` | Task Statements: ${taskStatements}` : ''}.
 ${summary ? `Lesson Summary: ${summary}` : ''}
-${learningGoal ? `Learning Goal: ${learningGoal}` : ''}`;
+${learningGoal ? `Learning Goal: ${learningGoal}` : ''}${sharedChatSuffix}`;
+  }
+
+  const examLine = formatExamHeaderLine(options!.exam!);
+  const domainsLine = formatExamDomainsLine(options!.exam!);
+  const skillNames = resolveOfficialSkillNames(effectiveSkillIds, {
+    exam: options?.exam,
+    skillTitlesById: options?.skillTitlesById ?? lesson.taskStatementTitles,
+  });
+  const skillsSegment = skillNames.length > 0 ? ` | Exam skills: ${skillNames.join('; ')}` : '';
+
+  return [
+    `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lesson.title}".`,
+    examLine,
+    ...(domainsLine ? [domainsLine] : []),
+    `Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${skillsSegment}.`,
+    ...(summary ? [`Lesson Summary: ${summary}`] : []),
+    ...(learningGoal ? [`Learning Goal: ${learningGoal}`] : []),
+    ...(sharedChatExamName ? [formatSharedChatExamNamingSentence(sharedChatExamName)] : []),
+  ].join('\n');
 }
 
 export function lessonStepsSection(beats: readonly TeachingBeatDTO[]): string {

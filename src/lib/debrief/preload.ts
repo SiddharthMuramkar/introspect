@@ -2,7 +2,8 @@ import type {
   AssessmentFormKind,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
-import { normalizeExamCode } from '@/lib/content/exam-registry';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
   fetchCoreLessonSources,
@@ -37,9 +38,30 @@ export { toDebriefPreloadedItem } from './types';
  * Deterministically preloads ALL missed items (plus flagged items, or all items on a 100%
  * attempt) directly from frozen `attempt_outcome_items`.
  */
+function resolveTopicDebriefSkillTitle(
+  tsId: string,
+  explicitTitle: string | null | undefined,
+  examCode: ExamCode
+): string | null {
+  const trimmed = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
+  if (trimmed && trimmed !== tsId.trim() && !/^Exam\s+objectives?\b/i.test(trimmed)) {
+    return trimmed;
+  }
+  const fromContract = listRegisteredExamContracts()
+    .find((c) => c.examCode === examCode)
+    ?.taskStatements.find((ts) => ts.taskStatementId === tsId)
+    ?.title?.trim();
+  return fromContract && fromContract.length > 0 ? fromContract : null;
+}
+
 const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
   formKind: 'topic_test',
-  selectPreloadedItems({ results }) {
+  selectPreloadedItems({ results, examCode: rawExamCode }) {
+    const examCode = normalizeExamCode(rawExamCode ?? 'ccar-f');
+    const isCcarF = examCode === 'ccar-f';
+    const tsTitleById = new Map(
+      results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+    );
     const missed = results.items.filter((i) => !i.isCorrect);
     const flaggedCorrect = results.items.filter((i) => i.isCorrect && i.flagged);
 
@@ -56,20 +78,40 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
     } else {
       const weakTaskStatements = results.taskStatementBreakdown
         .filter((ts) => ts.belowThreshold)
-        .map(
-          (ts) =>
-            `${formatExamObjectiveLabel(ts.taskStatementId)} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`
-        );
+        .map((ts) => {
+          const label = isCcarF
+            ? formatExamObjectiveLabel(ts.taskStatementId)
+            : (resolveTopicDebriefSkillTitle(ts.taskStatementId, ts.title, examCode) ??
+              'Exam skill');
+          return `${label} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`;
+        });
       triageSummaryLines.push(
         `Missed ${missed.length} of ${results.totalItems} questions (${results.unansweredCount} unanswered, ${results.flaggedCount} flagged).`
       );
       if (weakTaskStatements.length > 0) {
-        triageSummaryLines.push(`Below-80% exam objectives: ${weakTaskStatements.join('; ')}.`);
+        triageSummaryLines.push(
+          isCcarF
+            ? `Below-80% exam objectives: ${weakTaskStatements.join('; ')}.`
+            : `Below-80% exam skills: ${weakTaskStatements.join('; ')}.`
+        );
       }
     }
 
     return {
-      items: chosen.map((item) => toDebriefPreloadedItem(item)),
+      items: chosen.map((item) => {
+        const skillTitle = !isCcarF
+          ? resolveTopicDebriefSkillTitle(
+              item.primaryTaskStatementId,
+              tsTitleById.get(item.primaryTaskStatementId),
+              examCode
+            )
+          : null;
+        return toDebriefPreloadedItem(
+          item,
+          undefined,
+          skillTitle ? { primaryTaskStatementTitle: skillTitle } : undefined
+        );
+      }),
       triageSummaryLines,
     };
   },
@@ -363,13 +405,18 @@ export function selectDebriefItemsForAttempt(params: {
   focusItemPosition: number | null;
   mockMeta?: MockResultMetadataDTO | null;
   timeLimitMinutes?: number | null;
+  examCode?: ExamCode;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   focusedItem: DebriefPreloadedItemDTO | null;
 } {
+  const examCode = normalizeExamCode(params.examCode ?? 'ccar-f');
   const strategy = getDebriefStrategy(params.results.formKind);
-  const selected = strategy.selectPreloadedItems(params);
+  const selected = strategy.selectPreloadedItems({ ...params, examCode });
+  const tsTitleById = new Map(
+    params.results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+  );
 
   const scenarioById = new Map<
     string,
@@ -398,6 +445,14 @@ export function selectDebriefItemsForAttempt(params: {
     if (found) {
       const scId = params.mockMeta?.itemScenarioByPosition[found.itemPosition] ?? null;
       const scMeta = scId ? scenarioById.get(scId) : undefined;
+      const skillTitle =
+        examCode !== 'ccar-f'
+          ? resolveTopicDebriefSkillTitle(
+              found.primaryTaskStatementId,
+              tsTitleById.get(found.primaryTaskStatementId),
+              examCode
+            )
+          : null;
       focusedItem = toDebriefPreloadedItem(
         found,
         scMeta
@@ -407,7 +462,8 @@ export function selectDebriefItemsForAttempt(params: {
               scenarioTitle: scMeta.title,
               scenarioArchetype: scMeta.archetype,
             }
-          : undefined
+          : undefined,
+        skillTitle ? { primaryTaskStatementTitle: skillTitle } : undefined
       );
     }
   }

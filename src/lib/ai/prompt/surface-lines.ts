@@ -1,8 +1,62 @@
 import { FINISHED_EXAMPLE_TAB_ID } from '@/lib/a2ui/finished-example';
+import {
+  CONFIG_INSPECTOR_CCAF_RULE_PHRASE,
+  projectSurfaceSummaryTextForSharedLesson,
+} from '@/lib/a2ui/shared-lesson-projection';
 import type { SurfaceProjection } from '@/lib/contracts';
 import { summarizeLabForTutor } from '@/lib/labs/engine';
 import { isLabWidgetKind } from '@/lib/labs/kinds';
 import { escapeClosingTag, sanitizeSurfaceIdForPrompt } from './text-safety';
+
+const HAS_EXAM_OBJECTIVE_RE = /exam\s+objectives?\s+\d+\.\d+/i;
+
+function sanitizeNonHomeSummaryString(text: string): string {
+  if (
+    !HAS_EXAM_OBJECTIVE_RE.test(text) &&
+    !text.includes(CONFIG_INSPECTOR_CCAF_RULE_PHRASE)
+  ) {
+    return text;
+  }
+  return projectSurfaceSummaryTextForSharedLesson(text);
+}
+
+function sanitizeNonHomeValue(
+  value: unknown,
+  widgetKind: SurfaceProjection['widgetKind'],
+  key?: string
+): unknown {
+  if (typeof value === 'string') {
+    if (widgetKind === 'concept_check' && key === 'taskStatement') {
+      return '';
+    }
+    return sanitizeNonHomeSummaryString(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeNonHomeValue(item, widgetKind));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = sanitizeNonHomeValue(v, widgetKind, k);
+    }
+    return out;
+  }
+  return value;
+}
+
+/**
+ * Pure, non-mutating projection sanitizer for `<widget_state>` summaries outside a Lesson's
+ * Home Course (#212). Reuses #207's shared-lesson text sanitizer to strip all
+ * `Exam objective(s) ...` forms (leading prefixes, parentheticals, dash suffixes) across
+ * `scenarioSummary`, `trace[].detail`, `failedChecks`, `policyViolations`, `steps[].detail`,
+ * `summary`, and ConfigInspector Home-exam prompts without mutating `surfaces.state_json`.
+ */
+export function sanitizeSurfaceSummaryForNonHome(
+  summary: Record<string, unknown>,
+  widgetKind: SurfaceProjection['widgetKind']
+): Record<string, unknown> {
+  return sanitizeNonHomeValue(summary, widgetKind) as Record<string, unknown>;
+}
 
 export function indexToDisplayLetter(index: number): string {
   return String.fromCharCode(65 + index);
@@ -348,7 +402,11 @@ function buildPromptSurfaceSummary(
   return raw;
 }
 
-export function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
+export function formatSurfaceProjectionLine(
+  projection: SurfaceProjection,
+  maxChars: number,
+  options?: { sanitizeNonHome?: boolean }
+): string {
   const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
   const rawSummary =
     projection.summary && typeof projection.summary === 'object' && !Array.isArray(projection.summary)
@@ -368,7 +426,11 @@ export function formatSurfaceProjectionLine(projection: SurfaceProjection, maxCh
   const budgets = isConfigWithExample ? CONFIG_FILE_CONTENT_BUDGETS : OUTCOME_TEXT_BUDGETS;
   let serialized = '';
   for (const budget of budgets) {
-    serialized = JSON.stringify(buildPromptSurfaceSummary(projection, budget));
+    const built = buildPromptSurfaceSummary(projection, budget);
+    const finalSummary = options?.sanitizeNonHome
+      ? sanitizeSurfaceSummaryForNonHome(built, projection.widgetKind)
+      : built;
+    serialized = JSON.stringify(finalSummary);
     if (
       (projection.widgetKind !== 'scenario_walkthrough' && !isConfigWithExample) ||
       serialized.length <= limit
