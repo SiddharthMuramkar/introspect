@@ -74,12 +74,82 @@ Keep using the five original kinds when the concept does not need a request/repl
 
 #### Per-Exam contracts, scope, and ID conventions
 
-Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Scope exclusions, allowed documentation sources, and structural identifiers are defined **per Exam** by each **Exam**'s contract and schemas rather than by a single site-wide list:
+Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`), and the content schemas (`src/lib/content/schemas.ts`):
 
-- **Per-Exam scope and allowed docs:** Each **Exam**'s scope boundaries, `conceptual_only` topics, allowed official and approved outside documentation sources (ADR-0002), and exclusion rules come from that **Exam**'s contract. Topics excluded from Architect Foundations (such as prompt-caching syntax, `count_tokens`, streaming/SSE, OAuth, computer use, embeddings, fine-tuning, or third-party cloud providers) may be in scope for another **Exam** when its contract includes them.
-- **Prefixed IDs:** Architect Foundations (`ccar-f`) keeps its existing unprefixed IDs, while the other three **Exams** use non-colliding ID prefixes—`ccdvf-` (Developer – Foundations), `ccarp-` (Architect – Professional), and `ccdvp-` (Developer – Professional)—governed by each **Exam**'s contract and schemas.
-- **Multi-domain folders and `out_of_scope_rules`:** Asset folders (`domain-1` through `domain-<n>`) follow each **Exam**'s **Exam Domains** (five to eight **Exam Domains** per **Exam**), and each **Exam**'s contract and schemas govern whether `out_of_scope_rules` in `syllabus.yaml` is populated or optionally left empty when an **Exam** declares no separate out-of-scope rules.
-- **Current validation examples:** The YAML schemas and standalone validation examples in Section 3 remain Architect Foundations examples so every snippet in this guide still passes `pnpm content:cli validate` today. Updated multi-exam schema guidance, a compact second-exam example, and a generated contract reference arrive in #204.
+- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` → `ccdv-f`; `CCAR-P` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
+- **Per-Exam scope gating & public-only validation:** Built-in CCAR-F §17 text exclusions (`SECTION_17_EXCLUSION_PATTERNS`) and the 8 exam-scoped URL-subtree rules apply **only** when `syllabus.yaml` normalizes to `ccar-f`. Non-`ccar-f` **Exams** (such as `ccdv-f`, `ccar-p`, and `ccdv-p`) may freely cover topics excluded from Architect Foundations—such as streaming/SSE (`text/event-stream`, `content_block_delta`), OAuth, or `CCAR-P`—and cite `source_refs` such as `exam-guide/ccar-p-v1.1` or `platform/messages-streaming`. Every **Exam** still enforces its own `syllabus.out_of_scope_rules` keywords and the site-wide `authored_content_forbidden` URL-subtree rule across both `source_refs` and URLs in text. Public-only subset validation (`pnpm content:cli validate --public-only --dir <dir>`) succeeds in a normal shell for any registered production **Exam** code from the registry and syllabus alone without requiring a registered contract entry yet (while direct contract lookups still throw on unregistered `(exam_code, guide_version)` pairs).
+- **Multi-domain folders and syllabus fields:**
+  - Asset folders (`content/assets/domain-1` through `content/assets/domain-<n>`) follow each **Exam**'s **Exam Domains** (5 to 8 **Exam Domains** per **Exam**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`).
+  - `topic_study_order` (optional on `syllabus.yaml`, never on the contract, with no default): when present, lists every `topic_id` in `topics` exactly once to define **Study Order** independently of **Exam Domain** order.
+  - `learner_label` (optional single-line plain description on syllabus `task_statements[]`, no default): optional/omitted for `ccar-f`; **required non-empty single-line string** for non-`ccar-f` **Exams**.
+  - `out_of_scope_rules`: non-empty required for `ccar-f`; **may be empty (`[]`) for non-`ccar-f` Exams** when the **Exam** declares no separate syllabus-level out-of-scope rules.
+  - **Explicit Task Statement → Exam Domain lookup:** Quick-check `examDomain` labels and guide-difference domains resolve from explicit syllabus/contract lookup rather than leading digits (`D1`–`D5` for `ccar-f` bare IDs; verbatim `domain_id` such as `ccdvf-d1`–`ccdvf-d8` for non-`ccar-f`). Unknown or missing IDs throw with zero fallback.
+
+##### Prefixed ID rules (`<p>` = `ccdvf`, `ccarp`, or `ccdvp`)
+
+| Entity | Architect Foundations (`ccar-f`) | Non-Architect Foundations **Exam** |
+|---|---|---|
+| **Exam Domain** (`domain_id`) | `d1` through `d5` | `<p>-d1` through `<p>-d8` |
+| **Task Statement** (`task_statement_id`, `primary_task_statement_id`, `secondary_task_statement_ids`, `exam_objective`) | `1.1` through `5.6` (strict `1.1`–`5.9`) | `<p>-<slug>` (`[a-z0-9]+(?:-[a-z0-9]+)*`) |
+| **Topic**, **Lesson**, Exam word, Guide difference, **Scenario** | Existing bare IDs (e.g., `topic-1-1`, `topic-1-1-lesson-1`) | `<p>-<slug>` |
+| **Topic Test** (`form_id`, `stable_form_id`) | Existing bare IDs (e.g., `tt-1-1-end`) | `<p>-tt-<slug>` |
+| **Mock Exam** (`form_id`, `stable_form_id`) | Existing bare IDs (`mock-exam-1`..`mock-exam-4`) | `<p>-mock-<N>` (`[1-9][0-9]*`, no leading zeros) |
+| Graded question (`item_id`, `supersedes.item_id`) | Existing bare IDs | `<p>-q-<slug>-<NN>` (`[0-9]{2,}`, zero-padded) |
+| Active question slot (`slot_id`) | Existing bare IDs | `<p>-slot-<slug>-<NN>` (`[0-9]{2,}`, zero-padded) |
+| Widget asset (`asset_id`, `widget_asset_ids`, `quiz_asset_ids`, `beat.asset_ids`, `twin_of_asset_id`) | Existing bare IDs | `<p>_<slug>` (underscore prefix; `<slug>` uses `[a-z0-9]+(?:_[a-z0-9]+)*` with **no hyphens**) |
+| **Teaching beat** (`beat_id`, `covers_beat_id`) | Plain slug unique within its **Lesson** | Plain slug unique within its **Lesson** (never exam-prefixed) |
+
+- **60-character widget save-key cap and collision guard:** Surface save keys are `stage_<asset_id>` (for **Stage** widgets) and `inline_<asset_id>` (for `concept_check`). Using underscore-only `<p>_<slug>` keeps keys exact UAX #31 identifiers without character collapsing. Schema and load validation reject any widget whose `stage_<asset_id>` or `inline_<asset_id>` exceeds **60 characters** (max `asset_id` length: **53 chars** so both `stage_<asset_id>` and `inline_<asset_id>` stay `<= 60` chars) or collides with another widget's surface key in the release.
+- **Clash guards on load:** On every entity ID field in the table above, non-`ccar-f` IDs must begin with their **Exam**'s prefix (`<p>-`, or `<p>_` for widgets), `ccar-f` IDs must never begin with any reserved prefix (`ccdvf-`, `ccdvf_`, `ccarp-`, `ccarp_`, `ccdvp-`, `ccdvp_`, `demof-`, `demof_`), and cross-exam ID mismatches fail validation.
+- **Explicitly exempt internal IDs (never exam-prefixed):** `option_id` / `correct_option_id` / `selected_option_id` (opaque `[a-z][a-z0-9_]{5,31}` tokens such as `opt_k7m2p9x4`), lab-internal IDs (`[a-z][a-z0-9_]{0,39}`: controls, ticks, ranges, parts, rows, sentences, answers, rounds), widget-internal IDs (`check_id`, `stage_id`, `choice_id`, `next_stage_id`, `file_id`, validation rule IDs, config tab IDs, diagram node and edge IDs), `checked_facts[].id`, `out_of_scope_rules[].rule_id`, `artifact_id`, `course_id`, URL `slug` fields, and **Teaching beat** `beat_id` / `covers_beat_id` slugs.
+
+#### Generated Exam contract reference
+
+<!-- BEGIN:GENERATED_EXAM_CONTRACT_REFERENCE -->
+_Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-contracts.ts` via `pnpm exec tsx scripts/generate-contract-reference.ts --write`. Do not edit by hand; test-only entries are excluded._
+
+##### Registered production Exam codes
+
+| Exam code | Live row | Short name | Full name | Entity prefix | Widget prefix | Accepted aliases | Registered contract(s) |
+|---|---:|---|---|---|---|---|---|
+| `ccar-f` | 1 | Architect – Foundations | Claude Certified Architect – Foundations | *(none)* | *(none)* | `CCA-F`, `CCAR-F`, `ccar-f-v1.2` | `CCAR-F v1.2` (`1.2`) |
+| `ccdv-f` | 2 | Developer – Foundations | Claude Certified Developer – Foundations | `ccdvf-` | `ccdvf_` | `CCDV-F` | *(pending later content spec)* |
+| `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P` | *(pending later content spec)* |
+| `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P` | *(pending later content spec)* |
+
+##### `ccar-f` — Claude Certified Architect – Foundations (`CCAR-F v1.2`, guide `1.2`)
+
+- **Identity & guide:** short name *Architect – Foundations*, live row `1`, prefixes bare (unprefixed), aliases `CCA-F`, `CCAR-F`, `ccar-f-v1.2`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf) (doc slug `exam-guide/ccar-f-v1.2`, checked `2026-12-27`), prerequisite **Course**: none, guest **Lesson**: `topic-1-1-lesson-1`.
+- **Inventory counts:** `5` **Exam Domains**, `30` **Task Statements**, `19` **Topics**, `38` **Lessons**, `22` **Topic Tests** (`162` items), mid/end split **Topics**: `topic-1-2`, `topic-3-1`, `topic-4-2`.
+- **Mock Exam shape:** `4` **Mock Exams** × `60` questions (`60` scored, `120` min, pass mark `720/1000`), 4 **Scenarios** × 15 items = 240 total mock items, **Multiple-Response Questions**: disabled, required **Task Statements** per mock: `3.1`, `3.6`, `5.1`.
+- **Authoring targets & fee:** exam fee `$125`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: Topic Test max `3` correct; Mock Exam max `20` at `60` items (`20/60` ≈ 33.3% on smaller forms); bank / Lesson-set max rate `35%`.
+- **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` required (non-empty), `"Not on the exam"` disclosure shown, `8` content-scanner rules, `8` exam-scoped URL-subtree rules, `7` **About the exam** exclusion items.
+- **Grounding & eval:** `47` allowed documentation slugs, `12` sample-question fingerprints (values remain in the private repo), `30` golden retrieval queries.
+
+| Domain ID | Weight | Official name | Plain label | Mock split |
+|---|---:|---|---|---:|
+| `d1` | 27% | Agentic Architecture & Orchestration | How agents work, alone and in teams | 16 |
+| `d2` | 18% | Tool Design & MCP Integration | Giving Claude tools it can use without mistakes | 11 |
+| `d3` | 20% | Claude Code Configuration & Workflows | Setting up Claude Code for a real project | 12 |
+| `d4` | 20% | Prompt Engineering & Structured Output | Asking clearly and getting answers you can use | 12 |
+| `d5` | 15% | Context Management & Reliability | Keeping long tasks on track | 9 |
+
+**Task Statements by Exam Domain:**
+
+- `d1` (7): `1.1`, `1.2`, `1.3`, `1.4`, `1.5`, `1.6`, `1.7`
+- `d2` (5): `2.1`, `2.2`, `2.3`, `2.4`, `2.5`
+- `d3` (6): `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`
+- `d4` (6): `4.1`, `4.2`, `4.3`, `4.4`, `4.5`, `4.6`
+- `d5` (6): `5.1`, `5.2`, `5.3`, `5.4`, `5.5`, `5.6`
+
+**Content-scanner rule IDs (8):** `sec17_third_party_cloud_providers`, `sec17_voice_and_audio`, `sec17_admin_enterprise_iam_sso_billing`, `sec17_non_ccaf_exams`, `sec17_streaming_and_sse`, `sec17_vision_multimodal_computer_use`, `sec17_embeddings_and_finetuning`, `sec17_oauth_and_mcp_hosting`
+
+**Exam-scoped URL-subtree rule IDs (8):** `sec17_third_party_cloud_providers`, `sec17_voice_and_audio`, `sec17_admin_enterprise_iam_sso_billing`, `sec17_non_ccaf_exams`, `sec17_streaming_and_sse`, `sec17_vision_multimodal_computer_use`, `sec17_embeddings_and_finetuning`, `sec17_remote_mcp_hosting`
+
+**About the exam exclusion IDs (7):** `sec17_third_party_cloud_hosts`, `sec17_api_auth_billing_admin`, `sec17_model_internals_training_benchmarks`, `sec17_voice_vision_computer_use`, `sec17_streaming_caching_tokens_embeddings`, `sec17_frameworks_and_mcp_hosting`, `scope_ccar_p_and_non_v1`
+
+**Allowed documentation slugs (47):** `exam-guide/ccar-f-v1.2`, `agent-sdk/hooks`, `claude-code/hooks`, `claude-code/hooks-guide`, `agent-sdk/agent-loop`, `agent-sdk/overview`, `agent-sdk/permissions`, `agent-sdk/user-input`, `agent-sdk/subagents`, `claude-code/sub-agents`, `agent-sdk/sessions`, `platform/handling-stop-reasons`, `platform/how-tool-use-works`, `platform/define-tools`, `platform/handle-tool-calls`, `platform/tool-search-tool`, `claude-code/mcp`, `agent-sdk/mcp`, `claude-code/tools-reference`, `mcp/spec-server-tools`, `mcp/spec-server-resources`, `mcp/architecture-overview`, `claude-code/memory`, `claude-code/settings`, `claude-code/permissions`, `claude-code/skills`, `claude-code/common-workflows`, `claude-code/best-practices`, `claude-code/headless`, `claude-code/code-review-customize`, `claude-code/github-actions`, `platform/prompt-engineering-be-clear`, `platform/prompt-engineering-xml-tags`, `platform/multishot-prompting`, `platform/structured-outputs`, `platform/structured-outputs-troubleshooting`, `platform/chain-prompts`, `platform/batch-processing`, `platform/reduce-hallucinations`, `platform/compaction`, `platform/preserved-thinking-prefix-checks`, `claude-code/context-window`, `platform/citations`, `platform/prompt-caching-overview`, `anthropic-research/building-effective-agents`, `anthropic-research/multi-agent-research-system`, `anthropic-articles/effective-context-engineering`
+<!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
 
 #### Architect Foundations
 
@@ -89,7 +159,7 @@ For **Architect Foundations** (`ccar-f`, CCAR-F v1.2), respect CCAR-F §17 and `
 
 ### 2.3 Learner-facing copy rules (scanner-enforced)
 
-Every learner-facing string in a lab asset (the asset `title` and every non-ID string in `lab`, including `change_a_fact`'s `rounds[].replies` values) is scanned by `tests/helpers/learner-copy-scanner.ts` and the scope exclusion scanner (currently CCAR-F §17 for Architect Foundations):
+Every learner-facing string in a lab asset (the asset `title` and every non-ID string in `lab`, including `change_a_fact`'s `rounds[].replies` values) is scanned by `tests/helpers/learner-copy-scanner.ts` and the per-Exam scope exclusion scanner (built-in CCAR-F §17 rules for Architect Foundations, plus `syllabus.out_of_scope_rules` and site-wide `authored_content_forbidden` for every **Exam**):
 
 - **Never show `"Request Lab"` or `"What-if Lab"` on screen.** Also never show `RequestLab`, `WhatIfLab`, `ConfigInspector`, `ScenarioWalkthrough`, `Concept Check`, `A2UI`, `TS 1.x`, `Task Statement`, `archetype`, `$0`, software versions like `v1.0.0`, or title-cased `Topic Tests` / `Mock Exams` (and per the glossary, never display prefixed exam IDs such as `ccdvf-…`, `ccarp-…`, or `ccdvp-…` in learner-facing text).
 - **Split `token` copy rule (Lesson/widget/syllabus YAML vs app UI and Tutor chrome):** The copy check splits into two surfaces so **Lessons** can teach Claude API sizing and token economics while Introclaude's own interface never displays app running costs or billing units:
@@ -129,17 +199,17 @@ Always use `why` (never `rationale`) for result explanations.
 
 ## 3. Exact YAML Schemas, Result Tables, and Working Examples
 
-Every object in both lab schemas is `.strict()`—any typo or extra key fails validation immediately. The YAML schemas and standalone examples below stay on Architect Foundations (`ccar-f`) IDs and layout so every example passes `pnpm content:cli validate` today; per-Exam prefixed IDs (`ccdvf-`, `ccarp-`, `ccdvp-`), multi-domain folders, and optional empty `out_of_scope_rules` are governed by each **Exam**'s contract and schemas (updated schema guidance and contract reference arrive in #204).
+Every object in both lab schemas is `.strict()`—any typo or extra key fails validation immediately. The six lab-form snippets in Sections 3.3–3.4 use Architect Foundations (`ccar-f`) bare IDs, and Section 3.5 Option C provides a complete standalone Developer – Foundations (`ccdv-f`) example using prefixed IDs (`ccdvf-` / `ccdvf_`), `learner_label`, `topic_study_order`, and empty `out_of_scope_rules: []`.
 
 ### 3.1 Common asset envelope (required on every lab file)
 
 ```yaml
-asset_id: asset_d1_t1_l1_my_lab        # Unique across the release
-lesson_id: topic-1-1-lesson-1          # Must match a Lesson in the release
+asset_id: asset_d1_t1_l1_my_lab        # Bare for ccar-f; <p>_<slug> (no hyphens, <= 53 chars so stage_/inline_ <= 60) for non-ccar-f
+lesson_id: topic-1-1-lesson-1          # Bare for ccar-f; <p>-<slug> for non-ccar-f (must match a Lesson in the release)
 widget_kind: request_lab               # "request_lab" or "what_if_lab"
 title: "Short learner-facing title"    # Never contains "Request Lab" or "What-if Lab"
 task_statement_ids:
-  - "1.1"                              # One or more Task Statements in syllabus.yaml ("1.1"–"5.6")
+  - "1.1"                              # One or more Task Statements in syllabus.yaml ("1.1"–"5.6" for ccar-f, or "<p>-<slug>")
 source_refs:                           # Min 1; drives the source links shown below the widget
   - ref_type: doc_slug                 # "doc_slug" (NO "#") or "section_key" (MUST include "#")
     ref_value: "platform/handle-tool-calls"
@@ -939,9 +1009,292 @@ server_only:
     - { ref_type: doc_slug, ref_value: "platform/handle-tool-calls", scope_constraint: standard }
 ```
 
+#### Option C: Compact standalone `ccdv-f` example (prefixed IDs, `learner_label`, empty `out_of_scope_rules`)
+
+Any registered production **Exam** code (`ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`) validates cleanly with `pnpm content:cli validate --public-only --dir <dir>` in a normal shell using the registry and `syllabus.yaml` alone—without requiring a registered contract entry. The standalone Developer – Foundations (`ccdv-f`) example below demonstrates prefixed entity IDs (`ccdvf-`), an **Exam Domain** beyond `d5` (`ccdvf-d6`), underscore widget asset IDs (`ccdvf_<slug>` with save keys `<= 60` chars), required single-line `learner_label` descriptions, cross-domain `topic_study_order`, empty `out_of_scope_rules: []`, and streaming/OAuth copy and `source_refs` (allowed on `ccdv-f`, blocked on `ccar-f`):
+
+```text
+/tmp/ccdv-f-check/
+├── release-manifest.yaml
+├── syllabus.yaml
+├── lessons/ccdvf-streaming-lesson.yaml
+└── assets/
+    ├── ccdvf_stream_events_lab.yaml
+    ├── ccdvf_stream_quiz_1.yaml
+    ├── ccdvf_stream_quiz_2.yaml
+    └── ccdvf_stream_quiz_3.yaml
+```
+
+<!-- BEGIN:CCDV_F_STANDALONE_EXAMPLE -->
+
+`release-manifest.yaml`:
+
+<!-- ccdv-f-example:file=release-manifest.yaml -->
+```yaml
+schema_version: 1
+version_label: local-ccdv-f-check-v1
+pinecone_namespace: ccdv-f-local-v1
+syllabus: syllabus.yaml
+lessons:
+  - lessons/ccdvf-streaming-lesson.yaml
+widget_assets:
+  - assets/ccdvf_stream_events_lab.yaml
+  - assets/ccdvf_stream_quiz_1.yaml
+  - assets/ccdvf_stream_quiz_2.yaml
+  - assets/ccdvf_stream_quiz_3.yaml
+topic_tests: []
+mock_exams: []
+approvals: approvals.yaml
+```
+
+`syllabus.yaml`:
+
+<!-- ccdv-f-example:file=syllabus.yaml -->
+```yaml
+syllabus_scope: subset
+course_id: ccdv-f-v1.1
+title: Developer – Foundations Local Check
+exam_code: ccdv-f
+exam_guide_version: "1.1"
+summary: Compact Developer – Foundations subset syllabus covering Messages API streaming and OAuth.
+exam_domains:
+  - { domain_id: ccdvf-d1, title: "Messages API Requests & Streaming", weight_percent: 15, display_order: 1 }
+  - { domain_id: ccdvf-d6, title: "OAuth & MCP Client Integration", weight_percent: 15, display_order: 2 }
+task_statements:
+  - task_statement_id: ccdvf-stream-events
+    domain_id: ccdvf-d1
+    title: "Consume Messages API text/event-stream responses and content_block_delta frames"
+    learner_label: "Reading streamed Messages API replies from start to finish"
+    description: "Handle SSE streaming events and assemble final assistant content blocks."
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: ccdvf-oauth-clients
+    domain_id: ccdvf-d6
+    title: "Configure OAuth 2.0 client flows for remote MCP servers"
+    learner_label: "Connecting apps to remote MCP servers using OAuth"
+    description: "Manage OAuth 2.0 authorization and refresh flows for remote MCP hosting."
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 2
+topics:
+  - topic_id: ccdvf-topic-streaming
+    domain_id: ccdvf-d1
+    title: "Messages API Streaming"
+    summary: "Consume text/event-stream responses incrementally."
+    task_statement_ids: [ccdvf-stream-events]
+    display_order: 1
+  - topic_id: ccdvf-topic-oauth
+    domain_id: ccdvf-d6
+    title: "OAuth for Remote MCP Servers"
+    summary: "Configure OAuth 2.0 authorization for MCP clients."
+    task_statement_ids: [ccdvf-oauth-clients]
+    display_order: 2
+topic_study_order:
+  - ccdvf-topic-oauth
+  - ccdvf-topic-streaming
+out_of_scope_rules: []
+```
+
+`lessons/ccdvf-streaming-lesson.yaml`:
+
+<!-- ccdv-f-example:file=lessons/ccdvf-streaming-lesson.yaml -->
+```yaml
+lesson_id: ccdvf-streaming-lesson
+topic_id: ccdvf-topic-streaming
+title: "Messages API Streaming & OAuth Setup"
+learner_title: "Streamed events and OAuth setup"
+slug: ccdvf-streaming-lesson
+display_order: 1
+is_lab: false
+learning_goal: "Process text/event-stream content_block_delta frames and OAuth 2.0 client headers."
+summary: "Compact Developer – Foundations lesson demonstrating streaming and OAuth validation."
+task_statement_ids: [ccdvf-stream-events]
+v1_2_flags: []
+core_source_refs:
+  - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-f-v1.1", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/messages-streaming", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/oauth", scope_constraint: standard }
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - ccdvf_stream_events_lab
+quiz_asset_ids:
+  - ccdvf_stream_quiz_1
+  - ccdvf_stream_quiz_2
+  - ccdvf_stream_quiz_3
+teaching_beats:
+  - beat_id: stream_events_step
+    title: "Handle streamed reply events"
+    target_concept: "Read text/event-stream content_block_delta frames incrementally after OAuth 2.0 authorization."
+    exam_traps: []
+    check_goal: "Choose whether to flush text on each content_block_delta frame."
+    asset_ids: [ccdvf_stream_events_lab]
+    learner:
+      title: "Read streamed reply events"
+      explain: "When your app opens a Messages API streaming request, Claude replies over an HTTP `text/event-stream` connection instead of waiting for one final JSON payload. Each piece of text arrives in a `content_block_delta` frame until a closing `message_stop` frame signals the end. When your client also calls a remote MCP server, it authenticates with an OAuth 2.0 bearer credential on connection setup. Your program decides how to handle incoming frames while the stream runs."
+      try_it: "Pick a guess, click Run, and compare both handling choices."
+      opener: "What changed for the person waiting on the screen when you switched modes?"
+      starters:
+        - "What arrives inside a content_block_delta frame?"
+        - "When does a Messages API stream finish?"
+        - "How does OAuth fit when calling a remote MCP server?"
+```
+
+`assets/ccdvf_stream_events_lab.yaml`:
+
+<!-- ccdv-f-example:file=assets/ccdvf_stream_events_lab.yaml -->
+```yaml
+asset_id: ccdvf_stream_events_lab
+lesson_id: ccdvf-streaming-lesson
+widget_kind: what_if_lab
+title: "Handle streamed reply frames"
+task_statement_ids:
+  - ccdvf-stream-events
+source_refs:
+  - { ref_type: doc_slug, ref_value: "platform/messages-streaming", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/oauth", scope_constraint: standard }
+lab:
+  form: guess_and_run
+  goal: "Show Claude's reply as soon as text arrives over text/event-stream."
+  controls:
+    - type: options
+      id: handler_mode
+      label: "When each content_block_delta arrives"
+      start: buffer_all
+      options:
+        - { id: buffer_all, label: "Hold all chunks until message_stop" }
+        - { id: render_delta, label: "Append each text delta right away" }
+  guess:
+    label: "What do you think the reader sees first?"
+    options:
+      - { id: instant, label: "Text appears incrementally" }
+      - { id: blank, label: "A blank screen until the end" }
+  rows:
+    - id: reader_view
+      title: "Browser view during a 6-second SSE streaming reply"
+      outcomes:
+        - when: { handler_mode: buffer_all }
+          right: false
+          text: "The screen stays blank for 6 seconds until message_stop arrives, losing the benefit of streaming."
+        - when: { handler_mode: render_delta }
+          right: true
+          text: "Text appears as each content_block_delta arrives over text/event-stream, while OAuth headers stay on the connection setup."
+  results:
+    - when: { reader_view: false }
+      line: "The reply waited until the end."
+      why: "Buffering every content_block_delta until message_stop hides streaming progress from the reader."
+    - when: { reader_view: true }
+      line: "The reply streamed live."
+      why: "Appending each content_block_delta lets the interface display text as soon as it arrives."
+```
+
+`assets/ccdvf_stream_quiz_1.yaml`:
+
+<!-- ccdv-f-example:file=assets/ccdvf_stream_quiz_1.yaml -->
+```yaml
+asset_id: ccdvf_stream_quiz_1
+lesson_id: ccdvf-streaming-lesson
+widget_kind: concept_check
+title: "Streamed Reply Check 1"
+check_id: chk_ccdvf_stream_q1
+check_kind: single_choice
+covers_beat_id: stream_events_step
+task_statement_ids: [ccdvf-stream-events]
+source_refs:
+  - { ref_type: doc_slug, ref_value: "platform/messages-streaming", scope_constraint: standard }
+prompt_markdown: "Which SSE streaming event carries incremental text chunks from Claude?"
+options:
+  - { option_id: opt_k7m2p9x4, label: "The message_stop event" }
+  - { option_id: opt_v3n8q5r2, label: "The content_block_delta event" }
+  - { option_id: opt_w4c6t1b8, label: "The message_start handshake header" }
+  - { option_id: opt_h9j2f7d3, label: "The ping heartbeat, sent before text runs" }
+server_only:
+  correct_option_ids: [opt_v3n8q5r2]
+  per_option_rationales:
+    opt_k7m2p9x4: "Incorrect: message_stop signals that the stream has finished."
+    opt_v3n8q5r2: "Correct: content_block_delta delivers incremental text pieces."
+    opt_w4c6t1b8: "Incorrect: message_start opens the response envelope without text."
+    opt_h9j2f7d3: "Incorrect: ping events keep the connection alive with no text."
+  explanation_summary: "Each content_block_delta frame carries the next slice of streamed output."
+  grading_source_refs:
+    - { ref_type: doc_slug, ref_value: "platform/messages-streaming", scope_constraint: standard }
+```
+
+`assets/ccdvf_stream_quiz_2.yaml`:
+
+<!-- ccdv-f-example:file=assets/ccdvf_stream_quiz_2.yaml -->
+```yaml
+asset_id: ccdvf_stream_quiz_2
+lesson_id: ccdvf-streaming-lesson
+widget_kind: concept_check
+title: "Streamed Reply Check 2"
+check_id: chk_ccdvf_stream_q2
+check_kind: single_choice
+covers_beat_id: stream_events_step
+task_statement_ids: [ccdvf-stream-events]
+source_refs:
+  - { ref_type: doc_slug, ref_value: "platform/messages-streaming", scope_constraint: standard }
+prompt_markdown: "What response format does Messages API streaming send to your client?"
+options:
+  - { option_id: opt_m4p8r2t6, label: "Plain text paragraphs" }
+  - { option_id: opt_n9q3v7w5, label: "Binary protobuf framing bytes" }
+  - { option_id: opt_b6c2f8k4, label: "An HTTP text/event-stream body" }
+  - { option_id: opt_d5g7h3j9, label: "A zipped JSON archive, sent after shutdown" }
+server_only:
+  correct_option_ids: [opt_b6c2f8k4]
+  per_option_rationales:
+    opt_m4p8r2t6: "Incorrect: streamed replies arrive as structured SSE frames."
+    opt_n9q3v7w5: "Incorrect: the Messages API uses SSE frames rather than protobuf."
+    opt_b6c2f8k4: "Correct: streaming responses use HTTP text/event-stream framing."
+    opt_d5g7h3j9: "Incorrect: chunks stream live rather than arriving in a zipped file."
+  explanation_summary: "Messages API streaming uses HTTP text/event-stream server-sent events."
+  grading_source_refs:
+    - { ref_type: doc_slug, ref_value: "platform/messages-streaming", scope_constraint: standard }
+```
+
+`assets/ccdvf_stream_quiz_3.yaml`:
+
+<!-- ccdv-f-example:file=assets/ccdvf_stream_quiz_3.yaml -->
+```yaml
+asset_id: ccdvf_stream_quiz_3
+lesson_id: ccdvf-streaming-lesson
+widget_kind: concept_check
+title: "Streamed Reply Check 3"
+check_id: chk_ccdvf_stream_q3
+check_kind: single_choice
+covers_beat_id: stream_events_step
+task_statement_ids: [ccdvf-stream-events]
+source_refs:
+  - { ref_type: doc_slug, ref_value: "mcp/oauth", scope_constraint: standard }
+prompt_markdown: "Where does a client attach its OAuth 2.0 credential when opening a remote MCP request?"
+options:
+  - { option_id: opt_q8w2x4z6, label: "In the request bearer header" }
+  - { option_id: opt_p3r7t5v9, label: "Inside each delta text" }
+  - { option_id: opt_f5g9h2k7, label: "Inside an SSE comment heartbeat" }
+  - { option_id: opt_c4d8m6n3, label: "Inside the message_stop footer, as metadata" }
+server_only:
+  correct_option_ids: [opt_q8w2x4z6]
+  per_option_rationales:
+    opt_q8w2x4z6: "Correct: OAuth 2.0 credentials travel in the Authorization bearer header."
+    opt_p3r7t5v9: "Incorrect: model output delta frames never carry client credentials."
+    opt_f5g9h2k7: "Incorrect: SSE comment heartbeats are keep-alive lines from the server."
+    opt_c4d8m6n3: "Incorrect: credentials are sent on the request, not returned in message_stop."
+  explanation_summary: "Clients send OAuth 2.0 bearer credentials in the HTTP Authorization header."
+  grading_source_refs:
+    - { ref_type: doc_slug, ref_value: "mcp/oauth", scope_constraint: standard }
+```
+
+<!-- END:CCDV_F_STANDALONE_EXAMPLE -->
+
+Run public-only validation in a normal shell:
+
+```bash
+pnpm content:cli validate --public-only --dir /tmp/ccdv-f-check
+```
+
 #### What `pnpm content:cli validate` checks vs what you must run separately
 
-- **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, per-Exam scope exclusions (currently CCAR-F §17 for Architect Foundations), and Lesson exam-word rules.
+- **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, prefixed entity IDs & cross-exam clash guards, 60-character widget save-key limits & collision checks, `topic_study_order` & non-`ccar-f` `learner_label`, full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, per-Exam scope exclusions (built-in CCAR-F §17 text & 8 exam-scoped URL-subtree rules on `ccar-f`; `syllabus.out_of_scope_rules` and site-wide `authored_content_forbidden` on every **Exam**), and Lesson exam-word rules.
 - **Not checked by `pnpm content:cli validate` (run separately for Course PRs):**
   - `pnpm test tests/a2ui/learner-copy-scanner.test.ts` — checks banned copy (`Request Lab`, `What-if Lab`, banned billing/quota `token` phrases under the split token rule, exam words inside assets).
   - Architect Foundations domain content tests (`tests/lesson/domain-1-content-open.test.ts`, `tests/content/domain-2-lessons-open.test.ts`, `tests/lesson/domain-5-content.test.ts`) — enforce the `60`–`120` word `explain` window and domain-specific bans.
