@@ -1,0 +1,224 @@
+form_id: demof-tt-1
+stable_form_id: demof-tt-1
+form_kind: topic_test
+form_role: end_of_topic
+topic_id: demof-topic-alpha
+title: "Topic Test: Circulation Loop Control"
+slug: demof-tt-1
+display_order: 1
+description: >
+  End-of-topic test covering tool-driven library lending loops, reply stop signals, matching
+  tool results, and loop round limits for Demo – Foundations.
+
+items:
+  - item_id: demof-q-alpha-01
+    content_version: 1
+    slot_id: demof-slot-alpha-01
+    primary_task_statement_id: demof-ts-3
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: >
+      A Cedarbrook lending desk assistant receives a patron question asking whether two poetry
+      volumes are available at the Willow Creek branch. How should the lending harness coordinate
+      catalog lookups with Claude?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "agent-sdk/agent-loop"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_1_loop_structure
+    status: active
+    options:
+      - option_id: opt_da1m7k2p
+        text_markdown: >
+          Pre-fetch the municipal catalog across neighborhood shelves, index branch records upfront,
+          and send every shelf listing to the model.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_da1r4n9w
+        text_markdown: >
+          Send patron messages with tool schemas and run requested catalog lookups inside your
+          lending harness until finished.
+        distractor_flaw_type: null
+      - option_id: opt_da1c8v3x
+        text_markdown: >
+          Grant the model direct read credentials to the Willow Creek shelf database so its reply
+          queries book availability directly.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_da1h5q6b
+        text_markdown: >
+          Stop the loop after one catalog call and let the clerk check the second book manually.
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_da1r4n9w
+      per_option_rationales:
+        opt_da1m7k2p: "Pre-fetching the whole municipal catalog wastes context and ignores dynamic model-driven tool selection."
+        opt_da1r4n9w: "The lending harness sends messages and tool schemas, executes each requested tool, and returns tool_result blocks until completion."
+        opt_da1c8v3x: "Claude cannot open direct database connections; tools run inside your application harness."
+        opt_da1h5q6b: "Hard-stopping after one lookup prevents the model from inspecting the second requested title."
+      explanation_summary: >
+        In a model-driven lending loop, your harness sends messages and tool schemas, executes
+        requested tools locally, and feeds tool results back until Claude finishes.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "agent-sdk/agent-loop"
+          scope_constraint: standard
+
+  - item_id: demof-q-alpha-02
+    content_version: 1
+    slot_id: demof-slot-alpha-02
+    primary_task_statement_id: demof-ts-3
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: >
+      During a busy Saturday morning checkout rush, Cedarbrook's lending harness gets an API
+      reply with `stop_reason` equal to `max_tokens` containing a half-written `reserve_copy`
+      tool request. What should the harness do next?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/handling-stop-reasons"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_2_stop_reason_branching
+    status: active
+    options:
+      - option_id: opt_da2w3j8f
+        text_markdown: >
+          Discard the truncated reply without running `reserve_copy` and resend prior messages
+          with a higher `max_tokens` limit.
+        distractor_flaw_type: null
+      - option_id: opt_da2p9t4k
+        text_markdown: >
+          Execute `reserve_copy` with partial barcode digits, ignore the cutoff warning, and let
+          the branch database fill default shelf columns.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_da2n6x2m
+        text_markdown: >
+          Keep the truncated assistant message inside `messages` and append a follow-up prompt
+          asking Claude to complete the partial JSON.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_da2v5c7q
+        text_markdown: >
+          Search the reply prose for `BOOK_RESERVED` to decide whether the checkout loop finished.
+        distractor_flaw_type: probabilistic_vs_deterministic
+    answer_key:
+      correct_option_id: opt_da2w3j8f
+      per_option_rationales:
+        opt_da2w3j8f: "A cut-off tool_use block cannot run; discard the truncated reply and retry prior messages with a higher max_tokens limit."
+        opt_da2p9t4k: "Executing a truncated tool call risks reserving the wrong book barcode or corrupting shelf state."
+        opt_da2n6x2m: "Keeping an unanswered tool_use block in history violates API message-matching rules."
+        opt_da2v5c7q: "Parsing prose phrases instead of inspecting stop_reason misses truncated replies."
+      explanation_summary: >
+        When stop_reason equals max_tokens with a truncated tool request, execute nothing from
+        that reply; discard it and resend the prior messages with a higher max_tokens cap.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/handling-stop-reasons"
+          scope_constraint: standard
+
+  - item_id: demof-q-alpha-03
+    content_version: 1
+    slot_id: demof-slot-alpha-03
+    primary_task_statement_id: demof-ts-3
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: >
+      One reply from Claude asks Cedarbrook's harness to run two parallel tools: `check_card`
+      (`call_lib_1`) and `lookup_hold_shelf` (`call_lib_2`). The hold-shelf database times out.
+      How should the harness structure the next request?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/handle-tool-calls"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_3_tool_result_feedback
+    status: active
+    options:
+      - option_id: opt_da3k4r7z
+        text_markdown: >
+          Omit `call_lib_2` and send the `check_card` result alone so the timeout stays hidden.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_da3b8m5n
+        text_markdown: >
+          Strip the Cedarbrook lending requests from the last assistant turn, skip error reporting,
+          and paste a short prose note for the clerk.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_da3q2w9p
+        text_markdown: >
+          Keep the full assistant reply and send one user message holding both tool results with
+          `is_error: true` on `call_lib_2`.
+        distractor_flaw_type: null
+      - option_id: opt_da3f7v4c
+        text_markdown: >
+          Send two separate assistant-role messages back to back so each individual tool outcome
+          carries its own independent status flag.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_da3q2w9p
+      per_option_rationales:
+        opt_da3k4r7z: "Every tool_use id in the assistant reply requires a matching tool_result block in the next user message."
+        opt_da3b8m5n: "Dropping tool_use blocks breaks tool-call history and prevents clean error recovery."
+        opt_da3q2w9p: "Preserving the assistant turn and sending both matched tool_result blocks with is_error: true on the timed-out lookup follows the tool contract."
+        opt_da3f7v4c: "Tool results belong inside a user message following the assistant message, not consecutive assistant turns."
+      explanation_summary: >
+        Preserve Claude's full assistant reply and send one user message containing a matching
+        tool_result for every tool_use_id, setting is_error: true on the failed lookup.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/handle-tool-calls"
+          scope_constraint: standard
+
+  - item_id: demof-q-alpha-04
+    content_version: 1
+    slot_id: demof-slot-alpha-04
+    primary_task_statement_id: demof-ts-3
+    secondary_task_statement_ids: []
+    difficulty: architectural
+    stem_markdown: >
+      A book-club coordinator submits six ISBNs for branch availability checks, and Claude calls
+      `lookup_branch_copy` sequentially across rounds. How should Cedarbrook configure loop
+      termination so multi-book lookups finish without allowing runaway loops?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/how-tool-use-works"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_4_termination_antipatterns
+    status: active
+    options:
+      - option_id: opt_da4j6p3w
+        text_markdown: >
+          Set a two-round exit cap and return whichever book results finished by round two.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+      - option_id: opt_da4x9c2h
+        text_markdown: >
+          Remove the round counter, skip loop safety checks, and write a system-prompt note asking
+          the model not to repeat branch lookups.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_da4m5v8k
+        text_markdown: >
+          Add a second critic agent after each shelf check to vote on whether another round is
+          worth running before calling tools.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_da4t7n4r
+        text_markdown: >
+          Finish normal runs on `stop_reason` equal to `end_turn` while keeping a generous safety
+          round limit for stuck loops.
+        distractor_flaw_type: null
+    answer_key:
+      correct_option_id: opt_da4t7n4r
+      per_option_rationales:
+        opt_da4j6p3w: "A low fixed round cap cuts off legitimate six-book workflows before Claude writes the final answer."
+        opt_da4x9c2h: "Prompt notes cannot stop a stuck loop from spending unbounded time and budget."
+        opt_da4m5v8k: "Running a critic agent per lookup adds latency and complexity when a simple safety cap suffices."
+        opt_da4t7n4r: "Ending normally on end_turn while enforcing a generous safety round limit handles multi-step work and stops runaway loops."
+      explanation_summary: >
+        Rely on stop_reason equal to end_turn for normal completion, and keep a generous safety
+        round limit that surfaces an explicit unfinished-work notice if triggered.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/how-tool-use-works"
+          scope_constraint: standard

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_F_PUBLIC_FIXTURE_REL_DIR,
+  SECOND_EXAM_CONTENT_FIXTURE_REL_DIR,
   checkPrivateContentOverlap,
   matchesExamPrivateRelPath,
   resolveDefaultOverlapSampleDirs,
@@ -120,18 +121,19 @@ describe('Sample course private-content overlap check', () => {
     expect(report.overlaps).toEqual([]);
   });
 
-  it('finds zero graded wording overlap in the committed look-lock sample Course and tests/fixtures/demo-f when private content is available', async () => {
+  it('finds zero graded wording overlap in the committed look-lock sample Course, tests/fixtures/demo-f, and content/fixtures/demo-f when private content is available', async () => {
     const report = await checkPrivateContentOverlap({
       repoRoot: REPO_ROOT,
     });
     expect(report.ok).toBe(true);
     expect(report.overlaps).toEqual([]);
     expect(report.sampleDirsScanned).toContain(DEMO_F_PUBLIC_FIXTURE_REL_DIR);
+    expect(report.sampleDirsScanned).toContain(SECOND_EXAM_CONTENT_FIXTURE_REL_DIR);
   });
 });
 
-describe('Ticket #210: unconditional public-side demo-f scanning, #205 per-exam private layout, fail-closed, and CLI gating', () => {
-  it('always includes tests/fixtures/demo-f on the public side even when NODE_ENV=production and INTROSPECT_TEST_ADAPTERS is unset', async () => {
+describe('Ticket #210/#214: unconditional public-side demo-f scanning, #205 per-exam private layout, fail-closed, and CLI gating', () => {
+  it('always includes BOTH tests/fixtures/demo-f and content/fixtures/demo-f on the public side even when NODE_ENV=production and INTROSPECT_TEST_ADAPTERS is unset', async () => {
     const prevNodeEnv = process.env.NODE_ENV;
     const prevTestAdapters = process.env.INTROSPECT_TEST_ADAPTERS;
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-overlap-demof-pub-'));
@@ -141,9 +143,10 @@ describe('Ticket #210: unconditional public-side demo-f scanning, #205 per-exam 
 
       const defaultDirs = resolveDefaultOverlapSampleDirs(REPO_ROOT);
       expect(defaultDirs).toContain(path.join(REPO_ROOT, DEMO_F_PUBLIC_FIXTURE_REL_DIR));
+      expect(defaultDirs).toContain(path.join(REPO_ROOT, SECOND_EXAM_CONTENT_FIXTURE_REL_DIR));
 
-      // Inject a sentence from tests/fixtures/demo-f/lessons/demof-core-requests-lesson-1.yaml
-      // into a synthetic private dir -> MUST be caught even in production env without test adapters!
+      // Inject sentences from BOTH tests/fixtures/demo-f and content/fixtures/demo-f
+      // into a synthetic private dir -> BOTH MUST be caught even in production env without test adapters!
       const privateDir = path.join(tmpDir, 'private');
       await fs.mkdir(path.join(privateDir, 'topic-tests'), { recursive: true });
       await fs.writeFile(
@@ -153,6 +156,8 @@ describe('Ticket #210: unconditional public-side demo-f scanning, #205 per-exam 
           'items:',
           '  - item_id: item_probe_demof_01',
           '    stem_markdown: "The Messages API expects steady policy instructions in the top-level system field while messages accepts only user and assistant roles."',
+          '  - item_id: item_probe_demof_content_02',
+          '    stem_markdown: "Cedarbrook Municipal Library runs a web service that helps front-desk staff check books in and out across neighborhood branches."',
         ].join('\n'),
         'utf8'
       );
@@ -164,11 +169,19 @@ describe('Ticket #210: unconditional public-side demo-f scanning, #205 per-exam 
       expect(report.ok).toBe(false);
       expect(report.skipped).toBe(false);
       expect(report.sampleDirsScanned).toContain(DEMO_F_PUBLIC_FIXTURE_REL_DIR);
+      expect(report.sampleDirsScanned).toContain(SECOND_EXAM_CONTENT_FIXTURE_REL_DIR);
       expect(
         report.overlaps.some(
           (o) =>
             o.sampleFile.startsWith(`${DEMO_F_PUBLIC_FIXTURE_REL_DIR}/`) &&
             o.privateItemId === 'item_probe_demof_01'
+        )
+      ).toBe(true);
+      expect(
+        report.overlaps.some(
+          (o) =>
+            o.sampleFile.startsWith(`${SECOND_EXAM_CONTENT_FIXTURE_REL_DIR}/`) &&
+            o.privateItemId === 'item_probe_demof_content_02'
         )
       ).toBe(true);
     } finally {

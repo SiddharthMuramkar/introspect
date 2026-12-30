@@ -333,6 +333,7 @@ export interface TopicDetailDTO {
     domainId: string;
     code: string;
     title: string;
+    plainLine?: string;
     weightPercent: number;
     displayOrder: number;
   };
@@ -3712,6 +3713,7 @@ export async function getTopicDetailForLearner(
       domainId: matchedDomain.domainId,
       code: contractDomain?.code?.trim() || `D${matchedDomain.displayOrder}`,
       title: matchedDomain.title,
+      plainLine: contractDomain?.plainLabel?.trim() || matchedDomain.title,
       weightPercent: matchedDomain.weightPercent,
       displayOrder: matchedDomain.displayOrder,
     },

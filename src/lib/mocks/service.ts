@@ -1109,12 +1109,26 @@ export async function getMockResultMetadataForAttempt(
       [pinnedContentReleaseId, formId]
     );
   const queryAttemptItems = () =>
-    db.query<{ item_position: number; scenario_id: string | null }>(
-      `SELECT item_position, scenario_id
-         FROM attempt_items
-        WHERE attempt_id = $1
-        ORDER BY item_position ASC`,
-      [attemptId]
+    db.query<{
+      item_position: number;
+      scenario_id: string | null;
+      primary_task_statement_id: string | null;
+      task_statement_learner_label: string | null;
+    }>(
+      `SELECT ai.item_position,
+              ai.scenario_id,
+              i.primary_task_statement_id,
+              NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label
+         FROM attempt_items ai
+         LEFT JOIN items i
+           ON i.content_release_id = $2
+          AND i.item_id = ai.item_id
+         LEFT JOIN task_statements ts
+           ON ts.content_release_id = $2
+          AND ts.task_statement_id = i.primary_task_statement_id
+        WHERE ai.attempt_id = $1
+        ORDER BY ai.item_position ASC`,
+      [attemptId, pinnedContentReleaseId]
     );
 
   const [mrRes, scenariosRes, attemptItemsRes] = isPoolInstance(db)
@@ -1134,9 +1148,25 @@ export async function getMockResultMetadataForAttempt(
   }));
 
   const itemScenarioByPosition: Record<number, string | null> = {};
+  const learnerLabelByTsId = new Map<string, string>();
   for (const item of attemptItemsRes.rows) {
     itemScenarioByPosition[Number(item.item_position)] = item.scenario_id;
+    const label = item.task_statement_learner_label?.trim();
+    if (item.primary_task_statement_id && label && !learnerLabelByTsId.has(item.primary_task_statement_id)) {
+      learnerLabelByTsId.set(item.primary_task_statement_id, label);
+    }
   }
+
+  const enrichSuggestionEvent = (
+    ev: MockReviewSuggestionEventDTO
+  ): MockReviewSuggestionEventDTO => {
+    const existingLabel =
+      typeof ev.learnerLabel === 'string' && ev.learnerLabel.trim()
+        ? ev.learnerLabel.trim()
+        : null;
+    const resolvedLabel = existingLabel ?? learnerLabelByTsId.get(ev.taskStatementId) ?? null;
+    return resolvedLabel ? { ...ev, learnerLabel: resolvedLabel } : ev;
+  };
 
   return {
     attemptId: row.attempt_id,
@@ -1154,10 +1184,10 @@ export async function getMockResultMetadataForAttempt(
     scenarios,
     itemScenarioByPosition,
     reviewSuggestionsRaised: Array.isArray(row.raised_task_statements_json)
-      ? row.raised_task_statements_json
+      ? row.raised_task_statements_json.map(enrichSuggestionEvent)
       : [],
     reviewSuggestionsCleared: Array.isArray(row.cleared_task_statements_json)
-      ? row.cleared_task_statements_json
+      ? row.cleared_task_statements_json.map(enrichSuggestionEvent)
       : [],
     recordedAt: toIso(row.recorded_at),
   };

@@ -1,0 +1,43 @@
+asset_id: demof_own_quiz_3
+lesson_id: demof-lesson-own
+widget_kind: concept_check
+title: "Quiz 3: Returning a Book With Waiting Holds"
+check_id: chk_demof_own_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_hold_queue
+task_statement_ids:
+  - demof-ts-5
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Focus on checking the hold queue before open shelving and assigning a seven-day pickup window
+  to the first waiting patron.
+prompt_markdown: >-
+  A copy of a popular local history book returns to Maple Street while three readers wait on
+  the branch hold list. What should the circulation service do next?
+options:
+  - option_id: opt_df3m7k4v
+    label: "Assign the copy to the first waiting patron and open a seven-day pickup window."
+  - option_id: opt_df3w2p8c
+    label: "Put the book on the lobby table for the next walk-in visitor."
+  - option_id: opt_df3x9q5r
+    label: "Send pickup alerts to the waiting patrons at once, skip queue order, and hand the copy to whoever arrives first."
+  - option_id: opt_df3h4n6t
+    label: "Clear the existing branch hold list at check-in and ask waiting readers to submit fresh requests."
+server_only:
+  correct_option_ids:
+    - opt_df3m7k4v
+  per_option_rationales:
+    opt_df3m7k4v: "Reserving the returned copy for the first patron in queue order with a seven-day pickup window keeps holds fair."
+    opt_df3w2p8c: "Putting a held copy onto open shelves lets walk-in visitors bypass patrons who waited in line."
+    opt_df3x9q5r: "Notifying multiple patrons for one copy causes wasted trips and breaks first-in-first-out fairness."
+    opt_df3h4n6t: "Clearing the hold list erases patron queue priority and forces readers to start over."
+  explanation_summary: >-
+    Check the hold queue at check-in, assign the returned copy to the first waiting patron, and
+    track the seven-day branch pickup window.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

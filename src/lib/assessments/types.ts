@@ -287,6 +287,7 @@ export interface TopicBreakdownRowDTO {
 export interface TaskStatementBreakdownRowDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   topicId: string | null;
   domainId: string;
   correct: number;

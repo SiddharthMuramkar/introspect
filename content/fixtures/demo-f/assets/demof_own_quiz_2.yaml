@@ -1,0 +1,43 @@
+asset_id: demof_own_quiz_2
+lesson_id: demof-lesson-own
+widget_kind: concept_check
+title: "Quiz 2: Enforcing the Ten-Book Loan Limit"
+check_id: chk_demof_own_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_loan_rules
+task_statement_ids:
+  - demof-ts-4
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Reinforce that numeric checkout quotas belong in lending tool code and blocked calls must
+  return a tool_result with is_error: true naming the rule.
+prompt_markdown: >-
+  An adult reader already has ten active library books checked out and asks to borrow an
+  eleventh gardening guide. How should the checkout tool respond to the request?
+options:
+  - option_id: opt_df2c8j4m
+    label: "Skip sending a tool result block so the loop drops the loan."
+  - option_id: opt_df2p5w9k
+    label: "Issue the eleventh gardening guide today, waive the cap, and mail an evening reminder asking for returns."
+  - option_id: opt_df2t3x7n
+    label: "Reject the loan in server code and return is_error true naming the ten-book cap."
+  - option_id: opt_df2v6r2q
+    label: "Add an extra sentence to the desk prompt reminding the model to count active loans in prose."
+server_only:
+  correct_option_ids:
+    - opt_df2t3x7n
+  per_option_rationales:
+    opt_df2c8j4m: "Omitting a tool_result leaves an unmatched tool_use block, which breaks the next API call."
+    opt_df2p5w9k: "Issuing the book first violates the branch borrowing cap instead of blocking it at checkout."
+    opt_df2t3x7n: "Blocking the eleventh loan in code and returning is_error true lets Claude explain the quota accurately."
+    opt_df2v6r2q: "Prompt prose cannot enforce hard numeric borrowing limits reliably across every desk turn."
+  explanation_summary: >-
+    Enforce the ten-book borrowing cap in server code and return a matching tool_result with
+    is_error true explaining the rule when a checkout is refused.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

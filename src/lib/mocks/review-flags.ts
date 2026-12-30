@@ -80,6 +80,7 @@ interface RawGradedMockItemRow {
   topic_learner_title: string | null;
   primary_task_statement_id: string;
   task_statement_title: string | null;
+  task_statement_learner_label: string | null;
   task_statement_display_order: number | null;
   scenario_id: string | null;
   scenario_title: string | null;
@@ -203,6 +204,7 @@ export async function recordMockResultAndReviewFlagsInTx(
        NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
        aoi.primary_task_statement_id,
        ts.title AS task_statement_title,
+       NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
        ts.display_order AS task_statement_display_order,
        ai.scenario_id,
        s.title AS scenario_title,
@@ -312,6 +314,7 @@ export async function recordMockResultAndReviewFlagsInTx(
     {
       taskStatementId: string;
       title: string;
+      learnerLabel: string | null;
       topicId: string;
       topicTitle: string;
       domainId: string;
@@ -405,10 +408,12 @@ export async function recordMockResultAndReviewFlagsInTx(
       existingTs.total += 1;
       if (correct) existingTs.correct += 1;
     } else {
+      const learnerLabel = row.task_statement_learner_label?.trim() || null;
       tsAgg.set(row.primary_task_statement_id, {
         taskStatementId: row.primary_task_statement_id,
         title:
           row.task_statement_title ?? `Exam objective ${row.primary_task_statement_id}`,
+        learnerLabel,
         topicId: resolvedTopicId,
         topicTitle: resolvedTopicTitle,
         domainId: row.domain_id,
@@ -594,6 +599,7 @@ export async function recordMockResultAndReviewFlagsInTx(
         raisedEvents.push({
           taskStatementId: ts.taskStatementId,
           title: ts.title,
+          ...(ts.learnerLabel ? { learnerLabel: ts.learnerLabel } : {}),
           topicId: ts.topicId,
           topicTitle: ts.topicTitle,
           domainId: ts.domainId,
@@ -655,6 +661,7 @@ export async function recordMockResultAndReviewFlagsInTx(
           clearedEvents.push({
             taskStatementId: ts.taskStatementId,
             title: ts.title,
+            ...(ts.learnerLabel ? { learnerLabel: ts.learnerLabel } : {}),
             topicId: ts.topicId,
             topicTitle: ts.topicTitle,
             domainId: ts.domainId,
@@ -902,6 +909,7 @@ export async function getOpenReviewFlagsForLearner(
     source_stable_form_id: string;
     raised_at: Date | string;
     task_statement_title: string | null;
+    task_statement_learner_label: string | null;
     topic_title: string | null;
     topic_learner_title: string | null;
     domain_title: string | null;
@@ -918,6 +926,7 @@ export async function getOpenReviewFlagsForLearner(
        rf.source_stable_form_id,
        rf.raised_at,
        ts.title AS task_statement_title,
+       NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
        t.title AS topic_title,
        NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
        ed.title AS domain_title,
@@ -952,10 +961,12 @@ export async function getOpenReviewFlagsForLearner(
       row.domain_display_order !== undefined && row.domain_display_order !== null
         ? Number(row.domain_display_order)
         : null;
+    const learnerLabel = row.task_statement_learner_label?.trim() || null;
     return {
       taskStatementId: row.task_statement_id,
       taskStatementTitle:
         row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
+      ...(learnerLabel ? { learnerLabel } : {}),
       topicId: row.topic_id,
       topicTitle: sanitizeHumanTitle(row.topic_title, 'Topic', {
         learnerTitle: row.topic_learner_title,

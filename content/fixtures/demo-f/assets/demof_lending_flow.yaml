@@ -1,0 +1,35 @@
+asset_id: demof_lending_flow
+lesson_id: demof-lesson-own
+widget_kind: simulation_lab
+title: "Cedarbrook Municipal Library Lending Loop"
+archetype: agentic_loop
+task_statement_ids:
+  - demof-ts-1
+  - demof-ts-2
+  - demof-ts-4
+  - demof-ts-5
+  - demof-ts-6
+  - demof-ts-7
+  - demof-ts-8
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner step by step through Cedarbrook Municipal Library's circulation harness loop
+  across catalog validation, patron card checks, ten-book quotas, hold routing, and safe loop
+  termination.
+scenario_summary: >
+  Cedarbrook Municipal Library runs a circulation harness that validates book ISBNs, checks patron
+  library cards, enforces borrowing quotas, and routes branch holds through tools. Step through
+  one event at a time to verify clean stop_reason control and bounded retries.
+initial_state:
+  currentState: idle
+  scenarioDomain: Cedarbrook Municipal Library circulation desk
+  maxIterations: 6
