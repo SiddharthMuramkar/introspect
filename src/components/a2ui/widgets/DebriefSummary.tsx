@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { ArrowUpRight, BookOpen, Check, Flag, Minus, X } from 'lucide-react';
 import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
+import { ScoreMeter } from '@/components/assessments/ScoreMeter';
 import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import type {
@@ -28,8 +29,6 @@ import {
 } from '@/lib/mastery/types';
 import {
   getMasteryTextClass,
-  getScoreBarClass,
-  getScoreTagClass,
   getScoreTextClass,
 } from '@/lib/ui/score-bands';
 import {
@@ -52,10 +51,6 @@ function formatElapsedShort(totalSeconds: number): string {
     return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-function clampPct(pct: number): number {
-  return Math.max(0, Math.min(100, pct));
 }
 
 function bandTextClass(band: MasteryBand): string {
@@ -221,24 +216,22 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
     <article
       data-testid="debrief-summary-widget"
       data-surface-id={surfaceId}
-      className="panel min-w-0 space-y-6 p-4 sm:p-6"
+      className="mx-auto min-w-0 max-w-3xl space-y-5 bg-canvas"
     >
-      {/* Compact Header (avoids duplicating full Tutor-pane hero across split view) */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
-        <div className="min-w-0">
-          <span data-testid="debrief-summary-server-built" className="sr-only">
-            Go over your mistakes
-          </span>
-          <h2
-            data-testid="debrief-summary-title"
-            className="text-body font-semibold text-ink break-words"
-          >
-            {formTitle}
-          </h2>
-        </div>
-        <span data-testid="debrief-ungraded-drills-note" className="tag">
-          {ungradedDrillsNote}
+      <header className="space-y-1.5 border-b border-line pb-4">
+        <span data-testid="debrief-summary-server-built" className="sr-only">
+          Go over your mistakes
         </span>
+        <h2 className="hidden font-display text-title text-ink lg:block">Summary</h2>
+        <h2
+          data-testid="debrief-summary-title"
+          className="font-display text-title text-balance text-ink lg:hidden"
+        >
+          {formTitle}
+        </h2>
+        <p data-testid="debrief-ungraded-drills-note" className="text-note text-ink-muted lg:hidden">
+          {ungradedDrillsNote}
+        </p>
       </header>
 
       {/* Overall Score Grid */}
@@ -386,7 +379,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                         {isHighlighted && (
                           <span
                             data-testid={`debrief-topic-highlighted-badge-${row.topicId}`}
-                            className="tag text-accent"
+                            className="text-note font-medium text-accent"
                           >
                             Tutor focus
                           </span>
@@ -400,21 +393,13 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold && (
-                          <span className={getScoreTagClass(row.accuracyPct)}>
+                          <span className={`font-medium ${getScoreTextClass(row.accuracyPct)}`}>
                             Below 80%
                           </span>
                         )}
                       </div>
                     </div>
-                    <div
-                      aria-hidden="true"
-                      className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
-                    >
-                      <div
-                        className={`h-full rounded-full ${getScoreBarClass(row.accuracyPct)}`}
-                        style={{ width: `${clampPct(row.accuracyPct)}%` }}
-                      />
-                    </div>
+                    <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-full" />
                   </li>
                 );
               })}
@@ -445,21 +430,13 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                         {formatAccuracyPct(row.accuracyPct)}
                       </span>
                       {row.belowThreshold && (
-                        <span className={getScoreTagClass(row.accuracyPct)}>
+                        <span className={`font-medium ${getScoreTextClass(row.accuracyPct)}`}>
                           Below 80%
                         </span>
                       )}
                     </div>
                   </div>
-                  <div
-                    aria-hidden="true"
-                    className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
-                  >
-                    <div
-                      className={`h-full rounded-full ${getScoreBarClass(row.accuracyPct)}`}
-                      style={{ width: `${clampPct(row.accuracyPct)}%` }}
-                    />
-                  </div>
+                  <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-full" />
                 </li>
               ))}
             </ul>
@@ -497,7 +474,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                 type="button"
                 aria-pressed={selectedScenarioFilter === 'all'}
                 onClick={() => setSelectedScenarioFilter('all')}
-                className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-9 sm:py-1.5 ${
+                className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:py-1.5 lg:min-h-10 ${
                   selectedScenarioFilter === 'all'
                     ? 'border-accent bg-raised text-ink'
                     : 'border-line-strong bg-canvas text-ink-muted hover:bg-raised hover:text-ink'
@@ -514,7 +491,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedScenarioFilter(sc.scenarioId)}
-                    className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-9 sm:py-1.5 ${
+                    className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:py-1.5 lg:min-h-10 ${
                       active
                         ? 'border-accent bg-raised text-ink'
                         : 'border-line-strong bg-canvas text-ink-muted hover:bg-raised hover:text-ink'
