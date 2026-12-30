@@ -6,6 +6,7 @@ import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { ArrowUpRight, BookOpen, Check, Flag, Minus, X } from 'lucide-react';
 import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
 import { ScoreMeter } from '@/components/assessments/ScoreMeter';
+import { assessmentQuietAction } from '@/components/assessments/assessment-presentation';
 import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import type {
@@ -695,7 +696,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           <Link
             href={resultsUrl}
             data-testid="debrief-summary-results-link"
-            className="btn-quiet text-note"
+            className={`${assessmentQuietAction} text-note`}
           >
             Back to results
           </Link>

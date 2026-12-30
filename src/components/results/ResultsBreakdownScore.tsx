@@ -1,16 +1,13 @@
 import { ScoreMeter } from '@/components/assessments/ScoreMeter';
+import type { TopicBreakdownRowDTO } from '@/lib/assessments/types';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export function ResultsBreakdownScore({
-  correct,
-  total,
-  accuracyPct,
+  row: { correct, total, accuracyPct },
   label,
 }: {
-  correct: number;
-  total: number;
-  accuracyPct: number;
+  row: Pick<TopicBreakdownRowDTO, 'correct' | 'total' | 'accuracyPct'>;
   label: string;
 }) {
   const tone = getScoreTextClass(accuracyPct);

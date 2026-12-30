@@ -10,6 +10,7 @@ import {
   assessmentPolicyBand,
   assessmentQuietAction,
 } from '@/components/assessments/assessment-presentation';
+import { UnassistedPolicyRow } from '@/components/assessments/UnassistedPolicyRow';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
@@ -669,12 +670,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             </dd>
             <dd className="mt-0.5 text-note text-ink-faint">Separate from topic tests</dd>
           </div>
-          <div className="basis-full border-t border-line pt-3">
-            <dt className="text-ui font-semibold text-ink">Without the Tutor</dt>
-            <dd className="mt-1 text-ui text-ink-muted">
-              {initialBriefing.unassistedPolicySummary}
-            </dd>
-          </div>
+          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} />
         </dl>
 
         {/* Practice Retake Notice (when first attempt already exists) */}

@@ -85,7 +85,7 @@ import {
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
 import { InlineText, SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
-import { trapDialogTabKey } from '@/components/assessments/runner-sync';
+import { extractAssessmentLockFrom403 } from '@/lib/assessments/lock-response';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveFixRoundDTO,
@@ -154,6 +154,7 @@ import {
   type LinkedStepOutcome,
 } from './lesson-workspace-logic';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
+import { TutorMobileSheet } from './TutorMobileSheet';
 import {
   hasLearnerAskedOnCurrentStep,
   TutorStartersPanel,
@@ -1128,7 +1129,6 @@ export function ProductionLessonWorkspace({
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const tutorSheetRef = useRef<HTMLDialogElement | null>(null);
-  const pressedTutorBackdropRef = useRef(false);
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const quizHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const quizProgressRef = useRef<HTMLParagraphElement | null>(null);
@@ -1413,7 +1413,6 @@ export function ProductionLessonWorkspace({
     const focused = document.activeElement;
     savedFocusBeforeSheetRef.current = trigger ??
       (focused instanceof HTMLElement && focused !== document.body ? focused : null);
-    pressedTutorBackdropRef.current = false;
     setMobileTutorUnreadCount(0);
     setTutorSheetOpen(true);
   }, []);
@@ -1615,25 +1614,6 @@ export function ProductionLessonWorkspace({
       setMobileTutorUnreadCount(0);
     }
   }, [isDesktop, tutorSheetOpen]);
-
-  const extractAssessmentLockFrom403 = useCallback(
-    (body: Record<string, unknown> | null): ActiveAssessmentAttemptSummary | null => {
-      if (!body || body.error !== 'assessment_lock_active') return null;
-      if (typeof body.attemptId !== 'string' || typeof body.resumeUrl !== 'string') return null;
-      return {
-        attemptId: body.attemptId,
-        formId: typeof body.formId === 'string' ? body.formId : '',
-        formKind: body.formKind === 'mock_exam' ? 'mock_exam' : 'topic_test',
-        topicId: typeof body.topicId === 'string' ? body.topicId : null,
-        title: typeof body.title === 'string' ? body.title : 'Active assessment',
-        resumeUrl: body.resumeUrl,
-        startedAt: new Date().toISOString(),
-        expiresAt: null,
-        remainingSeconds: null,
-      };
-    },
-    []
-  );
 
   // Once the linked step is open, or the learner went elsewhere, a reload must not go back to it
   const removeLinkedStepFromAddress = useCallback(() => {
@@ -1929,7 +1909,6 @@ export function ProductionLessonWorkspace({
       initialFromLookup,
       hydrateFromSession,
       applyServerSurfaces,
-      extractAssessmentLockFrom403,
       removeLinkedStepFromAddress,
     ]
   );
@@ -2351,7 +2330,6 @@ export function ProductionLessonWorkspace({
     [
       cancelDraftSave,
       clearDraft,
-      extractAssessmentLockFrom403,
       handlePrepareSignIn,
       isNewestSurface,
       replaceDraftConflicts,
@@ -2730,7 +2708,6 @@ export function ProductionLessonWorkspace({
       }
     },
     [
-      extractAssessmentLockFrom403,
       applyServerSurfaces,
       fetchSession,
       cancelDraftSave,
@@ -3431,7 +3408,6 @@ export function ProductionLessonWorkspace({
       clearStillWorkingTimer,
       fetchSession,
       handlePrepareSignIn,
-      extractAssessmentLockFrom403,
       applyTutorUsage,
     ]
   );
@@ -3919,7 +3895,6 @@ export function ProductionLessonWorkspace({
       endBottomBarBusy,
       handlePrepareSignIn,
       applyLocalReadOnlyStep,
-      extractAssessmentLockFrom403,
       applyNavigation,
       exitLookupMode,
     ]
@@ -4193,7 +4168,6 @@ export function ProductionLessonWorkspace({
       beginBottomBarBusy,
       endBottomBarBusy,
       handlePrepareSignIn,
-      extractAssessmentLockFrom403,
       applyNavigation,
       clearDraft,
       exitLookupMode,
@@ -5735,51 +5709,10 @@ export function ProductionLessonWorkspace({
                   {tutorInner}
                 </section>
               ) : tutorSheetOpen ? (
-                <dialog
-                  ref={tutorSheetRef}
-                  aria-label="Tutor"
-                  data-testid="tutor-sheet"
-                  className="lesson-tutor-sheet glass-chrome"
-                  onCancel={(e) => {
-                    e.preventDefault();
-                    const card = document.getElementById(SOURCE_CARD_ID);
-                    if (card?.matches(':popover-open')) {
-                      card.hidePopover();
-                    } else {
-                      closeTutorSheet();
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Tab') return;
-                    const card = document.getElementById(SOURCE_CARD_ID);
-                    const focusScope = card?.matches(':popover-open')
-                      ? card
-                      : (e.currentTarget.firstElementChild as HTMLElement | null);
-                    trapDialogTabKey(e.nativeEvent, focusScope);
-                  }}
-                  onPointerDown={(e) => {
-                    pressedTutorBackdropRef.current =
-                      e.target === e.currentTarget &&
-                      e.clientY < e.currentTarget.getBoundingClientRect().top;
-                  }}
-                  onPointerCancel={() => {
-                    pressedTutorBackdropRef.current = false;
-                  }}
-                  onClick={(e) => {
-                    const pressedBackdrop = pressedTutorBackdropRef.current;
-                    pressedTutorBackdropRef.current = false;
-                    if (
-                      pressedBackdrop &&
-                      e.target === e.currentTarget &&
-                      e.clientY < e.currentTarget.getBoundingClientRect().top
-                    ) {
-                      closeTutorSheet();
-                    }
-                  }}
-                >
+                <TutorMobileSheet sheetRef={tutorSheetRef} onClose={closeTutorSheet}>
                   {tutorInner}
                   <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
-                </dialog>
+                </TutorMobileSheet>
               ) : null}
             </div>
           )}

@@ -602,9 +602,7 @@ export function TopicTestResultsView({
                         <p className="text-ui font-medium text-ink break-words">{row.title}</p>
                       </div>
                       <ResultsBreakdownScore
-                        correct={row.correct}
-                        total={row.total}
-                        accuracyPct={row.accuracyPct}
+                        row={row}
                         label={row.belowThreshold ? 'Below 80%' : 'Strong'}
                       />
                     </li>
@@ -633,9 +631,7 @@ export function TopicTestResultsView({
                         </div>
                       </div>
                       <ResultsBreakdownScore
-                        correct={row.correct}
-                        total={row.total}
-                        accuracyPct={row.accuracyPct}
+                        row={row}
                         label={row.belowThreshold ? 'Below 80%' : 'Strong'}
                       />
                     </li>

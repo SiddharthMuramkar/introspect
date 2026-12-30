@@ -8,6 +8,7 @@ import {
   assessmentPolicyBand,
   assessmentQuietAction,
 } from './assessment-presentation';
+import { UnassistedPolicyRow } from './UnassistedPolicyRow';
 import { useRouter } from 'next/navigation';
 import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
 import {
@@ -616,12 +617,7 @@ export function TopicTestBriefingView({
             <dt className="text-note text-ink-faint">Target</dt>
             <dd className="mt-1 text-body font-medium text-ink">80%</dd>
           </div>
-          <div className="basis-full border-t border-line pt-3">
-            <dt className="text-ui font-semibold text-ink">Without the Tutor</dt>
-            <dd data-testid="briefing-policy-summary" className="mt-1 text-ui text-ink-muted">
-              {initialBriefing.unassistedPolicySummary}
-            </dd>
-          </div>
+          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} testId="briefing-policy-summary" />
         </dl>
 
         {wouldBePractice && !isActiveAttemptGate && (

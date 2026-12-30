@@ -381,10 +381,14 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(missedStepLink).toBeVisible();
     await expect(missedStepLink).toContainText('Step 2');
     await expect(missedStepLink).toContainText('Deciding when the loop ends');
+    const minReviewTarget = testInfo.project.name === 'mobile-390' ? 44 : 40;
+    const reviewTarget = (await missedStepLink.boundingBox())!;
+    expect(reviewTarget.width).toBeGreaterThanOrEqual(minReviewTarget);
+    expect(reviewTarget.height).toBeGreaterThanOrEqual(minReviewTarget);
 
     // A long step title wraps instead of running off the screen
     const linkFit = await missedStepLink.evaluate((link) => {
-      link.append(' and a much longer step title that needs a second line on a phone screen');
+      link.querySelector('span')!.append(' and a much longer step title that needs a second line on a phone screen');
       const callout = link.closest('[data-testid="quiz-missed-step-callout"]')!;
       return {
         linkRight: link.getBoundingClientRect().right,
@@ -434,7 +438,11 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     const endScreen = page.getByTestId('lesson-end-screen');
     await expect(endScreen).toBeVisible();
     await expect(page.getByTestId('lesson-quiz-score')).toContainText('2 out of 3');
-    await expect(page.getByTestId('end-missed-step-link-0')).toContainText('Step 2');
+    const endMissedStepLink = page.getByTestId('end-missed-step-link-0');
+    await expect(endMissedStepLink).toContainText('Step 2');
+    const endReviewTarget = (await endMissedStepLink.boundingBox())!;
+    expect(endReviewTarget.width).toBeGreaterThanOrEqual(minReviewTarget);
+    expect(endReviewTarget.height).toBeGreaterThanOrEqual(minReviewTarget);
     await expect(page.getByTestId('end-missed-step-link-1')).toHaveCount(0);
     await expect(page.getByTestId('end-missed-step-link-2')).toHaveCount(0);
 

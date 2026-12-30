@@ -46,7 +46,7 @@ async function configureAdapter(page: Page, fixedNowIso: string): Promise<void> 
         {
           matchUserText: 'hint',
           content:
-            'Look closely at which structured API field tells the runner whether a tool call was requested instead of relying on prose.',
+            'Look closely at which structured API field tells the runner whether a tool call was requested instead of relying on prose [1].',
           finishReason: 'stop',
         },
       ],
@@ -243,6 +243,14 @@ test.describe('Recall questions (#184)', () => {
     ];
     const q1Card = page.getByTestId('lesson-quiz-panel').getByTestId('concept-check-card');
     await expect(q1Card).toBeVisible({ timeout: 20_000 });
+    const progressButtons = page.getByRole('group', { name: 'Quiz questions' }).getByRole('button');
+    await expect(progressButtons).toHaveCount(2);
+    const minimumTarget = isMobile ? 44 : 40;
+    for (const button of await progressButtons.all()) {
+      const target = (await button.boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(minimumTarget);
+      expect(target.height).toBeGreaterThanOrEqual(minimumTarget);
+    }
 
     const preAnswerMainText = await page.locator('main').innerText();
     const ssrRes = await page.request.get('/questions');
@@ -259,8 +267,14 @@ test.describe('Recall questions (#184)', () => {
 
     // Tutor starts empty and replies without solving or leaking origin
     if (isMobile) {
-      await page.getByTestId('open-tutor-sheet-button').click();
-      const sheet = page.getByTestId('tutor-sheet');
+      const readingPane = page.getByTestId('lesson-teaching-pane');
+      const scrollTop = await readingPane.evaluate((pane) => {
+        pane.scrollTop = 120;
+        return pane.scrollTop;
+      });
+      const openTutor = page.getByTestId('open-tutor-sheet-button');
+      await openTutor.click();
+      const sheet = page.locator('dialog:modal[data-testid="tutor-sheet"]');
       await expect(sheet).toBeVisible({ timeout: 10_000 });
       await expect(sheet.locator('[data-testid^="message-"]')).toHaveCount(0);
       await sheet.locator('#recall-tutor-composer').fill('Can you give me a hint?');
@@ -273,8 +287,47 @@ test.describe('Recall questions (#184)', () => {
       for (const leaked of forbiddenOrigins) {
         expect(replyText, `Tutor leak: ${leaked}`).not.toContain(leaked);
       }
-      await page.getByTestId('tutor-sheet-close').click();
+      const citation = sheet.locator('button[data-citation-index="1"]').first();
+      await citation.click();
+      const source = sheet.locator('#source-card:popover-open');
+      await expect(source.getByRole('link')).toHaveAttribute(
+        'href',
+        'https://code.claude.com/docs/en/agent-sdk/agent-loop'
+      );
+      await page.keyboard.press('Escape');
+      await expect(source).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
       await expect(sheet).toHaveCount(0);
+      await expect(openTutor).toBeFocused();
+      await expect.poll(() => readingPane.evaluate((pane) => pane.scrollTop)).toBe(scrollTop);
+
+      // An assessment that starts in another tab can refuse a Tutor send.
+      await page.route('**/api/tutor', (route) => route.fulfill({
+        status: 403,
+        json: {
+          error: 'assessment_lock_active',
+          attemptId: 'att_e2e_paused',
+          title: 'Topic test: Build an agent loop',
+          resumeUrl: '/attempts/att_e2e_paused',
+        },
+      }), { times: 1 });
+      await openTutor.click();
+      const draft = 'Can you explain this without giving the answer?';
+      const composer = sheet.locator('#recall-tutor-composer');
+      await composer.fill(draft);
+      const send = sheet.getByTestId('tutor-send-button');
+      await send.click();
+      await expect(send).toBeDisabled();
+      await expect(composer).toHaveValue(draft);
+      await sheet.getByTestId('tutor-sheet-close').click();
+      await expect(openTutor).toHaveAccessibleName('Ask the Tutor (paused)');
+      await openTutor.click();
+      await sheet.getByRole('button', { name: 'Check again' }).click();
+      await expect(send).toBeEnabled();
+      await expect(composer).toHaveValue(draft);
+      await sheet.getByTestId('tutor-sheet-close').click();
+      await expect(openTutor).toHaveAccessibleName('Ask the Tutor');
     } else {
       const tutorPane = page.getByTestId('workspace-tutor-pane');
       await expect(tutorPane.locator('[data-testid^="message-"]')).toHaveCount(0);

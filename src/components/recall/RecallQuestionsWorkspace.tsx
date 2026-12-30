@@ -39,8 +39,8 @@ import {
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
 import { SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
-import { trapDialogTabKey } from '@/components/assessments/runner-sync';
 import { TopNav } from '@/components/chrome/TopNav';
+import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import {
@@ -58,7 +58,10 @@ import {
   LessonQuizPanel,
 } from '@/components/lesson/LessonQuizPanel';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
+import { TutorMobileSheet } from '@/components/lesson/TutorMobileSheet';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
+import { extractAssessmentLockFrom403 } from '@/lib/assessments/lock-response';
+import type { ActiveAssessmentAttemptSummary, AssessmentGateStatusDTO } from '@/lib/assessments/types';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import type {
   RecallAnswerRevealDTO,
@@ -129,6 +132,8 @@ export function RecallQuestionsWorkspace({
   const [localInterruptedTurn, setLocalInterruptedTurn] =
     useState<LocalInterruptedTurnState | null>(null);
   const [tutorBusy, setTutorBusy] = useState(false);
+  const [assessmentLock, setAssessmentLock] = useState<ActiveAssessmentAttemptSummary | null>(null);
+  const [checkingLock, setCheckingLock] = useState(false);
   const [turnError, setTurnError] = useState<string | null>(null);
   const [turnSignedOut, setTurnSignedOut] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -145,7 +150,9 @@ export function RecallQuestionsWorkspace({
   const quizProgressRef = useRef<HTMLParagraphElement | null>(null);
   const endHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
-  const tutorSheetRef = useRef<HTMLDivElement | null>(null);
+  const tutorSheetRef = useRef<HTMLDialogElement | null>(null);
+  const savedReadingScrollTop = useRef(0);
+  const savedTutorTrigger = useRef<HTMLElement | null>(null);
   const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -172,6 +179,7 @@ export function RecallQuestionsWorkspace({
     questions,
     questionIndex,
     tutorBusy,
+    assessmentLock,
     isDesktop,
     tutorSheetOpen,
   });
@@ -180,6 +188,7 @@ export function RecallQuestionsWorkspace({
     questions,
     questionIndex,
     tutorBusy,
+    assessmentLock,
     isDesktop,
     tutorSheetOpen,
   };
@@ -192,26 +201,11 @@ export function RecallQuestionsWorkspace({
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  useEffect(() => {
-    if (!tutorSheetOpen || isDesktop) return;
-    const sheetEl = tutorSheetRef.current;
-    sheetEl?.focus({ preventScroll: true });
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (document.getElementById(SOURCE_CARD_ID)?.matches(':popover-open')) {
-          return;
-        }
-        e.preventDefault();
-        setTutorSheetOpen(false);
-        openTutorSheetBtnRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      if (e.key === 'Tab' && sheetEl) {
-        trapDialogTabKey(e, sheetEl);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+  useLayoutEffect(() => {
+    const sheet = tutorSheetRef.current;
+    if (!sheet || sheet.open) return;
+    sheet.showModal();
+    composerRef.current?.focus({ preventScroll: true });
   }, [tutorSheetOpen, isDesktop]);
 
   useEffect(() => {
@@ -251,15 +245,59 @@ export function RecallQuestionsWorkspace({
     [questions]
   );
 
-  const openTutorSheet = useCallback(() => {
+  const openTutorSheet = useCallback((trigger?: HTMLElement | null) => {
+    if (stateRef.current.isDesktop || stateRef.current.tutorSheetOpen) return;
+    const active = document.activeElement;
+    savedTutorTrigger.current = trigger ?? (active instanceof HTMLElement ? active : null);
+    savedReadingScrollTop.current = lessonScrollRef.current?.scrollTop ?? 0;
     setMobileTutorUnreadCount(0);
     setTutorSheetOpen(true);
   }, []);
 
   const closeTutorSheet = useCallback(() => {
+    tutorSheetRef.current?.close();
     setTutorSheetOpen(false);
-    openTutorSheetBtnRef.current?.focus({ preventScroll: true });
+    const scrollTop = savedReadingScrollTop.current;
+    const trigger = savedTutorTrigger.current;
+    requestAnimationFrame(() => {
+      if (stateRef.current.tutorSheetOpen) return;
+      if (lessonScrollRef.current) lessonScrollRef.current.scrollTop = scrollTop;
+      const focusTarget = trigger?.isConnected ? trigger : openTutorSheetBtnRef.current;
+      focusTarget?.focus({ preventScroll: true });
+    });
   }, []);
+
+  const checkAssessmentLock = useCallback(async () => {
+    setCheckingLock(true);
+    try {
+      const response = await fetch('/api/assessments/gate-status', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (response.ok) {
+        const status = (await response.json()) as AssessmentGateStatusDTO;
+        setAssessmentLock(status.activeAttempt ?? null);
+      }
+    } catch {
+      // Keep the last confirmed lock until the status can be checked again.
+    } finally {
+      setCheckingLock(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const recheck = () => {
+      if (stateRef.current.assessmentLock && document.visibilityState === 'visible') {
+        void checkAssessmentLock();
+      }
+    };
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [checkAssessmentLock]);
 
   const refreshRecallSession = useCallback(async (): Promise<PersistedSurfaceDTO[] | null> => {
     try {
@@ -492,7 +530,7 @@ export function RecallQuestionsWorkspace({
       options?: { logicalTurnId?: string; retry?: boolean }
     ) => {
       const trimmed = promptText.trim();
-      if (!trimmed || stateRef.current.tutorBusy) return;
+      if (!trimmed || stateRef.current.tutorBusy || stateRef.current.assessmentLock) return;
       if (!isUserMessageWithinLimit(trimmed)) {
         setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
         return;
@@ -576,9 +614,13 @@ export function RecallQuestionsWorkspace({
           refused = true;
         } else if (!res.ok) {
           const errJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+          const lock = res.status === 403 ? extractAssessmentLockFrom403(errJson) : null;
           const notice =
             res.status === 429 || res.status === 503 ? extractDegradationNotice(errJson) : null;
-          if (notice) {
+          if (lock) {
+            setAssessmentLock(lock);
+            setComposerInput((draft) => draft || trimmed);
+          } else if (notice) {
             setDegradationNotice(notice);
           } else {
             failure = describeRequestError(
@@ -711,11 +753,9 @@ export function RecallQuestionsWorkspace({
   }, [sessionId]);
 
   const handleContinueInChat = useCallback(() => {
-    if (!stateRef.current.isDesktop) {
-      setTutorSheetOpen(true);
-    }
-    requestAnimationFrame(() => composerRef.current?.focus());
-  }, []);
+    openTutorSheet();
+    requestAnimationFrame(() => composerRef.current?.focus({ preventScroll: true }));
+  }, [openTutorSheet]);
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -758,7 +798,7 @@ export function RecallQuestionsWorkspace({
   );
 
   const sheetCoversContent = !isDesktop && tutorSheetOpen;
-  const canSendTutorMessage = Boolean(composerInput.trim() && sessionId && !tutorBusy);
+  const canSendTutorMessage = Boolean(composerInput.trim() && sessionId && !tutorBusy && !assessmentLock);
 
   const errorBanner = navSignedOut ? (
     <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
@@ -773,7 +813,8 @@ export function RecallQuestionsWorkspace({
   const mobileAskTutorButton = (
     <LessonMobileTutorButton
       buttonRef={openTutorSheetBtnRef}
-      onOpen={openTutorSheet}
+      onOpen={() => openTutorSheet(openTutorSheetBtnRef.current)}
+      paused={Boolean(assessmentLock)}
       replying={tutorBusy}
       unreadCount={mobileTutorUnreadCount}
       fullWidth={completed}
@@ -805,6 +846,14 @@ export function RecallQuestionsWorkspace({
           </button>
         )}
       </div>
+
+      {assessmentLock && (
+        <AssessmentLockBanner
+          lock={assessmentLock}
+          checking={checkingLock}
+          onCheckAgain={() => void checkAssessmentLock()}
+        />
+      )}
 
       {!isDesktop && tutorSheetOpen && degradationNotice && (
         <DegradationNotice
@@ -1228,30 +1277,17 @@ export function RecallQuestionsWorkspace({
                 {tutorInner}
               </section>
             ) : tutorSheetOpen ? (
-              <div
-                data-testid="tutor-sheet-backdrop"
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) closeTutorSheet();
-                }}
-                className="fixed inset-0 z-50 flex flex-col justify-end bg-canvas/75"
-              >
-                <div
-                  ref={tutorSheetRef}
-                  tabIndex={-1}
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Tutor"
-                  data-testid="tutor-sheet"
-                  className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface-pane"
-                >
-                  {tutorInner}
-                </div>
-              </div>
+              <TutorMobileSheet sheetRef={tutorSheetRef} onClose={closeTutorSheet}>
+                {tutorInner}
+                <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
+              </TutorMobileSheet>
             ) : null}
           </div>
         </main>
 
-        <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
+        {!sheetCoversContent && (
+          <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
+        )}
       </div>
     </WidgetCallbacksContext.Provider>
   );

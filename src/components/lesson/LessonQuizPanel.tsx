@@ -263,7 +263,7 @@ export interface LessonQuizPanelProps {
 }
 
 const MISSED_STEP_ACTION_LINK_CLASS =
-  'inline-flex min-h-11 max-w-full min-w-0 items-center text-left text-ui font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
+  'inline-flex min-h-11 min-w-11 max-w-full items-center text-left text-ui font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10';
 
 export function LessonQuizPanel({
   mode = 'lesson',
@@ -330,8 +330,10 @@ export function LessonQuizPanel({
                 data-testid="quiz-missed-step-link"
                 className={MISSED_STEP_ACTION_LINK_CLASS}
               >
-                Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
-                <InlineText text={currentQuestion.coversStepTitle} />
+                <span className="min-w-0 wrap-anywhere">
+                  Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
+                  <InlineText text={currentQuestion.coversStepTitle} />
+                </span>
               </button>
             ),
           }
@@ -369,7 +371,7 @@ export function LessonQuizPanel({
         <div
           role="group"
           aria-label="Quiz questions"
-          className="flex items-center gap-2"
+          className={isLesson ? 'flex items-center gap-2' : 'flex flex-wrap items-center gap-x-2'}
         >
           {quizQuestions.map((q, idx) => {
             const g = extractSurfaceGrading(surfaceById.get(q.surfaceId));
@@ -402,7 +404,7 @@ export function LessonQuizPanel({
                 onClick={() => onSelectQuestion(idx)}
                 className={isLesson
                   ? `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 ${segmentColor}`
-                  : `group flex min-h-11 min-w-0 flex-1 items-center gap-1.5 py-3 disabled:cursor-default sm:min-h-7 sm:py-1.5 ${!canJump ? 'opacity-65' : ''}`}
+                  : `group flex min-h-11 min-w-11 flex-1 items-center gap-1.5 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${!canJump ? 'opacity-65' : ''}`}
               >
                 <span className="sr-only">{statusText}</span>
                 {isLesson ? (
@@ -872,8 +874,10 @@ export function LessonEndScreen({
                               data-testid={`end-missed-step-link-${meta.questionIndex}`}
                               className={MISSED_STEP_ACTION_LINK_CLASS}
                             >
-                              Review Step {meta.coversBeatIndex + 1}:{' '}
-                              <InlineText text={meta.coversStepTitle} />
+                              <span className="min-w-0 wrap-anywhere">
+                                Review Step {meta.coversBeatIndex + 1}:{' '}
+                                <InlineText text={meta.coversStepTitle} />
+                              </span>
                             </button>
                           </div>
                         ))}

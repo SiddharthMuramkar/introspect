@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { expect, test, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -1100,7 +1101,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const row = picker.getByTestId('step-menu-item-1');
     await row.focus();
     const rowBox = (await row.boundingBox())!;
-    const contrast = await row.evaluate(async (el, { png, x, y }) => {
+    const colors = await row.evaluate(async (el, { png, x, y }) => {
       const image = new Image();
       image.src = png;
       await image.decode();
@@ -1110,42 +1111,32 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       const context = canvas.getContext('2d')!;
       context.drawImage(image, 0, 0);
       const backdrop = context.getImageData(x, y, 1, 1).data;
-      const pixel = (color: string) => {
+      const sample = (color: string) => {
         context.clearRect(0, 0, 1, 1);
         context.fillStyle = color;
         context.fillRect(0, 0, 1, 1);
-        return context.getImageData(0, 0, 1, 1).data;
-      };
-      const luminance = (color: ArrayLike<number>) => [0.2126, 0.7152, 0.0722].reduce(
-        (sum, weight, channel) => {
-          const value = color[channel] / 255;
-          return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-        },
-        0
-      );
-      const ratio = (foreground: ArrayLike<number>, background: ArrayLike<number>) => {
-        const lightness = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
-        return (lightness[0] + 0.05) / (lightness[1] + 0.05);
+        return Array.from(context.getImageData(0, 0, 1, 1).data);
       };
       const scrollColors = getComputedStyle(document.querySelector('[data-testid="lesson-teaching-pane"]')!)
         .scrollbarColor.match(/rgb\([^)]*\)/g)!;
       return {
-        backdropRed: backdrop[0],
-        text: ratio(pixel(getComputedStyle(el).color), backdrop),
-        edge: ratio(pixel(getComputedStyle(el.closest('nav')!).borderColor), backdrop),
-        focus: ratio(pixel(getComputedStyle(el).outlineColor), backdrop),
-        scrollbar: ratio(pixel(scrollColors[0]), pixel(scrollColors[1])),
+        backdrop: Array.from(backdrop),
+        text: sample(getComputedStyle(el).color),
+        edge: sample(getComputedStyle(el.closest('nav')!).borderColor),
+        focus: sample(getComputedStyle(el).outlineColor),
+        scrollbarThumb: sample(scrollColors[0]),
+        scrollbarTrack: sample(scrollColors[1]),
       };
     }, {
       png: `data:image/png;base64,${screenshot.toString('base64')}`,
       x: Math.floor(rowBox.x + rowBox.width - 6),
       y: Math.floor(rowBox.y + rowBox.height / 2),
     });
-    expect(contrast.backdropRed).toBeGreaterThan(32);
-    expect(contrast.text).toBeGreaterThanOrEqual(4.5);
-    expect(contrast.edge).toBeGreaterThanOrEqual(3);
-    expect(contrast.focus).toBeGreaterThanOrEqual(3);
-    expect(contrast.scrollbar).toBeGreaterThanOrEqual(3);
+    expect(colors.backdrop[0]).toBeGreaterThan(32);
+    expect(contrastRatio(colors.text, colors.backdrop)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors.edge, colors.backdrop)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colors.focus, colors.backdrop)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colors.scrollbarThumb, colors.scrollbarTrack)).toBeGreaterThanOrEqual(3);
     await page.locator('#step-picker-contrast-sample').evaluate((el) => el.remove());
 
     const defaultScrollbar = await pane.evaluate((el) => getComputedStyle(el).scrollbarColor);
@@ -3142,31 +3133,20 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(tutorCard1).toEqual(stripCard1);
 
     const popover = page.locator('#source-card');
-    const worstCaseLinkContrast = await popover.evaluate((element) => {
+    const sourceColors = await popover.evaluate((element) => {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 1;
       const ctx = canvas.getContext('2d')!;
-      function luminance() {
-        const rgba = ctx.getImageData(0, 0, 1, 1).data;
-        return [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
-          const channel = rgba[i] / 255;
-          const linear = channel <= 0.04045
-            ? channel / 12.92
-            : ((channel + 0.055) / 1.055) ** 2.4;
-          return sum + weight * linear;
-        }, 0);
-      }
-      ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, 1, 1);
-      ctx.fillStyle = getComputedStyle(element).backgroundColor;
-      ctx.fillRect(0, 0, 1, 1);
-      const background = luminance();
-      ctx.fillStyle = getComputedStyle(element.querySelector('a')!).color;
-      ctx.fillRect(0, 0, 1, 1);
-      const ink = luminance();
-      return (Math.max(background, ink) + 0.05) / (Math.min(background, ink) + 0.05);
+      const sample = (color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      };
+      sample('white');
+      const background = sample(getComputedStyle(element).backgroundColor);
+      return { background, text: sample(getComputedStyle(element.querySelector('a')!).color) };
     });
-    expect(worstCaseLinkContrast).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(sourceColors.text, sourceColors.background)).toBeGreaterThanOrEqual(4.5);
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', {
