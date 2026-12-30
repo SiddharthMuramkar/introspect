@@ -321,7 +321,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         pineconeAdapter: full.pineconeAdapter,
       })
     ).rejects.toThrow(ReleaseGateError);
-  });
+  }, 90_000);
 
   it('Gate 2: hard-blocks on stale Lesson approval (edited widget asset), missing item/scenario approval, and missing adjudications (near-duplicate, §17, blind-solve disagreement, equivalent_refresh)', async () => {
     // 2a. Stale Lesson approval after editing a referenced widget asset
@@ -482,7 +482,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       )!;
       item5Approval.blind_solve_status = 'agreed';
       item5Approval.blind_solve_selected_option_id =
-        loadedPre.mockExams[0].scenarios[0].items[4].answer_key.correct_option_id;
+        loadedPre.mockExams[0].scenarios![0].items[4].answer_key.correct_option_id;
       const ts = '2026-12-23T12:15:00Z';
       const addAdj = (
         targetId: string,
@@ -570,7 +570,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       await tamperPool.end();
       await tamperDb.drop();
     }
-  });
+  }, 90_000);
 
   it('resolves required anchors after the first 500 matching chunks', async () => {
     const earlyChunk = full.pineconeChunks.find(
@@ -848,7 +848,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         pineconeAdapter: brokenCitationAdapter,
       })
     ).rejects.toThrow(/anchor regression|GATE3_/i);
-  });
+  }, 90_000);
 
   it('Gate 3: wants a docs and an exam guide passage for every Step, and no longer every listed document among 16', async () => {
     const validLoaded = await loadContentRelease({ dir: full.dir });
@@ -1473,7 +1473,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     } finally {
       await cliDb.drop();
     }
-  });
+  }, 90_000);
 
   it('content-publish-perf-F1, F3, F4: batches publishRelease <= 30 queries, collapses activateRelease <= 12 queries + 1 pool, and deduplicates Gate 3 fetchCoreLessonSources calls', async () => {
     const perfDb = await createIsolatedTestDatabase('perf_f1_f3_f4');
@@ -1967,7 +1967,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     expect(f14Codes.has('GATE1_TOPIC_MISSING_LESSON')).toBe(true);
     expect(f14Codes.has('GATE1_TOPIC_MISSING_END_TEST')).toBe(true);
     expect(f14Codes.has('GATE1_UNEXPECTED_MID_TOPIC_TEST')).toBe(true);
-  });
+  }, 90_000);
 
   it('content-cli-qa-gates-F8: supports --safe-aggregate-only=true, auto-enables safe-aggregate with --private-dir on publish/activate, writes --out-json/--out-md on ReleaseGateError, and honors --markdown', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-f8-cli-'));

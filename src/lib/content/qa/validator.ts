@@ -27,6 +27,7 @@ import {
   validateSharedLessonExamAnswerCoverage,
 } from '@/lib/content/shared-lessons';
 import {
+  getMockExamItems,
   hasValidAdjudication,
   validateOpaqueOptionId,
   validateWidgetSurfaceKeyLength,
@@ -152,6 +153,33 @@ async function fileExists(p: string): Promise<boolean> {
 
 function classifyLoaderIssue(issue: string): QaFinding {
   const lower = issue.toLowerCase();
+  if (lower.includes('no registered exam contract')) {
+    return {
+      code: 'GATE0_UNREGISTERED_EXAM_CONTRACT',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      message: issue,
+    };
+  }
+  if (
+    lower.includes('requires scenarios (scenariosenabled=true)') ||
+    lower.includes('requires flat items (scenariosenabled=false)')
+  ) {
+    return {
+      code: 'MOCK_EXAM_SHAPE_MISMATCH',
+      severity: 'blocker',
+      category: 'schema',
+      message: issue,
+    };
+  }
+  if (lower.includes('time_limit_seconds=')) {
+    return {
+      code: 'MOCK_EXAM_TIME_LIMIT_MISMATCH',
+      severity: 'blocker',
+      category: 'schema',
+      message: issue,
+    };
+  }
   if (lower.includes('shared_lesson_exam_answers key') && lower.includes('does not match any exam_answer')) {
     return {
       code: 'SHARED_LESSON_EXAM_ANSWER_UNKNOWN_KEY',
@@ -574,8 +602,8 @@ export function runGuideDifferencesAndExamWordsQaCheck(
       for (const item of tt.items) knownItemIds.add(item.item_id);
     }
     for (const mock of loaded.mockExams) {
-      for (const scen of mock.scenarios) {
-        for (const item of scen.items) knownItemIds.add(item.item_id);
+      for (const item of getMockExamItems(mock)) {
+        knownItemIds.add(item.item_id);
       }
     }
 
@@ -751,6 +779,73 @@ export function runDraftPrQaOnLoadedRelease(
     }
   }
 
+  const domainIdSet = new Set(
+    loaded.syllabus.exam_domains.map((d) => d.domain_id.trim()).filter(Boolean)
+  );
+  for (const topic of loaded.syllabus.topics) {
+    const topicDomain = topic.domain_id?.trim();
+    if (!topicDomain || !domainIdSet.has(topicDomain)) {
+      blockers.push({
+        code: 'UNKNOWN_TOPIC_EXAM_DOMAIN',
+        severity: 'blocker',
+        category: 'structural_integrity',
+        targetType: 'syllabus',
+        targetId: topic.topic_id,
+        message: `Topic "${topic.topic_id}" declares missing or unknown domain_id "${topic.domain_id ?? ''}"`,
+      });
+    }
+  }
+
+  // Defense-in-depth contract checks for loaded Mock Exams (and non-public-only graded banks)
+  if (!options?.publicOnly && (loaded.mockExams.length > 0 || loaded.topicTests.length > 0)) {
+    if (!contract && examCode && !options?.releaseMode) {
+      blockers.push({
+        code: 'GATE0_UNREGISTERED_EXAM_CONTRACT',
+        severity: 'blocker',
+        category: 'private_prerequisites',
+        targetType: 'course',
+        targetId: loaded.syllabus.course_id,
+        message: `No registered Exam contract for (${examCode}, ${guideVersion}); non-public-only graded content requires a registered Exam contract`,
+      });
+    }
+  }
+  if (contract && loaded.mockExams.length > 0) {
+    const expectedSeconds = contract.mockShape.timeLimitMinutes * 60;
+    for (const mock of loaded.mockExams) {
+      if (contract.mockShape.scenariosEnabled) {
+        if (!mock.scenarios || mock.items !== undefined) {
+          blockers.push({
+            code: 'MOCK_EXAM_SHAPE_MISMATCH',
+            severity: 'blocker',
+            category: 'schema',
+            targetType: 'mock_exam',
+            targetId: mock.form_id,
+            message: `Mock Exam "${mock.form_id}" declares flat items, but Exam contract (${contract.examCode}, ${contract.guideVersion}) requires Scenarios (scenariosEnabled=true)`,
+          });
+        }
+      } else if (mock.scenarios !== undefined || !mock.items) {
+        blockers.push({
+          code: 'MOCK_EXAM_SHAPE_MISMATCH',
+          severity: 'blocker',
+          category: 'schema',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" declares scenarios, but Exam contract (${contract.examCode}, ${contract.guideVersion}) requires flat items (scenariosEnabled=false)`,
+        });
+      }
+      if (mock.time_limit_seconds !== expectedSeconds) {
+        blockers.push({
+          code: 'MOCK_EXAM_TIME_LIMIT_MISMATCH',
+          severity: 'blocker',
+          category: 'schema',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" declares time_limit_seconds=${mock.time_limit_seconds}, but Exam contract (${contract.examCode}, ${contract.guideVersion}) requires ${expectedSeconds} seconds (${contract.mockShape.timeLimitMinutes} minutes)`,
+        });
+      }
+    }
+  }
+
   const topicById = new Map(loaded.syllabus.topics.map((t) => [t.topic_id, t]));
   const tsById = new Map(
     loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts])
@@ -778,14 +873,12 @@ export function runDraftPrQaOnLoadedRelease(
     }
   }
   for (const mock of loaded.mockExams) {
-    for (const scen of mock.scenarios) {
-      for (const item of scen.items) {
-        allGradedItems.push({
-          item,
-          bank: 'mock_exam',
-          formId: mock.form_id,
-        });
-      }
+    for (const item of getMockExamItems(mock)) {
+      allGradedItems.push({
+        item,
+        bank: 'mock_exam',
+        formId: mock.form_id,
+      });
     }
   }
 
@@ -1386,9 +1479,10 @@ export function runDraftPrQaOnLoadedRelease(
       const primaryTsId = bundle.sharedCopy
         ? bundle.sharedCopy.entry.skills[0]
         : loadedAsset.asset.task_statement_ids[0];
-      const examDomain =
-        (primaryTsId ? tsById.get(primaryTsId)?.domain_id : undefined) ?? topic?.domain_id;
-      if (!examDomain) {
+      const examDomain = (
+        (primaryTsId ? tsById.get(primaryTsId)?.domain_id : undefined) ?? topic?.domain_id
+      )?.trim();
+      if (!examDomain || !domainIdSet.has(examDomain)) {
         blockers.push({
           code: 'UNKNOWN_ASSET_EXAM_DOMAIN',
           severity: 'blocker',
@@ -1860,7 +1954,7 @@ export function runDraftPrQaOnLoadedRelease(
   }
 
   for (const mock of loaded.mockExams) {
-    for (const scen of mock.scenarios) {
+    for (const scen of mock.scenarios ?? []) {
       if (scen.section_17_boundary_note) {
         boundaryNoteTargets.add(`scenario:${scen.scenario_id}`);
       }
@@ -2145,9 +2239,7 @@ export function runDraftPrQaOnLoadedRelease(
 
   // 5c. Mock Exam difficulty distribution (~20% foundational, ~50% applied, ~30% architectural)
   for (const mock of loaded.mockExams) {
-    const mockActiveItems = mock.scenarios.flatMap((s) =>
-      s.items.filter((i) => i.status === 'active')
-    );
+    const mockActiveItems = getMockExamItems(mock).filter((i) => i.status === 'active');
     if (mockActiveItems.length >= 10 || loaded.syllabus.syllabus_scope === 'full') {
       const counts = { foundational: 0, applied: 0, architectural: 0 };
       for (const item of mockActiveItems) {
@@ -2239,7 +2331,7 @@ export function runDraftPrQaOnLoadedRelease(
     const activeGradedItems: Array<TopicTestItemDocument | MockExamItemDocument> = [
       ...loaded.topicTests.flatMap((tt) => tt.items.filter((i) => i.status === 'active')),
       ...loaded.mockExams.flatMap((m) =>
-        m.scenarios.flatMap((s) => s.items.filter((i) => i.status === 'active'))
+        getMockExamItems(m).filter((i) => i.status === 'active')
       ),
     ];
     for (const item of activeGradedItems) {
@@ -2371,8 +2463,7 @@ export function runDraftPrQaOnLoadedRelease(
     0
   );
   const mockExamItemsCount = loaded.mockExams.reduce(
-    (sum, m) =>
-      sum + m.scenarios.reduce((sSum, s) => sSum + s.items.filter((i) => i.status === 'active').length, 0),
+    (sum, m) => sum + getMockExamItems(m).filter((i) => i.status === 'active').length,
     0
   );
 
@@ -2385,13 +2476,11 @@ export function runDraftPrQaOnLoadedRelease(
     for (const domainId of orderedDomainIds) {
       split[domainId] = 0;
     }
-    for (const scen of mock.scenarios) {
-      for (const item of scen.items) {
-        if (item.status !== 'active') continue;
-        const domainId = tsById.get(item.primary_task_statement_id)?.domain_id;
-        if (domainId) {
-          split[domainId] = (split[domainId] ?? 0) + 1;
-        }
+    for (const item of getMockExamItems(mock)) {
+      if (item.status !== 'active') continue;
+      const domainId = tsById.get(item.primary_task_statement_id)?.domain_id;
+      if (domainId) {
+        split[domainId] = (split[domainId] ?? 0) + 1;
       }
     }
     mockDomainSplits[mock.form_id] = split;
@@ -2407,7 +2496,7 @@ export function runDraftPrQaOnLoadedRelease(
     topicTests: loaded.topicTests.length,
     topicTestItems: topicTestItemsCount,
     mockExams: loaded.mockExams.length,
-    scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
+    scenarios: loaded.mockExams.reduce((sum, m) => sum + (m.scenarios?.length ?? 0), 0),
     mockExamItems: mockExamItemsCount,
     totalItems: topicTestItemsCount + mockExamItemsCount,
     widgetDryRunsExecuted,
@@ -2720,6 +2809,7 @@ export async function validateContentRelease(
       coursesDir: options.coursesDir,
       requireApprovals: false,
       publicOnly: options.publicOnly,
+      examContractOverride: options.examContractOverride,
     });
   } catch (err) {
     const blockers: QaFinding[] = [];
@@ -2798,11 +2888,8 @@ export async function validateContentRelease(
         topicTests: loaded.topicTests.length,
         topicTestItems: loaded.topicTests.reduce((sum, t) => sum + t.items.length, 0),
         mockExams: loaded.mockExams.length,
-        scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
-        mockExamItems: loaded.mockExams.reduce(
-          (sum, m) => sum + m.scenarios.reduce((sSum, s) => sSum + s.items.length, 0),
-          0
-        ),
+        scenarios: loaded.mockExams.reduce((sum, m) => sum + (m.scenarios?.length ?? 0), 0),
+        mockExamItems: loaded.mockExams.reduce((sum, m) => sum + getMockExamItems(m).length, 0),
         totalItems: loaded.itemHashes.size,
         widgetDryRunsExecuted: 0,
         sampleFingerprintsChecked: 0,
@@ -2861,9 +2948,9 @@ export async function validateContentRelease(
           topicTests: loaded.topicTests.length,
           topicTestItems: loaded.topicTests.reduce((sum, t) => sum + t.items.length, 0),
           mockExams: loaded.mockExams.length,
-          scenarios: loaded.mockExams.reduce((sum, m) => sum + m.scenarios.length, 0),
+          scenarios: loaded.mockExams.reduce((sum, m) => sum + (m.scenarios?.length ?? 0), 0),
           mockExamItems: loaded.mockExams.reduce(
-            (sum, m) => sum + m.scenarios.reduce((sSum, s) => sSum + s.items.length, 0),
+            (sum, m) => sum + getMockExamItems(m).length,
             0
           ),
           totalItems: loaded.itemHashes.size,

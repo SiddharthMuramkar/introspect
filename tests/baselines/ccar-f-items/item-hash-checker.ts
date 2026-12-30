@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { computeItemContentSha256 } from '@/lib/content/hash';
 import { loadContentRelease, type LoadedContentRelease } from '@/lib/content/loader';
+import { getMockExamItems } from '@/lib/content/schemas';
 import { resolvePrivateContentDir } from '@/lib/look-lock/private-overlap';
 
 export const EXPECTED_TOPIC_TEST_FORMS = 22;
@@ -145,12 +146,10 @@ export function collectActiveItemHashesFromRelease(
   }
 
   for (const mockExam of release.mockExams) {
-    for (const scenario of mockExam.scenarios) {
-      for (const item of scenario.items) {
-        if (item.status !== 'active') continue;
-        mockExamActiveItems += 1;
-        recordActiveItem(item.item_id, computeItemContentSha256(item as Record<string, unknown>));
-      }
+    for (const item of getMockExamItems(mockExam)) {
+      if (item.status !== 'active') continue;
+      mockExamActiveItems += 1;
+      recordActiveItem(item.item_id, computeItemContentSha256(item as Record<string, unknown>));
     }
   }
 

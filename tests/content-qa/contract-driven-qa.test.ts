@@ -632,6 +632,7 @@ async function buildSyntheticExamRelease(opts: SyntheticExamReleaseOptions): Pro
 
   const mockExamRelPaths: string[] = [];
   const scenarios: MockScenarioDocument[] = [];
+  const flatMockItems: MockExamItemDocument[] = [];
   const totalMockItems =
     opts.mockExamDomainSplit
       ? Object.values(opts.mockExamDomainSplit).reduce((a, b) => a + b, 0)
@@ -674,46 +675,67 @@ async function buildSyntheticExamRelease(opts: SyntheticExamReleaseOptions): Pro
       }) as MockExamItemDocument;
     });
 
-    const scen: MockScenarioDocument = {
-      scenario_id: isCcarF ? 'mock-1-s1' : `${opts.idPrefix}mock-1-s1`,
-      archetype: 'A1',
-      title: `Scenario 1 for ${formId}`,
-      body_markdown: 'Engineering team runs strict request and schema checks.',
-      artifacts: [
-        {
-          artifact_id: 'art_s1_1',
-          title: 'Pipeline Spec',
-          kind: 'markdown',
-          content: '- Strict JSON Schema validation\n- Safe retries',
-        },
-      ],
-      source_refs: [{ ...defaultSourceRef }],
-      display_order: 1,
-      items: mockItems,
-    };
-    scenarios.push(scen);
-    await fs.writeFile(
-      path.join(privateDir, 'mock-exams', 'mock-1', 'scenarios', 's1.yaml'),
-      toYaml(scen),
-      'utf8'
-    );
-    const mockManifest = {
-      form_id: formId,
-      stable_form_id: formId,
-      form_kind: 'mock_exam' as const,
-      form_role: 'mock' as const,
-      title: `Mock Exam ${formId}`,
-      slug: formId,
-      time_limit_seconds: 7200 as const,
-      display_order: 1,
-      description: `Scenario-wrapped Mock Exam ${formId}.`,
-      scenarios: ['scenarios/s1.yaml'],
-    };
-    await fs.writeFile(
-      path.join(privateDir, 'mock-exams', 'mock-1', 'manifest.yaml'),
-      toYaml(mockManifest),
-      'utf8'
-    );
+    if (isCcarF) {
+      const scen: MockScenarioDocument = {
+        scenario_id: 'mock-1-s1',
+        archetype: 'A1',
+        title: `Scenario 1 for ${formId}`,
+        body_markdown: 'Engineering team runs strict request and schema checks.',
+        artifacts: [
+          {
+            artifact_id: 'art_s1_1',
+            title: 'Pipeline Spec',
+            kind: 'markdown',
+            content: '- Strict JSON Schema validation\n- Safe retries',
+          },
+        ],
+        source_refs: [{ ...defaultSourceRef }],
+        display_order: 1,
+        items: mockItems,
+      };
+      scenarios.push(scen);
+      await fs.writeFile(
+        path.join(privateDir, 'mock-exams', 'mock-1', 'scenarios', 's1.yaml'),
+        toYaml(scen),
+        'utf8'
+      );
+      const mockManifest = {
+        form_id: formId,
+        stable_form_id: formId,
+        form_kind: 'mock_exam' as const,
+        form_role: 'mock' as const,
+        title: `Mock Exam ${formId}`,
+        slug: formId,
+        time_limit_seconds: 7200 as const,
+        display_order: 1,
+        description: `Scenario-based Mock Exam ${formId}.`,
+        scenarios: ['scenarios/s1.yaml'],
+      };
+      await fs.writeFile(
+        path.join(privateDir, 'mock-exams', 'mock-1', 'manifest.yaml'),
+        toYaml(mockManifest),
+        'utf8'
+      );
+    } else {
+      flatMockItems.push(...mockItems);
+      const mockManifest = {
+        form_id: formId,
+        stable_form_id: formId,
+        form_kind: 'mock_exam' as const,
+        form_role: 'mock' as const,
+        title: `Mock Exam ${formId}`,
+        slug: formId,
+        time_limit_seconds: 7200 as const,
+        display_order: 1,
+        description: `Flat Mock Exam ${formId}.`,
+        items: mockItems,
+      };
+      await fs.writeFile(
+        path.join(privateDir, 'mock-exams', 'mock-1', 'manifest.yaml'),
+        toYaml(mockManifest),
+        'utf8'
+      );
+    }
     mockExamRelPaths.push(`${privPrefix}mock-exams/mock-1/manifest.yaml`);
   }
 
@@ -770,6 +792,20 @@ async function buildSyntheticExamRelease(opts: SyntheticExamReleaseOptions): Pro
           adjudications: [],
         });
       }
+    }
+    for (const item of flatMockItems) {
+      approvals.push({
+        target_type: 'item',
+        target_id: item.item_id,
+        content_sha256: computeItemContentSha256(item as Record<string, unknown>),
+        approved_by: 'reviewer@introspect.test',
+        approved_at: approvedAt,
+        blind_solve_status: 'agreed',
+        blind_solver: 'solver@introspect.test',
+        blind_solved_at: approvedAt,
+        blind_solve_selected_option_id: item.answer_key.correct_option_id,
+        adjudications: [],
+      });
     }
   }
   const ledger: ApprovalsLedgerDocument = { schema_version: 1, approvals };
@@ -1542,7 +1578,7 @@ describe('Ticket #210 — Section 1: Contract-driven off-limits scope scanner & 
     }
   });
 
-  it('derives Draft PR mockDomainSplits from syllabus task_statements for 8-domain 70-item Scenario-wrapped Mock Exams and renders all 8 domains in safe-aggregate reports', async () => {
+  it('derives Draft PR mockDomainSplits from syllabus task_statements for 8-domain 70-item flat Mock Exams and renders all 8 domains in safe-aggregate reports', async () => {
     const eightDomains = Array.from({ length: 8 }, (_, i) => `demof-d${i + 1}`);
     const expectedSplit: Record<string, number> = {
       'demof-d1': 10,
@@ -1578,6 +1614,7 @@ describe('Ticket #210 — Section 1: Contract-driven off-limits scope scanner & 
       });
       expect(report.blockers).toEqual([]);
       expect(report.ok).toBe(true);
+      expect(report.summary.scenarios).toBe(0);
       expect(report.summary.mockExamItems).toBe(70);
       expect(report.summary.mockDomainSplits?.['demof-mock-1']).toEqual(expectedSplit);
 
@@ -2066,7 +2103,7 @@ describe('Ticket #210 — Section 3: Manifest- and contract-driven guessing gate
     ).toMatchObject({ limitKind: 'rate', limitRate: 0.35 });
   });
 
-  it('enforces non-Architect single-answer ceil(itemCount * 0.30) and 30% caps across Exam Domain Lesson sets (no lessons_other), Topic Tests, and Scenario-wrapped 70-item & partial Mock Exams', async () => {
+  it('enforces non-Architect single-answer ceil(itemCount * 0.30) and 30% caps across Exam Domain Lesson sets (no lessons_other), Topic Tests, and flat 70-item & partial Mock Exams', async () => {
     const eightDomains = Array.from({ length: 8 }, (_, i) => `demof-d${i + 1}`);
     const passingSplit: Record<string, number> = {
       'demof-d1': 10,
@@ -2134,7 +2171,7 @@ describe('Ticket #210 — Section 3: Manifest- and contract-driven guessing gate
       expect(ttPassScore.limitCount).toBe(3);
       expect(ttPassScore.passed).toBe(true);
 
-      // 70-item Scenario-wrapped Mock Exam: cap = ceil(70 * 0.30) = 21 -> 21 passes BOTH form AND bank total (21/70 = 30.0%)!
+      // 70-item flat Mock Exam: cap = ceil(70 * 0.30) = 21 -> 21 passes BOTH form AND bank total (21/70 = 30.0%)!
       const mock70Score = passEval.report.mockExams[0];
       expect(mock70Score.setId).toBe('demof-mock-1');
       expect(mock70Score.itemCount).toBe(70);

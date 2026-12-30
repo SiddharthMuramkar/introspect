@@ -31,7 +31,7 @@ import {
 } from '@/lib/content/shared-lessons';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import {
-  CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
+  getMockExamItems,
   hasValidAdjudication,
   type AdjudicationRecordDocument,
   type BlindSolveRecordDocument,
@@ -145,34 +145,6 @@ export function getSampleFingerprintRequirementsForRelease(
     };
   }
 }
-
-export const FULL_COURSE_INVENTORY_CONTRACT = {
-  examDomains: 5,
-  domainWeights: {
-    d1: 27,
-    d2: 18,
-    d3: 20,
-    d4: 20,
-    d5: 15,
-  } as Record<string, number>,
-  topics: 19,
-  lessons: 38,
-  topicTests: 22,
-  topicTestItems: 162,
-  requiredMidEndSplitTopicIds: ['topic-1-2', 'topic-3-1', 'topic-4-2'] as const,
-  mockExams: 4,
-  scenariosPerMock: 4,
-  itemsPerScenario: 15,
-  mockExamItemsTotal: 240,
-  mockDomainSplit: {
-    d1: 16,
-    d2: 11,
-    d3: 12,
-    d4: 12,
-    d5: 9,
-  } as Record<string, number>,
-  requiredV12AdditionsPerMock: ['3.1', '3.6', '5.1'] as const,
-} as const;
 
 const CONCEPTUAL_IMPLEMENTATION_SYNTAX_RE =
   /\b(?:cache_control|cache_creation_input_tokens|cache_read_input_tokens|anthropic-beta\s*:\s*prompt-caching|type\s*:\s*["']ephemeral["'])\b/i;
@@ -322,7 +294,7 @@ function evaluateGate0PrivatePrerequisites(
   const persisted = options.persistedSampleFingerprints;
   const hasGradedItems =
     loaded.topicTests.some((tt) => tt.items.length > 0) ||
-    loaded.mockExams.some((m) => m.scenarios.some((s) => s.items.length > 0)) ||
+    loaded.mockExams.some((m) => getMockExamItems(m).length > 0) ||
     loaded.itemHashes.size > 0;
   const hasPersistedFingerprints = Boolean(
     persisted &&
@@ -454,18 +426,6 @@ function evaluateGate1FromExamContract(
   contract: ExamContract
 ): QaFinding[] {
   const blockers: QaFinding[] = [];
-
-  if (!contract.mockShape.scenariosEnabled) {
-    blockers.push({
-      code: 'GATE1_UNSUPPORTED_FLAT_MOCK_CONTRACT',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'syllabus',
-      targetId: loaded.syllabus.course_id,
-      message: `Exam contract (${contract.examCode}, ${contract.guideVersion}) uses flat Mock Exams (scenariosEnabled=false), which are not yet supported for full_course / open-course before #213`,
-    });
-    return blockers;
-  }
 
   if (loaded.syllabus.syllabus_scope !== 'full') {
     blockers.push({
@@ -617,7 +577,7 @@ function evaluateGate1FromExamContract(
     }
   }
 
-  // Scenario-enabled Mock Exams
+  // Mock Exams (both Scenario-grouped and flat items shapes driven by Exam contract)
   if (loaded.mockExams.length !== contract.mockShape.mockExams) {
     blockers.push({
       code: 'GATE1_MOCK_EXAM_COUNT_MISMATCH',
@@ -632,39 +592,88 @@ function evaluateGate1FromExamContract(
   const domainByTsId = new Map(
     loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id] as const)
   );
+  const expectedTimeLimitSeconds = contract.mockShape.timeLimitMinutes * 60;
   const allMockActiveItems: MockExamItemDocument[] = [];
   for (const mock of loaded.mockExams) {
-    if (
-      contract.mockShape.scenariosPerMock !== null &&
-      mock.scenarios.length !== contract.mockShape.scenariosPerMock
-    ) {
+    if (mock.time_limit_seconds !== expectedTimeLimitSeconds) {
       blockers.push({
-        code: 'GATE1_MOCK_SCENARIO_COUNT_MISMATCH',
+        code: 'GATE1_MOCK_TIME_LIMIT_MISMATCH',
         severity: 'blocker',
         category: 'release_inventory',
         targetType: 'mock_exam',
         targetId: mock.form_id,
-        message: `Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.scenariosPerMock} Scenarios, got ${mock.scenarios.length}`,
+        message: `Mock Exam "${mock.form_id}" declares time_limit_seconds=${mock.time_limit_seconds}, expected ${expectedTimeLimitSeconds} (${contract.mockShape.timeLimitMinutes} minutes)`,
       });
     }
 
-    const mockItems: MockExamItemDocument[] = [];
-    for (const scen of mock.scenarios) {
-      const scenActive = scen.items.filter((i) => i.status === 'active');
-      if (
-        contract.mockShape.itemsPerScenario !== null &&
-        scenActive.length !== contract.mockShape.itemsPerScenario
-      ) {
+    if (contract.mockShape.scenariosEnabled) {
+      const scenarios = mock.scenarios ?? [];
+      if (!mock.scenarios || mock.items !== undefined) {
         blockers.push({
-          code: 'GATE1_SCENARIO_ITEM_COUNT_MISMATCH',
+          code: 'GATE1_MOCK_SHAPE_MISMATCH',
           severity: 'blocker',
           category: 'release_inventory',
-          targetType: 'scenario',
-          targetId: scen.scenario_id,
-          message: `Scenario "${scen.scenario_id}" in Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.itemsPerScenario} active items, got ${scenActive.length}`,
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" must use Scenarios for contract (${contract.examCode}, ${contract.guideVersion})`,
         });
       }
-      mockItems.push(...scenActive);
+      if (
+        contract.mockShape.scenariosPerMock !== null &&
+        scenarios.length !== contract.mockShape.scenariosPerMock
+      ) {
+        blockers.push({
+          code: 'GATE1_MOCK_SCENARIO_COUNT_MISMATCH',
+          severity: 'blocker',
+          category: 'release_inventory',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.scenariosPerMock} Scenarios, got ${scenarios.length}`,
+        });
+      }
+
+      for (const scen of scenarios) {
+        const scenActive = scen.items.filter((i) => i.status === 'active');
+        if (
+          contract.mockShape.itemsPerScenario !== null &&
+          scenActive.length !== contract.mockShape.itemsPerScenario
+        ) {
+          blockers.push({
+            code: 'GATE1_SCENARIO_ITEM_COUNT_MISMATCH',
+            severity: 'blocker',
+            category: 'release_inventory',
+            targetType: 'scenario',
+            targetId: scen.scenario_id,
+            message: `Scenario "${scen.scenario_id}" in Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.itemsPerScenario} active items, got ${scenActive.length}`,
+          });
+        }
+      }
+    } else {
+      if (mock.scenarios !== undefined || !mock.items) {
+        blockers.push({
+          code: 'GATE1_MOCK_SHAPE_MISMATCH',
+          severity: 'blocker',
+          category: 'release_inventory',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" must use flat items (scenariosEnabled=false) for contract (${contract.examCode}, ${contract.guideVersion})`,
+        });
+      }
+    }
+
+    const mockItems = getMockExamItems(mock).filter((i) => i.status === 'active');
+    if (
+      !contract.mockShape.scenariosEnabled &&
+      mockItems.length !== contract.mockShape.questionsPerMock
+    ) {
+      blockers.push({
+        code: 'GATE1_MOCK_ITEM_COUNT_MISMATCH',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'mock_exam',
+        targetId: mock.form_id,
+        message: `Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.questionsPerMock} active items, got ${mockItems.length}`,
+      });
     }
     allMockActiveItems.push(...mockItems);
 
@@ -786,316 +795,20 @@ function evaluateGate1InventoryAndSplits(
     ];
   }
 
-  // Keep Architect Foundations' existing Gate 1 constants path untouched unless an override is injected
-  if (resolved.examCode !== 'ccar-f' || options?.examContractOverride) {
-    if (!resolved.contract) {
-      return [
-        {
-          code: 'GATE1_UNREGISTERED_EXAM_CONTRACT',
-          severity: 'blocker',
-          category: 'release_inventory',
-          targetType: 'syllabus',
-          targetId: loaded.syllabus.course_id,
-          message: `No registered Exam Contract found for (${resolved.examCode}, ${resolved.guideVersion})`,
-        },
-      ];
-    }
-    return evaluateGate1FromExamContract(loaded, resolved.contract);
-  }
-
-  const blockers: QaFinding[] = [];
-  const C = FULL_COURSE_INVENTORY_CONTRACT;
-
-  if (loaded.syllabus.syllabus_scope !== 'full') {
-    blockers.push({
-      code: 'GATE1_SUBSET_SYLLABUS_FORBIDDEN',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'syllabus',
-      targetId: loaded.syllabus.course_id,
-      message: `Full-course release requires syllabus_scope: "full", got "${loaded.syllabus.syllabus_scope}"`,
-    });
-  }
-
-  // Exam Domains (5 domains, exact 27/18/20/20/15 weights)
-  if (loaded.syllabus.exam_domains.length !== C.examDomains) {
-    blockers.push({
-      code: 'GATE1_DOMAIN_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'syllabus',
-      message: `Expected exactly ${C.examDomains} Exam Domains, got ${loaded.syllabus.exam_domains.length}`,
-    });
-  }
-  for (const [domainId, expectedWeight] of Object.entries(C.domainWeights)) {
-    const found = loaded.syllabus.exam_domains.find((d) => d.domain_id === domainId);
-    if (!found) {
-      blockers.push({
-        code: 'GATE1_MISSING_DOMAIN',
+  if (!resolved.contract) {
+    return [
+      {
+        code: 'GATE1_UNREGISTERED_EXAM_CONTRACT',
         severity: 'blocker',
         category: 'release_inventory',
         targetType: 'syllabus',
-        targetId: domainId,
-        message: `Missing required Exam Domain "${domainId}" (weight ${expectedWeight}%)`,
-      });
-    } else if (found.weight_percent !== expectedWeight) {
-      blockers.push({
-        code: 'GATE1_DOMAIN_WEIGHT_MISMATCH',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'syllabus',
-        targetId: domainId,
-        message: `Exam Domain "${domainId}" weight must be ${expectedWeight}%, got ${found.weight_percent}%`,
-      });
-    }
+        targetId: loaded.syllabus.course_id,
+        message: `No registered Exam Contract found for (${resolved.examCode}, ${resolved.guideVersion})`,
+      },
+    ];
   }
 
-  // Topics (19)
-  if (loaded.syllabus.topics.length !== C.topics) {
-    blockers.push({
-      code: 'GATE1_TOPIC_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'syllabus',
-      message: `Expected exactly ${C.topics} Topics, got ${loaded.syllabus.topics.length}`,
-    });
-  }
-
-  // Lessons (38)
-  if (loaded.lessons.length !== C.lessons) {
-    blockers.push({
-      code: 'GATE1_LESSON_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'course',
-      message: `Expected exactly ${C.lessons} Lessons, got ${loaded.lessons.length}`,
-    });
-  }
-
-  // Topic Tests (22 forms totaling 162 active items, with Mid/End splits on 1.2, 3.1, 4.2)
-  if (loaded.topicTests.length !== C.topicTests) {
-    blockers.push({
-      code: 'GATE1_TOPIC_TEST_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'course',
-      message: `Expected exactly ${C.topicTests} Topic Tests, got ${loaded.topicTests.length}`,
-    });
-  }
-  const activeTopicTestItems = loaded.topicTests.flatMap((tt) =>
-    tt.items.filter((i) => i.status === 'active')
-  );
-  if (activeTopicTestItems.length !== C.topicTestItems) {
-    blockers.push({
-      code: 'GATE1_TOPIC_TEST_ITEM_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'course',
-      message: `Expected exactly ${C.topicTestItems} active Topic Test items, got ${activeTopicTestItems.length}`,
-    });
-  }
-
-  for (const splitTopicId of C.requiredMidEndSplitTopicIds) {
-    const testsForTopic = loaded.topicTests.filter((tt) => tt.topic_id === splitTopicId);
-    const hasMid = testsForTopic.some((tt) => tt.form_role === 'mid_topic');
-    const hasEnd = testsForTopic.some((tt) => tt.form_role === 'end_of_topic');
-    if (!hasMid || !hasEnd) {
-      blockers.push({
-        code: 'GATE1_MISSING_MID_END_TOPIC_TEST_SPLIT',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'topic_test',
-        targetId: splitTopicId,
-        message: `Topic "${splitTopicId}" requires both mid_topic and end_of_topic Topic Tests (hasMid=${hasMid}, hasEnd=${hasEnd})`,
-      });
-    }
-  }
-
-  // Every Topic must have >= 1 Lesson and >= 1 end_of_topic Topic Test, and only allowed split Topics may hold mid_topic tests
-  const lessonCountByTopic = new Map<string, number>();
-  for (const bundle of loaded.lessons) {
-    const effectiveTopicId = bundle.sharedCopy?.entry.topic_id ?? bundle.lesson.topic_id;
-    lessonCountByTopic.set(
-      effectiveTopicId,
-      (lessonCountByTopic.get(effectiveTopicId) ?? 0) + 1
-    );
-  }
-  const endTestCountByTopic = new Map<string, number>();
-  const allowedSplitTopics = new Set<string>(C.requiredMidEndSplitTopicIds);
-  for (const tt of loaded.topicTests) {
-    if (tt.form_role === 'end_of_topic') {
-      endTestCountByTopic.set(tt.topic_id, (endTestCountByTopic.get(tt.topic_id) ?? 0) + 1);
-    } else if (tt.form_role === 'mid_topic' && !allowedSplitTopics.has(tt.topic_id)) {
-      blockers.push({
-        code: 'GATE1_UNEXPECTED_MID_TOPIC_TEST',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'topic_test',
-        targetId: tt.form_id,
-        message: `Topic Test "${tt.form_id}" declares form_role="mid_topic" on Topic "${tt.topic_id}", which is not in requiredMidEndSplitTopicIds`,
-      });
-    }
-  }
-  for (const topic of loaded.syllabus.topics) {
-    if ((lessonCountByTopic.get(topic.topic_id) ?? 0) < 1) {
-      blockers.push({
-        code: 'GATE1_TOPIC_MISSING_LESSON',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'course',
-        targetId: topic.topic_id,
-        message: `Topic "${topic.topic_id}" has 0 Lessons (every Topic requires >= 1 Lesson)`,
-      });
-    }
-    if ((endTestCountByTopic.get(topic.topic_id) ?? 0) < 1) {
-      blockers.push({
-        code: 'GATE1_TOPIC_MISSING_END_TEST',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'topic_test',
-        targetId: topic.topic_id,
-        message: `Topic "${topic.topic_id}" has 0 end_of_topic Topic Tests (every Topic requires >= 1 end_of_topic Topic Test)`,
-      });
-    }
-  }
-
-  // Mock Exams (4 forms totaling 240 active items: 4 x 15-item Scenarios, exact 16/11/12/12/9 split, v1.2 3.1/3.6/5.1 in EVERY form)
-  if (loaded.mockExams.length !== C.mockExams) {
-    blockers.push({
-      code: 'GATE1_MOCK_EXAM_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'course',
-      message: `Expected exactly ${C.mockExams} Mock Exams, got ${loaded.mockExams.length}`,
-    });
-  }
-
-  const allMockActiveItems: MockExamItemDocument[] = [];
-  for (const mock of loaded.mockExams) {
-    if (mock.scenarios.length !== C.scenariosPerMock) {
-      blockers.push({
-        code: 'GATE1_MOCK_SCENARIO_COUNT_MISMATCH',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'mock_exam',
-        targetId: mock.form_id,
-        message: `Mock Exam "${mock.form_id}" must have exactly ${C.scenariosPerMock} Scenarios, got ${mock.scenarios.length}`,
-      });
-    }
-
-    const mockItems: MockExamItemDocument[] = [];
-    for (const scen of mock.scenarios) {
-      const scenActive = scen.items.filter((i) => i.status === 'active');
-      if (scenActive.length !== C.itemsPerScenario) {
-        blockers.push({
-          code: 'GATE1_SCENARIO_ITEM_COUNT_MISMATCH',
-          severity: 'blocker',
-          category: 'release_inventory',
-          targetType: 'scenario',
-          targetId: scen.scenario_id,
-          message: `Scenario "${scen.scenario_id}" in Mock Exam "${mock.form_id}" must have exactly ${C.itemsPerScenario} active items, got ${scenActive.length}`,
-        });
-      }
-      mockItems.push(...scenActive);
-    }
-    allMockActiveItems.push(...mockItems);
-
-    // Exact 16 / 11 / 12 / 12 / 9 Exam Domain split derived from syllabus task_statements
-    const domainByTsId = new Map(
-      loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id])
-    );
-    const domainCounts: Record<string, number> = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
-    const tsInMock = new Set<string>();
-    for (const item of mockItems) {
-      const d = domainByTsId.get(item.primary_task_statement_id);
-      if (d && d in domainCounts) domainCounts[d] += 1;
-      tsInMock.add(item.primary_task_statement_id);
-    }
-
-    const splitMismatches: string[] = [];
-    for (const [d, expected] of Object.entries(C.mockDomainSplit)) {
-      if (domainCounts[d] !== expected) {
-        splitMismatches.push(`${d}=${domainCounts[d]} (expected ${expected})`);
-      }
-    }
-    if (splitMismatches.length > 0) {
-      blockers.push({
-        code: 'GATE1_MOCK_DOMAIN_SPLIT_MISMATCH',
-        severity: 'blocker',
-        category: 'release_inventory',
-        targetType: 'mock_exam',
-        targetId: mock.form_id,
-        message: `Mock Exam "${mock.form_id}" fails exact 16/11/12/12/9 domain allocation: ${splitMismatches.join(', ')}`,
-        detail: { actual: domainCounts, expected: C.mockDomainSplit },
-      });
-    }
-
-    // v1.2 additions (3.1, 3.6, 5.1) MUST be covered in EVERY Mock Exam
-    for (const v12Ts of C.requiredV12AdditionsPerMock) {
-      if (!tsInMock.has(v12Ts)) {
-        blockers.push({
-          code: 'GATE1_MISSING_V1_2_MOCK_COVERAGE',
-          severity: 'blocker',
-          category: 'release_inventory',
-          targetType: 'mock_exam',
-          targetId: mock.form_id,
-          message: `Mock Exam "${mock.form_id}" is missing required v1.2 addition Task Statement "${v12Ts}"`,
-          detail: { missingTaskStatement: v12Ts },
-        });
-      }
-    }
-  }
-
-  if (allMockActiveItems.length !== C.mockExamItemsTotal) {
-    blockers.push({
-      code: 'GATE1_MOCK_EXAM_ITEM_COUNT_MISMATCH',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'course',
-      message: `Expected exactly ${C.mockExamItemsTotal} active Mock Exam items total, got ${allMockActiveItems.length}`,
-    });
-  }
-
-  // 30 / 30 CCA-F v1.2 Task Statements covered across the bank AND across the 4 Mock Exams
-  const bankCoveredTs = new Set<string>();
-  const mockCoveredTs = new Set<string>();
-  for (const item of activeTopicTestItems) {
-    bankCoveredTs.add(item.primary_task_statement_id);
-  }
-  for (const item of allMockActiveItems) {
-    bankCoveredTs.add(item.primary_task_statement_id);
-    mockCoveredTs.add(item.primary_task_statement_id);
-  }
-
-  const missingFromBank = CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS.filter(
-    (ts) => !bankCoveredTs.has(ts)
-  );
-  if (missingFromBank.length > 0) {
-    blockers.push({
-      code: 'GATE1_MISSING_TASK_STATEMENT_COVERAGE',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'syllabus',
-      message: `Missing CCA-F v1.2 Task Statement coverage across assessment bank (${30 - missingFromBank.length}/30): [${missingFromBank.join(', ')}]`,
-      detail: { missingTaskStatements: missingFromBank },
-    });
-  }
-
-  const missingFromMocks = CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS.filter(
-    (ts) => !mockCoveredTs.has(ts)
-  );
-  if (missingFromMocks.length > 0) {
-    blockers.push({
-      code: 'GATE1_MISSING_MOCK_TASK_STATEMENT_COVERAGE',
-      severity: 'blocker',
-      category: 'release_inventory',
-      targetType: 'course',
-      message: `Missing CCA-F v1.2 Task Statement coverage across the 4 Mock Exams (${30 - missingFromMocks.length}/30): [${missingFromMocks.join(', ')}]`,
-      detail: { missingTaskStatements: missingFromMocks },
-    });
-  }
-
-  return blockers;
+  return evaluateGate1FromExamContract(loaded, resolved.contract);
 }
 
 function evaluateGate2ApprovalsAndAdjudications(
@@ -1224,8 +937,8 @@ function evaluateGate2ApprovalsAndAdjudications(
     for (const item of tt.items) itemById.set(item.item_id, item);
   }
   for (const mock of loaded.mockExams) {
-    for (const scen of mock.scenarios) {
-      for (const item of scen.items) itemById.set(item.item_id, item);
+    for (const item of getMockExamItems(mock)) {
+      itemById.set(item.item_id, item);
     }
   }
 
@@ -1592,20 +1305,20 @@ function collectAllReleaseSourceRefs(
   }
 
   for (const mock of loaded.mockExams) {
-    for (const scen of mock.scenarios) {
+    for (const scen of mock.scenarios ?? []) {
       for (const ref of scen.source_refs) {
         out.push({ ownerType: 'scenario', ownerId: scen.scenario_id, ref });
       }
-      for (const item of scen.items) {
-        const itemText = `${item.stem_markdown} ${item.options.map((o) => o.text_markdown).join(' ')}`;
-        for (const ref of [...item.source_refs, ...item.answer_key.grading_source_refs]) {
-          out.push({
-            ownerType: 'item',
-            ownerId: item.item_id,
-            ref,
-            itemTextForConceptualCheck: itemText,
-          });
-        }
+    }
+    for (const item of getMockExamItems(mock)) {
+      const itemText = `${item.stem_markdown} ${item.options.map((o) => o.text_markdown).join(' ')}`;
+      for (const ref of [...item.source_refs, ...item.answer_key.grading_source_refs]) {
+        out.push({
+          ownerType: 'item',
+          ownerId: item.item_id,
+          ref,
+          itemTextForConceptualCheck: itemText,
+        });
       }
     }
   }
@@ -2336,9 +2049,8 @@ export interface SafeAggregateOpenGaps {
  * (`singleton_id <> 1 AND live_since IS NULL`).
  * Runs zero disk reads and zero Pinecone calls; covers Gate 0, Gate 1, Gate 2, and stored
  * `lesson_step_sources` via `checkStepSources` using the contract's `guideDocSlug`.
- * Emits safe-aggregate gap codes (`STATUS_UNREGISTERED_EXAM_CONTRACT` /
- * `STATUS_UNSUPPORTED_FLAT_MOCK_CONTRACT`) instead of throwing when a hidden active release
- * has no registered or Scenario-enabled contract yet.
+ * Emits safe-aggregate gap codes (`STATUS_UNREGISTERED_EXAM_CONTRACT`) instead of throwing
+ * when a hidden active release has no registered Exam contract yet.
  */
 export async function evaluateDbOnlyOpenGaps(options: {
   loaded: LoadedContentRelease;
@@ -2370,15 +2082,6 @@ export async function evaluateDbOnlyOpenGaps(options: {
       readyToOpen: false,
       blockerCount: 1,
       blockerCountsByCode: { STATUS_UNREGISTERED_EXAM_CONTRACT: 1 },
-      blockerCountsByCategory: { release_inventory: 1 },
-    };
-  }
-
-  if (!resolved.contract.mockShape.scenariosEnabled) {
-    return {
-      readyToOpen: false,
-      blockerCount: 1,
-      blockerCountsByCode: { STATUS_UNSUPPORTED_FLAT_MOCK_CONTRACT: 1 },
       blockerCountsByCategory: { release_inventory: 1 },
     };
   }
@@ -3329,37 +3032,63 @@ export async function loadPersistedReleaseForGates(
       });
     } else if (form.form_kind === 'mock_exam') {
       const formScens = scenariosByForm.get(form.form_id) ?? [];
-      const resolvedScenarios: MockScenarioDocument[] = formScens.map((s) => {
-        const scenItems = fis
-          .filter((fi) => fi.scenario_id === s.scenario_id)
+      const resolvedTimeLimitSeconds =
+        typeof form.time_limit_seconds === 'number' &&
+        Number.isInteger(form.time_limit_seconds) &&
+        form.time_limit_seconds > 0
+          ? form.time_limit_seconds
+          : 7200;
+
+      if (formScens.length > 0) {
+        const resolvedScenarios: MockScenarioDocument[] = formScens.map((s) => {
+          const scenItems = fis
+            .filter((fi) => fi.scenario_id === s.scenario_id)
+            .map((fi) => buildItemDoc(fi.item_id) as MockExamItemDocument);
+          const boundaryNote = qaMeta.section_17_boundary_notes?.scenarios?.[s.scenario_id];
+          const doc: MockScenarioDocument = {
+            scenario_id: s.scenario_id,
+            archetype: s.archetype,
+            title: s.title,
+            body_markdown: s.body_markdown,
+            artifacts: s.artifacts_json ?? [],
+            source_refs: scenarioRefsById.get(s.scenario_id) ?? [],
+            display_order: s.display_order,
+            ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
+            items: scenItems,
+          };
+          scenarioHashes.set(s.scenario_id, computeScenarioContentSha256(doc));
+          return doc;
+        });
+        mockExams.push({
+          form_id: form.form_id,
+          stable_form_id: form.stable_form_id,
+          form_kind: 'mock_exam',
+          form_role: 'mock',
+          title: form.title,
+          slug: form.slug,
+          time_limit_seconds: resolvedTimeLimitSeconds,
+          display_order: form.display_order,
+          description: form.description,
+          scenarios: resolvedScenarios,
+        });
+      } else {
+        const flatItems = fis
+          .filter((fi) => fi.scenario_id === null)
+          .sort((a, b) => a.display_order - b.display_order)
           .map((fi) => buildItemDoc(fi.item_id) as MockExamItemDocument);
-        const boundaryNote = qaMeta.section_17_boundary_notes?.scenarios?.[s.scenario_id];
-        const doc: MockScenarioDocument = {
-          scenario_id: s.scenario_id,
-          archetype: s.archetype,
-          title: s.title,
-          body_markdown: s.body_markdown,
-          artifacts: s.artifacts_json ?? [],
-          source_refs: scenarioRefsById.get(s.scenario_id) ?? [],
-          display_order: s.display_order,
-          ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
-          items: scenItems,
-        };
-        scenarioHashes.set(s.scenario_id, computeScenarioContentSha256(doc));
-        return doc;
-      });
-      mockExams.push({
-        form_id: form.form_id,
-        stable_form_id: form.stable_form_id,
-        form_kind: 'mock_exam',
-        form_role: 'mock',
-        title: form.title,
-        slug: form.slug,
-        time_limit_seconds: 7200,
-        display_order: form.display_order,
-        description: form.description,
-        scenarios: resolvedScenarios,
-      });
+        mockExams.push({
+          form_id: form.form_id,
+          stable_form_id: form.stable_form_id,
+          form_kind: 'mock_exam',
+          form_role: 'mock',
+          title: form.title,
+          slug: form.slug,
+          time_limit_seconds: resolvedTimeLimitSeconds,
+          display_order: form.display_order,
+          description: form.description,
+          items: flatItems,
+        });
+      }
     }
   }
 

@@ -55,7 +55,6 @@ import {
   GUESSING_MOCK_EXAM_MAX_CORRECT,
   GUESSING_TOPIC_TEST_MAX_CORRECT,
 } from '@/lib/content/qa/guessing-check';
-import { FULL_COURSE_INVENTORY_CONTRACT } from '@/lib/content/qa/release-gates';
 import { SECTION_17_EXCLUSION_PATTERNS } from '@/lib/content/qa/section17-scanner';
 import {
   EDITORIAL_MIN_ITEMS_PER_TASK_STATEMENT,
@@ -447,31 +446,35 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
     const c = getExamContract('ccar-f', '1.2');
 
     expect(c.inventory).toEqual({
-      examDomains: FULL_COURSE_INVENTORY_CONTRACT.examDomains,
+      examDomains: 5,
       taskStatements: CCAR_F_EXAM_FORMAT.totalTaskStatements,
-      topics: FULL_COURSE_INVENTORY_CONTRACT.topics,
-      lessons: FULL_COURSE_INVENTORY_CONTRACT.lessons,
-      topicTests: FULL_COURSE_INVENTORY_CONTRACT.topicTests,
-      topicTestItems: FULL_COURSE_INVENTORY_CONTRACT.topicTestItems,
-      requiredMidEndSplitTopicIds: [...FULL_COURSE_INVENTORY_CONTRACT.requiredMidEndSplitTopicIds],
+      topics: 19,
+      lessons: 38,
+      topicTests: 22,
+      topicTestItems: 162,
+      requiredMidEndSplitTopicIds: ['topic-1-2', 'topic-3-1', 'topic-4-2'],
     });
 
     expect(c.mockShape).toEqual({
-      mockExams: FULL_COURSE_INVENTORY_CONTRACT.mockExams,
+      mockExams: 4,
       questionsPerMock: CCAR_F_EXAM_FORMAT.scoredQuestions,
       scoredQuestionsPerMock: CCAR_F_EXAM_FORMAT.scoredQuestions,
       timeLimitMinutes: CCAR_F_EXAM_FORMAT.timeLimitMinutes,
       passMark: 720,
       maxScaledScore: 1000,
       scenariosEnabled: true,
-      scenariosPerMock: FULL_COURSE_INVENTORY_CONTRACT.scenariosPerMock,
-      itemsPerScenario: FULL_COURSE_INVENTORY_CONTRACT.itemsPerScenario,
-      totalMockItems: FULL_COURSE_INVENTORY_CONTRACT.mockExamItemsTotal,
-      domainSplit: FULL_COURSE_INVENTORY_CONTRACT.mockDomainSplit,
+      scenariosPerMock: 4,
+      itemsPerScenario: 15,
+      totalMockItems: 240,
+      domainSplit: {
+        d1: 16,
+        d2: 11,
+        d3: 12,
+        d4: 12,
+        d5: 9,
+      },
       allowsMultipleResponse: false,
-      requiredTaskStatementsPerMock: [
-        ...FULL_COURSE_INVENTORY_CONTRACT.requiredV12AdditionsPerMock,
-      ],
+      requiredTaskStatementsPerMock: ['3.1', '3.6', '5.1'],
     });
 
     expect(c.feeUsd).toBe(CCAR_F_EXAM_FORMAT.feeUsd);
