@@ -43,7 +43,7 @@ lab:
         - { id: plugin_folder, label: "`${CLAUDE_PLUGIN_ROOT}/scripts/format.sh`" }
     - type: ticks
       id: release_steps
-      label: "Before you push last week's fix"
+      label: "Before you push a fix"
       ticks:
         - { id: raise_version, label: "Raise `version` in `plugin.json`", start: false }
   guess:
@@ -91,7 +91,6 @@ lab:
     - when: { skill_shows: false, hook_runs: true, fix_arrives: false }
       line: "1 of 3 works."
       why: "The hook finds its script wherever the plugin is installed. The skill is still in a folder where Claude Code doesn't look, and the version number says that nothing is new."
-      note: "If the script exits with `2`, Claude reads the error and can fix the file. The edit itself is already done, and the hook can't undo it."
     - when: { skill_shows: false, hook_runs: false, fix_arrives: true }
       line: "1 of 3 works."
       why: "The new copy arrives, but it has the same two faults: Claude Code doesn't find the skill, and the hook doesn't find its script."
@@ -99,6 +98,7 @@ lab:
     - when: { skill_shows: true, hook_runs: true, fix_arrives: false }
       line: "2 of 3 work."
       why: "The skill and the hook work in every repository. But the version number is the same as before, so colleagues who update keep the copy without the fix."
+      note: "One more limit: a subagent in a plugin ignores `hooks`, `mcpServers` and `permissionMode` in its header."
     - when: { skill_shows: true, hook_runs: false, fix_arrives: true }
       line: "2 of 3 work."
       why: "The skill appears and the fix arrives. But `${CLAUDE_PROJECT_DIR}` is the repository that is open, and the plugin's script isn't in it."
@@ -109,4 +109,4 @@ lab:
     - when: { skill_shows: true, hook_runs: true, fix_arrives: true }
       line: "All three work for the colleague."
       why: "Only `plugin.json` is in `.claude-plugin/`, the script's path follows the plugin to each computer, and the higher version number tells Claude Code that there is something new."
-      note: "One more limit: a subagent in a plugin ignores `hooks`, `mcpServers` (external tool servers) and `permissionMode` in its header."
+      note: "If the script exits with `2`, Claude reads the error and can fix the file. The edit itself is already done, and the hook can't undo it."

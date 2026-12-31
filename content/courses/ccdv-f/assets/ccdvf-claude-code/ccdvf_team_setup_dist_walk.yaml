@@ -91,7 +91,8 @@ stages:
         consequence_markdown: >
           **Monday:** each colleague who has added the marketplace and installed the plugin has the
           setup, in any repository. **Friday:** you fix it once, raise the version and push. Colleagues
-          get it when they run `claude plugin update`, or by themselves if they turned on auto-update.
+          get it when they run `claude plugin update` with the plugin's name, or by themselves if they
+          turned on auto-update.
         tradeoff_note: "Each colleague does the install steps once. After that, there is one place to fix."
         risk_level: low
         next_stage_id: null

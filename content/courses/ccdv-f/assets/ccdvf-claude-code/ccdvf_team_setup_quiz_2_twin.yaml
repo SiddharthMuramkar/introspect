@@ -21,8 +21,8 @@ tutor_notes: >
 prompt_markdown: >-
   A hotel group shares a plugin with the files above through its own git marketplace. All teams
   have installed it, and its skill works. On Wednesday the authors corrected one step in
-  `SKILL.md` and pushed the commit. Colleagues ran `claude plugin update`, but Claude still
-  follows the old step. What should the authors change?
+  `SKILL.md` and pushed the commit. Colleagues ran `claude plugin update` for it, but Claude
+  still follows the old step. What should the authors change?
 code_language: text
 code_snippet: |
   hotel-kit/

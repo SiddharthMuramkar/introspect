@@ -26,7 +26,7 @@ options:
   - option_id: opt_z3w7m2k5
     label: "The lead moves the entry to `.claude/settings.local.json`, because that file goes first"
   - option_id: opt_c4n8x6h2
-    label: "Each colleague runs `claude plugin update`, because a newer copy is waiting"
+    label: "Each colleague runs `claude plugin update` for it, because a newer copy is waiting"
   - option_id: opt_s9p5v3q7
     label: "Each colleague adds the marketplace, and then installs the plugin once from it"
 server_only:

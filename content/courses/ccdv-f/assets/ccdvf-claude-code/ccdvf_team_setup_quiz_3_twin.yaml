@@ -26,7 +26,7 @@ prompt_markdown: >-
   hook. Nobody has touched the settings for updates. What is missing?
 options:
   - option_id: opt_y2k6w9d4
-    label: "Each colleague runs `claude plugin update`, because a newer copy is waiting"
+    label: "Each colleague runs `claude plugin update` for it, because a newer copy is waiting"
   - option_id: opt_e7r3t5m8
     label: "The author raises `version` once more, because one step up isn't enough"
   - option_id: opt_u4h8b6n2
@@ -44,7 +44,7 @@ server_only:
   explanation_summary: >
     The deciding fact is that everyone already has an installed copy and the version was
     raised. Your own marketplace starts with auto-update off, so each colleague runs `claude
-    plugin update` or turns auto-update on for that marketplace.
+    plugin update` for the plugin or turns auto-update on for that marketplace.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/plugins-install"

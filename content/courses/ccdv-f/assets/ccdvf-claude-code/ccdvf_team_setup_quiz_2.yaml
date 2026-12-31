@@ -47,7 +47,7 @@ server_only:
     opt_n9f5b2r7: "Only `plugin.json` belongs in that folder. Claude Code loads nothing else from there."
     opt_g4q6v8j3: "`${CLAUDE_PLUGIN_ROOT}` helps a hook find its script. It doesn't add a place for rule files to a plugin."
   explanation_summary: >
-    A plugin carries skills, subagents, hooks and external tool servers. It has no place for
+    A plugin carries skills, subagents, hooks and MCP servers. It has no place for
     rule files, and a `CLAUDE.md` at its root doesn't load. Write such advice as a skill, or
     as a hook if it must hold every time. For one repository you can also commit
     `.claude/rules/`.

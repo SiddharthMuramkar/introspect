@@ -78,7 +78,7 @@ teaching_beats:
         - **Skill**: steps that you or Claude start when needed.
         - **Subagent**: a helper that reads a lot in its own chat and returns a short answer.
 
-        If several fit, ask in this order:
+        If several fit, the first yes decides:
 
         1. Must it happen every time?
         2. Is it one short convention?
@@ -135,11 +135,11 @@ teaching_beats:
   - beat_id: beat_3_pack_plugin
     title: "Pack the setup as a plugin"
     target_concept: >
-      A plugin packs skills, subagents, hooks and external tool servers into one folder with a
-      version. Only `plugin.json` sits in `.claude-plugin/`; `skills/`, `agents/` and
-      `hooks/hooks.json` sit at the plugin's root. Skills run as `/plugin-name:skill`, and scripts
-      are found through `${CLAUDE_PLUGIN_ROOT}`. If `plugin.json` sets a `version`, users keep the
-      old copy until it is raised. Rule files and a root `CLAUDE.md` don't load from a plugin.
+      A plugin packs skills, subagents, hooks and MCP servers into one folder with a version. Only
+      `plugin.json` sits in `.claude-plugin/`; `skills/`, `agents/` and `hooks/hooks.json` sit at
+      the plugin's root. Skills run as `/plugin-name:skill`, and scripts are found through
+      `${CLAUDE_PLUGIN_ROOT}`. If `plugin.json` sets a `version`, users keep the old copy until it
+      is raised. Rule files and a root `CLAUDE.md` don't load from a plugin.
     exam_traps:
       - "Putting `skills/` inside `.claude-plugin/`"
       - "Pointing a plugin's hook at a script in the open project"
@@ -157,11 +157,11 @@ teaching_beats:
     learner:
       title: "Pack the setup as a plugin"
       explain: |
-        Several repositories need the same setup? Make a **plugin**: one folder with skills, subagents, hooks and external tool servers. Its `.claude-plugin/plugin.json` holds a name and a version. The exam calls this **packaging**: putting several parts into one plugin folder.
+        Several repositories need the same setup? Make a **plugin**: one folder with skills, subagents, hooks and MCP servers (extra tools for Claude). Its `.claude-plugin/plugin.json` holds a name and a version. The exam calls this **packaging**: putting several parts into one plugin folder.
 
         A plugin's skill runs as `/plugin-name:skill`. Hooks can also run at `SessionStart` (add context at the start, or after a long chat is shortened) and `UserPromptSubmit` (check your request before Claude reads it).
 
-        The exam guide says that rule files can be packaged. Today a plugin has no place for them, and its `CLAUDE.md` doesn't load. Write a skill or hook instead, or commit `.claude/rules/`.
+        The exam guide says rule files can be packaged. Today a plugin has no place for them, and its `CLAUDE.md` doesn't load. Write a skill or hook instead, or commit `.claude/rules/`.
 
         Check the folder with `claude plugin validate ./my-plugin`. Try it with `claude --plugin-dir ./my-plugin`.
       try_it: "Choose what you think will happen. Click Run. Change one setting. Run it again until all three rows work."
@@ -191,14 +191,14 @@ teaching_beats:
     learner:
       title: "Get it to the right people"
       explain: |
-        The last part is **distribution**: getting the plugin to the people who need it. You can commit the `.claude/` folder, and everyone who pulls the repository has it. Or you can list a plugin in a **marketplace**: a repository, private if you like, whose `.claude-plugin/marketplace.json` lists its name and plugins. Each colleague then runs:
+        The last part is **distribution**: getting the plugin to the people who need it. You can commit the `.claude/` folder, and everyone who pulls the repository has it. Or you can list a plugin in a **marketplace**: a repository, private if you like, whose `.claude-plugin/marketplace.json` gives its name (here `acme-tools`) and plugins. Each colleague then runs:
 
         ```bash
         claude plugin marketplace add acme/tools
         claude plugin install shop-tools@acme-tools
         ```
 
-        An install has a scope: user (all your projects), project (this repository, for everyone) or local (this repository, only you). Project scope writes to the committed `.claude/settings.json`. That turns the plugin on for colleagues but doesn't install it for them.
+        An install has a scope: user (all your projects), project (this repository, for everyone) or local (this repository, only you). Project scope writes to the committed `.claude/settings.json`. That turns the plugin on for colleagues but doesn't install it.
 
         New versions don't arrive by themselves, because auto-update starts switched off for your own marketplace.
       try_it: "Read Decision 1. Pick a way to share the setup. Click Choose. Then do the same for Decision 2."
