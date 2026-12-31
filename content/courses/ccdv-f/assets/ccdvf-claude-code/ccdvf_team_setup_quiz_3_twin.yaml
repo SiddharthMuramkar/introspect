@@ -1,0 +1,54 @@
+asset_id: ccdvf_team_setup_quiz_3_twin
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "Twin 3: The old hook on Friday"
+check_id: chk_ccdvf_team_setup_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_distribute_plugin
+twin_of_asset_id: ccdvf_team_setup_quiz_3
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-install"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-publish"
+    scope_constraint: standard
+tutor_notes: >
+  Flips the deciding fact of Quiz 3: here everyone has installed the plugin and the version was
+  raised. Auto-update is off by default for the team's own marketplace, so running the update, a
+  wrong answer in Quiz 3, is right.
+prompt_markdown: >-
+  The web team of an animal shelter installed a plugin from its private marketplace in spring,
+  and it works. On Thursday the author corrected the plugin's hook, raised `version` in
+  `plugin.json` and pushed. On Friday the colleagues start new sessions and still have the old
+  hook. Nobody has touched the settings for updates. What is missing?
+options:
+  - option_id: opt_y2k6w9d4
+    label: "Each colleague runs `claude plugin update` for it, because a newer copy is waiting"
+  - option_id: opt_e7r3t5m8
+    label: "The author raises `version` once more, because one step up isn't enough"
+  - option_id: opt_u4h8b6n2
+    label: "The author adds the plugin to `enabledPlugins`, because it isn't turned on yet"
+  - option_id: opt_a9x2q7c5
+    label: "Each colleague waits for the next session, because the update comes with it"
+server_only:
+  correct_option_ids:
+    - opt_y2k6w9d4
+  per_option_rationales:
+    opt_y2k6w9d4: "Everyone has the plugin, and its version number is higher now. But auto-update is off by default for a team's own marketplace, so each colleague has to ask for the new copy."
+    opt_e7r3t5m8: "Any higher number counts as new. It was raised on Thursday, and nobody has asked for the new copy yet."
+    opt_u4h8b6n2: "The old hook runs, so the plugin is turned on. Another entry in the settings brings no newer copy."
+    opt_a9x2q7c5: "The colleagues already started new sessions on Friday. By themselves, updates come only from a marketplace with auto-update turned on."
+  explanation_summary: >
+    The deciding fact is that everyone already has an installed copy and the version was
+    raised. Your own marketplace starts with auto-update off, so each colleague runs `claude
+    plugin update` for the plugin or turns auto-update on for that marketplace.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-install"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-publish"
+      scope_constraint: standard

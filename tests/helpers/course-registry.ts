@@ -73,7 +73,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 2: ccdvf-claude-code, position 4
   'ccdvf-where-claude-code-runs',
   // Topic 2: ccdvf-claude-code, position 6
-  //#team# 'ccdvf-share-a-team-setup',
+  'ccdvf-share-a-team-setup',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

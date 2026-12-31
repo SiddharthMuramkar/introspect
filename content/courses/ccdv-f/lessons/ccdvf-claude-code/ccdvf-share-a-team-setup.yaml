@@ -1,0 +1,242 @@
+lesson_id: ccdvf-share-a-team-setup
+topic_id: ccdvf-claude-code
+title: "Topic 2 · Lesson 6: Rule files, hooks, skills, subagents and plugins for a team"
+learner_title: "Share your Claude Code setup with the team"
+slug: ccdvf-share-a-team-setup
+display_order: 6
+is_lab: false
+learning_goal: >
+  Choose a rule file, hook, skill or subagent for a team's routine, write a project subagent with
+  the right tools, pack the setup as a plugin that works in another repository, and share it by
+  committing `.claude/` or through a marketplace.
+summary: >
+  What starts a job, and whether it may ever be skipped, decide if it becomes a rule file, a hook,
+  a skill or a subagent. A plugin carries skills, subagents and hooks to other repositories, and a
+  marketplace gets it to the people who need it.
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-components"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-publish"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-install"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_team_setup_home_lab
+  - ccdvf_team_setup_subagent_check
+  - ccdvf_team_setup_plugin_lab
+  - ccdvf_team_setup_dist_walk
+
+quiz_asset_ids:
+  - ccdvf_team_setup_quiz_1
+  - ccdvf_team_setup_quiz_2
+  - ccdvf_team_setup_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_pick_mechanism
+    title: "Pick the right home for a team habit"
+    target_concept: >
+      A rule file is advice that loads for matching files. A hook runs each time its event happens,
+      unless a flag such as `--bare` skips the local setup. A skill is a set of steps that starts
+      when needed. A subagent reads a lot in its own chat and returns a short answer. When several
+      fit, ask in order: may it never be skipped (hook), is it one short convention (rule file), is
+      there a lot to read (subagent), otherwise a skill.
+    exam_traps:
+      - "Writing a rule that must always hold in capital letters in CLAUDE.md, instead of in a hook"
+      - "Making a skill for a job that must happen every time"
+    check_goal: "Learner finds the fact that decides between a rule file, a hook, a skill and a subagent, and sees that capital letters change nothing."
+    asset_ids:
+      - ccdvf_team_setup_home_lab
+    learner:
+      title: "Pick the right home for a team habit"
+      explain: |
+        A team habit for Claude can take several forms. The exam calls such a form an **extension mechanism**. Here are four:
+
+        - **Rule file** (on the exam: Rules file): advice in `.claude/rules/` that, with `paths:`, loads for some files only.
+        - **Hook**: a script that runs each time its event happens. (Flags such as `--bare` skip your whole setup, hooks included. A later Topic covers them.)
+        - **Skill**: steps that you or Claude start when needed.
+        - **Subagent**: a helper that reads a lot in its own chat and returns a short answer.
+
+        If several fit, the first yes decides:
+
+        1. Must it happen every time?
+        2. Is it one short convention?
+        3. Is there a lot to read?
+      try_it: "Click the sentence that decides. Then follow each task. Switch one fact at a time. Watch which answer is the best now."
+      opener: "Read the five sentences about the database job. Which one would you ask the team about first, and why?"
+      starters:
+        - "What starts a hook, and what starts a skill?"
+        - "When does a rule file load?"
+        - "What do I get back from a subagent?"
+
+  - beat_id: beat_2_subagent_file
+    title: "Write a subagent the whole team can use"
+    target_concept: >
+      A custom subagent is a Markdown file in `.claude/agents/` (committed) or `~/.claude/agents/`
+      (personal). `name` and `description` are required. `tools`, `disallowedTools`, `model` and
+      `skills` are optional, and the body holds the instructions. Without `tools` and
+      `disallowedTools` it gets every tool available to subagents, `Edit` and `Write` included. A
+      project subagent beats a personal one with the same name, the reverse of skills.
+    exam_traps:
+      - "Believing that the words \"do not change any file\" take the edit tools away"
+      - "Using the skill field `allowed-tools` in a subagent's header"
+    check_goal: "Learner sees which header line keeps a read-only reviewer from editing files."
+    asset_ids:
+      - ccdvf_team_setup_subagent_check
+    pinned_source_refs:
+      - "claude-code/sub-agents#choose-the-subagent-scope"
+      - "claude-code/sub-agents#available-tools"
+      - "claude-code/skills#resolve-skills-that-share-a-name"
+    learner:
+      title: "Write a subagent the whole team can use"
+      explain: |
+        A **subagent** is a helper with its own file, its own tools and its own chat. Commit the team's subagents in `.claude/agents/`. Personal ones live in `~/.claude/agents/`.
+
+        ```markdown
+        ---
+        name: log-reader
+        description: Finds repeated errors in log files.
+        ---
+        Read the logs in storage/logs/.
+        Return the five most common errors.
+        ```
+
+        `name` and `description` are required. The text below the header is its instructions. Optional lines set its `model`, the `skills` it starts with, and its tools: `tools` lists what it may use, `disallowedTools` what it may not. Without these two, it gets every tool a subagent can have.
+
+        If a project subagent and a personal one share a name, the project's runs. With skills, the personal one runs.
+      try_it: "Read the subagent file below. Find out why it could change a file. Pick the fix. Click Check answer."
+      opener: "Read the header of the reviewer's file line by line. What does each line decide?"
+      starters:
+        - "How does Claude know when to use a subagent?"
+        - "Should this be a subagent or a skill?"
+        - "Can a subagent use a cheaper model?"
+
+  - beat_id: beat_3_pack_plugin
+    title: "Pack the setup as a plugin"
+    target_concept: >
+      A plugin packs skills, subagents, hooks and MCP servers into one folder with a version. Only
+      `plugin.json` sits in `.claude-plugin/`; `skills/`, `agents/` and `hooks/hooks.json` sit at
+      the plugin's root. Skills run as `/plugin-name:skill`, and scripts are found through
+      `${CLAUDE_PLUGIN_ROOT}`. If `plugin.json` sets a `version`, users keep the old copy until it
+      is raised. Rule files and a root `CLAUDE.md` don't load from a plugin.
+    exam_traps:
+      - "Putting `skills/` inside `.claude-plugin/`"
+      - "Pointing a plugin's hook at a script in the open project"
+      - "Pushing a fix without raising `version` in `plugin.json`"
+    check_goal: "Learner makes a plugin's skill, hook and update work in a colleague's repository."
+    asset_ids:
+      - ccdvf_team_setup_plugin_lab
+    pinned_source_refs:
+      - "claude-code/plugins-create#plugin-layout"
+      - "claude-code/plugins-components#skills"
+      - "claude-code/plugins-components#reference-plugin-paths-and-store-data"
+      - "claude-code/plugins-publish#prepare-your-plugin-for-release"
+      - "claude-code/plugins-install#choose-an-install-scope"
+      - "claude-code/hooks#exit-code-2-behavior-per-event"
+    learner:
+      title: "Pack the setup as a plugin"
+      explain: |
+        Several repositories need the same setup? Make a **plugin**: one folder with skills, subagents, hooks and MCP servers (extra tools for Claude). Its `.claude-plugin/plugin.json` holds a name and a version. The exam calls this **packaging**: putting several parts into one plugin folder.
+
+        A plugin's skill runs as `/plugin-name:skill`. Hooks can also run at `SessionStart` (add context at the start, or after a long chat is shortened) and `UserPromptSubmit` (check your request before Claude reads it).
+
+        The exam guide says rule files can be packaged. Today a plugin has no place for them, and its `CLAUDE.md` doesn't load. Write a skill or hook instead, or commit `.claude/rules/`.
+
+        Check the folder with `claude plugin validate ./my-plugin`. Try it with `claude --plugin-dir ./my-plugin`.
+      try_it: "Choose what you think will happen. Click Run. Change one setting. Run it again until all three rows work."
+      opener: "The plugin is about to leave the author's computer. Which of its parts depend on where a file is?"
+      starters:
+        - "What goes into plugin.json?"
+        - "Why does the skill's name get a prefix?"
+        - "How can I test a plugin before I share it?"
+
+  - beat_id: beat_4_distribute_plugin
+    title: "Get it to the right people"
+    target_concept: >
+      Commit `.claude/` for one team in one repository. For several repositories, list a plugin with
+      a version in a marketplace, a repository with `.claude-plugin/marketplace.json` that may be
+      private. Install scopes are user, project and local. Committed settings turn a plugin on but
+      don't install it for colleagues, and auto-update is off by default for your own marketplace.
+    exam_traps:
+      - "Believing that a committed `enabledPlugins` entry installs the plugin for every colleague"
+      - "Building a marketplace for one team in one repository"
+    check_goal: "Learner chooses between committed files and a private marketplace, and says who has the setup on Monday and who gets the fix on Friday."
+    asset_ids:
+      - ccdvf_team_setup_dist_walk
+    pinned_source_refs:
+      - "claude-code/plugins-publish#prepare-your-plugin-for-release"
+      - "claude-code/plugins-install#choose-an-install-scope"
+      - "claude-code/hooks#exit-code-2-behavior-per-event"
+    learner:
+      title: "Get it to the right people"
+      explain: |
+        The last part is **distribution**: getting the plugin to the people who need it. You can commit the `.claude/` folder, and everyone who pulls the repository has it. Or you can list a plugin in a **marketplace**: a repository, private if you like, whose `.claude-plugin/marketplace.json` gives its name (here `acme-tools`) and plugins. Each colleague then runs:
+
+        ```bash
+        claude plugin marketplace add acme/tools
+        claude plugin install shop-tools@acme-tools
+        ```
+
+        An install has a scope: user (all your projects), project (this repository, for everyone) or local (this repository, only you). Project scope writes to the committed `.claude/settings.json`. That turns the plugin on for colleagues but doesn't install it.
+
+        New versions don't arrive by themselves, because auto-update starts switched off for your own marketplace.
+      try_it: "Read Decision 1. Pick a way to share the setup. Click Choose. Then do the same for Decision 2."
+      opener: "In Decision 1, how do the developers get each other's code today? What does that tell you about the setup?"
+      starters:
+        - "What does a marketplace file look like?"
+        - "When would I use local scope?"
+        - "How does a colleague get a newer version?"
+
+checked_facts:
+  - id: subagent_tools_and_precedence
+    wrong_belief: "A subagent without a `tools` line can only read files, and a personal subagent beats the project's, as with skills."
+    fact: "A subagent file in .claude/agents/ without `tools` and `disallowedTools` gets every tool available to subagents, Edit and Write included, and if a project subagent and a personal one share a name the project's runs, the reverse of skills."
+    sources:
+      - "claude-code/sub-agents#choose-the-subagent-scope"
+      - "claude-code/sub-agents#available-tools"
+      - "claude-code/skills#resolve-skills-that-share-a-name"
+    official_url: "https://code.claude.com/docs/en/sub-agents#available-tools"
+    steps:
+      - beat_2_subagent_file
+  - id: plugin_layout_and_rules
+    wrong_belief: "All of a plugin's folders go inside .claude-plugin/, and a plugin can also carry .claude/rules/ and a CLAUDE.md."
+    fact: "Only plugin.json goes inside .claude-plugin/, while skills/, agents/ and hooks/hooks.json sit at the plugin's root, its scripts are found through ${CLAUDE_PLUGIN_ROOT}, and it has no place for rule files and doesn't load a CLAUDE.md at its root."
+    sources:
+      - "claude-code/plugins-create#plugin-layout"
+      - "claude-code/plugins-components#skills"
+      - "claude-code/plugins-components#reference-plugin-paths-and-store-data"
+    official_url: "https://code.claude.com/docs/en/plugins/create#plugin-layout"
+    steps:
+      - beat_3_pack_plugin
+  - id: plugin_install_version_and_exit_2
+    wrong_belief: "Turning a plugin on in the committed settings installs it for everyone, every push reaches them, and a PostToolUse hook that exits with 2 undoes the edit."
+    fact: "Committed settings turn a plugin on but each colleague still installs it, users keep the old copy while the `version` in plugin.json stays the same, and exit code 2 from a PostToolUse hook shows the error to Claude without undoing the edit."
+    sources:
+      - "claude-code/plugins-install#choose-an-install-scope"
+      - "claude-code/plugins-publish#prepare-your-plugin-for-release"
+      - "claude-code/hooks#exit-code-2-behavior-per-event"
+    official_url: "https://code.claude.com/docs/en/plugins/install#choose-an-install-scope"
+    steps:
+      - beat_3_pack_plugin
+      - beat_4_distribute_plugin
