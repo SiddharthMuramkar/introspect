@@ -1299,7 +1299,7 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
       const examCode = /^courses[\\/]([^\\/]+)[\\/]/.exec(file)?.[1] ?? 'ccar-f';
       authoredRefCount += text.match(/\bref_value:/g)?.length ?? 0;
       for (const [, refType, refValue] of text.matchAll(
-        /ref_type:\s*["']?([a-z_]+)["']?\s*\n\s*ref_value:\s*["']?([^"'\n]+?)["']?\s*\n/g
+        /ref_type:\s*["']?([a-z_]+)["']?\s*[\n,]\s*ref_value:\s*["']?([^"'\n]+?)["']?\s*[\n,}]/g
       )) {
         parsedRefCount += 1;
         refs.set(`${examCode}:${refType}:${refValue}`, {

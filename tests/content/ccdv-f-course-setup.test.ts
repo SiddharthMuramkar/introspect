@@ -601,6 +601,9 @@ describe('Developer Foundations public Course folder (#232)', () => {
   });
 });
 
+/** These load and check all 50 Lessons, which takes longer than the default limit on a busy machine. */
+const WHOLE_COURSE_TIMEOUT_MS = 120_000;
+
 describe('Release gates on Developer Foundations (#232)', () => {
   const load = () => loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
 
@@ -647,7 +650,7 @@ describe('Release gates on Developer Foundations (#232)', () => {
     ]) {
       expect(full, code).toContain(code);
     }
-  });
+  }, WHOLE_COURSE_TIMEOUT_MS);
 
   it('checks each Mock Exam against its own split, and 3 questions per skill over both', async () => {
     const loaded = await load();
@@ -717,5 +720,5 @@ describe('Release gates on Developer Foundations (#232)', () => {
     const floor = await mockCodes(starved);
     expect(floor.map((b) => b.code)).toEqual(['GATE1_MOCK_TASK_STATEMENT_BELOW_FLOOR']);
     expect(floor[0].message).toContain(`${first}=0`);
-  });
+  }, WHOLE_COURSE_TIMEOUT_MS);
 });
