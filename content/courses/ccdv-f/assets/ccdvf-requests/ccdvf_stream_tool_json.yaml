@@ -15,13 +15,14 @@ source_refs:
     ref_value: "platform/strict-tool-use"
     scope_constraint: standard
 tutor_notes: >
-  The reply holds one tool_use block and no text, so every delta has partial_json. json.loads runs
+  The reply is one tool_use block and nothing else, so every delta has partial_json. Text or
+  thinking deltas have no partial_json, so real code checks the delta's type first. json.loads runs
   on each piece and fails on the first one that isn't whole JSON. Don't say which line moves before
   the Learner answers. The tool itself already runs in the right place: after message_stop with
   stop_reason tool_use. If the Learner asks for PHP, show the same handler with json_decode.
 prompt_markdown: >-
-  A planetarium's site lets Claude book seats with the `book_seats` tool. The reply has one
-  `tool_use` block and no text. The Python code above stops with a JSON error on the piece
+  A planetarium's site lets Claude book seats with the `book_seats` tool. The reply is one
+  `tool_use` block and nothing else. The Python code above stops with a JSON error on the piece
   `{"show": "Ma`. Which line has to move?
 code_language: python
 code_snippet: |

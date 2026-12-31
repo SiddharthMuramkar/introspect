@@ -197,7 +197,7 @@ teaching_beats:
 
         You can't continue half a tool request or half a JSON reply.
 
-        **Resumable Messages**, a feature still in beta, can continue an answer that stopped at `max_tokens`.
+        **Resumable Messages**, still in beta, is another way to finish an answer that stopped at `max_tokens`.
       try_it: "Check the settings and the three broken streams below. Guess how many go right. Click **Run**. Change one setting at a time until all three go right."
       opener: "Three streams break in three different ways. Guess how many the starting settings handle, then click **Run**. What did the visitor see each time?"
       starters:
