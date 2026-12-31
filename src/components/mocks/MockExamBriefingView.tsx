@@ -706,7 +706,7 @@ export function MockExamBriefingView({
             </dd>
             <dd className="mt-0.5 text-note text-ink-faint">Separate from topic tests</dd>
           </div>
-          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} />
+          <UnassistedPolicyRow summary={briefing.unassistedPolicySummary} />
         </dl>
 
         {/* Practice Retake Notice (when first attempt already exists) */}

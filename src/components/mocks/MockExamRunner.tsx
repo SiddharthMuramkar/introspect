@@ -32,6 +32,7 @@ import {
   SUBMIT_FLUSH_WAIT_MS,
   SUBMIT_NO_REPLY_MESSAGE,
   TEST_REQUEST_TIMEOUT_MS,
+  classifyUnsavedAnswerForPosition,
   computeSaveRetryDelayMs,
   fetchWithTimeout,
   formatBlockedSubmitBody,
@@ -42,6 +43,17 @@ import {
   type SaveAnnouncementBucket,
   type VisualSaveStatus,
 } from '@/lib/assessments/offline-save';
+import {
+  countSelectedOptions,
+  formatDisplayLettersCompact,
+  formatDisplayLettersProse,
+  isQuestionAnswered,
+  normalizePickCount,
+  normalizeSelectedOptionIds,
+  resolveItemLetters,
+  sameAnswer,
+  toggleMultipleResponseOption,
+} from '@/lib/assessments/multi-response';
 import {
   formatScenarioHeading,
   resolveScenarioShortNameOrNull,
@@ -60,10 +72,12 @@ import {
   createDoubleClickGuard,
 } from '@/lib/ui/double-click-guard';
 import { AttemptOptions } from '@/components/assessments/AttemptOptions';
+import { AttemptQuestionChoices } from '@/components/assessments/AttemptQuestionChoices';
 import styles from '@/components/assessments/assessment-runner.module.css';
 import { AttemptAbandonDialog } from '@/components/assessments/AttemptAbandonDialog';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import {
+  buildSaveResponseRequestBody,
   clearReviewHashIfDirect,
   hasPushedQuestionEntryBeforeReview,
   hydrateResponsesFromDeviceBuffer,
@@ -143,8 +157,15 @@ export function resolveTimerThresholdAnnouncement(
 function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMap {
   const map: LocalResponseMap = {};
   for (const item of attempt.items) {
+    const orderedOptionIds = item.options.map((o) => o.optionId);
+    const selection = normalizeSelectedOptionIds(
+      item.response.selectedOptionIds,
+      item.response.selectedOptionId,
+      orderedOptionIds
+    );
     map[item.itemPosition] = {
-      selectedOptionId: item.response.selectedOptionId,
+      selectedOptionId: selection?.[0] ?? null,
+      selectedOptionIds: selection,
       flagged: item.response.flagged,
       sequenceRev: item.response.sequenceRev,
       updatedAt: item.response.updatedAt,
@@ -155,12 +176,17 @@ function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMa
   return map;
 }
 
-function buildInitialServerConfirmedOptions(
+function buildInitialServerConfirmedOptionIds(
   attempt: ActiveAttemptDetailDTO
-): Record<number, string | null> {
-  const map: Record<number, string | null> = {};
+): Record<number, string[] | null> {
+  const map: Record<number, string[] | null> = {};
   for (const item of attempt.items) {
-    map[item.itemPosition] = item.response.selectedOptionId;
+    const orderedOptionIds = item.options.map((o) => o.optionId);
+    map[item.itemPosition] = normalizeSelectedOptionIds(
+      item.response.selectedOptionIds,
+      item.response.selectedOptionId,
+      orderedOptionIds
+    );
   }
   return map;
 }
@@ -518,10 +544,17 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const questionTabRef = useRef<HTMLButtonElement | null>(null);
   const submitFeedbackRef = useRef<HTMLDivElement | null>(null);
 
+  const itemByPosition = useMemo(
+    () => new Map<number, AttemptItemDTO>(items.map((item) => [item.itemPosition, item])),
+    [items]
+  );
+  const itemByPositionRef = useRef<Map<number, AttemptItemDTO>>(itemByPosition);
+  itemByPositionRef.current = itemByPosition;
+
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
-  const serverConfirmedOptionsRef = useRef<Record<number, string | null>>(
-    buildInitialServerConfirmedOptions(initialAttempt)
+  const serverConfirmedOptionIdsRef = useRef<Record<number, string[] | null>>(
+    buildInitialServerConfirmedOptionIds(initialAttempt)
   );
   const currentPositionRef = useRef<number>(currentPosition);
   currentPositionRef.current = currentPosition;
@@ -691,20 +724,52 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     const earlierNumbers: number[] = [];
 
     for (const pos of sortedPositions) {
-      const localOpt =
-        responsesRef.current[pos]?.selectedOptionId ??
-        buffer[String(pos)]?.selectedOptionId ??
-        null;
-      if (localOpt === null) continue;
-      snapshotEntries.push({ itemPosition: pos, selectedOptionId: localOpt });
+      const item = itemByPositionRef.current.get(pos);
+      const orderedOptionIds = item?.options.map((o) => o.optionId);
+      const isMultiResponse = normalizePickCount(item?.pickCount) !== null;
+      const localResp = responsesRef.current[pos];
+      const bufEntry = buffer[String(pos)];
+      const localSelection = localResp
+        ? normalizeSelectedOptionIds(
+            localResp.selectedOptionIds,
+            localResp.selectedOptionId,
+            orderedOptionIds
+          )
+        : normalizeSelectedOptionIds(
+            bufEntry?.selectedOptionIds,
+            bufEntry?.selectedOptionId,
+            orderedOptionIds
+          );
+      const serverConfirmed =
+        serverConfirmedOptionIdsRef.current[pos] !== undefined
+          ? serverConfirmedOptionIdsRef.current[pos]
+          : normalizeSelectedOptionIds(
+              bufEntry?.serverConfirmedOptionIds,
+              bufEntry?.serverConfirmedOptionId,
+              orderedOptionIds
+            );
+      const diffKind = classifyUnsavedAnswerForPosition({
+        localSelection,
+        serverConfirmedSelection: serverConfirmed,
+      });
+      if (diffKind === 'none') continue;
 
-      const serverOpt =
-        serverConfirmedOptionsRef.current[pos] !== undefined
-          ? serverConfirmedOptionsRef.current[pos]
-          : (buffer[String(pos)]?.serverConfirmedOptionId ?? null);
-      if (serverOpt === null) {
+      snapshotEntries.push(
+        isMultiResponse
+          ? {
+              itemPosition: pos,
+              selectedOptionId: localSelection?.[0] ?? null,
+              selectedOptionIds: localSelection,
+            }
+          : {
+              itemPosition: pos,
+              selectedOptionId: localSelection?.[0] ?? null,
+            }
+      );
+
+      if (diffKind === 'blank') {
         blankNumbers.push(pos + 1);
-      } else if (serverOpt !== localOpt) {
+      } else {
         earlierNumbers.push(pos + 1);
       }
     }
@@ -1248,8 +1313,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           learnerId,
           attemptId
         );
-        for (const [posStr, optId] of Object.entries(merged.serverConfirmedOptions)) {
-          serverConfirmedOptionsRef.current[Number(posStr)] = optId;
+        for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
+          serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
         }
         if (merged.changed) {
           responsesRef.current = merged.next;
@@ -1441,6 +1506,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       kind: 'answer' | 'flag',
       payload: {
         selectedOptionId?: string | null;
+        selectedOptionIds?: string[] | null;
+        isMultiResponse?: boolean;
         flagged?: boolean;
         sequenceRev: number;
         answerUpdatedAtMs?: number | null;
@@ -1448,6 +1515,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       }
     ): Promise<boolean> => {
       const key = `${kind}:${itemPosition}`;
+      const orderedOptionIds = itemByPositionRef.current
+        .get(itemPosition)
+        ?.options.map((o) => o.optionId);
 
       let run!: Promise<boolean>;
       run = (async (): Promise<boolean> => {
@@ -1462,20 +1532,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
         setInFlightCount((c) => c + 1);
         try {
-          const requestBody: Record<string, unknown> = {
-            sequenceRev: payload.sequenceRev,
-          };
-          if (kind === 'answer') {
-            requestBody.selectedOptionId = payload.selectedOptionId ?? null;
-            if (typeof payload.answerUpdatedAtMs === 'number') {
-              requestBody.answerUpdatedAtMs = payload.answerUpdatedAtMs;
-            }
-          } else {
-            requestBody.flagged = Boolean(payload.flagged);
-            if (typeof payload.flagUpdatedAtMs === 'number') {
-              requestBody.flagUpdatedAtMs = payload.flagUpdatedAtMs;
-            }
-          }
+          const requestBody = buildSaveResponseRequestBody(kind, payload, orderedOptionIds);
 
           const res = await fetchWithTimeout(
             `/api/attempts/${encodeURIComponent(attemptId)}/responses/${itemPosition}`,
@@ -1551,7 +1608,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           if (saved.serverNow && Number.isFinite(Date.parse(saved.serverNow))) {
             serverOffsetMsRef.current = Date.parse(saved.serverNow) - Date.now();
           }
-          serverConfirmedOptionsRef.current[itemPosition] = saved.selectedOptionId;
+          serverConfirmedOptionIdsRef.current[itemPosition] = normalizeSelectedOptionIds(
+            saved.selectedOptionIds,
+            saved.selectedOptionId,
+            orderedOptionIds
+          );
 
           const reconciled = reconcileSavedResponse({
             learnerId,
@@ -1563,6 +1624,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             kind,
             sentAnswerUpdatedAtMs: payload.answerUpdatedAtMs ?? null,
             sentFlagUpdatedAtMs: payload.flagUpdatedAtMs ?? null,
+            orderedOptionIds,
           });
 
           if (reconciled.shouldUpdateState) {
@@ -1668,18 +1730,28 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         return false;
       }
 
+      const item = itemByPositionRef.current.get(itemPosition);
+      const orderedOptionIds = item?.options.map((o) => o.optionId);
+      const isMultiResponse = normalizePickCount(item?.pickCount) !== null;
       const latest = responsesRef.current[itemPosition];
       const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
-      const base = resolveBaseResponseForMutation(latest, buffered);
+      const base = resolveBaseResponseForMutation(latest, buffered, orderedOptionIds);
 
       if (kind === 'answer') {
-        if (base.selectedOptionId === null) {
+        const localSelection = normalizeSelectedOptionIds(
+          base.selectedOptionIds,
+          base.selectedOptionId,
+          orderedOptionIds
+        );
+        const serverConfirmed = serverConfirmedOptionIdsRef.current[itemPosition] ?? null;
+        if (sameAnswer(localSelection, serverConfirmed)) {
           removePendingPosition('answer', itemPosition);
           setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
           return true;
         }
         return persistSingleMutation(itemPosition, 'answer', {
-          selectedOptionId: base.selectedOptionId,
+          selectedOptionId: localSelection?.[0] ?? null,
+          ...(isMultiResponse ? { selectedOptionIds: localSelection, isMultiResponse: true } : {}),
           sequenceRev: Math.max(1, base.sequenceRev),
           answerUpdatedAtMs: base.answerUpdatedAtMs ?? allocateClickServerMs(),
         });
@@ -1691,7 +1763,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         flagUpdatedAtMs: base.flagUpdatedAtMs ?? allocateClickServerMs(),
       });
     },
-    [allocateClickServerMs, attemptId, learnerId, persistSingleMutation, scheduleRetryForKey]
+    [
+      allocateClickServerMs,
+      attemptId,
+      learnerId,
+      persistSingleMutation,
+      removePendingPosition,
+      scheduleRetryForKey,
+    ]
   );
   retrySinglePendingRef.current = retrySinglePending;
 
@@ -1817,8 +1896,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           learnerId,
           attemptId
         );
-        for (const [posStr, optId] of Object.entries(merged.serverConfirmedOptions)) {
-          serverConfirmedOptionsRef.current[Number(posStr)] = optId;
+        for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
+          serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
         }
         if (merged.changed) {
           responsesRef.current = merged.next;
@@ -2016,8 +2095,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
         const merged = mergeStorageBufferIntoResponses(
           responsesRef.current,
-          parsed as AttemptOfflineBuffer
+          parsed as AttemptOfflineBuffer,
+          items
         );
+        for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
+          serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
+        }
         if (merged.changed) {
           responsesRef.current = merged.next;
           setResponses(merged.next);
@@ -2026,11 +2109,17 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           const confirmedSet = new Set(merged.confirmedAnswerPositions);
           removePendingPositionsBatch('answer', merged.confirmedAnswerPositions);
           setFailedAnswerPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+          for (const pos of merged.confirmedAnswerPositions) {
+            clearRetryForKey(`answer:${pos}`);
+          }
         }
         if (merged.confirmedFlagPositions.length > 0) {
           const confirmedSet = new Set(merged.confirmedFlagPositions);
           removePendingPositionsBatch('flag', merged.confirmedFlagPositions);
           setFailedFlagPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+          for (const pos of merged.confirmedFlagPositions) {
+            clearRetryForKey(`flag:${pos}`);
+          }
         }
       } catch {
         // Ignore malformed storage values
@@ -2038,13 +2127,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [attemptId, learnerId]);
+  }, [attemptId, clearRetryForKey, items, learnerId, removePendingPositionsBatch]);
 
   const hydrateFromDeviceStorage = useCallback(() => {
     const buffer = readAttemptOfflineBuffer(learnerId, attemptId);
     const hydrated = hydrateResponsesFromDeviceBuffer(responsesRef.current, items, buffer);
-    for (const [posStr, optId] of Object.entries(hydrated.serverConfirmedOptions)) {
-      serverConfirmedOptionsRef.current[Number(posStr)] = optId;
+    for (const [posStr, ids] of Object.entries(hydrated.serverConfirmedOptionIds)) {
+      serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
     }
     if (hydrated.changed) {
       responsesRef.current = hydrated.next;
@@ -2345,19 +2434,35 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       itemPosition: number,
       mutation:
         | { kind: 'select_option'; optionId: string }
+        | { kind: 'toggle_multi_option'; optionId: string }
         | { kind: 'toggle_flag' }
     ) => {
       if (expiredLockRef.current || isVerifyingRef.current || endedElsewhereRef.current) return;
+      const item = itemByPositionRef.current.get(itemPosition);
+      const orderedOptionIds = item?.options.map((o) => o.optionId) ?? [];
+      const itemPickCount = normalizePickCount(item?.pickCount);
       const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
-      const base = resolveBaseResponseForMutation(responsesRef.current[itemPosition], buffered);
+      const base = resolveBaseResponseForMutation(
+        responsesRef.current[itemPosition],
+        buffered,
+        orderedOptionIds
+      );
       const clickServerMs = allocateClickServerMs();
       const nextRev = base.sequenceRev + 1;
       const nowIso = new Date().toISOString();
       const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const serverConfirmed = serverConfirmedOptionIdsRef.current[itemPosition] ?? null;
 
       if (mutation.kind === 'select_option') {
+        const nextSelection = normalizeSelectedOptionIds(
+          [mutation.optionId],
+          mutation.optionId,
+          orderedOptionIds
+        );
+        const matchesServerWhileOffline = offlineNow && sameAnswer(nextSelection, serverConfirmed);
         const updated: AttemptResponseStateDTO = {
           selectedOptionId: mutation.optionId,
+          selectedOptionIds: nextSelection,
           flagged: base.flagged,
           sequenceRev: nextRev,
           updatedAt: nowIso,
@@ -2378,18 +2483,27 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         writeAttemptOfflineEntry(learnerId, attemptId, {
           itemPosition,
           selectedOptionId: mutation.optionId,
+          selectedOptionIds: nextSelection,
           flagged: base.flagged,
           sequenceRev: nextRev,
           updatedAt: nowIso,
-          confirmed: false,
+          confirmed: matchesServerWhileOffline && flagStillConfirmed,
           answerUpdatedAtMs: clickServerMs,
           flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
-          answerConfirmed: false,
+          answerConfirmed: matchesServerWhileOffline,
           flagConfirmed: flagStillConfirmed,
-          serverConfirmedOptionId: serverConfirmedOptionsRef.current[itemPosition] ?? null,
+          serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
+          serverConfirmedOptionIds: serverConfirmed,
         });
 
         clearRetryForKey(`answer:${itemPosition}`);
+        if (matchesServerWhileOffline) {
+          setIsOnline(false);
+          removePendingPosition('answer', itemPosition);
+          setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
+          return;
+        }
+
         setPendingAnswerPositions((prev) => {
           const next = addSortedUnique(prev, itemPosition);
           pendingAnswerPositionsRef.current = next;
@@ -2411,10 +2525,100 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         return;
       }
 
+      if (mutation.kind === 'toggle_multi_option') {
+        if (itemPickCount === null) return;
+        const currentSelection = normalizeSelectedOptionIds(
+          base.selectedOptionIds,
+          base.selectedOptionId,
+          orderedOptionIds
+        );
+        const nextSelection = toggleMultipleResponseOption(
+          currentSelection,
+          mutation.optionId,
+          orderedOptionIds,
+          itemPickCount
+        );
+        if (sameAnswer(currentSelection, nextSelection)) return;
+
+        const nextSelectedOptionId = nextSelection?.[0] ?? null;
+        const matchesServerWhileOffline = offlineNow && sameAnswer(nextSelection, serverConfirmed);
+        const updated: AttemptResponseStateDTO = {
+          selectedOptionId: nextSelectedOptionId,
+          selectedOptionIds: nextSelection,
+          flagged: base.flagged,
+          sequenceRev: nextRev,
+          updatedAt: nowIso,
+          answerUpdatedAtMs: clickServerMs,
+          flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
+        };
+
+        setResponses((prev) => ({
+          ...prev,
+          [itemPosition]: updated,
+        }));
+        responsesRef.current = {
+          ...responsesRef.current,
+          [itemPosition]: updated,
+        };
+
+        const flagStillConfirmed = !pendingFlagPositionsRef.current.includes(itemPosition);
+        writeAttemptOfflineEntry(learnerId, attemptId, {
+          itemPosition,
+          selectedOptionId: nextSelectedOptionId,
+          selectedOptionIds: nextSelection,
+          flagged: base.flagged,
+          sequenceRev: nextRev,
+          updatedAt: nowIso,
+          confirmed: matchesServerWhileOffline && flagStillConfirmed,
+          answerUpdatedAtMs: clickServerMs,
+          flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
+          answerConfirmed: matchesServerWhileOffline,
+          flagConfirmed: flagStillConfirmed,
+          serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
+          serverConfirmedOptionIds: serverConfirmed,
+        });
+
+        clearRetryForKey(`answer:${itemPosition}`);
+        if (matchesServerWhileOffline) {
+          setIsOnline(false);
+          removePendingPosition('answer', itemPosition);
+          setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
+          return;
+        }
+
+        setPendingAnswerPositions((prev) => {
+          const next = addSortedUnique(prev, itemPosition);
+          pendingAnswerPositionsRef.current = next;
+          return next;
+        });
+
+        if (offlineNow) {
+          setIsOnline(false);
+          setFailedAnswerPositions((prev) => addSortedUnique(prev, itemPosition));
+          scheduleRetryForKey(itemPosition, 'answer');
+          return;
+        }
+
+        void persistSingleMutation(itemPosition, 'answer', {
+          selectedOptionId: nextSelectedOptionId,
+          selectedOptionIds: nextSelection,
+          isMultiResponse: true,
+          sequenceRev: nextRev,
+          answerUpdatedAtMs: clickServerMs,
+        });
+        return;
+      }
+
       // Flag toggle: completely independent from answer state & submission!
       const nextFlagged = !base.flagged;
+      const baseSelection = normalizeSelectedOptionIds(
+        base.selectedOptionIds,
+        base.selectedOptionId,
+        orderedOptionIds
+      );
       const updated: AttemptResponseStateDTO = {
-        selectedOptionId: base.selectedOptionId,
+        selectedOptionId: baseSelection?.[0] ?? null,
+        selectedOptionIds: baseSelection,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: nowIso,
@@ -2434,7 +2638,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       const answerStillConfirmed = !pendingAnswerPositionsRef.current.includes(itemPosition);
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition,
-        selectedOptionId: base.selectedOptionId,
+        selectedOptionId: baseSelection?.[0] ?? null,
+        selectedOptionIds: baseSelection,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: nowIso,
@@ -2443,7 +2648,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         flagUpdatedAtMs: clickServerMs,
         answerConfirmed: answerStillConfirmed,
         flagConfirmed: false,
-        serverConfirmedOptionId: serverConfirmedOptionsRef.current[itemPosition] ?? null,
+        serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
+        serverConfirmedOptionIds: serverConfirmed,
       });
 
       clearRetryForKey(`flag:${itemPosition}`);
@@ -2472,6 +2678,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       clearRetryForKey,
       learnerId,
       persistSingleMutation,
+      removePendingPosition,
       scheduleRetryForKey,
     ]
   );
@@ -2665,7 +2872,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   };
 
   const answeredCount = useMemo(
-    () => items.filter((item) => Boolean(responses[item.itemPosition]?.selectedOptionId)).length,
+    () =>
+      items.filter((item) => {
+        const resp = responses[item.itemPosition];
+        return isQuestionAnswered(item.pickCount, resp?.selectedOptionIds, resp?.selectedOptionId);
+      }).length,
     [items, responses]
   );
   const unansweredCount = totalQuestions - answeredCount;
@@ -2678,7 +2889,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     if (!isFlatMock) return [];
     return items.filter((item) => {
       if (navFilter === 'unanswered') {
-        return !responses[item.itemPosition]?.selectedOptionId;
+        const resp = responses[item.itemPosition];
+        return !isQuestionAnswered(item.pickCount, resp?.selectedOptionIds, resp?.selectedOptionId);
       }
       if (navFilter === 'flagged') {
         return Boolean(responses[item.itemPosition]?.flagged);
@@ -2692,16 +2904,22 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return scenarioGroups.map((group) => {
       const visible = group.items.filter((item) => {
         if (navFilter === 'unanswered') {
-          return !responses[item.itemPosition]?.selectedOptionId;
+          const resp = responses[item.itemPosition];
+          return !isQuestionAnswered(
+            item.pickCount,
+            resp?.selectedOptionIds,
+            resp?.selectedOptionId
+          );
         }
         if (navFilter === 'flagged') {
           return Boolean(responses[item.itemPosition]?.flagged);
         }
         return true;
       });
-      const answeredInGroup = group.items.filter((item) =>
-        Boolean(responses[item.itemPosition]?.selectedOptionId)
-      ).length;
+      const answeredInGroup = group.items.filter((item) => {
+        const resp = responses[item.itemPosition];
+        return isQuestionAnswered(item.pickCount, resp?.selectedOptionIds, resp?.selectedOptionId);
+      }).length;
       return {
         ...group,
         visibleItems: visible,
@@ -2716,6 +2934,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const currentResponse = responses[currentItem?.itemPosition ?? 0] ?? {
     selectedOptionId: null,
+    selectedOptionIds: null,
     flagged: false,
     sequenceRev: 0,
     updatedAt: null,
@@ -2754,12 +2973,19 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
     for (const pos of pendingAnswerPositions) {
-      const localOpt = responses[pos]?.selectedOptionId ?? null;
-      if (localOpt === null) continue;
-      const serverOpt = serverConfirmedOptionsRef.current[pos] ?? null;
-      if (serverOpt === null) {
+      const resp = responses[pos];
+      const localSelection = normalizeSelectedOptionIds(
+        resp?.selectedOptionIds,
+        resp?.selectedOptionId
+      );
+      const serverConfirmed = serverConfirmedOptionIdsRef.current[pos] ?? null;
+      const diffKind = classifyUnsavedAnswerForPosition({
+        localSelection,
+        serverConfirmedSelection: serverConfirmed,
+      });
+      if (diffKind === 'blank') {
         blankNumbers.push(pos + 1);
-      } else if (serverOpt !== localOpt) {
+      } else if (diffKind === 'earlier') {
         earlierNumbers.push(pos + 1);
       }
     }
@@ -2784,11 +3010,23 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const renderNavItemButton = (item: AttemptItemDTO) => {
     const resp = responses[item.itemPosition];
-    const isAnswered = Boolean(resp?.selectedOptionId);
+    const itemPickCount = normalizePickCount(item.pickCount);
+    const selectedCount = countSelectedOptions(resp?.selectedOptionIds, resp?.selectedOptionId);
+    const isAnswered = isQuestionAnswered(
+      itemPickCount,
+      resp?.selectedOptionIds,
+      resp?.selectedOptionId
+    );
     const isFlagged = Boolean(resp?.flagged);
     const isCurrent = item.itemPosition === currentPosition;
+    const isPartialMulti =
+      itemPickCount !== null && selectedCount > 0 && selectedCount < itemPickCount;
     const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
-      isAnswered ? 'answered' : 'unanswered'
+      isAnswered
+        ? 'answered'
+        : isPartialMulti
+          ? `unanswered (${selectedCount} of ${itemPickCount} selected)`
+          : 'unanswered'
     }${isFlagged ? ', flagged' : ''}`;
     return (
       <button
@@ -2827,18 +3065,36 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const renderReviewJumpButton = (item: AttemptItemDTO) => {
     const resp = responses[item.itemPosition];
-    const chosenOption = resp?.selectedOptionId
-      ? item.options.find((o) => o.optionId === resp.selectedOptionId)
-      : null;
-    const isAnswered = Boolean(resp?.selectedOptionId);
+    const itemPickCount = normalizePickCount(item.pickCount);
+    const selectedCount = countSelectedOptions(resp?.selectedOptionIds, resp?.selectedOptionId);
+    const isAnswered = isQuestionAnswered(
+      itemPickCount,
+      resp?.selectedOptionIds,
+      resp?.selectedOptionId
+    );
+    const isPartialMulti =
+      itemPickCount !== null && selectedCount > 0 && selectedCount < itemPickCount;
+    const { selectedLetters } = isAnswered
+      ? resolveItemLetters({
+          options: item.options,
+          selectedOptionId: resp?.selectedOptionId,
+          selectedOptionIds: resp?.selectedOptionIds,
+        })
+      : { selectedLetters: [] };
+    const selectedLetterBadge =
+      selectedLetters.length > 0 ? formatDisplayLettersCompact(selectedLetters) : null;
+    const selectedLetterAria =
+      selectedLetters.length > 0 ? formatDisplayLettersProse(selectedLetters) : null;
     const isCurrent = item.itemPosition === currentPosition;
     const isFlagged = Boolean(resp?.flagged);
     const isPendingLocal = pendingAnswerPositions.includes(item.itemPosition);
     const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
-      chosenOption
-        ? `answered, selected ${chosenOption.displayLetter}`
-        : isAnswered
-          ? 'answered'
+      isAnswered
+        ? selectedLetterAria
+          ? `answered, selected ${selectedLetterAria}`
+          : 'answered'
+        : isPartialMulti
+          ? `unanswered (${selectedCount} of ${itemPickCount} selected)`
           : 'unanswered'
     }${isFlagged ? ', flagged' : ''}${isPendingLocal ? ', not saved yet' : ''}`;
     return (
@@ -2853,18 +3109,20 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         className={`inline-flex min-h-11 min-w-[4rem] items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${isCurrent ? 'ring-1 ring-accent' : ''} ${
           isPendingLocal
             ? 'border-bad bg-raised text-ink hover:border-ink-muted'
-            : isFlagged
-              ? isAnswered
-                ? 'border-warn bg-raised text-ink hover:border-ink-muted'
-                : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
-              : isAnswered
-                ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
-                : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
+            : isPartialMulti
+              ? 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
+              : isFlagged
+                ? isAnswered
+                  ? 'border-warn bg-raised text-ink hover:border-ink-muted'
+                  : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
+                : isAnswered
+                  ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
+                  : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
         }`}
       >
         <span>{item.itemPosition + 1}</span>
-        {chosenOption ? (
-          <span className="text-ink-muted">{chosenOption.displayLetter}</span>
+        {isAnswered && selectedLetterBadge ? (
+          <span className="text-ink-muted">{selectedLetterBadge}</span>
         ) : isAnswered ? (
           <span aria-hidden="true" className="size-1.5 rounded-full bg-ink-muted" />
         ) : null}
@@ -3323,52 +3581,26 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </p>
                 )}
 
-                <fieldset className="mt-6 min-w-0 disabled:opacity-50" disabled={isInteractionDisabled}>
-                  <legend className="sr-only">
-                    Select one best answer for Question {currentItem.itemPosition + 1}
-                  </legend>
-                  <div className="space-y-3">
-                    {currentItem.options.map((opt) => {
-                      const isSelected = currentResponse.selectedOptionId === opt.optionId;
-                      return (
-                        <label
-                          key={opt.optionId}
-                          data-testid={`option-${opt.displayLetter}`}
-                          data-option-id={opt.optionId}
-                          className="choice"
-                        >
-                          <input
-                            type="radio"
-                            name={`question-${currentItem.itemPosition}`}
-                            value={opt.optionId}
-                            checked={isSelected}
-                            disabled={isInteractionDisabled}
-                            onChange={() =>
-                              applyLocalResponseMutation(currentItem.itemPosition, {
-                                kind: 'select_option',
-                                optionId: opt.optionId,
-                              })
-                            }
-                          />
-                          <span
-                            className={`text-ui font-semibold ${
-                              isSelected ? 'text-ink' : 'text-ink-muted'
-                            }`}
-                          >
-                            {opt.displayLetter}.
-                          </span>
-                          <div className="min-w-0 flex-1 text-ui text-ink">
-                            <PlainMarkdown
-                              text={opt.textMarkdown}
-                              allowLinks={false}
-                              headingBaseLevel={3}
-                            />
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
+                <AttemptQuestionChoices
+                  itemPosition={currentItem.itemPosition}
+                  pickCount={currentItem.pickCount}
+                  options={currentItem.options}
+                  selectedOptionId={currentResponse.selectedOptionId}
+                  selectedOptionIds={currentResponse.selectedOptionIds}
+                  disabled={isInteractionDisabled}
+                  onSelectSingle={(optionId) =>
+                    applyLocalResponseMutation(currentItem.itemPosition, {
+                      kind: 'select_option',
+                      optionId,
+                    })
+                  }
+                  onToggleMulti={(optionId) =>
+                    applyLocalResponseMutation(currentItem.itemPosition, {
+                      kind: 'toggle_multi_option',
+                      optionId,
+                    })
+                  }
+                />
 
                 {/* Footer Controls */}
                 <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
