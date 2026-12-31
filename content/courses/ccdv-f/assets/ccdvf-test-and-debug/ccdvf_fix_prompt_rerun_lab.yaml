@@ -51,7 +51,7 @@ lab:
     options:
       - { id: all_good, label: "The 3 cases pass, and nothing else is wrong" }
       - { id: hidden, label: "The 3 cases pass, but a problem stays hidden" }
-      - { id: still_fails, label: "The 3 cases still fail" }
+      - { id: still_fails, label: "Some of the 3 cases still fail" }
   rows:
     - id: failing_3
       title: "The 3 failing cases, first run"

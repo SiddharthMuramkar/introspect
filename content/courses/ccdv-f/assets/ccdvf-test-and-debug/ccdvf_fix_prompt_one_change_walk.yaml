@@ -45,8 +45,8 @@ stages:
       - choice_id: examples_without_rule
         label: "Keep the sentence. Add Monday's 50 messages with the right mark for each one"
         consequence_markdown: >
-          Monday's messages are right now. On Tuesday, new messages come in that look like none of them,
-          and Claude guesses again. The prompt is also much longer, so each request costs more.
+          Monday's messages are correct now. On Tuesday, new messages come in that look like none of
+          them, and Claude guesses again. The prompt is also much longer, so each request costs more.
         tradeoff_note: "Examples can support a rule. They can't replace it."
         risk_level: medium
         next_stage_id: stage_narrow_reading

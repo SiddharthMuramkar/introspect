@@ -18,10 +18,10 @@ tutor_notes: >
   Ask what the team knows about the 44 cases that haven't run. The six difficult ones have five good
   runs each, so luck is not the biggest question now.
 prompt_markdown: >-
-  A cheese shop lets Claude sort its orders. Anthropic will retire the model in two months, so the team tests
-  a newer one. It has 50 saved cases. It runs the six most difficult ones with the newer model, five
-  times each, and all these runs pass. The other cases haven't run with the newer model yet. What should
-  the team do next?
+  A cheese shop lets Claude sort its orders. Anthropic will retire the model in two months, so the
+  team tests a newer one. The team has 50 saved cases. It runs the six most difficult ones with the
+  newer model, five times each, and all these runs pass. The other cases haven't run with the newer
+  model yet. What should the team do next?
 options:
   - option_id: opt_t3h9y6cl
     label: "Switch to the newer model now, because the most difficult cases pass"
