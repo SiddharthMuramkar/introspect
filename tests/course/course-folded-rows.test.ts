@@ -949,7 +949,8 @@ describe('Issue #82 — Fold the Course into five plain rows', () => {
         ...buildDto(examDomains, mockExams),
         course: courseMeta,
       };
-      const firstDomainId = examDomains[0].domainId;
+      // With no Lessons yet, there is no next step, so every row stays folded.
+      const firstDomainId = course.expectedLessonCount > 0 ? examDomains[0].domainId : null;
       expect(resolveOpenExamDomainId(dto), `${course.examCode} first open domain`).toBe(
         firstDomainId
       );

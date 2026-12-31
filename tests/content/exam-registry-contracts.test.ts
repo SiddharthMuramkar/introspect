@@ -119,7 +119,7 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
         widgetPrefix: 'ccdvf_',
         shortName: 'Developer – Foundations',
         fullName: 'Claude Certified Developer – Foundations',
-        acceptedAliases: ['CCDV-F'],
+        acceptedAliases: ['CCDV-F', 'ccdv-f-v1.1'],
         testOnly: false,
       },
       {
@@ -243,6 +243,8 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
       ['ccdv-f', 'ccdv-f'],
       ['CCDV-F', 'ccdv-f'],
       [' ccdv-f ', 'ccdv-f'],
+      ['ccdv-f-v1.1', 'ccdv-f'],
+      ['CCDV-F-V1.1', 'ccdv-f'],
       ['ccar-p', 'ccar-p'],
       ['CCAR-P', 'ccar-p'],
       ['ccdv-p', 'ccdv-p'],
@@ -268,7 +270,7 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
       'cca-p',
       'ccar-f-v1.1',
       'ccar-f-v2.0',
-      'ccdv-f-v1.1',
+      'ccdv-f-v1.0',
       'ccar-p-v1.1',
       'ccdv-p-v1.0',
       'demo-f-v1.0',
@@ -595,7 +597,10 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
 describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') & unknown throws", () => {
   it("registers ('demo-f', '1.0') in test env with all pinned values and excludes it from listProductionExamContracts()", () => {
     const production = listProductionExamContracts();
-    expect(production.map((c) => `${c.examCode}@${c.guideVersion}`)).toEqual(['ccar-f@1.2']);
+    expect(production.map((c) => `${c.examCode}@${c.guideVersion}`)).toEqual([
+      'ccar-f@1.2',
+      'ccdv-f@1.1',
+    ]);
     expect(production.some((c) => c.examCode === 'demo-f')).toBe(false);
 
     const demo = getExamContract('demo-f', '1.0');
@@ -733,7 +738,7 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
 
   it("rejects ('demo-f', '1.0') outside NODE_ENV === 'test' and throws on unregistered pairs", () => {
     // Registered production codes whose real contracts arrive in later specs must throw
-    expect(() => getExamContract('ccdv-f', '1.1')).toThrow(UnknownExamContractError);
+    expect(() => getExamContract('ccdv-f', '1.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-p', '1.1')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccdv-p', '1.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-f', '1.1')).toThrow(UnknownExamContractError);
@@ -741,7 +746,8 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(() => getExamContract('ccar-f', '')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('demo-f', '2.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('unknown-exam', '1.0')).toThrow(UnknownExamCodeError);
-    expect(hasExamContract('ccdv-f', '1.1')).toBe(false);
+    expect(hasExamContract('ccdv-f', '1.1')).toBe(true);
+    expect(hasExamContract('ccdv-f', '1.0')).toBe(false);
     expect(hasExamContract('ccar-f', '9.9')).toBe(false);
 
     // Outside test env, demo-f throws UnknownExamCodeError and production list stays identical
@@ -751,6 +757,7 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(hasExamContract('demo-f', '1.0')).toBe(false);
     expect(listProductionExamContracts().map((c) => `${c.examCode}@${c.guideVersion}`)).toEqual([
       'ccar-f@1.2',
+      'ccdv-f@1.1',
     ]);
   });
 });

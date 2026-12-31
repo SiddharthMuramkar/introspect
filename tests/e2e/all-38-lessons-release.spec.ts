@@ -482,7 +482,7 @@ async function verifyCourseLessonsWalk(params: {
   expect(p75).toBeLessThanOrEqual(maxAllowedP75Ms);
 }
 
-for (const course of resolveSweepCourses()) {
+for (const course of resolveSweepCourses().filter((c) => c.expectedLessonCount > 0)) {
   if (course.examCode === 'ccar-f') {
     test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-signup E2E (ccar-f)', () => {
       let fixtureCleanup: (() => Promise<void>) | null = null;

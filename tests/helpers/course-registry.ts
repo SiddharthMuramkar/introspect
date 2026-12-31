@@ -10,6 +10,7 @@ import { computeChunkSha256 } from '@/lib/lesson/citations';
  * and content-sweep checks (#210).
  *
  * - Pins Architect Foundations (`ccar-f`) to exact 38 Lessons, 152 Steps, and 114 recall twins.
+ * - Registers hidden Developer Foundations (`ccdv-f`), whose expected counts grow with each Topic (#232).
  * - Registers test-only `demo-f` (`tests/fixtures/demo-f`, outside `content/`) ONLY when the
  *   non-production test-adapter gate (`NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`,
  *   always off in `NODE_ENV === 'production'` or `VERCEL_ENV` `'production'`/`'preview'`) is on.
@@ -57,6 +58,25 @@ export const CCAR_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   e2eNamespacePrefix: 'ns-e2e-ccar-f',
 } as const;
 
+export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
+  examCode: 'ccdv-f',
+  aliases: ['CCDV-F', 'ccdv-f-v1.1'],
+  label: 'Developer – Foundations',
+  contentDirRel: 'content/courses/ccdv-f',
+  manifestRelPath: 'content/courses/ccdv-f/release-manifest.yaml',
+  syllabusRelPath: 'content/courses/ccdv-f/syllabus.yaml',
+  lessonsDirRel: 'content/courses/ccdv-f/lessons',
+  assetsDirRel: 'content/courses/ccdv-f/assets',
+  expectedLessonCount: 0,
+  expectedStepCount: 0,
+  expectedTwinCount: 0,
+  expectsRealPrivateFiles: false,
+  isHidden: true,
+  isTestOnly: false,
+  e2eReleasePrefix: 'rel-e2e-ccdv-f',
+  e2eNamespacePrefix: 'ns-e2e-ccdv-f',
+} as const;
+
 export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   examCode: 'demo-f',
   aliases: ['DEMO-F'],
@@ -78,6 +98,7 @@ export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
 
 const ALL_SWEEP_COURSE_ENTRIES: readonly CourseSweepEntry[] = [
   CCAR_F_COURSE_SWEEP_ENTRY,
+  CCDV_F_COURSE_SWEEP_ENTRY,
   DEMO_F_COURSE_SWEEP_ENTRY,
 ] as const;
 
@@ -108,7 +129,9 @@ export function listRegisteredSweepCourses(options?: {
 }): readonly CourseSweepEntry[] {
   const env = options?.env ?? process.env;
   const includeTestOnly = !options?.excludeTestOnly && isCourseRegistryTestAdapterEnabled(env);
-  return includeTestOnly ? ALL_SWEEP_COURSE_ENTRIES : [CCAR_F_COURSE_SWEEP_ENTRY];
+  return includeTestOnly
+    ? ALL_SWEEP_COURSE_ENTRIES
+    : ALL_SWEEP_COURSE_ENTRIES.filter((entry) => !entry.isTestOnly);
 }
 
 function matchRegisteredEntry(
@@ -248,8 +271,7 @@ export function buildFixtureStepSourcesForLessons(
     };
   }>
 ): SelectedStepSources[] {
-  const guideDocSlug =
-    examCode === 'demo-f' ? 'exam-guide/demo-f-v1.0' : `exam-guide/${examCode}-v1.0`;
+  const guideDocSlug = `exam-guide/${examCode}-v${examCode === 'ccdv-f' ? '1.1' : '1.0'}`;
   const docsDocSlug = 'platform/streaming';
   const docsUrl = 'https://platform.claude.com/docs/en/build-with-claude/streaming';
   const guideUrl = 'https://platform.claude.com/docs/en/build-with-claude/overview';

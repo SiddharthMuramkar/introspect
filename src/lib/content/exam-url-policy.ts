@@ -16,6 +16,7 @@ import {
   DEMO_F_EXAM_GUIDE_PDF_URL,
   EXAM_GUIDE_PDF_URLS_BY_EXAM,
   PRODUCTION_EXAM_GUIDE_PDF_URLS,
+  isHelpCenterArticleUrl,
   isTestGuideUrlGateEnabled,
   type ExternalSourceAttribution,
   type GuideUrlGateEnv,
@@ -226,7 +227,7 @@ function isAnthropicOrMcpHostPath(parsed: URL): boolean {
   ) {
     return true;
   }
-  return false;
+  return isHelpCenterArticleUrl(parsed);
 }
 
 function matchesAnySubtreeRule(
@@ -277,6 +278,7 @@ function isCcarFExplicitlyForbiddenPlatformPath(parsed: URL, decodedPath: string
 
 function defaultGuideVersionForExam(examCode: ExamCode): string | null {
   if (examCode === 'ccar-f') return '1.2';
+  if (examCode === 'ccdv-f') return '1.1';
   if (examCode === 'demo-f') return '1.0';
   return null;
 }
@@ -326,7 +328,7 @@ function resolvePolicyManifestForExam(
 }
 
 export interface ExamUrlPolicyOptions {
-  /** Guide version for contract lookup (defaults to '1.2' for ccar-f, '1.0' for demo-f). */
+  /** Guide version for contract lookup (defaults to '1.2' for ccar-f, '1.1' for ccdv-f, '1.0' for demo-f). */
   guideVersion?: string;
   /** Optional explicit contract override (used by validateCorpusManifest and synthetic exam tests). */
   contract?: PolicyExamContractLike | null;
@@ -523,6 +525,12 @@ export function evaluateIndexedCorpusUrl(
         reason: `External page "${part1.baseUrl}" is disallowed for ccar-f`,
       };
     }
+    if (isHelpCenterArticleUrl(part1.parsed)) {
+      return {
+        allowed: false,
+        reason: `Help Center article "${part1.baseUrl}" is disallowed for ccar-f`,
+      };
+    }
     if (isCcarFExplicitlyForbiddenPlatformPath(part1.parsed, part1.decodedPath)) {
       return {
         allowed: false,
@@ -611,7 +619,7 @@ export function isAllowedIndexedCorpusUrl(
  *   and minus all other exams' guide PDFs.
  * - Accepts allowed Anthropic/MCP docs (including non-manifest pages) and approved outside
  *   pages (both indexable and `linkOnly: true`) on non-`ccar-f` exams.
- * - For `ccar-f`, explicitly rejects ALL approved outside pages and all five previously-leaking
+ * - For `ccar-f`, explicitly rejects ALL approved outside pages, Help Center articles and all five previously-leaking
  *   platform URLs alongside contract off-limits subtrees and other exams' guides, while keeping
  *   untouched non-manifest Anthropic/MCP links valid so #203 hashes stay unchanged.
  *
@@ -681,6 +689,12 @@ export function evaluateReferenceUrl(
       return {
         allowed: false,
         reason: `External page "${part1.baseUrl}" is disallowed for ccar-f`,
+      };
+    }
+    if (isHelpCenterArticleUrl(part1.parsed)) {
+      return {
+        allowed: false,
+        reason: `Help Center article "${part1.baseUrl}" is disallowed for ccar-f`,
       };
     }
     if (isCcarFExplicitlyForbiddenPlatformPath(part1.parsed, part1.decodedPath)) {

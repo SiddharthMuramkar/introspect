@@ -959,7 +959,7 @@ function normalizeUnnumberedGuideHeading(text: string): string {
 }
 
 function isUnnumberedGuideRunningHeaderOrPageNumber(trimmedLine: string): boolean {
-  if (/^claude\s+certification\s+program(?:\s*[|·•–—-]\s*exam\s+guide)?$/i.test(trimmedLine)) {
+  if (/^claude\s+certification\s+program(?:\s*[|·•–—-]?\s*exam\s+guide)?$/i.test(trimmedLine)) {
     return true;
   }
   if (/^exam\s+guide$/i.test(trimmedLine)) {

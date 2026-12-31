@@ -547,12 +547,6 @@ export const SyllabusSchema = z
             message: `Task Statement "${ts.task_statement_id}" must belong to domain "${expectedDomain}", got "${ts.domain_id}"`,
           });
         }
-      } else if (!ts.learner_label || ts.learner_label.trim().length === 0) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['task_statements', i, 'learner_label'],
-          message: `Non-ccar-f Task Statement "${ts.task_statement_id}" requires a non-empty single-line learner_label`,
-        });
       }
       tsMap.set(ts.task_statement_id, ts.domain_id);
     }

@@ -1,0 +1,198 @@
+import { getExamContract } from '@/lib/content/exam-contracts';
+import type { ChunkDocument } from '@/lib/pinecone/chunker';
+import type { RetrievedChunk } from '@/lib/pinecone/client';
+import { ingestCorpus } from '@/lib/pinecone/ingest';
+
+/** Namespace named in `content/courses/ccdv-f/release-manifest.yaml`. */
+export const CCDV_F_NAMESPACE = 'ccdv-f-knowledge-v1-1';
+
+/** One line per page, exactly as `pdftotext -layout` prints it. */
+const RUNNING_HEADER =
+  'Claude Certification Program                                                    Exam guide';
+
+/** Made-up text for the skills that the golden queries ask about. No official wording. */
+const SKILL_TEXT: Readonly<Record<string, string>> = {
+  'ccdvf-architecture-and-runtime-selection':
+    'Decide when a developer should use a fixed workflow instead of an autonomous agent loop.',
+  'ccdvf-messages-api-mechanics':
+    'Covers streaming, vision, prompt caching and stop reasons in requests.',
+  'ccdvf-integration-resilience':
+    'Covers error classes, streaming events and Files API defects.',
+  'ccdvf-claude-code-operation':
+    'Covers Claude Code surfaces, settings and permission modes.',
+  'ccdvf-claude-code-customization-and-extension':
+    'Covers the extension mechanisms of Claude Code, such as hooks and plugins.',
+  'ccdvf-prompt-injection-and-jailbreak-defense':
+    'Covers prompt injection defense for text from strangers.',
+  'ccdvf-deterministic-guardrails-and-least-privilege':
+    'Covers deterministic guardrails that hold whatever the prompt says.',
+  'ccdvf-api-key-and-credential-handling':
+    'Covers API key handling for each environment, and a test of what a leaked key can do.',
+  'ccdvf-tool-design-and-response-shaping': 'Covers tool design with short, useful results.',
+  'ccdvf-mcp-server-development-and-integration':
+    'Covers MCP server development over stdio and HTTP.',
+  'ccdvf-capability-mechanism-selection':
+    'Separate a built-in tool, a custom tool, a skill and an MCP server by who maintains it.',
+};
+
+/**
+ * Synthetic page-separated (`\f`) layout text with sections `1.` through `15.` of the v1.1 guide.
+ * Every `DROPPED` line belongs to a section that must never reach the index.
+ */
+export function buildCcdvFGuideLayoutText(): string {
+  const contract = getExamContract('ccdv-f', '1.1');
+  const domainBlock = (n: number): string[] => {
+    const domain = contract.examDomains[n - 1];
+    return [
+      `Domain ${n}: ${domain.title} (${domain.weightPercent}%)`,
+      '',
+      `Intro prose for area ${n}.`,
+      '',
+      ...contract.taskStatements
+        .filter((ts) => ts.domainId === domain.domainId)
+        .flatMap((ts) => [
+          ts.title,
+          '',
+          SKILL_TEXT[ts.taskStatementId] ?? `Made-up detail for ${ts.learner_label}.`,
+          '',
+        ]),
+    ];
+  };
+  const pages: string[][] = [
+    ['1. Introduction', 'DROPPED introduction.', '2. Purpose of the Certification', 'DROPPED purpose.'],
+    [
+      '3. Intended Audience',
+      'DROPPED audience.',
+      '4. Exam Details at a Glance',
+      'Number of items         70, of which 60 are scored and 10 are unscored questions',
+      'Time limit              120 minutes',
+      'Passing score           Scaled passing score of 720 on a scale of 100 to 1,000',
+      '5. Exam Content Outline (Blueprint)',
+      'The blueprint lists eight areas and their weights.',
+    ],
+    [...domainBlock(1), ...domainBlock(2)],
+    [...domainBlock(3), ...domainBlock(4), ...domainBlock(5)],
+    [...domainBlock(6), ...domainBlock(7), ...domainBlock(8)],
+    [
+      '6. How to Prepare',
+      'Practice the choice between a workflow and an agent with small projects.',
+      '7. Sample Questions',
+      'DROPPED samples intro.',
+      'Sample 1',
+      'DROPPED sample one.',
+      'Sample 2',
+      'DROPPED sample two.',
+      'Sample 3',
+      'DROPPED sample three.',
+    ],
+    [
+      'Answer key and rationale',
+      'DROPPED rationale.',
+      '8. How the Exam Is Scored',
+      'The scaled passing score is 720. Unscored questions do not change the scaled score.',
+      '9. Registration and Scheduling',
+      'DROPPED registration.',
+    ],
+    [
+      '10. Exam Day',
+      'DROPPED exam day.',
+      '11. Retake Policy',
+      'DROPPED retakes.',
+      '12. Accommodations',
+      'DROPPED accommodations.',
+      '13. Exam Security',
+      'DROPPED security.',
+      '14. Validity and Renewal',
+      'DROPPED validity.',
+      '15. Document Control',
+      'DROPPED document control.',
+    ],
+  ];
+  return pages.map((lines) => [...lines, '', RUNNING_HEADER].join('\n')).join('\n\f');
+}
+
+/** Short made-up pages for the 6 core docs. Headings give each chunk a valid section anchor. */
+const CORE_DOC_MARKDOWN: Readonly<Record<string, string>> = {
+  'agent-sdk/agent-loop': `# Agent loop
+
+## How the loop runs
+
+The loop sends your prompt, runs each client-executed tool that Claude asks for, and matches every \`tool_result\` to its \`tool_use_id\` before the next request.
+`,
+  'agent-sdk/overview': `# Agent SDK overview
+
+## What the SDK gives you
+
+The SDK runs the same loop as Claude Code inside your own program.
+`,
+  'platform/handling-stop-reasons': `# Handling stop reasons
+
+## The stop_reason values
+
+The Messages API can return these \`stop_reason\` values: \`tool_use\`, \`end_turn\`, \`max_tokens\`, \`pause_turn\` and \`refusal\`.
+`,
+  'platform/handle-tool-calls': `# Handle tool calls
+
+## Report an error with is_error
+
+When a tool execution failed, report it back to Claude in a \`tool_result\` block with \`is_error\` set to true.
+`,
+  'platform/how-tool-use-works': `# How tool use works
+
+## The client-executed tool loop
+
+Preserve the assistant \`tool_use\` blocks in the history, and match each \`tool_result\` block to its \`tool_use_id\` in the next user message.
+`,
+  'anthropic-research/building-effective-agents': `# Building effective agents
+
+## When to use a workflow or an agent
+
+A developer should use a fixed workflow when the steps are known, and an autonomous agent loop when they are not.
+`,
+};
+
+/**
+ * Runs the real ingest path for `ccdv-f` over all 7 seeded docs with a fixture fetcher and a
+ * capturing transport, so nothing touches the network or Pinecone.
+ */
+export async function buildCcdvFFixtureChunks(): Promise<{
+  documents: ChunkDocument[];
+  chunks: RetrievedChunk[];
+}> {
+  const documents: ChunkDocument[] = [];
+  await ingestCorpus({
+    examCode: 'ccdv-f',
+    namespace: CCDV_F_NAMESPACE,
+    fetcher: {
+      fetchExamGuidePdfText: async () => buildCcdvFGuideLayoutText(),
+      fetchMarkdown: async (entry) => CORE_DOC_MARKDOWN[entry.docSlug],
+    },
+    transport: {
+      upsertDocuments: async (batch) => {
+        documents.push(...batch);
+        return { upsertedCount: batch.length };
+      },
+    },
+  });
+  const chunks = documents.map((doc) => ({
+    id: doc._id,
+    score: null,
+    chunkText: doc.chunk_text,
+    headingPath: doc.heading_path,
+    sectionKey: doc.section_key,
+    docSlug: doc.doc_slug,
+    sourcePortal: doc.source_portal,
+    examDomains: doc.exam_domains,
+    taskStatements: doc.task_statements,
+    productArea: doc.product_area,
+    scopeStatus: doc.scope_status,
+    symbols: doc.symbols,
+    citationUrl: doc.citation_url,
+    docTitle: doc.doc_title,
+    docVersion: doc.doc_version,
+    chunkIndex: doc.chunk_index,
+    chunkCount: doc.chunk_count,
+    ...(doc.pdf_page ? { pdfPage: doc.pdf_page } : {}),
+  }));
+  return { documents, chunks };
+}

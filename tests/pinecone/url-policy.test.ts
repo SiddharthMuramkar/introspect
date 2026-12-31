@@ -221,6 +221,39 @@ describe('Part 1 client-safe shared official allowlist & attribution registry (s
   });
 });
 
+describe('Help Center articles (support.claude.com, #232)', () => {
+  const article = 'https://support.claude.com/en/articles/12345678-made-up-article';
+  const bad = [
+    'http://support.claude.com/en/articles/12345678-made-up-article',
+    'https://user:pass@support.claude.com/en/articles/12345678-made-up-article',
+    'https://support.claude.com:8443/en/articles/12345678-made-up-article',
+    'https://support.claude.com/en/collections/12345678-made-up-collection',
+    'https://support.claude.com/fr/articles/12345678-made-up-article',
+    'https://support.claude.com.example.com/en/articles/12345678-made-up-article',
+    'https://support.claude.com/en/articles/%2e%2e/collections/1',
+    'https://support.claude.com/en/articles/%E0%A4%A',
+    'https://support.claude.com/en/articles/topic-tests/tt-1.yaml',
+  ];
+
+  it('accepts only HTTPS English articles in the shared allowlist', () => {
+    expect(isAllowedOfficialUrl(article)).toBe(true);
+    expect(isAllowedOfficialUrl(`${article}#a-heading`)).toBe(true);
+    for (const url of bad) expect(isAllowedOfficialUrl(url), url).toBe(false);
+  });
+
+  it('accepts them as reference links on every exam except ccar-f, which stays at its 47 docs', () => {
+    for (const exam of ['ccdv-f', 'ccar-p', 'ccdv-p', 'demo-f']) {
+      expect(isAllowedReferenceUrl(article, exam), exam).toBe(true);
+      for (const url of bad) expect(isAllowedReferenceUrl(url, exam), `${exam} ${url}`).toBe(false);
+      // Indexing still needs an entry in the exam's own corpus manifest
+      expect(isAllowedIndexedCorpusUrl(article, exam), exam).toBe(false);
+    }
+    expect(evaluateReferenceUrl(article, 'ccar-f')).toMatchObject({ allowed: false });
+    expect(evaluateIndexedCorpusUrl(article, 'ccar-f')).toMatchObject({ allowed: false });
+    expect(getDefaultCcarFContract().corpusManifest).toHaveLength(47);
+  });
+});
+
 describe('Part 2 server-only per-exam URL policy (src/lib/content/exam-url-policy.ts)', () => {
   it('never imports Next.js "server-only" so tsx CLI scripts run cleanly', () => {
     const source = fs.readFileSync(

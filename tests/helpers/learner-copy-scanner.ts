@@ -958,7 +958,8 @@ function resolveExamWordPatternsForCourse(
   if (guideVersion && hasExamContract(examCode, guideVersion)) {
     return getExamContract(examCode, guideVersion).examWordPatterns;
   }
-  const fallbackVersion = examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : '';
+  const fallbackVersion =
+    examCode === 'ccar-f' ? '1.2' : examCode === 'ccdv-f' ? '1.1' : examCode === 'demo-f' ? '1.0' : '';
   if (fallbackVersion && hasExamContract(examCode, fallbackVersion)) {
     return getExamContract(examCode, fallbackVersion).examWordPatterns;
   }

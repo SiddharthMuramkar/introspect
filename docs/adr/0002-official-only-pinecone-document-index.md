@@ -34,3 +34,9 @@ A **Lesson** used to give the **Tutor** up to 16 passages of the pages it lists,
 - Approved outside sources are added alongside Anthropic and MCP documentation:
   - **Exact indexed pages (must store license and credit metadata, displayed on source cards when present):** OWASP Top 10 for Large Language Model Applications, NIST AI Risk Management Framework (AI RMF) and its Generative AI Profile, and AWS circuit breaker architecture guidance.
   - **Link-only pages (allowed as reference links, never indexed as excerpts):** Google SRE Book and Microsoft Azure architecture guidance.
+
+## Amended for Developer – Foundations (2026-12-31, [#232](https://github.com/SiddharthMuramkar/introspect/issues/232))
+
+- Claude Help Center articles (`https://support.claude.com/en/articles/`) are now an official source, next to the Anthropic and MCP documentation. Other parts of that site stay out.
+- They follow the same link rules as the other official sites: HTTPS only, no sign-in details or port in the link, and no authored or graded content. An article is indexed only when it's in the **Exam**'s own list of pages.
+- Architect – Foundations doesn't use them. It stays at its 47 pages.

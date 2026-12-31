@@ -6,6 +6,7 @@ import {
   type ReservedWidgetIdPrefix,
 } from './exam-registry';
 import {
+  CCDV_F_EXAM_GUIDE_PDF_URL,
   DEMO_F_EXAM_GUIDE_PDF_URL,
   EXAM_GUIDE_V1_2_PDF_URL,
 } from '../lesson/official-urls';
@@ -44,6 +45,8 @@ export interface ExamContractDomain {
   readonly code?: string;
   readonly title: string;
   readonly weightPercent: number;
+  /** One-word Exam Domain bar label from the exam spec, when it names one. */
+  readonly barLabel?: string;
   readonly plainLabel: string;
   readonly displayOrder: number;
   /**
@@ -139,7 +142,12 @@ export interface ExamMockShape {
   readonly scenariosPerMock: number | null;
   readonly itemsPerScenario: number | null;
   readonly totalMockItems: number;
+  /** Active questions per Exam Domain on every Mock Exam not listed in `domainSplitByFormId`. */
   readonly domainSplit: Readonly<Record<string, number>>;
+  /** Exact per-form splits, for exams whose Mock Exams do not all share one split. */
+  readonly domainSplitByFormId?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** Minimum active questions per Task Statement across all Mock Exams combined. */
+  readonly minMockItemsPerTaskStatement?: number;
   readonly allowsMultipleResponse: boolean;
   readonly requiredTaskStatementsPerMock: readonly string[];
 }
@@ -381,6 +389,131 @@ const DEMO_F_CORPUS_MANIFEST: readonly CuratedDocEntry[] = [
     productArea: 'anthropic-api',
     scopeStatus: 'core',
     kind: 'markdown',
+  },
+] as const;
+
+/**
+ * Seeded server-only corpus manifest for `('ccdv-f', '1.1')`: the v1.1 Exam Guide plus the 6 core docs
+ * that the Shared Lessons `topic-1-1-lesson-1` and `topic-1-1-lesson-2` cite (#232).
+ */
+const CCDV_F_CORPUS_MANIFEST: readonly CuratedDocEntry[] = [
+  {
+    docSlug: 'exam-guide/ccdv-f-v1.1',
+    docTitle: 'Claude Certified Developer – Foundations Exam Guide (v1.1)',
+    sourceUrl: CCDV_F_EXAM_GUIDE_PDF_URL,
+    canonicalUrl: CCDV_F_EXAM_GUIDE_PDF_URL,
+    sourcePortal: 'exam_guide',
+    examDomains: [
+      'ccdvf-d1',
+      'ccdvf-d2',
+      'ccdvf-d3',
+      'ccdvf-d4',
+      'ccdvf-d5',
+      'ccdvf-d6',
+      'ccdvf-d7',
+      'ccdvf-d8',
+    ],
+    taskStatements: [
+      'ccdvf-architecture-and-runtime-selection',
+      'ccdvf-agent-sdk-construction-and-hooks',
+      'ccdvf-agent-pattern-diagnosis',
+      'ccdvf-messages-api-mechanics',
+      'ccdvf-application-boundary-and-surface-behavior',
+      'ccdvf-configuration-and-sdlc-integration',
+      'ccdvf-integration-resilience',
+      'ccdvf-claude-code-operation',
+      'ccdvf-claude-code-customization-and-extension',
+      'ccdvf-evaluation-design',
+      'ccdvf-failure-mode-diagnosis',
+      'ccdvf-generation-mechanics-and-model-options',
+      'ccdvf-model-tier-selection-and-release-planning',
+      'ccdvf-cost-diagnosis-and-optimization',
+      'ccdvf-context-management-for-long-running-sessions',
+      'ccdvf-prompt-revision',
+      'ccdvf-structured-output-and-defensive-parsing',
+      'ccdvf-grounding-and-source-citation',
+      'ccdvf-prompt-injection-and-jailbreak-defense',
+      'ccdvf-deterministic-guardrails-and-least-privilege',
+      'ccdvf-api-key-and-credential-handling',
+      'ccdvf-tool-design-and-response-shaping',
+      'ccdvf-mcp-server-development-and-integration',
+      'ccdvf-capability-mechanism-selection',
+    ],
+    productArea: 'exam-guide',
+    scopeStatus: 'core',
+    kind: 'exam_guide_pdf',
+  },
+  {
+    docSlug: 'agent-sdk/agent-loop',
+    docTitle: 'Claude Agent SDK — The Agent Loop',
+    sourceUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop.md',
+    canonicalUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop',
+    sourcePortal: 'code_docs',
+    examDomains: ['ccdvf-d1'],
+    taskStatements: ['ccdvf-agent-sdk-construction-and-hooks', 'ccdvf-agent-pattern-diagnosis'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'agent-sdk/overview',
+    docTitle: 'Claude Agent SDK — Overview',
+    sourceUrl: 'https://code.claude.com/docs/en/agent-sdk/overview.md',
+    canonicalUrl: 'https://code.claude.com/docs/en/agent-sdk/overview',
+    sourcePortal: 'code_docs',
+    examDomains: ['ccdvf-d1'],
+    taskStatements: ['ccdvf-architecture-and-runtime-selection', 'ccdvf-agent-sdk-construction-and-hooks'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/handling-stop-reasons',
+    docTitle: 'Claude API — Handling Stop Reasons',
+    sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+    sourcePortal: 'platform_docs',
+    examDomains: ['ccdvf-d2'],
+    taskStatements: ['ccdvf-messages-api-mechanics'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/handle-tool-calls',
+    docTitle: 'Claude API — Handle Tool Calls and Errors',
+    sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+    sourcePortal: 'platform_docs',
+    examDomains: ['ccdvf-d8'],
+    taskStatements: ['ccdvf-tool-design-and-response-shaping'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/how-tool-use-works',
+    docTitle: 'Claude API — How to Implement Tool Use',
+    sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+    sourcePortal: 'platform_docs',
+    examDomains: ['ccdvf-d2', 'ccdvf-d8'],
+    taskStatements: ['ccdvf-messages-api-mechanics', 'ccdvf-tool-design-and-response-shaping'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'anthropic-research/building-effective-agents',
+    docTitle: 'Anthropic Research — Building Effective Agents',
+    sourceUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    canonicalUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    sourcePortal: 'anthropic_research',
+    examDomains: ['ccdvf-d1'],
+    taskStatements: ['ccdvf-architecture-and-runtime-selection'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'html_article',
   },
 ] as const;
 
@@ -1255,6 +1388,432 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
   testOnly: false,
 };
 
+const CCDV_F_MOCK_1_DOMAIN_SPLIT = {
+  'ccdvf-d1': 12,
+  'ccdvf-d2': 14,
+  'ccdvf-d3': 6,
+  'ccdvf-d4': 7,
+  'ccdvf-d5': 8,
+  'ccdvf-d6': 10,
+  'ccdvf-d7': 6,
+  'ccdvf-d8': 7,
+} as const;
+
+/**
+ * Developer – Foundations contract for `('ccdv-f', '1.1')` (#232).
+ * `learner_label` lines live here only, never in the public `syllabus.yaml`.
+ */
+const CCDV_F_V1_1_CONTRACT: RegisteredExamContract = {
+  examCode: 'ccdv-f',
+  guideVersion: '1.1',
+  aliases: ['CCDV-F', 'ccdv-f-v1.1'],
+  idPrefix: 'ccdvf-',
+  widgetPrefix: 'ccdvf_',
+  liveRowId: 2,
+  fullName: 'Claude Certified Developer – Foundations',
+  shortName: 'Developer – Foundations',
+  blueprintLabel: 'CCDV-F v1.1',
+  courseSummary: 'Interactive preparation course covering all eight exam areas.',
+  prerequisiteExamCode: null,
+  guestLessonId: 'topic-1-1-lesson-1',
+  guide: {
+    version: '1.1',
+    url: CCDV_F_EXAM_GUIDE_PDF_URL,
+    docSlug: 'exam-guide/ccdv-f-v1.1',
+    checkedDate: '2026-12-27',
+  },
+  examDomains: [
+    {
+      domainId: 'ccdvf-d1',
+      code: 'D1',
+      title: 'Agents and Workflows',
+      weightPercent: 17,
+      barLabel: 'Agents',
+      plainLabel: 'How to build agents that stay on course',
+      displayOrder: 1,
+      plannedTopicCount: 2,
+    },
+    {
+      domainId: 'ccdvf-d2',
+      code: 'D2',
+      title: 'Applications and Integration',
+      weightPercent: 20,
+      barLabel: 'Apps',
+      plainLabel: 'Putting Claude into a real app',
+      displayOrder: 2,
+      plannedTopicCount: 2,
+    },
+    {
+      domainId: 'ccdvf-d3',
+      code: 'D3',
+      title: 'Claude Code',
+      weightPercent: 8,
+      barLabel: 'Code',
+      plainLabel: 'Setting up Claude Code for you and your team',
+      displayOrder: 3,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'ccdvf-d4',
+      code: 'D4',
+      title: 'Eval, Testing, and Debugging',
+      weightPercent: 10,
+      barLabel: 'Testing',
+      plainLabel: 'Finding out what goes wrong, and proving a fix',
+      displayOrder: 4,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'ccdvf-d5',
+      code: 'D5',
+      title: 'Model Selection and Optimization',
+      weightPercent: 12,
+      barLabel: 'Models',
+      plainLabel: 'Choosing a model and keeping the bill small',
+      displayOrder: 5,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'ccdvf-d6',
+      code: 'D6',
+      title: 'Prompt and Context Engineering',
+      weightPercent: 15,
+      barLabel: 'Prompts',
+      plainLabel: 'Asking clearly and getting answers you can use',
+      displayOrder: 6,
+      plannedTopicCount: 2,
+    },
+    {
+      domainId: 'ccdvf-d7',
+      code: 'D7',
+      title: 'Security and Safety',
+      weightPercent: 8,
+      barLabel: 'Security',
+      plainLabel: 'Keeping attackers and leaks out',
+      displayOrder: 7,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'ccdvf-d8',
+      code: 'D8',
+      title: 'Tools and MCP',
+      weightPercent: 10,
+      barLabel: 'Tools',
+      plainLabel: 'Giving Claude tools, skills and servers',
+      displayOrder: 8,
+      plannedTopicCount: 1,
+    },
+  ],
+  taskStatements: [
+    {
+      taskStatementId: 'ccdvf-architecture-and-runtime-selection',
+      domainId: 'ccdvf-d1',
+      title: 'Architecture and Runtime Selection',
+      learner_label: 'Choose between fixed steps and an agent, and decide who runs it',
+      displayOrder: 1,
+    },
+    {
+      taskStatementId: 'ccdvf-agent-sdk-construction-and-hooks',
+      domainId: 'ccdvf-d1',
+      title: 'Agent SDK Construction and Hooks',
+      learner_label: 'Build an agent in code, with hooks for the rules that must hold',
+      displayOrder: 2,
+    },
+    {
+      taskStatementId: 'ccdvf-agent-pattern-diagnosis',
+      domainId: 'ccdvf-d1',
+      title: 'Agent Pattern Diagnosis',
+      learner_label: 'Find out why an agent forgets, goes in circles or stops too early',
+      displayOrder: 3,
+    },
+    {
+      taskStatementId: 'ccdvf-messages-api-mechanics',
+      domainId: 'ccdvf-d2',
+      title: 'Messages API Mechanics',
+      learner_label: 'Build requests to Claude and read its replies',
+      displayOrder: 4,
+    },
+    {
+      taskStatementId: 'ccdvf-application-boundary-and-surface-behavior',
+      domainId: 'ccdvf-d2',
+      title: 'Application Boundary and Surface Behavior',
+      learner_label: 'Know what reaches Claude and which instructions it follows',
+      displayOrder: 5,
+    },
+    {
+      taskStatementId: 'ccdvf-configuration-and-sdlc-integration',
+      domainId: 'ccdvf-d2',
+      title: 'Configuration and SDLC Integration',
+      learner_label: 'Set up versions, settings and CI so that a change brings no surprise',
+      displayOrder: 6,
+    },
+    {
+      taskStatementId: 'ccdvf-integration-resilience',
+      domainId: 'ccdvf-d2',
+      title: 'Integration Resilience',
+      learner_label: 'Handle broken streams, API errors and file uploads',
+      displayOrder: 7,
+    },
+    {
+      taskStatementId: 'ccdvf-claude-code-operation',
+      domainId: 'ccdvf-d3',
+      title: 'Claude Code Operation',
+      learner_label: 'Use Claude Code in the right place with the right permissions',
+      displayOrder: 8,
+    },
+    {
+      taskStatementId: 'ccdvf-claude-code-customization-and-extension',
+      domainId: 'ccdvf-d3',
+      title: 'Claude Code Customization and Extension',
+      learner_label: "Turn a team's routine into a rule file, skill, hook or plugin",
+      displayOrder: 9,
+    },
+    {
+      taskStatementId: 'ccdvf-evaluation-design',
+      domainId: 'ccdvf-d4',
+      title: 'Evaluation Design',
+      learner_label: "Measure if your app's answers are good",
+      displayOrder: 10,
+    },
+    {
+      taskStatementId: 'ccdvf-failure-mode-diagnosis',
+      domainId: 'ccdvf-d4',
+      title: 'Failure-Mode Diagnosis',
+      learner_label: 'Find out what went wrong, and if it was your code or Claude',
+      displayOrder: 11,
+    },
+    {
+      taskStatementId: 'ccdvf-generation-mechanics-and-model-options',
+      domainId: 'ccdvf-d5',
+      title: 'Generation Mechanics and Model Options',
+      learner_label: 'Give Claude the thinking and the room that a task needs',
+      displayOrder: 12,
+    },
+    {
+      taskStatementId: 'ccdvf-model-tier-selection-and-release-planning',
+      domainId: 'ccdvf-d5',
+      title: 'Model Tier Selection and Release Planning',
+      learner_label: 'Choose a model and plan the move to the next one',
+      displayOrder: 13,
+    },
+    {
+      taskStatementId: 'ccdvf-cost-diagnosis-and-optimization',
+      domainId: 'ccdvf-d5',
+      title: 'Cost Diagnosis and Optimization',
+      learner_label: 'Find what makes the bill big and cut it',
+      displayOrder: 14,
+    },
+    {
+      taskStatementId: 'ccdvf-context-management-for-long-running-sessions',
+      domainId: 'ccdvf-d6',
+      title: 'Context Management for Long-Running Sessions',
+      learner_label: 'Keep a long chat from filling up',
+      displayOrder: 15,
+    },
+    {
+      taskStatementId: 'ccdvf-prompt-revision',
+      domainId: 'ccdvf-d6',
+      title: 'Prompt Revision',
+      learner_label: 'Fix a prompt and prove that it stays fixed',
+      displayOrder: 16,
+    },
+    {
+      taskStatementId: 'ccdvf-structured-output-and-defensive-parsing',
+      domainId: 'ccdvf-d6',
+      title: 'Structured Output and Defensive Parsing',
+      learner_label: "Check Claude's data before your code uses it",
+      displayOrder: 17,
+    },
+    {
+      taskStatementId: 'ccdvf-grounding-and-source-citation',
+      domainId: 'ccdvf-d6',
+      title: 'Grounding and Source Citation',
+      learner_label: 'Answer only from given documents, and name the source',
+      displayOrder: 18,
+    },
+    {
+      taskStatementId: 'ccdvf-prompt-injection-and-jailbreak-defense',
+      domainId: 'ccdvf-d7',
+      title: 'Prompt Injection and Jailbreak Defense',
+      learner_label: "Stop a stranger's text from giving Claude orders",
+      displayOrder: 19,
+    },
+    {
+      taskStatementId: 'ccdvf-deterministic-guardrails-and-least-privilege',
+      domainId: 'ccdvf-d7',
+      title: 'Deterministic Guardrails and Least Privilege',
+      learner_label: 'Block dangerous actions in code, whatever Claude is told',
+      displayOrder: 20,
+    },
+    {
+      taskStatementId: 'ccdvf-api-key-and-credential-handling',
+      domainId: 'ccdvf-d7',
+      title: 'API Key and Credential Handling',
+      learner_label: 'Keep API keys out of the wrong hands',
+      displayOrder: 21,
+    },
+    {
+      taskStatementId: 'ccdvf-tool-design-and-response-shaping',
+      domainId: 'ccdvf-d8',
+      title: 'Tool Design and Response Shaping',
+      learner_label: 'Write tools that Claude picks and uses well',
+      displayOrder: 22,
+    },
+    {
+      taskStatementId: 'ccdvf-mcp-server-development-and-integration',
+      domainId: 'ccdvf-d8',
+      title: 'MCP Server Development and Integration',
+      learner_label: 'Build an MCP server and connect it to Claude',
+      displayOrder: 23,
+    },
+    {
+      taskStatementId: 'ccdvf-capability-mechanism-selection',
+      domainId: 'ccdvf-d8',
+      title: 'Capability Mechanism Selection',
+      learner_label: 'Choose between a built-in tool, your own tool, a skill and a server',
+      displayOrder: 24,
+    },
+  ],
+  inventory: {
+    examDomains: 8,
+    taskStatements: 24,
+    topics: 11,
+    lessons: 50,
+    topicTests: 11,
+    topicTestItems: 98,
+    requiredMidEndSplitTopicIds: [],
+  },
+  mockShape: {
+    mockExams: 2,
+    questionsPerMock: 70,
+    scoredQuestionsPerMock: 60,
+    timeLimitMinutes: 120,
+    passMark: 720,
+    maxScaledScore: 1000,
+    scenariosEnabled: false,
+    scenariosPerMock: null,
+    itemsPerScenario: null,
+    totalMockItems: 140,
+    domainSplit: CCDV_F_MOCK_1_DOMAIN_SPLIT,
+    domainSplitByFormId: {
+      'ccdvf-mock-1': CCDV_F_MOCK_1_DOMAIN_SPLIT,
+      'ccdvf-mock-2': {
+        'ccdvf-d1': 12,
+        'ccdvf-d2': 14,
+        'ccdvf-d3': 5,
+        'ccdvf-d4': 7,
+        'ccdvf-d5': 9,
+        'ccdvf-d6': 11,
+        'ccdvf-d7': 5,
+        'ccdvf-d8': 7,
+      },
+    },
+    minMockItemsPerTaskStatement: 3,
+    allowsMultipleResponse: false,
+    requiredTaskStatementsPerMock: [],
+  },
+  plannedMocks: [],
+  coldBaselineFormIds: [],
+  feeUsd: 125,
+  cognitiveMix: {
+    foundational: 0.2,
+    applied: 0.5,
+    architectural: 0.3,
+  },
+  minGradedItemsPerTaskStatement: 4,
+  guessingCap: {
+    kind: 'rate_based',
+    singleAnswerFormMaxRate: 0.3,
+    singleAnswerFormRounding: 'ceil',
+    singleAnswerBankMaxRate: 0.3,
+    multipleResponseCap: null,
+  },
+  offLimitsPolicy: {
+    requireNonEmptySyllabusOutOfScopeRules: false,
+    showsNotOnExamSection: false,
+    contentScannerPatterns: [],
+    excludedUrlSubtreeRules: [],
+    aboutExamExclusions: [],
+  },
+  allowedDocSlugs: CCDV_F_CORPUS_MANIFEST.map((entry) => entry.docSlug),
+  corpusManifest: CCDV_F_CORPUS_MANIFEST,
+  examWordPatterns: [],
+  sampleFingerprintCount: 3,
+  goldenRetrievalQueries: [
+    {
+      id: 'ccdvf_q01_blueprint_messages_api',
+      query: 'What does the Developer Foundations exam cover under Messages API Mechanics including streaming, vision, caching, and stop reasons?',
+      category: 'ccdvf_blueprint',
+      expectedDocSlugs: ['exam-guide/ccdv-f-v1.1'],
+      expectedTerm: 'Messages API Mechanics',
+    },
+    {
+      id: 'ccdvf_q02_blueprint_resilience',
+      query: 'What error classes, streaming events, and Files API defects are tested in Integration Resilience on CCDV-F?',
+      category: 'ccdvf_blueprint',
+      expectedDocSlugs: ['exam-guide/ccdv-f-v1.1'],
+      expectedTerm: 'Integration Resilience',
+    },
+    {
+      id: 'ccdvf_q03_blueprint_claude_code',
+      query: 'Which Claude Code surfaces, settings, permission modes, and extension mechanisms does Developer Foundations test?',
+      category: 'ccdvf_blueprint',
+      expectedDocSlugs: ['exam-guide/ccdv-f-v1.1'],
+      expectedTerm: 'Claude Code Operation',
+    },
+    {
+      id: 'ccdvf_q04_blueprint_tools_mcp',
+      query: 'How does Developer Foundations separate Tool Design, MCP Server Development, and Capability Mechanism Selection?',
+      category: 'ccdvf_blueprint',
+      expectedDocSlugs: ['exam-guide/ccdv-f-v1.1'],
+      expectedTerm: 'Capability Mechanism Selection',
+    },
+    {
+      id: 'ccdvf_q05_blueprint_security',
+      query: 'What does Developer Foundations test for prompt injection defense, deterministic guardrails, and API key handling?',
+      category: 'ccdvf_blueprint',
+      expectedDocSlugs: ['exam-guide/ccdv-f-v1.1'],
+      expectedTerm: 'API Key and Credential Handling',
+    },
+    {
+      id: 'ccdvf_q06_blueprint_scoring',
+      query: 'How many scored and unscored questions, minutes, and scaled passing score does Claude Certified Developer Foundations use?',
+      category: 'ccdvf_blueprint',
+      expectedDocSlugs: ['exam-guide/ccdv-f-v1.1'],
+      expectedTerm: '720',
+    },
+    {
+      id: 'ccdvf_q07_stop_reason_values',
+      query: 'Which stop_reason values can the Messages API return including tool_use, end_turn, max_tokens, pause_turn, and refusal?',
+      category: 'ccdvf_core_docs',
+      expectedDocSlugs: ['platform/handling-stop-reasons'],
+      expectedTerm: 'pause_turn',
+    },
+    {
+      id: 'ccdvf_q08_tool_use_loop',
+      query: 'How does the client-executed tool loop match tool_result blocks to tool_use_id and preserve assistant tool_use blocks?',
+      category: 'ccdvf_core_docs',
+      expectedDocSlugs: ['platform/how-tool-use-works', 'agent-sdk/agent-loop'],
+      expectedTerm: 'tool_use_id',
+    },
+    {
+      id: 'ccdvf_q09_tool_is_error',
+      query: 'How do you report a failed tool execution back to Claude using is_error true on a tool_result block?',
+      category: 'ccdvf_core_docs',
+      expectedDocSlugs: ['platform/handle-tool-calls'],
+      expectedTerm: 'is_error',
+    },
+    {
+      id: 'ccdvf_q10_effective_agents',
+      query: 'When should a developer use a fixed workflow instead of an autonomous agent loop?',
+      category: 'ccdvf_core_docs',
+      expectedDocSlugs: ['anthropic-research/building-effective-agents', 'exam-guide/ccdv-f-v1.1'],
+      expectedTerm: 'workflow',
+    },
+  ],
+  testOnly: false,
+};
+
 /**
  * Test-only synthetic Exam contract for `('demo-f', '1.0')`.
  * Active strictly when `isTestExamEnvironment()` is true and excluded from `listProductionExamContracts()`.
@@ -1520,6 +2079,7 @@ function assertContractManifestReconciled(contract: RegisteredExamContract): voi
 
 interface ContractRegistryState {
   readonly ccarF: RegisteredExamContract;
+  readonly ccdvF: RegisteredExamContract;
   readonly demoF: RegisteredExamContract;
   readonly productionContracts: readonly RegisteredExamContract[];
   readonly allContracts: readonly RegisteredExamContract[];
@@ -1541,9 +2101,10 @@ function getContractState(): ContractRegistryState {
     ...CCAR_F_V1_2_CONTRACT_BASE,
     corpusManifest: CURATED_CORPUS_MANIFEST,
   };
+  const ccdvF: RegisteredExamContract = CCDV_F_V1_1_CONTRACT;
   const demoF: RegisteredExamContract = DEMO_F_V1_0_CONTRACT;
-  const productionContracts: readonly RegisteredExamContract[] = [ccarF] as const;
-  const allContracts: readonly RegisteredExamContract[] = [ccarF, demoF] as const;
+  const productionContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF] as const;
+  const allContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF, demoF] as const;
   for (const contract of allContracts) {
     assertContractManifestReconciled(contract);
   }
@@ -1555,6 +2116,7 @@ function getContractState(): ContractRegistryState {
   );
   cachedContractState = {
     ccarF,
+    ccdvF,
     demoF,
     productionContracts,
     allContracts,
@@ -1569,7 +2131,7 @@ function getContractState(): ContractRegistryState {
  * - Normalizes `examCode` via `normalizeExamCode` (accepts canonical codes and aliases;
  *   rejects unknown codes and `demo-f` whenever `isTestExamEnvironment()` is false).
  * - Throws `UnknownExamContractError` if no contract is registered for `(examCode, guideVersion)`
- *   (e.g., unregistered real exams `ccdv-f`, `ccar-p`, `ccdv-p` until their specs add contracts).
+ *   (e.g., unregistered real exams `ccar-p`, `ccdv-p` until their specs add contracts).
  */
 export function getExamContract(examCode: string, guideVersion: string): RegisteredExamContract {
   const normalizedCode = normalizeExamCode(examCode);
