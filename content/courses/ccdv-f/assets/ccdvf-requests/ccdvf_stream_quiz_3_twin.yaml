@@ -1,0 +1,54 @@
+asset_id: ccdvf_stream_quiz_3_twin
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Twin 3: Half a Lost-Property Report"
+check_id: chk_ccdvf_stream_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_recover_broken_stream
+twin_of_asset_id: ccdvf_stream_quiz_3
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The changed fact: the reply is JSON in a fixed shape, not text for a reader. Throwing the half
+  away, wrong in the quiz question, is right here. The docs name structured outputs and strict
+  tools as the cases where you discard the partial output and send the request again.
+prompt_markdown: >-
+  A lost-property office lets people describe a lost bag. The request makes Claude reply with one
+  JSON object in a fixed shape, and the code saves it. In the middle of the object, an
+  `overloaded_error` event comes. What does the next request need, besides the same messages?
+options:
+  - option_id: opt_a5t9z6y4
+    label: "A `user` message with the half object, asking Claude to go on."
+  - option_id: opt_r8v8b3f4
+    label: "A last `assistant` message with the half object, for Claude to finish."
+  - option_id: opt_v9x8d3s6
+    label: "Nothing. The code throws the half away and gets a new object."
+  - option_id: opt_k8p5s4e6
+    label: "A higher `max_tokens`, to give Claude room for the rest."
+server_only:
+  correct_option_ids:
+    - opt_v9x8d3s6
+  per_option_rationales:
+    opt_a5t9z6y4: "This works for text that a person reads. Here the next reply is a new JSON object in the same fixed shape, so it doesn't fit onto the half object."
+    opt_r8v8b3f4: "From Claude 4.6 on, this returns a 400. And with a fixed JSON shape, you don't continue a half reply at all."
+    opt_v9x8d3s6: "Half a JSON object can't be used or continued. The same messages give a whole new object, and only that one is saved."
+    opt_k8p5s4e6: "The reply didn't stop at the output limit. The API had too much work, so the limit isn't the problem."
+  explanation_summary: >
+    Continue half a text, but throw half a JSON reply away. Nobody is reading it, and code can
+    use it only when it is whole. Send the same messages again and save the new object after
+    `message_stop`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

@@ -1,0 +1,45 @@
+asset_id: ccdvf_stream_quiz_2_twin
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Twin 2: A Costume for Two Days"
+check_id: chk_ccdvf_stream_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_collect_tool_input
+twin_of_asset_id: ccdvf_stream_quiz_2
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+tutor_notes: >
+  The changed fact: here each block has its own text, but the code parses too early. The missing
+  pieces, wrong in the quiz question, are right here.
+prompt_markdown: >-
+  A costume shop's site keeps one text for each `tool_use` block. It adds each `partial_json`
+  piece and parses the text as soon as it ends with `}`. The input `{"costume": "pirate"}` works.
+  The input `{"costume": {"name": "pirate"}, "days": 2}` sometimes gives a JSON error. Why?
+options:
+  - option_id: opt_v7v4u4x4
+    label: "The one text holds the JSON of two requests in a row"
+  - option_id: opt_k5c5j9s3
+    label: "The pieces of this request came in the wrong order"
+  - option_id: opt_v5e9b5n4
+    label: "The input of a tool can't hold an object inside an object"
+  - option_id: opt_u6x3s8t4
+    label: "Some pieces of this request are still on their way"
+server_only:
+  correct_option_ids:
+    - opt_u6x3s8t4
+  per_option_rationales:
+    opt_v7v4u4x4: "The code keeps one text for each block, so two requests never mix. Here there is one object, and it isn't complete."
+    opt_k5c5j9s3: "The pieces of a block come in order. The first input works for the same reason."
+    opt_v5e9b5n4: "It can. The finished input is valid JSON, with one object inside another."
+    opt_u6x3s8t4: "The first `}` closes only the inner object. If a piece ends there, the code parses `{\"costume\": {\"name\": \"pirate\"}` while the rest is still coming."
+  explanation_summary: >
+    A `}` at the end of the text doesn't prove that the JSON is complete. The sure sign is the
+    `content_block_stop` of that block. Parse the text then, not earlier.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard
