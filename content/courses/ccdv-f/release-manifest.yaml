@@ -16,6 +16,8 @@ lessons: []
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  # Position 5: ccdvf-check-before-you-save
+  #check# - lessons/ccdvf-prompts-and-data/ccdvf-check-before-you-save.yaml
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
@@ -61,6 +63,17 @@ widget_assets: []
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  # ccdvf-check-before-you-save
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_schema_rules.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_parser_lab.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_stop_reason_lab.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_last_answer.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_quiz_1.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_quiz_2.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_quiz_3.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_quiz_1_twin.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_quiz_2_twin.yaml
+  #check# - assets/ccdvf-prompts-and-data/ccdvf_check_quiz_3_twin.yaml
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)

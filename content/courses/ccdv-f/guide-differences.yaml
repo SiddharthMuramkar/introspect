@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -65,6 +65,65 @@ differences: []
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  - id: ccdvf-diff-two-strict-settings
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-structured-output-and-defensive-parsing
+    situation: "Making JSON strict"
+    exam_guide_says: "Structured outputs use strict schema validation."
+    today_says: "There are two settings: output_config.format for the reply, and strict: true for a tool's input."
+    lesson_id: topic-4-2-lesson-1
+    lesson_title: "Get JSON you can rely on"
+    beat_id: beat_1_schema_vs_prose_json
+    step_number: 1
+    doc_title: "Structured outputs"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+    doc_slug: platform/structured-outputs
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-forced-tool-for-json
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-structured-output-and-defensive-parsing
+    situation: "Forcing a tool call to get JSON"
+    exam_guide_says: "Use structured outputs with strict schemas."
+    today_says: "On newer models, such as Opus 5.6, forcing a tool returns 400. Use output_config.format."
+    lesson_id: topic-4-2-lesson-1
+    lesson_title: "Get JSON you can rely on"
+    beat_id: beat_1_schema_vs_prose_json
+    step_number: 1
+    doc_title: "Define tools"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+    doc_slug: platform/define-tools
+    checked_date: "2026-12-31"
+
+  #check# - id: ccdvf-diff-schema-can-miss
+  #check#   domain_id: ccdvf-d6
+  #check#   exam_objective: ccdvf-structured-output-and-defensive-parsing
+  #check#   situation: "Trusting a strict schema"
+  #check#   exam_guide_says: "Strict schemas protect the code that comes next."
+  #check#   today_says: "A reply can still rarely miss the schema. Models after Claude 5.5 can then stop with schema_enforcement_failed."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_3_stop_reasons
+  #check#   step_number: 3
+  #check#   doc_title: "Troubleshooting structured outputs"
+  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting
+  #check#   doc_slug: platform/structured-outputs-troubleshooting
+  #check#   checked_date: "2026-12-31"
+
+  #check# - id: ccdvf-diff-json-prefill
+  #check#   domain_id: ccdvf-d6
+  #check#   exam_objective: ccdvf-prompt-revision
+  #check#   situation: "Forcing a format"
+  #check#   exam_guide_says: "Use output constraints."
+  #check#   today_says: "Starting Claude's reply with { returns 400 on Claude 4.6 and later."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_4_final_answer_format
+  #check#   step_number: 4
+  #check#   doc_title: "Prompting best practices"
+  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  #check#   doc_slug: platform/claude-prompting-best-practices
+  #check#   checked_date: "2026-12-31"
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)

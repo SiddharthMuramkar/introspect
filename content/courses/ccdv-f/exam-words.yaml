@@ -131,6 +131,50 @@ entries: []
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  #check# - id: ccdvf-word-defensive-parsing
+  #check#   word: "defensive parsing"
+  #check#   plain_sentence: "Code that expects a messy reply and survives it."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_2_defensive_parsing
+  #check#   step_number: 2
+  #check#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming
+
+  #check# - id: ccdvf-word-free-text-fallback
+  #check#   word: "free-text fallback"
+  #check#   plain_sentence: "Plain text that comes where you expected data."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_2_defensive_parsing
+  #check#   step_number: 2
+  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  #check# - id: ccdvf-word-output-constraint
+  #check#   word: "output constraint"
+  #check#   plain_sentence: "A rule for the shape or length of the answer."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_4_final_answer_format
+  #check#   step_number: 4
+  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  #check# - id: ccdvf-word-response-validation
+  #check#   word: "response validation"
+  #check#   plain_sentence: "Your own checks before anything is saved."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_3_stop_reasons
+  #check#   step_number: 3
+  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+
+  #check# - id: ccdvf-word-strict-schema-validation
+  #check#   word: "strict schema validation"
+  #check#   plain_sentence: "The API makes sure that a reply fits your schema."
+  #check#   lesson_id: ccdvf-check-before-you-save
+  #check#   lesson_title: "Check a messy reply before you save it"
+  #check#   beat_id: beat_1_schema_limits
+  #check#   step_number: 1
+  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)

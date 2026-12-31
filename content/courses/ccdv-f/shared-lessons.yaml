@@ -54,6 +54,78 @@ shared_lessons:
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  - lesson_id: topic-4-1-lesson-1
+    topic_id: ccdvf-prompts-and-data
+    display_order: 1
+    skills:
+      - ccdvf-prompt-revision
+    sentences:
+      - step: beat_1_explicit_rubrics
+        home_says: "(the exam says **precision**)"
+        this_exam_says: "(**precision**)"
+      # Tested later in the Topic 11 assessment.
+      - step: beat_3_xml_prompt_boundaries
+        id: ea-4-1-1-s3-outside-text-tool-result
+        exam_answer: true
+        home_says: "(Today, text from strangers goes in a `tool_result`, as JSON.)"
+        this_exam_says: "Text that outsiders wrote, such as an email or a web page, goes in a `tool_result`, as JSON."
+      - fact: review_rules_files
+        this_exam_says: "Code Review, the service that checks pull requests, reads project-wide rules from CLAUDE.md and AGENTS.md, and review-only rules from REVIEW.md at the repository root plus added checks from REVIEW.md in most subfolders on a protected branch."
+  - lesson_id: topic-4-1-lesson-2
+    topic_id: ccdvf-prompts-and-data
+    display_order: 2
+    skills:
+      - ccdvf-prompt-revision
+    sentences:
+      - step: beat_1_boundary_examples
+        home_says: "three to five realistic borderline examples (the exam guide says two to four), drawn"
+        this_exam_says: "three to five realistic borderline examples, drawn"
+      - step: beat_1_boundary_examples
+        field: target_concept
+        home_says: "Why 2–4 realistic examples"
+        this_exam_says: "Why 3–5 realistic examples"
+      - step: beat_4_few_shot_scope_fit
+        field: target_concept
+        home_says: "strict JSON schemas (4.3) or deterministic hooks (1.5)"
+        this_exam_says: "strict JSON schemas or deterministic hooks"
+      - fact: number_of_examples
+        this_exam_says: "Today's docs say that three to five realistic, varied examples for unclear cases give the best results."
+      - fact: empty_answer_example
+        this_exam_says: "Show Claude acceptable inputs next to real problems: negative and abstention examples reduce false alarms, and the docs say examples should vary enough that Claude does not pick up a pattern you did not intend."
+  - lesson_id: topic-4-2-lesson-1
+    topic_id: ccdvf-prompts-and-data
+    display_order: 3
+    skills:
+      - ccdvf-structured-output-and-defensive-parsing
+      - ccdvf-prompt-revision
+    sentences:
+      - step: beat_1_schema_vs_prose_json
+        home_says: "A **tool** is a function your code runs for Claude."
+        this_exam_says: "A **tool** is a function that Claude can ask for; your code runs most of them."
+      - step: beat_2_nullable_and_unknown_fields
+        home_says: 'The exam guide says "optional (nullable)"; today''s docs keep the field in `required`'
+        this_exam_says: "Keep the field in `required`"
+      - fact: forced_tool_call_support
+        this_exam_says: "Some newer models, such as Opus 5.5, Opus 5.6, Sonnet 5.5, Sonnet 5.6, Fable 5.1, Fable 5.2, Mythos 5.1, and Mythos 5.2, return a 400 error when tool_choice forces a tool (any or a named tool); use structured outputs (output_config.format) to get JSON in a fixed shape without forcing a tool."
+      - fact: json_without_a_tool
+        this_exam_says: "Structured outputs (output_config.format) put JSON matching your JSON Schema straight into Claude's reply without defining or forcing a tool; strict: true on a tool enforces the tool's input arguments."
+      - fact: required_and_nullable
+        this_exam_says: 'Today''s docs say to keep absent-capable fields in required and allow null (such as ["string", "null"]), because Claude might skip an optional field even when the value is present; note that the PHP SDK helper turns a nullable property (?string) into an optional field, so this rule applies to raw JSON Schemas.'
+  - lesson_id: topic-4-2-lesson-2
+    topic_id: ccdvf-prompts-and-data
+    display_order: 4
+    skills:
+      - ccdvf-structured-output-and-defensive-parsing
+    sentences:
+      - step: beat_1_two_layer_validation
+        home_says: "(the exam calls this **semantic validation**)"
+        this_exam_says: "(also called **semantic validation**)"
+      # Tested in ccdvf-tt-prompts-and-data.
+      - step: beat_2_diagnostic_error_feedback
+        id: ea-4-2-2-s2-repair-finished-only
+        exam_answer: true
+        home_says: "When either check fails, ask Claude to repair its answer in a follow-up call"
+        this_exam_says: "When a finished reply fails a check, ask Claude to repair its answer in a follow-up call"
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)

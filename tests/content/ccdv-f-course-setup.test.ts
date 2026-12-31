@@ -300,6 +300,96 @@ const GOLDEN_QUERIES = [
     ['platform/troubleshooting-tool-use'],
     'tool_result',
   ],
+  [
+    'ccdvf_t4_q1_clear_instructions',
+    'How specific should prompt instructions be, and how do I test them on a colleague?',
+    ['platform/prompt-engineering-be-clear', 'platform/claude-prompting-best-practices'],
+    'colleague',
+  ],
+  [
+    'ccdvf_t4_q2_xml_tags',
+    'Why wrap instructions, context, and examples in separate XML tags?',
+    ['platform/prompt-engineering-xml-tags', 'platform/claude-prompting-best-practices'],
+    'XML',
+  ],
+  [
+    'ccdvf_t4_q3_review_rules_files',
+    'Which rules belong in REVIEW.md and which in CLAUDE.md for Code Review?',
+    ['claude-code/code-review-customize'],
+    'REVIEW.md',
+  ],
+  [
+    'ccdvf_t4_q4_number_of_examples',
+    'How many few-shot examples give the best results, and how should they vary?',
+    ['platform/multishot-prompting', 'platform/claude-prompting-best-practices'],
+    'few-shot',
+  ],
+  [
+    'ccdvf_t4_q5_admit_uncertainty',
+    'How do I let Claude admit uncertainty, so that it does not give false information?',
+    ['platform/reduce-hallucinations'],
+    'uncertainty',
+  ],
+  [
+    'ccdvf_t4_q6_json_and_strict_tool',
+    'Can JSON outputs with output_config.format and strict tool use work in the same request?',
+    ['platform/structured-outputs'],
+    'output_config.format',
+  ],
+  [
+    'ccdvf_t4_q7_forced_tool_error',
+    'Which models return an error when tool_choice forces a tool call with any or a named tool?',
+    ['platform/define-tools'],
+    'tool_choice',
+  ],
+  [
+    'ccdvf_t4_q8_prompt_chaining',
+    'When is prompt chaining with a self-correction review step still useful?',
+    ['platform/chain-prompts', 'platform/claude-prompting-best-practices'],
+    'self-correction',
+  ],
+  [
+    'ccdvf_t4_q9_schema_keywords_400',
+    'Which JSON Schema keywords such as minimum, maximum, and oneOf return a 400 error in structured outputs?',
+    ['platform/structured-outputs-schema-rules'],
+    'oneOf',
+  ],
+  [
+    'ccdvf_t4_q10_replace_prefill',
+    'How do I replace a prefilled response and strip an occasional preamble?',
+    ['platform/claude-prompting-best-practices', 'platform/working-with-messages'],
+    'preamble',
+  ],
+  [
+    'ccdvf_t4_q11_enum_capitalization',
+    'Can an enum value come back with different capitalization on Claude 5.5 and earlier models?',
+    ['platform/structured-outputs-earlier-models'],
+    'capitalization',
+  ],
+  [
+    'ccdvf_t4_q12_sdk_schema_helpers',
+    'How do SDK helpers transform a schema that has unsupported constraints?',
+    ['platform/structured-outputs-sdk-helpers'],
+    'constraints',
+  ],
+  [
+    'ccdvf_t4_q13_unparseable_tool_input',
+    'How do I return unparseable tool input to Claude when fine-grained tool streaming gives invalid JSON?',
+    ['platform/fine-grained-tool-streaming'],
+    'is_error',
+  ],
+  [
+    'ccdvf_t4_q14_schema_enforcement_failed',
+    'Should my code discard the reply and send the same request again at schema_enforcement_failed?',
+    ['platform/structured-outputs-troubleshooting', 'platform/handling-stop-reasons'],
+    'schema_enforcement_failed',
+  ],
+  [
+    'ccdvf_t4_q15_citation_per_value',
+    'How do I get a citation for each extracted value with one line per field?',
+    ['platform/citations'],
+    'citation',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -408,7 +498,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+  it('seeds the server-only corpus manifest with 39 pages and 42 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -466,6 +556,66 @@ describe('Developer Foundations contract (#232)', () => {
       [
         'platform/troubleshooting-tool-use',
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
+      ],
+      [
+        'platform/prompt-engineering-be-clear',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/be-clear-and-direct',
+      ],
+      [
+        'platform/prompt-engineering-xml-tags',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/use-xml-tags',
+      ],
+      [
+        'claude-code/code-review-customize',
+        'https://code.claude.com/docs/en/code-review-customize',
+      ],
+      [
+        'platform/multishot-prompting',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/multishot-prompting',
+      ],
+      [
+        'platform/reduce-hallucinations',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations',
+      ],
+      [
+        'platform/structured-outputs',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs',
+      ],
+      [
+        'platform/define-tools',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools',
+      ],
+      [
+        'platform/chain-prompts',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/chain-prompts',
+      ],
+      [
+        'platform/structured-outputs-schema-rules',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules',
+      ],
+      [
+        'platform/claude-prompting-best-practices',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices',
+      ],
+      [
+        'platform/structured-outputs-earlier-models',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models',
+      ],
+      [
+        'platform/structured-outputs-sdk-helpers',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs/sdk-helpers',
+      ],
+      [
+        'platform/fine-grained-tool-streaming',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming',
+      ],
+      [
+        'platform/structured-outputs-troubleshooting',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting',
+      ],
+      [
+        'platform/citations',
+        'https://platform.claude.com/docs/en/build-with-claude/citations',
       ],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
@@ -538,12 +688,16 @@ describe('Developer Foundations public Course folder (#232)', () => {
     }
   });
 
-  it('adapts the Shared Lessons 1.1.1 and 1.1.2 and leaves no unlisted mention of the exam (#233)', async () => {
+  it('adapts the Shared Lessons and leaves no unlisted mention of the exam (#233, #240)', async () => {
     const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
     const shared = loaded.lessons.filter((l) => l.sharedCopy);
     expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
       ['topic-1-1-lesson-1', 1],
       ['topic-1-1-lesson-2', 5],
+      ['topic-4-1-lesson-1', 1],
+      ['topic-4-1-lesson-2', 2],
+      ['topic-4-2-lesson-1', 3],
+      ['topic-4-2-lesson-2', 4],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;
