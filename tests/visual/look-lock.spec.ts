@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { Pool } from 'pg';
-import { loadContentRelease } from '../../src/lib/content/loader';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
 import {
   LOOK_LOCK_FIXED_NOW_ISO,
@@ -2690,7 +2689,7 @@ test.describe('Look-lock visual capture suite', () => {
 
     const phase2Pool = new Pool({ connectionString: dbUrl });
     try {
-      await seedLookLockDemoFCourse(dbUrl);
+      const demoFLoaded = await seedLookLockDemoFCourse(dbUrl);
 
       // 1. Unauthenticated visitor on `/` with no `introspect-exam` cookie
       await page.context().clearCookies();
@@ -2809,10 +2808,6 @@ test.describe('Look-lock visual capture suite', () => {
       // 8–12. Flat Mock Exam & eight-area Topic Test results (#225)
       // Two isolated signed-in fixture learners per viewport, reset cleanly before run
       // so `visual_new` and `visual_partway` remain untouched.
-      const demoFLoaded = await loadContentRelease({
-        dir: path.resolve(process.cwd(), 'content/fixtures/demo-f'),
-        requireApprovals: false,
-      });
       const resolveFormOptionLetters = (
         items: ReadonlyArray<{
           item_id: string;
