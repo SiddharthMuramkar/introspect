@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -70,20 +70,20 @@ differences: []
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
-  #cache# - id: ccdvf-diff-automatic-caching
-  #cache#   domain_id: ccdvf-d2
-  #cache#   exam_objective: ccdvf-messages-api-mechanics
-  #cache#   situation: "Placing cache marks"
-  #cache#   exam_guide_says: "Prompt caching works through breakpoints."
-  #cache#   today_says: "One top-level cache_control field can also move the mark for you."
-  #cache#   lesson_id: ccdvf-place-cache-marks
-  #cache#   lesson_title: "Place cache marks so that you pay less"
-  #cache#   beat_id: beat_3_rolling_mark
-  #cache#   step_number: 3
-  #cache#   doc_title: "Prompt caching"
-  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
-  #cache#   doc_slug: platform/prompt-caching-overview
-  #cache#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-automatic-caching
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-messages-api-mechanics
+    situation: "Placing cache marks"
+    exam_guide_says: "Prompt caching works through breakpoints."
+    today_says: "One top-level cache_control field can also move the mark for you."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_3_rolling_mark
+    step_number: 3
+    doc_title: "Prompt caching"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    doc_slug: platform/prompt-caching-overview
+    checked_date: "2026-12-31"
 
   #reach# - id: ccdvf-diff-mid-chat-system-message
   #reach#   domain_id: ccdvf-d6

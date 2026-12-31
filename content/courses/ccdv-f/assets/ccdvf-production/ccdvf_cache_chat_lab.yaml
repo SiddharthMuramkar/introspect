@@ -1,0 +1,112 @@
+asset_id: ccdvf_cache_chat_lab
+lesson_id: ccdvf-place-cache-marks
+widget_kind: what_if_lab
+title: "One chat with the rental office"
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Token counts are invented: rules and tools 6,000, message 1 with the contract 4,000, then 300,
+  5,000 and 300 new tokens. The 25 new blocks before message 3 are one text block, 11 tool calls,
+  each followed by its result, Claude's answer, and message 3 itself. The calls come one after another, so
+  they don't count as one block. While Claude uses its tools, the marks stay on the customer's
+  messages, so the tool results aren't saved. From each mark, Claude checks at most 20 blocks
+  backward, the marked one included. The lab opens with one fault: message 3. Don't mention the 20
+  blocks, and don't name the message that fails, before the learner has run it. If they are stuck,
+  ask how far message 3 is from the last point that Claude saved.
+lab:
+  form: guess_and_run
+  goal: "With each new message, reuse the whole chat up to the message before."
+  controls:
+    - type: options
+      id: chat_mark
+      label: "Marks in the chat"
+      start: moving
+      options:
+        - { id: none, label: "No mark" }
+        - { id: moving, label: "On the customer's newest message" }
+        - { id: moving_plus_second, label: "On the customer's newest message and the one before" }
+    - type: ticks
+      id: other_marks
+      label: "Mark on the rules"
+      ticks:
+        - { id: rules_mark, label: "Keep a mark after the rules and tools", start: true }
+  guess:
+    label: "How many of the three messages go right?"
+    options:
+      - { id: all_three, label: "All 3" }
+      - { id: some, label: "1 or 2" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: turn_2
+      title: "Message 2: \"Which other flats allow a cat?\""
+      detail: "2 new blocks since message 1, which held the contract."
+      outcomes:
+        - when: { chat_mark: none, rules_mark: false }
+          right: false
+          text: "Reused: 0. Saved: 0. Normal price: 10,300. Nothing was saved before, so Claude reads everything again."
+        - when: { chat_mark: none, rules_mark: true }
+          right: false
+          text: "Reused: 6,000. Saved: 0. Normal price: 4,300. The rules are reused, but not message 1 with the contract."
+        - when: { chat_mark: [moving, moving_plus_second] }
+          right: true
+          text: "Reused: 10,000. Saved: 300. Normal price: 0. Claude finds what it saved at message 1."
+    - id: turn_3
+      title: "Message 3: \"Which one is the cheapest?\""
+      detail: "25 new blocks since message 2: Claude checked 11 other flats, with one tool call after another."
+      outcomes:
+        - when: { chat_mark: none, rules_mark: false }
+          right: false
+          text: "Reused: 0. Saved: 0. Normal price: 15,300. Nothing was saved before, so Claude reads everything again."
+        - when: { chat_mark: none, rules_mark: true }
+          right: false
+          text: "Reused: 6,000. Saved: 0. Normal price: 9,300. The rules are reused, but not the chat."
+        - when: { chat_mark: moving, rules_mark: true }
+          right: false
+          text: "Reused: 6,000. Saved: 9,300. Normal price: 0. From a mark, Claude looks back 20 blocks at most. What it saved at message 2 is 25 blocks back."
+        - when: { chat_mark: moving, rules_mark: false }
+          right: false
+          text: "Reused: 0. Saved: 15,300. Normal price: 0. From a mark, Claude looks back 20 blocks at most. What it saved at message 2 is 25 blocks back."
+        - when: { chat_mark: moving_plus_second }
+          right: true
+          text: "Reused: 10,300. Saved: 5,000. Normal price: 0. The second mark is on message 2, and that's where Claude saved before."
+    - id: turn_4
+      title: "Message 4: \"When can I move in?\""
+      detail: "2 new blocks since message 3."
+      outcomes:
+        - when: { chat_mark: none, rules_mark: false }
+          right: false
+          text: "Reused: 0. Saved: 0. Normal price: 15,600. Nothing was saved before, so Claude reads everything again."
+        - when: { chat_mark: none, rules_mark: true }
+          right: false
+          text: "Reused: 6,000. Saved: 0. Normal price: 9,600. The rules are reused, but not the chat."
+        - when: { chat_mark: [moving, moving_plus_second] }
+          right: true
+          text: "Reused: 15,300. Saved: 300. Normal price: 0. Claude finds what it saved at message 3."
+  results:
+    - when: { chat_mark: none, rules_mark: false }
+      line: "0 of 3 right."
+      why: "Without a mark, Claude saves nothing. The chat gets longer, so each message costs more than the one before."
+    - when: { chat_mark: none, rules_mark: true }
+      line: "0 of 3 right."
+      why: "The rules are reused each time. But nothing in the chat is saved, so Claude reads the contract and all old messages at the normal price."
+    - when: { chat_mark: moving, rules_mark: true }
+      line: "2 of 3 right."
+      why: "One mark is enough after a short turn. After the long search, Claude didn't find its saved work, so the contract and the start of the chat were saved a second time."
+    - when: { chat_mark: moving, rules_mark: false }
+      line: "2 of 3 right."
+      why: "After the long search, Claude didn't find its saved work. The rules have no mark of their own now, so even the rules were saved a second time."
+    - when: { chat_mark: moving_plus_second, rules_mark: true }
+      line: "3 of 3 right."
+      why: "Claude looks back from each mark. One of them is always close to the last saved point. The rules have their own mark, so a new chat can reuse them too."
+      note: "Automatic caching marks each request, also while Claude uses its tools. So the last saved point is usually close."
+    - when: { chat_mark: moving_plus_second, rules_mark: false }
+      line: "3 of 3 right."
+      why: "Claude looks back from each mark. One of them is always close to the last saved point."
+      note: "Still, keep the mark on the rules. A new chat starts with the same rules but with other messages. Without their own mark, Claude reads the rules again there."

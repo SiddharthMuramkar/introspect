@@ -1,0 +1,49 @@
+asset_id: ccdvf_cache_quiz_1
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Quiz 1: Book Tips from a Library"
+check_id: chk_ccdvf_cache_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_marks_by_pace
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner say for each part how often the same text comes again. The rules come again for
+  everyone, and the reading list comes again five more times for each member.
+prompt_markdown: >-
+  A library's website suggests books with Claude. Each request has three parts in this order: the
+  library's rules with the tools (8,000 tokens), one member's reading list (5,000 tokens) and the
+  member's question. Many members ask at the same time. Each of them asks about six questions in
+  five minutes. Where should the marks go to keep the bill small?
+options:
+  - option_id: opt_m6r2w9kd
+    label: "Two marks: one after the reading list and one after the question"
+  - option_id: opt_x4h8t3vb
+    label: "Two marks: one after the rules and one after the reading list"
+  - option_id: opt_g9c5n7qz
+    label: "One mark, after the reading list"
+  - option_id: opt_j2p7f4sy
+    label: "One mark, after the rules"
+server_only:
+  correct_option_ids:
+    - opt_x4h8t3vb
+  per_option_rationales:
+    opt_m6r2w9kd: "The question is new every time, so saving it brings nothing. And the rules have no mark of their own, so they are saved again for each member."
+    opt_x4h8t3vb: "All members reuse the rules, and each member's next five questions reuse the reading list. The question comes after the last mark, so it's never saved."
+    opt_g9c5n7qz: "A member's next questions reuse both parts. But the rules are saved together with the first member's list, so for each new member they are saved again."
+    opt_j2p7f4sy: "All members reuse the rules. But Claude reads the same reading list six times at the normal price, although five of these times it could come from the cache."
+  explanation_summary: >-
+    Look at how often each part comes again without a change. The rules come again for everyone,
+    and the reading list comes again for one member. So each of the two parts gets a mark at its
+    end. The question never comes again, so it stays after the last mark.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-multiple-breakpoints"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      scope_constraint: standard

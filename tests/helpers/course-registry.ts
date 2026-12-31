@@ -71,7 +71,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
   // Topic 9: ccdvf-production, position 1
-  //#cache# 'ccdvf-place-cache-marks',
+  'ccdvf-place-cache-marks',
   // Topic 9: ccdvf-production, position 4
   //#reach# 'ccdvf-what-reaches-claude',
   // Topic 9: ccdvf-production, position 5
