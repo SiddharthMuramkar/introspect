@@ -10,6 +10,11 @@ import {
   getAttemptResultsForLearner,
   getRememberedAttemptExamLinkContext,
 } from '@/lib/assessments/grading';
+import {
+  isDisplayLetter,
+  normalizePickCount,
+  sortDisplayLetters,
+} from '@/lib/assessments/multi-response';
 import { deduplicateMissedTeachingSteps } from '@/lib/assessments/teaching-steps';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -395,8 +400,19 @@ export function buildDebriefSummaryDTO(
       questionNumber: item.itemPosition + 1,
       itemId: item.itemId,
       primaryTaskStatementId: item.primaryTaskStatementId,
+      pickCount: item.pickCount ?? null,
       selectedDisplayLetter: item.selectedDisplayLetter,
+      selectedDisplayLetters:
+        item.selectedDisplayLetters !== undefined
+          ? [...item.selectedDisplayLetters]
+          : item.selectedDisplayLetter
+            ? [item.selectedDisplayLetter]
+            : [],
       correctDisplayLetter: item.correctDisplayLetter,
+      correctDisplayLetters:
+        item.correctDisplayLetters !== undefined
+          ? [...item.correctDisplayLetters]
+          : [item.correctDisplayLetter],
       isCorrect: item.isCorrect,
       isUnanswered: item.isUnanswered,
       flagged: item.flagged,
@@ -514,19 +530,53 @@ export function reprojectDebriefSummarySurface(
       : {}),
   };
 
-  // Scores in the saved chips stay as they are. Only their step links are checked again, so none
-  // points to a step that a newer release removed.
-  const freshStepsByPosition = new Map(
-    debriefSummary.itemChips.map((chip) => [chip.itemPosition, chip.teachingSteps ?? []])
+  // Scores in the saved chips stay as they are. Backfill `pickCount`, `selectedDisplayLetters`,
+  // and `correctDisplayLetters` (omitting `correctOptionIds`/`selectedOptionIds` so
+  // `assertZeroSecretsSerialized` holds) and refresh step links so pre-0038 persisted Debrief
+  // sessions carry full multi-response metadata and valid current-release links.
+  const freshChipByPosition = new Map(
+    debriefSummary.itemChips.map((chip) => [chip.itemPosition, chip])
   );
-  const withFreshChipSteps = (slice: Record<string, unknown>): Record<string, unknown> =>
+  const withFreshChipFields = (slice: Record<string, unknown>): Record<string, unknown> =>
     Array.isArray(slice.itemChips)
       ? {
           itemChips: slice.itemChips.map((chip: unknown) => {
             if (!isPlainRecord(chip)) return chip;
-            const { teachingSteps: _stale, ...rest } = chip;
-            const steps = freshStepsByPosition.get(Number(chip.itemPosition)) ?? [];
-            return steps.length > 0 ? { ...rest, teachingSteps: structuredClone(steps) } : rest;
+            const {
+              teachingSteps: _stale,
+              correctOptionIds: _stripCorrectOptionIds,
+              selectedOptionIds: _stripSelectedOptionIds,
+              ...rest
+            } = chip;
+            const fresh = freshChipByPosition.get(Number(chip.itemPosition));
+            const steps = fresh?.teachingSteps ?? [];
+            const pickCount =
+              fresh?.pickCount !== undefined
+                ? fresh.pickCount
+                : normalizePickCount(chip.pickCount);
+            const selectedDisplayLetters =
+              fresh?.selectedDisplayLetters !== undefined
+                ? [...fresh.selectedDisplayLetters]
+                : Array.isArray(chip.selectedDisplayLetters)
+                  ? sortDisplayLetters(chip.selectedDisplayLetters.filter(isDisplayLetter))
+                  : isDisplayLetter(chip.selectedDisplayLetter)
+                    ? [chip.selectedDisplayLetter]
+                    : [];
+            const correctDisplayLetters =
+              fresh?.correctDisplayLetters !== undefined
+                ? [...fresh.correctDisplayLetters]
+                : Array.isArray(chip.correctDisplayLetters)
+                  ? sortDisplayLetters(chip.correctDisplayLetters.filter(isDisplayLetter))
+                  : isDisplayLetter(chip.correctDisplayLetter)
+                    ? [chip.correctDisplayLetter]
+                    : [];
+            return {
+              ...rest,
+              pickCount,
+              selectedDisplayLetters,
+              correctDisplayLetters,
+              ...(steps.length > 0 ? { teachingSteps: structuredClone(steps) } : {}),
+            };
           }),
         }
       : {};
@@ -535,7 +585,7 @@ export function reprojectDebriefSummarySurface(
   const nextState: Record<string, unknown> = {
     ...existingState,
     ...freshProjection,
-    ...withFreshChipSteps(existingState),
+    ...withFreshChipFields(existingState),
   };
 
   let nextCreateSurfaceMessage = surface.createSurfaceMessage;
@@ -564,7 +614,7 @@ export function reprojectDebriefSummarySurface(
       dataModel.debriefSummary = {
         ...existingSlice,
         ...structuredClone(freshProjection),
-        ...withFreshChipSteps(existingSlice),
+        ...withFreshChipFields(existingSlice),
       };
       cs.dataModel = dataModel;
     }

@@ -49,6 +49,12 @@ import {
   recordMockResultAndReviewFlagsInTx,
 } from '@/lib/mocks/review-flags';
 import { ensureAttemptOutcomeInTx, gradeAttemptInTx } from './grading';
+import {
+  canonicalSelectionForCompare,
+  normalizeOptionIdArray,
+  normalizePickCount,
+  sameOptionIdSelection,
+} from './multi-response';
 import { isSameCalendarDate, type ClientCalendarContext } from './same-day-practice';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
 import type {
@@ -262,7 +268,20 @@ export async function getAssessmentBriefing(
          a.started_at,
          a.submitted_at,
          (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
-         (SELECT count(*)::text FROM responses r WHERE r.attempt_id = a.id AND r.selected_option_id IS NOT NULL) AS answered_count,
+         (SELECT count(*)::text
+            FROM responses r
+            JOIN attempt_items ai
+              ON ai.attempt_id = r.attempt_id
+             AND ai.item_position = r.item_position
+            LEFT JOIN items i
+              ON i.content_release_id = a.pinned_content_release_id
+             AND i.item_id = ai.item_id
+           WHERE r.attempt_id = a.id
+             AND (
+               (i.pick_count IS NULL AND r.selected_option_id IS NOT NULL)
+               OR (i.pick_count IS NOT NULL AND COALESCE(cardinality(r.selected_option_ids), 0) = i.pick_count)
+             )
+         ) AS answered_count,
          ao.correct_count,
          ao.accuracy_pct::text AS accuracy_pct,
          ao.elapsed_seconds
@@ -1051,6 +1070,7 @@ export async function getAttemptForLearner(
       item_revision_id: string;
       slot_id: string | null;
       scenario_id: string | null;
+      pick_count: number | null;
       stem_markdown: string;
     }>(
       `SELECT
@@ -1059,6 +1079,7 @@ export async function getAttemptForLearner(
          ai.item_revision_id,
          ai.slot_id,
          ai.scenario_id,
+         i.pick_count,
          i.stem_markdown
        FROM attempt_items ai
        JOIN items i
@@ -1096,13 +1117,14 @@ export async function getAttemptForLearner(
     pool.query<{
       item_position: number;
       selected_option_id: string | null;
+      selected_option_ids: string[] | null;
       flagged: boolean;
       sequence_rev: number;
       updated_at: Date | string;
       answer_updated_at_ms: string | number | null;
       flag_updated_at_ms: string | number | null;
     }>(
-      `SELECT item_position, selected_option_id, flagged, sequence_rev, updated_at,
+      `SELECT item_position, selected_option_id, selected_option_ids, flagged, sequence_rev, updated_at,
               answer_updated_at_ms, flag_updated_at_ms
          FROM responses
         WHERE attempt_id = $1`,
@@ -1153,6 +1175,7 @@ export async function getAttemptForLearner(
     number,
     {
       selectedOptionId: string | null;
+      selectedOptionIds: string[] | null;
       flagged: boolean;
       sequenceRev: number;
       updatedAt: string | null;
@@ -1163,6 +1186,7 @@ export async function getAttemptForLearner(
   for (const r of responsesRes.rows) {
     responseByPosition.set(Number(r.item_position), {
       selectedOptionId: r.selected_option_id,
+      selectedOptionIds: normalizeOptionIdArray(r.selected_option_ids),
       flagged: Boolean(r.flagged),
       sequenceRev: Number(r.sequence_rev),
       updatedAt: toIso(r.updated_at),
@@ -1176,16 +1200,19 @@ export async function getAttemptForLearner(
   const items: AttemptItemDTO[] = itemsRes.rows.map((row) => {
     const pos = Number(row.item_position);
     const saved = responseByPosition.get(pos);
+    const pickCount = normalizePickCount(row.pick_count);
     return {
       itemPosition: pos,
       itemId: row.item_id,
       itemRevisionId: row.item_revision_id,
       slotId: row.slot_id,
       scenarioId: row.scenario_id,
+      pickCount,
       stemMarkdown: row.stem_markdown,
       options: optionsByPosition.get(pos) ?? [],
       response: saved ?? {
         selectedOptionId: null,
+        selectedOptionIds: null,
         flagged: false,
         sequenceRev: 0,
         updatedAt: null,
@@ -1195,7 +1222,11 @@ export async function getAttemptForLearner(
     };
   });
 
-  const answeredCount = items.filter((i) => i.response.selectedOptionId !== null).length;
+  const answeredCount = items.filter((item) =>
+    item.pickCount !== null && item.pickCount !== undefined
+      ? (item.response.selectedOptionIds?.length ?? 0) === item.pickCount
+      : item.response.selectedOptionId !== null
+  ).length;
   const flaggedCount = items.filter((i) => i.response.flagged).length;
 
   const scenarios: AttemptScenarioDTO[] | undefined =
@@ -1261,6 +1292,7 @@ export async function saveAttemptResponse(params: {
   attemptId: string;
   itemPosition: number;
   selectedOptionId?: string | null;
+  selectedOptionIds?: string[] | null;
   flagged?: boolean;
   sequenceRev: number;
   answerUpdatedAtMs?: number;
@@ -1279,17 +1311,17 @@ export async function saveAttemptResponse(params: {
     };
   }
 
-  const hasSelectedOptionUpdate = params.selectedOptionId !== undefined;
+  const hasSelectedOptionUpdate =
+    params.selectedOptionIds !== undefined || params.selectedOptionId !== undefined;
   const hasFlagUpdate = params.flagged !== undefined;
   if (!hasSelectedOptionUpdate && !hasFlagUpdate) {
     return {
       ok: false,
       status: 400,
       error: 'empty_response_update',
-      message: 'At least one of selectedOptionId or flagged must be provided.',
+      message: 'At least one of selectedOptionIds, selectedOptionId, or flagged must be provided.',
     };
   }
-  const incomingSelectedOptionId = params.selectedOptionId ?? null;
   const incomingFlagged = params.flagged ?? false;
   const usesClickTimestamps =
     params.answerUpdatedAtMs !== undefined || params.flagUpdatedAtMs !== undefined;
@@ -1302,8 +1334,9 @@ export async function saveAttemptResponse(params: {
       id: string;
       status: AttemptStatus;
       expires_at: Date | string | null;
+      pinned_content_release_id: string;
     }>(
-      `SELECT id, status, expires_at
+      `SELECT id, status, expires_at, pinned_content_release_id
          FROM attempts
         WHERE id = $1
           AND learner_id = $2
@@ -1343,15 +1376,23 @@ export async function saveAttemptResponse(params: {
       };
     }
 
-    const itemRes = await client.query<{ item_position: number }>(
-      `SELECT item_position
-         FROM attempt_items
-        WHERE attempt_id = $1
-          AND item_position = $2
+    const itemRes = await client.query<{
+      item_position: number;
+      item_id: string;
+      pick_count: number | null;
+    }>(
+      `SELECT ai.item_position, ai.item_id, i.pick_count
+         FROM attempt_items ai
+         LEFT JOIN items i
+           ON i.content_release_id = $3
+          AND i.item_id = ai.item_id
+        WHERE ai.attempt_id = $1
+          AND ai.item_position = $2
         LIMIT 1`,
-      [params.attemptId, params.itemPosition]
+      [params.attemptId, params.itemPosition, attempt.pinned_content_release_id]
     );
-    if (itemRes.rows.length === 0) {
+    const attemptItem = itemRes.rows[0];
+    if (!attemptItem) {
       return {
         ok: false,
         status: 404,
@@ -1360,35 +1401,128 @@ export async function saveAttemptResponse(params: {
       };
     }
 
-    if (hasSelectedOptionUpdate && incomingSelectedOptionId !== null) {
-      const optRes = await client.query<{ option_id: string }>(
-        `SELECT option_id
-           FROM attempt_options
-          WHERE attempt_id = $1
-            AND item_position = $2
-            AND option_id = $3
-          LIMIT 1`,
-        [params.attemptId, params.itemPosition, incomingSelectedOptionId]
-      );
-      if (optRes.rows.length === 0) {
-        return {
-          ok: false,
-          status: 400,
-          error: 'invalid_option_id',
-          message: 'Selected option does not belong to this question.',
-        };
+    const pickCount = normalizePickCount(attemptItem.pick_count);
+    const maxAllowedPicks = pickCount ?? 1;
+
+    let incomingSelectedOptionId: string | null = null;
+    let incomingSelectedOptionIds: string[] | null = null;
+
+    if (hasSelectedOptionUpdate) {
+      if (params.selectedOptionIds !== undefined) {
+        // When both `selectedOptionIds` and `selectedOptionId` are sent, `selectedOptionIds`
+        // takes precedence once schema-validated. `null` or `[]` clears both DB columns.
+        if (params.selectedOptionIds === null || params.selectedOptionIds.length === 0) {
+          incomingSelectedOptionId = null;
+          incomingSelectedOptionIds = null;
+        } else {
+          const rawIds = params.selectedOptionIds;
+          for (const id of rawIds) {
+            if (typeof id !== 'string' || id.trim().length === 0 || id.length > 120) {
+              return {
+                ok: false,
+                status: 400,
+                error: 'invalid_option_id',
+                message: 'Selected option does not belong to this question.',
+              };
+            }
+          }
+          if (new Set(rawIds).size !== rawIds.length) {
+            return {
+              ok: false,
+              status: 400,
+              error: 'duplicate_option_ids',
+              message: 'Duplicate option IDs are not allowed.',
+            };
+          }
+          if (rawIds.length > maxAllowedPicks) {
+            return {
+              ok: false,
+              status: 400,
+              error: 'too_many_options',
+              message:
+                pickCount !== null
+                  ? `You can select at most ${pickCount} options for this question.`
+                  : 'Only one option may be selected for this question.',
+            };
+          }
+
+          const optRes = await client.query<{ option_id: string }>(
+            `SELECT ao.option_id
+               FROM attempt_options ao
+               LEFT JOIN item_options io
+                 ON io.content_release_id = $3
+                AND io.item_id = $4
+                AND io.option_id = ao.option_id
+              WHERE ao.attempt_id = $1
+                AND ao.item_position = $2
+                AND ao.option_id = ANY($5::text[])
+              ORDER BY COALESCE(io.display_order, ao.display_order) ASC, ao.option_id ASC`,
+            [
+              params.attemptId,
+              params.itemPosition,
+              attempt.pinned_content_release_id,
+              attemptItem.item_id,
+              rawIds,
+            ]
+          );
+
+          if (optRes.rows.length !== rawIds.length) {
+            return {
+              ok: false,
+              status: 400,
+              error: 'invalid_option_id',
+              message: 'Selected option does not belong to this question.',
+            };
+          }
+
+          const authoredOrderIds = optRes.rows.map((r) => r.option_id);
+          if (pickCount === null) {
+            // Single-answer items ALWAYS keep `selected_option_ids = NULL`.
+            incomingSelectedOptionId = authoredOrderIds[0];
+            incomingSelectedOptionIds = null;
+          } else {
+            incomingSelectedOptionIds = authoredOrderIds;
+            incomingSelectedOptionId = authoredOrderIds[0];
+          }
+        }
+      } else if (params.selectedOptionId !== undefined) {
+        if (params.selectedOptionId === null) {
+          incomingSelectedOptionId = null;
+          incomingSelectedOptionIds = null;
+        } else {
+          const optRes = await client.query<{ option_id: string }>(
+            `SELECT option_id
+               FROM attempt_options
+              WHERE attempt_id = $1
+                AND item_position = $2
+                AND option_id = $3
+              LIMIT 1`,
+            [params.attemptId, params.itemPosition, params.selectedOptionId]
+          );
+          if (optRes.rows.length === 0) {
+            return {
+              ok: false,
+              status: 400,
+              error: 'invalid_option_id',
+              message: 'Selected option does not belong to this question.',
+            };
+          }
+          incomingSelectedOptionId = params.selectedOptionId;
+          incomingSelectedOptionIds = pickCount !== null ? [params.selectedOptionId] : null;
+        }
       }
     }
 
     const existingRes = await client.query<{
       selected_option_id: string | null;
+      selected_option_ids: string[] | null;
       flagged: boolean;
       sequence_rev: number;
       updated_at: Date | string;
       answer_updated_at_ms: string | number | null;
       flag_updated_at_ms: string | number | null;
     }>(
-      `SELECT selected_option_id, flagged, sequence_rev, updated_at,
+      `SELECT selected_option_id, selected_option_ids, flagged, sequence_rev, updated_at,
               answer_updated_at_ms, flag_updated_at_ms
          FROM responses
         WHERE attempt_id = $1
@@ -1398,11 +1532,13 @@ export async function saveAttemptResponse(params: {
     );
 
     const existing = existingRes.rows[0];
+    const existingSelectedOptionIds = normalizeOptionIdArray(existing?.selected_option_ids);
     const existingRev = existing ? Number(existing.sequence_rev) : 0;
     const existingAnswerMs =
       existing?.answer_updated_at_ms != null
         ? Number(existing.answer_updated_at_ms)
-        : existing && existing.selected_option_id !== null
+        : existing &&
+            (existing.selected_option_id !== null || existingSelectedOptionIds !== null)
           ? new Date(existing.updated_at).getTime()
           : null;
     const existingFlagMs =
@@ -1419,6 +1555,7 @@ export async function saveAttemptResponse(params: {
           stale: true,
           itemPosition: params.itemPosition,
           selectedOptionId: existing.selected_option_id,
+          selectedOptionIds: existingSelectedOptionIds,
           flagged: Boolean(existing.flagged),
           sequenceRev: existingRev,
           savedAt: toIso(existing.updated_at) ?? now.toISOString(),
@@ -1431,6 +1568,9 @@ export async function saveAttemptResponse(params: {
       const nextSelectedOptionId = hasSelectedOptionUpdate
         ? incomingSelectedOptionId
         : (existing?.selected_option_id ?? null);
+      const nextSelectedOptionIds = hasSelectedOptionUpdate
+        ? incomingSelectedOptionIds
+        : existingSelectedOptionIds;
       const nextFlagged = hasFlagUpdate ? incomingFlagged : Boolean(existing?.flagged);
       const nextAnswerMs = hasSelectedOptionUpdate
         ? now.getTime()
@@ -1441,6 +1581,7 @@ export async function saveAttemptResponse(params: {
 
       const upsertRes = await client.query<{
         selected_option_id: string | null;
+        selected_option_ids: string[] | null;
         flagged: boolean;
         sequence_rev: number;
         updated_at: Date | string;
@@ -1448,23 +1589,25 @@ export async function saveAttemptResponse(params: {
         flag_updated_at_ms: string | number | null;
       }>(
         `INSERT INTO responses (
-           attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at,
-           answer_updated_at_ms, flag_updated_at_ms
+           attempt_id, item_position, selected_option_id, selected_option_ids, flagged,
+           sequence_rev, updated_at, answer_updated_at_ms, flag_updated_at_ms
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         VALUES ($1, $2, $3, $4::text[], $5, $6, $7, $8, $9)
          ON CONFLICT (attempt_id, item_position) DO UPDATE
             SET selected_option_id = EXCLUDED.selected_option_id,
+                selected_option_ids = EXCLUDED.selected_option_ids,
                 flagged = EXCLUDED.flagged,
                 sequence_rev = EXCLUDED.sequence_rev,
                 updated_at = EXCLUDED.updated_at,
                 answer_updated_at_ms = EXCLUDED.answer_updated_at_ms,
                 flag_updated_at_ms = EXCLUDED.flag_updated_at_ms
-         RETURNING selected_option_id, flagged, sequence_rev, updated_at,
+         RETURNING selected_option_id, selected_option_ids, flagged, sequence_rev, updated_at,
                    answer_updated_at_ms, flag_updated_at_ms`,
         [
           params.attemptId,
           params.itemPosition,
           nextSelectedOptionId,
+          nextSelectedOptionIds,
           nextFlagged,
           params.sequenceRev,
           now,
@@ -1484,6 +1627,7 @@ export async function saveAttemptResponse(params: {
         stale: false,
         itemPosition: params.itemPosition,
         selectedOptionId: saved.selected_option_id,
+        selectedOptionIds: normalizeOptionIdArray(saved.selected_option_ids),
         flagged: Boolean(saved.flagged),
         sequenceRev: Number(saved.sequence_rev),
         savedAt: toIso(saved.updated_at) ?? now.toISOString(),
@@ -1503,6 +1647,15 @@ export async function saveAttemptResponse(params: {
       ? (params.flagUpdatedAtMs ?? now.getTime())
       : null;
 
+    const existingCanonicalSelection = canonicalSelectionForCompare(
+      existing?.selected_option_id ?? null,
+      existingSelectedOptionIds
+    );
+    const incomingCanonicalSelection = canonicalSelectionForCompare(
+      incomingSelectedOptionId,
+      incomingSelectedOptionIds
+    );
+
     let answerAccepted = false;
     let answerIdempotent = false;
     if (hasSelectedOptionUpdate && incomingAnswerMs !== null) {
@@ -1510,7 +1663,7 @@ export async function saveAttemptResponse(params: {
         answerAccepted = true;
       } else if (
         incomingAnswerMs === existingAnswerMs &&
-        existing?.selected_option_id === incomingSelectedOptionId
+        sameOptionIdSelection(existingCanonicalSelection, incomingCanonicalSelection)
       ) {
         answerIdempotent = true;
       } else if (
@@ -1549,6 +1702,7 @@ export async function saveAttemptResponse(params: {
         stale: answerStale || flagStale,
         itemPosition: params.itemPosition,
         selectedOptionId: existing?.selected_option_id ?? null,
+        selectedOptionIds: existingSelectedOptionIds,
         flagged: Boolean(existing?.flagged),
         sequenceRev: existingRev,
         savedAt: toIso(existing?.updated_at) ?? now.toISOString(),
@@ -1563,6 +1717,9 @@ export async function saveAttemptResponse(params: {
     const nextSelectedOptionId = answerAccepted
       ? incomingSelectedOptionId
       : (existing?.selected_option_id ?? null);
+    const nextSelectedOptionIds = answerAccepted
+      ? incomingSelectedOptionIds
+      : existingSelectedOptionIds;
     const nextFlagged = flagAccepted ? incomingFlagged : Boolean(existing?.flagged);
     const nextAnswerMs = answerAccepted
       ? incomingAnswerMs
@@ -1576,6 +1733,7 @@ export async function saveAttemptResponse(params: {
 
     const upsertRes = await client.query<{
       selected_option_id: string | null;
+      selected_option_ids: string[] | null;
       flagged: boolean;
       sequence_rev: number;
       updated_at: Date | string;
@@ -1583,23 +1741,25 @@ export async function saveAttemptResponse(params: {
       flag_updated_at_ms: string | number | null;
     }>(
       `INSERT INTO responses (
-         attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at,
-         answer_updated_at_ms, flag_updated_at_ms
+         attempt_id, item_position, selected_option_id, selected_option_ids, flagged,
+         sequence_rev, updated_at, answer_updated_at_ms, flag_updated_at_ms
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       VALUES ($1, $2, $3, $4::text[], $5, $6, $7, $8, $9)
        ON CONFLICT (attempt_id, item_position) DO UPDATE
           SET selected_option_id = EXCLUDED.selected_option_id,
+              selected_option_ids = EXCLUDED.selected_option_ids,
               flagged = EXCLUDED.flagged,
               sequence_rev = EXCLUDED.sequence_rev,
               updated_at = EXCLUDED.updated_at,
               answer_updated_at_ms = EXCLUDED.answer_updated_at_ms,
               flag_updated_at_ms = EXCLUDED.flag_updated_at_ms
-       RETURNING selected_option_id, flagged, sequence_rev, updated_at,
+       RETURNING selected_option_id, selected_option_ids, flagged, sequence_rev, updated_at,
                  answer_updated_at_ms, flag_updated_at_ms`,
       [
         params.attemptId,
         params.itemPosition,
         nextSelectedOptionId,
+        nextSelectedOptionIds,
         nextFlagged,
         nextSequenceRev,
         now,
@@ -1619,6 +1779,7 @@ export async function saveAttemptResponse(params: {
       stale: answerStale || flagStale,
       itemPosition: params.itemPosition,
       selectedOptionId: saved.selected_option_id,
+      selectedOptionIds: normalizeOptionIdArray(saved.selected_option_ids),
       flagged: Boolean(saved.flagged),
       sequenceRev: Number(saved.sequence_rev),
       savedAt: toIso(saved.updated_at) ?? now.toISOString(),
