@@ -24,7 +24,7 @@ lessons:
   # Position 1: ccdvf-place-cache-marks
   - lessons/ccdvf-production/ccdvf-place-cache-marks.yaml
   # Position 4: ccdvf-what-reaches-claude
-  #reach# - lessons/ccdvf-production/ccdvf-what-reaches-claude.yaml
+  - lessons/ccdvf-production/ccdvf-what-reaches-claude.yaml
   # Position 5: ccdvf-pin-versions
   #pin# - lessons/ccdvf-production/ccdvf-pin-versions.yaml
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
@@ -84,16 +84,16 @@ widget_assets:
   - assets/ccdvf-production/ccdvf_cache_quiz_2_twin.yaml
   - assets/ccdvf-production/ccdvf_cache_quiz_3_twin.yaml
   # ccdvf-what-reaches-claude
-  #reach# - assets/ccdvf-production/ccdvf_reach_rule_lab.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_rule_place.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_clinic_walkthrough.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_ci_lab.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_quiz_1.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_quiz_2.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_quiz_3.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_quiz_1_twin.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_quiz_2_twin.yaml
-  #reach# - assets/ccdvf-production/ccdvf_reach_quiz_3_twin.yaml
+  - assets/ccdvf-production/ccdvf_reach_rule_lab.yaml
+  - assets/ccdvf-production/ccdvf_reach_rule_place.yaml
+  - assets/ccdvf-production/ccdvf_reach_clinic_walkthrough.yaml
+  - assets/ccdvf-production/ccdvf_reach_ci_lab.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_1.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_2.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_3.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_1_twin.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_2_twin.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_3_twin.yaml
   # ccdvf-pin-versions
   #pin# - assets/ccdvf-production/ccdvf_pin_model_names.yaml
   #pin# - assets/ccdvf-production/ccdvf_pin_prompt_walkthrough.yaml
