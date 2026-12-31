@@ -389,7 +389,7 @@ In the Agent SDK, subagents inherit some settings from the parent. They do not s
 
 ## Get a quick codebase overview
 
-Common workflows in Claude Code start with a broad question about a new codebase.
+Use common workflows in Claude Code to understand a new codebase. Start with a broad question.
 `,
   'platform/chain-prompts': `# Chain complex prompts
 
