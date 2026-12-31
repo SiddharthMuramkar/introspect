@@ -20,7 +20,7 @@ lessons:
   # Position 2: ccdvf-answer-from-documents
   - lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
   # Position 4: ccdvf-clean-up-a-long-chat
-  #cleanup# - lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
+  - lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
@@ -78,16 +78,16 @@ widget_assets:
   - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_2_twin.yaml
   - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_3_twin.yaml
   # ccdvf-clean-up-a-long-chat
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_token_table.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_clear_lab.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_rules_walkthrough.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_pick_fix_lab.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_1.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_2.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_3.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_1_twin.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_2_twin.yaml
-  #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_3_twin.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_token_table.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_clear_lab.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_rules_walkthrough.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_pick_fix_lab.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_1.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_2.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_3.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_1_twin.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_2_twin.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_quiz_3_twin.yaml
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)

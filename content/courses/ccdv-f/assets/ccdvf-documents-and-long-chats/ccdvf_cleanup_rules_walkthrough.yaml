@@ -1,0 +1,105 @@
+asset_id: ccdvf_cleanup_rules_walkthrough
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: scenario_walkthrough
+title: "Walkthrough: The Rule That Got Lost"
+subtitle: "A long chat gets shorter. Decide where the rule goes and what the summary keeps."
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >
+  Two decisions. 1: after /compact, Claude Code loads the project-root CLAUDE.md and the rules
+  without `paths:` again. A subfolder's CLAUDE.md and rules with `paths:` come back when Claude reads,
+  writes or edits a matching file with its file tools (or shows one file with a command such as
+  `cat`). One shell command over the whole folder doesn't bring them back. 2: on the API,
+  `instructions` replace the default summary prompt completely, so one line gives a summary with one
+  topic. Let the Learner choose before you say which file comes back.
+stages:
+  - stage_id: stage_rule_place
+    beat_id: beat_3_keep_rules_when_compacting
+    title: "Decision 1: Claude breaks a rule"
+    prompt_markdown: >
+      A team works on a shop's billing code in Claude Code. Their first message says, "Never change
+      a migration file older than 0030." Hours later, someone runs `/compact`. Then Claude renames a
+      column with one shell command in all the migration files, `0018` too. Where should the rule go?
+    choices:
+      - choice_id: bold_message
+        label: "Into the first message again, but in bold"
+        consequence_markdown: >
+          It works until the next `/compact`. Then the message becomes part of a summary again, and
+          the rule can get lost again.
+        tradeoff_note: "Bold text in an old turn is still an old turn."
+        risk_level: high
+        next_stage_id: stage_summary_text
+      - choice_id: subfolder_file
+        label: "Into a `CLAUDE.md` in the folder `database/migrations`"
+        consequence_markdown: >
+          `/compact` doesn't load this file again. It comes back when Claude reads or edits a file in
+          that folder with its file tools. This time Claude ran one shell command, so the rule wasn't
+          there.
+        tradeoff_note: "Fine for tips about that folder. Too late for a rule that must hold all the time."
+        risk_level: medium
+        next_stage_id: stage_summary_text
+      - choice_id: root_file
+        label: "Into the `CLAUDE.md` in the project's root folder"
+        consequence_markdown: >
+          Right after the summary, Claude Code loads this file again from the disk. Claude knows the
+          rule and leaves `0018` alone. A file in `.claude/rules/` without `paths:` works the same way.
+        tradeoff_note: "Claude can still overlook a rule. If it must never be broken, add a hook that blocks the change."
+        risk_level: low
+        next_stage_id: stage_summary_text
+      - choice_id: paths_rule
+        label: "Into a rule file with `paths: database/migrations/**`"
+        consequence_markdown: >
+          This file comes back when Claude opens a file that matches `paths:`. A shell command over
+          the whole folder doesn't count as opening one, so Claude breaks the rule again.
+        tradeoff_note: "`paths:` saves space, but then the rule comes and goes."
+        risk_level: medium
+        next_stage_id: stage_summary_text
+
+  - stage_id: stage_summary_text
+    beat_id: beat_3_keep_rules_when_compacting
+    title: "Decision 2: A summary that keeps too little"
+    prompt_markdown: >
+      Later, the team builds its own agent on the API. In a long chat, the code asks for a summary with
+      `"instructions": "Keep the billing rule."` After that, the agent knows the rule. But it has
+      forgotten which bugs are open, which files it changed and what the team decided. What now?
+    choices:
+      - choice_id: trust_default
+        label: "Keep the line, because the API adds it to its own instructions"
+        consequence_markdown: >
+          The next summary has the same gaps. The API doesn't add your line to its own text. Your
+          line takes its place, so the summary is about the billing rule and little else.
+        tradeoff_note: "Without `instructions`, the API uses its own full text."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: compact_again
+        label: "Compact twice, so that the second summary fills the gaps"
+        consequence_markdown: >
+          The second request reads the first summary, not the old turns. What was missing is still
+          missing, and a few more details can go.
+        tradeoff_note: "A summary can't bring back what an earlier one left out."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: latest_turns
+        label: "Stop compacting, and send just the latest 20 turns"
+        consequence_markdown: >
+          Now all the early decisions are gone, and so is the rule. On the newest models, the API can
+          also refuse a chat that your code has cut, with a 400.
+        tradeoff_note: "Cutting is easy, but it can't tell important turns from others."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: full_text
+        label: "Write out all that it must keep: rules, open bugs, file paths, IDs and decisions"
+        consequence_markdown: >
+          The agent goes on with the right bug in the right file. Your text is now the whole
+          instruction for the summary, so it names all that matters. It should also say, "Don't call
+          tools."
+        tradeoff_note: "Your text replaces the API's text, so it has to be complete."
+        risk_level: low
+        next_stage_id: null

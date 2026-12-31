@@ -73,7 +73,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 5: ccdvf-documents-and-long-chats, position 2
   'ccdvf-answer-from-documents',
   // Topic 5: ccdvf-documents-and-long-chats, position 4
-  //#cleanup# 'ccdvf-clean-up-a-long-chat',
+  'ccdvf-clean-up-a-long-chat',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

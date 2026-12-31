@@ -1,0 +1,57 @@
+asset_id: ccdvf_cleanup_quiz_1
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Quiz 1: A small request fails"
+check_id: chk_ccdvf_cleanup_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_find_what_fills_the_chat
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+tutor_notes: >
+  Ask whether this request is too big for the window. Then ask what the code did to the earlier
+  turns before it sent Claude's thinking back.
+prompt_markdown: >-
+  An agent for a recipe site uses Claude Opus 5.6. To keep the chat small, its code deletes turns
+  3 to 10. It sends the other turns as they were, with Claude's thinking. The request holds 35,000
+  tokens, and the model's window holds 1,000,000. The API answers with a 400. What went wrong?
+options:
+  - option_id: opt_m4t8c2w6
+    label: "The request is larger than the model's context window"
+  - option_id: opt_z7k3n9f5
+    label: "The code changed turns that came before Claude's thinking"
+  - option_id: opt_q2h6v8r3
+    label: "The start of the request was no longer in the prompt cache"
+  - option_id: opt_x9b5j4d7
+    label: "The limit in `max_tokens` was too low for this chat"
+server_only:
+  correct_option_ids:
+    - opt_z7k3n9f5
+  per_option_rationales:
+    opt_m4t8c2w6: >
+      35,000 tokens fill less than 4% of the window, so there's plenty of room.
+    opt_z7k3n9f5: >
+      Claude's thinking in turn 11 and later belongs to the turns before it. The code deleted
+      some of them, so the API refuses the request.
+    opt_q2h6v8r3: >
+      Then Claude reads the text again, which takes longer and costs more. It never causes a
+      400.
+    opt_x9b5j4d7: >
+      Then the reply comes with status 200 and stops early, with the stop reason `max_tokens`.
+  explanation_summary: >
+    A 400 in a long chat doesn't always mean that the chat is too long. On the newest models,
+    your code can't cut old turns and still send Claude's later thinking back. Let the API clear
+    or compact instead.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/preserved-thinking-prefix-checks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/context-windows"
+      scope_constraint: standard
