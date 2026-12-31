@@ -21,7 +21,7 @@ lessons:
   # Position 3: ccdvf-workflow-or-agent
   - lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
   # Position 5: ccdvf-who-runs-the-agent
-  #runner# - lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
+  - lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
@@ -79,16 +79,16 @@ widget_assets:
   - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2_twin.yaml
   - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3_twin.yaml
   # ccdvf-who-runs-the-agent
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_night_check.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_jobs_lab.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_clinic_plan.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_restart_lab.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_1.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_2.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_3.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_1_twin.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_2_twin.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_3_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_night_check.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_jobs_lab.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_clinic_plan.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_restart_lab.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_1.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_2.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_3.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_1_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_2_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_3_twin.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)

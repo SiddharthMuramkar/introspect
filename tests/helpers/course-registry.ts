@@ -73,7 +73,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 6: ccdvf-agent-design, position 3
   'ccdvf-workflow-or-agent',
   // Topic 6: ccdvf-agent-design, position 5
-  //#runner# 'ccdvf-who-runs-the-agent',
+  'ccdvf-who-runs-the-agent',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
