@@ -632,10 +632,14 @@ describe('Release gates on Developer Foundations (#232)', () => {
     // Approvals live in the private repo, so every Lesson lacks one here. Nothing else may block.
     expect(hidden.filter((b) => b.code !== 'GATE2_MISSING_APPROVAL')).toEqual([]);
 
-    const full = new Set((await gateCodes(await load(), 'full_course')).map((b) => b.code));
+    const loaded = await load();
+    const full = new Set((await gateCodes(loaded, 'full_course')).map((b) => b.code));
+    // Topics arrive one at a time, so these two hold until the last Lesson is in.
+    const allLessonsIn = loaded.lessons.length === contract.inventory.lessons;
+    for (const code of ['GATE1_LESSON_COUNT_MISMATCH', 'GATE1_TOPIC_MISSING_LESSON']) {
+      expect(full.has(code), code).toBe(!allLessonsIn);
+    }
     for (const code of [
-      'GATE1_LESSON_COUNT_MISMATCH',
-      'GATE1_TOPIC_MISSING_LESSON',
       'GATE1_TOPIC_MISSING_END_TEST',
       'GATE1_TOPIC_TEST_COUNT_MISMATCH',
       'GATE1_MOCK_EXAM_COUNT_MISMATCH',
