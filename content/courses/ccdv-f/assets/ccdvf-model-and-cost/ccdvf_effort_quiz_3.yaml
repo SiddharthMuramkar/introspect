@@ -1,0 +1,56 @@
+asset_id: ccdvf_effort_quiz_3
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Quiz 3: A theater ticket with the wrong price"
+check_id: chk_ccdvf_effort_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_symptom_to_setting
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what is wrong here: the depth, the length, the format or one value. Then ask which of
+  the options can promise the same result in every single message, and which ones only make
+  a mistake less likely.
+prompt_markdown: >-
+  A theater uses Claude to write booking messages. Students pay 20% less. In a test of 500
+  messages, three show the wrong price. All 500 are complete, and all follow the JSON
+  schema. The request already sends `effort: "high"`. The theater says that the price has to
+  be right in every message, without exception. What should the team do?
+options:
+  - option_id: opt_z2m9t6xd
+    label: "Work out the price in the app's own code, and give Claude the result to put in the message"
+  - option_id: opt_f5k7w3nr
+    label: "Raise the effort to `max` and run the 500 messages again to see if the three mistakes are gone"
+  - option_id: opt_v8p4c2hy
+    label: "Change the JSON schema, so that the price has to be a number with two decimal places"
+  - option_id: opt_q6j3b9ls
+    label: "Raise `max_tokens`, so Claude has room to check the price"
+server_only:
+  correct_option_ids:
+    - opt_z2m9t6xd
+  per_option_rationales:
+    opt_z2m9t6xd: "The same input gives the same price every time, because your code does the sum. Claude does what it's good at and writes the message."
+    opt_f5k7w3nr: "More effort may bring fewer mistakes. A clean test still doesn't promise that message 501 is right."
+    opt_v8p4c2hy: "A schema fixes the shape. A wrong price with two decimal places still passes."
+    opt_q6j3b9ls: "All 500 messages are complete, so nothing was cut off. More room doesn't make the sum right."
+  explanation_summary: "Model options make a good answer more likely, but none of them can promise the same result each time. Use your own code for a value that must never be wrong, and let Claude write the text around it."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/glossary"
+      scope_constraint: standard
