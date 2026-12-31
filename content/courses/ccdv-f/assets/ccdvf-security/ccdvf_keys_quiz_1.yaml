@@ -1,0 +1,60 @@
+asset_id: ccdvf_keys_quiz_1
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Quiz 1: The hotel's phone app"
+check_id: chk_ccdvf_keys_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_key_off_the_page
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/authentication"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/typescript-sdk"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask where the key is at the moment when the app uses it, and who owns that phone. Two answers
+  make a theft harder or cheaper, but only one keeps the key inside the hotel. Don't name it
+  first.
+prompt_markdown: >-
+  A hotel has a phone app that asks Claude to translate messages from guests. The API key is
+  inside the app. It's encrypted, and the app decrypts it when it starts. A tester needed one
+  hour to read the key. The hotel wants no copy of the key outside its own systems. What should
+  the team do?
+options:
+  - option_id: opt_k5w9r3tb
+    label: "Encrypt the key with a stronger method, and change the method in each new version of the app"
+  - option_id: opt_n2x7g4vd
+    label: "Give the app a key scoped to its own workspace, with a low spend limit"
+  - option_id: opt_c8m6z2hp
+    label: "Send the messages to the hotel's own server, which holds the key and calls Claude"
+  - option_id: opt_f3j9t5qw
+    label: "Let the hotel's server send the key to the app after a guest has signed in"
+server_only:
+  correct_option_ids:
+    - opt_c8m6z2hp
+  per_option_rationales:
+    opt_k5w9r3tb: >-
+      The app still has to decrypt the key before it can use it. Whoever owns the phone can wait
+      for that moment and read it.
+    opt_n2x7g4vd: >-
+      This makes a theft cheaper, but the key is still on every guest's phone, outside the
+      hotel's systems.
+    opt_c8m6z2hp: >-
+      The key stays on the server and never reaches a phone. The app sends a message and gets a
+      translation back.
+    opt_f3j9t5qw: >-
+      Now each guest who signs in gets a copy of the key. A login says who the guest is, but it
+      doesn't keep the key inside the hotel.
+  explanation_summary: >-
+    A key that a phone or a browser has to use can be read there, however well you hide it. The
+    app calls your server, and your server holds the key and calls Claude.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/authentication"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/typescript-sdk"
+      scope_constraint: standard

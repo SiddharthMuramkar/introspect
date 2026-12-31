@@ -1,0 +1,57 @@
+asset_id: ccdvf_keys_quiz_3
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Quiz 3: The bakery's key in a forum"
+check_id: chk_ccdvf_keys_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_change_a_key
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "help-center/compromised-api-key"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask who may have the old key now, and what that person can do while the team works. Don't name
+  the first step before the learner answers.
+prompt_markdown: >-
+  A bakery's web shop uses Claude to answer questions. A developer asks for help in a public
+  forum and pastes his settings, with the live key in them. An hour later he sees his mistake
+  and deletes the post. It's a busy morning in the shop. What should he do first?
+options:
+  - option_id: opt_q9f6b3wt
+    label: "Create a new key and deploy it to the shop, then disable the old key that was in the post"
+  - option_id: opt_m5z8n2cr
+    label: "Choose an earlier end date for the key, so that it stops working tonight"
+  - option_id: opt_y7k4v6dh
+    label: "Watch the usage of this key, and disable it when somebody else starts to use it"
+  - option_id: opt_s3g9p5jx
+    label: "Disable the key, although the shop gets no answers from Claude until it has a new key"
+server_only:
+  correct_option_ids:
+    - opt_s3g9p5jx
+  per_option_rationales:
+    opt_q9f6b3wt: >-
+      This is the right order for a planned change. Here somebody may have copied the key, and
+      could use it while the new one goes live.
+    opt_m5z8n2cr: >-
+      The end date can't be changed after the key is created. And tonight would be too late.
+    opt_y7k4v6dh: >-
+      By then the stranger is already spending the bakery's money. The key was public for an
+      hour, and that is reason enough to stop it.
+    opt_s3g9p5jx: >-
+      Anybody could copy the key in that hour, and deleting the post doesn't change that. Stop
+      the key first, then create a new one and deploy it.
+  explanation_summary: >-
+    A key that was public belongs to everybody. Stop it first, with Disable or Delete, and
+    replace it after that. A short break is better than a stranger with your key.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "help-center/compromised-api-key"
+      scope_constraint: standard

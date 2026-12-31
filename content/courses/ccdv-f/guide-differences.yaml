@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -117,17 +117,17 @@ differences: []
   #damage#   doc_slug: claude-code/sandboxing
   #damage#   checked_date: "2026-12-31"
 
-  #keys# - id: ccdvf-diff-workspace-key
-  #keys#   domain_id: ccdvf-d7
-  #keys#   exam_objective: ccdvf-api-key-and-credential-handling
-  #keys#   situation: "Choosing a key for one app"
-  #keys#   exam_guide_says: "Workspace-scoped keys versus admin keys."
-  #keys#   today_says: "Use a Developer API key scoped to one workspace. The \"workspace key\" type is legacy."
-  #keys#   lesson_id: ccdvf-keep-keys-safe
-  #keys#   lesson_title: "Keep your API key out of reach"
-  #keys#   beat_id: beat_2_one_key_per_place
-  #keys#   step_number: 2
-  #keys#   doc_title: "Developer API keys"
-  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
-  #keys#   doc_slug: platform/api-keys
-  #keys#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-workspace-key
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-api-key-and-credential-handling
+    situation: "Choosing a key for one app"
+    exam_guide_says: "Workspace-scoped keys versus admin keys."
+    today_says: "Use a Developer API key scoped to one workspace. The \"workspace key\" type is legacy."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_title: "Developer API keys"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+    doc_slug: platform/api-keys
+    checked_date: "2026-12-31"

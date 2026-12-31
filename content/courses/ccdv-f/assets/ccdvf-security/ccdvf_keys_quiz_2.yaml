@@ -1,0 +1,66 @@
+asset_id: ccdvf_keys_quiz_2
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Quiz 2: A report for the language school"
+check_id: chk_ccdvf_keys_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_one_key_per_place
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/admin-api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-api"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what the new program does: does it call Claude, or does it read numbers about the
+  organization? Then ask who else should hold that key. Don't name the kind of key first.
+prompt_markdown: >-
+  A language school has a chat app with a key scoped to the app's own workspace. Now the finance
+  team wants a program that reads last month's usage of all workspaces in the school's
+  organization. A developer gives the program the chat app's key, and the API refuses it. What
+  should he do?
+options:
+  - option_id: opt_x3q7k9bm
+    label: "Create an Admin API key for this program, and leave the chat app's key as it is"
+  - option_id: opt_d8n5f2ty
+    label: "Create an Admin API key for this program, and use it in the chat app too, so there's one key to protect"
+  - option_id: opt_j6g4r8wc
+    label: "Create a workspace for the finance team, and give the program a key scoped to it"
+  - option_id: opt_z5p2h7vx
+    label: "Raise the spend limit of the chat app's workspace, and try the same key again"
+server_only:
+  correct_option_ids:
+    - opt_x3q7k9bm
+  per_option_rationales:
+    opt_x3q7k9bm: >-
+      The program reads numbers about the whole organization, and that is a job for an Admin API
+      key. The chat app calls Claude, so its own key is still right.
+    opt_d8n5f2ty: >-
+      The chat app would stop, because an Admin API key can't call Claude. It would also put a
+      key that manages the whole organization in an app that needs much less.
+    opt_j6g4r8wc: >-
+      A new workspace doesn't help. A key scoped to one workspace works only there, and this
+      program needs the numbers of all of them.
+    opt_z5p2h7vx: >-
+      The API didn't refuse because of spending. The key is for one workspace, and the question
+      is about all of them.
+  explanation_summary: >-
+    Ask what the program does. If it calls Claude, it needs a Developer API key scoped to its
+    workspace. If it manages the organization or reads its usage, an Admin API key fits, and no
+    app gets that key.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/admin-api-keys"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/usage-cost-api"
+      scope_constraint: standard

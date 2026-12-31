@@ -1,0 +1,67 @@
+asset_id: ccdvf_keys_quiz_2_twin
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Twin 2: The museum's visitor comments"
+check_id: chk_ccdvf_keys_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_one_key_per_place
+twin_of_asset_id: ccdvf_keys_quiz_2
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/admin-api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+tutor_notes: >-
+  This program also makes a monthly report, but it gets its text from Claude. Ask which API it
+  calls. Then use the last sentence of the question to decide between a new key and the chat's
+  key.
+prompt_markdown: >-
+  A museum has a program for its monthly report. It sends the visitors' comments to Claude and
+  gets a one-page summary back. A developer gave it a new Admin API key, and the API refuses
+  each request. The museum also has a web chat with a key of its own. The two programs must not
+  use up each other's limits. What should the developer do?
+options:
+  - option_id: opt_h2t6x9gk
+    label: "Keep the Admin API key, and ask an admin to give it the right to send messages to Claude"
+  - option_id: opt_w8c3j5pn
+    label: "Give the program the web chat's key, so that the museum has one key less to protect"
+  - option_id: opt_b7r9d4mz
+    label: "Create a second Admin API key, and keep that one for this program"
+  - option_id: opt_v4y5s8qf
+    label: "Create a workspace for this program, and give the program a key scoped to it"
+server_only:
+  correct_option_ids:
+    - opt_v4y5s8qf
+  per_option_rationales:
+    opt_h2t6x9gk: >-
+      There is no such right to give. An Admin API key manages the organization and can't call
+      Claude.
+    opt_w8c3j5pn: >-
+      The summary would work, but both programs would spend from the same limits. That is what
+      the museum doesn't want.
+    opt_b7r9d4mz: >-
+      A second Admin API key has the same problem as the first one: it can't call Claude.
+    opt_v4y5s8qf: >-
+      The program calls Claude, so it needs a Developer API key. In its own workspace it also
+      has its own limits, so it can't stop the web chat.
+  explanation_summary: >-
+    The word "report" doesn't decide which key you need. This program calls Claude, so it needs
+    a key scoped to a workspace. A program that reads the organization's usage is a job for an
+    Admin API key.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/admin-api-keys"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/workspaces"
+      scope_constraint: standard

@@ -1,0 +1,95 @@
+asset_id: ccdvf_keys_rotation_lab
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: what_if_lab
+title: "Two reasons to change a key"
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "help-center/compromised-api-key"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "help-center/api-key-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Do not say which first step is right before the learner has run the lab. The question behind
+  both cases is who else can use the old key. After a leak, Disable and Delete are both right
+  first steps: the platform docs name both, and the Help Center tells you to delete the key. A
+  disabled key can't be turned back on while the organization blocks the creation of new keys.
+  Anthropic turns off some leaked keys by itself, for example those that GitHub reports from
+  public repositories, but nobody should count on that. There is no official number of days for
+  rotation.
+lab:
+  form: guess_and_run
+  goal: "Planned change: the site stays online. Leak: nobody outside can go on using the old key."
+  controls:
+    - type: options
+      id: planned_first
+      label: "First step: planned yearly change"
+      start: deploy_new
+      one_row: true
+      options:
+        - { id: disable_old, label: "Disable the old key" }
+        - { id: deploy_new, label: "Create and deploy the new key" }
+        - { id: delete_old, label: "Delete the old key permanently" }
+    - type: options
+      id: leaked_first
+      label: "First step: key found in a public repository"
+      start: deploy_new
+      one_row: true
+      options:
+        - { id: disable_old, label: "Disable the old key" }
+        - { id: deploy_new, label: "Create and deploy the new key" }
+        - { id: delete_old, label: "Delete the old key permanently" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both_right, label: "Both go right" }
+      - { id: one_right, label: "Only one goes right" }
+      - { id: none_right, label: "Neither goes right" }
+  rows:
+    - id: planned_change
+      title: "Planned yearly change"
+      outcomes:
+        - when: { planned_first: deploy_new }
+          right: true
+          text: "The site stays online, because both keys work while you switch. Next you disable the old key, check that the site still gets answers, and delete the old key."
+        - when: { planned_first: disable_old }
+          right: false
+          text: "The site goes offline at once, because it still sends the old key. Disable can be undone, so you can turn the key on again."
+        - when: { planned_first: delete_old }
+          right: false
+          text: "The site goes offline at once, because it still sends the old key. Delete is permanent, so the site has to wait for a new key."
+    - id: leaked_key
+      title: "Key found in a public repository"
+      outcomes:
+        - when: { leaked_first: disable_old }
+          right: true
+          text: "The copy outside stops working. Your site waits for a new key. You can still check who used the old key, and then you delete it."
+        - when: { leaked_first: delete_old }
+          right: true
+          text: "The copy outside stops working, and nobody can turn it on again. Your site waits for a new key."
+        - when: { leaked_first: deploy_new }
+          right: false
+          text: "Your site gets the new key. But the old one may still work, and until you stop it, a stranger can use Claude on your bill."
+  results:
+    - when: { planned_first: deploy_new, leaked_first: deploy_new }
+      line: "Only one goes right."
+      why: "The same first step is right for the planned change and wrong for the leak. In the leak, somebody else has the old key too."
+    - when: { planned_first: deploy_new, leaked_first: disable_old }
+      line: "Both go right."
+      why: "In a planned change, only you have the old key, so it can work a little longer. A leaked key has to stop first, even if your site waits."
+      note: "Disable leaves a way back, for example when you stopped the wrong key."
+    - when: { planned_first: deploy_new, leaked_first: delete_old }
+      line: "Both go right."
+      why: "In a planned change, only you have the old key, so it can work a little longer. A leaked key has to stop first, even if your site waits."
+      note: "Delete has no way back, so make sure that it's the right key."
+    - when: { planned_first: [disable_old, delete_old], leaked_first: deploy_new }
+      line: "Neither goes right."
+      why: "Nobody outside has the key in the planned change, but there you stop it first. In the leak, a stranger may have it, and there you let it work."
+    - when: { planned_first: [disable_old, delete_old], leaked_first: [disable_old, delete_old] }
+      line: "Only one goes right."
+      why: "The leaked key is stopped. But in the planned change nobody outside has the key, so there's no reason to take the site offline."

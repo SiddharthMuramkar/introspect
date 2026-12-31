@@ -1,0 +1,72 @@
+asset_id: ccdvf_keys_night_calls
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Last night at the concert hall"
+check_id: chk_ccdvf_keys_night_calls
+check_kind: single_choice
+covers_beat_id: beat_4_watch_key_use
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "help-center/api-key-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-api"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are invented. Have the learner compare each line with what they expect at night.
+  Then ask which places would stop working after each answer. Don't name the suspicious key
+  before the learner answers.
+prompt_markdown: >-
+  A concert hall has two keys: one for the live site and one for a test script, each in its own
+  workspace. The test script runs only when a developer starts it. Last night nobody was at work.
+  This is the report for each key. What do you do first?
+code_language: text
+code_snippet: |
+  Tokens used per hour, in thousands
+
+  key           23:00   00:00   01:00   02:00   03:00
+  live-site       310     140      90      60      70
+  test-script       0       0       0   2,900   8,400
+options:
+  - option_id: opt_b3k9v6tn
+    label: "Disable both keys until you know who made the calls, then create two new ones"
+  - option_id: opt_w5f2x8mr
+    label: "Disable the `test-script` key, then look for the leak and give the script a new key"
+  - option_id: opt_q8d4h7pc
+    label: "Create a new key for the test script and deploy it, then disable the old one"
+  - option_id: opt_z2n6j3gy
+    label: "Set a lower spend limit for the test workspace, then look at the report again tomorrow morning"
+server_only:
+  correct_option_ids:
+    - opt_w5f2x8mr
+  per_option_rationales:
+    opt_b3k9v6tn: >
+      The live site's numbers look normal for a night. If you stop its key too, visitors lose the
+      site's answers, and you gain nothing.
+    opt_w5f2x8mr: >
+      Nobody ran the test script, so somebody else is using its key. You stop that one key, and
+      the live site goes on. Then you have time to find the leak and make a new key.
+    opt_q8d4h7pc: >
+      That is the order for a planned change, when nobody else has the key. Here a stranger seems
+      to have it, and can go on using it while you deploy.
+    opt_z2n6j3gy: >
+      A lower limit makes the damage smaller, but the stranger still has a key that works. Limits
+      are there for the time before you notice.
+  explanation_summary: >
+    With one key for each place, a strange number points to one place. Stop that key first, find
+    the leak, and give that place a new key. Everything else goes on.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "help-center/api-key-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/usage-cost-api"
+      scope_constraint: standard
