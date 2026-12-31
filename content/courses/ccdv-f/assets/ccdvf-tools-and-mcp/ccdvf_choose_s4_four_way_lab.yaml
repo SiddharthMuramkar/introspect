@@ -28,7 +28,7 @@ tutor_notes: >
   pays off only when something outside the app needs it.
 lab:
   form: change_a_fact
-  first_task: "B is the best answer for this case. Click the one sentence that leaves only B, even if you read nothing else."
+  first_task: "B is the best answer for this case. Read from the top, and click the sentence where only B is left."
   sentences:
     - id: chat
       text: "A furniture shop's customer chat gives wrong answers."
@@ -45,11 +45,11 @@ lab:
       text: "Only the chat needs a stock lookup, and your app team maintains it."
       other: "The staff app needs the lookup too, and the warehouse team maintains it."
       decides: true
-      reply: "The lookup belongs to your own team, so Anthropic doesn't offer it and a skill can't replace it. Only one app needs it, so it can stay in the app. A separate server would only add work."
+      reply: "Claude lacks data, and the data is private, so C and A were already out. Now D is out too: only one app needs the lookup, and its own team maintains it. A separate server would only add work."
     - id: size
       text: "The lookup is 20 lines of code."
       other: "The lookup has grown to 2,000 lines of code."
-      reply: "True, but 20 lines can live in your app or on a server. B and D are both still possible."
+      reply: "True, but this rules out nothing: 20 lines can live in your app or on a server."
   answers:
     - id: builtin
       text: "A built-in tool"

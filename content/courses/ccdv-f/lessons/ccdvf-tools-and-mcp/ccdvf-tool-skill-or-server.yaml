@@ -140,7 +140,7 @@ teaching_beats:
 
         Often you need both: one brings the data, the other says what to do with it.
 
-        A skill doesn't travel by itself. Claude Code and the Agent SDK read `.claude/skills/`. The Messages API doesn't: there, Claude knows only what your request brings.
+        A skill doesn't travel by itself. Claude Code and the Agent SDK read `.claude/skills/`. The Messages API doesn't: there, Claude sees only what your request brings.
       try_it: "A furniture shop's chat has two problems, one after the other. Choose a fix for each one and read what happens."
       opener: "Look at the first problem. Which of the two does Claude lack here: does it not know the rules, or can it not see something?"
       starters:
@@ -187,7 +187,7 @@ teaching_beats:
   - beat_id: beat_4_pick_one_of_four
     title: "One Fact Usually Decides between the Four"
     target_concept: >
-      Look for the fact that rules the other three out. The order in this Lesson: missing
+      Look for the fact that decides. The order in this Lesson: missing
       know-how points to a skill; otherwise public web pages point to a built-in tool; otherwise
       a second app or another team that maintains the function points to an MCP server; otherwise
       a tool of your own is enough. Code length decides nothing. The exam asks where the
@@ -210,7 +210,7 @@ teaching_beats:
     learner:
       title: "Pick one of the four"
       explain: |
-        You now know four answers: a built-in tool, a tool of your own, a skill and an MCP server. In most cases, one fact rules out the other three. Find that fact before you compare anything else.
+        You now know four answers: a built-in tool, a tool of your own, a skill and an MCP server. In most cases, one fact decides between them. Find it before you compare anything else.
 
         Ask in this order, and stop as soon as only one answer is left:
 
@@ -220,7 +220,7 @@ teaching_beats:
 
         Now try it on one case. A furniture shop's chat gives customers wrong answers, and you change the facts.
       try_it: "Find the sentence that leaves only B. Then change one fact in each round and watch where the tag **Best answer now** goes."
-      opener: "B has the tag at the start. Take each sentence on its own: which of the four answers does it leave open?"
+      opener: "B has the tag at the start. Go through the sentences from the top: which answers does each one rule out?"
       starters:
         - "Why ask about know-how first?"
         - "Can the right answer be two of the four?"

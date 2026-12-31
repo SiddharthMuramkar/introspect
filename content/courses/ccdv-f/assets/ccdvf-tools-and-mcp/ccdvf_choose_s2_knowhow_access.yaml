@@ -25,7 +25,7 @@ tutor_notes: >
 stages:
   - stage_id: stage_order_date
     beat_id: beat_2_know_how_or_access
-    title: "Problem 1: Claude can't see the order"
+    title: "Problem 1: A question about a return"
     prompt_markdown: >
       A customer asks: "Can I still send back order 4417?" Claude answers: "You have 30 days after
       delivery, but I don't know when your order arrived." The refund rules are in the system

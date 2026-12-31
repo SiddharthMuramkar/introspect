@@ -102,6 +102,22 @@ describe("ccdvf_choose_s4_four_way_lab", () => {
     }
   });
 
+  it("leaves only B at the deciding sentence when the case is read from the top", () => {
+    const read: Partial<Facts> = {};
+    const left: string[][] = [];
+    for (const id of FACTS) {
+      read[id] = "start";
+      const open = ALL_FACTS.filter((facts) => conditionHolds(read, facts));
+      left.push([...new Set(open.map(expectedBest))].sort());
+    }
+    expect(left).toEqual([
+      ["builtin", "custom", "server"],
+      ["custom", "server"],
+      ["custom"],
+      ["custom"],
+    ]);
+  });
+
   it("has one solving switch in every round, and replies name the letter that gets the tag", () => {
     const letters = Object.fromEntries(
       lab.answers.map((answer, i) => [answer.id, String.fromCharCode(65 + i)]),
