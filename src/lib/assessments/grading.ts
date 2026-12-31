@@ -2030,12 +2030,9 @@ export async function getAttemptResultsForLearner(
        LEFT JOIN courses c
          ON c.content_release_id = ed.content_release_id
         AND c.course_id = ed.course_id
-       LEFT JOIN LATERAL (
-         SELECT exam_guide_version
-           FROM courses
-          WHERE content_release_id = a.pinned_content_release_id
-          LIMIT 1
-       ) c_rel ON TRUE
+       LEFT JOIN courses c_rel
+         ON c_rel.content_release_id = a.pinned_content_release_id
+        AND c.course_id IS NULL
        LEFT JOIN LATERAL (
          SELECT
            ranked.test_number,
