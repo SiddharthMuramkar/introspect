@@ -1,0 +1,123 @@
+asset_id: ccdvf_where_runs_surface_lab
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: what_if_lab
+title: "A long repair and a train ride"
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/remote-control"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mobile"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/platforms"
+    scope_constraint: standard
+tutor_notes: >
+  The learner looks for the place where a long repair goes on while the laptop is shut. Ask which
+  computer does the work in each place, and what that computer has. Four of the five places work on
+  the laptop, Remote Control included. A cloud session works on a fresh clone, so it needs the push,
+  and it reads the repo's CLAUDE.md but not ~/.claude/CLAUDE.md. The repo's CLAUDE.md was pushed
+  last week, so it is in the clone even when the last commit isn't. Don't name the winning settings
+  before the learner has run some of their own.
+lab:
+  form: guess_and_run
+  goal: "You'll be on a train with your laptop shut. Keep a long repair going, with your last commit and your job instruction."
+  controls:
+    - type: options
+      id: place
+      label: "Where you open Claude Code"
+      start: terminal
+      options:
+        - { id: terminal, label: "Terminal" }
+        - { id: vs_code, label: "VS Code" }
+        - { id: script, label: "A script with `claude -p`" }
+        - { id: phone_cloud, label: "Phone, with a cloud session" }
+        - { id: phone_remote, label: "Phone, steering the laptop with Remote Control" }
+    - type: ticks
+      id: before_train
+      label: "Before you leave"
+      ticks:
+        - { id: pushed, label: "Last commit pushed", start: false }
+    - type: options
+      id: instruction_file
+      label: "Where the job instruction is saved"
+      start: own_file
+      options:
+        - { id: own_file, label: "Your own `~/.claude/CLAUDE.md`" }
+        - { id: repo_file, label: "The repo's `CLAUDE.md`, pushed last week" }
+  guess:
+    label: "How many of the 3 go right?"
+    options:
+      - { id: guess_all, label: "All 3" }
+      - { id: guess_some, label: "1 or 2" }
+      - { id: guess_none, label: "None" }
+  rows:
+    - id: goes_on
+      title: "The work goes on after the laptop shuts"
+      outcomes:
+        - when: { place: [terminal, vs_code] }
+          right: false
+          text: "Claude works on the laptop, so the work stops too."
+        - when: { place: script }
+          right: false
+          text: "The script needs no chat, but it runs on the laptop. It stops too."
+        - when: { place: phone_cloud }
+          right: true
+          text: "Another computer does the work."
+        - when: { place: phone_remote }
+          right: false
+          text: "The phone only shows the session. The laptop does the work, so it stops."
+    - id: sees_commit
+      title: "Claude sees the last commit"
+      outcomes:
+        - when: { place: [terminal, vs_code, script, phone_remote] }
+          right: true
+          text: "The commit is on the laptop, where Claude works."
+        - when: { place: phone_cloud, pushed: true }
+          right: true
+          text: "The commit is on GitHub, so the fresh clone has it."
+        - when: { place: phone_cloud, pushed: false }
+          right: false
+          text: "The clone comes from GitHub. This commit is still on the laptop."
+    - id: gets_instruction
+      title: "Claude gets the job instruction"
+      outcomes:
+        - when: { place: [terminal, vs_code, script, phone_remote], instruction_file: own_file }
+          right: true
+          text: "Claude reads your own file on your own computer."
+        - when: { place: [terminal, vs_code, script, phone_remote], instruction_file: repo_file }
+          right: true
+          text: "Claude reads the file in your copy of the repo."
+        - when: { place: phone_cloud, instruction_file: own_file }
+          right: false
+          text: "Your own file stays on the laptop. The clone doesn't have it."
+        - when: { place: phone_cloud, instruction_file: repo_file }
+          right: true
+          text: "The file is part of the repo, so the clone has it."
+  results:
+    - when: { place: [terminal, vs_code] }
+      line: "2 of 3 go right."
+      why: "On your own computer, Claude has all your files. But the work needs that computer to stay on."
+    - when: { place: script }
+      line: "2 of 3 go right."
+      why: "`claude -p` works without a person at the keyboard. It doesn't work without the computer."
+    - when: { place: phone_remote }
+      line: "2 of 3 go right."
+      why: "Remote Control moves the screen to your phone. It doesn't move the work."
+    - when: { place: phone_cloud, sees_commit: false, gets_instruction: false }
+      line: "1 of 3 goes right."
+      why: "The work goes on, but on another computer. That computer has only what is in the repo on GitHub."
+    - when: { place: phone_cloud, sees_commit: true, gets_instruction: false }
+      line: "2 of 3 go right."
+      why: "The clone has your commit. Your own `~/.claude/` folder isn't part of any repo, so the cloud session never sees it."
+    - when: { place: phone_cloud, sees_commit: false, gets_instruction: true }
+      line: "2 of 3 go right."
+      why: "The instruction is on GitHub since last week. The last commit isn't, so Claude repairs older code."
+    - when: { place: phone_cloud, sees_commit: true, gets_instruction: true }
+      line: "All 3 go right."
+      why: "The work runs on a computer that stays on, and that computer finds the commit and the instruction in the repo."

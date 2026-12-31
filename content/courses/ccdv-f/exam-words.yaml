@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -129,14 +129,14 @@ entries: []
   #request#   step_number: 2
   #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
-  #where# - id: ccdvf-word-built-in-command
-  #where#   word: "built-in command"
-  #where#   plain_sentence: "A command that comes with Claude Code, such as /context."
-  #where#   lesson_id: ccdvf-where-claude-code-runs
-  #where#   lesson_title: "Open Claude Code in the right place"
-  #where#   beat_id: beat_4_inspect_config
-  #where#   step_number: 4
-  #where#   doc_url: https://code.claude.com/docs/en/debug-your-config
+  - id: ccdvf-word-built-in-command
+    word: "built-in command"
+    plain_sentence: "A command that comes with Claude Code, such as /context."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_4_inspect_config
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/debug-your-config
 
   #team# - id: ccdvf-word-distribution
   #team#   word: "distribution"
@@ -165,14 +165,14 @@ entries: []
   #team#   step_number: 3
   #team#   doc_url: https://code.claude.com/docs/en/plugins/create
 
-  #where# - id: ccdvf-word-permission-mode
-  #where#   word: "permission mode"
-  #where#   plain_sentence: "The setting for what runs without a question."
-  #where#   lesson_id: ccdvf-where-claude-code-runs
-  #where#   lesson_title: "Open Claude Code in the right place"
-  #where#   beat_id: beat_3_permission_modes
-  #where#   step_number: 3
-  #where#   doc_url: https://code.claude.com/docs/en/permission-modes
+  - id: ccdvf-word-permission-mode
+    word: "permission mode"
+    plain_sentence: "The setting for what runs without a question."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_3_permission_modes
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/permission-modes
 
   #team# - id: ccdvf-word-rules-file
   #team#   word: "Rules file"
@@ -183,14 +183,14 @@ entries: []
   #team#   step_number: 1
   #team#   doc_url: https://code.claude.com/docs/en/memory
 
-  #where# - id: ccdvf-word-session-management
-  #where#   word: "session management"
-  #where#   plain_sentence: "Leaving, finding and copying a conversation."
-  #where#   lesson_id: ccdvf-where-claude-code-runs
-  #where#   lesson_title: "Open Claude Code in the right place"
-  #where#   beat_id: beat_2_manage_sessions
-  #where#   step_number: 2
-  #where#   doc_url: https://code.claude.com/docs/en/sessions
+  - id: ccdvf-word-session-management
+    word: "session management"
+    plain_sentence: "Leaving, finding and copying a conversation."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_2_manage_sessions
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/sessions
 
   #team# - id: ccdvf-word-subagent
   #team#   word: "subagent"
@@ -201,14 +201,14 @@ entries: []
   #team#   step_number: 2
   #team#   doc_url: https://code.claude.com/docs/en/sub-agents
 
-  #where# - id: ccdvf-word-surface
-  #where#   word: "surface"
-  #where#   plain_sentence: "The place where you open Claude Code: terminal, desktop, editor, web or phone."
-  #where#   lesson_id: ccdvf-where-claude-code-runs
-  #where#   lesson_title: "Open Claude Code in the right place"
-  #where#   beat_id: beat_1_choose_surface
-  #where#   step_number: 1
-  #where#   doc_url: https://code.claude.com/docs/en/platforms
+  - id: ccdvf-word-surface
+    word: "surface"
+    plain_sentence: "The place where you open Claude Code: terminal, desktop, editor, web or phone."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_1_choose_surface
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/platforms
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)

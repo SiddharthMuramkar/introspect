@@ -71,7 +71,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
   // Topic 2: ccdvf-claude-code, position 4
-  //#where# 'ccdvf-where-claude-code-runs',
+  'ccdvf-where-claude-code-runs',
   // Topic 2: ccdvf-claude-code, position 6
   //#team# 'ccdvf-share-a-team-setup',
 ];
