@@ -75,7 +75,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 9: ccdvf-production, position 4
   //#reach# 'ccdvf-what-reaches-claude',
   // Topic 9: ccdvf-production, position 5
-  //#pin# 'ccdvf-pin-versions',
+  'ccdvf-pin-versions',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
