@@ -1,0 +1,64 @@
+asset_id: ccdvf_errors_first_move
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Quick check: An error in the booking site's log"
+check_id: chk_ccdvf_errors_first_move
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_error
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask which class error.type names and what the message asks for. Don't
+  name the option. Each wrong option is the right move for another class: 429, 529 or 504. A 400 can
+  also mean that a spend limit set by the organization itself is reached; the message then says so.
+prompt_markdown: >-
+  A booking site wants Claude to finish a half-written hotel text. It sends the text as the last
+  `assistant` message, so that Claude goes on from there. This is called a *prefill*. The request
+  fails with status 400 and the body below. What should the developer do first?
+code_language: json
+code_snippet: |
+  {
+    "type": "error",
+    "error": {
+      "type": "invalid_request_error",
+      "message": "This model does not support assistant message prefill. The conversation must end with a user message."
+    },
+    "request_id": "req_011CVn3kTqW8sLxB5mPzRd7H"
+  }
+options:
+  - option_id: opt_e7m3k9w2
+    label: "Wait for the time that the API names, then send the same request again"
+  - option_id: opt_p4x8c2v6
+    label: "Try a few more times with longer waits, then ask another Claude model"
+  - option_id: opt_t9b5n7j3
+    label: "Put the half-written text into a `user` message, then send the new request"
+  - option_id: opt_h2r6z4q8
+    label: "Send the same request with streaming, so that the connection stays active"
+server_only:
+  correct_option_ids:
+    - opt_t9b5n7j3
+  per_option_rationales:
+    opt_e7m3k9w2: >
+      This fits a 429, where you reached a limit and time helps. Here, the same request fails again
+      tomorrow, because nothing in it has changed.
+    opt_p4x8c2v6: >
+      This fits a 529, where the API is too busy. A 400 is about your request, not about how busy the
+      API is.
+    opt_t9b5n7j3: >
+      The type says that the request is wrong, and the message says what to fix: the last message has
+      to come from the `user`. After this change, the request can work.
+    opt_h2r6z4q8: >
+      This fits a 504, where a long request took too long. This request was refused at once because of
+      its last message, so streaming changes nothing.
+  explanation_summary: >
+    Read `error.type` first. `invalid_request_error` means that waiting can't help and the request has
+    to change. Then read the `message`, which says what to change.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

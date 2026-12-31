@@ -1,0 +1,147 @@
+asset_id: ccdvf_errors_wait_lab
+lesson_id: ccdvf-handle-api-errors
+widget_kind: what_if_lab
+title: "One retry rule, three errors"
+task_statement_ids:
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Don't name the winning settings before the learner reaches the goal. How the numbers come about: a
+  request itself takes almost no time here. The rate limit stays full for 60 seconds, and so does the
+  overload. The SDK obeys retry-after by itself; without the header it waits about 0.5 and 1 second.
+  With the SDK's retries left on, each try of the outer loop is up to 3 calls, so 5 tries can be 15
+  calls. The growing waits are about 5, 10, 20 and 40 seconds, so call 5 comes after about 75 seconds.
+  Jitter is general engineering practice: the official pages name exponential backoff, not jitter.
+lab:
+  form: guess_and_run
+  goal: "Never call before the time in `retry-after` is over. Send at most 5 calls for each request. Get every answer that can still come."
+  controls:
+    - type: options
+      id: pause
+      label: "Your loop's pause before the next try"
+      start: none
+      stacked: true
+      options:
+        - { id: none, label: "No pause" }
+        - { id: fixed, label: "Always 1 second" }
+        - { id: smart, label: "What `retry-after` says. Without it, longer each time, with jitter" }
+    - type: ticks
+      id: limit_group
+      label: "Limit"
+      ticks:
+        - { id: cap_tries, label: "Your loop stops after 5 tries", start: false }
+    - type: options
+      id: sdk
+      label: "The SDK's own 2 retries"
+      start: left_on
+      options:
+        - { id: left_on, label: "Left on, inside each try of your loop" }
+        - { id: one_budget, label: "Counted as tries of your loop" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_three, label: "All three go well" }
+      - { id: some, label: "One or two go well" }
+      - { id: none_well, label: "None goes well" }
+  rows:
+    - id: limited
+      title: "Rate limit: 429 with `retry-after: 20`, three times in a row"
+      detail: "Other jobs of your company keep the limit full for 60 seconds."
+      outcomes:
+        - when: { pause: smart }
+          right: true
+          text: "An answer on call 4, after 60 seconds. No call came too early."
+        - when: { pause: none, sdk: left_on }
+          right: false
+          text: "An answer on call 5. But call 4 came 20 seconds too early and got one more 429."
+        - when: { pause: fixed, sdk: left_on }
+          right: false
+          text: "An answer on call 5. But call 4 came 19 seconds too early and got one more 429."
+        - when: { pause: none, sdk: one_budget, cap_tries: true }
+          right: false
+          text: "No answer. All 5 calls went out at once, long before the 20 seconds were over."
+        - when: { pause: fixed, sdk: one_budget, cap_tries: true }
+          right: false
+          text: "No answer. All 5 calls went out in 4 seconds, long before the 20 seconds were over."
+        - when: { pause: none, sdk: one_budget, cap_tries: false }
+          right: false
+          text: "An answer after 60 seconds and hundreds of calls. Nearly all of them came too early."
+        - when: { pause: fixed, sdk: one_budget, cap_tries: false }
+          right: false
+          text: "An answer after 60 seconds and about 60 calls. Nearly all of them came too early."
+    - id: busy
+      title: "Overload: 529 for one minute"
+      detail: "The response has no `retry-after` header."
+      outcomes:
+        - when: { pause: smart, sdk: one_budget }
+          right: true
+          text: "An answer on call 5, after about 75 seconds."
+        - when: { pause: smart, sdk: left_on }
+          right: false
+          text: "An answer after about 80 seconds, but only on call 13."
+        - when: { pause: none, sdk: left_on, cap_tries: true }
+          right: false
+          text: "No answer. 5 tries became 15 calls, and all were over in about 8 seconds."
+        - when: { pause: fixed, sdk: left_on, cap_tries: true }
+          right: false
+          text: "No answer. 5 tries became 15 calls, and all were over in about 12 seconds."
+        - when: { pause: none, sdk: one_budget, cap_tries: true }
+          right: false
+          text: "No answer. All 5 calls went out at once, and the API was still busy."
+        - when: { pause: fixed, sdk: one_budget, cap_tries: true }
+          right: false
+          text: "No answer. All 5 calls went out in 4 seconds, and the API was still busy."
+        - when: { pause: none, sdk: left_on, cap_tries: false }
+          right: false
+          text: "An answer after a minute, but more than 100 calls hit an API that was already too busy."
+        - when: { pause: fixed, sdk: left_on, cap_tries: false }
+          right: false
+          text: "An answer after a minute, but about 70 calls hit an API that was already too busy."
+        - when: { pause: none, sdk: one_budget, cap_tries: false }
+          right: false
+          text: "An answer after a minute, but hundreds of calls hit an API that was already too busy."
+        - when: { pause: fixed, sdk: one_budget, cap_tries: false }
+          right: false
+          text: "An answer after a minute, but about 60 calls hit an API that was already too busy."
+    - id: spend_cap
+      title: "Monthly spend cap: 429 without `retry-after`"
+      detail: "The error code is `enforced_spend_limit_reached`."
+      outcomes:
+        - when: { cap_tries: true, sdk: one_budget }
+          right: true
+          text: "No answer can come this month. Your code stops after 5 calls."
+        - when: { cap_tries: true, sdk: left_on }
+          right: false
+          text: "No answer can come this month. Your code stops, but only after 15 calls."
+        - when: { cap_tries: false }
+          right: false
+          text: "Your code never stops. Every call fails until the next month begins."
+  results:
+    - when: { limited: true, busy: true, spend_cap: true }
+      line: "All three go well."
+      why: "Each pause fits its error, and one limit counts every call, the SDK's calls too."
+      note: "For the spend cap, even 5 calls are too many. Check for the code `enforced_spend_limit_reached` first. If you see it, don't retry: ask Anthropic for a higher limit, or wait for the next month."
+    - when: { limited: true, busy: true, spend_cap: false }
+      line: "Two of three go well."
+      why: "The pauses fit the first two errors. But some errors don't go away, and nothing tells your loop to give up."
+    - when: { limited: true, busy: false, spend_cap: false }
+      line: "One of three goes well."
+      why: "The pauses fit. But each try of your loop now holds up to 3 calls: yours and the SDK's two. So the calls multiply."
+    - when: { limited: false, busy: false, spend_cap: true }
+      line: "One of three goes well."
+      why: "Your loop gives up in time. But it uses up its 5 tries in a few seconds, and the first two errors need a minute to go away."
+    - when: { limited: false, busy: false, spend_cap: false, sdk: left_on, cap_tries: true }
+      line: "None goes well."
+      why: "You allowed 5 tries, but each one holds up to 3 calls: yours and the SDK's two. And your loop comes back too early."
+    - when: { limited: false, busy: false, spend_cap: false, sdk: left_on, cap_tries: false }
+      line: "None goes well."
+      why: "Two loops now retry, one inside the other. Yours comes back too early, and nothing tells it to give up."
+    - when: { limited: false, busy: false, spend_cap: false, sdk: one_budget }
+      line: "None goes well."
+      why: "Every call is counted now, but nobody uses the count to stop. And your loop comes back too early."

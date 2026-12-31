@@ -1,0 +1,65 @@
+asset_id: ccdvf_errors_refusal
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Quick check: An empty travel page"
+check_id: chk_ccdvf_errors_refusal
+check_kind: single_choice
+covers_beat_id: beat_4_handle_a_refusal
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask what stop_reason says and whether waiting changes it. Don't say that
+  the same model usually declines again: the learner finds that out here. The API's own fallback
+  setting can also do the move to another model, because this is a refusal.
+prompt_markdown: >-
+  A travel page asks Claude for a text about a mountain tour. The page stays empty, and the error log
+  is empty, too. The status was 200, and this is the important part of the reply. What should the
+  code do next?
+code_language: json
+code_snippet: |
+  {
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-6",
+    "content": [],
+    "stop_reason": "refusal"
+  }
+options:
+  - option_id: opt_c6w2m8r4
+    label: "Ask another model, or ask for the text in different words"
+  - option_id: opt_v3k7t5x9
+    label: "Send the same request to the same model once more"
+  - option_id: opt_n8d4j2b6
+    label: "Send the request again with a higher `max_tokens` value"
+  - option_id: opt_z5q9f3g7
+    label: "Wait longer after each try, as you do after an overload"
+server_only:
+  correct_option_ids:
+    - opt_c6w2m8r4
+  per_option_rationales:
+    opt_c6w2m8r4: >
+      A safety check declined this request. Each model has its own checks, so another one can usually
+      answer. Different words can help, too.
+    opt_v3k7t5x9: >
+      The same model usually declines the same request again. You lose time and still have no text.
+    opt_n8d4j2b6: >
+      This helps when `stop_reason` is `max_tokens`: Claude had no room left. Here, it had room, but
+      the request was declined.
+    opt_z5q9f3g7: >
+      An overload goes away with time. A refusal doesn't, because it is about what you asked, not
+      about when you asked it.
+  explanation_summary: >
+    A refusal is a normal reply with status 200, so only `stop_reason` shows it. Don't use any text
+    that came with it. Then try another model, or change what you ask.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback"
+      scope_constraint: standard

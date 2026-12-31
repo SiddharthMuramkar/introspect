@@ -1,34 +1,34 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
-  #errors# - id: ccdvf-word-error-class
-  #errors#   word: "error class"
-  #errors#   plain_sentence: "The kind of error: rate limit, overloaded, invalid request, timeout."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_1_read_the_error
-  #errors#   step_number: 1
-  #errors#   doc_url: https://platform.claude.com/docs/en/api/errors
+  - id: ccdvf-word-error-class
+    word: "error class"
+    plain_sentence: "The kind of error: rate limit, overloaded, invalid request, timeout."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_1_read_the_error
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/errors
 
-  #errors# - id: ccdvf-word-exponential-backoff
-  #errors#   word: "exponential backoff"
-  #errors#   plain_sentence: "Wait longer after each failed try."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_2_wait_then_stop
-  #errors#   step_number: 2
-  #errors#   doc_url: https://platform.claude.com/docs/en/api/errors
+  - id: ccdvf-word-exponential-backoff
+    word: "exponential backoff"
+    plain_sentence: "Wait longer after each failed try."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_2_wait_then_stop
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/errors
 
-  #errors# - id: ccdvf-word-fallback
-  #errors#   word: "fallback"
-  #errors#   plain_sentence: "Another way to get the answer when the first one fails."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_3_match_the_way_out
-  #errors#   step_number: 3
-  #errors#   doc_url: https://code.claude.com/docs/en/model-config
+  - id: ccdvf-word-fallback
+    word: "fallback"
+    plain_sentence: "Another way to get the answer when the first one fails."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_3_match_the_way_out
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/model-config
 
   #request# - id: ccdvf-word-files-api
   #request#   word: "Files API"
@@ -48,23 +48,23 @@ entries: []
   #request#   step_number: 1
   #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
 
-  #errors# - id: ccdvf-word-rate-limit
-  #errors#   word: "rate limit"
-  #errors#   plain_sentence: "Too many requests or tokens per minute: status 429."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_2_wait_then_stop
-  #errors#   step_number: 2
-  #errors#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+  - id: ccdvf-word-rate-limit
+    word: "rate limit"
+    plain_sentence: "Too many requests or tokens per minute: status 429."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_2_wait_then_stop
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
-  #errors# - id: ccdvf-word-refusal
-  #errors#   word: "refusal"
-  #errors#   plain_sentence: "Claude declined. The status is still 200."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_4_handle_a_refusal
-  #errors#   step_number: 4
-  #errors#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+  - id: ccdvf-word-refusal
+    word: "refusal"
+    plain_sentence: "Claude declined. The status is still 200."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_4_handle_a_refusal
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
 
   #request# - id: ccdvf-word-stop-reason
   #request#   word: "stop reason"

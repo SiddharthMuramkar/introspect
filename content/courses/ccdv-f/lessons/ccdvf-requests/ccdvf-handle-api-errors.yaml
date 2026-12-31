@@ -1,0 +1,224 @@
+lesson_id: ccdvf-handle-api-errors
+topic_id: ccdvf-requests
+title: "Topic 1 · Lesson 4: API Error Classes, Retries and Fallback"
+learner_title: "Handle an API error without making it worse"
+slug: ccdvf-handle-api-errors
+display_order: 4
+is_lab: false
+learning_goal: >
+  Read the status, error.type, message and error code of a failed request, wait and retry only
+  when that can help, fix or reroute the other errors, and handle a refusal, which is a 200.
+summary: >
+  The type of an error tells you if waiting helps, if the request must change, or if another way
+  is needed. One retry rule for every error makes things worse.
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_errors_first_move
+  - ccdvf_errors_wait_lab
+  - ccdvf_errors_way_out_lab
+  - ccdvf_errors_refusal
+
+quiz_asset_ids:
+  - ccdvf_errors_quiz_1
+  - ccdvf_errors_quiz_2
+  - ccdvf_errors_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_the_error
+    title: "Reading status, error.type, message and request_id"
+    target_concept: >
+      The HTTP status and error.type name the error class (rate limit 429, overloaded 529, invalid
+      request 400, timeout 504). The message says what to fix, and support asks for the request_id.
+    exam_traps:
+      - "Retrying every failed request in the same way, without reading error.type"
+      - "Recognizing a timeout only by status 504, although timeout_error can also come with 500"
+    check_goal: >
+      Learner reads the JSON body of a 400 from a booking site and picks the first move that fits an
+      invalid request. The wrong options are the right moves for a 429, a 529 and a 504.
+    asset_ids:
+      - ccdvf_errors_first_move
+    learner:
+      title: "Read the error before you react"
+      explain: |
+        When a request fails, the API sends an HTTP error status and a small JSON body:
+
+        ```json
+        { "type": "error",
+          "error": { "type": "not_found_error",
+            "message": "The requested resource could not be found." },
+          "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy" }
+        ```
+
+        `error.type` names the kind of error, its **error class**. `message` says what went wrong. Anthropic's support asks for the `request_id`.
+
+        You will meet these four most often:
+
+        - **429** `rate_limit_error`: you reached a limit.
+        - **529** `overloaded_error`: the API is too busy.
+        - **400** `invalid_request_error`: something in your request is wrong.
+        - **504** `timeout_error`: the request took too long. This type can also come with a 500, so check `error.type` too.
+      try_it: "Read the error from the booking site's log. Pick the first move and click Check answer."
+      opener: "Read the error from the booking site's log and pick a first move. Which part of it helped you most?"
+      starters:
+        - "How do I read the request ID in PHP?"
+        - "Which other error types are there?"
+        - "What does a 500 mean?"
+
+  - beat_id: beat_2_wait_then_stop
+    title: "retry-after, exponential backoff with jitter, and one retry budget"
+    target_concept: >
+      Wait as long as retry-after says. Without it, wait longer after each try, with random jitter,
+      and stop after a few tries. Count the SDK's own two retries, so that loops don't multiply. A 429
+      from the monthly spend cap never clears by waiting a little.
+    exam_traps:
+      - "Wrapping a retry loop around an SDK that already retries, so that 5 tries become 15 calls"
+      - "Retrying a spend-cap 429 as if it were a rate limit"
+    check_goal: >
+      Learner finds the settings that never call before retry-after is over, send at most 5 calls and
+      get every answer that can still come, for a rate limit, one minute of overload and the monthly
+      spend cap.
+    asset_ids:
+      - ccdvf_errors_wait_lab
+    pinned_source_refs:
+      - "platform/rate-limits#reaching-your-spend-cap"
+      - "platform/errors#error-codes"
+    learner:
+      title: "Wait the right time, then stop"
+      explain: |
+        A **rate limit** is how many requests and tokens you may use per minute. If you use more, you get a 429, often with a `retry-after` header: the number of seconds to wait.
+
+        Without that header, many programs use **exponential backoff**: they wait 5 seconds, then 10, then 20. They also add **jitter**, a small random extra time, so that many clients don't come back at the same moment.
+
+        A 429 can have another cause. The error code `enforced_spend_limit_reached` in `error.details.error_code` means that your company reached its monthly spend cap, the most it can spend in a month.
+
+        One more thing: Anthropic's SDK (its library for PHP and other languages) already retries such errors up to two times.
+      try_it: "Pick your guess and click **Run**. Then change the settings until you reach the goal."
+      opener: "Look at the three errors, pick your guess and click **Run**. Which error costs the most calls, and why?"
+      starters:
+        - "Which errors does the SDK retry by itself?"
+        - "Why is the jitter random?"
+        - "Where can I see my own rate limits?"
+
+  - beat_id: beat_3_match_the_way_out
+    title: "Another model, a fixed request or a stream"
+    target_concept: >
+      An overload can move to another model after a few tries. A long request can be streamed or sent
+      as a batch. An invalid request has to be fixed, never retried or moved to another model. The
+      API's own fallback setting runs only after a refusal.
+    exam_traps:
+      - "Sending an invalid request again, or to another model"
+      - "Expecting the API's server-side fallback setting to run on overload or rate limits"
+    check_goal: >
+      Learner finds the one way out for each of three errors on a travel site (529, 400, and 504 on a
+      long report), so that all three travelers get an answer.
+    asset_ids:
+      - ccdvf_errors_way_out_lab
+    pinned_source_refs:
+      - "platform/server-side-fallback#what-server-side-fallback-does"
+    learner:
+      title: "Match the way out to the error"
+      explain: |
+        Waiting is one way out of an error. A **fallback** is another way to get the answer when the first one fails, often another Claude model.
+
+        Streaming sends the reply in pieces while Claude writes them, so the HTTP connection stays active. That way, a long report can avoid a 504 timeout. If nobody is waiting for it, you can also send it as a background batch and collect the answer later.
+
+        The API has its own fallback setting, too. It runs only after a refusal, which means that Claude declined to answer. A rate limit, an overload or a server error comes back to your code as usual.
+
+        Below, three travelers get three different errors in one evening.
+      try_it: "Pick your guess and click **Run**. Then change one setting at a time until all three travelers get an answer."
+      opener: "Pick your guess and click **Run** with the starting settings. What happened to each of the three requests?"
+      starters:
+        - "How do I choose the second model?"
+        - "When is a batch better than streaming?"
+        - "Does Claude Code switch models, too?"
+
+  - beat_id: beat_4_handle_a_refusal
+    title: "A refusal is a normal reply with status 200"
+    target_concept: >
+      A refusal has HTTP status 200 and stop_reason refusal, so no HTTP error handler or automatic
+      retry sees it. Drop what came, then try another model or change what you asked. App instructions
+      inside a tool_result can also make Claude hold back.
+    exam_traps:
+      - "Waiting for an HTTP error, although a refusal has status 200"
+      - "Sending a refused request again to the same model"
+      - "Putting the app's own instructions inside a tool_result"
+    check_goal: >
+      Learner reads a reply with empty content and stop_reason refusal and picks the recovery. Sending
+      the same request to the same model again is one of the wrong options.
+    asset_ids:
+      - ccdvf_errors_refusal
+    pinned_source_refs:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#what-youll-see"
+      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/server-side-fallback#what-server-side-fallback-does"
+    learner:
+      title: "When Claude declines to answer"
+      explain: |
+        Safety checks run on requests and on answers. When one of them says no, you get a **refusal**: Claude declined to answer. It can come before the first word or in the middle of a text.
+
+        For HTTP, nothing went wrong. The status is 200, so your `catch` block and the SDK's retries don't see it. Only the reply shows it:
+
+        ```json
+        { "content": [], "stop_reason": "refusal" }
+        ```
+
+        So check `stop_reason` before you read `content`.
+
+        Your own code can also make Claude hold back. Claude doesn't trust instructions inside a `tool_result`, because they may come from a stranger. Keep only data there. Send your app's instructions in the `user` message, after that block.
+      try_it: "Read the reply behind the empty travel page. Pick what the code should do next and click Check answer."
+      opener: "Read the reply behind the empty travel page and pick the next move. Why did the error log stay empty?"
+      starters:
+        - "Why can a safety check stop a harmless request?"
+        - "How do I count refusals in my logs?"
+        - "What does a refusal look like in a stream?"
+
+checked_facts:
+  - id: spend_cap_429_never_clears
+    wrong_belief: "Every 429 is a rate limit, so it goes away if you wait and retry."
+    fact: "A 429 can also mean that the organization reached its monthly spend cap: it has no `retry-after` header, its `error.details.error_code` on the Messages API is `enforced_spend_limit_reached`, and every retry fails until access resumes."
+    sources:
+      - "platform/rate-limits#reaching-your-spend-cap"
+      - "platform/errors#error-codes"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap"
+    steps:
+      - beat_2_wait_then_stop
+  - id: api_fallback_only_after_refusal
+    wrong_belief: "With the API's server-side fallback turned on, an overloaded or rate-limited request moves to another model by itself."
+    fact: "Server-side fallback runs the request on another model only after a safety classifier declines it, while a rate limit, an overload or a server error comes back as usual, so your own code has to handle those."
+    sources:
+      - "platform/server-side-fallback#what-server-side-fallback-does"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback#what-server-side-fallback-does"
+    steps:
+      - beat_3_match_the_way_out
+      - beat_4_handle_a_refusal
+  - id: refusal_is_a_200
+    wrong_belief: "When Claude declines, the API returns an HTTP error, so the error handler or the SDK's retries catch it."
+    fact: "A refusal is a normal reply with HTTP status 200 and `stop_reason: \"refusal\"`, so error handlers and automatic retries don't catch it, and the same model usually declines the same request again."
+    sources:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#what-youll-see"
+      - "platform/refusals-and-fallback#what-to-do"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#what-refusals-and-fallback-do"
+    steps:
+      - beat_4_handle_a_refusal

@@ -69,7 +69,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 1: ccdvf-requests, position 3
   //#stream# 'ccdvf-read-a-stream',
   // Topic 1: ccdvf-requests, position 4
-  //#errors# 'ccdvf-handle-api-errors',
+  'ccdvf-handle-api-errors',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
