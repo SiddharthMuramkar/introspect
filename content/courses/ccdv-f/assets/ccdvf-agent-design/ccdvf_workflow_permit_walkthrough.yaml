@@ -59,9 +59,9 @@ stages:
         label: "Fixed steps in code: an agent does the search, then come the checks and a clerk's yes"
         consequence_markdown: >
           Here, too, the agent takes an old flood map for the new one. But it can only hand in a report.
-          The flood check in your code uses the new map and stops the letter. After a second search, all
-          three checks pass and a clerk says yes. A year later, the town hall can show the checks and the
-          clerk's name.
+          The flood check in your code uses the new map and stops the letter. The owner plans the house
+          higher up the hill, all three checks pass, and a clerk says yes. A year later, the town hall can
+          show the checks and the clerk's name, if it saved them.
         tradeoff_note: "Claude is free where nobody knows the way. Your code keeps the steps where a mistake is costly."
         risk_level: low
         next_stage_id: stage_what_to_save

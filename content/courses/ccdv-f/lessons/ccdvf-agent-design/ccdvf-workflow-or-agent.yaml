@@ -181,7 +181,7 @@ teaching_beats:
         - **A workflow with an agent inside one step.** Claude is free there and nowhere else.
         - **An agent.** Claude picks every step. It gets few tools, a person approves risky actions, and each action goes into a log.
 
-        Each plan gives Claude more freedom than the one before. That costs more, and mistakes can start in more places. So begin at the top, and go down only if the job needs it.
+        Each plan is more complex than the one before. That costs more, and mistakes can start in more places. So begin at the top, and go down only if the job needs it.
 
         Below, one job changes, one fact at a time.
       try_it: "Click a sentence that makes A the best answer. Then change one fact in each round."
