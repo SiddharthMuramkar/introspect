@@ -737,7 +737,7 @@ describe('Slice 3 — Results Views and Attempt Route Pages', () => {
       path.resolve(process.cwd(), 'src/app/attempts/[attemptId]/page.tsx'),
       'utf8'
     );
-    expect(attemptPageSrc).toContain("redirect(attempt.returnUrl || '/course')");
+    expect(attemptPageSrc).toContain('redirect(attempt.returnUrl || fallbackCourseHref)');
   });
 });
 

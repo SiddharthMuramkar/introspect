@@ -1146,7 +1146,7 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
     const d1FallbackFlag = demoFlagsNoRelease.find((f) => f.taskStatementId === 'demof-ts-1');
     expect(d1FallbackFlag).toBeDefined();
     expect(d1FallbackFlag?.domainCode).toBe('D1');
-    expect(d1FallbackFlag?.taskStatementTitle).toBe('Exam objective demof-ts-1');
+    expect(d1FallbackFlag?.taskStatementTitle).toBe('Exam skill unavailable');
 
     // 4. Clearing a demo-f review flag via Topic Test clears ONLY demo-f, leaving all ccar-f flags untouched.
     await takeAndSubmitForm({

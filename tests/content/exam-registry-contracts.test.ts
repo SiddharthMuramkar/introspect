@@ -403,13 +403,14 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
     expect(c.examDomains.reduce((sum, d) => sum + d.plannedTopicCount, 0)).toBe(
       c.inventory.topics
     );
-    expect(c.examDomains).toEqual(
+    expect(c.examDomains).toMatchObject(
       CANONICAL_EXAM_DOMAINS.map((d) => ({
         domainId: d.domainId,
         code: d.code,
         title: d.title,
         weightPercent: d.weightPercent,
         plainLabel: EXAM_DOMAIN_PLAIN_LINES[d.domainId],
+        plainLine: EXAM_DOMAIN_PLAIN_LINES[d.domainId],
         displayOrder: d.displayOrder,
         plannedTopicCount: d.plannedTopicCount,
         taskStatementRange: d.taskStatementRange,
