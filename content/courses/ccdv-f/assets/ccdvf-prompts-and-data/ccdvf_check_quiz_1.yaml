@@ -1,0 +1,51 @@
+asset_id: ccdvf_check_quiz_1
+lesson_id: ccdvf-check-before-you-save
+widget_kind: concept_check
+title: "Quiz 1: Three rules for a piano repair"
+check_id: chk_ccdvf_check_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_schema_limits
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-schema-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/strict-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  Take one field at a time. Ask what the API does with that rule: does it hold the rule,
+  refuse the whole request, or accept the line and do nothing with it?
+prompt_markdown: >
+  A piano repair shop saves each job with a strict tool. `priority` is 1, 2 or 3. `minutes`
+  is a whole number from 15 to 480. `note` has room for 80 characters in the database. The
+  request has to work, and a bad value must not reach the database. The shop writes the
+  schema by hand. Where does each rule go?
+options:
+  - option_id: opt_ptvfqee6
+    label: "`priority`: `minimum` and `maximum` in the schema. `minutes`: `minimum` and `maximum` in the schema. `note`: a length check in the shop's code."
+  - option_id: opt_n537ybvb
+    label: "`priority`: an `enum` in the schema. `minutes`: a range check in the shop's code. `note`: `maxLength` in the schema, with no check in the shop's code."
+  - option_id: opt_yahezpaa
+    label: "`priority`: an `enum` in the schema. `minutes`: a range check in the shop's code. `note`: a length check in the shop's code."
+  - option_id: opt_rcncpa6g
+    label: "`priority`: a check in the shop's code. `minutes`: `minimum` and `maximum` in the schema. `note`: `maxLength` in the schema."
+server_only:
+  correct_option_ids:
+    - opt_yahezpaa
+  per_option_rationales:
+    opt_ptvfqee6: "The API refuses this schema with a `400` error, so no job is saved. Three whole numbers fit in an `enum`, and code checks the wide range."
+    opt_n537ybvb: "The request works. But the API accepts `maxLength` without enforcing it, so a note of 200 characters gets as far as the database."
+    opt_yahezpaa: "Three choices fit in a list. The API refuses a number range and does not enforce a text length, so the shop's code checks both."
+    opt_rcncpa6g: "The range causes a `400` error, so the request does not work at all. And no one would count the characters of a note."
+  explanation_summary: >
+    A strict schema holds a list of choices. A number range causes a 400 error there, and a
+    text length is accepted but not enforced, so your own code checks those two.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs-schema-rules"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/strict-tool-use"
+      scope_constraint: standard

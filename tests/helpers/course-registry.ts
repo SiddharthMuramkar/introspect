@@ -71,7 +71,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
   // Topic 4: ccdvf-prompts-and-data, position 5
-  //#check# 'ccdvf-check-before-you-save',
+  'ccdvf-check-before-you-save',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

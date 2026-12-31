@@ -1,0 +1,52 @@
+asset_id: ccdvf_check_quiz_3
+lesson_id: ccdvf-check-before-you-save
+widget_kind: concept_check
+title: "Quiz 3: A price list that didn't fit"
+check_id: chk_ccdvf_check_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_stop_reasons
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the stop reason says about this reply. Can the team trust any part of it? Then
+  ask what each option does with the reply: keep it, send it back or leave it out.
+prompt_markdown: >
+  A tour company turns price lists into JSON with `output_config.format` on Claude Opus 5.6.
+  One reply ends with `stop_reason: "schema_enforcement_failed"`. Its JSON breaks off after
+  the second price. The reply used only a small part of `max_tokens`, and this is the first
+  failure for this list. What should the code do next?
+options:
+  - option_id: opt_es5rwk4p
+    label: "Throw this reply away, and send exactly the same request one more time."
+  - option_id: opt_584wd7je
+    label: "Send one repair turn that holds the price list, this reply and the exact error."
+  - option_id: opt_jqh9jra4
+    label: "Send the request again with twice the `max_tokens`, so that the JSON has room to finish."
+  - option_id: opt_pn3kwcgr
+    label: "Save the two prices that arrived, and ask Claude for the rest."
+server_only:
+  correct_option_ids:
+    - opt_es5rwk4p
+  per_option_rationales:
+    opt_es5rwk4p: "The request is valid, so a second try can work. The broken reply stays out of the conversation."
+    opt_584wd7je: "A repair needs a finished reply that your code could check. The API has already said that this one doesn't fit, so it stays out of the conversation."
+    opt_jqh9jra4: "More room helps when the stop reason is `max_tokens`. This reply had plenty of room left."
+    opt_pn3kwcgr: "The code can't trust any part of this reply. Data is safe to read at `end_turn`, not at this stop reason."
+  explanation_summary: >
+    At schema_enforcement_failed, throw the reply away and send the same request again. If
+    it fails again, check that the prompt and the schema ask for the same thing, then give
+    the case to a person.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

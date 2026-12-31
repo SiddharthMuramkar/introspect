@@ -1,0 +1,147 @@
+asset_id: ccdvf_check_parser_lab
+lesson_id: ccdvf-check-before-you-save
+widget_kind: what_if_lab
+title: "Five booking replies at a pet hotel"
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/fine-grained-tool-streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >
+  A pet hotel asks Claude to turn guest messages into bookings. Its prompt has no schema, so the
+  replies are free text. Five of them go through one job, in order. With nothing ticked, reply 2
+  throws an error that nobody catches, so replies 3 to 5 never run. Don't name the settings
+  before the learner has run the lab. After a run, ask about one reply that failed: was the data
+  missing, hard to find, or wrong? "3" as text is valid JSON, and so is a booking without a
+  date, so only a check of the fields and their types can stop them. A question holds no booking,
+  so there is nothing to save.
+lab:
+  form: guess_and_run
+  goal: "Save every valid pet-hotel booking, stop bad types or missing dates from entering the database, and never crash the batch or write an empty booking."
+  controls:
+    - type: ticks
+      id: parser
+      label: "What your parser does"
+      ticks:
+        - { id: extract_json, label: "Pull JSON out of surrounding text", start: false }
+        - { id: catch_parse_error, label: "Catch replies that can't be parsed", start: false }
+        - { id: check_fields_types, label: "Check required fields and value types", start: false }
+    - type: options
+      id: no_booking
+      label: "When a reply holds no booking"
+      start: save_empty
+      options:
+        - { id: save_empty, label: "Save an empty booking record" }
+        - { id: skip_and_ask, label: "Save nothing and ask the guest again" }
+  guess:
+    label: "How many of the five replies are handled safely?"
+    options:
+      - { id: all_five, label: "All five" }
+      - { id: only_some, label: "Only some" }
+      - { id: none_safe, label: "None" }
+  rows:
+    - id: clean_json
+      title: "Example reply 1: clean JSON booking"
+      outcomes:
+        - right: true
+          text: "Saved as a booking."
+    - id: chatty_json
+      title: "Example reply 2: JSON inside a polite sentence"
+      outcomes:
+        - when: { extract_json: true }
+          right: true
+          text: "The JSON comes out of the sentence and is saved."
+        - when: { extract_json: false, catch_parse_error: true }
+          right: false
+          text: "The error is caught, but a real booking is lost."
+        - when: { extract_json: false, catch_parse_error: false }
+          right: false
+          text: "The parser throws an error, and the whole job stops here."
+    - id: string_nights
+      title: "Example reply 3: number of nights written as text (\"3\")"
+      outcomes:
+        - when: { extract_json: false, catch_parse_error: false }
+          right: false
+          text: "Never read. The job stopped at reply 2."
+        - when:
+            - { extract_json: true, check_fields_types: true }
+            - { extract_json: false, catch_parse_error: true, check_fields_types: true }
+          right: true
+          text: "Held back: `nights` has to be a whole number."
+        - when:
+            - { extract_json: true, check_fields_types: false }
+            - { extract_json: false, catch_parse_error: true, check_fields_types: false }
+          right: false
+          text: "The text \"3\" goes into a number column."
+    - id: missing_field
+      title: "Example reply 4: booking missing the check-in date"
+      outcomes:
+        - when: { extract_json: false, catch_parse_error: false }
+          right: false
+          text: "Never read. The job stopped at reply 2."
+        - when:
+            - { extract_json: true, check_fields_types: true }
+            - { extract_json: false, catch_parse_error: true, check_fields_types: true }
+          right: true
+          text: "Held back and marked: the check-in date is missing."
+        - when:
+            - { extract_json: true, check_fields_types: false }
+            - { extract_json: false, catch_parse_error: true, check_fields_types: false }
+          right: false
+          text: "Saved with a blank check-in date."
+    - id: plain_question
+      title: "Example reply 5: plain question with no booking (\"Do you allow rabbits?\")"
+      outcomes:
+        - when: { extract_json: false, catch_parse_error: false }
+          right: false
+          text: "Never read. The job stopped at reply 2."
+        - when: { extract_json: true, catch_parse_error: false }
+          right: false
+          text: "There is no JSON to find. The parser throws an error, and the job stops here."
+        - when: { catch_parse_error: true, no_booking: save_empty }
+          right: false
+          text: "The error is caught, but an empty booking is saved."
+        - when: { catch_parse_error: true, no_booking: skip_and_ask }
+          right: true
+          text: "The error is caught, nothing is saved, and the guest gets a question."
+  results:
+    - when: { extract_json: false, catch_parse_error: false }
+      line: "1 of 5 is handled safely."
+      why: "Reply 2 isn't pure JSON, so the parser throws an error. Nobody catches it, and the job never reads the last three replies."
+    - when: { extract_json: true, catch_parse_error: false, check_fields_types: false }
+      line: "2 of 5 are handled safely."
+      why: "The job now gets as far as reply 5, where a plain question stops it. On the way, it saved two bookings with bad data."
+    - when: { extract_json: true, catch_parse_error: false, check_fields_types: true }
+      line: "4 of 5 are handled safely."
+      why: "Four replies are safe. Then a plain question stops the job, because it holds no JSON at all."
+    - when: { extract_json: true, catch_parse_error: true, check_fields_types: false, no_booking: save_empty }
+      line: "2 of 5 are handled safely."
+      why: "The job gets to the end. But two bookings with bad data are saved, and so is an empty one for a guest who only asked a question."
+    - when: { extract_json: true, catch_parse_error: true, check_fields_types: false, no_booking: skip_and_ask }
+      line: "3 of 5 are handled safely."
+      why: "The job gets to the end, and the question does no harm. But JSON that parses can still hold text for a number, or no date at all."
+    - when: { extract_json: true, catch_parse_error: true, check_fields_types: true, no_booking: save_empty }
+      line: "4 of 5 are handled safely."
+      why: "The four bookings are safe. But a guest who only asked a question now has an empty booking in the database."
+    - when: { extract_json: true, catch_parse_error: true, check_fields_types: true, no_booking: skip_and_ask }
+      line: "All 5 are handled safely."
+      why: "Each safeguard stops a different problem: words around the JSON, no JSON at all, and JSON with bad or missing values. What is missing stays missing."
+    - when: { extract_json: false, catch_parse_error: true, check_fields_types: false, no_booking: save_empty }
+      line: "1 of 5 is handled safely."
+      why: "Nothing stops the job now. But it loses a real booking, saves two with bad data, and writes an empty one."
+    - when: { extract_json: false, catch_parse_error: true, check_fields_types: false, no_booking: skip_and_ask }
+      line: "2 of 5 are handled safely."
+      why: "Nothing stops the job now. But it loses a real booking, because polite words stand around the JSON, and it saves two with bad data."
+    - when: { extract_json: false, catch_parse_error: true, check_fields_types: true, no_booking: save_empty }
+      line: "3 of 5 are handled safely."
+      why: "The bad values are held back. But a real booking is still lost in its polite sentence, and a question still becomes an empty booking."
+    - when: { extract_json: false, catch_parse_error: true, check_fields_types: true, no_booking: skip_and_ask }
+      line: "4 of 5 are handled safely."
+      why: "One reply is still lost. It holds a real booking, but polite words stand around the JSON."

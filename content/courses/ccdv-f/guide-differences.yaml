@@ -95,35 +95,35 @@ differences:
     doc_slug: platform/define-tools
     checked_date: "2026-12-31"
 
-  #check# - id: ccdvf-diff-schema-can-miss
-  #check#   domain_id: ccdvf-d6
-  #check#   exam_objective: ccdvf-structured-output-and-defensive-parsing
-  #check#   situation: "Trusting a strict schema"
-  #check#   exam_guide_says: "Strict schemas protect the code that comes next."
-  #check#   today_says: "A reply can still rarely miss the schema. Models after Claude 5.5 can then stop with schema_enforcement_failed."
-  #check#   lesson_id: ccdvf-check-before-you-save
-  #check#   lesson_title: "Check a messy reply before you save it"
-  #check#   beat_id: beat_3_stop_reasons
-  #check#   step_number: 3
-  #check#   doc_title: "Troubleshooting structured outputs"
-  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting
-  #check#   doc_slug: platform/structured-outputs-troubleshooting
-  #check#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-schema-can-miss
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-structured-output-and-defensive-parsing
+    situation: "Trusting a strict schema"
+    exam_guide_says: "Strict schemas protect the code that comes next."
+    today_says: "A reply can still rarely miss the schema. Models after Claude 5.5 can then stop with schema_enforcement_failed."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_3_stop_reasons
+    step_number: 3
+    doc_title: "Troubleshooting structured outputs"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting
+    doc_slug: platform/structured-outputs-troubleshooting
+    checked_date: "2026-12-31"
 
-  #check# - id: ccdvf-diff-json-prefill
-  #check#   domain_id: ccdvf-d6
-  #check#   exam_objective: ccdvf-prompt-revision
-  #check#   situation: "Forcing a format"
-  #check#   exam_guide_says: "Use output constraints."
-  #check#   today_says: "Starting Claude's reply with { returns 400 on Claude 4.6 and later."
-  #check#   lesson_id: ccdvf-check-before-you-save
-  #check#   lesson_title: "Check a messy reply before you save it"
-  #check#   beat_id: beat_4_final_answer_format
-  #check#   step_number: 4
-  #check#   doc_title: "Prompting best practices"
-  #check#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
-  #check#   doc_slug: platform/claude-prompting-best-practices
-  #check#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-json-prefill
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-prompt-revision
+    situation: "Forcing a format"
+    exam_guide_says: "Use output constraints."
+    today_says: "Starting Claude's reply with { returns 400 on Claude 4.6 and later."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_4_final_answer_format
+    step_number: 4
+    doc_title: "Prompting best practices"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+    doc_slug: platform/claude-prompting-best-practices
+    checked_date: "2026-12-31"
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
