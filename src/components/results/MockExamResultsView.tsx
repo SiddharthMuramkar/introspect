@@ -34,11 +34,13 @@ import {
 } from '@/lib/course/exam-urls';
 import {
   formatExamDomainWeight,
-  formatExamObjectiveLabel,
   formatMockExamName,
-  getExamDomainPlainLine,
+  formatTaskStatementHeadingLabel,
+  formatTaskStatementPairedParts,
+  isArchitectFoundationsExam,
   sanitizeHumanTitle,
 } from '@/lib/course/learner-copy';
+import { numberToWord } from '@/lib/course/number-words';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -129,6 +131,7 @@ function extractStemPreview(markdown: string): string {
 
 interface MockQuestionReviewCardProps {
   item: ResultsItemDTO;
+  taskStatementLabel: string;
   scenarioId: string | null;
   scenarioLabel: string | null;
   debriefUrl: string;
@@ -141,6 +144,7 @@ interface MockQuestionReviewCardProps {
 
 function MockQuestionReviewCardImpl({
   item,
+  taskStatementLabel,
   scenarioId,
   scenarioLabel,
   debriefUrl,
@@ -205,9 +209,7 @@ function MockQuestionReviewCardImpl({
                 </>
               )}
               <span className="text-ink-faint">·</span>
-              <span className="text-ink-muted">
-                {formatExamObjectiveLabel(item.primaryTaskStatementId)}
-              </span>
+              <span className="text-ink-muted">{taskStatementLabel}</span>
               {item.flagged && (
                 <span className="inline-flex items-center gap-1 font-medium text-warn">
                   <Flag aria-hidden="true" className="size-3" />
@@ -261,9 +263,7 @@ function MockQuestionReviewCardImpl({
               </>
             )}
             <span className="text-ink-faint">·</span>
-            <span className="text-ink-muted">
-              {formatExamObjectiveLabel(item.primaryTaskStatementId)}
-            </span>
+            <span className="text-ink-muted">{taskStatementLabel}</span>
             {item.flagged && (
               <span className="inline-flex items-center gap-1 font-medium text-warn">
                 <Flag aria-hidden="true" className="size-3" />
@@ -724,6 +724,48 @@ export function MockExamResultsView({
 
   const isCourseOpen = isCourseOpenProp ?? results.isCourseOpen !== false;
   const resolvedExam: ExamCode = examCode ?? (results.examId as ExamCode | undefined) ?? 'ccar-f';
+  const isAf = isArchitectFoundationsExam(resolvedExam);
+  const isFlat = mockMeta.scenarios.length === 0;
+  const unscoredQuestions = mockMeta.unscoredQuestions ?? results.unscoredQuestions ?? 0;
+  const breakdownTitleByTsId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of results.taskStatementBreakdown) {
+      if (row.taskStatementId && row.title?.trim() && !map.has(row.taskStatementId)) {
+        map.set(row.taskStatementId, row.title.trim());
+      }
+    }
+    return map;
+  }, [results.taskStatementBreakdown]);
+  const passMarkNote =
+    unscoredQuestions === 10
+      ? "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here. In the real exam ten of the 70 don't count. Here all of them do."
+      : "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here.";
+  const areaBreakdownSubline = `Percent correct across all ${numberToWord(mockMeta.domainBreakdown.length)} exam areas.`;
+  const practiceNoFlagsNote = isAf
+    ? 'Practice retakes never add or clear review suggestions. Clear open suggestions by scoring at least 80% on that exam objective in a topic test or a first attempt on another mock exam.'
+    : 'Practice retakes never add or clear review suggestions. Clear open suggestions by scoring at least 80% on that exam skill in a topic test or a first attempt on another mock exam.';
+  const toggleAllSkillsLabel = isAf
+    ? showAllObjectives
+      ? 'Hide all objectives'
+      : 'Show all objectives'
+    : showAllObjectives
+      ? 'Hide all skills'
+      : 'Show all skills';
+  const raisedFlagCount = mockMeta.reviewSuggestionsRaised.length;
+  const raisedFlagsHeading = isAf
+    ? `Added or refreshed (${raisedFlagCount} ${raisedFlagCount === 1 ? 'exam objective' : 'exam objectives'} below 80%)`
+    : `Added or refreshed (${raisedFlagCount} ${raisedFlagCount === 1 ? 'exam skill' : 'exam skills'} below 80%)`;
+  const noFlagsRaisedText = isAf
+    ? 'Every exam objective reached at least 80% — no review suggestions added.'
+    : 'Every exam skill reached at least 80% — no review suggestions added.';
+  const tsBreakdownHeading = isAf ? 'Breakdown by exam objective' : 'Breakdown by exam skill';
+  const tsBreakdownCount = results.taskStatementBreakdown.length;
+  const tsBreakdownCountLabel = isAf
+    ? `${tsBreakdownCount} ${tsBreakdownCount === 1 ? 'objective' : 'objectives'}`
+    : `${tsBreakdownCount} ${tsBreakdownCount === 1 ? 'skill' : 'skills'}`;
+  const questionInspectionSubline = isFlat
+    ? 'Filter by outcome. All option rationales and official documentation links are from your attempt.'
+    : 'Filter by Scenario and outcome. All option rationales and official documentation links are from your attempt.';
   const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen);
   const courseHref = attemptCourseBackHref({
     exam: resolvedExam,
@@ -956,8 +998,7 @@ export function MockExamResultsView({
             data-testid="mock-results-pass-mark-note"
             className="mt-3 text-note text-ink-faint"
           >
-            This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000.
-            Anthropic doesn&apos;t say how many right answers that is. Aim for 80% here.
+            {passMarkNote}
           </p>
 
           <div className="mt-7 space-y-2">
@@ -1042,16 +1083,14 @@ export function MockExamResultsView({
                 <h2 id="mock-domain-breakdown-heading" className="text-title text-ink">
                   Breakdown by exam area
                 </h2>
-                <p className="mt-1 text-note text-ink-faint">
-                  Percent correct across all five exam areas.
-                </p>
+                <p className="mt-1 text-note text-ink-faint">{areaBreakdownSubline}</p>
               </div>
               <span className="text-note text-ink-faint">Target: ≥ 80%</span>
             </div>
 
             <ul className="mt-3 divide-y divide-line border-t border-line">
               {mockMeta.domainBreakdown.map((row) => {
-                const plainLine = getExamDomainPlainLine(row.domainId);
+                const plainLine = row.plainLine?.trim() || null;
 
                 return (
                   <li
@@ -1100,9 +1139,7 @@ export function MockExamResultsView({
               data-testid="mock-results-practice-no-flags"
               className="mt-3 text-ui text-ink-muted"
             >
-              Practice retakes never add or clear review suggestions. Clear open suggestions by
-              scoring at least 80% on that exam objective in a topic test or a first attempt on
-              another mock exam.
+              {practiceNoFlagsNote}
             </p>
           ) : (
             <div className="mt-4 space-y-5">
@@ -1194,7 +1231,7 @@ export function MockExamResultsView({
                         data-testid="mock-results-toggle-all-objectives"
                         className="btn-quiet min-h-11 lg:min-h-10"
                       >
-                        {showAllObjectives ? 'Hide all objectives' : 'Show all objectives'}
+                        {toggleAllSkillsLabel}
                       </button>
                     </div>
 
@@ -1213,18 +1250,74 @@ export function MockExamResultsView({
                         data-testid="mock-results-all-objectives-list"
                         className="mt-4 divide-y divide-line border-t border-line"
                       >
-                        {mockMeta.reviewSuggestionsRaised.map((ev) => (
+                        {mockMeta.reviewSuggestionsRaised.map((ev) => {
+                          const paired = formatTaskStatementPairedParts({
+                            examId: resolvedExam,
+                            taskStatementId: ev.taskStatementId,
+                            title: ev.title,
+                            learnerLabel: ev.learnerLabel,
+                          });
+                          return (
+                            <li
+                              key={ev.taskStatementId}
+                              data-testid={`mock-results-raised-${ev.taskStatementId}`}
+                              className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-ui font-medium text-ink break-words">
+                                  <span className="text-ink-muted">{paired.label}</span>
+                                  {paired.description ? ` · ${paired.description}` : null}
+                                </p>
+                                <p className="text-note text-ink-muted">{ev.topicTitle}</p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
+                                <span
+                                  className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}
+                                >
+                                  {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
+                                </span>
+                                {isCourseOpen && (
+                                  <Link
+                                    href={topicHref(ev.topicId)}
+                                    className="btn-quiet min-h-11 lg:min-h-10"
+                                  >
+                                    Study topic
+                                  </Link>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                ) : (
+                  <div data-testid="mock-results-raised-flags">
+                    <p
+                      className={`text-ui font-medium ${
+                        hasBadRaisedFlag ? 'text-bad' : 'text-warn'
+                      }`}
+                    >
+                      {raisedFlagsHeading}
+                    </p>
+                    <ul className="mt-3 divide-y divide-line border-t border-line">
+                      {mockMeta.reviewSuggestionsRaised.map((ev) => {
+                        const paired = formatTaskStatementPairedParts({
+                          examId: resolvedExam,
+                          taskStatementId: ev.taskStatementId,
+                          title: ev.title,
+                          learnerLabel: ev.learnerLabel,
+                        });
+                        return (
                           <li
                             key={ev.taskStatementId}
-                            data-testid={`mock-results-raised-${ev.taskStatementId}`}
+                            data-testid={`raised-flag-${ev.taskStatementId}`}
                             className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                           >
                             <div className="min-w-0">
                               <p className="text-ui font-medium text-ink break-words">
-                                <span className="text-ink-muted">
-                                  {formatExamObjectiveLabel(ev.taskStatementId)}
-                                </span>{' '}
-                                · {ev.title}
+                                <span className="text-ink-muted">{paired.label}</span>
+                                {paired.description ? ` · ${paired.description}` : null}
                               </p>
                               <p className="text-note text-ink-muted">{ev.topicTitle}</p>
                             </div>
@@ -1244,56 +1337,8 @@ export function MockExamResultsView({
                               )}
                             </div>
                           </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ) : (
-                  <div data-testid="mock-results-raised-flags">
-                    <p
-                      className={`text-ui font-medium ${
-                        hasBadRaisedFlag ? 'text-bad' : 'text-warn'
-                      }`}
-                    >
-                      Added or refreshed ({mockMeta.reviewSuggestionsRaised.length}{' '}
-                      {mockMeta.reviewSuggestionsRaised.length === 1
-                        ? 'exam objective'
-                        : 'exam objectives'}{' '}
-                      below 80%)
-                    </p>
-                    <ul className="mt-3 divide-y divide-line border-t border-line">
-                      {mockMeta.reviewSuggestionsRaised.map((ev) => (
-                        <li
-                          key={ev.taskStatementId}
-                          data-testid={`raised-flag-${ev.taskStatementId}`}
-                          className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-ui font-medium text-ink break-words">
-                              <span className="text-ink-muted">
-                                {formatExamObjectiveLabel(ev.taskStatementId)}
-                              </span>{' '}
-                              · {ev.title}
-                            </p>
-                            <p className="text-note text-ink-muted">{ev.topicTitle}</p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
-                            <span
-                              className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}
-                            >
-                              {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
-                            </span>
-                            {isCourseOpen && (
-                              <Link
-                                href={topicHref(ev.topicId)}
-                                className="btn-quiet min-h-11 lg:min-h-10"
-                              >
-                                Study topic
-                              </Link>
-                            )}
-                          </div>
-                        </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   </div>
                 ))}
@@ -1306,23 +1351,29 @@ export function MockExamResultsView({
                     at ≥ 80%)
                   </p>
                   <ul className="mt-3 divide-y divide-line border-t border-line">
-                    {mockMeta.reviewSuggestionsCleared.map((ev) => (
-                      <li
-                        key={ev.taskStatementId}
-                        data-testid={`cleared-flag-${ev.taskStatementId}`}
-                        className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <p className="text-ui text-ink">
-                          <span className="text-ink-muted">
-                            {formatExamObjectiveLabel(ev.taskStatementId)}
-                          </span>{' '}
-                          · {ev.title}
-                        </p>
-                        <span className="text-note font-semibold text-ok tabular-nums">
-                          {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
-                        </span>
-                      </li>
-                    ))}
+                    {mockMeta.reviewSuggestionsCleared.map((ev) => {
+                      const paired = formatTaskStatementPairedParts({
+                        examId: resolvedExam,
+                        taskStatementId: ev.taskStatementId,
+                        title: ev.title,
+                        learnerLabel: ev.learnerLabel,
+                      });
+                      return (
+                        <li
+                          key={ev.taskStatementId}
+                          data-testid={`cleared-flag-${ev.taskStatementId}`}
+                          className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <p className="text-ui text-ink">
+                            <span className="text-ink-muted">{paired.label}</span>
+                            {paired.description ? ` · ${paired.description}` : null}
+                          </p>
+                          <span className="text-note font-semibold text-ok tabular-nums">
+                            {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}
@@ -1333,14 +1384,14 @@ export function MockExamResultsView({
                     data-testid="mock-results-no-flags-raised"
                     className="text-ui text-ok"
                   >
-                    Every exam objective reached at least 80% — no review suggestions added.
+                    {noFlagsRaisedText}
                   </p>
                 )}
             </div>
           )}
         </section>
 
-        {/* Per-Exam Objective Breakdown */}
+        {/* Per-Exam Objective / Skill Breakdown */}
         {results.taskStatementBreakdown.length > 0 && (
           <section
             aria-labelledby="mock-ts-breakdown-heading"
@@ -1348,17 +1399,16 @@ export function MockExamResultsView({
             className="mt-8 border-t border-line pt-5 sm:mt-10 sm:pt-6"
           >
             <h2 id="mock-ts-breakdown-heading" className="sr-only">
-              Breakdown by exam objective
+              {tsBreakdownHeading}
             </h2>
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 select-none [&::-webkit-details-marker]:hidden">
                 <span className="flex flex-wrap items-center gap-2.5">
                   <span className="text-body font-medium text-ink">
-                    Breakdown by exam objective
+                    {tsBreakdownHeading}
                   </span>
                   <span className="text-note tabular-nums text-ink-muted">
-                    {results.taskStatementBreakdown.length}{' '}
-                    {results.taskStatementBreakdown.length === 1 ? 'objective' : 'objectives'}
+                    {tsBreakdownCountLabel}
                   </span>
                   {belowThresholdObjectiveCount > 0 && (
                     <span
@@ -1377,25 +1427,40 @@ export function MockExamResultsView({
               </summary>
 
               <ul className="mt-4 divide-y divide-line border-t border-line">
-                {results.taskStatementBreakdown.map((row) => (
-                  <li
-                    key={row.taskStatementId}
-                    data-testid={`ts-breakdown-${row.taskStatementId}`}
-                    data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                    className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
-                  >
-                    <div className="min-w-0">
-                      <span className="text-note font-medium text-ink-muted">
-                        {formatExamObjectiveLabel(row.taskStatementId)}
-                      </span>{' '}
-                      <span className="text-ui text-ink break-words">{row.title}</span>
-                    </div>
-                    <ResultsBreakdownScore
-                      row={row}
-                      label={row.belowThreshold ? 'Below 80%' : 'Strong'}
-                    />
-                  </li>
-                ))}
+                {results.taskStatementBreakdown.map((row) => {
+                  const paired = formatTaskStatementPairedParts({
+                    examId: resolvedExam,
+                    taskStatementId: row.taskStatementId,
+                    title: row.title,
+                    learnerLabel: row.learnerLabel,
+                  });
+                  return (
+                    <li
+                      key={row.taskStatementId}
+                      data-testid={`ts-breakdown-${row.taskStatementId}`}
+                      data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                      className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-note font-medium text-ink-muted">
+                          {paired.label}
+                        </span>
+                        {paired.description && (
+                          <>
+                            {' '}
+                            <span className="text-ui text-ink break-words">
+                              {paired.description}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <ResultsBreakdownScore
+                        row={row}
+                        label={row.belowThreshold ? 'Below 80%' : 'Strong'}
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             </details>
           </section>
@@ -1411,14 +1476,11 @@ export function MockExamResultsView({
             <h2 id="question-inspector-heading" className="text-title text-ink">
               Question inspection
             </h2>
-            <p className="mt-1 text-note text-ink-faint">
-              Filter by Scenario and outcome. All option rationales and official documentation links
-              are from your attempt.
-            </p>
+            <p className="mt-1 text-note text-ink-faint">{questionInspectionSubline}</p>
           </div>
 
           {/* Scenario Filter Bar */}
-          {mockMeta.scenarios.length > 0 && (
+          {!isFlat && (
             <div
               role="group"
               aria-label="Filter by Scenario"
@@ -1567,8 +1629,17 @@ export function MockExamResultsView({
 
               <ol ref={questionListRef} className="mt-5 divide-y divide-line border-y border-line">
                 {displayedItems.map((item, idx) => {
-                  const scenarioId = mockMeta.itemScenarioByPosition[item.itemPosition] ?? null;
+                  const scenarioId = isFlat
+                    ? null
+                    : (mockMeta.itemScenarioByPosition[item.itemPosition] ?? null);
                   const scenarioInfo = scenarioId ? scenarioLabelById.get(scenarioId) : null;
+                  const taskStatementLabel = formatTaskStatementHeadingLabel({
+                    examId: resolvedExam,
+                    taskStatementId: item.primaryTaskStatementId,
+                    title:
+                      item.primaryTaskStatementTitle ??
+                      breakdownTitleByTsId.get(item.primaryTaskStatementId),
+                  });
                   const expanded = !isLargeList
                     ? true
                     : Object.prototype.hasOwnProperty.call(expandOverrides, item.itemPosition)
@@ -1583,8 +1654,9 @@ export function MockExamResultsView({
                     <MockQuestionReviewCard
                       key={item.itemPosition}
                       item={item}
+                      taskStatementLabel={taskStatementLabel}
                       scenarioId={scenarioId}
-                      scenarioLabel={scenarioInfo?.shortName ?? null}
+                      scenarioLabel={isFlat ? null : (scenarioInfo?.shortName ?? null)}
                       debriefUrl={results.debriefUrl}
                       teachingStepPlan={itemTeachingStepPlan.get(item.itemPosition)}
                       renderItemActions={renderItemActions}
