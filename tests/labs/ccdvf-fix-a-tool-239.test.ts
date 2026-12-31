@@ -90,6 +90,10 @@ describe('ccdvf-fix-a-tool: the permit lab', () => {
           ? 'Claude makes no call yet'
           : 'Claude invents `PRM-000000`'
     );
+    // The sentence "ask for it" alone changes nothing, so the reply says why.
+    expect(rows.gives_name_only.text.includes("so Claude doesn't ask")).toBe(
+      ask_missing && !not_name
+    );
     expect(rows.mistypes_number.right).toBe(format_example && error_format);
 
     const right = Object.values(rows).filter((row) => row.right).length;

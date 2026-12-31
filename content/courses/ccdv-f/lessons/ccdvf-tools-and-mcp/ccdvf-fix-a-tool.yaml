@@ -148,9 +148,9 @@ teaching_beats:
         - `tool`: Claude must call the tool that you name.
         - `none`: Claude can't call a tool.
 
-        So `any` and `tool` force a call. The newest Opus and Sonnet models (and Fable and Mythos) don't allow that: the API answers both with HTTP 400. `auto` works on every model, but Claude may answer without a call.
+        So `any` and `tool` force a call. The newest Opus, Sonnet, Fable and Mythos models refuse that: the API answers with HTTP 400. On those models, you need another way to get your call.
       try_it: "Read what broke at the gym. Pick the change that you would ship and click Check answer."
-      opener: "The gym's requests worked until the team changed the model. What does the 400 error tell you about its setting?"
+      opener: "The gym's requests worked until the team changed the model. What does the 400 error tell you about their setting?"
       starters:
         - "What is the difference between any and tool?"
         - "How does my code see that Claude called a tool?"

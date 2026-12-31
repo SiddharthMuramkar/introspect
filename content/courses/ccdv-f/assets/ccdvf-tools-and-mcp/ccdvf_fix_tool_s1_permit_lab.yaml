@@ -23,9 +23,10 @@ tutor_notes: >
   digits. Driver 1 needs the format in the description: without it, an error only makes the driver
   type the number again. Driver 2 needs two sentences together: a name is no permit number, and ask
   when the number is missing. With only the first one, Claude invents a number that fits the format,
-  so no check stops it. Driver 3 needs the format and an error from the tool that names the format.
-  The replies are examples: a real model may recover more often, or fail in another way. Do not say
-  which boxes help before the learner has run them.
+  so no check stops it. With only the second one, Claude takes the name as good enough and sends it.
+  Driver 3 needs the format and an error from the tool that names the format. The replies are
+  examples: a real model may recover more often, or fail in another way. Do not say which boxes help
+  before the learner has run them.
 lab:
   form: guess_and_run
   goal: "All three drivers get the right reply."
@@ -60,12 +61,18 @@ lab:
     - id: gives_name_only
       title: "Example reply to \"Check Samira Patel's permit\""
       outcomes:
-        - when: { not_name: false, error_format: false }
+        - when: { not_name: false, ask_missing: false, error_format: false }
           right: false
           text: "Claude sends `Samira Patel` and the tool finds nothing. The driver reads: \"Samira Patel has no permit.\""
-        - when: { not_name: false, error_format: true }
+        - when: { not_name: false, ask_missing: false, error_format: true }
           right: false
           text: "Claude sends `Samira Patel` and gets the error. The driver reads: \"Samira Patel is not a valid permit.\""
+        - when: { not_name: false, ask_missing: true, error_format: false }
+          right: false
+          text: "The name looks good enough, so Claude doesn't ask. Claude sends `Samira Patel`, and the driver reads: \"Samira Patel has no permit.\""
+        - when: { not_name: false, ask_missing: true, error_format: true }
+          right: false
+          text: "The name looks good enough, so Claude doesn't ask. Claude sends `Samira Patel`, gets the error, and the driver reads: \"Samira Patel is not a valid permit.\""
         - when: { not_name: true, ask_missing: false }
           right: false
           text: "Claude invents `PRM-000000` and sends it. The driver reads: \"This permit doesn't exist.\""

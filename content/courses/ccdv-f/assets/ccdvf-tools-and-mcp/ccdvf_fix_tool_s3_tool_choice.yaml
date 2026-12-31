@@ -49,17 +49,18 @@ server_only:
       answer with text, and then the complaint is lost.
     opt_m2x6r5jd: >
       Every model accepts `auto`, and your instruction tells Claude when the call is needed. Claude
-      can still skip it, so your code looks for the `tool_use` block. If you have a long list of
-      tools, Claude can search for the rare ones (you mark them `defer_loading: true`), but at least
-      one tool must stay loaded or you get a 400. "Spend your context window wisely" shows how.
+      can still skip it, so your code looks for the `tool_use` block. Another 400
+      comes from long tool lists: you can mark rare tools `defer_loading: true`, so that Claude
+      searches for them only when it needs them, but at least one tool must stay loaded from the
+      start. The Lesson "Spend your context window wisely" shows how.
     opt_z9k4f7ps: >
       A 400 means that something in the request is wrong. The same request fails each time, so
       waiting doesn't help.
   explanation_summary: >
     If a model refuses a forced call, ask for the tool in your instructions and check the reply.
-    Strict tools have limits too. A schema with `minimum`, `maximum` or `multipleOf` gets a 400, so
-    list a few allowed numbers in an `enum`. And run a strict call only if `stop_reason` is
-    `tool_use`, because the input may be incomplete otherwise.
+    Strict tools have limits too. A schema with `minimum`, `maximum` or `multipleOf` gets a 400. For
+    a small range, list the allowed numbers in an `enum` instead. And run a strict call only if
+    `stop_reason` is `tool_use`, because the input may be incomplete otherwise.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/define-tools#forcing-tool-use"

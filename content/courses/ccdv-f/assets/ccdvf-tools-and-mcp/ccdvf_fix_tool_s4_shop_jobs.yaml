@@ -16,8 +16,10 @@ tutor_notes: >
   Decision 1: six reads that don't depend on each other fit in one round. Decision 2: each amount
   depends on the total before it, so the calls run one by one, and `strict: true` rules out a
   script. Decision 3: 200 long replies would fill the context window, and only the sum is needed, so
-  a script reads them and prints one line. A round is one request to the Messages API that ends in
-  tool calls. The counts are for this example. Do not name the best way before the learner chooses.
+  a script reads them and prints one line. A round is one time that Claude reads the chat and asks
+  for calls. A script's calls also come to the app as `tool_use` blocks, and the app sends each
+  result back, but Claude doesn't read them, so they add no round. The counts are for this example.
+  Do not name the best way before the learner chooses.
 stages:
   - stage_id: stage_1_six_stores
     beat_id: beat_4_parallel_calls
@@ -25,7 +27,7 @@ stages:
     prompt_markdown: >
       A customer asks which of the shop's six stores have the Luna lamp. The tool `check_stock` looks
       in one store and returns one line. How should the six calls run?
-    context_note: "No check needs the answer of another one."
+    context_note: "No check needs the answer of another one. A round is one time that Claude reads the chat and asks for calls."
     choices:
       - choice_id: choice_stores_one_by_one
         label: "One by one, one call per round"
