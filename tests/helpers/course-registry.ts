@@ -112,6 +112,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-choose-a-model',
   // Topic 10: ccdvf-model-and-cost, position 3
   'ccdvf-find-the-cost',
+  // Topic 11: ccdvf-security, ccdvf-outside-text
+  'ccdvf-outside-text',
+  // Topic 11: ccdvf-security, ccdvf-stop-the-damage
+  'ccdvf-stop-the-damage',
+  // Topic 11: ccdvf-security, ccdvf-keep-keys-safe
+  'ccdvf-keep-keys-safe',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

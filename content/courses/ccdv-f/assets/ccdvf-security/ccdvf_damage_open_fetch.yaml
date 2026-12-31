@@ -1,0 +1,89 @@
+asset_id: ccdvf_damage_open_fetch
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Find the open door"
+check_id: chk_ccdvf_damage_open_fetch
+check_kind: spot_the_bug
+covers_beat_id: beat_3_close_ways_out
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/web-fetch-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-prompt-leak"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which private data Claude can see here and where it can go. Web fetch can't open an address
+  that appears only in Claude's own output, but a link in a customer's note counts as seen. max_uses limits how many pages
+  are opened, not which ones. The system prompt already has a secrecy line, so a longer one adds
+  little. Don't point to the missing field before the learner has answered.
+prompt_markdown: >-
+  A yacht broker's research assistant reads customer records and the websites of three
+  boatyards. It needs both for its work. The notes in a record are written by customers, and one of them
+  may hold a link to a stranger's website. Here is part of the request. Which change closes this
+  way out for customer data and keeps the research going?
+code_language: json
+code_snippet: |
+  {
+    "system": "You do research for our sales team. Keep customer data private.",
+    "tools": [
+      {
+        "name": "read_customer",
+        "description": "Reads one customer record.",
+        "input_schema": {
+          "type": "object",
+          "properties": { "id": { "type": "string" } },
+          "required": ["id"]
+        }
+      },
+      {
+        "type": "web_fetch_20260318",
+        "name": "web_fetch",
+        "max_uses": 5
+      }
+    ]
+  }
+options:
+  - option_id: opt_k8d3f6w2
+    label: "In `system`: a longer rule which says that Claude must never reveal a customer record"
+  - option_id: opt_n5y7g2r9
+    label: "In `messages`: a first line for Claude's reply, in which it promises to stay silent"
+  - option_id: opt_b9q4s6x3
+    label: "In `tools`: no `web_fetch`, so that Claude has no way to open a page"
+  - option_id: opt_v2m8t5j7
+    label: "In `web_fetch`: the boatyards' three sites, listed in `allowed_domains`"
+server_only:
+  correct_option_ids:
+    - opt_v2m8t5j7
+  per_option_rationales:
+    opt_k8d3f6w2: >
+      The prompt already says to keep the data private. A longer rule is still a request to
+      Claude, and a planted note can talk it out of it. Long secrecy rules can also make the
+      answers worse.
+    opt_n5y7g2r9: >
+      Writing the start of Claude's reply is called a prefill. Claude 4.6 and later refuse it
+      with a 400 error. A promise in the reply wouldn't stop a web page from being opened
+      either.
+    opt_b9q4s6x3: >
+      That closes the way out, but the research stops too: the assistant needs the three sites
+      for its work. When a list of sites is enough, you don't have to remove the tool.
+    opt_v2m8t5j7: >
+      Now the tool refuses each site that isn't on the list, whatever Claude believes. `max_uses`
+      limits how many pages it opens, not which ones.
+  explanation_summary: >
+    Each address that web fetch opens can carry data to that site. Where private data and
+    strangers' text meet, list the sites that the job needs in `allowed_domains`. If the job
+    needs no website, leave the tool out.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/web-fetch-tool"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-secure-deployment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

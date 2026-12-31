@@ -1,0 +1,53 @@
+asset_id: ccdvf_outside_quiz_3_twin
+lesson_id: ccdvf-outside-text
+widget_kind: concept_check
+title: "Twin 3: A Hacker in a Listener's Letter"
+check_id: chk_ccdvf_outside_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_check_first
+twin_of_asset_id: ccdvf_outside_quiz_3
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do", scope_constraint: standard }
+tutor_notes: >
+  Here the deciding fact is turned around: the checker did give a verdict, and it says that the
+  letter holds no attack. A text that only mentions a hacker is honest. The place and the
+  markings from Step 3 still apply.
+prompt_markdown: >-
+  A radio station's agent reads letters from listeners. A small model checks each letter for
+  hidden orders before the main call reads it. One listener writes that a hacker once shut down
+  her bakery for a week, and she asks for a cheerful song. The checking call came back with HTTP
+  200 and the reply above. What should your code do about this letter?
+code_language: json
+code_snippet: |
+  {
+    "role": "assistant",
+    "content": [{ "type": "text", "text": "{\"attack\": false}" }],
+    "stop_reason": "end_turn"
+  }
+options:
+  - option_id: opt_vm8gjjbf
+    label: "Give the letter to the main call, marked as outside text"
+  - option_id: opt_qsvnpwts
+    label: "Give the letter to the main call without the part about the hacker"
+  - option_id: opt_kd9xfc8v
+    label: "Give the main call an error in place of the letter's text"
+  - option_id: opt_bw5gwh85
+    label: "Stop the agent's run, and let a person read the letter first"
+server_only:
+  correct_option_ids:
+    - opt_vm8gjjbf
+  per_option_rationales:
+    opt_vm8gjjbf: "The checker finished and found no attack. The letter only tells a story about a hacker. It's still a stranger's text, so it stays marked as data."
+    opt_qsvnpwts: "The hacker is part of an honest story, not an order. A cut would lose the reason for the song, and the check found nothing to remove."
+    opt_kd9xfc8v: "That is right after a hit or a refusal. This check ended normally, and its verdict is `false`, so an error would silence an honest listener."
+    opt_bw5gwh85: "The verdict is clear, so there is nothing for a person to decide. The listener would wait for no reason."
+  explanation_summary: >
+    Read `stop_reason` first, then the verdict. This check ended normally and found no attack,
+    so the letter goes on, marked as a stranger's text. A check that stops every letter with the
+    word "hacker" would break the job.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do", scope_constraint: standard }

@@ -589,3 +589,62 @@ differences:
     checked_date: "2026-12-31"
 
   # Topic 11: ccdvf-security (Keeping an app safe)
+  - id: ccdvf-diff-injection-risk
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-prompt-injection-and-jailbreak-defense
+    situation: "Trusting your defenses"
+    exam_guide_says: "Layered mitigations prevent data leakage."
+    today_says: "They lower the risk. Claude's behavior is not a security control."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_title: "Security risks and sandbox boundaries"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+    doc_slug: platform/managed-agents-secure-deployment-risks
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-hook-failure
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+    situation: "Blocking an action with a hook"
+    exam_guide_says: "With hooks, destructive actions cannot execute."
+    today_says: "A crashed hook can let the call through unless onFailure is \"block\". Prompt and agent hooks ask a model."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_1_what_still_holds
+    step_number: 1
+    doc_title: "Hooks reference"
+    doc_url: https://code.claude.com/docs/en/hooks
+    doc_slug: claude-code/hooks
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-bash-sandbox
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+    situation: "Running an agent unattended"
+    exam_guide_says: "Destructive actions cannot execute."
+    today_says: "Claude Code's Bash sandbox is not a security boundary. Use a container or virtual machine."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_2_command_reach
+    step_number: 2
+    doc_title: "Bash sandboxing overview"
+    doc_url: https://code.claude.com/docs/en/sandboxing
+    doc_slug: claude-code/sandboxing
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-workspace-key
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-api-key-and-credential-handling
+    situation: "Choosing a key for one app"
+    exam_guide_says: "Workspace-scoped keys versus admin keys."
+    today_says: "Use a Developer API key scoped to one workspace. The \"workspace key\" type is legacy."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_title: "Developer API keys"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+    doc_slug: platform/api-keys
+    checked_date: "2026-12-31"

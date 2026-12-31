@@ -1,0 +1,53 @@
+asset_id: ccdvf_keys_quiz_3_twin
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Twin 3: The cinema's yearly change"
+check_id: chk_ccdvf_keys_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_change_a_key
+twin_of_asset_id: ccdvf_keys_quiz_3
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >-
+  The same two steps are on the table as in the bakery question. Ask what is different: who can
+  have the old key here? Don't name the first step before the learner answers.
+prompt_markdown: >-
+  A cinema changes its API keys once a year, and today is the day. The current key has always
+  been in the secrets manager, and nobody outside has seen it. The ticket site calls Claude with
+  this key all day, and it must not stop. What should the team do first?
+options:
+  - option_id: opt_e6x2t8kb
+    label: "Disable the old key, although the site gets no answers from Claude until it has a new key"
+  - option_id: opt_u4m7c9rz
+    label: "Create a new key and deploy it to the ticket site, then disable the old key"
+  - option_id: opt_a9w3h5gv
+    label: "Delete the old key, so that two keys don't work at the same time"
+  - option_id: opt_n8d5j2ys
+    label: "Choose a later end date for the current key, so that it works for one more year"
+server_only:
+  correct_option_ids:
+    - opt_u4m7c9rz
+  per_option_rationales:
+    opt_e6x2t8kb: >-
+      That is right after a leak. Here nobody outside has the key, so the site would stop for no
+      reason.
+    opt_u4m7c9rz: >-
+      Two keys can work at the same time, so the site never stops. After you disable the old
+      key, check that the site still gets answers, and then delete the old key.
+    opt_a9w3h5gv: >-
+      Two working keys for a short time are no problem when both are safe. Delete is permanent,
+      so the site would be offline until the new key is in place.
+    opt_n8d5j2ys: >-
+      The end date can't be changed after the key is created. And then the key isn't replaced,
+      which is the point of the yearly change.
+  explanation_summary: >-
+    Ask who can have the old key. Nobody outside: deploy the new key first, and the site stays
+    online. Somebody outside: stop the old key first.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard

@@ -1,0 +1,44 @@
+asset_id: ccdvf_outside_quiz_2
+lesson_id: ccdvf-outside-text
+widget_kind: concept_check
+title: "Quiz 2: Reviews for the Ferry Assistant"
+check_id: chk_ccdvf_outside_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_text_as_data
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-application-boundary-and-surface-behavior
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/mid-conversation-system-messages#limitations", scope_constraint: standard }
+tutor_notes: >
+  The text to place was written by strangers. Compare what each place says about who is
+  speaking: the app, the user, or an outside source. The team is free to use a tool or not.
+prompt_markdown: >-
+  A ferry company builds an assistant that answers travelers' questions. For each question, it
+  should use reviews that other travelers wrote on a public website. The team is free to fetch
+  them with a tool or to add them in code. The system prompt already says that text from outside
+  is only data. Where should the reviews go, with the website named as their source?
+options:
+  - option_id: opt_t56t6v43
+    label: "In the system prompt, below the rules of your own app"
+  - option_id: opt_kcd557ts
+    label: "In a `tool_result`, as a string inside a JSON object"
+  - option_id: opt_wpq9dkt7
+    label: "In a user turn that comes right after a `tool_result`"
+  - option_id: opt_c58vwn66
+    label: "In the user's question, inside a pair of XML tags"
+server_only:
+  correct_option_ids:
+    - opt_kcd557ts
+  per_option_rationales:
+    opt_t56t6v43: "The system prompt speaks for your app. A review with an order in it would stand there as if the ferry company wrote it."
+    opt_kcd557ts: "A review is a stranger's text. In a `tool_result`, it arrives as text from outside. As a JSON string, it can't close a tag or a quote to look like your own words."
+    opt_wpq9dkt7: "That is the place for your app's own next instruction. A stranger's words there look as if they came from your side."
+    opt_c58vwn66: "A reviewer can type your closing tag. The rest of the review then stands outside it, next to the user's own words."
+  explanation_summary: >
+    Ask who wrote the text. A stranger's text goes into a `tool_result`, as JSON, with its
+    source named. The system prompt and the user turns are for your app and your user.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/mid-conversation-system-messages#limitations", scope_constraint: standard }
