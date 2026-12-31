@@ -1,0 +1,57 @@
+asset_id: ccdvf_model_quiz_2_twin
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Twin 2: The Costume Shop's Labels"
+check_id: chk_ccdvf_model_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_cost_per_finished_job
+twin_of_asset_id: ccdvf_model_quiz_2
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: Sonnet needs three tries for a finished label here, so it costs
+  $54 / 900 = $0.06. Opus costs $40 / 800 = $0.05.
+prompt_markdown: >-
+  A costume shop has Claude write a label for each costume in its photo list. Code checks each
+  label, and a label that fails is written again. The table shows one example month. The owner
+  says: "One Sonnet try costs half as much, so we save money with Sonnet." Which model is cheaper
+  per finished label, and at what price?
+code_language: markdown
+code_snippet: |
+  | One month        | Sonnet | Opus  |
+  | ---------------- | ------ | ----- |
+  | Tries            | 2,700  | 1,000 |
+  | Price of one try | $0.02  | $0.04 |
+  | Finished labels  | 900    | 800   |
+options:
+  - option_id: opt_s4n9w7ce
+    label: "Sonnet, at $0.02 a label"
+  - option_id: opt_x6t3g8qk
+    label: "Opus, at $0.04 a label"
+  - option_id: opt_k2v5r9mh
+    label: "Opus, at $0.05 a label"
+  - option_id: opt_a8p4j6yf
+    label: "Sonnet, at $0.06 a label"
+server_only:
+  correct_option_ids:
+    - opt_k2v5r9mh
+  per_option_rationales:
+    opt_s4n9w7ce: "$0.02 is the price of one try. Sonnet needs 2,700 tries for 900 labels, so a finished label costs $0.06."
+    opt_x6t3g8qk: "Opus is right, but $0.04 is the price of one try. All 1,000 tries cost $40, and they finish 800 labels."
+    opt_k2v5r9mh: "1,000 tries at $0.04 are $40, and $40 ÷ 800 is $0.05. With Sonnet, it is $54 ÷ 900, which is $0.06."
+    opt_a8p4j6yf: "The price is right: $54 ÷ 900 is $0.06. But a label from Opus costs $40 ÷ 800, which is $0.05."
+  explanation_summary: "Add up all tries, then divide by the finished jobs. Sonnet needs three tries for a label here, so its low price per try doesn't save money: $0.06 against $0.05. With two tries, Sonnet would win."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/pricing"
+      scope_constraint: standard

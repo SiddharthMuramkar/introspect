@@ -1,0 +1,47 @@
+asset_id: ccdvf_cost_quiz_2_twin
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "Twin 2: Street reports for a town hall"
+check_id: chk_ccdvf_cost_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_long_run_budget
+twin_of_asset_id: ccdvf_cost_quiz_2
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/task-budgets"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: going a little over is fine, but the report must be complete.
+  So the task budget, the tempting wrong answer of the parent, is right here.
+prompt_markdown: >
+  An agent of a town hall reads building permits and writes one report per street. A run normally
+  uses 150,000 tokens, but some runs keep searching for much longer. It's fine if a run goes a
+  little over the plan. But a report that stops in the middle is useless. Claude should notice when
+  it's time to finish. Which change fits best?
+options:
+  - option_id: opt_j4t9b2
+    label: "Set a task budget of 180,000 tokens, so that Claude sees how much is left."
+  - option_id: opt_p7f3y8
+    label: "Count the tokens in the loop, and end the run as soon as it reaches 180,000."
+  - option_id: opt_e2v6m5
+    label: "Set a low `max_tokens` in each request, so that the replies can't get too long."
+  - option_id: opt_w9g5q3
+    label: "Write into the system prompt that a run may use 180,000 tokens at most."
+server_only:
+  correct_option_ids:
+    - opt_j4t9b2
+  per_option_rationales:
+    opt_j4t9b2: "Claude gets a countdown for the whole run and uses it to finish in time. It can go a little past the budget, and here that's fine."
+    opt_p7f3y8: "This is a hard stop, but Claude doesn't see it coming. It can end the run in the middle of a report."
+    opt_e2v6m5: "This limits one reply, and Claude doesn't see it. A long report would be cut off, and the search could still go on."
+    opt_w9g5q3: "Claude reads the number, but it doesn't get a countdown. So it doesn't know how much is left."
+  explanation_summary: >
+    The deciding fact is that a complete report matters more than an exact limit. A task budget is
+    advice that Claude can see, so it can finish the work in time. If the limit must never be
+    broken, use a stop in your own code.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/task-budgets#how-the-budget-countdown-works"
+      scope_constraint: standard

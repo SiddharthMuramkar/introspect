@@ -1,0 +1,115 @@
+asset_id: ccdvf_effort_level_lab
+lesson_id: ccdvf-effort-and-limits
+widget_kind: what_if_lab
+title: "One easy job, one hard job"
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-comparing-effort-levels"
+    scope_constraint: standard
+tutor_notes: >
+  Do not name the winning levels before the learner has run the lab. All token numbers are
+  invented examples. The email needs one quick choice, so thinking adds nothing. The bug needs a
+  search through the code and a test run. A level that is too low skips that work, and a level
+  that is too high repeats it. After the learner reaches the goal, remind them that effort is a
+  signal and not a fixed number of tokens, that real runs vary, and that they should compare two
+  or three levels on their own jobs.
+lab:
+  form: guess_and_run
+  goal: "Get both jobs done right, and don't pay for thinking that a job doesn't need."
+  controls:
+    - type: options
+      id: email_effort
+      label: "Effort for sorting the email"
+      start: low
+      options:
+        - { id: low, label: "`low`" }
+        - { id: medium, label: "`medium`" }
+        - { id: high, label: "`high`" }
+        - { id: xhigh, label: "`xhigh`" }
+        - { id: max, label: "`max`" }
+    - type: options
+      id: bug_effort
+      label: "Effort for finding the bug"
+      start: low
+      options:
+        - { id: low, label: "`low`" }
+        - { id: medium, label: "`medium`" }
+        - { id: high, label: "`high`" }
+        - { id: xhigh, label: "`xhigh`" }
+        - { id: max, label: "`max`" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both_well, label: "Both jobs go well" }
+      - { id: one_well, label: "Only one goes well" }
+      - { id: none_well, label: "Neither goes well" }
+  rows:
+    - id: email_job
+      title: "Sort an email into one of four folders"
+      detail: "The email says: \"I can't log in this morning.\" Token numbers are invented examples."
+      outcomes:
+        - when: { email_effort: low }
+          right: true
+          text: "Folder: Technical help, which is right. Claude answered at once, without thinking."
+        - when: { email_effort: medium }
+          right: false
+          text: "Folder: Technical help, which is right. The email was clear, so the 90 thinking tokens added nothing."
+        - when: { email_effort: high }
+          right: false
+          text: "Folder: Technical help, which is right. The email was clear, so the 260 thinking tokens added nothing."
+        - when: { email_effort: xhigh }
+          right: false
+          text: "Folder: Technical help, which is right. The email was clear, so the 700 thinking tokens added nothing."
+        - when: { email_effort: max }
+          right: false
+          text: "Folder: Technical help, which is right. The email was clear, so the 2,900 thinking tokens added nothing."
+    - id: bug_job
+      title: "Find out why invoices show yesterday's date"
+      detail: "Claude has two tools: one searches the code, one runs the tests. Token numbers are invented examples."
+      outcomes:
+        - when: { bug_effort: low }
+          right: false
+          text: "60 thinking tokens, no tool calls. Claude names a file without searching, and the date is still wrong."
+        - when: { bug_effort: medium }
+          right: false
+          text: "900 thinking tokens, 2 tool calls. Claude changes the page that prints the date. The fault starts somewhere else, so the test fails."
+        - when: { bug_effort: high }
+          right: true
+          text: "2,600 thinking tokens, 6 tool calls. Claude follows the date back to a wrong time zone, fixes it, and the test passes."
+        - when: { bug_effort: xhigh }
+          right: false
+          text: "5,800 thinking tokens, 9 tool calls. The test passes, but a lower level makes the same fix with 3,200 fewer thinking tokens."
+        - when: { bug_effort: max }
+          right: false
+          text: "15,000 thinking tokens, 14 tool calls. The test passes, but a lower level makes the same fix with 12,400 fewer thinking tokens."
+  results:
+    - when: { email_effort: low, bug_effort: low }
+      line: "Only one job goes well."
+      why: "One quick choice was all the email needed. The bug needed a search, and with so little effort Claude skipped it."
+    - when: { email_effort: low, bug_effort: medium }
+      line: "Only one job goes well."
+      why: "One quick choice was all the email needed. For the bug, Claude searched a little and stopped before it found where the fault starts."
+    - when: { email_effort: low, bug_effort: high }
+      line: "Both jobs go well."
+      why: "Each job got the effort it needs: one quick choice for the email, and searching, reading and testing for the bug."
+      note: "Your own jobs will give other numbers, so try two or three levels and compare."
+    - when: { email_effort: low, bug_effort: [xhigh, max] }
+      line: "Only one job goes well."
+      why: "One quick choice was all the email needed. Claude did fix the bug, but the extra effort only checked the same answer again."
+    - when: { email_effort: [medium, high, xhigh, max], bug_effort: low }
+      line: "Neither job goes well."
+      why: "The effort went to the wrong job: the easy email got thinking that it didn't need, and the hard bug got too little."
+    - when: { email_effort: [medium, high, xhigh, max], bug_effort: medium }
+      line: "Neither job goes well."
+      why: "The email got thinking that it didn't need. For the bug, Claude stopped before it found where the fault starts."
+    - when: { email_effort: [medium, high, xhigh, max], bug_effort: high }
+      line: "Only one job goes well."
+      why: "Searching, reading and testing found the bug. The email needed one quick choice, so you paid for thinking that changed nothing."
+    - when: { email_effort: [medium, high, xhigh, max], bug_effort: [xhigh, max] }
+      line: "Neither job goes well."
+      why: "Both results are right, but both jobs also paid for thinking that changed nothing. More effort isn't always better."

@@ -1,0 +1,101 @@
+asset_id: ccdvf_model_limits_walk
+lesson_id: ccdvf-choose-a-model
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Two Apps of an Animal Clinic"
+subtitle: "Make two decisions. Each app has one limit that comes before everything else."
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1 is about the whole reply, not the first word: streaming and fast mode don't make
+  Opus or Fable fit. Decision 2 is about data retention: Opus 5.6 needs 30-day retention unless
+  the organization qualifies, a prompt can't change that, and Message Batches stores data for 29
+  days. The seconds are made-up examples. Don't name the models that stay before the learner
+  chooses.
+stages:
+  - stage_id: stage_two_seconds
+    beat_id: beat_2_rule_out_limits
+    title: "Decision 1: An Owner Is on the Phone"
+    prompt_markdown: >
+      At an animal clinic, staff type a question into an app while the owner waits on the phone.
+      They read the whole answer aloud, so all of it must be there within 2 seconds. The clinic
+      measured the slowest replies, first word and last word. Haiku: 0.4 and 0.9 seconds.
+      Sonnet: 0.8 and 2.4. Opus: 1.5 and 3.5. Fable: 1.9 and 4.9. What should the clinic do?
+    context_note: "The seconds are example numbers. Opus and Fable gave the best answers."
+    choices:
+      - choice_id: stream_all
+        label: "Keep all four models, and stream the reply, so that the first word is there in time"
+        consequence_markdown: >
+          With every model, the first word comes within 2 seconds. But staff need the last word
+          too, and three models are still too slow for that. **Still on the list: Haiku.**
+        tradeoff_note: "Streaming makes a wait feel shorter. The last word doesn't come sooner."
+        risk_level: medium
+        next_stage_id: stage_no_storage
+      - choice_id: whole_reply_only
+        label: "Keep only Haiku, although Opus and Fable gave better answers"
+        consequence_markdown: >
+          The whole reply is there after 0.9 seconds. Next, the clinic tests if Haiku's answers
+          are good enough. It can also try Sonnet with less effort, which may bring it under 2
+          seconds. **Still on the list: Haiku.**
+        tradeoff_note: "The clinic gives up the best answers, because a late answer is no help on the phone."
+        risk_level: low
+        next_stage_id: stage_no_storage
+      - choice_id: fast_mode
+        label: "Keep Fable for its good answers, and turn on fast mode to make it quicker"
+        consequence_markdown: >
+          Fast mode writes up to 2.5 times faster, but the first word still comes after 1.9
+          seconds. The other 3 seconds shrink to 1.2 at best, so the reply ends after 3.1 seconds.
+          Fable's token price also doubles. **Still on the list: Haiku.**
+        tradeoff_note: "Fast mode helps with long replies. It doesn't shorten the wait for the first word."
+        risk_level: medium
+        next_stage_id: stage_no_storage
+
+  - stage_id: stage_no_storage
+    beat_id: beat_2_rule_out_limits
+    title: "Decision 2: The Night Report"
+    prompt_markdown: >
+      The clinic's second app works at night. It reads the day's chats and writes one report for
+      the morning. Nobody waits, so all four models are back on the list, and Opus wrote the best
+      reports. But the clinic promises owners that no other company stores their chats. It has a
+      zero data retention agreement, with no exception for any model. What should the clinic do?
+    context_note: "Every model finishes the report long before the morning."
+    choices:
+      - choice_id: prompt_rule
+        label: "Keep Opus, and tell Claude in the system prompt that it must not store the chats"
+        consequence_markdown: >
+          A prompt changes what Claude writes. It can't change what Anthropic's servers store.
+          The API refuses the request to Opus 5.6 with a 400 error. **Still on the list: Haiku
+          and Sonnet.**
+        tradeoff_note: "A storage rule is part of the agreement, not of the prompt."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: half_price_batch
+        label: "Keep Opus, and send the report as a Message Batch, since nobody waits for it"
+        consequence_markdown: >
+          Half the price sounds good. But Message Batches stores data for 29 days, so it breaks the
+          promise with any model, and Opus 5.6 still needs its 30 days. **Still on the list: Haiku
+          and Sonnet, with normal requests.**
+        tradeoff_note: "A discount can't make up for a broken limit."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: two_left
+        label: "Take Opus and Fable off the list, and test if a cheaper model writes a good report"
+        consequence_markdown: >
+          Haiku 5.5 and Sonnet 5.6 don't need the 30 days, so both work under the agreement. The
+          clinic keeps its promise and compares only these two. **Still on the list: Haiku and
+          Sonnet.**
+        tradeoff_note: "The clinic loses its best writer. With this limit, that model was never a real choice."
+        risk_level: low
+        next_stage_id: null

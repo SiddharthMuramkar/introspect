@@ -1,0 +1,52 @@
+asset_id: ccdvf_cost_quiz_1
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "Quiz 1: Web pages for a radio station"
+check_id: chk_ccdvf_cost_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_fix_biggest_line
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  Output is $48 of $60, and most of it is text that the editors delete. The batch is the tempting
+  wrong answer: it halves the bill, but the editors publish right after the show. Ask which line is
+  the biggest, and who needs that text.
+prompt_markdown: >
+  A radio station has Claude turn the full text of each show into a web page. Yesterday's bill:
+  uncached input $9, cache reads $2, cache writes $1, output $48. Most of the output is a long
+  retelling of the show, which the editors always delete. They publish the page right after the
+  show. What should the team change first?
+options:
+  - option_id: opt_v4p7m2
+    label: "Send all the shows as one batch, so that each line of the bill costs half as much."
+  - option_id: opt_k9d3w6
+    label: "Ask Claude in the prompt to leave out the retelling and write the other parts."
+  - option_id: opt_x2h8r5
+    label: "Cache the text of each show, so that Claude reads it at the low cache price."
+  - option_id: opt_n6c5t8
+    label: "Use a smaller model for the pages, so that each line of the bill costs less."
+server_only:
+  correct_option_ids:
+    - opt_k9d3w6
+  per_option_rationales:
+    opt_v4p7m2: "A batch halves the bill, but its results can take up to 24 hours. The editors publish the page right after the show."
+    opt_k9d3w6: "Output is the biggest line, and most of it is deleted. Without the retelling, that line shrinks a lot, and the editors lose nothing."
+    opt_x2h8r5: "Each show has its own text, so later pages can't read it from the cache. And all input together costs $12, against $48 for output."
+    opt_n6c5t8: "The bill would fall, but the smaller model can make mistakes in the parts that the editors keep. First stop paying for text that nobody uses."
+  explanation_summary: >
+    Find the biggest line, then ask what is in it. Here it's output that the editors delete, so a
+    shorter answer saves the most and changes nothing for them. A batch fits work that can wait.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#set-budgets-and-output-caps"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#batch-processing"
+      scope_constraint: standard

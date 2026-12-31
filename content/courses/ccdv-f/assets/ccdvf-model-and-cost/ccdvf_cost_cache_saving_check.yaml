@@ -1,0 +1,52 @@
+asset_id: ccdvf_cost_cache_saving_check
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "A handbook in a busy hour and in a quiet hour"
+check_id: chk_ccdvf_cost_cache_saving
+check_kind: single_choice
+covers_beat_id: beat_4_work_out_saving
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The counts are example data, and the prices are the list prices of Claude Sonnet 5.6. The handbook
+  costs 20,000 x $2 / 1,000,000 = $0.04 as normal input, $0.05 as a five-minute write, $0.08 as a
+  one-hour write and $0.002 as a read. Busy hour: 50 x $0.04 = $2.00 without a cache, $0.05 + 49 x
+  $0.002 = about $0.15 with it, and about $0.18 with a one-hour cache. Quiet hour: $0.04 without,
+  $0.05 with. Before the learner answers, ask how many questions read each write. Don't say when the
+  cache pays.
+prompt_markdown: >
+  A bank's help desk sends the same 20,000-token handbook with every question to Claude Sonnet 5.6.
+  By day, 50 questions come in per hour, never more than four minutes apart. At night, there is one
+  question per hour. One million tokens cost $2.00 as normal input, $2.50 as a five-minute write and
+  $0.10 as a read. When does a five-minute cache save money?
+options:
+  - option_id: opt_m3v8k6
+    label: "By day and at night: a read costs less than normal input."
+  - option_id: opt_r5x2n9
+    label: "By day only: one write serves the 49 questions after it."
+  - option_id: opt_q8c4w7
+    label: "At night only: one write costs less than 50 writes."
+  - option_id: opt_t6h9b4
+    label: "Neither by day nor at night: a write costs more than normal input."
+server_only:
+  correct_option_ids:
+    - opt_r5x2n9
+  per_option_rationales:
+    opt_m3v8k6: "At night there's no read. The cache expires long before the next question, so each one pays $0.05 for a write instead of $0.04. A one-hour cache is no safe way out: a question that comes after 61 minutes pays $0.08 for a new write."
+    opt_r5x2n9: "By day, the handbook costs $2.00 per hour without a cache: 50 times $0.04. With it, one write for $0.05 and 49 reads for $0.10 cost about $0.15. A one-hour cache would cost about $0.18, because its write costs $0.08."
+    opt_q8c4w7: "By day there aren't 50 writes. Each question starts the five minutes again, so one write is enough. At night, each question pays $0.05 for a write that nobody reads."
+    opt_t6h9b4: "The write does cost more: $0.05 instead of $0.04. But the first read already wins that back. Two questions cost $0.08 without a cache and $0.052 with it."
+  explanation_summary: >
+    Count the reads for each write. A five-minute cache saves money after one read, and a one-hour
+    cache after two. With no read in time, a cache makes the bill bigger.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard

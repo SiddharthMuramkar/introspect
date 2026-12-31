@@ -543,4 +543,49 @@ differences:
     doc_slug: platform/model-ids-and-versions
     checked_date: "2026-12-31"
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  - id: ccdvf-diff-fixed-thinking-budget
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-generation-mechanics-and-model-options
+    situation: "Limiting thinking"
+    exam_guide_says: "Model options include adaptive thinking."
+    today_says: "From Claude 4.7, a fixed budget_tokens returns 400. Send adaptive thinking and steer it with effort."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_1_adaptive_thinking
+    step_number: 1
+    doc_title: "Thinking configuration"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+    doc_slug: platform/thinking-configuration
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-effort-default
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-generation-mechanics-and-model-options
+    situation: "Setting the effort"
+    exam_guide_says: "Model options include effort levels."
+    today_says: "Effort is a signal, not a limit. The default is medium on Opus 5.6, Sonnet 5.6 and Haiku 5.5, high on Fable 5.2."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_2_effort_levels
+    step_number: 2
+    doc_title: "Effort"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+    doc_slug: platform/effort
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-advisory-task-budget
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-cost-diagnosis-and-optimization
+    situation: "Capping a long run"
+    exam_guide_says: "Token budgets can cut cost."
+    today_says: "A task budget (beta) only advises Claude. max_tokens cuts one reply. A Managed Agents session can have a dollar cap (beta)."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_3_long_run_budget
+    step_number: 3
+    doc_title: "Task budgets"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+    doc_slug: platform/task-budgets
+    checked_date: "2026-12-31"
+
   # Topic 11: ccdvf-security (Keeping an app safe)

@@ -1,0 +1,144 @@
+asset_id: ccdvf_cost_fix_driver_lab
+lesson_id: ccdvf-find-the-cost
+widget_kind: what_if_lab
+title: "Three jobs on Claude Opus 5.6 (example numbers)"
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Token counts and mistakes are example data. Costs use the list prices of Claude Opus 5.6 for one
+  million tokens: input $4, five-minute cache write $5, cache read $0.20, output $20. Staff chat:
+  1,000 requests with a 25,000-token handbook, 500 other input tokens and 200 output tokens; the
+  cache is written 40 times a day. Reports: 5,000 requests with a 4,000-token report, 100 tokens of
+  instructions and 300 output tokens. Letters: 2,000 requests with 500 input tokens and 1,000 output
+  tokens, 700 of them the introduction. The smaller model is Claude Sonnet 5.6 at half the price.
+  Texts under 512 tokens can't be cached on Opus 5.6. The lab opens with the smaller model on all
+  three jobs. Don't say which fix belongs to which job before the learner has run it. Ask which
+  line of the bill is the biggest and who waits for the answer.
+lab:
+  form: guess_and_run
+  goal: "Shrink the biggest line of each bill. Keep every answer right and on time."
+  controls:
+    - type: options
+      id: chat_fix
+      label: "Fix for the staff chat"
+      one_row: true
+      start: smaller
+      options:
+        - { id: cache, label: "Cache the handbook" }
+        - { id: batch, label: "Send it as a batch" }
+        - { id: shorter, label: "Ask for shorter answers" }
+        - { id: smaller, label: "Use a smaller model" }
+    - type: options
+      id: reports_fix
+      label: "Fix for the nightly reports"
+      one_row: true
+      start: smaller
+      options:
+        - { id: cache, label: "Cache the instructions" }
+        - { id: batch, label: "Send it as a batch" }
+        - { id: shorter, label: "Ask for shorter answers" }
+        - { id: smaller, label: "Use a smaller model" }
+    - type: options
+      id: letters_fix
+      label: "Fix for the letters"
+      one_row: true
+      start: smaller
+      options:
+        - { id: cache, label: "Cache the instructions" }
+        - { id: batch, label: "Send it as a batch" }
+        - { id: shorter, label: "Ask for shorter answers" }
+        - { id: smaller, label: "Use a smaller model" }
+  guess:
+    label: "How many jobs go right?"
+    options:
+      - { id: all_three, label: "All 3" }
+      - { id: one_or_two, label: "1 or 2" }
+      - { id: none, label: "None" }
+  rows:
+    - id: staff_chat
+      title: "Staff chat: each question from the hotel staff sends the same handbook"
+      detail: "Handbook $100, other input $2, output $4: $106 a day."
+      outcomes:
+        - when: { chat_fix: cache }
+          right: true
+          text: "$106 falls to about $16. The handbook now comes from the cache and costs about $10."
+        - when: { chat_fix: batch }
+          right: false
+          text: "$106 falls to $53. But an answer can take up to 24 hours, and the staff need it now."
+        - when: { chat_fix: shorter }
+          right: false
+          text: "$106 falls to $104. Output was only $4, and the handbook still costs $100."
+        - when: { chat_fix: smaller }
+          right: false
+          text: "$106 falls to $53. But the smaller model gets some rules of the handbook wrong."
+    - id: nightly_reports
+      title: "Nightly reports: 5,000 different reports, with results needed in two days"
+      detail: "Reports $80, instructions $2, output $30: $112 a night."
+      outcomes:
+        - when: { reports_fix: cache }
+          right: false
+          text: "$112 stays $112. Each report is different, and the instructions are too short to cache."
+        - when: { reports_fix: batch }
+          right: true
+          text: "$112 falls to $56. Every line costs half, and the results are there in time."
+        - when: { reports_fix: shorter }
+          right: false
+          text: "$112 falls to $97. The reports still cost $80, and the team misses facts that it needs."
+        - when: { reports_fix: smaller }
+          right: false
+          text: "$112 falls to $56. But the smaller model misses some important facts."
+    - id: letters
+      title: "Letters: a clerk waits for each one, and nobody reads the long introduction"
+      detail: "Input $4, output $40: $44 a day."
+      outcomes:
+        - when: { letters_fix: cache }
+          right: false
+          text: "$44 stays $44. The instructions are too short to cache, and all input is only $4."
+        - when: { letters_fix: batch }
+          right: false
+          text: "$44 falls to $22. But a letter can take up to 24 hours, and the clerk needs it now."
+        - when: { letters_fix: shorter }
+          right: true
+          text: "$44 falls to $16. The letters now start without the introduction, and nobody misses it."
+        - when: { letters_fix: smaller }
+          right: false
+          text: "$44 falls to $22. But the smaller model writes a wrong date in some letters."
+  results:
+    - when: { chat_fix: smaller, reports_fix: smaller, letters_fix: smaller }
+      line: "0 of 3 right, but all bills fall by half."
+      why: "The bills look good, but every job now makes mistakes. Look at the biggest line of each bill first."
+    - when:
+        - { staff_chat: false, nightly_reports: false, letters: false, chat_fix: [batch, shorter] }
+        - { staff_chat: false, nightly_reports: false, letters: false, reports_fix: [cache, shorter] }
+        - { staff_chat: false, nightly_reports: false, letters: false, letters_fix: [cache, batch] }
+      line: "0 of 3 right."
+      why: "In each job, the biggest line is still there, or the people can't work with the answer."
+    - when: { staff_chat: true, nightly_reports: false, letters: false }
+      line: "1 of 3 right: the staff chat."
+      why: "The handbook was the biggest line, and the cache shrinks just that line. The other two jobs need another fix."
+    - when: { staff_chat: false, nightly_reports: true, letters: false }
+      line: "1 of 3 right: the nightly reports."
+      why: "Nobody waits for the reports, so half price costs you nothing else. The other two jobs need another fix."
+    - when: { staff_chat: false, nightly_reports: false, letters: true }
+      line: "1 of 3 right: the letters."
+      why: "Output was the biggest line, and most of it was text that nobody reads. The other two jobs need another fix."
+    - when: { staff_chat: true, nightly_reports: true, letters: false }
+      line: "2 of 3 right. The letters need another fix."
+      why: "Look at the bill for the letters: which line is the biggest, and who waits?"
+    - when: { staff_chat: true, nightly_reports: false, letters: true }
+      line: "2 of 3 right. The nightly reports need another fix."
+      why: "Look at the bill for the reports: which line is the biggest, and who waits?"
+    - when: { staff_chat: false, nightly_reports: true, letters: true }
+      line: "2 of 3 right. The staff chat needs another fix."
+      why: "Look at the bill for the chat: which line is the biggest, and who waits?"
+    - when: { staff_chat: true, nightly_reports: true, letters: true }
+      line: "3 of 3 right. The bills fall from $262 to about $88."
+      why: "The cache takes the text that repeats, the batch takes the work that can wait, and the prompt drops the text that nobody reads."
+      note: "To save more, test a smaller model or a lower effort level next, and check its answers first."
