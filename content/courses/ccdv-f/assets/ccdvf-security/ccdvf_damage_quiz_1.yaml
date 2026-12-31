@@ -39,7 +39,7 @@ server_only:
       change the result.
     opt_d8t4m2x7: >
       The hook didn't fail. It ran and gave the wrong answer. `onFailure` is for a hook that
-      crashes or can't start.
+      crashes or can't start, and a hook of type `prompt` doesn't have this setting.
     opt_q6h2z9r3: >
       Now two models know the rule, and both can be talked out of it.
   explanation_summary: >

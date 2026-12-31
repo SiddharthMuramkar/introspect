@@ -54,7 +54,7 @@ server_only:
     needs.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "agent-sdk/secure-deployment#security-principles"
+      ref_value: "agent-sdk/secure-deployment#security-boundaries"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/bash-tool#security"

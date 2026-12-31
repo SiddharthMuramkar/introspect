@@ -558,6 +558,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   ],
   'agent-sdk/secure-deployment': [
     'Security principles',
+    'Security boundaries',
     'Isolation technologies',
     'Containers',
     'Virtual machines',

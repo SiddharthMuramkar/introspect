@@ -17,8 +17,8 @@ source_refs:
     ref_value: "platform/web-fetch-tool"
     scope_constraint: standard
 tutor_notes: >
-  Here the work is fast and the gap is the open network. That turns the shorter list of websites,
-  wrong at the dance school, into the right answer. Ask where the phone numbers went.
+  Here the work is fast and the gap is the open network. That turns a limit on websites, wrong at
+  the dance school, into the right answer. Ask where the phone numbers went.
 prompt_markdown: >-
   A choir's assistant reads singers' mail and opens the websites of three concert halls. It has
   an input screen, one narrow tool that moves a rehearsal, and a person who approves each move.
@@ -31,7 +31,7 @@ options:
   - option_id: opt_n8j4x2v6
     label: "Tell Claude in the system prompt to keep phone numbers private"
   - option_id: opt_q5r9f3k7
-    label: "Shorten the list of websites to the three concert halls"
+    label: "Limit the websites that it may open to the three concert halls"
   - option_id: opt_z2h6c8t4
     label: "Send each email through the same input screen a second time"
 server_only:

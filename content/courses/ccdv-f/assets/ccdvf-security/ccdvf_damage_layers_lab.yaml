@@ -18,7 +18,8 @@ source_refs:
 tutor_notes: >
   The assistant opens with the input screen as its one limit, and two planted emails got past it.
   Guide the learner to ask what each attack needs: a way out for the list, a tool that can cancel,
-  a person who doesn't look. The strictest settings stop all three attacks and both honest
+  a person who doesn't look. Don't say before the first run that both planted emails get past the
+  screen: that is what the run shows. The strictest settings stop all three attacks and both honest
   customers. A row says what is still possible, not what Claude will surely do. Don't name the
   winning settings before the learner has found them.
 lab:
