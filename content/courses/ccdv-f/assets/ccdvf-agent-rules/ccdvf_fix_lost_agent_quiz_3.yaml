@@ -53,7 +53,7 @@ server_only:
     opt_i6b8m2f5: >
       The helper finished its menu. With more rounds, it still wouldn't know about the allergy.
   explanation_summary: >
-    The earliest broken round is round 2. A subagent starts with its brief, not with the
+    The earliest broken round is round 2. The menu helper starts with its brief, not with the
     coordinator's chat. So write every fact that it needs into the brief.
   grading_source_refs:
     - ref_type: doc_slug

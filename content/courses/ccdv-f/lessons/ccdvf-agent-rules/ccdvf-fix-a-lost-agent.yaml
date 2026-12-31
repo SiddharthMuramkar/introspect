@@ -110,7 +110,7 @@ teaching_beats:
         A fact that must last longer belongs in **memory**: facts kept outside the chat and read at the start of the next one. That can be a file or a row in your database. With Anthropic's memory tool, Claude asks to read or write a file, and your code does it.
 
         Three questions decide if memory helps. Who shares it? When is it read? What happens when a fact changes?
-      try_it: "Pick your guess and click **Run**. Then change the settings until all three deliveries go right."
+      try_it: "Pick your guess and click **Run**. Then change the settings until all 3 pass."
       opener: "Pick your guess and click **Run** with the starting settings. What happened to Nora, and what happened to Omar?"
       starters:
         - "What should never go into memory?"
@@ -143,9 +143,9 @@ teaching_beats:
 
         - **Check the work.** Let code look, for example by counting changed rows.
         - **Set a limit.** Without one, a loop can repeat the same failing call for hours.
-        - **Read each `stop_reason`.** `max_tokens`: the answer was cut off. `pause_turn`: a tool on Anthropic's side, such as web search, reached its limit before Claude was finished.
+        - **Read each `stop_reason`.** `max_tokens`: the answer was cut off. `pause_turn`: Anthropic's own loop for tools such as web search reached its limit before Claude was finished.
 
-        The Agent SDK runs the loop for you. Its last message has a `subtype`: `error_max_turns` means that your limit was reached. `success` only means that the loop ended.
+        The Agent SDK runs the loop for you. Its result message has a `subtype`: `error_max_turns` means that your limit was reached. `success` only means that the loop ended.
       try_it: "Compare the three runs. Pick the rule that repairs run C and click Check answer."
       opener: "Compare the three runs of the candle shop's agent. What does each run get wrong?"
       starters:
@@ -169,6 +169,8 @@ teaching_beats:
     asset_ids:
       - ccdvf_fix_lost_agent_causes_lab
     pinned_source_refs:
+      - "agent-sdk/subagents#what-subagents-inherit"
+      - "agent-sdk/agent-loop#automatic-compaction"
       - "platform/managed-agents-session-observability#debugging-tips"
       - "platform/managed-agents-session-observability#inspect-a-session-in-the-console"
     learner:
@@ -181,7 +183,7 @@ teaching_beats:
         - **Context loss**: Claude no longer has a fact that it had before, because the chat got too full.
         - The loop stopped before the work was done.
 
-        To the guest, all four look the same. So read the trace from top to bottom. The earliest broken round tells you what to repair. A bigger context window or louder words won't help.
+        To the guest, all four look the same. So read the trace from top to bottom. The earliest broken round tells you what to repair. Don't start with a bigger context window or louder words.
       try_it: "Click the earliest line that explains the problem. Then repair one line in each round and watch the best answer move."
       opener: "Read the five lines of the run from the top. Which line would you repair first, and why?"
       starters:

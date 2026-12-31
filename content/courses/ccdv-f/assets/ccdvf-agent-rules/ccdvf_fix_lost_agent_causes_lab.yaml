@@ -28,7 +28,7 @@ lab:
       text: "Round 1: Last week's 'no flights' note stayed in the old chat and wasn't saved to the guest's file."
       other: "Round 1: Last week's 'no flights' note was saved to the guest's file and read at startup."
       decides: true
-      reply: "The note never reached this run, so no later round could pass it on. Repair this line first."
+      reply: "The note wasn't there when this run started, so the brief couldn't carry it. Repair this line first."
     - id: helper_brief
       text: "Round 2: The coordinator started the booking helper without putting 'no flights' in its brief."
       other: "Round 2: The coordinator put 'no flights' at the top of the booking helper's brief."
@@ -77,7 +77,7 @@ lab:
       replies:
         last_week: "The coordinator has the note now. The next broken line is Round 2: the note doesn't reach the helper."
         helper_brief: "This brief is good now, but the note still isn't in the guest's file. The next chat starts without it, so A stays the best answer."
-        full_chat: "The chat is tidy now, but the note was never in it. Round 1 is still broken, so A stays the best answer."
+        full_chat: "The chat is tidy now, but last week's note was never in it. Round 1 is still broken, so A stays the best answer."
         capitals: "Capitals don't bring back last week's note. Round 1 is still broken, so A stays the best answer."
     - type: switch
       task: "Repair one more line so that C becomes the best answer."
