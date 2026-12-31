@@ -708,6 +708,156 @@ const GOLDEN_QUERIES = [
     ['platform/citations'],
     'citation',
   ],
+  [
+    'ccdvf_t5_q01_cache_breakpoint_prefix',
+    'Which part of a request does prompt caching reuse up to a cache_control breakpoint, and how long does a cache entry last?',
+    ['platform/prompt-caching-overview'],
+    'cache_control',
+  ],
+  [
+    'ccdvf_t5_q02_empty_search_result',
+    'What should a search tool return when no search results are found, and which fields does a search_result block need?',
+    ['platform/search-results'],
+    'No results found',
+  ],
+  [
+    'ccdvf_t5_q03_real_time_data_tool',
+    'When should a customer support agent call a tool for real-time data instead of using RAG?',
+    ['platform/customer-support-chat'],
+    'real-time',
+  ],
+  [
+    'ccdvf_t5_q04_rag_definition',
+    'What does retrieval augmented generation (RAG) mean in the glossary?',
+    ['platform/glossary'],
+    'retrieval',
+  ],
+  [
+    'ccdvf_t5_q05_small_knowledge_base',
+    'Can a knowledge base smaller than 200,000 tokens go into the prompt without contextual retrieval?',
+    ['anthropic-research/contextual-retrieval'],
+    '200,000 tokens',
+  ],
+  [
+    'ccdvf_t5_q06_compaction_instructions',
+    'What happens to the default summarization prompt when I send my own instructions with compaction on demand?',
+    ['platform/compaction-on-demand'],
+    'instructions',
+  ],
+  [
+    'ccdvf_t5_q07_what_fills_the_window',
+    'What counts toward the context window, and what error comes back when the prompt is too long?',
+    ['platform/context-windows'],
+    'context window',
+  ],
+  [
+    'ccdvf_t5_q08_clear_old_tool_results',
+    'How does context editing clear old tool results, and how do I exclude a tool with exclude_tools?',
+    ['platform/context-editing'],
+    'exclude_tools',
+  ],
+  [
+    'ccdvf_t5_q09_match_context_pressure',
+    'Which approach fits when tool definitions or old tool_result blocks fill the context: tool search, prompt caching, or context editing?',
+    ['platform/manage-tool-context'],
+    'tool search',
+  ],
+  [
+    'ccdvf_t5_q10_allow_i_dont_know',
+    'How do I reduce hallucinations by letting Claude say that it does not know and by using only the provided documents?',
+    ['platform/reduce-hallucinations'],
+    'general knowledge',
+  ],
+  [
+    'ccdvf_t5_q11_citations_on_every_document',
+    'Do citations have to be enabled on every document in a request, and do they work with structured outputs?',
+    ['platform/citations'],
+    'citations',
+  ],
+  [
+    'ccdvf_t5_q12_schema_rejected',
+    'Why does structured outputs return a 400 error for my schema, and which unsupported features do I remove?',
+    ['platform/structured-outputs-troubleshooting'],
+    'unsupported',
+  ],
+  [
+    'ccdvf_t5_q13_documents_above_question',
+    'Should long documents go at the top of the prompt, above the query?',
+    ['platform/claude-prompting-best-practices', 'platform/chain-prompts'],
+    'top of your prompt',
+  ],
+  [
+    'ccdvf_t5_q14_edited_history_400',
+    'Why does a request fail with a 400 error after my code changes earlier turns that hold preserved thinking blocks?',
+    ['platform/preserved-thinking-prefix-checks'],
+    'prefix',
+  ],
+  [
+    'ccdvf_t5_q15_context_rot',
+    'What is context rot, and why does effective context engineering call attention a limited budget?',
+    ['anthropic-articles/effective-context-engineering'],
+    'context rot',
+  ],
+  [
+    'ccdvf_t5_q16_two_failed_corrections',
+    'What should I do in Claude Code after two failed corrections of the same mistake?',
+    ['claude-code/best-practices'],
+    '/clear',
+  ],
+  [
+    'ccdvf_t5_q17_what_survives_compact',
+    'Which instructions survive compaction in Claude Code: the project-root CLAUDE.md or rules with paths?',
+    ['claude-code/context-window'],
+    'CLAUDE.md',
+  ],
+  [
+    'ccdvf_t5_q18_subagent_or_main',
+    'When should I use the main conversation instead of a Claude Code subagent?',
+    ['claude-code/sub-agents'],
+    'main conversation',
+  ],
+  [
+    'ccdvf_t5_q19_write_tool_definition',
+    'What goes into a tool definition: the name, the description, and the input_schema?',
+    ['platform/define-tools'],
+    'input_schema',
+  ],
+  [
+    'ccdvf_t5_q20_mcp_tool_search',
+    'How does MCP tool search in Claude Code keep tool definitions out of the context window?',
+    ['claude-code/mcp', 'agent-sdk/mcp'],
+    'tool search',
+  ],
+  [
+    'ccdvf_t5_q21_sdk_mcp_tool_search',
+    'How do I turn on MCP tool search for MCP servers in the Agent SDK?',
+    ['agent-sdk/mcp', 'claude-code/mcp'],
+    'tool search',
+  ],
+  [
+    'ccdvf_t5_q22_subagents_inherit',
+    'What do subagents inherit from the parent in the Agent SDK, and what do they not see?',
+    ['agent-sdk/subagents'],
+    'inherit',
+  ],
+  [
+    'ccdvf_t5_q23_explore_codebase',
+    'How do I use common workflows in Claude Code to understand a new codebase?',
+    ['claude-code/common-workflows'],
+    'codebase',
+  ],
+  [
+    'ccdvf_t5_q24_migration_append_only',
+    'Which migration considerations for prompts say to pass thinking blocks back unchanged and keep history append-only?',
+    ['platform/chain-prompts', 'platform/claude-prompting-best-practices'],
+    'append-only',
+  ],
+  [
+    'ccdvf_t5_q25_compaction_kinds',
+    'How do compaction on demand and compaction at a token threshold differ?',
+    ['platform/compaction', 'platform/compaction-on-demand'],
+    'threshold',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -834,7 +984,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 87 pages and 95 golden queries', () => {
+  it('seeds the server-only corpus manifest with 101 pages and 120 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -1049,6 +1199,50 @@ describe('Developer Foundations contract (#232)', () => {
         'platform/citations',
         'https://platform.claude.com/docs/en/build-with-claude/citations',
       ],
+      [
+        'platform/prompt-caching-overview',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-caching',
+      ],
+      [
+        'platform/search-results',
+        'https://platform.claude.com/docs/en/build-with-claude/search-results',
+      ],
+      [
+        'platform/customer-support-chat',
+        'https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat',
+      ],
+      ['platform/glossary', 'https://platform.claude.com/docs/en/about-claude/glossary'],
+      [
+        'anthropic-research/contextual-retrieval',
+        'https://www.anthropic.com/research/contextual-retrieval',
+      ],
+      [
+        'platform/compaction-on-demand',
+        'https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand',
+      ],
+      [
+        'platform/context-windows',
+        'https://platform.claude.com/docs/en/build-with-claude/context-windows',
+      ],
+      [
+        'platform/context-editing',
+        'https://platform.claude.com/docs/en/build-with-claude/context-editing',
+      ],
+      [
+        'platform/manage-tool-context',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context',
+      ],
+      [
+        'platform/preserved-thinking-prefix-checks',
+        'https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks',
+      ],
+      [
+        'anthropic-articles/effective-context-engineering',
+        'https://www.anthropic.com/research/effective-context-engineering-for-ai-agents',
+      ],
+      ['agent-sdk/subagents', 'https://code.claude.com/docs/en/agent-sdk/subagents'],
+      ['claude-code/common-workflows', 'https://code.claude.com/docs/en/common-workflows'],
+      ['platform/compaction', 'https://platform.claude.com/docs/en/build-with-claude/compaction'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -1148,6 +1342,8 @@ describe('Developer Foundations public Course folder (#232)', () => {
       ['topic-4-1-lesson-2', 2],
       ['topic-4-2-lesson-1', 3],
       ['topic-4-2-lesson-2', 4],
+      ['topic-5-1-lesson-1', 1],
+      ['topic-5-1-lesson-2', 3],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;

@@ -1,5 +1,7 @@
 559c656b8b2523e3a0ce21a8f92b51f9b1d107226bbfe4d4b262c65fab77490c  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
 c8ab41b4ba6072b723b684c70ad48020525dd73db790e19677461880e26f5763  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
+68ed53ef255678da2e5fe8ab61d608f8a77a99d748b9372353a7338851b8f557  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
+e406d0c24d27ce6a5435f8e1faaf51ceb679d41a40313ddd3ffea67a2d636be8  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
 d773a851dd5915c15d0ac54d84c70dedb0d3d4d17d6ee2ff23e1ce37581ec197  content/courses/ccdv-f/lessons/ccdvf-prompts-and-data/ccdvf-check-before-you-save.yaml
 0c6122e9f4ca135c0f9877ad16feb124c16179507f40c96e1250f9fd2b3b8a7a  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-build-a-request.yaml
 3a6c6385fd06a6b3b5c8679ab4e5e96a80dfe8a185a1281ec7a1284a45a1a27e  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml

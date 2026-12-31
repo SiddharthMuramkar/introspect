@@ -1,0 +1,76 @@
+asset_id: ccdvf_docs_citations_bug
+lesson_id: ccdvf-answer-from-documents
+widget_kind: concept_check
+title: "Quick check: Two documents in one message"
+check_id: chk_ccdvf_docs_citations_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_2_built_in_citations
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask what differs between the two documents. Don't say that the API
+  refuses the message. After the answer, make sure that three facts have landed: citations are on for
+  every document in a request or for none; they can't be combined with `output_config.format`; for
+  data with sources, ask for one line per field. The same all-or-none rule holds for `search_result`
+  blocks.
+prompt_markdown: >-
+  A sailing school's app sends this message to Claude. The student wants to know the rule and the
+  price, and the school wants to show where each claim comes from. What happens?
+code_language: json
+code_snippet: |
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "document", "title": "policy.txt",
+        "source": { "type": "text", "media_type": "text/plain", "data": "..." },
+        "citations": { "enabled": true }
+      },
+      {
+        "type": "document", "title": "fees.txt",
+        "source": { "type": "text", "media_type": "text/plain", "data": "..." }
+      },
+      { "type": "text", "text": "Can I cancel my course, and what does it cost?" }
+    ]
+  }
+options:
+  - option_id: opt_r6k2w9m4
+    label: "The reply cites `policy.txt` and uses `fees.txt` without a citation"
+  - option_id: opt_c3v8n5t7
+    label: "The reply has no citations because the switch belongs at the top of the request"
+  - option_id: opt_h9q4x2b6
+    label: "The API refuses it because both documents need the same citations setting"
+  - option_id: opt_z5d7j3p8
+    label: "The reply has no citations because the documents aren't in XML tags"
+server_only:
+  correct_option_ids:
+    - opt_h9q4x2b6
+  per_option_rationales:
+    opt_r6k2w9m4: >
+      This would be a dangerous mix: a claim from `fees.txt` would come without a source. The API
+      doesn't allow it. In a valid request, a claim without a citation is the one that you check.
+    opt_c3v8n5t7: >
+      There is no such switch at the top. Each `document` block has its own.
+    opt_h9q4x2b6: >
+      One document has citations on, and the other has them off. The API doesn't accept this mix. Add
+      the same `citations` line to `fees.txt`, and the message works.
+    opt_z5d7j3p8: >
+      XML tags are for documents that you paste in as text. Then you can only ask Claude for quotes.
+      Built-in citations are more reliable, because the API makes sure that each one points to a real
+      passage.
+  explanation_summary: >
+    Citations are on for every document in a request, or for none. They also don't work together with
+    `output_config.format`: the API returns a 400 error. If your code needs data with sources, ask for
+    one line per field, such as "fee: 40", and let your code read the lines. Don't ask for only JSON in
+    the prompt, because then the reply may have few or no citations.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard

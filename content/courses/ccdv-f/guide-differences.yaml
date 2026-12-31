@@ -258,6 +258,65 @@ differences:
     doc_slug: platform/claude-prompting-best-practices
     checked_date: "2026-12-31"
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  - id: ccdvf-diff-built-in-citations
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-grounding-and-source-citation
+    situation: "Naming the source of a claim"
+    exam_guide_says: "Answers cite their source."
+    today_says: "Built-in citations are more reliable than asking for quotes in the prompt."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_2_built_in_citations
+    step_number: 2
+    doc_title: "Citations"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+    doc_slug: platform/citations
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-corpus-size
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-grounding-and-source-citation
+    situation: "Deciding whether documents fit"
+    exam_guide_says: "Weigh corpus size."
+    today_says: "The 200,000-token rule dates from 2024. Most current models hold 1M tokens."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_4_send_search_or_look_up
+    step_number: 4
+    doc_title: "Introducing Contextual Retrieval"
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+    doc_slug: anthropic-research/contextual-retrieval
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-compaction-first
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-context-management-for-long-running-sessions
+    situation: "Choosing a fix for a full chat"
+    exam_guide_says: "Lists four techniques as equals."
+    today_says: "Compaction is the main strategy. Use context editing when you need finer control."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-subagents-save-space
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-context-management-for-long-running-sessions
+    situation: "Using subagents to save space"
+    exam_guide_says: "Subagent isolation is one fix for bloat."
+    today_says: "Most current models hold 1M tokens. Use subagents for noisy output, parallel work and independent review."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_title: "Best practices for Claude Code"
+    doc_url: https://code.claude.com/docs/en/best-practices
+    doc_slug: claude-code/best-practices
+    checked_date: "2026-12-31"
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)

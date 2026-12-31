@@ -82,6 +82,10 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-tool-skill-or-server',
   // Topic 4: ccdvf-prompts-and-data, position 5
   'ccdvf-check-before-you-save',
+  // Topic 5: ccdvf-documents-and-long-chats, position 2
+  'ccdvf-answer-from-documents',
+  // Topic 5: ccdvf-documents-and-long-chats, position 4
+  'ccdvf-clean-up-a-long-chat',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -96,7 +100,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 13,
+  expectedSharedLessonCount: 15,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,

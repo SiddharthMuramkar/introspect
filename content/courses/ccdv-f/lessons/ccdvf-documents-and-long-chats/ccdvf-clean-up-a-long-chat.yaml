@@ -1,0 +1,245 @@
+lesson_id: ccdvf-clean-up-a-long-chat
+topic_id: ccdvf-documents-and-long-chats
+title: "Topic 5 · Lesson 4: Context Bloat, Tool Result Clearing, Compaction and Fresh Sessions"
+learner_title: "Find what fills a long chat and clear it out"
+slug: ccdvf-clean-up-a-long-chat
+display_order: 4
+is_lab: false
+learning_goal: >
+  Measure what fills a long chat, then choose the lightest fix that removes it: clear old tool
+  results, compact the talk, hand the reading to a subagent, or start a fresh session.
+summary: >
+  First find what is filling the chat, then use the lightest fix that removes it: clear old
+  results, shorten the talk, hand the reading over, or start fresh.
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_cleanup_token_table
+  - ccdvf_cleanup_clear_lab
+  - ccdvf_cleanup_rules_walkthrough
+  - ccdvf_cleanup_pick_fix_lab
+
+quiz_asset_ids:
+  - ccdvf_cleanup_quiz_1
+  - ccdvf_cleanup_quiz_2
+  - ccdvf_cleanup_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_find_what_fills_the_chat
+    title: "Measuring context bloat with usage before choosing a fix"
+    target_concept: >
+      Everything in a request counts toward the context window: tool definitions, the system prompt,
+      earlier turns and tool results. With prompt caching, input_tokens counts only the text after the
+      last cache mark, so add cache_creation_input_tokens, cache_read_input_tokens and output_tokens.
+      Two 400 errors look alike: "prompt is too long" means that the window is full, and a thinking
+      block "bound to a different conversation" means that the code changed earlier turns.
+    exam_traps:
+      - "Reading input_tokens alone, which stays small when prompt caching is on"
+      - "Treating every 400 in a long chat as a full window, although the code may have cut old turns"
+      - "Choosing a fix before finding out which part fills the chat"
+    check_goal: >
+      Learner compares the parts of three requests from one agent run and picks the part to shrink
+      first. Tool results grew from 4,000 to 142,000 tokens. Don't name the part before they answer.
+    asset_ids:
+      - ccdvf_cleanup_token_table
+    pinned_source_refs:
+      - "platform/context-windows#how-the-context-window-works"
+      - "platform/compaction-on-demand#when-to-compact"
+    learner:
+      title: "Find what fills the chat"
+      explain: |
+        An agent worked well for an hour. Now it's slow and forgets things. Often the cause is **context bloat**: the chat fills with text that no longer helps.
+
+        Before you fix it, find out what takes up the space. Tool definitions, the system prompt, earlier turns and tool results all count. In Claude Code, `/context` shows the size of each part.
+
+        In your own code, read `usage` in the last reply. With prompt caching on, `input_tokens` counts just the text after the last cache mark. So add up all four numbers:
+
+        ```
+        input_tokens
+        + cache_creation_input_tokens
+        + cache_read_input_tokens
+        + output_tokens
+        ```
+
+        The reply counts too, because the next request sends it back.
+      try_it: "Read the case and the table. Compare the three requests. Pick what the team should shrink first and click **Check answer**."
+      opener: "Compare the three requests in the table, one row at a time. What do you notice?"
+      starters:
+        - "What is in cache_read_input_tokens?"
+        - "Can I count tokens before I send a request?"
+        - "Does Claude get slower in a long chat?"
+
+  - beat_id: beat_2_clear_old_results
+    title: "Tool result clearing keeps the talk word for word"
+    target_concept: >
+      Tool result clearing (context editing, beta) runs at Anthropic before Claude reads the request.
+      It puts placeholder text where old tool results were, keeps the last three tool uses by default,
+      leaves every message word for word, and never touches tools listed in exclude_tools. The cached
+      text after the first cleared result has to be read again. Compaction shortens the talk too, so
+      exact words can get lost.
+    exam_traps:
+      - "Compacting the whole chat although only old tool results fill it and exact words matter"
+      - "Clearing a result that Claude still needs, so that it calls the same tool again"
+      - "Expecting clearing to leave the prompt cache untouched"
+    check_goal: >
+      Learner finds the settings that bring a furniture shop's request under half of the app's limit
+      while Claude quotes the customer exactly and doesn't look up the refund policy again.
+    asset_ids:
+      - ccdvf_cleanup_clear_lab
+    pinned_source_refs:
+      - "platform/context-editing#tool-result-clearing"
+      - "platform/context-editing#context-editing-and-prompt-caching"
+      - "platform/context-editing#configuration-options-for-tool-result-clearing"
+    learner:
+      title: "Clear old results and keep the talk"
+      explain: |
+        Claude has already read the old tool results, but they still go along with every request. The API can clear them. This is **tool-output pruning**. The docs call it *tool result clearing*, a part of *context editing*. It's in beta, so send the beta header `context-management-2025-06-27` and add this:
+
+        ```json
+        "context_management": {
+          "edits": [{ "type": "clear_tool_uses_20250919" }]
+        }
+        ```
+
+        Your program still sends the full chat. Before Claude reads it, the API puts a short placeholder where each old result was. What people and Claude wrote stays word for word. The last three results stay, too, and you can protect chosen tools.
+
+        One thing gets lost: the cache after the first cleared result. Claude reads that part again.
+      try_it: "The box shows the request as Claude gets it. Click **Send to Claude**. Then change the settings until you reach the goal."
+      opener: "Send the request with the starting settings. Which part of it takes the most space?"
+      starters:
+        - "When does the API start to clear?"
+        - "Can Claude look up a cleared result again?"
+        - "Does clearing change my own chat history?"
+
+  - beat_id: beat_3_keep_rules_when_compacting
+    title: "Where a rule survives compaction, and what instructions replace"
+    target_concept: >
+      Compaction puts a summary in place of older turns, so a rule from the first message can get lost.
+      The system field, the project-root CLAUDE.md and rules without paths hold through it. A
+      subfolder's CLAUDE.md and rules with paths come back only when Claude works with a matching
+      file. A role system message inside messages is summarized too. On the API, custom instructions
+      replace the default summary prompt completely.
+    exam_traps:
+      - "Keeping a standing rule in the first message, even in bold, and expecting it to survive /compact"
+      - "Expecting a subfolder's CLAUDE.md or a rule with paths to reload right after /compact"
+      - "Writing one line of compaction instructions as if the API added it to its own prompt"
+    check_goal: >
+      Learner moves a lost migration rule to a place that /compact loads again, then repairs one-line
+      compaction instructions. Don't say which file comes back before the first choice.
+    asset_ids:
+      - ccdvf_cleanup_rules_walkthrough
+    pinned_source_refs:
+      - "claude-code/context-window#what-survives-compaction"
+      - "platform/compaction-on-demand#write-your-own-summarization-prompt"
+    learner:
+      title: "Keep a rule safe when the chat gets shorter"
+      explain: |
+        **Compaction** puts a summary in place of the old turns. A rule from your first message is in an old turn too, so it can get lost.
+
+        A rule that must always hold needs a place outside the summary. In your own code, that's the `system` field. A message with `"role": "system"` in the middle of the chat is summarized like all the others. In Claude Code, some files are loaded again right after `/compact`. Others come back only when Claude works with certain files.
+
+        You can also say what the summary has to keep. In Claude Code, write it after `/compact`. On the API (also in beta), use `instructions`:
+
+        ```json
+        "compaction": {
+          "type": "summarize",
+          "instructions": "…"
+        }
+        ```
+      try_it: "Read what went wrong. Pick a fix and see what happens. Then try the other choices, too."
+      opener: "Read the first decision. Where was the rule before `/compact`, and where is it now?"
+      starters:
+        - "What does /compact load again?"
+        - "How do I see what a summary kept?"
+        - "When is a hook better than a rule?"
+
+  - beat_id: beat_4_pick_the_lightest_fix
+    title: "Clear, compact, isolate in a subagent or start a fresh session"
+    target_concept: >
+      Match the fix to the cause: clear old tool results, compact a long talk, give a wide search to a
+      subagent, or start a fresh session for an unrelated job or after two failed corrections. Steps
+      that share many decisions stay in the main chat, because a subagent starts without it. A larger
+      window delays the problem and doesn't remove it. Don't name the best answer for the current facts.
+    exam_traps:
+      - "Splitting planning and coding of one change between subagents and writing longer briefings"
+      - "Correcting the same mistake a third time in the same chat"
+      - "Moving to a larger context window instead of removing what fills the chat"
+    check_goal: >
+      Learner finds the fact that decides, then changes one fact at a time until each of the four fixes
+      has been the best answer, with one trick round about a larger window.
+    asset_ids:
+      - ccdvf_cleanup_pick_fix_lab
+    learner:
+      title: "Clear, shorten, hand over or start fresh"
+      explain: |
+        You know two fixes for a long chat: clear old tool results, or compact the talk. Here are two more.
+
+        **Subagent isolation**: a helper reads in its own chat and sends back a short answer. What it read never reaches your main chat. But keep steps that share many decisions together in one chat, such as planning a change and then coding it. A helper starts without your chat, and even a long briefing leaves things out.
+
+        A **fresh session**: a new chat that starts with only what it needs. It also helps after you have corrected the same mistake twice. In the old chat, Claude keeps reading both failed tries. First save what you still need in a file.
+      try_it: "Click the sentence that decides. Then follow the task above the facts and change one fact at a time."
+      opener: "Read the case about the shop's code. Which sentence tells you the most about the right fix?"
+      starters:
+        - "What goes into a subagent's briefing?"
+        - "What should I save before a fresh session?"
+        - "Does a subagent cost extra tokens?"
+
+checked_facts:
+  - id: usage_includes_cache_tokens
+    wrong_belief: "Checking `input_tokens` alone from the last response's `usage` tells your code how full the context window is."
+    fact: "With prompt caching enabled, total context usage must add `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `output_tokens`, or your code will undercount how full the context window is."
+    sources:
+      - "platform/compaction-on-demand#when-to-compact"
+      - "platform/context-windows#how-the-context-window-works"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand#when-to-compact"
+    steps:
+      - beat_1_find_what_fills_the_chat
+  - id: clearing_runs_server_side_and_breaks_cache
+    wrong_belief: "Tool result clearing keeps prompt caching untouched and behaves the same as compaction."
+    fact: "Tool result clearing replaces old tool results with placeholder text on the server while keeping conversation turns word for word, lets you protect chosen tools with `exclude_tools`, and invalidates prompt caching from the first cleared result onward."
+    sources:
+      - "platform/context-editing#tool-result-clearing"
+      - "platform/context-editing#context-editing-and-prompt-caching"
+      - "platform/context-editing#configuration-options-for-tool-result-clearing"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/context-editing#context-editing-and-prompt-caching"
+    steps:
+      - beat_2_clear_old_results
+  - id: custom_compaction_instructions_replace_default
+    wrong_belief: "Custom compaction instructions are added to the default summary prompt, and a subfolder's CLAUDE.md reloads automatically after /compact."
+    fact: "On-demand compaction `instructions` replace the default summary prompt completely, and in Claude Code the project-root CLAUDE.md and rules without `paths:` reload right after /compact, while a subfolder's CLAUDE.md and rules with `paths:` reload only on demand."
+    sources:
+      - "platform/compaction-on-demand#write-your-own-summarization-prompt"
+      - "claude-code/context-window#what-survives-compaction"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand#write-your-own-summarization-prompt"
+    steps:
+      - beat_3_keep_rules_when_compacting
