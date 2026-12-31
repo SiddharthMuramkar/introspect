@@ -1,0 +1,103 @@
+asset_id: ccdvf_workflow_permit_walkthrough
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A letter that nobody can take back"
+subtitle: "Two decisions for a town hall, and what it can still prove a year later."
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment-monitoring"
+    scope_constraint: standard
+tutor_notes: >
+  Two decisions. 1: the search is open, but the letter can't be undone, so the agent gets one step and
+  code keeps the checks, the wait for a clerk and the sending. 2: a log line for each tool call, check
+  and approval, with a name and a time. Agent SDK events (`tool_decision`, `tool_result`) name your
+  service's credential, not the end user, until your app adds the user's identity to each run. By
+  default they don't record the content that the agent reads and writes. A hook can log tool calls, too.
+  The clerk's yes comes from the town hall's own program, so that program has to log it. Let the Learner
+  choose before you explain any of this.
+stages:
+  - stage_id: stage_who_sends
+    beat_id: beat_2_cost_of_a_mistake
+    title: "Decision 1: Who sends the permit?"
+    prompt_markdown: >
+      A town hall is the office that runs a town. If you want to build a house, it sends you a permit.
+      This letter is binding: once it's sent, nobody can take it back. First, someone has to find the old
+      plans and rules for your piece of land. That search is different every time, so nobody can write
+      its steps down. Then come three checks, always the same: height, distance to the neighbors and
+      flood risk. Which plan fits?
+    choices:
+      - choice_id: agent_sends
+        label: "One agent with all the tools: it searches, does the three checks and emails the letter"
+        consequence_markdown: >
+          For one house, the agent takes an old flood map for the new one. Each later step builds on
+          that mistake, and the letter goes out. The permit is valid, in a place where the river comes up
+          each spring. A year later, the town hall can show the letter, but nobody ever said yes to it.
+        tradeoff_note: "One small mistake reached the step that nobody can undo."
+        risk_level: high
+        next_stage_id: stage_what_to_save
+      - choice_id: one_call
+        label: "One call to Claude without tools: it gets the request and writes the whole letter"
+        consequence_markdown: >
+          Claude can't open the old plans or the flood map. The letter sounds right, but parts of it are
+          guesses, so a clerk has to do the whole search again. A year later, the town hall can't show
+          which plans the letter was based on.
+        tradeoff_note: "The simplest plan is only good if it can do the job."
+        risk_level: medium
+        next_stage_id: stage_what_to_save
+      - choice_id: free_step_inside
+        label: "Fixed steps in code: an agent does the search, then come the checks and a clerk's yes"
+        consequence_markdown: >
+          Here, too, the agent takes an old flood map for the new one. But it can only hand in a report.
+          The flood check in your code uses the new map and stops the letter. The owner plans the house
+          higher up the hill, all three checks pass, and a clerk says yes. A year later, the town hall can
+          show the checks and the clerk's name, if it saved them.
+        tradeoff_note: "Claude is free where nobody knows the way. Your code keeps the steps where a mistake is costly."
+        risk_level: low
+        next_stage_id: stage_what_to_save
+
+  - stage_id: stage_what_to_save
+    beat_id: beat_2_cost_of_a_mistake
+    title: "Decision 2: What do you save for the auditor?"
+    prompt_markdown: >
+      Suppose the town hall builds the plan with fixed steps, and its agent runs on the Claude Agent SDK.
+      In a year, an *auditor* comes, a person who checks the town hall's work. She picks one letter and
+      asks, "Who approved this, and which checks ran before that?" What should the program save on the
+      day of the letter?
+    choices:
+      - choice_id: summary_in_letter
+        label: "A summary of the three checks and the approval, which Claude writes under the letter"
+        consequence_markdown: >
+          The auditor reads, "All checks were done, and the letter was approved." Claude wrote that
+          sentence. It has no times and no name, and nothing shows that the checks really ran. The town
+          hall can prove only that the letter says so.
+        tradeoff_note: "A text about the work is not a record of the work."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: office_chat
+        label: "The office chat, where the clerk reads the agent's report and answers 'Looks good'"
+        consequence_markdown: >
+          The auditor finds "Looks good" between two reports. Which letter was it about? The chat doesn't
+          say, and it never showed the three checks. The town hall can prove that a clerk was happy with
+          something on that day.
+        tradeoff_note: "A yes only counts if you can see what it was for."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: own_log
+        label: "A line in the town hall's own log for each tool call, check and yes, with name and time"
+        consequence_markdown: >
+          The auditor reads, "10:05 flood check passed. 10:31 letter 482 approved by J. Vega. 10:32
+          letter 482 sent." She sees the order, the person and the time, and she is done in five minutes.
+        tradeoff_note: "The Agent SDK can report each tool call, but it doesn't know your clerks. Your program adds the clerk's name to each run, and it writes down the yes itself."
+        risk_level: low
+        next_stage_id: null

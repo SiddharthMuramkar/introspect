@@ -1,0 +1,65 @@
+asset_id: ccdvf_runner_quiz_2
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Quiz 2: Secret Manuscripts"
+check_id: chk_ccdvf_runner_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_what_leaves_your_servers
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-choosing-an-environment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who stores the conversation in each option. The place of the sandbox doesn't answer this
+  question.
+prompt_markdown: >-
+  A publisher uses an agent to check secret manuscripts. A contract says that the saved
+  conversations with the agent must be stored on the publisher's own disks and nowhere else.
+  Requests to Claude are allowed, and the chosen model works without any storage at Anthropic. The
+  publisher has a team that looks after its servers. Which setup keeps to the contract?
+options:
+  - option_id: opt_x3h8n5v2
+    label: "Managed Agents with a sandbox on the publisher's server"
+  - option_id: opt_k7p2c9t4
+    label: "Agent SDK on the publisher's server, with the sessions on its disk"
+  - option_id: opt_b6r4j3w8
+    label: "Managed Agents with Anthropic's sandbox, and each session deleted at night"
+  - option_id: opt_m9z5q8d3
+    label: "Agent SDK on the publisher's server, with a session store at a cloud provider"
+server_only:
+  correct_option_ids:
+    - opt_k7p2c9t4
+  per_option_rationales:
+    opt_x3h8n5v2: >
+      The tools and the files stay at the publisher's place. But the loop is at Anthropic, and
+      the conversations are stored there, too.
+    opt_k7p2c9t4: >
+      The loop runs on this server and saves each conversation as a file there. Anthropic gets
+      the requests, but the saved conversation stays with the publisher.
+    opt_b6r4j3w8: >
+      Until the night, the conversations are stored at Anthropic. The contract doesn't allow
+      that, not even for a day.
+    opt_m9z5q8d3: >
+      The loop runs at the right place. But the session store gets a copy of each
+      conversation, and that copy is on somebody else's disks.
+  explanation_summary: >
+    The history is stored where the loop saves it: with the Agent SDK, that is your server, and
+    with Anthropic-hosted Managed Agents, it is Anthropic. A session store adds one more place.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-choosing-an-environment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard

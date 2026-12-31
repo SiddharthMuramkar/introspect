@@ -2,6 +2,24 @@
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
 entries:
+  - id: ccdvf-word-agentic-architecture
+    word: "agentic architecture"
+    plain_sentence: "Claude decides the next step."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvf-word-audit-constraints
+    word: "audit constraints"
+    plain_sentence: "Rules that say what you must be able to prove later."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_2_cost_of_a_mistake
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
   - id: ccdvf-word-authentication
     word: "authentication"
     plain_sentence: "The server checks who is calling."
@@ -92,6 +110,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/api/errors
 
+  - id: ccdvf-word-error-tolerance
+    word: "error tolerance"
+    plain_sentence: "How much a mistake may cost."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_2_cost_of_a_mistake
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
   - id: ccdvf-word-execution-side
     word: "execution side"
     plain_sentence: "Who runs the tool: Anthropic or your own app."
@@ -173,6 +200,24 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
 
+  - id: ccdvf-word-harness
+    word: "harness"
+    plain_sentence: "The program around Claude that runs the loop and the tools."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_1_three_parts
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  - id: ccdvf-word-managed-sandboxed-agent-runtime
+    word: "managed, sandboxed agent runtime"
+    plain_sentence: "Anthropic runs the loop and gives the tools a closed-off place."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_2_who_runs_each_part
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
   - id: ccdvf-word-mcp-connector
     word: "MCP connector"
     plain_sentence: "The part of the Messages API that reaches a public server for you."
@@ -199,6 +244,15 @@ entries:
     beat_id: beat_1_only_these_documents
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  - id: ccdvf-word-orchestrator
+    word: "orchestrator"
+    plain_sentence: "Whoever hands out the work: code or Claude."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/workflows
 
   - id: ccdvf-word-output-constraint
     word: "output constraint"
@@ -299,6 +353,15 @@ entries:
     step_number: 1
     doc_url: https://code.claude.com/docs/en/memory
 
+  - id: ccdvf-word-self-hosted-harness
+    word: "self-hosted harness"
+    plain_sentence: "You run the loop on your own servers."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_2_who_runs_each_part
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
   - id: ccdvf-word-session-management
     word: "session management"
     plain_sentence: "Leaving, finding and copying a conversation."
@@ -307,6 +370,15 @@ entries:
     beat_id: beat_2_manage_sessions
     step_number: 2
     doc_url: https://code.claude.com/docs/en/sessions
+
+  - id: ccdvf-word-session-store
+    word: "session store"
+    plain_sentence: "A shared place for saved conversations."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_4_keep_the_chat
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/session-storage
 
   - id: ccdvf-word-skill
     word: "Skill"
@@ -360,6 +432,15 @@ entries:
     lesson_title: "Share your Claude Code setup with the team"
     beat_id: beat_2_subagent_file
     step_number: 2
+    doc_url: https://code.claude.com/docs/en/sub-agents
+
+  - id: ccdvf-word-subagent-decomposition
+    word: "subagent decomposition"
+    plain_sentence: "How you split a job among helpers."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_3_split_the_work
+    step_number: 3
     doc_url: https://code.claude.com/docs/en/sub-agents
 
   - id: ccdvf-word-subagent-isolation
@@ -451,3 +532,12 @@ entries:
     beat_id: beat_2_image_block
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
+
+  - id: ccdvf-word-workflow
+    word: "workflow"
+    plain_sentence: "Your code decides the order of the steps."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents

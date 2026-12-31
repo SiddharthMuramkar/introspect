@@ -1,0 +1,58 @@
+asset_id: ccdvf_runner_quiz_1_twin
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Twin 1: The Songs of a Radio Station"
+check_id: chk_ccdvf_runner_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_who_runs_each_part
+twin_of_asset_id: ccdvf_runner_quiz_1
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this team has servers, and its own code must change the messages
+  before each request. Only a loop of its own gives it that control.
+prompt_markdown: >-
+  An agent plans the music of a radio station. The station has a team that looks after its
+  servers. Its PHP developers must write every step of the loop themselves, because their code
+  changes the list of messages before each request. Which setup fits best?
+options:
+  - option_id: opt_t5x2k9c6
+    label: "Managed Agents with a sandbox on a server of its own"
+  - option_id: opt_q7m4v3h8
+    label: "Messages API with a loop in its own web app"
+  - option_id: opt_j3r8w6n2
+    label: "Managed Agents with Anthropic's sandbox"
+  - option_id: opt_c9d5z7b4
+    label: "Agent SDK on a server of its own"
+server_only:
+  correct_option_ids:
+    - opt_q7m4v3h8
+  per_option_rationales:
+    opt_t5x2k9c6: >
+      The sandbox runs only the tools. The loop is at Anthropic, so the station's code doesn't
+      build the requests.
+    opt_q7m4v3h8: >
+      The station's PHP code is the loop. It builds each request, so it can change the
+      messages every time.
+    opt_j3r8w6n2: >
+      This takes the loop away from the team. Anthropic runs it and builds the requests.
+    opt_c9d5z7b4: >
+      It runs on the station's server, but the loop is already written: the library sends the
+      requests.
+  explanation_summary: >
+    With the Messages API, you write the loop, so you control each request. The Agent SDK and
+    Managed Agents bring a finished loop.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard

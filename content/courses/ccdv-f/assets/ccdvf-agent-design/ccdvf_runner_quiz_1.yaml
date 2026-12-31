@@ -1,0 +1,58 @@
+asset_id: ccdvf_runner_quiz_1
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Quiz 1: Five Thousand Pages of Old Music"
+check_id: chk_ccdvf_runner_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_who_runs_each_part
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-choosing-an-environment"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the three people can't do, and which setups still need it. A sandbox of your own is a
+  server, too.
+prompt_markdown: >-
+  Three people run an archive of old music. An agent should sort 5,000 scanned pages with scripts
+  that it writes itself. The pages are public, and one run takes six hours. Nobody at the archive
+  can look after a server. Which setup fits best?
+options:
+  - option_id: opt_n4k7t2x9
+    label: "Agent SDK on a server of its own"
+  - option_id: opt_v8c3m6r5
+    label: "Managed Agents with a sandbox on a server of its own"
+  - option_id: opt_g2w9h5p3
+    label: "Managed Agents with Anthropic's sandbox"
+  - option_id: opt_z6b4j8q7
+    label: "Messages API with a loop in its own web app"
+server_only:
+  correct_option_ids:
+    - opt_g2w9h5p3
+  per_option_rationales:
+    opt_n4k7t2x9: >
+      The library runs the loop for you, but it runs on a server. Somebody at the archive has
+      to look after it for the whole run.
+    opt_v8c3m6r5: >
+      Anthropic runs the loop, but the scripts run in the archive's sandbox. That is one more
+      server to look after, and these public pages don't need it.
+    opt_g2w9h5p3: >
+      Anthropic runs the loop, the scripts and the history. The archive has no server to look
+      after, and public pages may go there.
+    opt_z6b4j8q7: >
+      The archive would have to write the loop and keep it running for six hours, together
+      with a place for the scripts.
+  explanation_summary: >
+    Long jobs and no servers to look after are the reasons to let Anthropic run everything. A
+    sandbox of your own makes sense when the tools must run at your place.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-choosing-an-environment"
+      scope_constraint: standard
