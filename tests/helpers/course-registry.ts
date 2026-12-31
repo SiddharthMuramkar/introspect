@@ -70,6 +70,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   //#stream# 'ccdvf-read-a-stream',
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
+  // Topic 8: ccdvf-test-and-debug, position 1
+  //#measure# 'ccdvf-measure-your-app',
+  // Topic 8: ccdvf-test-and-debug, position 2
+  //#trace# 'ccdvf-read-a-trace',
+  // Topic 8: ccdvf-test-and-debug, position 3
+  //#prompt# 'ccdvf-fix-a-prompt',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

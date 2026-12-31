@@ -252,6 +252,103 @@ An empty response or a repeated refusal has a fix: check the \`refusal\` first, 
 
 Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
 `,
+  // Topic 8: ccdvf-test-and-debug (#248)
+  'platform/develop-tests': `# Define success criteria and build evaluations
+
+## Define your success criteria
+
+Good success criteria are specific, measurable, achievable and relevant. Write down the number to reach on a held-out test set before you build evaluations.
+`,
+  'anthropic-research/demystifying-evals-for-ai-agents': `# Demystifying evals for AI agents
+
+## Design the eval harness and graders
+
+An LLM-as-judge is calibrated against human experts and may return Unknown. Grade the outcome, because a fixed order of tool calls is too rigid.
+`,
+  'claude-code/eval-builder': `# Test and tune code review with /eval-builder
+
+## Read eval scores
+
+Recall says how many of the known bugs the review caught. Noise says how many comments it made on healthy pull requests.
+`,
+  'anthropic-research/statistical-approach-to-model-evals': `# A statistical approach to model evaluations
+
+## Recommendation #5: Use power analysis
+
+A power analysis gives the number of questions that an eval needs to detect a small difference between two models.
+`,
+  'claude-code/plugin-evals': `# Test plugins with evals
+
+## Grader types
+
+A \`tool_used\` grader counts the calls to a tool. Set both \`min: 0\` and \`max: 0\` to assert that a forbidden tool was never called. A \`tool_order\` grader checks which call came first.
+`,
+  'platform/increase-consistency': `# Increase output consistency
+
+## Specify the output format you want
+
+To increase output consistency, name the exact output format. For JSON that must follow a schema, use structured outputs.
+`,
+  'platform/prompt-engineering-overview': `# Prompt engineering overview
+
+## Before prompt engineering
+
+Before prompt engineering, have success criteria, a way to test against them, and a first draft prompt. A different model can fix some failing evals faster than new wording.
+`,
+  'platform/optimizing-for-cost-and-intelligence': `# Optimizing for cost and intelligence
+
+## Measure on your own workload
+
+Pull real tasks from production logs and write outcome checks. Baseline the model tiers, run the winner in shadow on a traffic slice, then keep the suite running.
+`,
+  'platform/model-deprecations': `# Model deprecations
+
+## Migrating to replacements
+
+Test your app with the replacement model well before the retirement date. Requests to a retired model fail.
+`,
+  'platform/api-migration-2026-10-21': `# Migrating to API version 2026-10-21
+
+## Sampling parameters are removed
+
+In API version \`2026-10-21\`, a request that sends \`temperature\`, \`top_p\` or \`top_k\` returns a 400 error. No other setting replaces them.
+`,
+  'anthropic-research/multi-agent-research-system': `# How we built our multi-agent research system
+
+## Effective evaluation of agents
+
+A single LLM call that scored every part of the rubric with one prompt was the most consistent, and matched human judgements best.
+`,
+  'platform/context-windows': `# Context windows
+
+## How the context window works
+
+As the token count in the context window grows, accuracy and recall degrade. The page calls this context rot.
+`,
+  'platform/claude-prompting-best-practices': `# Prompting best practices
+
+## Tool usage
+
+If you ask “can you suggest some changes”, Claude may only suggest them. Tell Claude to change the function when you want it to act.
+`,
+  'platform/managed-agents-session-observability': `# Inspect sessions and track usage
+
+## Debugging tips
+
+To debug a session, review its tool results first. Tool failures often explain unexpected agent behavior.
+`,
+  'agent-sdk/observability': `# Observability with OpenTelemetry
+
+## Read agent traces
+
+Agent traces hold one span for each model request, tool call and hook. Tracing is in beta.
+`,
+  'platform/glossary': `# Glossary
+
+## Temperature
+
+Even with temperature set to 0, identical inputs can give different outputs across API calls. The page calls this non-determinism.
+`,
 };
 
 /**
@@ -261,6 +358,8 @@ Claude can decline when your app puts its own instructions inside a \`tool_resul
 const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/handling-stop-reasons': [
     'Quick reference',
+    'end\\_turn',
+    'tool\\_use',
     'max\\_tokens',
     'pause\\_turn',
     'refusal',
@@ -270,8 +369,10 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Implement retry logic for pause\\_turn',
     'Stop reasons versus errors',
     'Streaming considerations',
+    'Handling tool use workflows',
+    'Ensuring complete responses',
   ],
-  'platform/handle-tool-calls': ['Handling errors with is\\_error'],
+  'platform/handle-tool-calls': ['Handling results from client tools', 'Handling errors with is\\_error'],
   'platform/how-tool-use-works': [
     'User-defined tools (client-executed)',
     'Server-executed tools',
@@ -339,9 +440,98 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/server-side-fallback': ['When to use server-side fallback', 'Considerations'],
   'claude-code/model-config': ['Automatic model fallback'],
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
+  'platform/troubleshooting-tool-use': ['Claude calls the wrong tool', 'Claude invents tool parameters'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
+    'Debugging tips',
   ],
+  // Topic 8: ccdvf-test-and-debug (#248)
+  'platform/develop-tests': [
+    'Common success criteria',
+    'Eval design principles',
+    'Example evals',
+    'Grade your evaluations',
+    'Tips for LLM-based grading',
+  ],
+  'anthropic-research/demystifying-evals-for-ai-agents': [
+    'Introduction',
+    'The structure of an evaluation',
+    'Why build evaluations?',
+    'How to evaluate AI agents {#how-to-evaluate-ai-agents-}',
+    'Code-based graders',
+    'Human graders',
+    'Capability vs. regression evals',
+    'Evaluating coding agents',
+    'Evaluating conversational agents',
+    'How to think about non-determinism in evaluations for agents',
+    'Collect tasks for the initial eval dataset',
+    'Maintain and use the eval long-term',
+    'Conclusion',
+  ],
+  'claude-code/eval-builder': ['Build a test set', 'Run an eval', 'Grow a test set', 'Tune `REVIEW.md`'],
+  'anthropic-research/statistical-approach-to-model-evals': [
+    'Recommendation #1: Use the Central Limit Theorem',
+    'Recommendation #3: Reduce variance within questions',
+    'Recommendation #4: Analyze paired differences',
+    'Conclusion',
+  ],
+  'claude-code/plugin-evals': [
+    'What happens in a run',
+    'How a case is scored',
+    'The no-plugin baseline',
+    'Write and refine cases',
+    'Choose and weight graders',
+    'Choose graders that give a stable signal',
+    'Run evals in CI',
+    'Read the results',
+    'What a grader can look at',
+  ],
+  'platform/increase-consistency': [
+    'Prefill Claude’s response',
+    'Constrain with examples',
+    'Use retrieval for contextual consistency',
+  ],
+  'platform/prompt-engineering-overview': ['How to prompt engineer'],
+  'platform/optimizing-for-cost-and-intelligence': [
+    'Start here',
+    'Audit prompts against the current model',
+    'Compare models on cost per task',
+    'Upgrade the model',
+    'Tune effort',
+    'Re-run failures at higher effort',
+  ],
+  'platform/model-deprecations': [
+    'Notifications',
+    'Auditing model usage',
+    'Deprecation downsides and mitigations',
+  ],
+  'platform/api-migration-2026-10-21': ['Upgrade steps', 'Messages API'],
+  'anthropic-research/multi-agent-research-system': [
+    'Prompt engineering and evaluations for research agents',
+    'Production reliability and engineering challenges',
+  ],
+  'platform/context-windows': [
+    'Context awareness',
+    'Manage context with compaction',
+    'Context window overflow behavior',
+  ],
+  'platform/claude-prompting-best-practices': [
+    'General principles',
+    'Be clear and direct',
+    'Add context to improve performance',
+    'Use examples effectively',
+    'Control the format of responses',
+    'Migrating away from prefilled responses',
+    'Minimizing hallucinations in agentic coding',
+  ],
+  'platform/managed-agents-session-observability': ['Inspect a session in the Console', 'Track usage'],
+  'agent-sdk/observability': [
+    'How telemetry flows from the SDK',
+    'Enable telemetry export',
+    'Link traces to your application',
+    'Attribute actions to your end users',
+  ],
+  'platform/glossary': ['Context window', 'LLM', 'RAG (retrieval augmented generation)', 'Tokens'],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */

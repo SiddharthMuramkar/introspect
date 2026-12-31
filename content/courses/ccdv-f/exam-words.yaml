@@ -135,6 +135,158 @@ entries: []
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  #measure# - id: ccdvf-word-behavioral-check
+  #measure#   word: "behavioral check"
+  #measure#   plain_sentence: "A check of what the app did, not of what it said."
+  #measure#   lesson_id: ccdvf-measure-your-app
+  #measure#   lesson_title: "Measure if your app's answers are good"
+  #measure#   beat_id: beat_3_who_marks
+  #measure#   step_number: 3
+  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #measure# - id: ccdvf-word-calibrated
+  #measure#   word: "calibrated"
+  #measure#   plain_sentence: "The judge's marks were compared with people's marks."
+  #measure#   lesson_id: ccdvf-measure-your-app
+  #measure#   lesson_title: "Measure if your app's answers are good"
+  #measure#   beat_id: beat_4_check_the_judge
+  #measure#   step_number: 4
+  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #measure# - id: ccdvf-word-defensible-metric
+  #measure#   word: "defensible metric"
+  #measure#   plain_sentence: "A number that rare cases or one average can't fool."
+  #measure#   lesson_id: ccdvf-measure-your-app
+  #measure#   lesson_title: "Measure if your app's answers are good"
+  #measure#   beat_id: beat_1_wish_to_number
+  #measure#   step_number: 1
+  #measure#   doc_url: https://code.claude.com/docs/en/eval-builder
+
+  #trace# - id: ccdvf-word-format-drift
+  #trace#   word: "format drift"
+  #trace#   plain_sentence: "The shape of the answer changes."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_1_name_the_failure
+  #trace#   step_number: 1
+  #trace#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
+
+  #measure# - id: ccdvf-word-golden-set
+  #measure#   word: "golden set"
+  #measure#   plain_sentence: "Real cases with right answers that people agreed on."
+  #measure#   lesson_id: ccdvf-measure-your-app
+  #measure#   lesson_title: "Measure if your app's answers are good"
+  #measure#   beat_id: beat_2_golden_set
+  #measure#   step_number: 2
+  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #trace# - id: ccdvf-word-hallucination
+  #trace#   word: "hallucination"
+  #trace#   plain_sentence: "Claude states something that nobody gave it."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_1_name_the_failure
+  #trace#   step_number: 1
+  #trace#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  #trace# - id: ccdvf-word-inconsistent-output
+  #trace#   word: "inconsistent output"
+  #trace#   plain_sentence: "The same kind of input gets different answers."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_1_name_the_failure
+  #trace#   step_number: 1
+  #trace#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
+
+  #prompt# - id: ccdvf-word-instruction-clarity
+  #prompt#   word: "instruction clarity"
+  #prompt#   plain_sentence: "A rule that leaves no room for guessing."
+  #prompt#   lesson_id: ccdvf-fix-a-prompt
+  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
+  #prompt#   beat_id: beat_2_change_one_thing
+  #prompt#   step_number: 2
+  #prompt#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  #trace# - id: ccdvf-word-integration-layer
+  #trace#   word: "integration layer"
+  #trace#   plain_sentence: "Your code between the user and Claude."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_2_your_code_first
+  #trace#   step_number: 2
+  #trace#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
+
+  #measure# - id: ccdvf-word-llm-as-judge
+  #measure#   word: "LLM-as-judge"
+  #measure#   plain_sentence: "Claude marks answers by a clear list of questions."
+  #measure#   lesson_id: ccdvf-measure-your-app
+  #measure#   lesson_title: "Measure if your app's answers are good"
+  #measure#   beat_id: beat_4_check_the_judge
+  #measure#   step_number: 4
+  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #trace# - id: ccdvf-word-non-determinism
+  #trace#   word: "non-determinism"
+  #trace#   plain_sentence: "The same request can give different answers."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_4_changing_answers
+  #trace#   step_number: 4
+  #trace#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
+  #prompt# - id: ccdvf-word-regression
+  #prompt#   word: "regression"
+  #prompt#   plain_sentence: "Something that worked before fails now."
+  #prompt#   lesson_id: ccdvf-fix-a-prompt
+  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
+  #prompt#   beat_id: beat_4_keep_it_fixed
+  #prompt#   step_number: 4
+  #prompt#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #prompt# - id: ccdvf-word-regression-evaluation
+  #prompt#   word: "regression evaluation"
+  #prompt#   plain_sentence: "All saved cases run again after each change."
+  #prompt#   lesson_id: ccdvf-fix-a-prompt
+  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
+  #prompt#   beat_id: beat_3_run_every_case
+  #prompt#   step_number: 3
+  #prompt#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #trace# - id: ccdvf-word-sampling
+  #trace#   word: "sampling"
+  #trace#   plain_sentence: "Claude picks each next token with some chance."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_4_changing_answers
+  #trace#   step_number: 4
+  #trace#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
+  #measure# - id: ccdvf-word-success-criteria
+  #measure#   word: "success criteria"
+  #measure#   plain_sentence: "What is counted, on which cases, and the number to reach."
+  #measure#   lesson_id: ccdvf-measure-your-app
+  #measure#   lesson_title: "Measure if your app's answers are good"
+  #measure#   beat_id: beat_1_wish_to_number
+  #measure#   step_number: 1
+  #measure#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  #trace# - id: ccdvf-word-under-acting
+  #trace#   word: "under-acting"
+  #trace#   plain_sentence: "Claude talks about the job and doesn't do it."
+  #trace#   lesson_id: ccdvf-read-a-trace
+  #trace#   lesson_title: "Read a trace: your code or Claude?"
+  #trace#   beat_id: beat_1_name_the_failure
+  #trace#   step_number: 1
+  #trace#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  #prompt# - id: ccdvf-word-zero-single-and-multi-shot
+  #prompt#   word: "zero-, single- and multi-shot"
+  #prompt#   plain_sentence: "No example, one example or several in a prompt."
+  #prompt#   lesson_id: ccdvf-fix-a-prompt
+  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
+  #prompt#   beat_id: beat_2_change_one_thing
+  #prompt#   step_number: 2
+  #prompt#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

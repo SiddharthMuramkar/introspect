@@ -20,6 +20,12 @@ lessons: []
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  # Position 1: ccdvf-measure-your-app
+  #measure# - lessons/ccdvf-test-and-debug/ccdvf-measure-your-app.yaml
+  # Position 2: ccdvf-read-a-trace
+  #trace# - lessons/ccdvf-test-and-debug/ccdvf-read-a-trace.yaml
+  # Position 3: ccdvf-fix-a-prompt
+  #prompt# - lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
@@ -65,6 +71,39 @@ widget_assets: []
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  # ccdvf-measure-your-app
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_target_lab.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_golden_set_walk.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_refund_check.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_judge_lab.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_1.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_2.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_3.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_1_twin.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_2_twin.yaml
+  #measure# - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_3_twin.yaml
+  # ccdvf-read-a-trace
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_failure_name_check.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_parcel_lab.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_no_action_walk.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_label_fix_check.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_1.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_1_twin.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2_twin.yaml
+  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3_twin.yaml
+  # ccdvf-fix-a-prompt
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_shared_cause_check.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_one_change_walk.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_rerun_lab.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_release_check.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_1.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_1_twin.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2_twin.yaml
+  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3_twin.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
