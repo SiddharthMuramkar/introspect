@@ -382,12 +382,20 @@ A path-specific rule in \`.claude/rules/\` loads when Claude works on a file tha
 ## What to write down
 
 An effective CLAUDE.md should include commands Claude cannot guess, and leave out what the code already shows.
+
+## Steer the session
+
+After two failed corrections of the same mistake in Claude Code, run \`/clear\` and write a better prompt.
 `,
   'claude-code/context-window': `# Context window
 
 ## Before the first prompt
 
 Instructions and tool names fill part of the context window before you type your first prompt.
+
+## What survives compaction
+
+The project-root CLAUDE.md and rules without paths survive compaction in Claude Code. Rules with paths come back only on demand.
 `,
   'claude-code/settings': `# Settings
 
@@ -428,6 +436,10 @@ With \`disable-model-invocation: true\`, only you invoke a skill in Claude Code,
 ## Tools a subagent gets
 
 When its file omits the \`tools\` field, a custom subagent inherits the tools available to it.
+
+## Choose between subagents and main conversation
+
+Use the main conversation instead of a Claude Code subagent when the phases of a task share a lot of context.
 `,
   // Topic 3: ccdvf-tools-and-mcp (#239)
   'platform/programmatic-tool-calling': `# Programmatic tool calling
@@ -521,6 +533,10 @@ List a Skill in \`container.skills\` and include the code execution tool, becaus
 Some models return a 400 error for forced tool use. Leave \`tool_choice\` on \`auto\` there.
 
 Some newer models return a 400 error when \`tool_choice\` forces a tool call with \`any\` or a named tool.
+
+## Specifying client tools
+
+A tool definition has a name, a description, and an \`input_schema\`.
 `,
   'platform/tool-search-tool': `# Tool search tool
 
@@ -533,12 +549,20 @@ The tool search tool returns a 400 error when all tools set \`defer_loading\`. A
 ## Environment variable expansion in \`.mcp.json\`
 
 Environment variable expansion fills \`\${VAR}\` in the entry of an MCP server in \`.mcp.json\`.
+
+## Scale with MCP tool search
+
+MCP tool search in Claude Code keeps tool definitions out of the context window until Claude needs them.
 `,
   'agent-sdk/mcp': `# Mcp
 
 ## Add a server in code
 
 Pass an MCP server to the Agent SDK in the \`mcpServers\` option of \`query()\`.
+
+## MCP tool search
+
+The Agent SDK turns on MCP tool search for MCP servers with many tools.
 `,
   'claude-code/tools-reference': `# Tools reference
 
@@ -604,18 +628,28 @@ Three to five few-shot examples give the best results. They should vary, so that
 ## Basic hallucination minimization strategies
 
 Let Claude admit uncertainty, so that it does not give false information.
+
+To reduce hallucinations, let Claude say that it does not know. Tell it to use only the provided documents and not its general knowledge.
 `,
   'platform/chain-prompts': `# Prompting best practices
 
 ## Chain complex prompts
 
 Prompt chaining is still useful for a self-correction review step, because your code can look at each reply.
+
+## Migration considerations
+
+One of the migration considerations for prompts: pass thinking blocks back unchanged and keep the history append-only.
 `,
   'platform/claude-prompting-best-practices': `# Prompting best practices
 
 ## Migrating away from prefilled responses
 
 Replace a prefilled response with a direct instruction, and strip an occasional preamble in your own code.
+
+## Long context prompting
+
+Put long documents near the top of your prompt, above the query.
 `,
   'platform/structured-outputs-earlier-models': `# Structured outputs on Claude 5.5 and earlier
 
@@ -640,12 +674,105 @@ When fine-grained tool streaming gives invalid JSON, return the unparseable tool
 ## The stop reason is \`schema_enforcement_failed\`
 
 At \`schema_enforcement_failed\`, discard the reply and send the same request again. Parse the JSON only at \`end_turn\`.
+
+## The API rejects the schema with a 400 error
+
+When structured outputs return a 400 error for your schema, remove its unsupported features and send it again.
 `,
   'platform/citations': `# Citations
 
 ## Get structured data with citations
 
 To get a citation for each extracted value, ask for one line per field and parse the lines in your code.
+
+## How citations work
+
+Turn citations on for every document in a request, or for none. They do not work together with structured outputs.
+`,
+  // Topic 5: ccdvf-documents-and-long-chats (#241)
+  'platform/prompt-caching-overview': `# Prompt caching
+
+## How prompt caching works
+
+Prompt caching reuses the longest matching prefix of a request, up to the block with a \`cache_control\` breakpoint. A cache entry lasts 5 minutes by default.
+`,
+  'platform/search-results': `# Search results
+
+## General best practices
+
+When a search returns nothing, the search tool should return plain text such as "No results found." A \`search_result\` block needs a source, a title and content.
+`,
+  'platform/customer-support-chat': `# Customer support agent
+
+## Integrate real-time data with tool use
+
+A customer support agent should call a tool for real-time data, such as an account balance. RAG alone is not enough there.
+`,
+  'platform/glossary': `# Glossary
+
+## RAG (retrieval augmented generation)
+
+In this glossary, retrieval augmented generation (RAG) means that a search finds matching text at runtime, and your code sends it with the question.
+`,
+  'anthropic-research/contextual-retrieval': `# Introducing Contextual Retrieval
+
+## A note on simply using a longer prompt
+
+A knowledge base smaller than 200,000 tokens can go into the prompt whole, without contextual retrieval.
+`,
+  'platform/compaction-on-demand': `# Compaction on demand
+
+## Write your own summarization prompt
+
+In compaction on demand, your own \`instructions\` replace the default summarization prompt completely.
+`,
+  'platform/context-windows': `# Context windows
+
+## How the context window works
+
+Everything in a request counts toward the context window. A prompt that is too long comes back as a 400 error.
+`,
+  'platform/context-editing': `# Context editing
+
+## Configuration options for tool result clearing
+
+Context editing can clear old tool results on the server. List a tool in \`exclude_tools\` to keep its results.
+`,
+  'platform/manage-tool-context': `# Manage tool context
+
+## The four approaches
+
+Pick the approach that matches what fills the context: tool search for tool definitions, context editing for old \`tool_result\` blocks, and prompt caching for the price of repeated ones.
+`,
+  'platform/preserved-thinking-prefix-checks': `# Preserved thinking prefix checks
+
+## If your code changes the system prompt, tools, or history
+
+On a model with preserved thinking, a request can fail with a 400 error after your code changes earlier turns, because the prefix of the thinking blocks is different.
+`,
+  'anthropic-articles/effective-context-engineering': `# Effective context engineering for AI agents
+
+## Why context engineering is important to building capable agents
+
+Context rot means that recall gets weaker as the context grows. Effective context engineering treats attention as a limited budget.
+`,
+  'agent-sdk/subagents': `# Subagents in the SDK
+
+## What subagents inherit
+
+In the Agent SDK, subagents inherit some settings from the parent. They do not see its conversation.
+`,
+  'claude-code/common-workflows': `# Common workflows
+
+## Get a quick codebase overview
+
+Use common workflows in Claude Code to understand a new codebase. Start with a broad question.
+`,
+  'platform/compaction': `# Compaction overview
+
+## Choose how to compact
+
+With compaction on demand your code sends the request. Compaction at a token threshold runs inside your ordinary requests.
 `,
 };
 
@@ -906,11 +1033,16 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     "Enforce the rules that can't have exceptions",
     'Enforce steps with hooks',
     'Run Claude from a script',
+    'Know what subagents cost',
+    'Keep cost and context down',
+    'What you can stop doing',
   ],
   'claude-code/context-window': [
     'Explore the context window',
     'What survives compaction',
     'Check your own session',
+    'What the timeline shows',
+    'When your context fills up',
   ],
   'claude-code/settings': [
     'Compare the scope of each settings file',
@@ -964,6 +1096,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Restrict which tools a subagent can use',
     'Tools, permissions, and results of background subagents',
     'What loads at startup',
+    'Isolate high-volume operations',
   ],
   // Topic 3: ccdvf-tools-and-mcp (#239)
   'platform/programmatic-tool-calling': [
@@ -1157,6 +1290,10 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Structure prompts with XML tags',
     'Control the format of responses',
     'Chain complex prompts',
+    'Workflows across multiple context windows',
+    'State management best practices',
+    'Subagent orchestration',
+    'Minimizing hallucinations in agentic coding',
   ],
   'platform/structured-outputs-earlier-models': ['Responses', 'Property ordering', 'Schema rules'],
   'platform/structured-outputs-sdk-helpers': ['Type inference', 'Constraints'],
@@ -1171,7 +1308,86 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'What the response contains',
     'SDK helpers',
   ],
-  'platform/citations': ['How citations work', 'Feature compatibility', 'Response structure'],
+  'platform/citations': [
+    'How citations work',
+    'Feature compatibility',
+    'Response structure',
+    'Citable versus non-citable content',
+    'Token costs',
+    'Get structured data with citations',
+    'Choosing a document type',
+    'Plain text documents',
+    'PDF documents',
+    'Custom content documents',
+  ],
+  // Topic 5: ccdvf-documents-and-long-chats (#241)
+  'platform/prompt-caching-overview': [
+    'Pricing',
+    'Understanding cache breakpoint costs',
+    'Cache limitations',
+    'What can be cached',
+    'What cannot be cached',
+    'What invalidates the cache',
+    'Tracking cache performance',
+    'Best practices for effective caching',
+    '1-hour cache duration',
+  ],
+  'platform/search-results': [
+    'How it works',
+    'Search result schema',
+    'Optional fields',
+    'Claude’s response with citations',
+    'Citation fields',
+    'Citation control',
+    'Limitations',
+  ],
+  'platform/customer-support-chat': [
+    'Reduce long context latency with RAG',
+    'Strengthen input and output guardrails',
+  ],
+  'platform/glossary': ['Context window', 'Tokens'],
+  'anthropic-research/contextual-retrieval': [
+    'A primer on RAG: scaling to larger knowledge bases',
+    'The context conundrum in traditional RAG',
+    'Implementation considerations',
+  ],
+  'platform/compaction-on-demand': [
+    'How on-demand compaction works',
+    'Request a summary',
+    'Check the request before you send it',
+    'Continue from the summary',
+    'When to compact',
+    'Errors',
+    'Count compaction usage',
+    'Limits and interactions with other features',
+  ],
+  'platform/context-windows': [
+    'Context window sizes by model',
+    'Manage context with compaction',
+    'Context window overflow behavior',
+  ],
+  'platform/context-editing': [
+    'Overview',
+    'Tool result clearing',
+    'Context editing occurs server-side',
+    'Context editing and prompt caching',
+    'Context editing response',
+  ],
+  'platform/manage-tool-context': ['Combining approaches'],
+  'platform/preserved-thinking-prefix-checks': [
+    'Who the prefix check affects',
+    'What must stay the same, and why',
+    'What each model does when the prefix check fails',
+    'What counts as a change',
+  ],
+  'anthropic-articles/effective-context-engineering': [
+    'Context retrieval and agentic search',
+    'Context engineering for long-horizon tasks',
+    'Compaction',
+    'Structured note-taking',
+    'Sub-agent architectures',
+  ],
+  'platform/compaction': ['On-demand compaction options'],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */

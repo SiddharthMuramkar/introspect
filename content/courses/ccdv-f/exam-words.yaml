@@ -29,6 +29,33 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
 
+  - id: ccdvf-word-citation
+    word: "citation"
+    plain_sentence: "The place in the document that a claim comes from."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_2_built_in_citations
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+
+  - id: ccdvf-word-compaction
+    word: "compaction"
+    plain_sentence: "A summary takes the place of the old turns."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_3_keep_rules_when_compacting
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
+
+  - id: ccdvf-word-context-bloat
+    word: "context bloat"
+    plain_sentence: "The chat fills with text that no longer helps."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_1_find_what_fills_the_chat
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-windows
+
   - id: ccdvf-word-custom-tool
     word: "custom tool"
     plain_sentence: "A function of your own app that Claude can ask for."
@@ -119,6 +146,33 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
 
+  - id: ccdvf-word-fresh-session
+    word: "fresh session"
+    plain_sentence: "A new chat that starts with only what it needs."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/best-practices
+
+  - id: ccdvf-word-freshness
+    word: "freshness"
+    plain_sentence: "How quickly the information goes out of date."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_4_send_search_or_look_up
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat
+
+  - id: ccdvf-word-grounding
+    word: "grounding"
+    plain_sentence: "Claude answers from the documents you supply."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_1_only_these_documents
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
   - id: ccdvf-word-mcp-connector
     word: "MCP connector"
     plain_sentence: "The part of the Messages API that reaches a public server for you."
@@ -136,6 +190,15 @@ entries:
     beat_id: beat_1_request_fields
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-word-not-found
+    word: "not found"
+    plain_sentence: "The answer you allow when the documents don't hold it."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_1_only_these_documents
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
 
   - id: ccdvf-word-output-constraint
     word: "output constraint"
@@ -218,6 +281,15 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 
+  - id: ccdvf-word-retrieval
+    word: "retrieval"
+    plain_sentence: "A search picks the passages that go into the request."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_3_search_picks_passages
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
   - id: ccdvf-word-rules-file
     word: "Rules file"
     plain_sentence: "Advice in .claude/rules/ that loads for some files only."
@@ -290,6 +362,15 @@ entries:
     step_number: 2
     doc_url: https://code.claude.com/docs/en/sub-agents
 
+  - id: ccdvf-word-subagent-isolation
+    word: "subagent isolation"
+    plain_sentence: "The reading stays in a helper's own chat."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/sub-agents
+
   - id: ccdvf-word-surface
     word: "surface"
     plain_sentence: "The place where you open Claude Code: terminal, desktop, editor, web or phone."
@@ -334,6 +415,15 @@ entries:
     beat_id: beat_3_tool_choice
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  - id: ccdvf-word-tool-output-pruning
+    word: "tool-output pruning"
+    plain_sentence: "Clearing old tool results."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_2_clear_old_results
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
 
   - id: ccdvf-word-transport
     word: "transport"
