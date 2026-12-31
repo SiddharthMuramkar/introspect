@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -145,23 +145,23 @@ entries: []
   #reach#   step_number: 3
   #reach#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
 
-  #cache# - id: ccdvf-word-breakpoint
-  #cache#   word: "breakpoint"
-  #cache#   plain_sentence: "The mark up to which the request is saved for reuse."
-  #cache#   lesson_id: ccdvf-place-cache-marks
-  #cache#   lesson_title: "Place cache marks so that you pay less"
-  #cache#   beat_id: beat_1_read_cache_usage
-  #cache#   step_number: 1
-  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccdvf-word-breakpoint
+    word: "breakpoint"
+    plain_sentence: "The mark up to which the request is saved for reuse."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_1_read_cache_usage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
-  #cache# - id: ccdvf-word-cache-read-and-cache-write
-  #cache#   word: "cache read and cache write"
-  #cache#   plain_sentence: "Reading saved work is cheap, saving it costs a little extra."
-  #cache#   lesson_id: ccdvf-place-cache-marks
-  #cache#   lesson_title: "Place cache marks so that you pay less"
-  #cache#   beat_id: beat_1_read_cache_usage
-  #cache#   step_number: 1
-  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccdvf-word-cache-read-and-cache-write
+    word: "cache read and cache write"
+    plain_sentence: "Reading saved work is cheap, saving it costs a little extra."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_1_read_cache_usage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   #reach# - id: ccdvf-word-ci-integration
   #reach#   word: "CI integration"
@@ -217,23 +217,23 @@ entries: []
   #pin#   step_number: 4
   #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
-  #cache# - id: ccdvf-word-rolling-breakpoint
-  #cache#   word: "rolling breakpoint"
-  #cache#   plain_sentence: "A mark that moves with the newest turn."
-  #cache#   lesson_id: ccdvf-place-cache-marks
-  #cache#   lesson_title: "Place cache marks so that you pay less"
-  #cache#   beat_id: beat_3_rolling_mark
-  #cache#   step_number: 3
-  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccdvf-word-rolling-breakpoint
+    word: "rolling breakpoint"
+    plain_sentence: "A mark that moves with the newest turn."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_3_rolling_mark
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
-  #cache# - id: ccdvf-word-single-and-layered-breakpoints
-  #cache#   word: "single and layered breakpoints"
-  #cache#   plain_sentence: "One mark, or one after each part that changes at its own pace."
-  #cache#   lesson_id: ccdvf-place-cache-marks
-  #cache#   lesson_title: "Place cache marks so that you pay less"
-  #cache#   beat_id: beat_2_marks_by_pace
-  #cache#   step_number: 2
-  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccdvf-word-single-and-layered-breakpoints
+    word: "single and layered breakpoints"
+    plain_sentence: "One mark, or one after each part that changes at its own pace."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_2_marks_by_pace
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   #reach# - id: ccdvf-word-system-versus-user-placement
   #reach#   word: "system-versus-user placement"
