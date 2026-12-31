@@ -87,6 +87,10 @@ describe('Look-lock manifest and Linux x64 host guard', () => {
       'landing-two-courses',
       'landing-signed-in-two-courses',
       'account-menu-two-courses',
+      'course-two-courses',
+      'course-eight-areas',
+      'mocks-two-courses',
+      'about-exam-two-courses',
     ]) {
       expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain(name);
     }

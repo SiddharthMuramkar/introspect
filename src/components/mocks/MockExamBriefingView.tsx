@@ -28,7 +28,11 @@ import type {
   ActiveTutorTurnHint,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
-import { formatMockExamName } from '@/lib/course/learner-copy';
+import {
+  formatActiveAttemptDisplayName,
+  formatMockBriefingAbandonConfirmMessage,
+  formatMockExamName,
+} from '@/lib/course/learner-copy';
 import type { ExamCode } from '@/lib/content/exam-registry';
 import { mocksIndexHref } from '@/lib/course/exam-urls';
 import { formatAccuracyPct } from '@/lib/mastery/types';
@@ -44,6 +48,7 @@ export interface MockExamBriefingViewProps {
   initialBriefing: MockExamBriefingDTO;
   examCode?: ExamCode | null;
   showExamParam?: boolean;
+  openCourseCount?: number;
 }
 
 function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
@@ -83,6 +88,7 @@ export function MockExamBriefingView({
   initialBriefing,
   examCode = null,
   showExamParam = false,
+  openCourseCount = 1,
 }: MockExamBriefingViewProps) {
   const mocksHref = examCode
     ? mocksIndexHref({ exam: examCode, showExamParam: Boolean(showExamParam) })
@@ -562,6 +568,18 @@ export function MockExamBriefingView({
     rawTitle: briefing.title,
   });
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const activeAttemptDisplayName = activeAttempt
+    ? formatActiveAttemptDisplayName({
+        activeAttempt,
+        targetExamCode: examCode ?? 'ccar-f',
+        openCourseCount,
+      })
+    : '';
+  const abandonConfirmMessage = formatMockBriefingAbandonConfirmMessage({
+    activeAttempt,
+    targetExamCode: examCode ?? 'ccar-f',
+    openCourseCount,
+  });
   const isThisTestRunning = isSameFormActiveAttempt(
     { formId: briefing.formId, stableFormId: briefing.stableFormId, formKind: 'mock_exam' },
     activeAttempt
@@ -767,7 +785,7 @@ export function MockExamBriefingView({
                 </h2>
                 <p className="mt-2 text-ui text-ink-muted">
                   Only one active assessment can run at a time. Resume{' '}
-                  <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
+                  <span className="font-medium text-ink">{activeAttemptDisplayName}</span> or explicitly
                   abandon it before starting a new timed mock exam.
                 </p>
               </>
@@ -800,8 +818,7 @@ export function MockExamBriefingView({
                 className="mt-4 border-t border-line pt-3"
               >
                 <p className="text-ui text-ink-muted">
-                  Abandoning ends that attempt now and discards it. You get no answer key or
-                  explanations, it stays out of your history, and it does not affect your progress.
+                  {abandonConfirmMessage}
                 </p>
                 <div className={`${assessmentActionRow} mt-3`}>
                   <button

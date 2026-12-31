@@ -10,8 +10,13 @@ import {
   resolveGuestLessonIdForExamContext,
 } from '@/lib/auth/guest';
 import { getCurrentLearner } from '@/lib/auth/session';
-import type { ExamCode } from '@/lib/content/exam-registry';
 import {
+  getDefaultCcarFContract,
+  getExamContract,
+} from '@/lib/content/exam-contracts';
+import { getExamRegistryEntry, type ExamCode } from '@/lib/content/exam-registry';
+import {
+  normalizeGuideVersion,
   openExams,
   withExamVisibilityCache,
   type ExamContext,
@@ -25,6 +30,8 @@ import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
 import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import {
   CourseOverviewView,
+  type CourseOverviewDomain,
+  type CourseOverviewExamInfo,
   type CourseOverviewObjective,
   type CourseOverviewTopic,
 } from '@/components/course/CourseOverviewView';
@@ -59,6 +66,7 @@ export default async function CourseOverviewPage(props?: {
 
   const {
     outline,
+    contract,
     examWords,
     guideDifferences,
     home,
@@ -136,8 +144,22 @@ export default async function CourseOverviewPage(props?: {
         })
       : null;
 
+    const resolvedContract = (() => {
+      if (examCtx?.contract) return examCtx.contract;
+      const versionRaw = loadedOutline?.course.examGuideVersion?.trim();
+      if (versionRaw) {
+        try {
+          return getExamContract(effectiveExamCode, normalizeGuideVersion(versionRaw));
+        } catch {
+          // Fall back below for unrecognized versions in minimal unit test fixtures
+        }
+      }
+      return effectiveExamCode === 'ccar-f' ? getDefaultCcarFContract() : null;
+    })();
+
     return {
       outline: loadedOutline,
+      contract: resolvedContract,
       examWords: loadedExamWords,
       guideDifferences: loadedGuideDifferences,
       home: loadedHome,
@@ -149,15 +171,70 @@ export default async function CourseOverviewPage(props?: {
     };
   });
 
+  const liveDomainById = new Map(
+    (outline?.examDomains ?? []).map((domain) => [domain.domainId, domain])
+  );
+  const domains: CourseOverviewDomain[] | undefined =
+    contract && contract.examDomains.length > 0
+      ? [...contract.examDomains]
+          .sort(
+            (a, b) =>
+              a.displayOrder - b.displayOrder ||
+              a.domainId.localeCompare(b.domainId)
+          )
+          .map((d) => {
+            const live = liveDomainById.get(d.domainId);
+            const displayOrder = live?.displayOrder ?? d.displayOrder;
+            const title = live?.title ?? d.title;
+            return {
+              domainId: d.domainId,
+              code: d.code?.trim() || `D${displayOrder}`,
+              title,
+              plainLine: d.plainLine?.trim() || d.plainLabel?.trim() || title,
+              ...(d.shortLabel?.trim() ? { shortLabel: d.shortLabel.trim() } : {}),
+              weightPercent: live?.weightPercent ?? d.weightPercent,
+              displayOrder,
+              ...(d.taskStatementRange?.trim()
+                ? { taskStatementRange: d.taskStatementRange.trim() }
+                : {}),
+            };
+          })
+      : outline && outline.examDomains.length > 0
+        ? [...outline.examDomains]
+            .sort(
+              (a, b) =>
+                a.displayOrder - b.displayOrder ||
+                a.domainId.localeCompare(b.domainId)
+            )
+            .map((d) => ({
+              domainId: d.domainId,
+              code: `D${d.displayOrder}`,
+              title: d.title,
+              plainLine: d.title,
+              weightPercent: d.weightPercent,
+              displayOrder: d.displayOrder,
+            }))
+        : undefined;
+
+  const contractTsById = new Map(
+    (contract?.taskStatements ?? []).map((ts) => [ts.taskStatementId, ts])
+  );
   const domainObjectives: Record<string, CourseOverviewObjective[]> = {};
   const domainTopics: Record<string, CourseOverviewTopic[]> = {};
   let lessonCount = 0;
   let topicTestCount = 0;
   for (const domain of outline?.examDomains ?? []) {
-    domainObjectives[domain.domainId] = domain.taskStatements.map((ts) => ({
-      taskStatementId: ts.taskStatementId,
-      title: ts.title,
-    }));
+    domainObjectives[domain.domainId] = domain.taskStatements.map((ts) => {
+      const learnerLabel =
+        ts.learnerLabel?.trim() ||
+        contractTsById.get(ts.taskStatementId)?.learner_label?.trim() ||
+        null;
+      return {
+        taskStatementId: ts.taskStatementId,
+        title: ts.title,
+        ...(learnerLabel ? { learnerLabel } : {}),
+      };
+    });
     domainTopics[domain.domainId] = domain.topics.map((topic) => {
       lessonCount += topic.lessons.length;
       topicTestCount += topic.topicTests.length;
@@ -170,6 +247,48 @@ export default async function CourseOverviewPage(props?: {
   }
   const mockCount = outline?.mockExams.length ?? 0;
 
+  const prerequisiteShortName = contract?.prerequisiteExamCode
+    ? getExamRegistryEntry(contract.prerequisiteExamCode).shortName
+    : null;
+  const examInfo: CourseOverviewExamInfo | undefined = contract
+    ? {
+        examCode: resolvedExamCode,
+        fullName: contract.fullName,
+        shortName: contract.shortName,
+        referenceCode: resolvedExamCode.toUpperCase(),
+        guideVersion:
+          outline?.course.examGuideVersion?.trim() || contract.guideVersion,
+        prerequisiteShortName,
+        questionsPerMock: contract.mockShape.questionsPerMock,
+        scoredQuestionsPerMock: contract.mockShape.scoredQuestionsPerMock,
+        unscoredQuestions:
+          typeof contract.unscoredQuestions === 'number'
+            ? contract.unscoredQuestions
+            : Math.max(
+                0,
+                contract.mockShape.questionsPerMock -
+                  contract.mockShape.scoredQuestionsPerMock
+              ),
+        scenariosEnabled: contract.mockShape.scenariosEnabled,
+        scenariosPerMock: contract.mockShape.scenariosEnabled
+          ? contract.mockShape.scenariosPerMock
+          : null,
+        totalScenarioArchetypes: contract.mockShape.scenariosEnabled ? 6 : null,
+        allowsMultipleResponse: contract.mockShape.allowsMultipleResponse,
+        timeLimitMinutes: contract.mockShape.timeLimitMinutes,
+        feeUsd: contract.feeUsd,
+        verifiedLanguages: contract.verifiedLanguages ?? [],
+        exclusions:
+          contract.overviewExclusions ?? contract.offLimitsPolicy.aboutExamExclusions,
+        defaultCounts: {
+          lessons: contract.inventory.lessons,
+          topicTests: contract.inventory.topicTests,
+          mockExams: contract.mockShape.mockExams,
+        },
+        usesExamObjectives: resolvedExamCode === 'ccar-f',
+      }
+    : undefined;
+
   return (
     <CourseOverviewView
       isAuthenticated={Boolean(learner)}
@@ -179,6 +298,8 @@ export default async function CourseOverviewPage(props?: {
       openExams={openCourseOptions}
       guestLessonId={guestLessonId}
       sharedLessonIds={sharedLessonIds}
+      domains={domains}
+      examInfo={examInfo}
       primaryAction={
         home
           ? {

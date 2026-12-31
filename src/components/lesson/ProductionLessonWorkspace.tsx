@@ -5736,6 +5736,8 @@ export function ProductionLessonWorkspace({
             lock={assessmentLock}
             checking={checkingLock}
             onCheckAgain={() => void checkAssessmentLockStatus()}
+            pageExamCode={resolvedExamCode}
+            openCourseCount={openExams?.length ?? 1}
           />
         )}
 

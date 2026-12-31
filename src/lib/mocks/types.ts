@@ -134,6 +134,17 @@ export interface MockExamSummaryDTO {
   activeAttempt: ActiveAssessmentAttemptSummary | null;
 }
 
+export interface MockExamIndexExamDisplayDTO {
+  examCode: string;
+  shortName: string;
+  questionsPerMock: number;
+  timeLimitMinutes: number;
+  unscoredQuestions: number;
+  contractMockCount: number;
+  domainPlainLines: Record<string, string>;
+  domainShortLabels: Record<string, string>;
+}
+
 export interface MockExamIndexDTO {
   learnerId: string;
   contentReleaseId: string | null;
@@ -142,6 +153,7 @@ export interface MockExamIndexDTO {
   readinessGaps: MockReadinessGapDTO[];
   openReviewFlags: OpenReviewFlagDTO[];
   practicedScenarioArchetypes?: string[];
+  examDisplay?: MockExamIndexExamDisplayDTO;
   mocks: MockExamSummaryDTO[];
 }
 

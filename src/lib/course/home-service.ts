@@ -80,7 +80,9 @@ import {
 } from './exam-urls';
 import {
   compareTopicTestsForDisplay,
+  formatActiveAttemptDisplayName,
   formatActiveAttemptPlainTitle,
+  formatCrossExamResumeButtonLabel,
   formatLearnerTitle,
   formatMockExamName,
   formatTopicTestName,
@@ -100,6 +102,8 @@ export interface ActiveAttemptInput {
   formId: string;
   formKind: 'topic_test' | 'mock_exam';
   topicId?: string | null;
+  examId?: string | null;
+  examShortName?: string | null;
   title: string;
   expiresAt?: string | null;
   remainingSeconds?: number | null;
@@ -183,6 +187,8 @@ export interface CourseHomeTopicSummaryDTO {
   title: string;
   summary: string;
   displayOrder: number;
+  studyPosition?: number;
+  studyTotal?: number;
   taskStatementIds: string[];
   totalLessons: number;
   completedLessons: number;
@@ -203,6 +209,7 @@ export interface CourseHomeExamDomainDTO {
   code: string;
   title: string;
   plainLine: string;
+  shortLabel?: string;
   weightPercent: number;
   displayOrder: number;
   taskStatementRange: string;
@@ -244,9 +251,13 @@ export interface CourseHomeDTO {
   course: {
     courseId: string;
     title: string;
+    shortName?: string;
     examCode: string;
     examGuideVersion: string;
     summary: string;
+    questionsPerMock?: number;
+    timeLimitMinutes?: number;
+    contractMockCount?: number;
   };
   primaryAction: CourseHomePrimaryActionDTO;
   openReviewFlags: OpenReviewFlagDTO[];
@@ -349,6 +360,7 @@ export interface TopicDetailDTO {
     code: string;
     title: string;
     plainLine?: string;
+    shortLabel?: string;
     weightPercent: number;
     displayOrder: number;
   };
@@ -1410,9 +1422,12 @@ function resolveFallbackCourseHomePrimaryAction(
   // Priority 0 (#32/#35): active unassisted Topic Test or Mock Exam attempt
   if (activeAttempt) {
     const isMock = activeAttempt.formKind === 'mock_exam';
-    const formattedTitle = formatActiveAttemptPlainTitle(activeAttempt, {
-      examDomains,
-      mockExams: orderedMocks,
+    const formattedTitle = formatActiveAttemptDisplayName({
+      activeAttempt,
+      outline: { examDomains, mockExams: orderedMocks },
+      targetExamCode: effectiveExamCode,
+      openCourseCount: input.openExamCount ?? 1,
+      alwaysCleanTitle: true,
     });
     const resolvedTopicId = resolveActiveAttemptTopicId(activeAttempt, examDomains);
     const description = isMock
@@ -2295,6 +2310,7 @@ export function buildMergedExamDomains(
     contract?: ExamContract | null;
     showExamParam?: boolean;
     sharedLessonIds?: ReadonlySet<string> | null;
+    topicStudyOrder?: readonly string[] | null;
   }
 ): CourseHomeExamDomainDTO[] {
   const effectiveExamCode: ExamCode =
@@ -2431,7 +2447,8 @@ export function buildMergedExamDomains(
     domainId: string;
     code: string | null;
     title: string;
-    plainLabel: string | null;
+    plainLine: string | null;
+    shortLabel: string | null;
     weightPercent: number;
     displayOrder: number;
     plannedTopicCount: number;
@@ -2448,7 +2465,10 @@ export function buildMergedExamDomains(
             domainId: d.domainId,
             code: d.code?.trim() || null,
             title: d.title,
-            plainLabel: d.plainLabel?.trim() || null,
+            plainLine: d.plainLabel.trim()
+              ? d.plainLine?.trim() || d.plainLabel.trim()
+              : null,
+            shortLabel: d.shortLabel?.trim() || null,
             weightPercent: d.weightPercent,
             displayOrder: d.displayOrder,
             plannedTopicCount:
@@ -2467,7 +2487,8 @@ export function buildMergedExamDomains(
             domainId: d.domainId,
             code: null,
             title: d.title,
-            plainLabel: null,
+            plainLine: null,
+            shortLabel: null,
             weightPercent: d.weightPercent,
             displayOrder: d.displayOrder,
             plannedTopicCount: 0,
@@ -2486,13 +2507,14 @@ export function buildMergedExamDomains(
 
     const domainTitle = live?.title ?? spec.title;
     const displayOrder = live?.displayOrder ?? spec.displayOrder;
-    const plainLine = spec.plainLabel || domainTitle;
+    const plainLine = spec.plainLine || domainTitle;
 
     merged.push({
       domainId: spec.domainId,
       code: spec.code ?? `D${displayOrder}`,
       title: domainTitle,
       plainLine,
+      ...(spec.shortLabel ? { shortLabel: spec.shortLabel } : {}),
       weightPercent: live?.weightPercent ?? spec.weightPercent,
       displayOrder,
       taskStatementRange: spec.taskStatementRange,
@@ -2512,6 +2534,36 @@ export function buildMergedExamDomains(
       openReviewFlags: domainOpenFlags,
       topics,
     });
+  }
+
+  const effectiveTopicStudyOrder =
+    options?.topicStudyOrder ?? outline?.course.topicStudyOrder ?? null;
+  const areaOrderedTopicIds = merged.flatMap((d) => d.topics.map((t) => t.topicId));
+  if (
+    areaOrderedTopicIds.length > 0 &&
+    effectiveTopicStudyOrder &&
+    effectiveTopicStudyOrder.length > 0
+  ) {
+    const studyOrdered = collectStudyOrderedTopics(merged, effectiveTopicStudyOrder);
+    const studyOrderDiffers =
+      studyOrdered.length === areaOrderedTopicIds.length &&
+      studyOrdered.some((entry, idx) => entry.topic.topicId !== areaOrderedTopicIds[idx]);
+    if (studyOrderDiffers) {
+      const totalTopics = studyOrdered.length;
+      const positionByTopicId = new Map<string, number>();
+      studyOrdered.forEach((entry, idx) => {
+        positionByTopicId.set(entry.topic.topicId, idx + 1);
+      });
+      for (const domain of merged) {
+        for (const topic of domain.topics) {
+          const pos = positionByTopicId.get(topic.topicId);
+          if (pos !== undefined) {
+            topic.studyPosition = pos;
+            topic.studyTotal = totalTopics;
+          }
+        }
+      }
+    }
   }
 
   return merged;
@@ -2999,6 +3051,7 @@ export async function getCourseHomeForLearner(
       contract,
       showExamParam: includeExamParam,
       sharedLessonIds,
+      topicStudyOrder,
     }
   );
   const mockExams = buildMockExamSummaries(
@@ -3144,6 +3197,12 @@ export async function getCourseHomeForLearner(
             formId: liveActiveAttempt.formId,
             formKind: liveActiveAttempt.formKind,
             topicId: resolvedActiveAttemptTopicId,
+            ...(liveActiveAttempt.examId
+              ? { examId: liveActiveAttempt.examId as ExamCode }
+              : {}),
+            ...(liveActiveAttempt.examShortName
+              ? { examShortName: liveActiveAttempt.examShortName }
+              : {}),
             title: formattedActiveAttemptTitle ?? liveActiveAttempt.title,
             resumeUrl: attemptHref(liveActiveAttempt.attemptId),
             startedAt: now.toISOString(),
@@ -3179,12 +3238,20 @@ export async function getCourseHomeForLearner(
     course: {
       courseId: outline?.course.courseId ?? fallbackCourse.courseId,
       title: outline?.course.title ?? fallbackCourse.title,
+      ...(contract?.shortName ? { shortName: contract.shortName } : {}),
       examCode: outline?.course.examCode ?? fallbackCourse.examCode,
       examGuideVersion:
         outline?.course.examGuideVersion ?? fallbackCourse.examGuideVersion,
       summary: outline?.course.summary?.trim()
         ? outline.course.summary
         : fallbackCourse.summary,
+      ...(contract
+        ? {
+            questionsPerMock: contract.mockShape.questionsPerMock,
+            timeLimitMinutes: contract.mockShape.timeLimitMinutes,
+            contractMockCount: contract.mockShape.mockExams,
+          }
+        : {}),
     },
     primaryAction,
     openReviewFlags,
@@ -3224,6 +3291,7 @@ export interface ResolveTopicDetailPrimaryActionInput {
   mastery: Pick<MasterySummaryDTO, 'band'>;
   activeAttempt?: ActiveAssessmentAttemptSummary | null;
   examCode?: ExamCode;
+  openExamCount?: number;
   showExamParam?: boolean;
 }
 
@@ -3254,10 +3322,11 @@ export function resolveTopicDetailPrimaryAction(
         ));
     return {
       kind: 'resume_attempt',
-      ctaLabel:
-        activeAttempt.formKind === 'mock_exam'
-          ? 'Resume mock exam'
-          : 'Resume topic test',
+      ctaLabel: formatCrossExamResumeButtonLabel({
+        activeAttempt,
+        targetExamCode: input.examCode ?? 'ccar-f',
+        openCourseCount: input.openExamCount ?? 1,
+      }),
       ctaHref:
         activeAttempt.resumeUrl ||
         attemptHref(activeAttempt.attemptId),
@@ -3833,6 +3902,7 @@ export async function getTopicDetailForLearner(
     mastery: topicMastery,
     activeAttempt,
     examCode: effectiveExamCode,
+    openExamCount: options?.openExams?.length ?? 1,
     showExamParam,
   });
 
@@ -3871,7 +3941,13 @@ export async function getTopicDetailForLearner(
       domainId: matchedDomain.domainId,
       code: contractDomain?.code?.trim() || `D${matchedDomain.displayOrder}`,
       title: matchedDomain.title,
-      plainLine: contractDomain?.plainLabel?.trim() || matchedDomain.title,
+      plainLine:
+        contractDomain?.plainLine?.trim() ||
+        contractDomain?.plainLabel?.trim() ||
+        matchedDomain.title,
+      ...(contractDomain?.shortLabel?.trim()
+        ? { shortLabel: contractDomain.shortLabel.trim() }
+        : {}),
       weightPercent: matchedDomain.weightPercent,
       displayOrder: matchedDomain.displayOrder,
     },

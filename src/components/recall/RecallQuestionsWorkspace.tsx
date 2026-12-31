@@ -875,6 +875,8 @@ export function RecallQuestionsWorkspace({
           lock={assessmentLock}
           checking={checkingLock}
           onCheckAgain={() => void checkAssessmentLock()}
+          pageExamCode={resolvedExamCode}
+          openCourseCount={openExams?.length ?? 1}
         />
       )}
 

@@ -419,10 +419,17 @@ export function buildMockReadinessGaps(params: {
   }
 
   for (const flag of openReviewFlags) {
+    const plainLine = flag.learnerLabel?.trim();
+    const gapLabel =
+      effectiveExamCode !== 'ccar-f'
+        ? plainLine
+          ? `${flag.taskStatementTitle} · ${plainLine}`
+          : flag.taskStatementTitle
+        : `Exam objective ${flag.taskStatementId}: ${flag.taskStatementTitle}`;
     gaps.push({
       kind: 'open_review_flag',
       id: `ts:${flag.taskStatementId}`,
-      label: `Exam objective ${flag.taskStatementId}: ${flag.taskStatementTitle}`,
+      label: gapLabel,
       detail: `Review suggested (${flag.lastCorrect}/${flag.lastTotal} · ${formatAccuracyPct(
         flag.lastAccuracyPct
       )}) in ${formatLearnerTitle(flag.topicTitle)}`,
@@ -725,6 +732,38 @@ export async function getMockExamsIndexForLearner(
     });
   }
 
+  const domainPlainLines: Record<string, string> = {};
+  const domainShortLabels: Record<string, string> = {};
+  for (const domain of contract?.examDomains ?? []) {
+    const plain = domain.plainLine?.trim() || domain.plainLabel?.trim();
+    if (plain) {
+      domainPlainLines[domain.domainId] = plain;
+    }
+    const short = domain.shortLabel?.trim();
+    if (short) {
+      domainShortLabels[domain.domainId] = short;
+    }
+  }
+  const examDisplay = contract
+    ? {
+        examCode,
+        shortName: contract.shortName,
+        questionsPerMock: contract.mockShape.questionsPerMock,
+        timeLimitMinutes: contract.mockShape.timeLimitMinutes,
+        unscoredQuestions:
+          typeof contract.unscoredQuestions === 'number'
+            ? contract.unscoredQuestions
+            : Math.max(
+                0,
+                contract.mockShape.questionsPerMock -
+                  contract.mockShape.scoredQuestionsPerMock
+              ),
+        contractMockCount: contract.mockShape.mockExams,
+        domainPlainLines,
+        domainShortLabels,
+      }
+    : undefined;
+
   const dto: MockExamIndexDTO = {
     learnerId,
     contentReleaseId: releaseId ?? outline?.contentReleaseId ?? null,
@@ -733,6 +772,7 @@ export async function getMockExamsIndexForLearner(
     readinessGaps,
     openReviewFlags,
     practicedScenarioArchetypes: mockResultsSummary.practicedScenarioArchetypes,
+    ...(examDisplay ? { examDisplay } : {}),
     mocks,
   };
 

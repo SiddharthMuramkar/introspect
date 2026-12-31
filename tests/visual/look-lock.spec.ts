@@ -2743,6 +2743,67 @@ test.describe('Look-lock visual capture suite', () => {
         examGroup.getByRole('button', { name: 'Demo – Foundations' })
       ).not.toHaveAttribute('aria-current', 'true');
       await captureViewportPage(page, captureDir, viewportId, 'account-menu-two-courses');
+
+      // 4. `course-two-courses` (#224): returning part-way learner on AF Course with 2 open Courses
+      await signInVisualLearner(page, {
+        workosUserId: `visual_partway_${viewportId}`,
+        email: 'visual-partway@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = 'ccar-f'
+          WHERE workos_user_id = $1`,
+        [`visual_partway_${viewportId}`]
+      );
+      await page.goto('/course?exam=ccar-f');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#exam-domains-heading')).toHaveText('Architect – Foundations');
+      await expect(page.getByTestId('mock-exams-summary')).toContainText('60 questions · 120 min');
+      await captureFullPage(page, captureDir, viewportId, 'course-two-courses');
+
+      // 5. `mocks-two-courses` (#224): returning part-way learner on AF Mock Exams (0 mocks taken, accordions closed)
+      await page.goto('/mocks?exam=ccar-f');
+      await expect(page.getByTestId('mock-exams-index-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('mock-exams-index-view')).toContainText(
+        'Four full-length practice exams for Architect – Foundations. Each is 60 questions in 120 minutes, without the Tutor.'
+      );
+      const mockIndexDetails = page.locator('details');
+      for (let i = 0; i < (await mockIndexDetails.count()); i += 1) {
+        await expect(mockIndexDetails.nth(i)).toHaveJSProperty('open', false);
+      }
+      await captureFullPage(page, captureDir, viewportId, 'mocks-two-courses');
+
+      // 6. `about-exam-two-courses` (#224): returning part-way learner on AF About the exam (all accordions closed)
+      await page.goto('/course/overview?exam=ccar-f');
+      await expect(page.getByTestId('course-overview-hero')).toBeVisible({ timeout: 15_000 });
+      const overviewDetails = page.locator('details');
+      for (let i = 0; i < (await overviewDetails.count()); i += 1) {
+        await expect(overviewDetails.nth(i)).toHaveJSProperty('open', false);
+      }
+      await captureFullPage(page, captureDir, viewportId, 'about-exam-two-courses');
+
+      // 7. `course-eight-areas` (#224): fresh learner on demo-f Course (6-color 8-area bar, demof-d3 open, Topic 1 of 2)
+      await signInVisualLearner(page, {
+        workosUserId: `visual_new_${viewportId}`,
+        email: 'visual-learner@example.com',
+      });
+      await page.goto('/course?exam=demo-f');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#exam-domains-heading')).toHaveText('Demo – Foundations');
+      await expect(page.getByTestId('course-home-overview-card')).toContainText(
+        "What's in Demo – Foundations"
+      );
+      await expect(page.getByTestId('course-home-overview-card')).toContainText(
+        'Full 70-question mock exams'
+      );
+      await expect(page.getByTestId('exam-domain-demof-d3')).toHaveJSProperty('open', true);
+      await expect(page.getByTestId('exam-domain-demof-d3')).toContainText(
+        'Topic 1 of 2 · 1 lesson · 1 test'
+      );
+      for (let d = 1; d <= 8; d += 1) {
+        await expect(page.getByTestId(`exam-domain-jump-demof-d${d}`)).toBeVisible();
+      }
+      await captureFullPage(page, captureDir, viewportId, 'course-eight-areas');
     } finally {
       await phase2Pool.query(`DELETE FROM active_release WHERE singleton_id = 90`).catch(() => {});
       await phase2Pool.end();

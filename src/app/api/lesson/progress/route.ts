@@ -4,6 +4,10 @@ import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  buildRequestAssessmentLockPayload,
+  extractBodyLockHints,
+} from '@/lib/assessments/lock-error-context';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { getLessonProgress, getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
@@ -166,7 +170,15 @@ export async function POST(request: Request) {
   try {
     const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
     if (!lockCheck.ok) {
-      return NextResponse.json(lockCheck.payload, { status: 403 });
+      const hints = await extractBodyLockHints(request);
+      const payload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+        explicitExam: hints.exam,
+        sessionId: hints.sessionId,
+      });
+      return NextResponse.json(payload, { status: 403 });
     }
   } catch (err) {
     if (isNeonOutageError(err)) {
