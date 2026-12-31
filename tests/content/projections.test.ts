@@ -23,6 +23,7 @@ import {
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+const DEMO_F_FIXTURE_DIR = path.resolve(process.cwd(), 'content/fixtures/demo-f');
 
 const FORBIDDEN_JSON_KEYS = [
   'item_keys',
@@ -410,6 +411,39 @@ describe('Explicit public read projections & secret-leakage defense-in-depth (re
       }
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('Issue #221: returns public projection for multiple-response demof-tt-multi without leaking correct_option_ids, item_keys, or flaw types', async () => {
+    await publishRelease({
+      dir: DEMO_F_FIXTURE_DIR,
+      exam: 'demo-f',
+      releaseId: 'rel-proj-demof-mr-v1',
+      namespace: 'ns-proj-demof-mr-v1',
+      actor: 'test',
+      databaseUrl: db.connectionString,
+      releaseProfile: 'fixture_slice',
+    });
+
+    const multiForm = await getPublicAssessmentForm(
+      pool,
+      'demof-tt-multi',
+      'rel-proj-demof-mr-v1'
+    );
+    expect(multiForm).not.toBeNull();
+    expect(multiForm?.formId).toBe('demof-tt-multi');
+    expect(multiForm?.topicId).toBe('demof-topic-beta');
+    expect(multiForm?.items).toHaveLength(1);
+    expect(multiForm?.items[0].itemId).toBe('demof-q-multi-01');
+    expect(multiForm?.items[0].options).toHaveLength(4);
+    for (const opt of multiForm!.items[0].options) {
+      expect(Object.keys(opt).sort()).toEqual(['displayOrder', 'optionId', 'textMarkdown']);
+    }
+
+    assertSerializedDtoHasNoForbiddenKeys(multiForm);
+    const json = JSON.stringify(multiForm);
+    for (const flaw of DISTRACTOR_FLAW_TYPES) {
+      expect(json, `demof-tt-multi projection leaked flaw_type "${flaw}"`).not.toContain(flaw);
     }
   });
 });

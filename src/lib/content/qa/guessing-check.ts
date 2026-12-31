@@ -766,7 +766,8 @@ export function evaluateReleaseGuessingChecks(
           optionId: o.option_id,
           text: o.text_markdown,
         })),
-        correctOptionIds: [item.answer_key.correct_option_id],
+        correctOptionIds:
+          item.answer_key.correct_option_ids ?? [item.answer_key.correct_option_id],
       }));
     allTopicTestQuestions.push(...questions);
     const cap = computeGuessingCapForSet({ kind: 'topic_test', questions, guessingCap });
@@ -802,7 +803,8 @@ export function evaluateReleaseGuessingChecks(
           optionId: o.option_id,
           text: o.text_markdown,
         })),
-        correctOptionIds: [item.answer_key.correct_option_id],
+        correctOptionIds:
+          item.answer_key.correct_option_ids ?? [item.answer_key.correct_option_id],
       });
     }
     allMockExamQuestions.push(...questions);

@@ -1554,4 +1554,78 @@ describe('Draft validation gating & zero-import official-urls.ts (#204)', () => 
       ).toBe(true);
     }
   });
+
+  it('Issue #221: validates prefixed multiple-response items on demo-f and fails closed on unregistered non-ccar-f exams', async () => {
+    // demo-f content fixture with demof-tt-multi (allowsMultipleResponse: true) loads cleanly
+    const demoLoaded = await loadContentRelease({
+      dir: path.join(PUBLIC_CONTENT_DIR, 'fixtures/demo-f'),
+      requireApprovals: true,
+    });
+    const multiTest = demoLoaded.topicTests.find((t) => t.form_id === 'demof-tt-multi');
+    expect(multiTest?.items[0].item_id).toBe('demof-q-multi-01');
+    expect(multiTest?.items[0].pick_count).toBe(2);
+
+    // Unregistered production exam (e.g. ccdv-f, no contract registered) MUST fail closed
+    const ccdvDir = await createPrefixedSubsetReleaseDir({
+      examCodeRaw: 'CCDV-F',
+      prefixStem: 'ccdvf',
+      domainCount: 8,
+    });
+    await fsPromises.mkdir(path.join(ccdvDir, 'topic-tests'), { recursive: true });
+    await writeYaml(path.join(ccdvDir, 'topic-tests/ccdvf-tt-mr.yaml'), {
+      form_id: 'ccdvf-tt-mr',
+      stable_form_id: 'ccdvf-tt-mr',
+      form_kind: 'topic_test',
+      form_role: 'end_of_topic',
+      topic_id: 'ccdvf-topic-1',
+      title: 'Topic Test: Multi Response Contract Check',
+      slug: 'ccdvf-tt-mr',
+      display_order: 1,
+      description: 'Verifies fail-closed multiple-response contract gate.',
+      items: [
+        {
+          item_id: 'ccdvf-q-mr-01',
+          content_version: 1,
+          slot_id: 'ccdvf-slot-mr-01',
+          primary_task_statement_id: 'ccdvf-ts-1',
+          secondary_task_statement_ids: [],
+          difficulty: 'applied',
+          pick_count: 2,
+          stem_markdown:
+            'Which two practices keep streamed responses accurate when assembling text chunks? Choose two.',
+          source_refs: [],
+          status: 'active',
+          options: [
+            { option_id: 'opt_k7m2p9x4', text_markdown: 'Append each text delta cleanly.', distractor_flaw_type: null },
+            { option_id: 'opt_r3v8n5q2', text_markdown: 'Skip error frames silently.', distractor_flaw_type: 'broken_error_or_escalation_handling' },
+            { option_id: 'opt_m9c4w6t8', text_markdown: 'Finish reading on message_stop.', distractor_flaw_type: null },
+            { option_id: 'opt_z2h6b8j5', text_markdown: 'Parse frames via invented opcode.', distractor_flaw_type: 'invented_or_misnamed_mechanic' },
+          ],
+          answer_key: {
+            correct_option_id: 'opt_k7m2p9x4',
+            correct_option_ids: ['opt_k7m2p9x4', 'opt_m9c4w6t8'],
+            per_option_rationales: {
+              opt_k7m2p9x4: 'Appending each delta preserves ordered response text.',
+              opt_r3v8n5q2: 'Skipping error frames drops stream failures.',
+              opt_m9c4w6t8: 'message_stop marks stream completion cleanly.',
+              opt_z2h6b8j5: 'No such invented opcode exists on SSE streams.',
+            },
+            explanation_summary: 'Append deltas in order and finish cleanly on message_stop.',
+            grading_source_refs: [
+              { ref_type: 'doc_slug', ref_value: 'platform/messages-streaming', scope_constraint: 'standard' },
+            ],
+          },
+        },
+      ],
+    });
+    const rawManifest = parseYaml(
+      await fsPromises.readFile(path.join(ccdvDir, 'release-manifest.yaml'), 'utf8')
+    ) as Record<string, unknown>;
+    rawManifest.topic_tests = ['topic-tests/ccdvf-tt-mr.yaml'];
+    await writeYaml(path.join(ccdvDir, 'release-manifest.yaml'), rawManifest);
+
+    await expect(
+      loadContentRelease({ dir: ccdvDir, requireApprovals: false })
+    ).rejects.toThrow(/allowsMultipleResponse/i);
+  });
 });

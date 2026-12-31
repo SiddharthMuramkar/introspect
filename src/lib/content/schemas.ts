@@ -1544,15 +1544,176 @@ export const GradedOptionSchema = z
 export const ItemAnswerKeySchema = z
   .object({
     correct_option_id: OpaqueOptionIdSchema,
+    correct_option_ids: z.array(OpaqueOptionIdSchema).optional(),
     per_option_rationales: z.record(z.string(), z.string().trim().min(8)),
     explanation_summary: z.string().trim().min(10),
     grading_source_refs: z.array(SourceRefSchema).min(1),
   })
   .strict();
 
+const PICK_WORD_TO_COUNT: Readonly<Record<string, number>> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+};
+
+const MULTIPLE_RESPONSE_PICK_RANGE_RE =
+  /\b(?:choose|select|pick)\s+(?:(?:the|any|all|exactly|which|best|correct|right|valid|applicable|appropriate)\s+){0,2}(?:one|two|three|four|five|[1-9])\s*(?:or|to|-|–)\s*(?:one|two|three|four|five|[1-9])\b/i;
+
+const MULTIPLE_RESPONSE_PICK_INSTRUCTION_RE =
+  /\b(?:choose|select|pick)\s+(?:(?:the|any|all|exactly|which|best|correct|right|valid|applicable|appropriate)\s+){0,2}(one|two|three|four|five|[1-9])\b/gi;
+
+/**
+ * Validates that a Multiple-Response Question stem explicitly instructs the learner
+ * to choose/select/pick `two`/`2` (for `pick_count: 2`) or `three`/`3` (for `pick_count: 3`),
+ * case-insensitive, without omitting or contradicting `pick_count`.
+ * Returns `null` when valid, or an error description when invalid.
+ */
+export function validateMultipleResponseStemPickCount(
+  stem: string,
+  pickCount: 2 | 3
+): string | null {
+  const plain = stem.replace(/[*_`~]/g, '');
+  if (MULTIPLE_RESPONSE_PICK_RANGE_RE.test(plain)) {
+    return `Multiple-response stem uses an ambiguous pick-count range instead of matching pick_count: ${pickCount}`;
+  }
+  const matchedCounts = new Set<number>();
+  MULTIPLE_RESPONSE_PICK_INSTRUCTION_RE.lastIndex = 0;
+  for (const match of plain.matchAll(MULTIPLE_RESPONSE_PICK_INSTRUCTION_RE)) {
+    const raw = match[1].toLowerCase();
+    const count = PICK_WORD_TO_COUNT[raw] ?? Number(raw);
+    if (Number.isInteger(count)) {
+      matchedCounts.add(count);
+    }
+  }
+  for (const found of matchedCounts) {
+    if (found !== pickCount) {
+      return `Multiple-response stem pick-count instruction (${found}) contradicts pick_count: ${pickCount}`;
+    }
+  }
+  if (!matchedCounts.has(pickCount)) {
+    const expectedPhrase = pickCount === 2 ? 'two (2)' : 'three (3)';
+    return `Multiple-response stem must explicitly instruct learners to choose/select/pick ${expectedPhrase} options to match pick_count: ${pickCount}`;
+  }
+  return null;
+}
+
+export interface MultipleResponseStructureIssue {
+  path: Array<string | number>;
+  message: string;
+}
+
+/**
+ * Shared structural validator for Multiple-Response Question invariants, used both by
+ * Zod (`refineGradedItem`) and defense-in-depth QA (`validator.ts`) on DB-rebuilt items.
+ */
+export function validateMultipleResponseItemStructure(item: {
+  item_id: string;
+  pick_count?: number;
+  stem_markdown: string;
+  options: ReadonlyArray<{ option_id: string; distractor_flaw_type?: string | null }>;
+  answer_key: {
+    correct_option_id: string;
+    correct_option_ids?: ReadonlyArray<string>;
+  };
+}): MultipleResponseStructureIssue[] {
+  const issues: MultipleResponseStructureIssue[] = [];
+  const hasPickCount = item.pick_count !== undefined;
+  const hasCorrectIds = item.answer_key.correct_option_ids !== undefined;
+
+  if (hasPickCount !== hasCorrectIds) {
+    issues.push({
+      path: hasPickCount ? ['answer_key', 'correct_option_ids'] : ['pick_count'],
+      message:
+        'Multiple-response items must declare both pick_count and answer_key.correct_option_ids together (single-answer items must omit both)',
+    });
+    return issues;
+  }
+  if (!hasPickCount || !hasCorrectIds) {
+    return issues;
+  }
+
+  const pickCount = item.pick_count!;
+  const correctIds = item.answer_key.correct_option_ids!;
+
+  if (pickCount !== 2 && pickCount !== 3) {
+    issues.push({
+      path: ['pick_count'],
+      message: `pick_count must be 2 or 3 (found ${pickCount}); omit pick_count on single-answer items`,
+    });
+  }
+
+  if (correctIds.length !== pickCount) {
+    issues.push({
+      path: ['answer_key', 'correct_option_ids'],
+      message: `answer_key.correct_option_ids length (${correctIds.length}) must equal pick_count (${pickCount})`,
+    });
+  }
+
+  const optionIndexById = new Map<string, number>();
+  for (let i = 0; i < item.options.length; i++) {
+    if (!optionIndexById.has(item.options[i].option_id)) {
+      optionIndexById.set(item.options[i].option_id, i);
+    }
+  }
+
+  const seenCorrect = new Set<string>();
+  let prevIdx = -1;
+  for (let i = 0; i < correctIds.length; i++) {
+    const cid = correctIds[i];
+    if (seenCorrect.has(cid)) {
+      issues.push({
+        path: ['answer_key', 'correct_option_ids', i],
+        message: `Duplicate option_id "${cid}" in answer_key.correct_option_ids`,
+      });
+      continue;
+    }
+    seenCorrect.add(cid);
+
+    const optIdx = optionIndexById.get(cid);
+    if (optIdx === undefined) {
+      issues.push({
+        path: ['answer_key', 'correct_option_ids', i],
+        message: `answer_key.correct_option_ids[${i}] ("${cid}") does not match any option_id`,
+      });
+    } else {
+      if (optIdx <= prevIdx) {
+        issues.push({
+          path: ['answer_key', 'correct_option_ids', i],
+          message: `answer_key.correct_option_ids must be listed in authored option order ("${cid}" appears out of order)`,
+        });
+      }
+      prevIdx = optIdx;
+    }
+  }
+
+  if (correctIds.length > 0 && item.answer_key.correct_option_id !== correctIds[0]) {
+    issues.push({
+      path: ['answer_key', 'correct_option_id'],
+      message: `answer_key.correct_option_id ("${item.answer_key.correct_option_id}") must equal answer_key.correct_option_ids[0] ("${correctIds[0]}")`,
+    });
+  }
+
+  if (pickCount === 2 || pickCount === 3) {
+    const stemErr = validateMultipleResponseStemPickCount(item.stem_markdown, pickCount);
+    if (stemErr) {
+      issues.push({
+        path: ['stem_markdown'],
+        message: stemErr,
+      });
+    }
+  }
+
+  return issues;
+}
+
 function refineGradedItem(
   val: {
     item_id: string;
+    pick_count?: 2 | 3;
+    stem_markdown: string;
     supersedes?: z.infer<typeof SupersedesSchema>;
     primary_task_statement_id: string;
     secondary_task_statement_ids: string[];
@@ -1624,9 +1785,20 @@ function refineGradedItem(
     });
   }
 
+  for (const mrIssue of validateMultipleResponseItemStructure(val)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: mrIssue.path,
+      message: mrIssue.message,
+    });
+  }
+
+  const correctOptionIdSet = new Set<string>(
+    val.answer_key.correct_option_ids ?? [val.answer_key.correct_option_id]
+  );
   for (let i = 0; i < val.options.length; i++) {
     const opt = val.options[i];
-    const isCorrect = opt.option_id === val.answer_key.correct_option_id;
+    const isCorrect = correctOptionIdSet.has(opt.option_id);
     const hasFlaw = opt.distractor_flaw_type !== null && opt.distractor_flaw_type !== undefined;
     if (isCorrect && hasFlaw) {
       ctx.addIssue({
@@ -1681,6 +1853,13 @@ const BaseGradedItemFields = {
   primary_task_statement_id: TaskStatementIdSchema,
   secondary_task_statement_ids: z.array(TaskStatementIdSchema).default([]),
   difficulty: z.enum(ITEM_DIFFICULTIES),
+  pick_count: z
+    .number()
+    .int()
+    .refine((v): v is 2 | 3 => v === 2 || v === 3, {
+      message: 'pick_count must be 2 or 3 (omit pick_count on single-answer items)',
+    })
+    .optional(),
   stem_markdown: z.string().trim().min(10),
   source_refs: z.array(SourceRefSchema).default([]),
   teaching_steps: z.array(TeachingStepRefSchema).min(1).max(2).optional(),
@@ -2032,10 +2211,34 @@ export const BlindSolveRecordSchema = z
     reviewer: z.string().trim().min(1),
     solved_at: IsoTimestampSchema,
     selected_option_id: OpaqueOptionIdSchema,
+    selected_option_ids: z.array(OpaqueOptionIdSchema).min(1).max(3).optional(),
     blind_solve_status: z.enum(['agreed', 'disagreement']),
     notes: z.string().trim().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.selected_option_ids !== undefined) {
+      const seen = new Set<string>();
+      for (let i = 0; i < val.selected_option_ids.length; i++) {
+        const oid = val.selected_option_ids[i];
+        if (seen.has(oid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['selected_option_ids', i],
+            message: `Duplicate option_id "${oid}" in blind-solve selected_option_ids`,
+          });
+        }
+        seen.add(oid);
+      }
+      if (val.selected_option_id !== val.selected_option_ids[0]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['selected_option_id'],
+          message: `selected_option_id ("${val.selected_option_id}") must equal selected_option_ids[0] ("${val.selected_option_ids[0]}")`,
+        });
+      }
+    }
+  });
 
 export type BlindSolveRecordDocument = z.infer<typeof BlindSolveRecordSchema>;
 
@@ -2059,9 +2262,40 @@ export const ContentApprovalSchema = z
     blind_solver: z.string().trim().min(1).optional(),
     blind_solved_at: IsoTimestampSchema.optional(),
     blind_solve_selected_option_id: OpaqueOptionIdSchema.optional(),
+    blind_solve_selected_option_ids: z.array(OpaqueOptionIdSchema).min(1).max(3).optional(),
     adjudications: z.array(AdjudicationRecordSchema).default([]),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.blind_solve_selected_option_ids !== undefined) {
+      const seen = new Set<string>();
+      for (let i = 0; i < val.blind_solve_selected_option_ids.length; i++) {
+        const oid = val.blind_solve_selected_option_ids[i];
+        if (seen.has(oid)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['blind_solve_selected_option_ids', i],
+            message: `Duplicate option_id "${oid}" in blind_solve_selected_option_ids`,
+          });
+        }
+        seen.add(oid);
+      }
+      if (!val.blind_solve_selected_option_id) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['blind_solve_selected_option_id'],
+          message:
+            'blind_solve_selected_option_id is required and must equal blind_solve_selected_option_ids[0] when blind_solve_selected_option_ids is set',
+        });
+      } else if (val.blind_solve_selected_option_id !== val.blind_solve_selected_option_ids[0]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['blind_solve_selected_option_id'],
+          message: `blind_solve_selected_option_id ("${val.blind_solve_selected_option_id}") must equal blind_solve_selected_option_ids[0] ("${val.blind_solve_selected_option_ids[0]}")`,
+        });
+      }
+    }
+  });
 
 export type ContentApprovalDocument = z.infer<typeof ContentApprovalSchema>;
 
