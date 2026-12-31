@@ -23,7 +23,7 @@ lessons:
   # Position 1: ccdvf-measure-your-app
   - lessons/ccdvf-test-and-debug/ccdvf-measure-your-app.yaml
   # Position 2: ccdvf-read-a-trace
-  #trace# - lessons/ccdvf-test-and-debug/ccdvf-read-a-trace.yaml
+  - lessons/ccdvf-test-and-debug/ccdvf-read-a-trace.yaml
   # Position 3: ccdvf-fix-a-prompt
   #prompt# - lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
@@ -83,16 +83,16 @@ widget_assets:
   - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_2_twin.yaml
   - assets/ccdvf-test-and-debug/ccdvf_measure_app_quiz_3_twin.yaml
   # ccdvf-read-a-trace
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_failure_name_check.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_parcel_lab.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_no_action_walk.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_label_fix_check.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_1.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_1_twin.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2_twin.yaml
-  #trace# - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3_twin.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_failure_name_check.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_parcel_lab.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_no_action_walk.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_label_fix_check.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_1.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_1_twin.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2_twin.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3_twin.yaml
   # ccdvf-fix-a-prompt
   #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_shared_cause_check.yaml
   #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_one_change_walk.yaml

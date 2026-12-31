@@ -99,35 +99,35 @@ differences:
     doc_slug: platform/develop-tests
     checked_date: "2026-12-31"
 
-  #trace# - id: ccdvf-diff-safety-refusal
-  #trace#   domain_id: ccdvf-d4
-  #trace#   exam_objective: ccdvf-failure-mode-diagnosis
-  #trace#   situation: "Recovering from a refusal"
-  #trace#   exam_guide_says: "Refusal is one failure mode."
-  #trace#   today_says: "A safety refusal is a normal 200. Drop that turn, then reword or switch models."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_3_talk_without_action
-  #trace#   step_number: 3
-  #trace#   doc_title: "Refusals and fallback troubleshooting"
-  #trace#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
-  #trace#   doc_slug: platform/refusals-and-fallback-troubleshooting
-  #trace#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-safety-refusal
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-failure-mode-diagnosis
+    situation: "Recovering from a refusal"
+    exam_guide_says: "Refusal is one failure mode."
+    today_says: "A safety refusal is a normal 200. Reword or drop that turn, or switch models."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_3_talk_without_action
+    step_number: 3
+    doc_title: "Refusals and fallback troubleshooting"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+    doc_slug: platform/refusals-and-fallback-troubleshooting
+    checked_date: "2026-12-31"
 
-  #trace# - id: ccdvf-diff-sampling-parameters
-  #trace#   domain_id: ccdvf-d4
-  #trace#   exam_objective: ccdvf-failure-mode-diagnosis
-  #trace#   situation: "Fixing inconsistent output"
-  #trace#   exam_guide_says: "Know sampling and non-determinism."
-  #trace#   today_says: "API version 2026-10-21 returns a 400 for temperature, top_p and top_k. No other setting replaces them."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_4_changing_answers
-  #trace#   step_number: 4
-  #trace#   doc_title: "Migrating to API version 2026-10-21"
-  #trace#   doc_url: https://platform.claude.com/docs/en/api/migration-2026-10-21
-  #trace#   doc_slug: platform/api-migration-2026-10-21
-  #trace#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-sampling-parameters
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-failure-mode-diagnosis
+    situation: "Fixing inconsistent output"
+    exam_guide_says: "Know sampling and non-determinism."
+    today_says: "API version 2026-10-21 returns a 400 for temperature, top_p and top_k. No other setting replaces them."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_4_changing_answers
+    step_number: 4
+    doc_title: "Migrating to API version 2026-10-21"
+    doc_url: https://platform.claude.com/docs/en/api/migration-2026-10-21
+    doc_slug: platform/api-migration-2026-10-21
+    checked_date: "2026-12-31"
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
