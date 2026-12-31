@@ -1218,7 +1218,7 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           `${course.examCode} warnings`
         ).toHaveLength(0);
         expect(report.summary.lessons, `${course.examCode} lessons`).toBe(
-          course.expectedLessonCount
+          course.expectedLessonCount + course.expectedSharedLessonCount
         );
         if (course.examCode === 'ccar-f') {
           expect(report.summary.widgetAssets).toBeGreaterThanOrEqual(79);

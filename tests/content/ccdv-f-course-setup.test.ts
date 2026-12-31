@@ -9,6 +9,7 @@ import { computeGuessingCapForSet } from '@/lib/content/qa/guessing-check';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import type { ReleaseProfile } from '@/lib/content/qa/types';
 import { validateContentRelease } from '@/lib/content/qa/validator';
+import { selectStepSources, summarizeStepSources } from '@/lib/content/step-sources';
 import { CCDV_F_EXAM_GUIDE_PDF_URL } from '@/lib/lesson/official-urls';
 import { createInMemoryPineconeAdapter } from '@/lib/testing/adapters';
 import { CCDV_F_NAMESPACE, buildCcdvFFixtureChunks } from '../helpers/ccdv-f-corpus-fixture';
@@ -197,6 +198,108 @@ const GOLDEN_QUERIES = [
     ['anthropic-research/building-effective-agents', 'exam-guide/ccdv-f-v1.1'],
     'workflow',
   ],
+  [
+    'ccdvf_q11_request_fields',
+    'Where do the system prompt and the earlier conversation turns go in a Messages API request?',
+    ['platform/working-with-messages'],
+    'system',
+  ],
+  [
+    'ccdvf_q12_files_api_blocks',
+    'Which content block takes a file_id from the Files API for a PDF, an image, or a dataset for code execution?',
+    ['platform/files'],
+    'container_upload',
+  ],
+  [
+    'ccdvf_q13_max_tokens_field',
+    'What does the max_tokens body parameter of Create a Message limit?',
+    ['platform/messages-create'],
+    'max_tokens',
+  ],
+  [
+    'ccdvf_q14_pause_turn_continue',
+    'How do I continue a paused server tool turn such as web search after pause_turn?',
+    ['platform/server-tools', 'platform/handling-stop-reasons'],
+    'pause_turn',
+  ],
+  [
+    'ccdvf_q15_image_sources',
+    'Which image sources can a vision request use, and should the image come before the text?',
+    ['platform/vision'],
+    'base64',
+  ],
+  [
+    'ccdvf_q16_pdf_limits',
+    'What are the PDF support limits on pages, request size, and password-protected files?',
+    ['platform/pdf-support'],
+    'pages',
+  ],
+  [
+    'ccdvf_q17_stream_events',
+    'In what order do streaming events such as content_block_delta, message_delta, and message_stop arrive?',
+    ['platform/streaming'],
+    'message_stop',
+  ],
+  [
+    'ccdvf_q18_run_streamed_tool_calls',
+    'When is it safe to run strict tool calls from a stream that ends with message_stop?',
+    ['platform/strict-tool-use'],
+    'message_stop',
+  ],
+  [
+    'ccdvf_q19_streaming_refusal',
+    'How does a stream end when a safety classifier stops it with a streaming refusal?',
+    ['platform/handle-streaming-refusals'],
+    'refusal',
+  ],
+  [
+    'ccdvf_q20_sdk_stream_error',
+    'Does the SDK retry an error that arrives in a stream, and which error.type should I check?',
+    ['platform/handle-errors', 'platform/errors'],
+    'error.type',
+  ],
+  [
+    'ccdvf_q21_error_statuses',
+    'What do the HTTP error statuses 400, 429, 504, and 529 mean, and how many times does the SDK retry?',
+    ['platform/errors'],
+    'overloaded_error',
+  ],
+  [
+    'ccdvf_q22_retry_after_spend_cap',
+    'How do I tell a rate limit with retry-after from the monthly spend cap on a 429?',
+    ['platform/rate-limits', 'platform/errors'],
+    'retry-after',
+  ],
+  [
+    'ccdvf_q23_server_side_fallback',
+    'Does server-side fallback run after a rate limit or an overload, or only after a refusal?',
+    ['platform/server-side-fallback'],
+    'overload',
+  ],
+  [
+    'ccdvf_q24_fallback_model_chain',
+    'How does a fallback model chain in Claude Code react when the primary model is overloaded?',
+    ['claude-code/model-config'],
+    'fallback',
+  ],
+  [
+    'ccdvf_q25_refusal_response',
+    'What does a declined request with stop_reason refusal and status 200 look like, and how do I get an answer from another model?',
+    ['platform/refusals-and-fallback'],
+    'refusal',
+  ],
+  [
+    'ccdvf_q26_refusal_symptoms',
+    'How do I fix an empty response or a repeated refusal that no fallback retried?',
+    ['platform/refusals-and-fallback-troubleshooting'],
+    'refusal',
+  ],
+  [
+    'ccdvf_q27_tool_result_instructions',
+    'Why does Claude decline when my app puts its own instructions inside a tool_result?',
+    ['platform/troubleshooting-tool-use'],
+    'tool_result',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -305,7 +408,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 7 pages and the 10 golden queries', () => {
+  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -325,6 +428,44 @@ describe('Developer Foundations contract (#232)', () => {
       [
         'anthropic-research/building-effective-agents',
         'https://www.anthropic.com/research/building-effective-agents',
+      ],
+      [
+        'platform/working-with-messages',
+        'https://platform.claude.com/docs/en/build-with-claude/working-with-messages',
+      ],
+      ['platform/files', 'https://platform.claude.com/docs/en/build-with-claude/files'],
+      ['platform/messages-create', 'https://platform.claude.com/docs/en/api/messages/create'],
+      ['platform/server-tools', 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools'],
+      ['platform/vision', 'https://platform.claude.com/docs/en/build-with-claude/vision'],
+      ['platform/pdf-support', 'https://platform.claude.com/docs/en/build-with-claude/pdf-support'],
+      ['platform/streaming', 'https://platform.claude.com/docs/en/build-with-claude/streaming'],
+      [
+        'platform/strict-tool-use',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use',
+      ],
+      [
+        'platform/handle-streaming-refusals',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals',
+      ],
+      ['platform/handle-errors', 'https://platform.claude.com/docs/en/api/handle-errors'],
+      ['platform/errors', 'https://platform.claude.com/docs/en/api/errors'],
+      ['platform/rate-limits', 'https://platform.claude.com/docs/en/api/rate-limits'],
+      [
+        'platform/server-side-fallback',
+        'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback',
+      ],
+      ['claude-code/model-config', 'https://code.claude.com/docs/en/model-config'],
+      [
+        'platform/refusals-and-fallback',
+        'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback',
+      ],
+      [
+        'platform/refusals-and-fallback-troubleshooting',
+        'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting',
+      ],
+      [
+        'platform/troubleshooting-tool-use',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
       ],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
@@ -397,6 +538,29 @@ describe('Developer Foundations public Course folder (#232)', () => {
     }
   });
 
+  it('adapts the Shared Lessons 1.1.1 and 1.1.2 and leaves no unlisted mention of the exam (#233)', async () => {
+    const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
+    const shared = loaded.lessons.filter((l) => l.sharedCopy);
+    expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
+      ['topic-1-1-lesson-1', 1],
+      ['topic-1-1-lesson-2', 5],
+    ]);
+    for (const { lesson, sharedCopy } of shared) {
+      const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;
+      const texts = [
+        ...teaching_beats.flatMap((b) => [
+          b.target_concept,
+          b.check_goal ?? '',
+          ...b.exam_traps,
+          b.learner.explain,
+          ...b.learner.starters,
+        ]),
+        ...(checked_facts ?? []).flatMap((f) => [f.wrong_belief, f.fact]),
+      ].map((text) => text.replace('(the exam says *deterministic*)', ''));
+      expect(texts.filter((text) => /\bexam\b/i.test(text)), lesson.lesson_id).toEqual([]);
+    }
+  });
+
   it('passes public-only validation', async () => {
     const report = await validateContentRelease({
       publicDir: COURSE_DIR,
@@ -421,14 +585,23 @@ describe('Release gates on Developer Foundations (#232)', () => {
         chunksByNamespace: { [CCDV_F_NAMESPACE]: chunks },
       }),
       enforceLatencyGate: false,
-      stepSources: async () => [],
+      stepSources: async (index) =>
+        summarizeStepSources(
+          await selectStepSources(
+            loaded.lessons.map((l) => l.sharedCopy?.effectiveLesson ?? l.lesson),
+            CCDV_F_NAMESPACE,
+            index,
+            { examCode: 'ccdv-f', guideVersion: '1.1', contract }
+          )
+        ),
     });
     return report.blockers;
   }
 
   it('skips every inventory count while the Course is hidden and requires them all to open it', async () => {
     const hidden = await gateCodes(await load(), 'hidden_course');
-    expect(hidden).toEqual([]);
+    // Approvals live in the private repo, so every Lesson lacks one here. Nothing else may block.
+    expect(hidden.filter((b) => b.code !== 'GATE2_MISSING_APPROVAL')).toEqual([]);
 
     const full = new Set((await gateCodes(await load(), 'full_course')).map((b) => b.code));
     for (const code of [

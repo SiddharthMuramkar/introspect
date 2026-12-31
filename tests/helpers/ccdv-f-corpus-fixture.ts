@@ -111,7 +111,7 @@ export function buildCcdvFGuideLayoutText(): string {
   return pages.map((lines) => [...lines, '', RUNNING_HEADER].join('\n')).join('\n\f');
 }
 
-/** Short made-up pages for the 6 core docs. Headings give each chunk a valid section anchor. */
+/** Short made-up pages for every doc but the guide. Headings give each chunk a valid section anchor. */
 const CORE_DOC_MARKDOWN: Readonly<Record<string, string>> = {
   'agent-sdk/agent-loop': `# Agent loop
 
@@ -149,10 +149,213 @@ Preserve the assistant \`tool_use\` blocks in the history, and match each \`tool
 
 A developer should use a fixed workflow when the steps are known, and an autonomous agent loop when they are not.
 `,
+  // Topic 1: ccdvf-requests (#233)
+  'platform/working-with-messages': `# Using the Messages API
+
+## Multiple conversational turns
+
+Send the earlier conversation turns again in every Messages API request. The system prompt goes in the top-level \`system\` field.
+`,
+  'platform/files': `# Files API
+
+## File types and content blocks
+
+Point to an uploaded file by its \`file_id\`: a PDF in a \`document\` block, an image in an \`image\` block, and a dataset for code execution in a \`container_upload\` block.
+`,
+  'platform/messages-create': `# Create a Message
+
+## Body parameters
+
+The body parameter \`max_tokens\` limits how much Claude may write in one message.
+`,
+  'platform/server-tools': `# Server tools
+
+## The server-side loop and pause\\_turn
+
+To continue a paused server tool turn, such as a long web search, send the \`pause_turn\` reply back unchanged with the same tools.
+`,
+  'platform/vision': `# Vision
+
+## Send images to Claude
+
+A vision request can use three image sources: \`base64\` data, a \`url\`, or a \`file_id\`. Put the image before the text.
+`,
+  'platform/pdf-support': `# PDF support
+
+## Check PDF requirements
+
+PDF support has limits on the request size and the number of pages, and refuses password-protected files.
+`,
+  'platform/streaming': `# Streaming messages
+
+## Event types
+
+Streaming events arrive in order: \`message_start\`, then \`content_block_start\`, \`content_block_delta\` and \`content_block_stop\` for each block, then \`message_delta\` and a final \`message_stop\`.
+`,
+  'platform/strict-tool-use': `# Strict tool use
+
+## Streaming strict tool calls
+
+It is safe to run strict tool calls only when the stream ends with \`message_stop\` and the stop reason is \`tool_use\`.
+`,
+  'platform/handle-streaming-refusals': `# Streaming refusals
+
+## What you’ll see
+
+When a safety classifier stops a stream, the streaming refusal closes it in the normal way, with no error event.
+`,
+  'platform/handle-errors': `# Handle errors
+
+## Handle an error in a stream
+
+The SDK does not retry an error that arrives in a stream. Check its \`error.type\`, because the status is still 200.
+`,
+  'platform/errors': `# Claude API errors
+
+## HTTP errors
+
+The HTTP error statuses include 400 \`invalid_request_error\`, 429 \`rate_limit_error\`, 504 \`timeout_error\` and 529 \`overloaded_error\`. The SDK retries a failed request two times by default.
+`,
+  'platform/rate-limits': `# Claude API rate limits
+
+## Reaching your spend cap
+
+Tell the monthly spend cap from a rate limit on a 429: a rate limit has a \`retry-after\` header, and the spend cap has none.
+`,
+  'platform/server-side-fallback': `# Server-side fallback
+
+## What server-side fallback does
+
+Server-side fallback runs only after a refusal. A rate limit or an overload comes back as usual.
+`,
+  'claude-code/model-config': `# Model configuration
+
+## Fallback model chains
+
+When the primary model is overloaded, Claude Code can switch to the next model in the fallback model chain.
+`,
+  'platform/refusals-and-fallback': `# Refusals and fallback
+
+## What you’ll see
+
+A declined request has the status 200 and the \`stop_reason\` \`refusal\`. Get an answer from another model.
+`,
+  'platform/refusals-and-fallback-troubleshooting': `# Refusals and fallback troubleshooting
+
+## A benign request was declined
+
+An empty response or a repeated refusal has a fix: check the \`refusal\` first, then retry on a fallback model.
+`,
+  'platform/troubleshooting-tool-use': `# Troubleshooting tool use
+
+## Claude flags tool results as prompt injection
+
+Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
+`,
 };
 
 /**
- * Runs the real ingest path for `ccdv-f` over all 7 seeded docs with a fixture fetcher and a
+ * Real section headings of the pages, checked 2026-12-31, that Lessons may cite. The text is made up.
+ * A section too short for its own chunk is missing here, because the live index has no key for it.
+ */
+const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
+  'platform/handling-stop-reasons': [
+    'Quick reference',
+    'max\\_tokens',
+    'pause\\_turn',
+    'refusal',
+    'model\\_context\\_window\\_exceeded',
+    'Always check stop\\_reason',
+    'Handle truncated responses gracefully',
+    'Implement retry logic for pause\\_turn',
+    'Stop reasons versus errors',
+    'Streaming considerations',
+  ],
+  'platform/handle-tool-calls': ['Handling errors with is\\_error'],
+  'platform/how-tool-use-works': [
+    'User-defined tools (client-executed)',
+    'Server-executed tools',
+    'The agentic loop (client tools)',
+    'The server-side loop',
+  ],
+  'platform/working-with-messages': [
+    'Basic request and response',
+    'System role in messages',
+    'Prefilling Claude’s response',
+  ],
+  'platform/files': [
+    'How the Files API works',
+    'Using a file in messages',
+    'Working with other file formats',
+    'Storage limits',
+    'File expiration',
+    'Error handling',
+  ],
+  'platform/messages-create': ['Headers', 'Returns'],
+  'platform/server-tools': [
+    'The server\\_tool\\_use block',
+    'Mixing server tools and client tools in one turn',
+  ],
+  'platform/vision': [
+    'Base64-encoded image example',
+    'URL-based image example',
+    'Files API image example',
+    'Request limits',
+    'Supported formats',
+    'Resolution and token cost',
+    'Limitations',
+  ],
+  'platform/pdf-support': ['How PDF support works', 'Estimate your costs'],
+  'platform/streaming': [
+    'Ping events',
+    'Error events',
+    'Input JSON delta',
+    'Thinking delta',
+    'Streaming request with tool use',
+    'Claude 4.6 and later',
+    'Error recovery best practices',
+    'If the request enables Resumable Messages',
+  ],
+  'platform/strict-tool-use': ['When a call doesn’t match'],
+  'platform/handle-streaming-refusals': ['What to do'],
+  'platform/handle-errors': ['Catch errors by kind', 'Handle a specific error code'],
+  'platform/errors': [
+    'Retries',
+    'Request size limits',
+    'Error shapes',
+    'Error codes',
+    'SDK error types',
+    'Request ID',
+    'Long requests',
+    'Prefill not supported',
+  ],
+  'platform/rate-limits': [
+    'Spend limits',
+    'Setting your own spend limit',
+    'Rate limits',
+    'Ramp limits',
+    'Response headers',
+  ],
+  'platform/server-side-fallback': ['When to use server-side fallback', 'Considerations'],
+  'claude-code/model-config': ['Automatic model fallback'],
+  'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
+  'platform/refusals-and-fallback-troubleshooting': [
+    'Fallback is set up, and a refusal still came back',
+  ],
+};
+
+/** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */
+const padding = (heading: string) => `Made-up text for the section "${heading}". `.repeat(12);
+
+function buildDocMarkdown(docSlug: string): string {
+  const sections = (CITABLE_HEADINGS[docSlug] ?? []).map(
+    (heading) => `## ${heading}\n\n${padding(heading)}\n`
+  );
+  return [`${CORE_DOC_MARKDOWN[docSlug]}\n${padding(docSlug)}\n`, ...sections].join('\n');
+}
+
+/**
+ * Runs the real ingest path for `ccdv-f` over the guide and all its docs with a fixture fetcher and a
  * capturing transport, so nothing touches the network or Pinecone.
  */
 export async function buildCcdvFFixtureChunks(): Promise<{
@@ -165,7 +368,7 @@ export async function buildCcdvFFixtureChunks(): Promise<{
     namespace: CCDV_F_NAMESPACE,
     fetcher: {
       fetchExamGuidePdfText: async () => buildCcdvFGuideLayoutText(),
-      fetchMarkdown: async (entry) => CORE_DOC_MARKDOWN[entry.docSlug],
+      fetchMarkdown: async (entry) => buildDocMarkdown(entry.docSlug),
     },
     transport: {
       upsertDocuments: async (batch) => {

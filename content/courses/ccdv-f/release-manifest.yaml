@@ -1,13 +1,18 @@
 # Developer – Foundations (CCDV-F v1.1) release manifest.
 # Add each Topic's files under its own comment in study order, so that Topic branches rebase cleanly.
 # Turn an empty list (`[]`) into a block list with its first entry.
-# `shared_lessons` stays out until it has an entry, because the schema rejects an empty file list.
 schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
 lessons: []
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
+  # Position 2: ccdvf-build-a-request
+  #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
+  # Position 3: ccdvf-read-a-stream
+  #stream# - lessons/ccdvf-requests/ccdvf-read-a-stream.yaml
+  # Position 4: ccdvf-handle-api-errors
+  #errors# - lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
@@ -20,6 +25,39 @@ lessons: []
   # Topic 11: ccdvf-security (Keeping an app safe)
 widget_assets: []
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
+  # ccdvf-build-a-request
+  #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_photo_lab.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_file_routes.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_reply_walkthrough.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_quiz_1.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_quiz_2.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_quiz_3.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_quiz_1_twin.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_quiz_2_twin.yaml
+  #request# - assets/ccdvf-requests/ccdvf_request_quiz_3_twin.yaml
+  # ccdvf-read-a-stream
+  #stream# - assets/ccdvf-requests/ccdvf_stream_first_events.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_end_lab.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_tool_json.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_recovery_lab.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_quiz_1.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_quiz_2.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_quiz_3.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_quiz_1_twin.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_quiz_2_twin.yaml
+  #stream# - assets/ccdvf-requests/ccdvf_stream_quiz_3_twin.yaml
+  # ccdvf-handle-api-errors
+  #errors# - assets/ccdvf-requests/ccdvf_errors_first_move.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_wait_lab.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_way_out_lab.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_refusal.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_1.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_2.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_3.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_1_twin.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_2_twin.yaml
+  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_3_twin.yaml
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
@@ -30,6 +68,7 @@ widget_assets: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
+shared_lessons: shared-lessons.yaml
 topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml

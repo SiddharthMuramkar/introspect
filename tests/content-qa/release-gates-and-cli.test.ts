@@ -1139,7 +1139,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         requireApprovals: false,
       });
       expect(loadedPublic.lessons, `${course.examCode} lesson count`).toHaveLength(
-        course.expectedLessonCount
+        course.expectedLessonCount + course.expectedSharedLessonCount
       );
 
       // Build a dense 20-chunk-per-document corpus covering every curated official document

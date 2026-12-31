@@ -29,9 +29,12 @@ export interface CourseSweepEntry {
   readonly syllabusRelPath: string;
   readonly lessonsDirRel: string;
   readonly assetsDirRel: string;
+  /** Lessons in this Course's own folder. A Shared Lesson is swept with its Home Course. */
   readonly expectedLessonCount: number;
   readonly expectedStepCount: number;
   readonly expectedTwinCount: number;
+  /** Lessons that `shared-lessons.yaml` adds to a loaded release of this Course. */
+  readonly expectedSharedLessonCount: number;
   readonly expectsRealPrivateFiles: boolean;
   readonly isHidden: boolean;
   readonly isTestOnly: boolean;
@@ -51,12 +54,23 @@ export const CCAR_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: 38,
   expectedStepCount: 152,
   expectedTwinCount: 114,
+  expectedSharedLessonCount: 0,
   expectsRealPrivateFiles: true,
   isHidden: false,
   isTestOnly: false,
   e2eReleasePrefix: 'rel-e2e-ccar-f',
   e2eNamespacePrefix: 'ns-e2e-ccar-f',
 } as const;
+
+/** Every own Lesson of `ccdv-f` in study order. Each one has 4 Steps and 3 recall twins. */
+export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
+  // Topic 1: ccdvf-requests, position 2
+  //#request# 'ccdvf-build-a-request',
+  // Topic 1: ccdvf-requests, position 3
+  //#stream# 'ccdvf-read-a-stream',
+  // Topic 1: ccdvf-requests, position 4
+  //#errors# 'ccdvf-handle-api-errors',
+];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   examCode: 'ccdv-f',
@@ -67,9 +81,10 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   syllabusRelPath: 'content/courses/ccdv-f/syllabus.yaml',
   lessonsDirRel: 'content/courses/ccdv-f/lessons',
   assetsDirRel: 'content/courses/ccdv-f/assets',
-  expectedLessonCount: 0,
-  expectedStepCount: 0,
-  expectedTwinCount: 0,
+  expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
+  expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
+  expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
+  expectedSharedLessonCount: 2,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,
@@ -89,6 +104,7 @@ export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: 1,
   expectedStepCount: 4,
   expectedTwinCount: 3,
+  expectedSharedLessonCount: 0,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: true,
@@ -237,6 +253,13 @@ export function readCourseManifestFileList(
     lessons: Array.isArray(parsed?.lessons) ? parsed.lessons.map(String) : [],
     widgetAssets: Array.isArray(parsed?.widget_assets) ? parsed.widget_assets.map(String) : [],
   };
+}
+
+/** The Lessons of a loaded release that live in the Course's own folder. */
+export function ownLessonsOf<T extends { sharedCopy?: unknown }>(release: {
+  lessons: readonly T[];
+}): T[] {
+  return release.lessons.filter((bundle) => !bundle.sharedCopy);
 }
 
 export function walkCourseYamlFiles(dirAbs: string): string[] {

@@ -1,7 +1,9 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   CCAR_F_COURSE_SWEEP_ENTRY,
   CCDV_F_COURSE_SWEEP_ENTRY,
+  CCDV_F_OWN_LESSON_IDS,
   DEMO_F_COURSE_SWEEP_ENTRY,
   getSweepCourseByCode,
   isCourseRegistryTestAdapterEnabled,
@@ -27,19 +29,18 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
     expect(walkCourseYamlFiles(lessonsDir)).toHaveLength(38);
   });
 
-  it('lists ccdv-f everywhere as a hidden Course with no Lessons yet and no private files', () => {
+  it('lists ccdv-f everywhere as a hidden Course with its own Lessons in study order and no private files', () => {
     expect(CCDV_F_COURSE_SWEEP_ENTRY).toMatchObject({
       examCode: 'ccdv-f',
-      expectedLessonCount: 0,
-      expectedStepCount: 0,
-      expectedTwinCount: 0,
+      expectedSharedLessonCount: 2,
       expectsRealPrivateFiles: false,
       isHidden: true,
       isTestOnly: false,
     });
-    expect(readCourseManifestFileList(CCDV_F_COURSE_SWEEP_ENTRY).lessons).toEqual([]);
+    const lessonFiles = readCourseManifestFileList(CCDV_F_COURSE_SWEEP_ENTRY).lessons;
+    expect(lessonFiles.map((file) => path.basename(file, '.yaml'))).toEqual(CCDV_F_OWN_LESSON_IDS);
     const { lessonsDir } = resolveCourseSweepPaths(CCDV_F_COURSE_SWEEP_ENTRY);
-    expect(walkCourseYamlFiles(lessonsDir)).toEqual([]);
+    expect(walkCourseYamlFiles(lessonsDir)).toHaveLength(CCDV_F_OWN_LESSON_IDS.length);
   });
 
   it('registers demo-f only when test-adapter gate is enabled and never in production or preview', () => {

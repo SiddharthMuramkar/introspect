@@ -121,7 +121,7 @@ describe('Checked facts in the full validator (#156)', () => {
         requireApprovals: false,
       });
       expect(loaded.lessons, `${course.examCode} lesson count`).toHaveLength(
-        course.expectedLessonCount
+        course.expectedLessonCount + course.expectedSharedLessonCount
       );
 
       const report = runDraftPrQaOnLoadedRelease(loaded, {
