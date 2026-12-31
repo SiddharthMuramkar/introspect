@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  isQuestionTouched,
+  normalizeSelectedOptionIds,
+  sameAnswer,
+  sameOptionIdSelection,
+} from '@/lib/assessments/multi-response';
+import {
   isEntryAnswerConfirmed,
   isEntryFlagConfirmed,
   markAttemptOfflineEntryConfirmed,
@@ -16,6 +22,55 @@ import type {
 
 export type LocalResponseMap = Record<number, AttemptResponseStateDTO>;
 
+/**
+ * Builds the exact JSON body for `PUT /api/attempts/[attemptId]/responses/[itemPosition]`.
+ *
+ * - Single-answer (`isMultiResponse` falsy): keeps today's exact wire shape
+ *   (`{ sequenceRev, selectedOptionId, answerUpdatedAtMs? }`) with NO `selectedOptionIds` key.
+ * - Multiple-response (`isMultiResponse: true`): sends both `selectedOptionId`
+ *   (mirrored first ID or `null`) and `selectedOptionIds` (normalized A–D list or `null`).
+ * - Flag updates remain independent (`{ sequenceRev, flagged, flagUpdatedAtMs? }`).
+ */
+export function buildSaveResponseRequestBody(
+  kind: 'answer' | 'flag',
+  payload: {
+    selectedOptionId?: string | null;
+    selectedOptionIds?: readonly string[] | null;
+    isMultiResponse?: boolean;
+    flagged?: boolean;
+    sequenceRev: number;
+    answerUpdatedAtMs?: number | null;
+    flagUpdatedAtMs?: number | null;
+  },
+  orderedOptionIds?: readonly string[]
+): Record<string, unknown> {
+  const requestBody: Record<string, unknown> = {
+    sequenceRev: payload.sequenceRev,
+  };
+  if (kind === 'answer') {
+    if (payload.isMultiResponse) {
+      const normalizedIds = normalizeSelectedOptionIds(
+        payload.selectedOptionIds,
+        payload.selectedOptionId,
+        orderedOptionIds
+      );
+      requestBody.selectedOptionId = normalizedIds?.[0] ?? null;
+      requestBody.selectedOptionIds = normalizedIds;
+    } else {
+      requestBody.selectedOptionId = payload.selectedOptionId ?? null;
+    }
+    if (typeof payload.answerUpdatedAtMs === 'number') {
+      requestBody.answerUpdatedAtMs = payload.answerUpdatedAtMs;
+    }
+  } else {
+    requestBody.flagged = Boolean(payload.flagged);
+    if (typeof payload.flagUpdatedAtMs === 'number') {
+      requestBody.flagUpdatedAtMs = payload.flagUpdatedAtMs;
+    }
+  }
+  return requestBody;
+}
+
 function getAnswerTs(resp: { answerUpdatedAtMs?: number | null } | undefined): number | null {
   return typeof resp?.answerUpdatedAtMs === 'number' && Number.isFinite(resp.answerUpdatedAtMs)
     ? resp.answerUpdatedAtMs
@@ -26,6 +81,34 @@ function getFlagTs(resp: { flagUpdatedAtMs?: number | null } | undefined): numbe
   return typeof resp?.flagUpdatedAtMs === 'number' && Number.isFinite(resp.flagUpdatedAtMs)
     ? resp.flagUpdatedAtMs
     : null;
+}
+
+function getOrderedOptionIds(item: AttemptItemDTO | undefined): string[] | undefined {
+  return item?.options.map((o) => o.optionId);
+}
+
+function getResponseSelection(
+  resp:
+    | {
+        selectedOptionId?: string | null;
+        selectedOptionIds?: readonly string[] | null;
+      }
+    | undefined,
+  orderedOptionIds?: readonly string[]
+): string[] | null {
+  return normalizeSelectedOptionIds(
+    resp?.selectedOptionIds,
+    resp?.selectedOptionId,
+    orderedOptionIds
+  );
+}
+
+function storedSelectionOrderDiffers(
+  rawSelectedOptionIds: readonly string[] | null | undefined,
+  normalized: string[] | null
+): boolean {
+  if (!Array.isArray(rawSelectedOptionIds)) return false;
+  return !sameOptionIdSelection(rawSelectedOptionIds, normalized ?? []);
 }
 
 /**
@@ -45,6 +128,7 @@ export function mergeServerItemsIntoResponses(
   confirmedAnswerPositions: number[];
   confirmedFlagPositions: number[];
   serverConfirmedOptions: Record<number, string | null>;
+  serverConfirmedOptionIds: Record<number, string[] | null>;
   changed: boolean;
 } {
   let changed = false;
@@ -53,14 +137,20 @@ export function mergeServerItemsIntoResponses(
   const confirmedAnswerPositions: number[] = [];
   const confirmedFlagPositions: number[] = [];
   const serverConfirmedOptions: Record<number, string | null> = {};
+  const serverConfirmedOptionIds: Record<number, string[] | null> = {};
 
   for (const item of freshItems) {
     const pos = item.itemPosition;
+    const orderedOptionIds = getOrderedOptionIds(item);
     const serverResp = item.response;
     const localResp = prev[pos];
     const localRev = localResp?.sequenceRev ?? 0;
 
-    serverConfirmedOptions[pos] = serverResp.selectedOptionId;
+    const serverSel = getResponseSelection(serverResp, orderedOptionIds);
+    const localSel = getResponseSelection(localResp, orderedOptionIds);
+
+    serverConfirmedOptions[pos] = serverSel?.[0] ?? null;
+    serverConfirmedOptionIds[pos] = serverSel;
 
     const serverAnsTs = getAnswerTs(serverResp);
     const localAnsTs = getAnswerTs(localResp);
@@ -70,7 +160,7 @@ export function mergeServerItemsIntoResponses(
     const useAnswerTs = serverAnsTs !== null || localAnsTs !== null;
     const useFlagTs = serverFlagTs !== null || localFlagTs !== null;
 
-    let nextSelectedOptionId = localResp?.selectedOptionId ?? null;
+    let nextSel: string[] | null = localSel;
     let nextAnsTs = localAnsTs;
     let answerConfirmedByServer = false;
     let answerChanged = false;
@@ -81,35 +171,45 @@ export function mergeServerItemsIntoResponses(
         (localAnsTs === null ||
           serverAnsTs > localAnsTs ||
           (serverAnsTs === localAnsTs &&
-            (serverResp.selectedOptionId === localResp?.selectedOptionId ||
-              serverResp.sequenceRev >= localRev)))
+            (sameAnswer(serverSel, localSel) || serverResp.sequenceRev >= localRev)))
       ) {
         if (
-          nextSelectedOptionId !== serverResp.selectedOptionId ||
-          nextAnsTs !== serverAnsTs
+          !sameAnswer(nextSel, serverSel) ||
+          nextAnsTs !== serverAnsTs ||
+          storedSelectionOrderDiffers(localResp?.selectedOptionIds, serverSel)
         ) {
           answerChanged = true;
         }
-        nextSelectedOptionId = serverResp.selectedOptionId;
+        nextSel = serverSel;
         nextAnsTs = serverAnsTs;
+        answerConfirmedByServer = true;
+      } else if (sameAnswer(serverSel, localSel)) {
+        if (storedSelectionOrderDiffers(localResp?.selectedOptionIds, serverSel)) {
+          answerChanged = true;
+        }
+        nextSel = serverSel;
         answerConfirmedByServer = true;
       }
     } else if (
       serverResp.sequenceRev > localRev ||
       (serverResp.sequenceRev > 0 &&
         serverResp.sequenceRev === localRev &&
-        serverResp.selectedOptionId !== localResp?.selectedOptionId)
+        !sameAnswer(serverSel, localSel))
     ) {
-      nextSelectedOptionId = serverResp.selectedOptionId;
+      nextSel = serverSel;
       answerConfirmedByServer = true;
       answerChanged = true;
     } else if (
-      serverResp.sequenceRev > 0 &&
-      serverResp.sequenceRev === localRev &&
-      serverResp.selectedOptionId === localResp?.selectedOptionId
+      (serverResp.sequenceRev > 0 &&
+        serverResp.sequenceRev === localRev &&
+        sameAnswer(serverSel, localSel)) ||
+      (serverResp.sequenceRev === 0 && localRev === 0) ||
+      sameAnswer(serverSel, localSel)
     ) {
-      answerConfirmedByServer = true;
-    } else if (serverResp.sequenceRev === 0 && localRev === 0) {
+      if (storedSelectionOrderDiffers(localResp?.selectedOptionIds, serverSel)) {
+        answerChanged = true;
+      }
+      nextSel = serverSel;
       answerConfirmedByServer = true;
     }
 
@@ -155,10 +255,12 @@ export function mergeServerItemsIntoResponses(
 
     const nextRev = Math.max(localRev, serverResp.sequenceRev);
     const revChanged = nextRev !== localRev;
+    const nextSelectedOptionId = nextSel?.[0] ?? null;
 
     if (answerChanged || flagChanged || revChanged) {
       next[pos] = {
         selectedOptionId: nextSelectedOptionId,
+        selectedOptionIds: nextSel,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: serverResp.updatedAt ?? localResp?.updatedAt ?? null,
@@ -182,6 +284,7 @@ export function mergeServerItemsIntoResponses(
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition: pos,
         selectedOptionId: nextSelectedOptionId,
+        selectedOptionIds: nextSel,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: serverResp.updatedAt ?? localResp?.updatedAt ?? new Date().toISOString(),
@@ -190,12 +293,14 @@ export function mergeServerItemsIntoResponses(
         flagUpdatedAtMs: nextFlagTs,
         answerConfirmed: answerConfirmedByServer,
         flagConfirmed: flagConfirmedByServer,
-        serverConfirmedOptionId: serverResp.selectedOptionId,
+        serverConfirmedOptionId: serverSel?.[0] ?? null,
+        serverConfirmedOptionIds: serverSel,
       });
     } else if (answerConfirmedByServer && flagConfirmedByServer && serverResp.sequenceRev > 0) {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, pos, serverResp.sequenceRev, {
         kind: 'both',
-        serverConfirmedOptionId: serverResp.selectedOptionId,
+        serverConfirmedOptionId: serverSel?.[0] ?? null,
+        serverConfirmedOptionIds: serverSel,
       });
     }
   }
@@ -206,6 +311,7 @@ export function mergeServerItemsIntoResponses(
     confirmedAnswerPositions,
     confirmedFlagPositions,
     serverConfirmedOptions,
+    serverConfirmedOptionIds,
     changed,
   };
 }
@@ -216,12 +322,15 @@ export function mergeServerItemsIntoResponses(
  */
 export function mergeStorageBufferIntoResponses(
   prev: LocalResponseMap,
-  buffer: AttemptOfflineBuffer
+  buffer: AttemptOfflineBuffer,
+  items?: readonly AttemptItemDTO[]
 ): {
   next: LocalResponseMap;
   confirmedPositions: number[];
   confirmedAnswerPositions: number[];
   confirmedFlagPositions: number[];
+  serverConfirmedOptions: Record<number, string | null>;
+  serverConfirmedOptionIds: Record<number, string[] | null>;
   changed: boolean;
 } {
   let changed = false;
@@ -229,6 +338,11 @@ export function mergeStorageBufferIntoResponses(
   const confirmedPositions: number[] = [];
   const confirmedAnswerPositions: number[] = [];
   const confirmedFlagPositions: number[] = [];
+  const serverConfirmedOptions: Record<number, string | null> = {};
+  const serverConfirmedOptionIds: Record<number, string[] | null> = {};
+  const orderedByPos = items
+    ? new Map<number, string[]>(items.map((item) => [item.itemPosition, item.options.map((o) => o.optionId)]))
+    : null;
 
   for (const entry of Object.values(buffer)) {
     if (
@@ -241,8 +355,25 @@ export function mergeStorageBufferIntoResponses(
       continue;
     }
     const pos = entry.itemPosition;
+    const orderedOptionIds = orderedByPos?.get(pos);
     const localResp = prev[pos];
     const localRev = localResp?.sequenceRev ?? 0;
+
+    const entrySel = getResponseSelection(entry, orderedOptionIds);
+    const localSel = getResponseSelection(localResp, orderedOptionIds);
+
+    if (
+      entry.serverConfirmedOptionIds !== undefined ||
+      entry.serverConfirmedOptionId !== undefined
+    ) {
+      const confirmedSel = normalizeSelectedOptionIds(
+        entry.serverConfirmedOptionIds,
+        entry.serverConfirmedOptionId,
+        orderedOptionIds
+      );
+      serverConfirmedOptions[pos] = confirmedSel?.[0] ?? null;
+      serverConfirmedOptionIds[pos] = confirmedSel;
+    }
 
     const entryAnsTs = getAnswerTs(entry);
     const localAnsTs = getAnswerTs(localResp);
@@ -256,11 +387,11 @@ export function mergeStorageBufferIntoResponses(
         entry.sequenceRev > localRev ||
         (entry.sequenceRev === localRev &&
           entry.confirmed &&
-          (entry.selectedOptionId !== localResp?.selectedOptionId ||
-            entry.flagged !== localResp?.flagged))
+          (!sameAnswer(entrySel, localSel) || entry.flagged !== localResp?.flagged))
       ) {
         next[pos] = {
-          selectedOptionId: entry.selectedOptionId,
+          selectedOptionId: entrySel?.[0] ?? null,
+          selectedOptionIds: entrySel,
           flagged: entry.flagged,
           sequenceRev: entry.sequenceRev,
           updatedAt: entry.updatedAt,
@@ -279,7 +410,7 @@ export function mergeStorageBufferIntoResponses(
       continue;
     }
 
-    let nextSelectedOptionId = localResp?.selectedOptionId ?? null;
+    let nextSel = localSel;
     let nextAnsTs = localAnsTs;
     let itemChanged = false;
     const entryAnsConfirmed = isEntryAnswerConfirmed(entry);
@@ -289,17 +420,24 @@ export function mergeStorageBufferIntoResponses(
       entryAnsTs !== null &&
       (localAnsTs === null ||
         entryAnsTs > localAnsTs ||
-        (entryAnsTs === localAnsTs &&
-          entryAnsConfirmed &&
-          entry.selectedOptionId !== localResp?.selectedOptionId))
+        (entryAnsTs === localAnsTs && entryAnsConfirmed && !sameAnswer(entrySel, localSel)))
     ) {
-      nextSelectedOptionId = entry.selectedOptionId;
+      nextSel = entrySel;
       nextAnsTs = entryAnsTs;
+      itemChanged = true;
+    } else if (
+      entryAnsConfirmed &&
+      sameAnswer(entrySel, localSel) &&
+      storedSelectionOrderDiffers(localResp?.selectedOptionIds, entrySel)
+    ) {
+      nextSel = entrySel;
       itemChanged = true;
     }
     if (
       entryAnsConfirmed &&
-      (localAnsTs === null || (entryAnsTs !== null && entryAnsTs >= localAnsTs))
+      (localAnsTs === null ||
+        (entryAnsTs !== null && entryAnsTs >= localAnsTs) ||
+        sameAnswer(entrySel, localSel))
     ) {
       confirmedAnswerPositions.push(pos);
     }
@@ -327,7 +465,8 @@ export function mergeStorageBufferIntoResponses(
 
     if (itemChanged) {
       next[pos] = {
-        selectedOptionId: nextSelectedOptionId,
+        selectedOptionId: nextSel?.[0] ?? null,
+        selectedOptionIds: nextSel,
         flagged: nextFlagged,
         sequenceRev: Math.max(localRev, entry.sequenceRev),
         updatedAt: entry.updatedAt,
@@ -346,6 +485,8 @@ export function mergeStorageBufferIntoResponses(
     confirmedPositions,
     confirmedAnswerPositions,
     confirmedFlagPositions,
+    serverConfirmedOptions,
+    serverConfirmedOptionIds,
     changed,
   };
 }
@@ -365,6 +506,7 @@ export function reconcileSavedResponse(params: {
   kind?: 'answer' | 'flag' | 'both';
   sentAnswerUpdatedAtMs?: number | null;
   sentFlagUpdatedAtMs?: number | null;
+  orderedOptionIds?: readonly string[];
 }): {
   shouldUpdateState: boolean;
   shouldClearUnconfirmed: boolean;
@@ -382,7 +524,11 @@ export function reconcileSavedResponse(params: {
     kind = 'both',
     sentAnswerUpdatedAtMs = null,
     sentFlagUpdatedAtMs = null,
+    orderedOptionIds,
   } = params;
+
+  const savedSel = getResponseSelection(saved, orderedOptionIds);
+  const localSel = getResponseSelection(latestLocal, orderedOptionIds);
 
   const savedAnsTs = getAnswerTs(saved);
   const localAnsTs = getAnswerTs(latestLocal);
@@ -400,29 +546,33 @@ export function reconcileSavedResponse(params: {
     if (saved.stale || saved.sequenceRev > payloadSequenceRev) {
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition,
-        selectedOptionId: saved.selectedOptionId,
+        selectedOptionId: savedSel?.[0] ?? null,
+        selectedOptionIds: savedSel,
         flagged: saved.flagged,
         sequenceRev: saved.sequenceRev,
         updatedAt: saved.savedAt,
         confirmed: true,
-        serverConfirmedOptionId: saved.selectedOptionId,
+        serverConfirmedOptionId: savedSel?.[0] ?? null,
+        serverConfirmedOptionIds: savedSel,
       });
     } else {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, payloadSequenceRev, {
         kind: 'both',
-        serverConfirmedOptionId: saved.selectedOptionId,
+        serverConfirmedOptionId: savedSel?.[0] ?? null,
+        serverConfirmedOptionIds: savedSel,
       });
     }
 
     const nextEntry: AttemptResponseStateDTO = {
-      selectedOptionId: saved.selectedOptionId,
+      selectedOptionId: savedSel?.[0] ?? null,
+      selectedOptionIds: savedSel,
       flagged: saved.flagged,
       sequenceRev: saved.sequenceRev,
       updatedAt: saved.savedAt,
     };
 
     const localRev = latestLocal?.sequenceRev ?? 0;
-    const serverCoversLocal = saved.sequenceRev >= localRev;
+    const serverCoversLocal = saved.sequenceRev >= localRev || sameAnswer(savedSel, localSel);
 
     return {
       shouldUpdateState: serverCoversLocal,
@@ -434,18 +584,22 @@ export function reconcileSavedResponse(params: {
   }
 
   // Independent answer reconciliation:
-  // Server covers local answer iff server's answerUpdatedAtMs >= local's answerUpdatedAtMs
-  // (or local has no answer timestamp yet).
+  // Server covers local answer iff server's answerUpdatedAtMs >= local's answerUpdatedAtMs,
+  // or local has no answer timestamp yet, or the server already holds the exact same answer set.
   const effectiveSavedAnsTs = savedAnsTs ?? (kind === 'answer' ? sentAnswerUpdatedAtMs : null);
+  const serverMatchesLocalAnswer = sameAnswer(savedSel, localSel);
   const serverCoversLocalAnswer =
     localAnsTs === null
       ? true
-      : effectiveSavedAnsTs !== null && effectiveSavedAnsTs >= localAnsTs;
+      : (effectiveSavedAnsTs !== null && effectiveSavedAnsTs >= localAnsTs) ||
+        serverMatchesLocalAnswer;
 
-  const nextSelectedOptionId = serverCoversLocalAnswer
-    ? saved.selectedOptionId
-    : (latestLocal?.selectedOptionId ?? saved.selectedOptionId);
-  const nextAnsTs = serverCoversLocalAnswer ? effectiveSavedAnsTs : localAnsTs;
+  const nextSel = serverCoversLocalAnswer ? savedSel : localSel;
+  const nextAnsTs = serverCoversLocalAnswer
+    ? effectiveSavedAnsTs !== null && (localAnsTs === null || effectiveSavedAnsTs >= localAnsTs)
+      ? effectiveSavedAnsTs
+      : localAnsTs
+    : localAnsTs;
 
   // Independent flag reconciliation:
   const effectiveSavedFlagTs = savedFlagTs ?? (kind === 'flag' ? sentFlagUpdatedAtMs : null);
@@ -460,6 +614,7 @@ export function reconcileSavedResponse(params: {
   const nextFlagTs = serverCoversLocalFlag ? effectiveSavedFlagTs : localFlagTs;
 
   const nextRev = Math.max(latestLocal?.sequenceRev ?? 0, saved.sequenceRev);
+  const nextSelectedOptionId = nextSel?.[0] ?? null;
 
   // Persist authoritative confirmed fields into localStorage without clobbering newer unconfirmed fields
   if (kind === 'answer') {
@@ -467,6 +622,7 @@ export function reconcileSavedResponse(params: {
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition,
         selectedOptionId: nextSelectedOptionId,
+        selectedOptionIds: nextSel,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: saved.savedAt,
@@ -475,13 +631,15 @@ export function reconcileSavedResponse(params: {
         flagUpdatedAtMs: nextFlagTs,
         answerConfirmed: true,
         flagConfirmed: serverCoversLocalFlag,
-        serverConfirmedOptionId: saved.selectedOptionId,
+        serverConfirmedOptionId: savedSel?.[0] ?? null,
+        serverConfirmedOptionIds: savedSel,
       });
     } else {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, nextRev, {
         kind: 'answer',
         confirmedTimestampMs: effectiveSavedAnsTs,
-        serverConfirmedOptionId: saved.selectedOptionId,
+        serverConfirmedOptionId: savedSel?.[0] ?? null,
+        serverConfirmedOptionIds: savedSel,
       });
     }
   } else if (kind === 'flag') {
@@ -489,6 +647,7 @@ export function reconcileSavedResponse(params: {
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition,
         selectedOptionId: nextSelectedOptionId,
+        selectedOptionIds: nextSel,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: saved.savedAt,
@@ -497,19 +656,22 @@ export function reconcileSavedResponse(params: {
         flagUpdatedAtMs: nextFlagTs,
         answerConfirmed: serverCoversLocalAnswer,
         flagConfirmed: true,
-        serverConfirmedOptionId: saved.selectedOptionId,
+        serverConfirmedOptionId: savedSel?.[0] ?? null,
+        serverConfirmedOptionIds: savedSel,
       });
     } else {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, nextRev, {
         kind: 'flag',
         confirmedTimestampMs: effectiveSavedFlagTs,
-        serverConfirmedOptionId: saved.selectedOptionId,
+        serverConfirmedOptionId: savedSel?.[0] ?? null,
+        serverConfirmedOptionIds: savedSel,
       });
     }
   } else {
     writeAttemptOfflineEntry(learnerId, attemptId, {
       itemPosition,
       selectedOptionId: nextSelectedOptionId,
+      selectedOptionIds: nextSel,
       flagged: nextFlagged,
       sequenceRev: nextRev,
       updatedAt: saved.savedAt,
@@ -518,12 +680,14 @@ export function reconcileSavedResponse(params: {
       flagUpdatedAtMs: nextFlagTs,
       answerConfirmed: serverCoversLocalAnswer,
       flagConfirmed: serverCoversLocalFlag,
-      serverConfirmedOptionId: saved.selectedOptionId,
+      serverConfirmedOptionId: savedSel?.[0] ?? null,
+      serverConfirmedOptionIds: savedSel,
     });
   }
 
   const nextEntry: AttemptResponseStateDTO = {
     selectedOptionId: nextSelectedOptionId,
+    selectedOptionIds: nextSel,
     flagged: nextFlagged,
     sequenceRev: nextRev,
     updatedAt: saved.savedAt,
@@ -547,21 +711,31 @@ export function reconcileSavedResponse(params: {
  */
 export function resolveBaseResponseForMutation(
   local: AttemptResponseStateDTO | undefined,
-  buffered: AttemptOfflineEntry | undefined
+  buffered: AttemptOfflineEntry | undefined,
+  orderedOptionIds?: readonly string[]
 ): AttemptResponseStateDTO {
-  const localResp: AttemptResponseStateDTO = local ?? {
-    selectedOptionId: null,
-    flagged: false,
-    sequenceRev: 0,
-    updatedAt: null,
-    answerUpdatedAtMs: null,
-    flagUpdatedAtMs: null,
-  };
+  const localSel = getResponseSelection(local, orderedOptionIds);
+  const localResp: AttemptResponseStateDTO = local
+    ? {
+        ...local,
+        selectedOptionId: localSel?.[0] ?? null,
+        selectedOptionIds: localSel,
+      }
+    : {
+        selectedOptionId: null,
+        selectedOptionIds: null,
+        flagged: false,
+        sequenceRev: 0,
+        updatedAt: null,
+        answerUpdatedAtMs: null,
+        flagUpdatedAtMs: null,
+      };
 
   if (!buffered || typeof buffered.sequenceRev !== 'number' || !Number.isFinite(buffered.sequenceRev)) {
     return localResp;
   }
 
+  const bufSel = getResponseSelection(buffered, orderedOptionIds);
   const bufAnsTs = getAnswerTs(buffered);
   const localAnsTs = getAnswerTs(localResp);
   const bufFlagTs = getFlagTs(buffered);
@@ -576,7 +750,8 @@ export function resolveBaseResponseForMutation(
       (buffered.sequenceRev === localResp.sequenceRev && buffered.confirmed)
     ) {
       return {
-        selectedOptionId: buffered.selectedOptionId,
+        selectedOptionId: bufSel?.[0] ?? null,
+        selectedOptionIds: bufSel,
         flagged: buffered.flagged,
         sequenceRev: buffered.sequenceRev,
         updatedAt: buffered.updatedAt,
@@ -596,8 +771,11 @@ export function resolveBaseResponseForMutation(
       bufFlagTs > localFlagTs ||
       (bufFlagTs === localFlagTs && isEntryFlagConfirmed(buffered)));
 
+  const chosenSel = useBufferedAnswer ? bufSel : localSel;
+
   return {
-    selectedOptionId: useBufferedAnswer ? buffered.selectedOptionId : localResp.selectedOptionId,
+    selectedOptionId: chosenSel?.[0] ?? null,
+    selectedOptionIds: chosenSel,
     flagged: useBufferedFlag ? buffered.flagged : localResp.flagged,
     sequenceRev: Math.max(localResp.sequenceRev, buffered.sequenceRev),
     updatedAt: buffered.updatedAt || localResp.updatedAt,
@@ -621,6 +799,7 @@ export function hydrateResponsesFromDeviceBuffer(
   unconfirmedAnswerPositions: number[];
   unconfirmedFlagPositions: number[];
   serverConfirmedOptions: Record<number, string | null>;
+  serverConfirmedOptionIds: Record<number, string[] | null>;
   changed: boolean;
 } {
   let changed = false;
@@ -629,10 +808,15 @@ export function hydrateResponsesFromDeviceBuffer(
   const unconfirmedAnswerPositions: number[] = [];
   const unconfirmedFlagPositions: number[] = [];
   const serverConfirmedOptions: Record<number, string | null> = {};
+  const serverConfirmedOptionIds: Record<number, string[] | null> = {};
 
   for (const item of items) {
     const pos = item.itemPosition;
-    serverConfirmedOptions[pos] = item.response.selectedOptionId;
+    const orderedOptionIds = getOrderedOptionIds(item);
+    const itemServerSel = getResponseSelection(item.response, orderedOptionIds);
+    serverConfirmedOptions[pos] = itemServerSel?.[0] ?? null;
+    serverConfirmedOptionIds[pos] = itemServerSel;
+
     const buffered = buffer[String(pos)];
     if (
       !buffered ||
@@ -642,14 +826,33 @@ export function hydrateResponsesFromDeviceBuffer(
       continue;
     }
 
-    if (buffered.serverConfirmedOptionId !== undefined && buffered.serverConfirmedOptionId !== null) {
-      serverConfirmedOptions[pos] = buffered.serverConfirmedOptionId;
+    const bufAnsTs = getAnswerTs(buffered);
+    const itemServerAnsTs = getAnswerTs(item.response);
+    if (
+      buffered.serverConfirmedOptionIds !== undefined ||
+      buffered.serverConfirmedOptionId !== undefined
+    ) {
+      const bufServerConfirmed = normalizeSelectedOptionIds(
+        buffered.serverConfirmedOptionIds,
+        buffered.serverConfirmedOptionId,
+        orderedOptionIds
+      );
+      if (
+        bufServerConfirmed !== null ||
+        (isEntryAnswerConfirmed(buffered) &&
+          bufAnsTs !== null &&
+          (itemServerAnsTs === null || bufAnsTs > itemServerAnsTs))
+      ) {
+        serverConfirmedOptions[pos] = bufServerConfirmed?.[0] ?? null;
+        serverConfirmedOptionIds[pos] = bufServerConfirmed;
+      }
     }
 
     const current = prev[pos] ?? item.response;
     const currentRev = current?.sequenceRev ?? 0;
+    const bufSel = getResponseSelection(buffered, orderedOptionIds);
+    const curSel = getResponseSelection(current, orderedOptionIds);
 
-    const bufAnsTs = getAnswerTs(buffered);
     const curAnsTs = getAnswerTs(current);
     const bufFlagTs = getFlagTs(buffered);
     const curFlagTs = getFlagTs(current);
@@ -657,15 +860,16 @@ export function hydrateResponsesFromDeviceBuffer(
       bufAnsTs !== null || curAnsTs !== null || bufFlagTs !== null || curFlagTs !== null;
 
     if (!useTs) {
+      const hasAnswerDiff = !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
       if (
         buffered.sequenceRev > currentRev ||
         (buffered.sequenceRev === currentRev &&
           buffered.confirmed &&
-          (buffered.selectedOptionId !== current?.selectedOptionId ||
-            buffered.flagged !== current?.flagged))
+          (!sameAnswer(bufSel, curSel) || buffered.flagged !== current?.flagged))
       ) {
         next[pos] = {
-          selectedOptionId: buffered.selectedOptionId,
+          selectedOptionId: bufSel?.[0] ?? null,
+          selectedOptionIds: bufSel,
           flagged: buffered.flagged,
           sequenceRev: buffered.sequenceRev,
           updatedAt: buffered.updatedAt,
@@ -673,14 +877,14 @@ export function hydrateResponsesFromDeviceBuffer(
         changed = true;
         if (!buffered.confirmed) {
           unconfirmedPositions.push(pos);
-          if (buffered.selectedOptionId !== null) {
+          if (hasAnswerDiff) {
             unconfirmedAnswerPositions.push(pos);
           }
           unconfirmedFlagPositions.push(pos);
         }
       } else if (!buffered.confirmed && buffered.sequenceRev > item.response.sequenceRev) {
         unconfirmedPositions.push(pos);
-        if (buffered.selectedOptionId !== null) {
+        if (hasAnswerDiff) {
           unconfirmedAnswerPositions.push(pos);
         }
         unconfirmedFlagPositions.push(pos);
@@ -691,7 +895,7 @@ export function hydrateResponsesFromDeviceBuffer(
     const bufAnsConfirmed = isEntryAnswerConfirmed(buffered);
     const bufFlagConfirmed = isEntryFlagConfirmed(buffered);
 
-    let nextSelectedOptionId = current.selectedOptionId;
+    let nextSel = curSel;
     let nextAnsTs = curAnsTs;
     let itemChanged = false;
 
@@ -699,18 +903,16 @@ export function hydrateResponsesFromDeviceBuffer(
       bufAnsTs !== null &&
       (curAnsTs === null ||
         bufAnsTs > curAnsTs ||
-        (bufAnsTs === curAnsTs &&
-          bufAnsConfirmed &&
-          buffered.selectedOptionId !== current.selectedOptionId))
+        (bufAnsTs === curAnsTs && bufAnsConfirmed && !sameAnswer(bufSel, curSel)))
     ) {
-      nextSelectedOptionId = buffered.selectedOptionId;
+      nextSel = bufSel;
       nextAnsTs = bufAnsTs;
       itemChanged = true;
     }
-    const itemServerAnsTs = getAnswerTs(item.response);
+    const hasAnswerDiff = !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
     if (
       !bufAnsConfirmed &&
-      buffered.selectedOptionId !== null &&
+      hasAnswerDiff &&
       (itemServerAnsTs === null || (bufAnsTs !== null && bufAnsTs > itemServerAnsTs))
     ) {
       unconfirmedAnswerPositions.push(pos);
@@ -738,7 +940,8 @@ export function hydrateResponsesFromDeviceBuffer(
 
     if (itemChanged) {
       next[pos] = {
-        selectedOptionId: nextSelectedOptionId,
+        selectedOptionId: nextSel?.[0] ?? null,
+        selectedOptionIds: nextSel,
         flagged: nextFlagged,
         sequenceRev: Math.max(currentRev, buffered.sequenceRev),
         updatedAt: buffered.updatedAt,
@@ -762,6 +965,7 @@ export function hydrateResponsesFromDeviceBuffer(
     unconfirmedAnswerPositions,
     unconfirmedFlagPositions,
     serverConfirmedOptions,
+    serverConfirmedOptionIds,
     changed,
   };
 }
@@ -769,15 +973,22 @@ export function hydrateResponsesFromDeviceBuffer(
 /**
  * Picks the item position that was answered or flagged most recently for
  * cross-computer Resume when no local device position exists.
+ * Treats any non-empty option-ID list (including partial drafts) as touched.
  */
 export function resolveLastTouchedItemPosition(items: readonly AttemptItemDTO[]): number {
   let bestPos = 0;
   let bestMs = -Infinity;
 
   for (const item of items) {
-    const { selectedOptionId, flagged, updatedAt, answerUpdatedAtMs, flagUpdatedAtMs } =
-      item.response;
-    if (!selectedOptionId && !flagged) continue;
+    const {
+      selectedOptionId,
+      selectedOptionIds,
+      flagged,
+      updatedAt,
+      answerUpdatedAtMs,
+      flagUpdatedAtMs,
+    } = item.response;
+    if (!isQuestionTouched(selectedOptionIds, selectedOptionId) && !flagged) continue;
     const parsedMs = updatedAt ? Date.parse(updatedAt) : NaN;
     const maxClickMs = Math.max(
       typeof answerUpdatedAtMs === 'number' && Number.isFinite(answerUpdatedAtMs)

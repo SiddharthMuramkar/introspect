@@ -1179,6 +1179,13 @@ export const ConceptCheckAssetSchema = z
     widget_kind: z.literal('concept_check'),
     check_id: z.string().trim().min(1),
     check_kind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']),
+    pick_count: z
+      .number()
+      .int()
+      .refine((n): n is 2 | 3 => n === 2 || n === 3, {
+        message: 'pick_count must be 2 or 3 (omit pick_count when not needed)',
+      })
+      .optional(),
     covers_beat_id: z.string().trim().min(1).optional(),
     twin_of_asset_id: z.string().trim().min(1).optional(),
     prompt_markdown: z.string().trim().min(10),
@@ -1223,6 +1230,24 @@ export const ConceptCheckAssetSchema = z
         path: ['server_only', 'correct_option_ids'],
         message: `${val.check_kind} ConceptCheck must have exactly 1 correct_option_id`,
       });
+    }
+    if (val.pick_count !== undefined) {
+      if (val.check_kind !== 'multi_select') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pick_count'],
+          message: 'pick_count is only allowed on multi_select ConceptCheck assets',
+        });
+      } else {
+        const distinctCorrectCount = new Set(val.server_only.correct_option_ids).size;
+        if (distinctCorrectCount !== val.pick_count) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['pick_count'],
+            message: `pick_count (${val.pick_count}) must equal the number of distinct correct_option_ids (${distinctCorrectCount})`,
+          });
+        }
+      }
     }
     if (
       val.check_kind === 'spot_the_bug' &&

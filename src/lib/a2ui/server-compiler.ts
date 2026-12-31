@@ -511,6 +511,7 @@ export function compileConceptCheckSurface(params: {
   useInlinePrefix?: boolean;
   checkId: string;
   checkKind?: ConceptCheckKind;
+  pickCount?: 2 | 3;
   maxAttempts?: 1 | 2;
   prompt: string;
   codeSnippet?: string;
@@ -592,6 +593,22 @@ export function compileConceptCheckSurface(params: {
     throw new Error('spot_the_bug ConceptCheck requires a non-empty codeSnippet.');
   }
 
+  let pickCount: 2 | 3 | undefined;
+  if (params.pickCount !== undefined) {
+    if (params.pickCount !== 2 && params.pickCount !== 3) {
+      throw new Error('ConceptCheck pickCount must be 2 or 3.');
+    }
+    if (checkKind !== 'multi_select') {
+      throw new Error('ConceptCheck pickCount is only allowed on multi_select checks.');
+    }
+    if (normalizedCorrectIds.length !== params.pickCount) {
+      throw new Error(
+        `ConceptCheck pickCount (${params.pickCount}) must equal the number of distinct correct option ids (${normalizedCorrectIds.length}).`
+      );
+    }
+    pickCount = params.pickCount;
+  }
+
   const maxAttempts: 1 | 2 = params.maxAttempts === 2 ? 2 : 1;
 
   // Extract ALL secrets strictly into serverSecrets before constructing public surface!
@@ -615,6 +632,7 @@ export function compileConceptCheckSurface(params: {
   const state: Record<string, unknown> = {
     checkId: cleanCheckId,
     checkKind,
+    ...(pickCount !== undefined ? { pickCount } : {}),
     excludedFromMastery: true,
     ...(maxAttempts === 2 ? { maxAttempts: 2, firstAttempt: null } : {}),
     ...(params.codeSnippet ? { codeSnippet: params.codeSnippet } : {}),
@@ -640,6 +658,7 @@ export function compileConceptCheckSurface(params: {
           component: 'ConceptCheck',
           checkId: cleanCheckId,
           checkKind,
+          ...(pickCount !== undefined ? { pickCount } : {}),
           prompt: params.prompt.trim(),
           examDomain: params.examDomain.trim(),
           taskStatement: params.taskStatement.trim(),

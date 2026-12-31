@@ -541,6 +541,7 @@ function dryRunConceptCheck(
     useInlinePrefix: true,
     checkId: asset.check_id,
     checkKind: asset.check_kind,
+    ...(asset.pick_count !== undefined ? { pickCount: asset.pick_count } : {}),
     prompt: asset.prompt_markdown,
     codeSnippet: asset.code_snippet,
     codeLanguage: asset.code_language,

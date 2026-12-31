@@ -1,10 +1,12 @@
 'use client';
 
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
+import { normalizeSelectedOptionIds, sameAnswer } from './multi-response';
 
 export interface AttemptOfflineEntry {
   itemPosition: number;
   selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
   flagged: boolean;
   sequenceRev: number;
   updatedAt: string;
@@ -14,13 +16,15 @@ export interface AttemptOfflineEntry {
   answerConfirmed?: boolean;
   flagConfirmed?: boolean;
   serverConfirmedOptionId?: string | null;
+  serverConfirmedOptionIds?: string[] | null;
 }
 
 export type AttemptOfflineBuffer = Record<string, AttemptOfflineEntry>;
 
 export interface ExpiredUnsavedAnswer {
   itemPosition: number;
-  selectedOptionId: string;
+  selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
 }
 
 export interface AttemptLocalState {
@@ -37,6 +41,19 @@ export function isEntryAnswerConfirmed(entry: AttemptOfflineEntry): boolean {
 
 export function isEntryFlagConfirmed(entry: AttemptOfflineEntry): boolean {
   return entry.flagConfirmed ?? entry.confirmed;
+}
+
+export function isEntryAnswerUnconfirmed(entry: AttemptOfflineEntry): boolean {
+  if (isEntryAnswerConfirmed(entry)) return false;
+  const localSelection = normalizeSelectedOptionIds(
+    entry.selectedOptionIds,
+    entry.selectedOptionId
+  );
+  const serverConfirmed = normalizeSelectedOptionIds(
+    entry.serverConfirmedOptionIds,
+    entry.serverConfirmedOptionId
+  );
+  return !sameAnswer(localSelection, serverConfirmed);
 }
 
 /**
@@ -130,12 +147,14 @@ export function writeAttemptOfflineEntry(
     const incomingAnsConfirmed = isEntryAnswerConfirmed(entry);
 
     let selectedOptionId = entry.selectedOptionId;
+    let selectedOptionIds = entry.selectedOptionIds;
     let answerUpdatedAtMs = incomingAnsMs;
     let answerConfirmed = incomingAnsConfirmed;
 
     if (existing) {
       if (existingAnsMs !== null && (incomingAnsMs === null || incomingAnsMs < existingAnsMs)) {
         selectedOptionId = existing.selectedOptionId;
+        selectedOptionIds = existing.selectedOptionIds;
         answerUpdatedAtMs = existingAnsMs;
         answerConfirmed = existingAnsConfirmed;
       } else if (
@@ -145,6 +164,7 @@ export function writeAttemptOfflineEntry(
         !incomingAnsConfirmed
       ) {
         selectedOptionId = existing.selectedOptionId;
+        selectedOptionIds = existing.selectedOptionIds;
         answerUpdatedAtMs = existingAnsMs;
         answerConfirmed = true;
       }
@@ -176,14 +196,23 @@ export function writeAttemptOfflineEntry(
       }
     }
 
-    const serverConfirmedOptionId =
-      entry.serverConfirmedOptionId !== undefined
-        ? entry.serverConfirmedOptionId
-        : (existing?.serverConfirmedOptionId ?? null);
+    const hasIncomingServerConfirmed =
+      entry.serverConfirmedOptionIds !== undefined || entry.serverConfirmedOptionId !== undefined;
+    const serverConfirmedOptionIds = hasIncomingServerConfirmed
+      ? entry.serverConfirmedOptionIds !== undefined
+        ? normalizeSelectedOptionIds(entry.serverConfirmedOptionIds, entry.serverConfirmedOptionId)
+        : undefined
+      : existing?.serverConfirmedOptionIds;
+    const serverConfirmedOptionId = hasIncomingServerConfirmed
+      ? entry.serverConfirmedOptionIds !== undefined
+        ? (serverConfirmedOptionIds?.[0] ?? null)
+        : (entry.serverConfirmedOptionId ?? null)
+      : (existing?.serverConfirmedOptionId ?? null);
 
     merged = {
       itemPosition: entry.itemPosition,
       selectedOptionId,
+      ...(selectedOptionIds !== undefined ? { selectedOptionIds } : {}),
       flagged,
       sequenceRev: Math.max(entry.sequenceRev, existing?.sequenceRev ?? 0),
       updatedAt: entry.updatedAt,
@@ -193,6 +222,7 @@ export function writeAttemptOfflineEntry(
       answerConfirmed,
       flagConfirmed,
       serverConfirmedOptionId,
+      ...(serverConfirmedOptionIds !== undefined ? { serverConfirmedOptionIds } : {}),
     };
   }
 
@@ -220,6 +250,7 @@ export function markAttemptOfflineEntryConfirmed(
     kind?: 'answer' | 'flag' | 'both';
     confirmedTimestampMs?: number | null;
     serverConfirmedOptionId?: string | null;
+    serverConfirmedOptionIds?: string[] | null;
   }
 ): AttemptOfflineBuffer {
   const storage = getSafeStorage();
@@ -232,6 +263,25 @@ export function markAttemptOfflineEntryConfirmed(
   let answerConfirmed = isEntryAnswerConfirmed(existing);
   let flagConfirmed = isEntryFlagConfirmed(existing);
   let serverConfirmedOptionId = existing.serverConfirmedOptionId;
+  let serverConfirmedOptionIds = existing.serverConfirmedOptionIds;
+
+  const applyServerConfirmedUpdate = () => {
+    if (options?.serverConfirmedOptionIds !== undefined) {
+      const normalized = normalizeSelectedOptionIds(
+        options.serverConfirmedOptionIds,
+        options.serverConfirmedOptionId
+      );
+      serverConfirmedOptionIds = normalized;
+      serverConfirmedOptionId = normalized?.[0] ?? null;
+    } else if (options?.serverConfirmedOptionId !== undefined) {
+      serverConfirmedOptionId = options.serverConfirmedOptionId;
+      serverConfirmedOptionIds = undefined;
+    }
+  };
+
+  const hasServerConfirmedOption =
+    options?.serverConfirmedOptionIds !== undefined ||
+    options?.serverConfirmedOptionId !== undefined;
 
   if (kind === 'both') {
     if (existing.sequenceRev > confirmedSequenceRev) {
@@ -239,15 +289,13 @@ export function markAttemptOfflineEntryConfirmed(
     }
     answerConfirmed = true;
     flagConfirmed = true;
-    if (options?.serverConfirmedOptionId !== undefined) {
-      serverConfirmedOptionId = options.serverConfirmedOptionId;
-    }
+    applyServerConfirmedUpdate();
   } else if (kind === 'answer') {
     const existingAnsMs = existing.answerUpdatedAtMs ?? null;
     const confirmedTs = options?.confirmedTimestampMs ?? null;
     if (confirmedTs !== null && existingAnsMs !== null && existingAnsMs > confirmedTs) {
-      if (options?.serverConfirmedOptionId !== undefined) {
-        serverConfirmedOptionId = options.serverConfirmedOptionId;
+      if (hasServerConfirmedOption) {
+        applyServerConfirmedUpdate();
       } else {
         return current;
       }
@@ -255,9 +303,7 @@ export function markAttemptOfflineEntryConfirmed(
       return current;
     } else {
       answerConfirmed = true;
-      if (options?.serverConfirmedOptionId !== undefined) {
-        serverConfirmedOptionId = options.serverConfirmedOptionId;
-      }
+      applyServerConfirmedUpdate();
     }
   } else if (kind === 'flag') {
     const existingFlagMs = existing.flagUpdatedAtMs ?? null;
@@ -271,15 +317,24 @@ export function markAttemptOfflineEntryConfirmed(
     flagConfirmed = true;
   }
 
+  const nextEntry: AttemptOfflineEntry = {
+    ...existing,
+    confirmed: answerConfirmed && flagConfirmed,
+    answerConfirmed,
+    flagConfirmed,
+  };
+  if (serverConfirmedOptionId !== undefined) {
+    nextEntry.serverConfirmedOptionId = serverConfirmedOptionId;
+  }
+  if (serverConfirmedOptionIds !== undefined) {
+    nextEntry.serverConfirmedOptionIds = serverConfirmedOptionIds;
+  } else {
+    delete nextEntry.serverConfirmedOptionIds;
+  }
+
   const next: AttemptOfflineBuffer = {
     ...current,
-    [key]: {
-      ...existing,
-      confirmed: answerConfirmed && flagConfirmed,
-      answerConfirmed,
-      flagConfirmed,
-      ...(serverConfirmedOptionId !== undefined ? { serverConfirmedOptionId } : {}),
-    },
+    [key]: nextEntry,
   };
 
   if (storage && learnerId && attemptId && !isBrowserDraftStorageLocked()) {
@@ -308,7 +363,7 @@ export function getUnconfirmedAnswerOfflineEntries(
 ): AttemptOfflineEntry[] {
   const current = readAttemptOfflineBuffer(learnerId, attemptId);
   return Object.values(current)
-    .filter((entry) => !isEntryAnswerConfirmed(entry) && entry.selectedOptionId !== null)
+    .filter((entry) => isEntryAnswerUnconfirmed(entry))
     .sort((a, b) => a.itemPosition - b.itemPosition);
 }
 
@@ -346,19 +401,33 @@ export function writeAttemptExpiredUnsavedAnswers(
       storage.removeItem(key);
       return;
     }
-    const normalized = Array.from(
-      new Map(
-        answers
-          .filter(
-            (a) =>
-              Number.isInteger(a.itemPosition) &&
-              a.itemPosition >= 0 &&
-              typeof a.selectedOptionId === 'string' &&
-              a.selectedOptionId.length > 0
-          )
-          .map((a) => [a.itemPosition, { itemPosition: a.itemPosition, selectedOptionId: a.selectedOptionId }])
-      ).values()
-    ).sort((a, b) => a.itemPosition - b.itemPosition);
+    const byPos = new Map<number, ExpiredUnsavedAnswer>();
+    for (const a of answers) {
+      if (!Number.isInteger(a.itemPosition) || a.itemPosition < 0) continue;
+      if (a.selectedOptionIds !== undefined) {
+        const normalizedIds = normalizeSelectedOptionIds(a.selectedOptionIds, a.selectedOptionId);
+        byPos.set(a.itemPosition, {
+          itemPosition: a.itemPosition,
+          selectedOptionId: normalizedIds?.[0] ?? null,
+          selectedOptionIds: normalizedIds,
+        });
+      } else if (a.selectedOptionId === null) {
+        byPos.set(a.itemPosition, {
+          itemPosition: a.itemPosition,
+          selectedOptionId: null,
+        });
+      } else if (typeof a.selectedOptionId === 'string' && a.selectedOptionId.length > 0) {
+        byPos.set(a.itemPosition, {
+          itemPosition: a.itemPosition,
+          selectedOptionId: a.selectedOptionId,
+        });
+      }
+    }
+    const normalized = Array.from(byPos.values()).sort((a, b) => a.itemPosition - b.itemPosition);
+    if (normalized.length === 0) {
+      storage.removeItem(key);
+      return;
+    }
     storage.setItem(key, JSON.stringify(normalized));
   } catch {
     // Ignore storage errors
@@ -376,17 +445,42 @@ export function readAttemptExpiredUnsavedAnswers(
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (entry): entry is ExpiredUnsavedAnswer =>
-          Boolean(entry) &&
-          typeof entry === 'object' &&
-          Number.isInteger((entry as { itemPosition?: unknown }).itemPosition) &&
-          (entry as { itemPosition: number }).itemPosition >= 0 &&
-          typeof (entry as { selectedOptionId?: unknown }).selectedOptionId === 'string' &&
-          (entry as { selectedOptionId: string }).selectedOptionId.length > 0
-      )
-      .sort((a, b) => a.itemPosition - b.itemPosition);
+    const results: ExpiredUnsavedAnswer[] = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const rec = entry as {
+        itemPosition?: unknown;
+        selectedOptionId?: unknown;
+        selectedOptionIds?: unknown;
+      };
+      if (typeof rec.itemPosition !== 'number' || !Number.isInteger(rec.itemPosition) || rec.itemPosition < 0) {
+        continue;
+      }
+      const hasIdsProp = Object.prototype.hasOwnProperty.call(rec, 'selectedOptionIds');
+      if (hasIdsProp) {
+        if (rec.selectedOptionIds !== null && !Array.isArray(rec.selectedOptionIds)) continue;
+        const normalizedIds = normalizeSelectedOptionIds(
+          rec.selectedOptionIds as string[] | null,
+          typeof rec.selectedOptionId === 'string' ? rec.selectedOptionId : null
+        );
+        results.push({
+          itemPosition: rec.itemPosition,
+          selectedOptionId: normalizedIds?.[0] ?? null,
+          selectedOptionIds: normalizedIds,
+        });
+      } else if (rec.selectedOptionId === null) {
+        results.push({
+          itemPosition: rec.itemPosition,
+          selectedOptionId: null,
+        });
+      } else if (typeof rec.selectedOptionId === 'string' && rec.selectedOptionId.length > 0) {
+        results.push({
+          itemPosition: rec.itemPosition,
+          selectedOptionId: rec.selectedOptionId,
+        });
+      }
+    }
+    return results.sort((a, b) => a.itemPosition - b.itemPosition);
   } catch {
     return [];
   }
