@@ -1,3 +1,6 @@
+0c6122e9f4ca135c0f9877ad16feb124c16179507f40c96e1250f9fd2b3b8a7a  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-build-a-request.yaml
+3a6c6385fd06a6b3b5c8679ab4e5e96a80dfe8a185a1281ec7a1284a45a1a27e  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
+59d7b12ed0fe8b86685733d10e174ac90898dacfb4903803c079bfa955527485  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-read-a-stream.yaml
 f2f01290162fb5a7c021d6ba91f0b2f5c79afd076db3d359748e9a49010e4a1a  content/fixtures/demo-f/lessons/demof-lesson-own.yaml
 c674b48a3f1b539963583b6b8ba6c25ff6fac81f041a2bb94fca7cb954b6696e  content/fixtures/look-lock-frozen/labs/lessons/topic-1-1-lesson-1.yaml
 6f04f553449abc6ea70e378172d8963d89d2418c8ab300e092f22cd4315b88ad  content/fixtures/look-lock-frozen/simulator-rules/lessons/topic-1-3-lesson-1.yaml

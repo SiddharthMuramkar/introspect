@@ -172,7 +172,6 @@ teaching_beats:
       - "platform/refusals-and-fallback#what-youll-see"
       - "platform/refusals-and-fallback#what-to-do"
       - "platform/server-side-fallback#what-server-side-fallback-does"
-      - "platform/troubleshooting-tool-use#claude-flags-tool-results-as-prompt-injection"
     learner:
       title: "When Claude declines to answer"
       explain: |
