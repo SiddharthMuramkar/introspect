@@ -1,0 +1,119 @@
+asset_id: ccdvf_measure_app_judge_lab
+lesson_id: ccdvf-measure-your-app
+widget_kind: what_if_lab
+title: "Six chat replies, marked by the team leads"
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  The opening has one fault: Reply 3 depends on a phone call that isn't in the log, and the judge
+  must say Pass or Fail. Guide the Learner to that row and ask what the judge can see. Don't name
+  the missing setting before they have run it. Broad question: Replies 1 and 2 pass on their
+  tone. Without the price check, Reply 4 passes, because the judge can't know the price. Replies 5
+  and 6 are easy, so each judge gets them right. If asked about one judge or several: one
+  Anthropic article prefers a separate judge for each dimension, another found one call for all of
+  them closest to people. If asked about a different model as judge: the docs' comment says so,
+  but their sample code uses the same model. In both cases, agreement with people's marks decides.
+lab:
+  form: guess_and_run
+  goal: "Make the judge match the team leads on all six replies."
+  controls:
+    - type: options
+      id: rubric
+      label: "Judge's questions"
+      start: clear_three
+      stacked: true
+      options:
+        - { id: clear_three, label: "Three yes/no questions: Rule followed? Deadline named? Polite?" }
+        - { id: vague, label: "One broad question: Is this a good reply?" }
+    - type: ticks
+      id: checks
+      label: "Extra checks"
+      ticks:
+        - { id: allow_unknown, label: "May say unknown when facts are missing", start: false }
+        - { id: code_checks_price, label: "Code checks the quoted price against the database", start: true }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: match_all, label: "Matches all 6 replies" }
+      - { id: miss_few, label: "Misses 1 or 2 replies" }
+      - { id: miss_many, label: "Misses 3 or more replies" }
+  rows:
+    - id: vague_pass_1
+      title: "Reply 1: Polite tone, skipped refund rule (leads: Fail)"
+      outcomes:
+        - when: { rubric: clear_three }
+          right: true
+          text: "Fail: the rule is missing."
+        - when: { rubric: vague }
+          right: false
+          text: "Pass: the tone sounds good."
+    - id: vague_pass_2
+      title: "Reply 2: Friendly start, forgot the deadline (leads: Fail)"
+      outcomes:
+        - when: { rubric: clear_three }
+          right: true
+          text: "Fail: no deadline."
+        - when: { rubric: vague }
+          right: false
+          text: "Pass: the start sounds good."
+    - id: undecidable
+      title: "Reply 3: About a phone call that isn't in the log (leads: Unknown)"
+      outcomes:
+        - when: { allow_unknown: true }
+          right: true
+          text: "Unknown."
+        - when: { allow_unknown: false }
+          right: false
+          text: "Pass: a guess."
+    - id: wrong_price
+      title: "Reply 4: Quotes $180 instead of $195 (leads: Fail)"
+      outcomes:
+        - when: { code_checks_price: true }
+          right: true
+          text: "Fail: the database says $195."
+        - when: { code_checks_price: false }
+          right: false
+          text: "Pass: $180 looks fine."
+    - id: clear_pass
+      title: "Reply 5: Right answer with next steps (leads: Pass)"
+      outcomes:
+        - right: true
+          text: "Pass."
+    - id: clear_fail
+      title: "Reply 6: Rude, and no answer (leads: Fail)"
+      outcomes:
+        - right: true
+          text: "Fail."
+  results:
+    - when: { rubric: clear_three, allow_unknown: false, code_checks_price: true }
+      line: "It matches 5 of 6 replies."
+      why: "In one reply, the judge can't see what happened, but it must still say Pass or Fail. So it guesses, and its guess looks like a real mark."
+    - when: { rubric: clear_three, allow_unknown: true, code_checks_price: true }
+      line: "It matches all 6 replies."
+      why: "Precise questions find what a polite tone hides. The judge may say that it can't know. And code compares the price, because that needs no judgment."
+      note: "Six replies only show the idea. For your app, let people mark a bigger sample, and compare again whenever you change the judge."
+    - when: { rubric: clear_three, allow_unknown: true, code_checks_price: false }
+      line: "It matches 5 of 6 replies."
+      why: "The judge doesn't know that it's wrong about the price, so it doesn't say unknown. It has no way to look the price up."
+    - when: { rubric: clear_three, allow_unknown: false, code_checks_price: false }
+      line: "It matches 4 of 6 replies."
+      why: "Two facts are missing: what was said on the phone, and the right price. The judge sees neither, and it passes both replies."
+    - when: { rubric: vague, allow_unknown: true, code_checks_price: true }
+      line: "It matches 4 of 6 replies."
+      why: "With one broad question, the tone decides. Two friendly replies pass, although each one leaves out something important."
+    - when: { rubric: vague, allow_unknown: false, code_checks_price: true }
+      line: "It matches 3 of 6 replies."
+      why: "With one broad question, the tone decides, so two friendly replies pass. And about the phone call, the judge guesses."
+    - when: { rubric: vague, allow_unknown: true, code_checks_price: false }
+      line: "It matches 3 of 6 replies."
+      why: "With one broad question, the tone decides, so two friendly replies pass. And nobody notices the wrong price."
+    - when: { rubric: vague, allow_unknown: false, code_checks_price: false }
+      line: "It matches 2 of 6 replies."
+      why: "Only the two easy replies match. Almost any judge gets those right, so they tell you nothing about this one."

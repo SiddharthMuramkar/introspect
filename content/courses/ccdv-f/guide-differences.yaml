@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -69,35 +69,35 @@ differences: []
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
-  #measure# - id: ccdvf-diff-golden-set-size
-  #measure#   domain_id: ccdvf-d4
-  #measure#   exam_objective: ccdvf-evaluation-design
-  #measure#   situation: "Sizing a golden set"
-  #measure#   exam_guide_says: "Build golden sets."
-  #measure#   today_says: "Start with 20 to 50 real failures. Add cases to spot smaller changes."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_2_golden_set
-  #measure#   step_number: 2
-  #measure#   doc_title: "Demystifying evals for AI agents"
-  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
-  #measure#   doc_slug: anthropic-research/demystifying-evals-for-ai-agents
-  #measure#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-golden-set-size
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-evaluation-design
+    situation: "Sizing a golden set"
+    exam_guide_says: "Build golden sets."
+    today_says: "Start with 20 to 50 real failures. Add cases to spot smaller changes."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_2_golden_set
+    step_number: 2
+    doc_title: "Demystifying evals for AI agents"
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+    doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+    checked_date: "2026-12-31"
 
-  #measure# - id: ccdvf-diff-human-grading
-  #measure#   domain_id: ccdvf-d4
-  #measure#   exam_objective: ccdvf-evaluation-design
-  #measure#   situation: "Using people as graders"
-  #measure#   exam_guide_says: "Calibrate the judge against human-labeled data."
-  #measure#   today_says: "Avoid human grading if possible. Have people label only the sample that checks the judge."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_4_check_the_judge
-  #measure#   step_number: 4
-  #measure#   doc_title: "Define success criteria and build evaluations"
-  #measure#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
-  #measure#   doc_slug: platform/develop-tests
-  #measure#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-human-grading
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-evaluation-design
+    situation: "Using people as graders"
+    exam_guide_says: "Calibrate the judge against human-labeled data."
+    today_says: "Avoid human grading if possible. Have people label only the sample that checks the judge."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_4_check_the_judge
+    step_number: 4
+    doc_title: "Define success criteria and build evaluations"
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+    doc_slug: platform/develop-tests
+    checked_date: "2026-12-31"
 
   #trace# - id: ccdvf-diff-safety-refusal
   #trace#   domain_id: ccdvf-d4
