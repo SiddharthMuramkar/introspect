@@ -1,0 +1,60 @@
+asset_id: ccdvf_docs_quiz_3_twin
+lesson_id: ccdvf-answer-from-documents
+widget_kind: concept_check
+title: "Twin 3: Seats on the Whale Tour"
+check_id: chk_ccdvf_docs_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_send_search_or_look_up
+twin_of_asset_id: ccdvf_docs_quiz_3
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: the answer is a live number, not a rule in a document. The size of
+  the handbook no longer matters.
+prompt_markdown: >-
+  Visitors of a whale-watching company ask Claude all day long how many seats are left on the next
+  boat. The number changes with each ticket that somebody buys. The company's handbook fits easily
+  in one request, and a new version comes out every three months. What fits best?
+options:
+  - option_id: opt_c6r2p8j4
+    label: "Send the whole handbook each time and let prompt caching cut the price"
+  - option_id: opt_w3m7h5d9
+    label: "Search the handbook and send the best passages"
+  - option_id: opt_k8t4z6q2
+    label: "Write the number into the handbook each morning and send it along"
+  - option_id: opt_b5x9g3v7
+    label: "Let Claude look up the number with a tool for each question"
+server_only:
+  correct_option_ids:
+    - opt_b5x9g3v7
+  per_option_rationales:
+    opt_c6r2p8j4: >-
+      The handbook holds rules, not the seats that are left at this moment. The cache only makes the
+      wrong source cheaper.
+    opt_w3m7h5d9: >-
+      No passage holds this number. Even a search index of all bookings would be out of date after
+      the next ticket.
+    opt_k8t4z6q2: >-
+      The first ticket of the day makes this number wrong. Each edit also breaks the cache from that
+      place on.
+    opt_b5x9g3v7: >-
+      Only the ticket system knows the number right now. Your code asks it, and Claude answers with
+      the result.
+  explanation_summary: >-
+    One fact decides: how quickly the answer goes out of date. A number that changes with each
+    ticket has to come from a tool at the moment of the question. A document or a search index is
+    only as fresh as its last update.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/customer-support-chat"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard

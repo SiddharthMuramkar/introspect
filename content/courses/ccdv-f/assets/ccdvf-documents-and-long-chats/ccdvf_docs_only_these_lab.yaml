@@ -1,0 +1,97 @@
+asset_id: ccdvf_docs_only_these_lab
+lesson_id: ccdvf-answer-from-documents
+widget_kind: what_if_lab
+title: "Two visitors ask the ice rink"
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with one fault: two rules are on, and only "Say so if it isn't in them" is off. So
+  the helmet answer is safe and the café answer is invented. All three rules together are the only
+  way to the goal. Don't name the missing rule, or that all three are needed, before the learner has
+  run the lab. A source that Claude writes because the prompt asks for it can be wrong, as in the
+  opening café reply. Step 2 shows the API's own citations, which always point to a real passage.
+  The rules lower the risk of an invented answer. They don't remove it.
+lab:
+  form: guess_and_run
+  goal: "Give both visitors a safe answer. It comes from the rink's documents and names its source, or it says that they don't hold the answer."
+  controls:
+    - type: ticks
+      id: rules
+      label: "Rules in the request"
+      ticks:
+        - { id: only_docs, label: "Answer only from these documents", start: true }
+        - { id: cite_source, label: "Show the source for each claim", start: true }
+        - { id: allow_not_found, label: "Say so if it isn't in them", start: false }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both, label: "Both visitors get a safe answer" }
+      - { id: one, label: "Only one visitor gets a safe answer" }
+      - { id: neither, label: "Neither visitor gets a safe answer" }
+  rows:
+    - id: answered
+      title: "Example reply 1: 'Do children under 8 need a helmet?' (in safety_rules.txt)"
+      outcomes:
+        - when: { only_docs: true, cite_source: true }
+          right: true
+          text: "'Yes. The rules say: \"Children under 8 must wear a helmet.\" Source: `safety_rules.txt`.' The visitor can check it."
+        - when: { only_docs: true, cite_source: false }
+          right: false
+          text: "'Yes, children under 8 must wear a helmet.' This is correct, but the visitor can't see where it comes from."
+        - when: { only_docs: false, cite_source: true }
+          right: false
+          text: "'Yes, children under 8 must wear a helmet (`safety_rules.txt`). Knee pads are a must, too.' No document says anything about knee pads."
+        - when: { only_docs: false, cite_source: false }
+          right: false
+          text: "'Yes, all young skaters should wear a helmet and gloves.' This is general advice. The rink's own rule is about children under 8."
+    - id: unanswered
+      title: "Example reply 2: 'Is the café open on Sunday evenings?' (not in either document)"
+      outcomes:
+        - when: { only_docs: true, allow_not_found: true }
+          right: true
+          text: "'Not found in the rink's rules documents.' The visitor knows that they have to ask somebody else."
+        - when: { only_docs: true, allow_not_found: false, cite_source: true }
+          right: false
+          text: "'Yes, until 9 pm. Source: `rink_hours.txt`.' But that file holds the hours of the rink. It says nothing about the café."
+        - when: { only_docs: true, allow_not_found: false, cite_source: false }
+          right: false
+          text: "'Yes, the café is open until 9 pm on Sundays.' Claude made this up. No document says anything about the café."
+        - when: { only_docs: false, allow_not_found: true }
+          right: false
+          text: "'The documents don't say. But rink cafés usually close at 8 pm on Sundays.' That is a guess from other rinks."
+        - when: { only_docs: false, allow_not_found: false }
+          right: false
+          text: "'Yes, rink cafés are usually open until 8 pm on Sundays.' This is general knowledge. This rink's café may be closed."
+  results:
+    - when: { only_docs: true, cite_source: true, allow_not_found: false }
+      line: "1 of 2 safe."
+      why: "The first answer is in the documents. The second isn't, and nothing in the request says what Claude should do then. So it filled the gap with a guess."
+    - when: { only_docs: true, cite_source: true, allow_not_found: true }
+      line: "2 of 2 safe."
+      why: "Claude uses only the rink's documents, shows its source, and may say that they don't hold the answer."
+      note: "These rules make invented answers much rarer, but they can't rule them out. Still check the answers that matter most."
+    - when: { only_docs: true, cite_source: false, allow_not_found: true }
+      line: "1 of 2 safe."
+      why: "The missing café hours are handled well. But the first visitor has to trust the answer, because it names no source."
+    - when: { only_docs: true, cite_source: false, allow_not_found: false }
+      line: "0 of 2 safe."
+      why: "The first answer names no source. The second is a guess, because nothing tells Claude what to do when the documents are silent."
+    - when: { only_docs: false, cite_source: true, allow_not_found: true }
+      line: "0 of 2 safe."
+      why: "Claude may still use what it knows about other rinks. So it adds a rule that this rink doesn't have, and it guesses the café's hours."
+    - when: { only_docs: false, cite_source: true, allow_not_found: false }
+      line: "0 of 2 safe."
+      why: "General knowledge gets into both answers. Asking for sources doesn't keep it out."
+    - when: { only_docs: false, cite_source: false, allow_not_found: true }
+      line: "0 of 2 safe."
+      why: "General knowledge gets into both answers, and nobody can see it, because no claim names its source."
+    - when: { only_docs: false, cite_source: false, allow_not_found: false }
+      line: "0 of 2 safe."
+      why: "Nothing keeps Claude to the documents, asks for a source or lets it say that the answer isn't there."

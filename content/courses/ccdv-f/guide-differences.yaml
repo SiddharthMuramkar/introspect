@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -66,35 +66,35 @@ differences: []
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
-  #docs# - id: ccdvf-diff-built-in-citations
-  #docs#   domain_id: ccdvf-d6
-  #docs#   exam_objective: ccdvf-grounding-and-source-citation
-  #docs#   situation: "Naming the source of a claim"
-  #docs#   exam_guide_says: "Answers cite their source."
-  #docs#   today_says: "Built-in citations are more reliable than asking for quotes in the prompt."
-  #docs#   lesson_id: ccdvf-answer-from-documents
-  #docs#   lesson_title: "Answer only from your own documents"
-  #docs#   beat_id: beat_2_built_in_citations
-  #docs#   step_number: 2
-  #docs#   doc_title: "Citations"
-  #docs#   doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
-  #docs#   doc_slug: platform/citations
-  #docs#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-built-in-citations
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-grounding-and-source-citation
+    situation: "Naming the source of a claim"
+    exam_guide_says: "Answers cite their source."
+    today_says: "Built-in citations are more reliable than asking for quotes in the prompt."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_2_built_in_citations
+    step_number: 2
+    doc_title: "Citations"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+    doc_slug: platform/citations
+    checked_date: "2026-12-31"
 
-  #docs# - id: ccdvf-diff-corpus-size
-  #docs#   domain_id: ccdvf-d6
-  #docs#   exam_objective: ccdvf-grounding-and-source-citation
-  #docs#   situation: "Deciding whether documents fit"
-  #docs#   exam_guide_says: "Weigh corpus size."
-  #docs#   today_says: "The 200,000-token rule dates from 2024. Most current models hold 1M tokens."
-  #docs#   lesson_id: ccdvf-answer-from-documents
-  #docs#   lesson_title: "Answer only from your own documents"
-  #docs#   beat_id: beat_4_send_search_or_look_up
-  #docs#   step_number: 4
-  #docs#   doc_title: "Introducing Contextual Retrieval"
-  #docs#   doc_url: https://www.anthropic.com/research/contextual-retrieval
-  #docs#   doc_slug: anthropic-research/contextual-retrieval
-  #docs#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-corpus-size
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-grounding-and-source-citation
+    situation: "Deciding whether documents fit"
+    exam_guide_says: "Weigh corpus size."
+    today_says: "The 200,000-token rule dates from 2024. Most current models hold 1M tokens."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_4_send_search_or_look_up
+    step_number: 4
+    doc_title: "Introducing Contextual Retrieval"
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+    doc_slug: anthropic-research/contextual-retrieval
+    checked_date: "2026-12-31"
 
   #cleanup# - id: ccdvf-diff-compaction-first
   #cleanup#   domain_id: ccdvf-d6

@@ -1,0 +1,54 @@
+asset_id: ccdvf_docs_quiz_1_twin
+lesson_id: ccdvf-answer-from-documents
+widget_kind: concept_check
+title: "Twin 1: Rain at the Climbing Park"
+check_id: chk_ccdvf_docs_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_only_these_documents
+twin_of_asset_id: ccdvf_docs_quiz_1
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: this request already allows the answer that the documents are
+  silent. What it doesn't do is keep general knowledge out.
+prompt_markdown: >-
+  A treetop climbing park's website sends Claude its two documents with each question. The request
+  says, "Name the source of each claim. If the documents don't hold the answer, say so." A visitor
+  asks about rain. The reply says, "The documents don't mention rain, but climbing parks usually
+  close in the rain." Which change to the request fits best?
+options:
+  - option_id: opt_g3k7p5w9
+    label: "Tell Claude that it may use nothing but the two documents"
+  - option_id: opt_x8d2m6r4
+    label: "Let Claude reply that the documents don't hold the answer"
+  - option_id: opt_c5v9t3h7
+    label: "Switch on the API setting that turns off general knowledge"
+  - option_id: opt_q6z4b8n2
+    label: "Ask Claude to copy the quotes that fit before it answers"
+server_only:
+  correct_option_ids:
+    - opt_g3k7p5w9
+  per_option_rationales:
+    opt_g3k7p5w9: >-
+      This keeps out what Claude knows about other parks. Then the reply ends after "The documents
+      don't mention rain."
+    opt_x8d2m6r4: >-
+      The request already allows this, and Claude did say so. But then it added a guess, because
+      nothing told it not to.
+    opt_c5v9t3h7: >-
+      The API has no setting for this. You keep general knowledge out with a rule in your request.
+    opt_q6z4b8n2: >-
+      That helps with long documents. Here, there is no quote about rain to copy, and the guess is
+      still allowed.
+  explanation_summary: >-
+    Two rules do two different jobs. One allows the answer "not found". The other keeps out general
+    knowledge. This request had only the first one, so Claude said that the documents are silent and
+    then guessed anyway.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

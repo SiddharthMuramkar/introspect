@@ -1,0 +1,92 @@
+asset_id: ccdvf_docs_send_search_lookup_lab
+lesson_id: ccdvf-answer-from-documents
+widget_kind: what_if_lab
+title: "The gym's assistant"
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts decide: the size of the set and how quickly the answer goes out of date. A live number
+  always needs a tool, whatever the size. If the answer is in documents, a set that fits goes along
+  whole, and a set that doesn't fit needs a search. How often members ask is the trick fact: it changes
+  the bill, not the method. At one question a week, the cache entry (5 minutes by default) is gone each
+  time, so caching saves nothing there. Don't name the deciding facts before the learner clicks.
+lab:
+  form: change_a_fact
+  first_task: "Two of these sentences decide why A is the best answer. Click one of them."
+  sentences:
+    - id: role
+      text: "A gym assistant answers members' questions."
+      reply: "This is true in every case here, so it can't decide."
+    - id: size
+      text: "The whole handbook fits comfortably inside one request."
+      other: "The handbook and class archive are too large for one request."
+      decides: true
+      reply: "Because it fits, your code can send all of it, and no passage gets lost. If it didn't fit, A wouldn't work."
+    - id: freshness
+      text: "Members ask about club rules updated once a season."
+      other: "Members ask how many free places are left in tonight's class."
+      decides: true
+      reply: "The rules stay the same for months, so the handbook still holds the right answer. If the answer changed all the time, A wouldn't work."
+    - id: traffic
+      text: "Members ask once a week."
+      other: "Members ask all day long."
+      reply: "This isn't why A works. You can test this fact in a moment."
+  answers:
+    - id: full_cached
+      text: "Send the whole handbook with prompt caching"
+      fits: "The handbook fits in one request and rules stay steady."
+    - id: search_passages
+      text: "Search and send the best passages"
+      fits: "The documents are too big for one request, and the answer lives in indexed passages."
+    - id: tool_lookup
+      text: "Look up the value with a tool"
+      fits: "The answer is a live number that changes by the hour."
+  results:
+    - when: { freshness: start, size: start, traffic: start }
+      best: full_cached
+      why: "The handbook fits and stays the same for months, so send it whole. At one question a week, the cache is empty each time and saves nothing. But a search index would be more work for no gain."
+    - when: { freshness: start, size: start, traffic: other }
+      best: full_cached
+      why: "The handbook fits and stays the same for months, so send it whole. With questions all day, most requests read it from the cache, and that costs much less."
+    - when: { freshness: start, size: other, traffic: start }
+      best: search_passages
+      why: "The documents don't fit in one request, so a search has to pick the passages. The rules change once a season, and you update the index then."
+    - when: { freshness: start, size: other, traffic: other }
+      best: search_passages
+      why: "The documents still don't fit in one request. More questions make the bill bigger, but the search is still the way to go."
+    - when: { freshness: other, size: start }
+      best: tool_lookup
+      why: "The handbook fits, but it can't hold a number that changes with every member who signs up. A tool gets the number at that moment."
+    - when: { freshness: other, size: other }
+      best: tool_lookup
+      why: "A search index is only as fresh as its last update, so its number of free places may be wrong already. A tool gets the number at that moment."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: search_passages
+      replies:
+        size: "Now the documents don't fit in one request. A search has to pick the passages, so B is best."
+        freshness: "Now the answer is a number that changes all the time. No document holds it, so C is best."
+        traffic: "The handbook still fits, and its rules stay the same. Only the bill changes, so A stays best."
+    - type: trick
+      task: "Members now ask all day long instead of once a week. Which answer is best now?"
+      switches: traffic
+      reply: "The documents are still too large for one request, so B stays best. More questions change the bill, not the method."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: tool_lookup
+      replies:
+        size: "Now everything fits in one request, and the rules stay the same for months. So A is best."
+        freshness: "Free places change with every member who signs up. Only a tool gets the number at that moment, so C is best."
+        traffic: "Fewer questions make the bill smaller. The documents are still too large, so B stays best."
+  free_task: "Now switch any fact you like."
