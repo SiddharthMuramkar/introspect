@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -93,35 +93,35 @@ differences: []
   #where#   doc_slug: claude-code/memory
   #where#   checked_date: "2026-12-31"
 
-  #team# - id: ccdvf-diff-plugin-role
-  #team#   domain_id: ccdvf-d3
-  #team#   exam_objective: ccdvf-claude-code-customization-and-extension
-  #team#   situation: "Choosing a plugin"
-  #team#   exam_guide_says: "A plugin is one of six mechanisms."
-  #team#   today_says: "A plugin is the package: it carries skills, hooks, subagents and MCP servers."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_3_pack_plugin
-  #team#   step_number: 3
-  #team#   doc_title: "Extend Claude Code"
-  #team#   doc_url: https://code.claude.com/docs/en/features-overview
-  #team#   doc_slug: claude-code/features-overview
-  #team#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-plugin-role
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-customization-and-extension
+    situation: "Choosing a plugin"
+    exam_guide_says: "A plugin is one of six mechanisms."
+    today_says: "A plugin is the package: it carries skills, hooks, subagents and MCP servers."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_title: "Extend Claude Code"
+    doc_url: https://code.claude.com/docs/en/features-overview
+    doc_slug: claude-code/features-overview
+    checked_date: "2026-12-31"
 
-  #team# - id: ccdvf-diff-rules-in-plugin
-  #team#   domain_id: ccdvf-d3
-  #team#   exam_objective: ccdvf-claude-code-customization-and-extension
-  #team#   situation: "Sharing a rules file"
-  #team#   exam_guide_says: "Rules files can be packaged."
-  #team#   today_says: "A plugin has no place for rules. Write a skill or hook, or commit .claude/rules/."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_3_pack_plugin
-  #team#   step_number: 3
-  #team#   doc_title: "Add components to a plugin"
-  #team#   doc_url: https://code.claude.com/docs/en/plugins/components
-  #team#   doc_slug: claude-code/plugins-components
-  #team#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-rules-in-plugin
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-customization-and-extension
+    situation: "Sharing a rules file"
+    exam_guide_says: "Rules files can be packaged."
+    today_says: "A plugin has no place for rules. Write a skill or hook, or commit .claude/rules/."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_title: "Add components to a plugin"
+    doc_url: https://code.claude.com/docs/en/plugins/components
+    doc_slug: claude-code/plugins-components
+    checked_date: "2026-12-31"
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)

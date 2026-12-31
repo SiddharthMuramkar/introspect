@@ -1,0 +1,60 @@
+asset_id: ccdvf_team_setup_quiz_2
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "Quiz 2: The advice that stayed behind"
+check_id: chk_ccdvf_team_setup_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_pack_plugin
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-components"
+    scope_constraint: standard
+tutor_notes: >
+  The plugin's layout is right, but a plugin has no place for rule files. The advice has to
+  become a skill (or a hook if it must hold every time). Raising the version does not help,
+  because the file never loads.
+prompt_markdown: >-
+  A library network packs its setup as a plugin with the files above. Colleagues install it. The
+  skill and the subagent work in each repository. But Claude doesn't know the advice in
+  `tables.md` about the names of database tables. What should the authors change?
+code_language: text
+code_snippet: |
+  library-kit/
+    .claude-plugin/plugin.json
+    skills/loan-report/SKILL.md
+    agents/test-reader.md
+    rules/tables.md
+options:
+  - option_id: opt_h7d2w5k9
+    label: "Raise `version` in `plugin.json`, so that the next update brings the file along"
+  - option_id: opt_t3x8c4m6
+    label: "Write the advice as a skill in `skills/`, and describe when Claude should use it"
+  - option_id: opt_n9f5b2r7
+    label: "Move the file into `.claude-plugin/`, so that it sits next to `plugin.json`"
+  - option_id: opt_g4q6v8j3
+    label: "Add its path with `${CLAUDE_PLUGIN_ROOT}` to `plugin.json`, so that Claude Code finds it"
+server_only:
+  correct_option_ids:
+    - opt_t3x8c4m6
+  per_option_rationales:
+    opt_h7d2w5k9: "The file is already in the installed plugin. A new version would bring the same file again, and Claude Code still wouldn't load it."
+    opt_t3x8c4m6: "A plugin has no place for rule files, so nothing loads `rules/`. A skill does load, and its `description` tells Claude when the advice is useful."
+    opt_n9f5b2r7: "Only `plugin.json` belongs in that folder. Claude Code loads nothing else from there."
+    opt_g4q6v8j3: "`${CLAUDE_PLUGIN_ROOT}` helps a hook find its script. It doesn't add a place for rule files to a plugin."
+  explanation_summary: >
+    A plugin carries skills, subagents, hooks and external tool servers. It has no place for
+    rule files, and a `CLAUDE.md` at its root doesn't load. Write such advice as a skill, or
+    as a hook if it must hold every time. For one repository you can also commit
+    `.claude/rules/`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-create"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-components"
+      scope_constraint: standard

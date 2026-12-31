@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -138,32 +138,32 @@ entries: []
   #where#   step_number: 4
   #where#   doc_url: https://code.claude.com/docs/en/debug-your-config
 
-  #team# - id: ccdvf-word-distribution
-  #team#   word: "distribution"
-  #team#   plain_sentence: "Getting the plugin to the people who need it."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_4_distribute_plugin
-  #team#   step_number: 4
-  #team#   doc_url: https://code.claude.com/docs/en/plugins/publish
+  - id: ccdvf-word-distribution
+    word: "distribution"
+    plain_sentence: "Getting the plugin to the people who need it."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_4_distribute_plugin
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/plugins/publish
 
-  #team# - id: ccdvf-word-extension-mechanism
-  #team#   word: "extension mechanism"
-  #team#   plain_sentence: "The form a team habit takes: rule file, hook, skill, subagent or plugin."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_1_pick_mechanism
-  #team#   step_number: 1
-  #team#   doc_url: https://code.claude.com/docs/en/features-overview
+  - id: ccdvf-word-extension-mechanism
+    word: "extension mechanism"
+    plain_sentence: "The form a team habit takes: rule file, hook, skill, subagent or plugin."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_1_pick_mechanism
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/features-overview
 
-  #team# - id: ccdvf-word-packaging
-  #team#   word: "packaging"
-  #team#   plain_sentence: "Putting several parts into one plugin folder."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_3_pack_plugin
-  #team#   step_number: 3
-  #team#   doc_url: https://code.claude.com/docs/en/plugins/create
+  - id: ccdvf-word-packaging
+    word: "packaging"
+    plain_sentence: "Putting several parts into one plugin folder."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugins/create
 
   #where# - id: ccdvf-word-permission-mode
   #where#   word: "permission mode"
@@ -174,14 +174,14 @@ entries: []
   #where#   step_number: 3
   #where#   doc_url: https://code.claude.com/docs/en/permission-modes
 
-  #team# - id: ccdvf-word-rules-file
-  #team#   word: "Rules file"
-  #team#   plain_sentence: "Advice in .claude/rules/ that loads for some files only."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_1_pick_mechanism
-  #team#   step_number: 1
-  #team#   doc_url: https://code.claude.com/docs/en/memory
+  - id: ccdvf-word-rules-file
+    word: "Rules file"
+    plain_sentence: "Advice in .claude/rules/ that loads for some files only."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_1_pick_mechanism
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/memory
 
   #where# - id: ccdvf-word-session-management
   #where#   word: "session management"
@@ -192,14 +192,14 @@ entries: []
   #where#   step_number: 2
   #where#   doc_url: https://code.claude.com/docs/en/sessions
 
-  #team# - id: ccdvf-word-subagent
-  #team#   word: "subagent"
-  #team#   plain_sentence: "A helper with its own file, its own tools and its own chat."
-  #team#   lesson_id: ccdvf-share-a-team-setup
-  #team#   lesson_title: "Share your Claude Code setup with the team"
-  #team#   beat_id: beat_2_subagent_file
-  #team#   step_number: 2
-  #team#   doc_url: https://code.claude.com/docs/en/sub-agents
+  - id: ccdvf-word-subagent
+    word: "subagent"
+    plain_sentence: "A helper with its own file, its own tools and its own chat."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_2_subagent_file
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/sub-agents
 
   #where# - id: ccdvf-word-surface
   #where#   word: "surface"

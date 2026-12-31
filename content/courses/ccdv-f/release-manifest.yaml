@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -17,7 +17,7 @@ lessons: []
   # Position 4: ccdvf-where-claude-code-runs
   #where# - lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
   # Position 6: ccdvf-share-a-team-setup
-  #team# - lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
+  - lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
@@ -27,7 +27,7 @@ lessons: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -75,16 +75,16 @@ widget_assets: []
   #where# - assets/ccdvf-claude-code/ccdvf_where_runs_quiz_2_twin.yaml
   #where# - assets/ccdvf-claude-code/ccdvf_where_runs_quiz_3_twin.yaml
   # ccdvf-share-a-team-setup
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_home_lab.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_subagent_check.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_plugin_lab.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_dist_walk.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_1.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_2.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_3.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_1_twin.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_2_twin.yaml
-  #team# - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_3_twin.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_home_lab.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_subagent_check.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_plugin_lab.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_dist_walk.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_1.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_2.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_3.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_1_twin.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_2_twin.yaml
+  - assets/ccdvf-claude-code/ccdvf_team_setup_quiz_3_twin.yaml
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)

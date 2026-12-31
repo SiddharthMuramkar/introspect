@@ -1,0 +1,97 @@
+asset_id: ccdvf_team_setup_dist_walk
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: scenario_walkthrough
+title: "Who has the setup on Monday, and who gets the fix on Friday?"
+subtitle: "Make two decisions as a team's setup spreads through a company"
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-publish"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-install"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: one team in one repository commits `.claude/`, rule file included. Decision 2: five
+  teams and 14 repositories use a plugin in a private git marketplace, with install steps for each
+  colleague and a higher `version` for each fix. For each choice, ask who has the setup on Monday
+  and who gets the fix on Friday. Do not name the better choice before the Learner decides.
+stages:
+  - stage_id: stage_1_one_team
+    beat_id: beat_4_distribute_plugin
+    title: "Decision 1: One team, one repository"
+    prompt_markdown: >
+      Six developers build a bike rental site in one repository. Their Claude Code setup has two
+      skills, a hook and a rule file for the booking forms. All six should have it on Monday. On
+      Friday they expect the first fix. How should they share it?
+    context_note: "No other team uses this setup."
+    choices:
+      - choice_id: choice_marketplace_now
+        label: "Pack it as a plugin, and set up a private marketplace for it"
+        consequence_markdown: >
+          **Monday:** only the developers who added the marketplace and installed the plugin have the
+          skills and the hook. The rule file is missing, because a plugin has no place for it.
+          **Friday:** someone raises the version, and each developer has to update. It works, but it
+          is a lot of effort for one repository.
+        tradeoff_note: "A marketplace pays off when the setup has to leave this repository."
+        risk_level: medium
+        next_stage_id: stage_2_five_teams
+      - choice_id: choice_commit_files
+        label: "Commit the `.claude/` folder to the repository that they all use"
+        consequence_markdown: >
+          **Monday:** everyone who pulls the repository has the skills, the hook and the rule file,
+          with nothing to install. **Friday:** the fix is one more commit. It goes through code
+          review and arrives with the next pull.
+        tradeoff_note: "The setup travels with the code, but it stays in this one repository."
+        risk_level: low
+        next_stage_id: stage_2_five_teams
+      - choice_id: choice_home_folders
+        label: "Send the files around, so that each developer saves them in `~/.claude/`"
+        consequence_markdown: >
+          **Monday:** the developers who copied the files have the setup, and now it also loads in
+          all their other projects. **Friday:** there are six copies to fix by hand, and nobody can
+          see which ones are old.
+        tradeoff_note: "The home folder is for your own habits, not for the team's."
+        risk_level: high
+        next_stage_id: stage_2_five_teams
+
+  - stage_id: stage_2_five_teams
+    beat_id: beat_4_distribute_plugin
+    title: "Decision 2: Five teams, 14 repositories"
+    prompt_markdown: >
+      Four more teams want the two skills and the hook. Together the five teams have 14
+      repositories. They should all have the setup on Monday, and get each fix without much work.
+      The code has to stay inside the company. How should they share it now?
+    context_note: "The rule file is about the booking forms, so it stays in the first repository."
+    choices:
+      - choice_id: choice_copy_everywhere
+        label: "Copy the skills and the hook into the `.claude/` folder of all 14 repositories"
+        consequence_markdown: >
+          **Monday:** everyone who pulls has the setup, and nobody has to install anything.
+          **Friday:** the fix needs 14 commits and 14 reviews. Soon one repository is missed, and
+          the copies start to differ.
+        tradeoff_note: "The start is easy, but you pay again for each fix."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_plugin_dir
+        label: "Send the plugin's folder to each team, to start Claude Code with `--plugin-dir`"
+        consequence_markdown: >
+          **Monday:** the setup is there for people who have the folder and remember the flag. It
+          loads for that one session. **Friday:** each person has to get the new folder. This is good
+          for testing a plugin, not for five teams.
+        tradeoff_note: "Without the flag, a session starts without the setup and shows no error."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_private_marketplace
+        label: "List a plugin in a private git marketplace, and send each colleague the install steps"
+        consequence_markdown: >
+          **Monday:** each colleague who has added the marketplace and installed the plugin has the
+          setup, in any repository. **Friday:** you fix it once, raise the version and push. Colleagues
+          get it when they run `claude plugin update`, or by themselves if they turned on auto-update.
+        tradeoff_note: "Each colleague does the install steps once. After that, there is one place to fix."
+        risk_level: low
+        next_stage_id: null
