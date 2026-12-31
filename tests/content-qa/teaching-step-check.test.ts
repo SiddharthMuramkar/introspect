@@ -27,6 +27,7 @@ import {
   type TopicTestItemDocument,
 } from '@/lib/content/schemas';
 import { runMigrations } from '@/lib/db/migrate';
+import { loadCrossDomainSyllabus } from '../helpers/cross-domain-course';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -557,6 +558,103 @@ describe('runTeachingStepCheck', () => {
 
     assertNoSecretFields(findings, 'runTeachingStepCheck');
     assertZeroSecretsSerialized(findings, 'runTeachingStepCheck');
+  });
+});
+
+describe('Links to earlier Topics in a Course with Study Order (#232)', () => {
+  // Study Order: tool contracts, then input tags, then the request loop.
+  const lessons = [
+    ['tools', 'demof-tool-contracts', 'demof-ts-3'],
+    ['tags', 'demof-input-tags', 'demof-ts-2'],
+    ['loop-own-skill', 'demof-request-loop', 'demof-ts-1'],
+    ['loop-shared-skill', 'demof-request-loop', 'demof-ts-2'],
+  ].map(([lesson_id, topic_id, tsId]) =>
+    makeSyntheticLesson({ lesson_id, topic_id, task_statement_ids: [tsId], beat_ids: ['beat_1'] })
+  );
+  const { LATER_TOPIC, TASK_STATEMENT_MISMATCH } = TEACHING_STEP_ISSUE_CODES;
+
+  /** Checks one question that tests `tsId`, in `topicId`'s test or (without one) in a Mock Exam. */
+  function codesFor(params: {
+    topicId?: string;
+    tsId: string;
+    links: Array<string | TeachingStepRef>;
+    syllabus?: TeachingStepCheckInput['syllabus'];
+  }) {
+    const overrides = {
+      primary_task_statement_id: params.tsId,
+      secondary_task_statement_ids: [],
+    };
+    const teaching_steps = params.links.map((link) =>
+      typeof link === 'string' ? { lesson_id: link, beat_id: 'beat_1' } : link
+    );
+    const release = makeSyntheticRelease({
+      lessons,
+      ...(params.topicId
+        ? {
+            topicTests: [
+              {
+                form_id: 'demof-tt',
+                topic_id: params.topicId,
+                items: [{ ...makeSyntheticTopicTestItem(overrides), teaching_steps }],
+              },
+            ],
+          }
+        : {
+            mockExams: [
+              {
+                form_id: 'demof-mock',
+                items: [{ ...makeSyntheticMockExamItem(overrides), teaching_steps }],
+              },
+            ],
+          }),
+    });
+    return runTeachingStepCheck(
+      { ...release, syllabus: params.syllabus ?? loadCrossDomainSyllabus() },
+      { defaultModeForMissingForm: 'blocker' }
+    ).map((f) => {
+      expect(f.severity).toBe('blocker');
+      return f.code;
+    });
+  }
+
+  it('lets a Topic Test question link its own Topic or an earlier one, and blocks later Topics', () => {
+    const inTags = { topicId: 'demof-input-tags', tsId: 'demof-ts-2' };
+    expect(codesFor({ ...inTags, links: ['tools', 'tags'] })).toEqual([]);
+    expect(codesFor({ ...inTags, links: ['loop-own-skill'] })).toEqual([LATER_TOPIC]);
+    expect(codesFor({ ...inTags, links: ['loop-shared-skill'] })).toEqual([LATER_TOPIC]);
+    expect(
+      codesFor({ topicId: 'demof-request-loop', tsId: 'demof-ts-2', links: ['loop-own-skill'] })
+    ).toEqual([]);
+  });
+
+  it('lets a Mock Exam question link any Lesson on its skill, or an earlier Topic', () => {
+    expect(codesFor({ tsId: 'demof-ts-1', links: ['tools', 'loop-own-skill'] })).toEqual([]);
+    expect(codesFor({ tsId: 'demof-ts-2', links: ['tags', 'loop-shared-skill'] })).toEqual([]);
+    expect(codesFor({ tsId: 'demof-ts-2', links: ['loop-own-skill'] })).toEqual([LATER_TOPIC]);
+  });
+
+  it('still blocks unknown IDs, repeated links and missing links', () => {
+    const inTags = { topicId: 'demof-input-tags', tsId: 'demof-ts-2' };
+    expect(codesFor({ ...inTags, links: ['no-such-lesson'] })).toEqual([
+      TEACHING_STEP_ISSUE_CODES.UNKNOWN_LESSON,
+    ]);
+    expect(
+      codesFor({ ...inTags, links: [{ lesson_id: 'tools', beat_id: 'no_such_beat' }] })
+    ).toEqual([TEACHING_STEP_ISSUE_CODES.UNKNOWN_BEAT]);
+    expect(codesFor({ ...inTags, links: ['tools', 'tools'] })).toEqual([
+      TEACHING_STEP_ISSUE_CODES.DUPLICATE,
+    ]);
+    expect(codesFor({ ...inTags, links: [] })).toEqual([TEACHING_STEP_ISSUE_CODES.MISSING]);
+  });
+
+  it('keeps the same-skill rule without Study Order and in Architect Foundations', () => {
+    const inTags = { topicId: 'demof-input-tags', tsId: 'demof-ts-2', links: ['tools'] };
+    expect(
+      codesFor({ ...inTags, syllabus: loadCrossDomainSyllabus({ topic_study_order: undefined }) })
+    ).toEqual([TASK_STATEMENT_MISMATCH]);
+    expect(
+      codesFor({ ...inTags, syllabus: { ...loadCrossDomainSyllabus(), exam_code: 'CCAR-F' } })
+    ).toEqual([TASK_STATEMENT_MISMATCH]);
   });
 });
 
