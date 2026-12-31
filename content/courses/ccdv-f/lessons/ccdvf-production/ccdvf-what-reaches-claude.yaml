@@ -191,15 +191,11 @@ teaching_beats:
 
         **What does Claude need for this task?** Let your code pick those fields. The other fields stay in your database.
 
-        **Where does a copy stay?** With a **zero data retention** agreement, Anthropic doesn't store your prompts and Claude's replies after the answer. There are few exceptions, such as legal duties. The agreement covers plain Messages API requests. It doesn't cover features that need storage, for example:
-
-        - the **Files API**, which keeps your uploaded files
-        - **Message Batches**, which stores requests and results
-        - **Managed Agents** on Anthropic's servers, which keep the whole conversation
+        **Where does a copy stay?** With a **zero data retention** agreement, Anthropic doesn't store your prompts and Claude's replies after the answer. There are a few exceptions, such as legal duties. But the agreement doesn't cover every feature of the Claude API. Some features can only work if they store your data, and those are outside it. So ask about each feature: can it answer and forget, or does it have to keep something for later?
       try_it: "Make two decisions for an eye clinic. After each one, read what crossed the boundary or where a copy stays."
       opener: "Think of a patient's record in a database. Which fields would you never want to see in a request to another company?"
       starters:
-        - "How long does Message Batches keep my data?"
+        - "How do I get a zero data retention agreement?"
         - "Which models have their own storage rule?"
         - "Does prompt caching store my prompts?"
 
@@ -238,14 +234,16 @@ teaching_beats:
             ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         ```
 
-        On a laptop, you tell Claude Code once that you trust a folder. In CI, the folder is new, and nobody trusted it. There, the repo's `deny` rules hold, but its `allow` rules don't count. Its hooks and `.mcp.json` servers start without a question, unless you add `--bare`.
+        On a laptop, you tell Claude Code once that you trust a folder. In CI, the folder is new, and nobody trusted it. Some of the repo's settings wait for that trust, and others work without it.
+
+        `--bare` makes `claude -p` start faster, because Claude Code loads less.
 
         **Headless and streaming modes** are `claude -p` and its live output. A script that waits reads `json`. A live progress page reads `stream-json`: one JSON object per line, the answer in `type: "result"`.
       try_it: "Guess how many of the four go right, and click **Run**. Then change one setting and run again."
-      opener: "The CI job has the same files as your laptop. What is still missing there?"
+      opener: "The CI job has the same repo as your laptop. What is still missing there?"
       starters:
-        - "What else does --bare skip?"
-        - "Why don't allow rules count in a new folder?"
+        - "When would I add --bare?"
+        - "What does it mean to trust a folder?"
         - "When is text the right output format?"
 
 checked_facts:

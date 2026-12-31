@@ -21,7 +21,7 @@ source_refs:
 tutor_notes: >-
   Two rules need two different places. Ask which rule is about words and which one may never break. Text in a user message counts as the words of the guest. The system prompt weighs more, but Claude can still make a mistake. Don't name a place before the learner answers.
 prompt_markdown: >-
-  A restaurant's app calls the Messages API. It puts its two rules into the first user message. Rule 1 comes from the fire service, so it has no exceptions. Then this happens. How should the team place the two rules?
+  A restaurant's app calls the Messages API. It puts its two rules into the first user message. Rule 1 comes from the fire service: if the app breaks it even once, the restaurant must close. Then this happens. How should the team place the two rules?
 code_language: text
 code_snippet: |
   First user message   Rule 1: book for 8 people or fewer.

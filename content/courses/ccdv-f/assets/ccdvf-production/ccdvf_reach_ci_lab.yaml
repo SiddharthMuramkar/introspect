@@ -105,8 +105,8 @@ lab:
     - when: { where_allowed: shared_plus_flag, ci_start: p }
       line: "All 4 go right."
       why: "The repo's file covers the laptops, the flag covers the CI job, and the hook runs."
-      note: "`claude -p` also connects the servers in `.mcp.json` without a question. Read a repo's hooks and servers before you run it like this."
+      note: "The repo's `deny` rules need no trust either, so they hold in CI. `claude -p` also connects the servers in `.mcp.json` without a question. Read a repo's hooks and servers before you run it like this."
     - when: { where_allowed: shared_plus_flag, ci_start: p_bare }
       line: "3 of 4 go right."
       why: "The flag allows the tests here too, but `--bare` switched off the hook."
-      note: "`deny` rules are different: a repo rule that blocks `git push --force` still holds with `--bare`."
+      note: "`--bare` also skips `.mcp.json` servers and `CLAUDE.md`. `deny` rules are different: a repo rule that blocks `git push --force` still holds."

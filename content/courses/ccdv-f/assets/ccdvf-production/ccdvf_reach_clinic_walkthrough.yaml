@@ -21,7 +21,8 @@ tutor_notes: >
   servers store data, so a zero data retention agreement doesn't cover them. The agreement can cover
   Managed Agents that a company hosts itself, so never say that they are never covered. It also
   doesn't cover each model without a further check: Opus 5.6 and the Fable and Mythos models have
-  their own rule. Don't name the good choice before the learner chooses.
+  their own rule. Don't name the good choice, or the features that
+  store data, before the learner chooses.
 stages:
   - stage_id: stage_one_question
     beat_id: beat_3_send_only_needed
@@ -80,7 +81,7 @@ stages:
         label: "As one file through the Files API, which the app deletes in the morning"
         consequence_markdown: >
           The app cleans up, but only in the morning. Uploaded files are stored, and the agreement
-          doesn't cover them. **A copy stays at Anthropic: the chats, for one night.**
+          doesn't cover them. **A copy stays at Anthropic: the chats, at least until the morning.**
         tradeoff_note: "Deleting later is not the same as never storing."
         risk_level: high
         next_stage_id: null
@@ -96,8 +97,8 @@ stages:
         label: "As plain Messages API requests, one for each chat"
         consequence_markdown: >
           The clinic pays the full price, but it keeps its policy. The agreement covers plain
-          requests. **No copy stays at Anthropic after the answer, except where the law or a check
-          for misuse needs one.**
+          requests. It doesn't cover the other three ways, because they store the chats. **No copy
+          stays at Anthropic after the answer, except where the law or a check for misuse needs one.**
         tradeoff_note: "Without the agreement, Anthropic's normal storage rules count, for plain requests too."
         risk_level: low
         next_stage_id: null
