@@ -120,6 +120,32 @@ const AF_DEFAULT_MOCK_DESCRIPTION =
 const FLAT_DEFAULT_MOCK_DESCRIPTION =
   'Full-length timed mock exam without the Tutor.';
 
+const MULTIPLE_RESPONSE_BRIEFING_POLICY_SENTENCE =
+  'Questions with several right answers need every right pick—there is no partial credit, and picking fewer than asked counts as unanswered.';
+
+async function formHasActiveMultipleResponseItem(
+  db: DbQueryable,
+  contentReleaseId: string,
+  formId: string
+): Promise<boolean> {
+  const res = await db.query<{ has_multi_response: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+         FROM form_items fi
+         JOIN items i
+           ON i.content_release_id = fi.content_release_id
+          AND i.item_id = fi.item_id
+        WHERE fi.content_release_id = $1
+          AND fi.form_id = $2
+          AND i.status = 'active'
+          AND i.pick_count IS NOT NULL
+          AND i.pick_count > 1
+     ) AS has_multi_response`,
+    [contentReleaseId, formId]
+  );
+  return Boolean(res.rows[0]?.has_multi_response);
+}
+
 function resolveMockDescriptionFallback(params: {
   examCode: ExamCode;
   scenarioCount: number;
@@ -1054,14 +1080,23 @@ export async function getMockExamBriefingForLearner(
       [learnerId, resolvedFormId, resolvedStableFormId, examCode]
     );
 
-  const [mockResultsSummary, historyRes] = canParallelize
+  const shouldCheckMultiResponse =
+    Boolean(contract?.mockShape.allowsMultipleResponse) && Boolean(liveForm && isPublished);
+  const queryHasMultiResponse = () =>
+    shouldCheckMultiResponse && liveForm
+      ? formHasActiveMultipleResponseItem(db, liveForm.contentReleaseId, liveForm.formId)
+      : Promise.resolve(false);
+
+  const [mockResultsSummary, historyRes, hasMultiResponseItems] = canParallelize
     ? await Promise.all([
         getLearnerMockResultsByForm(db, learnerId, examCode),
         queryHistory(),
+        queryHasMultiResponse(),
       ])
     : [
         await getLearnerMockResultsByForm(db, learnerId, examCode),
         await queryHistory(),
+        await queryHasMultiResponse(),
       ];
 
   const firstAttemptScore =
@@ -1115,6 +1150,11 @@ export async function getMockExamBriefingForLearner(
   const timeLimitMinutes = Math.round(timeLimitSeconds / 60);
   const formattedActiveAttempt = formatActiveAttemptForMocks(activeAttempt, outline);
 
+  const basePolicySummary = `This mock exam has ${questionCount} questions and a strict ${timeLimitMinutes}-minute timer with no pause. The Tutor is off until you finish, and answers stay hidden until you submit.`;
+  const unassistedPolicySummary = hasMultiResponseItems
+    ? `${basePolicySummary} ${MULTIPLE_RESPONSE_BRIEFING_POLICY_SENTENCE}`
+    : basePolicySummary;
+
   const dto: MockExamBriefingDTO = {
     formId: resolvedFormId,
     stableFormId: resolvedStableFormId,
@@ -1131,7 +1171,7 @@ export async function getMockExamBriefingForLearner(
     timeLimitMinutes,
     timeLimitSeconds,
     timingPolicy: 'timed',
-    unassistedPolicySummary: `This mock exam has ${questionCount} questions and a strict ${timeLimitMinutes}-minute timer with no pause. The Tutor is off until you finish, and answers stay hidden until you submit.`,
+    unassistedPolicySummary,
     isPublished,
     isColdBaselineForm,
     nextAttemptKind,

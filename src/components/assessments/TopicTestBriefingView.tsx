@@ -645,7 +645,7 @@ export function TopicTestBriefingView({
             <dt className="text-note text-ink-faint">Target</dt>
             <dd className="mt-1 text-body font-medium text-ink">80%</dd>
           </div>
-          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} testId="briefing-policy-summary" />
+          <UnassistedPolicyRow summary={briefing.unassistedPolicySummary} testId="briefing-policy-summary" />
         </dl>
 
         {wouldBePractice && !isActiveAttemptGate && (
