@@ -275,7 +275,7 @@ The effort levels go from \`low\` through \`medium\`, \`high\` and \`xhigh\` to 
 
 ## Continue the conversation
 
-A thinking block comes before the answer. Return the thinking block unchanged with the tool result.
+A thinking block comes before the answer. To continue after a tool call, return the thinking block unchanged with the tool result. A changed thinking block returns an error.
 `,
   'platform/thinking-comparing-effort-levels': `# Comparing effort levels
 

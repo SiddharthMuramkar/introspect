@@ -118,8 +118,6 @@ teaching_beats:
     asset_ids:
       - ccdvf_model_limits_walk
     pinned_source_refs:
-      - "platform/reduce-latency#how-to-measure-latency"
-      - "platform/pricing#fast-mode-pricing"
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
       - "platform/api-and-data-retention#feature-eligibility"
     learner:
