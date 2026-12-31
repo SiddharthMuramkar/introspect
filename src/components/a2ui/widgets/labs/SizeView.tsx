@@ -7,6 +7,7 @@ import { buildSizeRequest, cleanSizeDraft } from '@/lib/labs/request-lab/size/ev
 import type { SizeAction, SizeDraft, SizeScreen } from '@/lib/labs/request-lab/size/types';
 import type { LabSettings } from '@/lib/labs/shared/settings';
 import { findVerticalScrollContainer } from '@/lib/tutor/scroll-helpers';
+import type { WidgetRoleKey } from '../shared';
 import {
   ApiErrorBox,
   ClaudeRepliesBox,
@@ -14,6 +15,7 @@ import {
   ResultBox,
   SizeLine,
   type CodePart,
+  type SizeSegment,
 } from './boxes';
 import { ControlsPanel, SettingsControls, firstFocusableInput } from './controls';
 import {
@@ -26,6 +28,37 @@ import {
   plainLabText,
 } from './LabFrame';
 import { useLab } from './use-lab';
+
+const SIZE_PART_ROLES: readonly WidgetRoleKey[] = [
+  'policy',
+  'tool',
+  'user',
+  'agent',
+  'hook',
+  'human',
+];
+
+function assignPartRoles(parts: readonly { id: string; name: string }[]): WidgetRoleKey[] {
+  const used = new Set<WidgetRoleKey>();
+  return parts.map((part, idx) => {
+    const label = `${part.id} ${part.name}`.toLowerCase();
+    let preferred: WidgetRoleKey | null = null;
+    if (/tool|schema|index|search/.test(label)) preferred = 'tool';
+    else if (/rule|guide|system|doc|manual|policy|instruction/.test(label)) preferred = 'policy';
+    else if (/guest|question|user|customer|message/.test(label)) preferred = 'user';
+    else if (/reply|claude|assistant|req/.test(label)) preferred = 'agent';
+    else if (/hook|check/.test(label)) preferred = 'hook';
+    if (preferred && !used.has(preferred)) {
+      used.add(preferred);
+      return preferred;
+    }
+    const fallback =
+      SIZE_PART_ROLES.find((role) => !used.has(role)) ??
+      SIZE_PART_ROLES[idx % SIZE_PART_ROLES.length];
+    used.add(fallback);
+    return fallback;
+  });
+}
 
 function formatSizeText(tokens: number, limit: number): string {
   return `About ${tokens.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} tokens`;
@@ -96,14 +129,23 @@ export function SizeView({ context }: { context: ComponentContext }) {
   const request = buildSizeRequest(screen, draft);
   const activeReply = !draft.changed ? screen.reply : null;
 
-  const codeParts: CodePart[] = request.parts.map((part) => ({
+  const partRoles = assignPartRoles(request.parts);
+
+  const codeParts: CodePart[] = request.parts.map((part, idx) => ({
     id: part.id,
     name: part.name,
+    roleDot: partRoles[idx],
     ...(screen.limitTokens !== undefined && part.tokens !== undefined
       ? { detail: `about ${part.tokens.toLocaleString('en-US')}` }
       : {}),
     code: part.code,
   }));
+
+  const sizeSegments: SizeSegment[] = request.parts.flatMap((part, idx) =>
+    part.tokens !== undefined && part.tokens > 0
+      ? [{ id: part.id, name: part.name, tokens: part.tokens, role: partRoles[idx] }]
+      : []
+  );
 
   const handleControlChange = (patch: LabSettings) => {
     const hadActiveReply = screen.reply !== null && !draft.changed;
@@ -142,9 +184,14 @@ export function SizeView({ context }: { context: ComponentContext }) {
           />
         </ControlsPanel>
       </div>
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {screen.limitTokens !== undefined && (
-          <SizeLine boxRef={sizeLineRef} tokens={request.totalTokens} limit={screen.limitTokens} />
+          <SizeLine
+            boxRef={sizeLineRef}
+            tokens={request.totalTokens}
+            limit={screen.limitTokens}
+            segments={sizeSegments}
+          />
         )}
         <ProgramSendsBox parts={codeParts} />
         <LabActions

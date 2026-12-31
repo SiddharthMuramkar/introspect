@@ -370,11 +370,11 @@ function MockExamTimerImpl({
           : 'text-ink';
 
   return (
-    <div className="flex items-stretch overflow-hidden rounded-lg border border-line-strong bg-surface">
+    <div className="flex items-center overflow-hidden rounded-full border border-line bg-raised">
       {effectiveTimerHidden ? (
         <span
           data-testid="mock-timer-hidden-indicator"
-          className="inline-flex items-center px-2.5 text-note font-medium text-ink-muted"
+          className="inline-flex items-center px-3 py-1 text-note font-medium text-ink-muted"
         >
           Timer hidden
         </span>
@@ -384,7 +384,7 @@ function MockExamTimerImpl({
           aria-live="off"
           data-testid="mock-timer-display"
           data-timer-state={timerState}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 text-note font-semibold tabular-nums ${timerClass}`}
         >
           <Clock aria-hidden="true" className="size-3.5 shrink-0" />
           {showPlaceholderClock ? (
@@ -414,7 +414,7 @@ function MockExamTimerImpl({
             setTimerHidden((prev) => !prev);
           }
         }}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-s border-line px-2.5 py-1 text-note font-medium text-ink-muted outline-offset-[-3px] hover:bg-raised hover:text-ink disabled:opacity-60"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-s border-line px-3 py-1 text-note font-medium text-ink-muted outline-offset-[-3px] transition-colors hover:bg-raised-hover hover:text-ink disabled:opacity-60 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
       >
         {effectiveTimerHidden ? (
           <>
@@ -3039,26 +3039,21 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         aria-label={itemAriaLabel}
         aria-current={isCurrent ? 'step' : undefined}
         onClick={() => jumpToQuestion(item.itemPosition)}
-        className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
+        className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-lg px-2 text-note tabular-nums transition-colors ${
           isCurrent
-            ? 'border-accent bg-raised text-ink ring-1 ring-accent'
-            : isFlagged
-              ? isAnswered
-                ? 'border-warn bg-raised text-ink hover:border-ink-muted'
-                : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
-              : isAnswered
-                ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
-                : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
+            ? `bg-accent-fill font-semibold text-accent-ink${isFlagged ? ' ring-2 ring-inset ring-warn' : ''}`
+            : isAnswered
+              ? `bg-selection font-medium text-accent hover:bg-raised-hover${isFlagged ? ' ring-1 ring-inset ring-warn' : ''}`
+              : `bg-raised font-medium text-ink-muted hover:bg-raised-hover hover:text-ink${isFlagged ? ' ring-1 ring-inset ring-warn' : ''}`
         }`}
       >
         <span>{item.itemPosition + 1}</span>
-        {isAnswered && (
-          <span
+        {isFlagged && (
+          <Flag
             aria-hidden="true"
-            className={`size-1.5 rounded-full ${isCurrent ? 'bg-ink' : 'bg-ink-muted'}`}
+            className={`size-3 ${isCurrent ? 'text-accent-ink' : 'text-warn'}`}
           />
         )}
-        {isFlagged && <Flag aria-hidden="true" className="size-3 text-warn" />}
       </button>
     );
   };
@@ -3104,27 +3099,18 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         disabled={isTestEnded}
         data-testid={`review-jump-${item.itemPosition}`}
         aria-label={itemAriaLabel}
-        aria-current={isCurrent ? 'step' : undefined}
         onClick={() => jumpToQuestion(item.itemPosition)}
-        className={`inline-flex min-h-11 min-w-[4rem] items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${isCurrent ? 'ring-1 ring-accent' : ''} ${
+        className={`inline-flex min-h-11 min-w-[4rem] items-center justify-center gap-1 rounded-lg px-2 text-note font-medium tabular-nums transition-colors ${
           isPendingLocal
-            ? 'border-bad bg-raised text-ink hover:border-ink-muted'
-            : isPartialMulti
-              ? 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
-              : isFlagged
-                ? isAnswered
-                  ? 'border-warn bg-raised text-ink hover:border-ink-muted'
-                  : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
-                : isAnswered
-                  ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
-                  : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
+            ? 'bg-bad-soft text-bad ring-1 ring-inset ring-bad hover:bg-raised-hover'
+            : isAnswered
+              ? `bg-selection text-accent hover:bg-raised-hover${isFlagged ? ' ring-1 ring-inset ring-warn' : ''}`
+              : `bg-raised text-ink-muted hover:bg-raised-hover hover:text-ink${isFlagged || isPartialMulti ? ' ring-1 ring-inset ring-warn' : ''}`
         }`}
       >
         <span>{item.itemPosition + 1}</span>
         {isAnswered && selectedLetterBadge ? (
-          <span className="text-ink-muted">{selectedLetterBadge}</span>
-        ) : isAnswered ? (
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-ink-muted" />
+          <span className="opacity-80">{selectedLetterBadge}</span>
         ) : null}
         {isFlagged && <Flag aria-hidden="true" className="size-3 text-warn" />}
         {isPendingLocal && <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 text-bad" />}
@@ -3418,7 +3404,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 if (!isDesktopSplit && mobileTab !== 'scenario') return;
                 scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
               }}
-              className={`panel max-h-[calc(100dvh-var(--runner-sticky-h,7rem)-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
+              className={`rounded-2xl border border-line bg-surface max-h-[calc(100dvh-var(--runner-sticky-h,7rem)-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 lg:sticky lg:top-[calc(var(--runner-sticky-h,3.5rem)+1.25rem)] lg:col-span-5 lg:block lg:max-h-[calc(100dvh-var(--runner-sticky-h,3.5rem)-2.5rem)] lg:overflow-y-auto lg:overscroll-contain ${
                 mobileTab === 'scenario' ? 'block' : 'hidden'
               }`}
             >
@@ -3507,7 +3493,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               <section
                 aria-labelledby="question-heading"
                 data-testid="active-question-panel"
-                className="panel p-5 sm:p-6"
+                className="rounded-2xl border border-line bg-surface p-6 sm:p-8"
               >
                 <div
                   className={
@@ -3516,33 +3502,23 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                       : 'flex flex-wrap items-start justify-between gap-3'
                   }
                 >
-                  {isFlatMock ? (
+                  <div>
                     <h1
                       ref={questionHeadingRef}
                       id="question-heading"
                       tabIndex={-1}
                       data-testid="question-counter"
-                      className="rounded-sm font-display text-title sm:text-display text-ink tabular-nums focus:outline-none"
+                      className="rounded-sm text-ui font-medium text-ink-muted tabular-nums focus:outline-none"
                     >
                       Question {currentItem.itemPosition + 1} of {totalQuestions}
                     </h1>
-                  ) : (
-                    <div>
-                      <p className="text-note text-ink-faint tabular-nums">
+                    {!isFlatMock && (
+                      <p className="mt-0.5 text-note text-ink-faint tabular-nums">
                         Scenario {currentScenarioGroup?.scenarioNumber ?? 1} · Item{' '}
                         {withinScenarioIndex + 1} of {currentScenarioGroup?.items.length ?? 15}
                       </p>
-                      <h1
-                        ref={questionHeadingRef}
-                        id="question-heading"
-                        tabIndex={-1}
-                        data-testid="question-counter"
-                        className="mt-1 rounded-sm font-display text-title text-ink tabular-nums focus:outline-none"
-                      >
-                        Question {currentItem.itemPosition + 1} of {totalQuestions}
-                      </h1>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
                   <button
                     type="button"
@@ -3552,10 +3528,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     onClick={() =>
                       applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
                     }
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 sm:pointer-fine:min-h-10 ${
                       currentResponse.flagged
-                        ? 'border-warn bg-raised text-warn'
-                        : 'border-line-strong text-ink-muted hover:bg-raised hover:text-ink'
+                        ? 'border-warn bg-warn-soft text-warn'
+                        : 'border-line bg-raised text-ink-muted hover:bg-raised-hover hover:text-ink'
                     }`}
                   >
                     <Flag aria-hidden="true" className="size-4" />
@@ -3563,7 +3539,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   </button>
                 </div>
 
-                <div data-testid="question-stem" className="mt-5 text-body text-ink">
+                <div data-testid="question-stem" className="mt-4 text-lead font-medium text-ink">
                   <PlainMarkdown
                     text={currentItem.stemMarkdown}
                     allowLinks={false}
@@ -3642,7 +3618,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               <section
                 aria-label="Question navigator"
                 data-testid="question-navigator"
-                className={isFlatMock ? 'panel mt-6 p-4 sm:p-5' : 'panel mt-5 p-4 sm:p-5'}
+                className="mt-5 rounded-2xl border border-line bg-surface p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line">
                   <div
@@ -3727,20 +3703,20 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3 text-note text-ink-faint"
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-ink-muted" />
+                    <span className="inline-block size-3 rounded-xs bg-accent-fill" />
+                    Current
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-xs bg-selection" />
                     Answered
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block size-3 rounded-xs border border-dashed border-line-strong bg-canvas" />
+                    <span className="inline-block size-3 rounded-xs bg-raised" />
                     Unanswered
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Flag className="size-3 text-warn" />
                     Flagged
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block size-3 rounded-xs border border-accent bg-raised" />
-                    Current
                   </span>
                 </div>
               </section>
@@ -3778,7 +3754,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   : 'Check your progress across all four Scenarios before submitting. Blank questions are graded incorrect.'}
               </p>
 
-              <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-3 border-y border-line bg-canvas py-3">
+              <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
                 <div>
                   <dt className="text-note text-ink-faint">Answered</dt>
                   <dd
@@ -3815,16 +3791,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               {isFlatMock ? (
                 <div
                   data-testid="review-flat-grid"
-                  className="border-b border-line bg-canvas py-4"
+                  className="mt-4 overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-6"
                 >
                   <div className="flex flex-wrap gap-1.5">
                     {items.map((item) => renderReviewJumpButton(item))}
                   </div>
                 </div>
               ) : (
-                <div className="divide-y divide-line border-b border-line bg-canvas">
+                <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface px-5 sm:px-6">
                   {scenarioGroups.map((group) => (
-                    <section key={group.scenarioId} className="py-3">
+                    <section key={group.scenarioId} className="py-4">
                       <h2 className="text-ui font-medium text-ink tabular-nums">
                         {formatScenarioHeading(group.scenarioNumber, group.title)}
                       </h2>
@@ -3842,11 +3818,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-note text-ink-faint"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block size-3 rounded-xs border border-line-strong bg-raised" />
+                  <span className="inline-block size-3 rounded-xs bg-selection" />
                   Answered (letter shown)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block size-3 rounded-xs border border-dashed border-line-strong bg-canvas" />
+                  <span className="inline-block size-3 rounded-xs bg-raised" />
                   Unanswered
                 </span>
                 <span className="inline-flex items-center gap-1.5">

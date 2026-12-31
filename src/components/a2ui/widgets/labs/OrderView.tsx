@@ -6,6 +6,7 @@ import { focusElementAfterAction } from '@/lib/a2ui/step-resilience';
 import { cleanOrderDraft, partsOnScreen } from '@/lib/labs/request-lab/order/evaluate';
 import type { OrderAction, OrderDraft, OrderScreen } from '@/lib/labs/request-lab/order/types';
 import { moveItem } from '@/lib/labs/shared/orders';
+import type { WidgetRoleKey } from '../shared';
 import { ClaudeRepliesBox, LabTag, ProgramSendsBox, type CodePart } from './boxes';
 import {
   ASK_ABOUT_REPLY,
@@ -66,6 +67,14 @@ function buildSendAnnouncement(screen: OrderScreen, draft: OrderDraft): string {
   if (screen.reply?.why) segments.push(ensureSentence(plainLabText(screen.reply.why)));
   if (screen.reply?.closing) segments.push(ensureSentence(plainLabText(screen.reply.closing)));
   return segments.join(' ');
+}
+
+function orderPartRole(partId: string, partName: string): WidgetRoleKey {
+  const hint = `${partId} ${partName}`.toLowerCase();
+  if (/tool|schema|function/.test(hint)) return 'tool';
+  if (/question|guest|customer|user|message/.test(hint)) return 'user';
+  if (/rule|care|guide|price|policy|instruction/.test(hint)) return 'policy';
+  return 'agent';
 }
 
 /** The "order" form on screen (#170). Built from `useLab`, `LabFrame`, `boxes` and `controls`. */
@@ -174,7 +183,9 @@ export function OrderView({ context }: { context: ComponentContext }) {
     );
   };
 
-  const codeParts: CodePart[] = visibleParts.map((part) => {
+  const firstAgainIndex = visibleParts.findIndex((part) => part.tag === 'again');
+
+  const codeParts: CodePart[] = visibleParts.map((part, idx) => {
     const movableIndex = part.fixed ? -1 : draft.order.indexOf(part.id);
     const tag =
       part.tag === 'cache' ? (
@@ -188,6 +199,21 @@ export function OrderView({ context }: { context: ComponentContext }) {
       name: part.name,
       code: part.code,
       language: JSON_START.test(part.code) ? 'json' : 'plain',
+      roleDot: orderPartRole(part.id, part.name),
+      hoverable: !part.fixed,
+      dividerBefore:
+        idx === firstAgainIndex ? (
+          <div
+            data-testid="lab-cache-break"
+            className="mx-3 my-1 flex items-center gap-2 font-sans"
+          >
+            <div aria-hidden="true" className="h-0 flex-1 border-t border-dashed border-warn" />
+            <span className="shrink-0 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-note font-medium text-warn">
+              Cache prefix breaks here
+            </span>
+            <div aria-hidden="true" className="h-0 flex-1 border-t border-dashed border-warn" />
+          </div>
+        ) : undefined,
       tag,
       actions: !part.fixed ? (
         <span
@@ -222,7 +248,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
       <GoalLine text={screen.goal} />
       <div className="space-y-3">
         <PlainLine text={screen.intro} />
-        <ProgramSendsBox boxRef={programSendsRef} parts={codeParts} />
+        <ProgramSendsBox boxRef={programSendsRef} parts={codeParts} maxHeightClass="max-h-[384px]" />
       </div>
       <div className="space-y-2">
         <LabActions

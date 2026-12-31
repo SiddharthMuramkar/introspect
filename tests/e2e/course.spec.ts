@@ -32,9 +32,9 @@ interface ContrastViolation {
 }
 
 async function auditPageChromeLayoutAndContrast(page: Page): Promise<void> {
-  // 1. Editorial Obsidian canvas token (#0d0f12)
+  // 1. Adaptive Apple Paper Light / Obsidian Slate Dark canvas token
   const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bodyBg).toBe('rgb(13, 15, 18)');
+  expect(['rgb(245, 245, 247)', 'rgb(15, 17, 21)']).toContain(bodyBg);
 
   // 2. Slim h-14 (56px) TopNav
   const header = page.locator('header').first();
@@ -273,10 +273,12 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     // Zero quiet secondary action links under the hero button (Issue #81)
     await expect(page.locator('[data-testid^="secondary-action-"]')).toHaveCount(0);
 
-    // "Your course" header shows total lesson count with NO progress bar yet
+    // "Your course" header shows total lesson count with always-visible 0% progress bar track
     await expect(page.locator('#exam-domains-heading')).toHaveText('Your course');
     await expect(page.getByTestId('course-lesson-totals')).toHaveText('9 lessons');
-    await expect(page.getByTestId('course-progress-bar')).toHaveCount(0);
+    await expect(page.getByTestId('course-progress-bar')).toBeVisible();
+    await expect(page.getByTestId('course-progress-bar')).toHaveAttribute('aria-valuenow', '0');
+    await expect(page.getByTestId('course-progress-bar')).toHaveAttribute('aria-valuemax', '9');
 
     // Five native <details> rows: ONLY Domain 1 starts open; Domains 2..5 start closed
     await expect(page.getByTestId('exam-domain-d1')).toHaveJSProperty('open', true);
@@ -778,9 +780,11 @@ test.describe('Issue #82 — Full 38-lesson / 22-topic-test release folded Cours
       await expect(page.getByTestId(`exam-domain-${dId}`)).toHaveJSProperty('open', false);
     }
 
-    // 2. "Your course" + "38 lessons", no progress bar, zero "Not started"
+    // 2. "Your course" + "38 lessons", always-visible 0% progress bar track, zero "Not started"
     await expect(page.getByTestId('course-lesson-totals')).toHaveText('38 lessons');
-    await expect(page.getByTestId('course-progress-bar')).toHaveCount(0);
+    await expect(page.getByTestId('course-progress-bar')).toBeVisible();
+    await expect(page.getByTestId('course-progress-bar')).toHaveAttribute('aria-valuenow', '0');
+    await expect(page.getByTestId('course-progress-bar')).toHaveAttribute('aria-valuemax', '38');
     const bodyText = (await page.locator('body').textContent()) ?? '';
     expect(bodyText).not.toMatch(/not started/i);
 

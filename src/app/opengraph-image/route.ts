@@ -2,13 +2,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { loadVisitorLiveExamsSafe } from '@/lib/course/page-metadata';
+import { renderOpenGraphImage } from '@/lib/og/opengraph-card';
 
 export const dynamic = 'force-dynamic';
 
-const SINGLE_COURSE_PNG_PATH = path.join(
-  process.cwd(),
-  'src/lib/og/assets/opengraph-single-course.png'
-);
 const MULTI_EXAM_PNG_PATH = path.join(
   process.cwd(),
   'src/lib/og/assets/opengraph-multi-exam.png'
@@ -19,10 +16,14 @@ let cachedMultiExamPng: Promise<Buffer> | null = null;
 
 function readSingleCoursePng(): Promise<Buffer> {
   if (!cachedSingleCoursePng) {
-    cachedSingleCoursePng = readFile(SINGLE_COURSE_PNG_PATH).catch((err) => {
-      cachedSingleCoursePng = null;
-      throw err;
-    });
+    cachedSingleCoursePng = Promise.resolve()
+      .then(() => renderOpenGraphImage())
+      .then((res) => res.arrayBuffer())
+      .then((buf) => Buffer.from(buf))
+      .catch((err) => {
+        cachedSingleCoursePng = null;
+        throw err;
+      });
   }
   return cachedSingleCoursePng;
 }

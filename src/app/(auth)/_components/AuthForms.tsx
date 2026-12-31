@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { signInHref as buildSignInHref } from '@/lib/course/exam-urls';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, Mail } from 'lucide-react';
 import { IDLE_AUTH_STATE, type AuthFormState } from '@/lib/auth/form-state';
 import {
   requestPasswordResetAction,
@@ -12,7 +13,7 @@ import {
   verifyEmailAction,
 } from '../actions';
 import { Alert, EmailField, FieldError, invalidProps, PasswordField, SubmitButton } from './fields';
-import { AUTH_LINK_CLASS, FooterLink, Heading } from './parts';
+import { AUTH_LINK_CLASS, FooterLink, Heading, StatusEmblem } from './parts';
 
 const FORM = 'flex flex-col gap-4';
 const STACK = 'flex flex-col gap-6';
@@ -328,6 +329,7 @@ export function SignUpForm({ returnTo }: { returnTo: string }) {
         autoComplete="new-password"
         enterKeyHint="done"
         hint="At least 8 characters — avoid common words or your email."
+        hintPosition="below"
         error={fieldErrors.password}
         errorId="new-password-error"
         onChange={() => handleFieldChange('password')}
@@ -387,7 +389,14 @@ export function VerifyEmailForm({
 
   return (
     <div className={STACK}>
-      <Heading title={isExpired ? 'Verification code expired' : 'Verify your email'}>
+      <Heading
+        title={isExpired ? 'Verification code expired' : 'Verify your email'}
+        icon={
+          <StatusEmblem tone={isExpired ? 'muted' : 'accent'}>
+            <Mail className="size-5" />
+          </StatusEmblem>
+        }
+      >
         {isExpired
           ? 'Sign in again to get a new code.'
           : `Enter the code we sent to ${email || 'your email'}.`}
@@ -423,7 +432,7 @@ export function VerifyEmailForm({
                 enterKeyHint="done"
                 placeholder="6-digit code"
                 required
-                className="field min-h-11 w-full tabular-nums tracking-[0.2em] placeholder:tracking-normal"
+                className="field min-h-12 w-full text-center text-lead tracking-[0.25em] tabular-nums placeholder:text-ui placeholder:tracking-normal"
                 onChange={() => {
                   if (codeError) setCodeError(undefined);
                   dismissServerError();
@@ -565,7 +574,18 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   return (
     <div className={STACK}>
-      <Heading title={headingTitle} />
+      <Heading
+        title={headingTitle}
+        icon={
+          isSent ? (
+            <StatusEmblem tone="ok">
+              <Check className="size-5" />
+            </StatusEmblem>
+          ) : undefined
+        }
+      >
+        {!isSent && !isInvalidToken ? 'Enter a new password for your account.' : undefined}
+      </Heading>
       <div className={FORM}>
         <Alert
           ref={statusRef}

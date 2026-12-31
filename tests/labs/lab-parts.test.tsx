@@ -153,20 +153,21 @@ describe('Shared parts of the lab forms (#138)', () => {
     );
     // Plain-text part has zero syntax-highlight spans inside its <code> element.
     const rulesPart = plainOut.slice(plainOut.indexOf('data-testid="lab-part-rules"'));
-    expect(rulesPart).not.toMatch(/text-role-agent|text-ok|text-role-policy/);
+    expect(rulesPart).not.toMatch(/text-code-key|text-code-string|text-code-literal|text-role-agent|text-ok|text-role-policy/);
     expect(rulesPart).toContain('Pinewood Campsite');
 
     // Even in JSON mode, English keywords and apostrophes are not mis-colored as JS syntax.
     const jsonHighlighted = html(highlightCodeLine(plainLine, 'json'));
-    expect(jsonHighlighted).not.toContain('text-role-agent');
-    expect(jsonHighlighted).not.toContain('text-ok');
+    expect(jsonHighlighted).not.toContain('text-code-key');
+    expect(jsonHighlighted).not.toContain('text-code-string');
+    expect(jsonHighlighted).not.toContain('text-code-literal');
 
-    // Valid JSON tokens still highlight properly in JSON mode.
+    // Valid JSON tokens still highlight properly in JSON mode using the 3-tone syntax tokens.
     const validJson = html(highlightCodeLine('{ "count": 42, "ok": true, "msg": "hi" }', 'json'));
-    expect(validJson).toContain('text-code-ink');
-    expect(validJson).toContain('text-role-policy');
-    expect(validJson).toContain('text-role-agent');
-    expect(validJson).toContain('text-ink');
+    expect(validJson).toContain('text-code-key');
+    expect(validJson).toContain('text-code-string');
+    expect(validJson).toContain('text-code-literal');
+    expect(validJson).toContain('text-ink-faint');
   });
 
   it('renders one-line compact ResultRows automatically for 5+ rows without detail (#163)', () => {

@@ -18,7 +18,7 @@ export function TutorMobileSheet({
       ref={sheetRef}
       aria-label="Tutor"
       data-testid="tutor-sheet"
-      className="lesson-tutor-sheet glass-chrome"
+      className="lesson-tutor-sheet border-line bg-surface-pane text-ink shadow-glass"
       onCancel={(event) => {
         event.preventDefault();
         const card = event.currentTarget.querySelector<HTMLElement>(`#${SOURCE_CARD_ID}:popover-open`);
@@ -31,7 +31,8 @@ export function TutorMobileSheet({
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         const card = event.currentTarget.querySelector<HTMLElement>(`#${SOURCE_CARD_ID}:popover-open`);
-        const focusScope = card ?? (event.currentTarget.firstElementChild as HTMLElement | null);
+        const sheetBody = event.currentTarget.querySelector<HTMLElement>('[data-tutor-pane-body="true"]');
+        const focusScope = card ?? sheetBody ?? (event.currentTarget.firstElementChild as HTMLElement | null);
         trapDialogTabKey(event.nativeEvent, focusScope);
       }}
       onPointerDown={(event) => {
@@ -54,6 +55,9 @@ export function TutorMobileSheet({
         }
       }}
     >
+      <div aria-hidden="true" className="flex shrink-0 justify-center bg-surface-pane">
+        <span className="mx-auto mt-2.5 mb-1 h-1 w-9 rounded-full bg-line-strong" />
+      </div>
       {children}
     </dialog>
   );

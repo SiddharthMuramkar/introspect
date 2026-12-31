@@ -11,7 +11,6 @@ import {
 import { getDomainTheme } from '@/lib/course/domain-theme';
 import { formatExamDomainWeight } from '@/lib/course/learner-copy';
 import type { MasteryBand } from '@/lib/mastery/types';
-import { getMasteryTextClass } from '@/lib/ui/score-bands';
 
 export interface CurriculumDomainRowStatus {
   kind: 'review_suggested' | 'mastery' | 'lesson_progress' | 'lesson_count' | 'coming_soon';
@@ -65,9 +64,18 @@ function normalizeMasteryBandKey(
   return band === 'mastered' ? 'strong' : band;
 }
 
-function getTopicMasteryClass(band: Exclude<MasteryBand, 'not_started'> | null): string {
+function getTopicMasteryPillClass(band: Exclude<MasteryBand, 'not_started'> | null): string {
   const key = normalizeMasteryBandKey(band);
-  return key ? getMasteryTextClass(key) : 'text-ink-faint';
+  switch (key) {
+    case 'strong':
+      return 'bg-ok-soft text-ok';
+    case 'developing':
+      return 'bg-warn-soft text-warn';
+    case 'needs_review':
+      return 'bg-bad-soft text-bad';
+    default:
+      return 'bg-raised text-ink-faint';
+  }
 }
 
 function formatTopicCountsLine(lessonCount: number, testCount: number): string {
@@ -185,7 +193,7 @@ export function CourseCurriculumNavigator({
     <section
       aria-labelledby="exam-domains-heading"
       data-testid="exam-domains-section"
-      className="mt-5 border-t border-line pt-4 sm:mt-9 sm:pt-7"
+      className="mt-4 sm:mt-9"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -215,7 +223,7 @@ export function CourseCurriculumNavigator({
         )}
       </div>
 
-      {hasFinishedLessons && (
+      {totalLessons > 0 && (
         <div
           role="progressbar"
           aria-label="Course lessons completed"
@@ -224,11 +232,11 @@ export function CourseCurriculumNavigator({
           aria-valuemax={totalLessons}
           aria-valuetext={courseProgressLabel ?? undefined}
           data-testid="course-progress-bar"
-          className="mt-3 h-1 w-full overflow-hidden rounded-full bg-raised"
+          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised sm:mt-3"
         >
           <div
             className={`h-full rounded-full transition-[width] ${
-              progressPct >= 100 ? 'bg-ok' : 'bg-ink-muted'
+              progressPct >= 100 ? 'bg-ok' : 'bg-accent-fill'
             }`}
             style={{ width: `${progressPct}%` }}
           />
@@ -237,29 +245,24 @@ export function CourseCurriculumNavigator({
 
       {examDomains.length > 0 && (
         <div
-          className="mt-3 border-y border-line bg-surface sm:mt-4"
+          className="mt-2.5 overflow-hidden rounded-xl border border-line bg-surface shadow-card sm:mt-4"
           data-testid="course-weight-jump-strip"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 sm:px-4 sm:py-2.5">
             <p className="text-note font-medium text-ink-muted">Exam weight</p>
             <p className="text-note text-ink-faint">Jump to an area</p>
           </div>
 
-          {/* Mobile (< sm): calm proportional bar + hairline-divided jump strip */}
+          {/* Mobile (< sm): proportional domain-role stripe + hairline-divided jump strip */}
           <div className="sm:hidden">
             <div aria-hidden="true" className="flex h-1 w-full gap-px bg-canvas">
-              {examDomains.map((domain) => {
-                const isFocused = focusedDomainId === domain.domainId;
+              {examDomains.map((domain, index) => {
+                const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
                 const widthPct = (Math.max(0, domain.weightPercent) / totalWeight) * 100;
-                const segmentClass = isFocused
-                  ? 'bg-accent'
-                  : focusedDomainId === null
-                    ? 'bg-line-strong'
-                    : 'bg-line';
                 return (
                   <div
                     key={domain.domainId}
-                    className={`h-full transition-colors ${segmentClass}`}
+                    className={`h-full ${meta.barBg}`}
                     style={{ width: `${widthPct}%` }}
                   />
                 );
@@ -308,7 +311,7 @@ export function CourseCurriculumNavigator({
             </div>
           </div>
 
-          {/* Desktop (sm+): proportional hairline-divided area columns */}
+          {/* Desktop (sm+): proportional hairline-divided area columns with crisp 4px role top stripe */}
           <div
             className="hidden divide-x divide-line sm:grid"
             style={{ gridTemplateColumns: proportionalColumns }}
@@ -338,22 +341,24 @@ export function CourseCurriculumNavigator({
                 >
                   <span
                     aria-hidden="true"
-                    className={`block h-1 w-full shrink-0 transition-colors ${
-                      isFocused
-                        ? 'bg-accent'
-                        : 'bg-line group-hover/area:bg-line-strong'
-                    }`}
+                    className={`block h-1 w-full shrink-0 ${meta.barBg}`}
                   />
-                  <span className="flex w-full flex-1 flex-col justify-between px-2.5 py-2.5 md:px-3.5 md:py-3 lg:px-4 lg:py-3.5">
+                  <span className="flex w-full flex-1 flex-col justify-between px-3 py-2.5 md:px-3.5 md:py-3 lg:px-4">
                     <span className="flex w-full items-baseline justify-between gap-1.5">
-                      <span
-                        className={`text-ui font-semibold tracking-tight tabular-nums transition-colors lg:text-body ${
-                          isFocused
-                            ? 'text-ink'
-                            : 'text-ink-body group-hover/area:text-ink'
-                        }`}
-                      >
-                        {domain.weightPercent}%
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 shrink-0 rounded-full ${meta.dotBg}`}
+                        />
+                        <span
+                          className={`text-ui font-semibold tracking-tight tabular-nums transition-colors lg:text-body ${
+                            isFocused
+                              ? 'text-ink'
+                              : 'text-ink-body group-hover/area:text-ink'
+                          }`}
+                        >
+                          {domain.weightPercent}%
+                        </span>
                       </span>
                       <span
                         className={`text-note tabular-nums transition-colors ${
@@ -382,7 +387,7 @@ export function CourseCurriculumNavigator({
         </div>
       )}
 
-      <div className="mt-3 divide-y divide-line border-y border-line sm:mt-5">
+      <div className="mt-2.5 space-y-1.5 sm:mt-5 sm:space-y-2.5">
         {examDomains.map((domain, index) => {
           const isOpen = openDomainIds.has(domain.domainId);
           const meta = getDomainTheme(
@@ -408,12 +413,12 @@ export function CourseCurriculumNavigator({
               data-testid={`exam-domain-${domain.domainId}`}
               data-mastery-band={domain.masteryBand ?? 'not_started'}
               data-review-flag-count={domain.reviewFlagCount}
-              className="group scroll-mt-20"
+              className="group scroll-mt-20 overflow-hidden rounded-xl border border-line bg-surface shadow-card"
             >
               <summary
                 id={`exam-domain-summary-${domain.domainId}`}
                 data-testid={`exam-domain-summary-${domain.domainId}`}
-                className="grid min-h-11 list-none grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto] items-center gap-2 px-2 py-2 transition-colors hover:bg-raised group-open:bg-surface focus-visible:outline-offset-[-2px] sm:min-h-10 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] sm:gap-4 sm:px-3 sm:py-3 [&::-webkit-details-marker]:hidden"
+                className="grid min-h-11 list-none grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)_auto] items-center gap-2 px-3 py-1.5 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto] sm:gap-4 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
               >
                 <span className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
                   <span className="mt-[3px] flex shrink-0 items-center gap-1.5">
@@ -445,7 +450,7 @@ export function CourseCurriculumNavigator({
                         {domain.title}
                       </span>
                     )}
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-note leading-tight text-ink-faint tabular-nums sm:leading-snug">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-note leading-tight text-ink-faint tabular-nums sm:mt-1 sm:gap-y-1 sm:leading-snug">
                       <span>{formatExamDomainWeight(domain.weightPercent)}</span>
                       {topicCountLabel && (
                         <>
@@ -471,7 +476,11 @@ export function CourseCurriculumNavigator({
               </summary>
 
               {domain.hasPublishedContent ? (
-                <div className="grid grid-cols-1 gap-2 border-t border-line px-2 py-2 sm:px-3 sm:py-3 md:grid-cols-2 md:gap-x-8 md:gap-y-4">
+                <div
+                  className={`grid grid-cols-1 gap-1.5 border-t border-line p-1.5 sm:p-5 ${
+                    domain.topics.length > 1 ? 'md:grid-cols-2 md:gap-4' : ''
+                  }`}
+                >
                   {domain.topics.map((topic) => {
                     const baseCounts = formatTopicCountsLine(
                       topic.lessons.length,
@@ -487,36 +496,44 @@ export function CourseCurriculumNavigator({
                         ? `Topic ${topic.studyPosition} of ${topic.studyTotal} · ${baseCounts}`
                         : `Topic ${topic.studyPosition} of ${topic.studyTotal}`
                       : baseCounts;
+                    const masteryPillClass = getTopicMasteryPillClass(topic.masteryBand);
 
                     return (
                       <div
                         key={topic.topicId}
                         data-testid={`course-topic-${topic.topicId}`}
-                        className="flex min-w-0 flex-col border-t border-line pt-1 first:border-t-0 first:pt-0 md:border-t-0 md:pt-0"
+                        className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-canvas"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                          <h3 className="min-w-0 text-ui font-semibold leading-snug text-ink">
-                            <Link
-                              href={topic.href}
-                              data-testid={`topic-link-${topic.topicId}`}
-                              className="group/topic inline-flex min-h-11 items-center gap-1.5 py-1 transition-colors hover:text-accent sm:min-h-10"
-                            >
-                              <span className="group-hover/topic:underline underline-offset-4">
-                                {topic.title}
-                              </span>
-                              <ArrowRight
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0 text-ink-faint group-hover/topic:text-accent"
-                              />
-                            </Link>
-                          </h3>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-2.5 py-0 sm:px-3.5 sm:py-2">
+                          <div className="min-w-0">
+                            <h3 className="min-w-0 text-ui font-semibold leading-snug text-ink">
+                              <Link
+                                href={topic.href}
+                                data-testid={`topic-link-${topic.topicId}`}
+                                className="group/topic inline-flex min-h-11 items-center gap-1.5 py-0.5 transition-colors hover:text-accent sm:min-h-10"
+                              >
+                                <span className="group-hover/topic:underline underline-offset-4">
+                                  {topic.title}
+                                </span>
+                                <ArrowRight
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 text-ink-faint group-hover/topic:text-accent"
+                                />
+                              </Link>
+                            </h3>
+                            {topicCounts && (
+                              <p className="hidden text-note text-ink-faint tabular-nums sm:block">
+                                {topicCounts}
+                              </p>
+                            )}
+                          </div>
 
                           {(topic.reviewFlagStatus || topic.masteryLabel) && (
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-note tabular-nums">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-note tabular-nums">
                               {topic.reviewFlagStatus && (
                                 <span
                                   data-testid={`topic-review-flag-${topic.topicId}`}
-                                  className="font-medium text-warn"
+                                  className="inline-flex items-center rounded-full bg-warn-soft px-2 py-0.5 font-medium text-warn"
                                 >
                                   {topic.reviewFlagStatus}
                                 </span>
@@ -525,9 +542,7 @@ export function CourseCurriculumNavigator({
                                 <span
                                   data-testid={`topic-mastery-${topic.topicId}`}
                                   data-mastery-band={topic.masteryBand ?? 'not_started'}
-                                  className={`font-medium ${getTopicMasteryClass(
-                                    topic.masteryBand
-                                  )}`}
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 font-medium ${masteryPillClass}`}
                                 >
                                   {topic.masteryLabel}
                                 </span>
@@ -536,22 +551,18 @@ export function CourseCurriculumNavigator({
                           )}
                         </div>
 
-                        {topicCounts && (
-                          <p className="mt-0.5 hidden text-note text-ink-faint tabular-nums sm:block">
-                            {topicCounts}
-                          </p>
-                        )}
-
-                        <TopicContentList
-                          topicId={topic.topicId}
-                          topicTitle={topic.title}
-                          lessons={topic.lessons}
-                          topicTests={topic.topicTests}
-                          nextLessonId={nextLessonId}
-                          nextTopicTestFormId={nextTopicTestFormId}
-                          activeTopicTestFormId={activeAttemptFormId}
-                          density="compact"
-                        />
+                        <div className="bg-surface">
+                          <TopicContentList
+                            topicId={topic.topicId}
+                            topicTitle={topic.title}
+                            lessons={topic.lessons}
+                            topicTests={topic.topicTests}
+                            nextLessonId={nextLessonId}
+                            nextTopicTestFormId={nextTopicTestFormId}
+                            activeTopicTestFormId={activeAttemptFormId}
+                            density="compact"
+                          />
+                        </div>
                       </div>
                     );
                   })}

@@ -60,7 +60,7 @@ export function AttemptOptions({
         aria-expanded={open}
         aria-controls={menuId}
         data-testid="runner-menu-trigger"
-        className="btn-secondary inline-grid min-h-11 min-w-11 place-items-center p-2"
+        className="inline-grid min-h-11 min-w-11 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-raised-hover hover:text-ink active:bg-raised-pressed sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
       >
         <Ellipsis aria-hidden="true" className="size-5" />
       </button>

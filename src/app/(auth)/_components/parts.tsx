@@ -4,11 +4,44 @@ import { googleSignInHref } from '@/lib/course/exam-urls';
 export const AUTH_LINK_CLASS =
   'inline-flex min-h-11 items-center text-accent underline decoration-line-strong underline-offset-4 transition-colors hover:text-accent-hover hover:decoration-current sm:pointer-fine:min-h-10';
 
-export function Heading({ title, children }: { title: string; children?: React.ReactNode }) {
+export function StatusEmblem({
+  tone = 'accent',
+  children,
+}: {
+  tone?: 'accent' | 'ok' | 'muted';
+  children: React.ReactNode;
+}) {
+  const toneClass =
+    tone === 'ok'
+      ? 'bg-ok-soft text-ok'
+      : tone === 'muted'
+        ? 'bg-raised text-ink-muted'
+        : 'bg-selection text-accent';
+
   return (
-    <div className="space-y-2.5">
-      <h1 className="font-display text-display text-balance text-ink">{title}</h1>
-      {children && <p className="text-body text-pretty break-words text-ink-muted">{children}</p>}
+    <div
+      aria-hidden="true"
+      className={`mb-1 inline-flex size-11 items-center justify-center rounded-xl ${toneClass}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function Heading({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      {icon}
+      <h1 className="font-display text-display text-balance break-words text-ink">{title}</h1>
+      {children && <p className="text-ui text-pretty break-words text-ink-muted">{children}</p>}
     </div>
   );
 }
@@ -72,7 +105,7 @@ export function FooterLink({
   children: React.ReactNode;
 }) {
   return (
-    <p className="border-t border-line pt-2 text-ui text-pretty text-ink-muted">
+    <p className="border-t border-line pt-3 text-ui text-pretty text-ink-muted">
       {prompt && `${prompt} `}
       <Link href={href} className={AUTH_LINK_CLASS}>
         {children}

@@ -64,7 +64,10 @@ export function LandingExamList({ exams, isSignedIn }: LandingExamListProps) {
   };
 
   return (
-    <ol role="list" className="divide-y divide-line">
+    <ol
+      role="list"
+      className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-xs"
+    >
       {exams.map((exam, index) => {
         const href = isSignedIn
           ? courseHomeHref({ exam: exam.examCode, showExamParam: true })
@@ -72,7 +75,7 @@ export function LandingExamList({ exams, isSignedIn }: LandingExamListProps) {
         return (
           <li
             key={exam.examCode}
-            className="flex items-start gap-3 py-3 first:pt-0 last:pb-0 sm:gap-4"
+            className="flex items-start gap-3 px-3.5 py-2.5 sm:gap-4 sm:px-5 sm:py-3.5"
           >
             <span
               aria-hidden="true"

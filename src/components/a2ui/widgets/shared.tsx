@@ -1,8 +1,9 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
+import { StickyNote } from 'lucide-react';
 import { SOURCE_CARD_ID } from '@/components/lesson/SourceCard';
 import type {
   CitationRecord,
@@ -103,6 +104,10 @@ export const ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS =
 
 export const ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS =
   'aria-disabled:cursor-not-allowed aria-disabled:text-ink-faint aria-disabled:no-underline';
+
+/** Single Apple Inset Grouped card shell shared across all teaching widgets. */
+export const WIDGET_SHELL_CLASS =
+  'teaching-widget rounded-xl border border-line bg-surface p-4 sm:p-5';
 
 const noopCallbacks: WidgetCallbacksValue = {
   onDraftChange: () => {},
@@ -689,10 +694,31 @@ export function getFileKindMeta(format: string, filePath?: string): FileKindStyl
 
 export type HighlightLanguage = 'json' | 'ts' | 'typescript' | 'markdown' | 'plain';
 
+function highlightYamlScalar(text: string): ReactNode {
+  if (!text) return text;
+  const trimmed = text.trim();
+  if (!trimmed) return text;
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return <span className="text-code-string">{text}</span>;
+  }
+  if (/^(?:true|false|null|yes|no|-?\d+(?:\.\d+)?)$/i.test(trimmed)) {
+    return <span className="text-code-literal">{text}</span>;
+  }
+  // Inline YAML array or object: highlight tokens color-only
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    return highlightCodeLine(text, 'json');
+  }
+  return <span className="text-code-string">{text}</span>;
+}
+
 /**
  * Lightweight, zero-dependency line syntax highlighter.
- * Uses color-only spans (no bold/italic width changes) so backdrop overlays stay
- * pixel-aligned with native `<textarea>` carets across all browsers.
+ * Uses strictly 3-tone color-only spans (`text-code-key`, `text-code-string`, `text-code-literal`)
+ * with zero font-weight, italic, or padding changes so backdrop overlays stay pixel-aligned
+ * with native `<textarea>` carets across all browsers.
  */
 export function highlightCodeLine(
   line: string,
@@ -711,7 +737,7 @@ export function highlightCodeLine(
       return <span className="text-ink-faint">{line}</span>;
     }
     if (!inFrontmatter && lang !== 'yaml' && /^\s*#{1,6}\s/.test(line)) {
-      return <span className="text-ink">{line}</span>;
+      return <span className="text-code-key">{line}</span>;
     }
     if (inFrontmatter || lang === 'yaml') {
       if (/^\s*#/.test(line)) {
@@ -723,10 +749,10 @@ export function highlightCodeLine(
         return (
           <>
             {indent}
-            <span className="text-code-ink">{key}</span>
+            <span className="text-code-key">{key}</span>
             <span className="text-ink-faint">{colon}</span>
             {space}
-            <span className="text-ink-body">{rest}</span>
+            {highlightYamlScalar(rest)}
           </>
         );
       }
@@ -739,15 +765,16 @@ export function highlightCodeLine(
           {indent}
           <span className="text-ink-faint">{marker}</span>
           {space}
-          {highlightInlineBackticks(rest)}
+          {inFrontmatter || lang === 'yaml'
+            ? highlightYamlScalar(rest)
+            : highlightInlineBackticks(rest)}
         </>
       );
     }
     return highlightInlineBackticks(line);
   }
 
-  // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity).
-  // Neutral syntax ramp avoids misappropriating status green (`text-ok`) or primary accents.
+  // JSON and TypeScript/JavaScript tokenizer (strictly 3-tone color-only, exact character fidelity).
   const tokenRegex =
     lang === 'json'
       ? /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g
@@ -770,19 +797,19 @@ export function highlightCodeLine(
       );
     } else if (token.startsWith('"') && /^\s*:/.test(line.slice(match.index + token.length))) {
       parts.push(
-        <span key={idx} className="text-code-ink">
+        <span key={idx} className="text-code-key">
           {token}
         </span>
       );
     } else if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) {
       parts.push(
-        <span key={idx} className="text-ink">
+        <span key={idx} className="text-code-string">
           {token}
         </span>
       );
-    } else if (/^-?\d/.test(token)) {
+    } else if (/^(?:-?\d|true$|false$|null$|undefined$)/.test(token)) {
       parts.push(
-        <span key={idx} className="text-role-policy">
+        <span key={idx} className="text-code-literal">
           {token}
         </span>
       );
@@ -794,7 +821,7 @@ export function highlightCodeLine(
       );
     } else {
       parts.push(
-        <span key={idx} className="text-role-agent">
+        <span key={idx} className="text-code-key">
           {token}
         </span>
       );
@@ -814,7 +841,7 @@ function highlightInlineBackticks(text: string): ReactNode {
   if (pieces.length === 1) return text;
   return pieces.map((piece, i) =>
     piece.startsWith('`') && piece.endsWith('`') ? (
-      <span key={i} className="text-code-ink">
+      <span key={i} className="text-code-string">
         {piece}
       </span>
     ) : (
@@ -880,7 +907,7 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
     <section
       aria-label="Note from your tutor"
       data-testid="tutor-widget-note"
-      className="widget-tutor-note rounded-lg border border-line border-l-2 border-l-accent bg-surface px-4 py-3 text-ui"
+      className="widget-tutor-note rounded-lg border border-line border-l-2 border-l-accent bg-raised px-4 py-3 text-ui"
     >
       <p className="font-semibold text-ink">From your tutor</p>
       {annotation && (
@@ -955,6 +982,95 @@ export function WidgetError({
           children
         )}
       </p>
+    </div>
+  );
+}
+
+export interface WidgetNotesFieldProps {
+  id: string;
+  testId: string;
+  value: string;
+  onChange: (nextValue: string) => void;
+  placeholder: string;
+  maxLength?: number;
+  /** Optional secondary action placed inline beside the collapsed "Add note" toggle. */
+  inlineAction?: ReactNode;
+}
+
+/**
+ * Collapsible optional learner notes field.
+ * Collapses empty notes behind a quiet "Add note" toggle to preserve vertical height budget,
+ * and auto-expands whenever saved draft notes are non-empty.
+ */
+export function WidgetNotesField({
+  id,
+  testId,
+  value,
+  onChange,
+  placeholder,
+  maxLength = 2000,
+  inlineAction,
+}: WidgetNotesFieldProps) {
+  const [manualOpen, setManualOpen] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const hasContent = value.trim().length > 0;
+  const isOpen = manualOpen || hasContent;
+  const panelId = `${id}-panel`;
+
+  const handleOpen = () => {
+    setManualOpen(true);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+  };
+
+  return (
+    <div className="min-w-0">
+      {!isOpen && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button
+            type="button"
+            aria-expanded={false}
+            aria-controls={panelId}
+            data-testid={`${testId}-toggle`}
+            onClick={handleOpen}
+            className="teaching-target btn-quiet inline-flex items-center gap-1.5 text-ui text-ink-muted hover:text-ink"
+          >
+            <StickyNote aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>Add note</span>
+          </button>
+          {inlineAction}
+        </div>
+      )}
+
+      <div id={panelId} hidden={!isOpen} className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={id} className="text-ui font-medium text-ink">
+            Notes
+          </label>
+          {isOpen && !hasContent && (
+            <button
+              type="button"
+              onClick={() => setManualOpen(false)}
+              className="teaching-target btn-quiet text-note text-ink-muted hover:text-ink"
+            >
+              Hide
+            </button>
+          )}
+        </div>
+        <textarea
+          ref={textareaRef}
+          id={id}
+          data-testid={testId}
+          rows={2}
+          maxLength={maxLength}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="field mt-1.5 block min-h-16 w-full resize-y"
+        />
+        {isOpen && inlineAction && <div className="mt-2">{inlineAction}</div>}
+      </div>
     </div>
   );
 }

@@ -61,17 +61,17 @@ function makeSnapshot(repoRoot: string, runtime: RuntimeDesignSnapshot = SAMPLE_
 }
 
 describe('Part 6: Design token and layout lock', () => {
-  it('extracts graphite and glass theme tokens, Tailwind steps, and minimal outside-token text sizes and colours from the real repo', () => {
+  it('extracts adaptive Apple Paper Light / Obsidian Slate Dark theme tokens, Tailwind steps, and minimal outside-token text sizes and colours from the real repo', () => {
     const snap = extractStaticDesignSnapshot(process.cwd());
 
-    expect(snap.themeTokens['--color-canvas']).toBe('#0d0f12');
-    expect(snap.themeTokens['--color-accent']).toBe('#98b7db');
-    expect(snap.themeTokens['--color-ink']).toBe('#eceef1');
-    expect(snap.themeTokens['--color-porcelain']).toBe('#f1f0ec');
+    expect(snap.themeTokens['--color-canvas']).toBe('light-dark(#F5F5F7, #0F1115)');
+    expect(snap.themeTokens['--color-accent']).toBe('light-dark(#0062C4, #5AA9FF)');
+    expect(snap.themeTokens['--color-ink']).toBe('light-dark(#1D1D1F, #F5F5F7)');
+    expect(snap.themeTokens['--color-accent-fill']).toBe('light-dark(#0071E3, #0068D6)');
     expect(snap.themeTokens['--color-glass-tint']).toBe(
-      'color-mix(in oklab, var(--color-glass-opaque) 88%, transparent)'
+      'color-mix(in oklab, var(--color-glass-opaque) 82%, transparent)'
     );
-    expect(snap.themeTokens['--color-role-user']).toBe('#83c4e7');
+    expect(snap.themeTokens['--color-role-user']).toBe('light-dark(#006B9E, #5AC8FA)');
     expect(snap.themeTokens['--font-sans']).toContain('--font-hanken-grotesk');
     expect(snap.themeTokens['--text-ui']).toBe('0.9375rem');
 
@@ -205,7 +205,11 @@ describe('Part 6: Design token and layout lock', () => {
 
       const cssPath = path.join(tmpDir, 'src/app/globals.css');
       const origCss = await fs.readFile(cssPath, 'utf8');
-      await fs.writeFile(cssPath, origCss.replace('--color-accent: #98b7db;', '--color-accent: #ff0000;'), 'utf8');
+      await fs.writeFile(
+        cssPath,
+        origCss.replace('--color-accent: light-dark(#0062C4, #5AA9FF);', '--color-accent: #ff0000;'),
+        'utf8'
+      );
 
       await fs.writeFile(
         path.join(tmpDir, 'src/components/Sample.tsx'),
@@ -332,7 +336,10 @@ describe('Part 6: Design token and layout lock', () => {
       const origCss = await fs.readFile(cssPath, 'utf8');
       await fs.writeFile(
         cssPath,
-        origCss.replace('--color-accent: #98b7db;', '--color-accent: #90baf0;'),
+        origCss.replace(
+          '--color-accent: light-dark(#0062C4, #5AA9FF);',
+          '--color-accent: light-dark(#0055B0, #77B7FF);'
+        ),
         'utf8'
       );
 
