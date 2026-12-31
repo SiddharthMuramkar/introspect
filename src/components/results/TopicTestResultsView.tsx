@@ -26,7 +26,9 @@ import {
 import type { ExamCode } from '@/lib/content/exam-registry';
 import { attemptCourseBackHref } from '@/lib/course/exam-urls';
 import {
-  formatExamObjectiveLabel,
+  formatTaskStatementHeadingLabel,
+  formatTaskStatementPairedParts,
+  isArchitectFoundationsExam,
   sanitizeHumanTitle,
 } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
@@ -208,6 +210,23 @@ export function TopicTestResultsView({
 
   const isCourseOpen = isCourseOpenProp ?? results.isCourseOpen !== false;
   const resolvedExam: ExamCode = examCode ?? (results.examId as ExamCode | undefined) ?? 'ccar-f';
+  const isAf = isArchitectFoundationsExam(resolvedExam);
+  const breakdownTitleByTsId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of results.taskStatementBreakdown) {
+      if (row.taskStatementId && row.title?.trim() && !map.has(row.taskStatementId)) {
+        map.set(row.taskStatementId, row.title.trim());
+      }
+    }
+    return map;
+  }, [results.taskStatementBreakdown]);
+  const breakdownHeading = isAf
+    ? 'Topic and exam objective breakdown'
+    : 'Topic and exam skill breakdown';
+  const breakdownSubline = isAf
+    ? 'Any topic or exam objective below 80% is highlighted for review.'
+    : 'Any topic or exam skill below 80% is highlighted for review.';
+  const taskStatementSubheading = isAf ? 'By exam objective' : 'By exam skill';
   const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen);
   const courseHref = attemptCourseBackHref({
     exam: resolvedExam,
@@ -646,11 +665,9 @@ export function TopicTestResultsView({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 id="breakdown-heading" className="text-title text-ink">
-                  Topic and exam objective breakdown
+                  {breakdownHeading}
                 </h2>
-                <p className="mt-1 text-note text-ink-faint">
-                  Any topic or exam objective below 80% is highlighted for review.
-                </p>
+                <p className="mt-1 text-note text-ink-faint">{breakdownSubline}</p>
               </div>
             </div>
 
@@ -680,29 +697,43 @@ export function TopicTestResultsView({
 
             {results.taskStatementBreakdown.length > 0 && (
               <div className="mt-6">
-                <h3 className="text-note font-medium text-ink-muted">By exam objective</h3>
+                <h3 className="text-note font-medium text-ink-muted">
+                  {taskStatementSubheading}
+                </h3>
                 <ul className="mt-2 divide-y divide-line border-t border-line">
-                  {results.taskStatementBreakdown.map((row) => (
-                    <li
-                      key={row.taskStatementId}
-                      data-testid={`ts-breakdown-${row.taskStatementId}`}
-                      data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                      className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className="text-note font-medium text-ink-muted">
-                            {formatExamObjectiveLabel(row.taskStatementId)}
-                          </span>
-                          <span className="text-ui text-ink break-words">{row.title}</span>
+                  {results.taskStatementBreakdown.map((row) => {
+                    const paired = formatTaskStatementPairedParts({
+                      examId: resolvedExam,
+                      taskStatementId: row.taskStatementId,
+                      title: row.title,
+                      learnerLabel: row.learnerLabel,
+                    });
+                    return (
+                      <li
+                        key={row.taskStatementId}
+                        data-testid={`ts-breakdown-${row.taskStatementId}`}
+                        data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                        className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="text-note font-medium text-ink-muted">
+                              {paired.label}
+                            </span>
+                            {paired.description && (
+                              <span className="text-ui text-ink break-words">
+                                {paired.description}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <ResultsBreakdownScore
-                        row={row}
-                        label={row.belowThreshold ? 'Below 80%' : 'Strong'}
-                      />
-                    </li>
-                  ))}
+                        <ResultsBreakdownScore
+                          row={row}
+                          label={row.belowThreshold ? 'Below 80%' : 'Strong'}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -812,7 +843,13 @@ export function TopicTestResultsView({
                         </span>
                         <span className="text-ink-faint">·</span>
                         <span className="text-ink-muted">
-                          {formatExamObjectiveLabel(item.primaryTaskStatementId)}
+                          {formatTaskStatementHeadingLabel({
+                            examId: resolvedExam,
+                            taskStatementId: item.primaryTaskStatementId,
+                            title:
+                              item.primaryTaskStatementTitle ??
+                              breakdownTitleByTsId.get(item.primaryTaskStatementId),
+                          })}
                         </span>
                         {item.flagged && (
                           <span className="inline-flex items-center gap-1 font-medium text-warn">

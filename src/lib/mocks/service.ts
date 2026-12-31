@@ -1,3 +1,4 @@
+import { resolveHydratedTaskStatementLabels } from '@/lib/assessments/grading';
 import { normalizeScenarioArchetype } from '@/lib/assessments/scenario-labels';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -33,6 +34,8 @@ import {
   formatActiveAttemptPlainTitle,
   formatLearnerTitle,
   formatMockExamName,
+  formatTaskStatementPairedLine,
+  isArchitectFoundationsExam,
 } from '@/lib/course/learner-copy';
 import {
   ensureOverdueAttemptsFinalized,
@@ -111,8 +114,29 @@ interface RawMockResultSummaryWindowRow {
   practiced_archetypes: string[] | null;
 }
 
-const NON_CCARF_DEFAULT_MOCK_DESCRIPTION =
+const AF_DEFAULT_MOCK_DESCRIPTION =
+  'Full-length timed mock exam without the Tutor across 4 enterprise scenarios.';
+
+const FLAT_DEFAULT_MOCK_DESCRIPTION =
   'Full-length timed mock exam without the Tutor.';
+
+function resolveMockDescriptionFallback(params: {
+  examCode: ExamCode;
+  scenarioCount: number;
+  plannedDescription?: string | null;
+  liveDescription?: string | null;
+}): string {
+  const planned = params.plannedDescription?.trim() ?? '';
+  if (planned.length > 0) return planned;
+  const live = params.liveDescription?.trim() ?? '';
+  if (live.length > 0) return live;
+  if (params.scenarioCount === 0) {
+    return FLAT_DEFAULT_MOCK_DESCRIPTION;
+  }
+  return isArchitectFoundationsExam(params.examCode)
+    ? AF_DEFAULT_MOCK_DESCRIPTION
+    : FLAT_DEFAULT_MOCK_DESCRIPTION;
+}
 
 /**
  * Loads bounded per-form `mock_results` summaries for a learner scoped strictly to `examId`
@@ -419,13 +443,14 @@ export function buildMockReadinessGaps(params: {
   }
 
   for (const flag of openReviewFlags) {
-    const plainLine = flag.learnerLabel?.trim();
-    const gapLabel =
-      effectiveExamCode !== 'ccar-f'
-        ? plainLine
-          ? `${flag.taskStatementTitle} · ${plainLine}`
-          : flag.taskStatementTitle
-        : `Exam objective ${flag.taskStatementId}: ${flag.taskStatementTitle}`;
+    const gapLabel = isArchitectFoundationsExam(effectiveExamCode)
+      ? `Exam objective ${flag.taskStatementId}: ${flag.taskStatementTitle}`
+      : formatTaskStatementPairedLine({
+          examId: effectiveExamCode,
+          taskStatementId: flag.taskStatementId,
+          title: flag.taskStatementTitle,
+          learnerLabel: flag.learnerLabel,
+        });
     gaps.push({
       kind: 'open_review_flag',
       id: `ts:${flag.taskStatementId}`,
@@ -696,8 +721,6 @@ export async function getMockExamsIndexForLearner(
           formattedActiveAttempt.formId === live.stableFormId)
           ? formattedActiveAttempt
           : null;
-      const trimmedDescription = live.description?.trim() ?? '';
-
       return {
         formId: live.formId,
         stableFormId: live.stableFormId,
@@ -707,10 +730,11 @@ export async function getMockExamsIndexForLearner(
           formId: live.formId,
           rawTitle: live.title,
         }),
-        description:
-          trimmedDescription.length > 0
-            ? trimmedDescription
-            : NON_CCARF_DEFAULT_MOCK_DESCRIPTION,
+        description: resolveMockDescriptionFallback({
+          examCode,
+          scenarioCount: live.scenarioCount,
+          liveDescription: live.description,
+        }),
         displayOrder: live.displayOrder,
         timeLimitSeconds,
         timeLimitMinutes: Math.round(timeLimitSeconds / 60),
@@ -937,12 +961,12 @@ export async function getMockExamBriefingForLearner(
 
     matchedPlannedSlot =
       planned ?? plannedMocks.find((m) => m.displayOrder === displayOrder);
-    const trimmedLiveDescription = liveForm?.description?.trim() ?? '';
-    description =
-      matchedPlannedSlot?.description ??
-      (trimmedLiveDescription.length > 0
-        ? trimmedLiveDescription
-        : NON_CCARF_DEFAULT_MOCK_DESCRIPTION);
+    description = resolveMockDescriptionFallback({
+      examCode,
+      scenarioCount,
+      plannedDescription: matchedPlannedSlot?.description,
+      liveDescription: liveForm?.description,
+    });
   } else {
     if (!liveForm && outline) {
       const matchedOutlineMock = outline.mockExams.find(
@@ -970,11 +994,11 @@ export async function getMockExamBriefingForLearner(
     scenarioCount = liveForm.scenarios.length;
     isPublished = liveForm.items.length > 0;
     rawTitle = liveForm.title;
-    const trimmedDescription = liveForm.description?.trim() ?? '';
-    description =
-      trimmedDescription.length > 0
-        ? trimmedDescription
-        : NON_CCARF_DEFAULT_MOCK_DESCRIPTION;
+    description = resolveMockDescriptionFallback({
+      examCode,
+      scenarioCount,
+      liveDescription: liveForm.description,
+    });
   }
 
   const queryHistory = () =>
@@ -1180,11 +1204,13 @@ export async function getMockResultMetadataForAttempt(
       item_position: number;
       scenario_id: string | null;
       primary_task_statement_id: string | null;
+      task_statement_title: string | null;
       task_statement_learner_label: string | null;
     }>(
       `SELECT ai.item_position,
               ai.scenario_id,
               i.primary_task_statement_id,
+              NULLIF(BTRIM(ts.title), '') AS task_statement_title,
               NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label
          FROM attempt_items ai
          LEFT JOIN items i
@@ -1197,13 +1223,58 @@ export async function getMockResultMetadataForAttempt(
         ORDER BY ai.item_position ASC`,
       [attemptId, pinnedContentReleaseId]
     );
+  const queryPinnedTaskStatements = () =>
+    db.query<{
+      task_statement_id: string;
+      title: string | null;
+      learner_label: string | null;
+    }>(
+      `SELECT ts.task_statement_id,
+              NULLIF(BTRIM(ts.title), '') AS title,
+              NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS learner_label
+         FROM task_statements ts
+        WHERE ts.content_release_id = $1`,
+      [pinnedContentReleaseId]
+    );
 
-  const [mrRes, scenariosRes, attemptItemsRes] = isPoolInstance(db)
-    ? await Promise.all([queryMockResult(), queryScenarios(), queryAttemptItems()])
-    : [await queryMockResult(), await queryScenarios(), await queryAttemptItems()];
+  const [mrRes, scenariosRes, attemptItemsRes, pinnedTsRes, releaseMeta] = isPoolInstance(db)
+    ? await Promise.all([
+        queryMockResult(),
+        queryScenarios(),
+        queryAttemptItems(),
+        queryPinnedTaskStatements(),
+        loadCourseReleaseExamMeta(db, pinnedContentReleaseId),
+      ])
+    : [
+        await queryMockResult(),
+        await queryScenarios(),
+        await queryAttemptItems(),
+        await queryPinnedTaskStatements(),
+        await loadCourseReleaseExamMeta(db, pinnedContentReleaseId),
+      ];
 
   const row = mrRes.rows[0];
   if (!row) return null;
+
+  const examCode: ExamCode = releaseMeta?.examCode ?? 'ccar-f';
+  const isAf = isArchitectFoundationsExam(examCode);
+  const contract = resolveExamContractForCourse(examCode, releaseMeta?.examGuideVersion);
+  const unscoredQuestions = contract
+    ? typeof contract.unscoredQuestions === 'number'
+      ? contract.unscoredQuestions
+      : Math.max(
+          0,
+          contract.mockShape.questionsPerMock - contract.mockShape.scoredQuestionsPerMock
+        )
+    : 0;
+
+  const contractPlainLineByDomainId = new Map<string, string>();
+  for (const domain of contract?.examDomains ?? []) {
+    const plain = domain.plainLine?.trim() || domain.plainLabel?.trim() || '';
+    if (plain) {
+      contractPlainLineByDomainId.set(domain.domainId.trim().toLowerCase(), plain);
+    }
+  }
 
   const scenarios: AttemptScenarioDTO[] = scenariosRes.rows.map((s) => ({
     scenarioId: s.scenario_id,
@@ -1214,25 +1285,75 @@ export async function getMockResultMetadataForAttempt(
     displayOrder: Number(s.display_order),
   }));
 
+  const pinnedTaskStatementsById = new Map<
+    string,
+    { title: string | null; learnerLabel: string | null }
+  >();
+  for (const ts of pinnedTsRes.rows) {
+    pinnedTaskStatementsById.set(ts.task_statement_id, {
+      title: ts.title?.trim() || null,
+      learnerLabel: ts.learner_label?.trim() || null,
+    });
+  }
+
   const itemScenarioByPosition: Record<number, string | null> = {};
-  const learnerLabelByTsId = new Map<string, string>();
   for (const item of attemptItemsRes.rows) {
     itemScenarioByPosition[Number(item.item_position)] = item.scenario_id;
-    const label = item.task_statement_learner_label?.trim();
-    if (item.primary_task_statement_id && label && !learnerLabelByTsId.has(item.primary_task_statement_id)) {
-      learnerLabelByTsId.set(item.primary_task_statement_id, label);
+    if (item.primary_task_statement_id) {
+      const existing = pinnedTaskStatementsById.get(item.primary_task_statement_id);
+      const title = item.task_statement_title?.trim() || existing?.title || null;
+      const learnerLabel =
+        item.task_statement_learner_label?.trim() || existing?.learnerLabel || null;
+      if (title || learnerLabel) {
+        pinnedTaskStatementsById.set(item.primary_task_statement_id, {
+          title,
+          learnerLabel,
+        });
+      }
     }
   }
+
+  const hydrateDomainRow = (
+    domainRow: MockDomainBreakdownRowDTO
+  ): MockDomainBreakdownRowDTO => {
+    const storedPlainLine =
+      typeof domainRow.plainLine === 'string' && domainRow.plainLine.trim().length > 0
+        ? domainRow.plainLine.trim()
+        : null;
+    const resolvedPlainLine =
+      storedPlainLine ??
+      contractPlainLineByDomainId.get(domainRow.domainId.trim().toLowerCase()) ??
+      null;
+    if (resolvedPlainLine) {
+      return { ...domainRow, plainLine: resolvedPlainLine };
+    }
+    const { plainLine: _omitted, ...rest } = domainRow;
+    void _omitted;
+    return rest;
+  };
 
   const enrichSuggestionEvent = (
     ev: MockReviewSuggestionEventDTO
   ): MockReviewSuggestionEventDTO => {
-    const existingLabel =
-      typeof ev.learnerLabel === 'string' && ev.learnerLabel.trim()
-        ? ev.learnerLabel.trim()
-        : null;
-    const resolvedLabel = existingLabel ?? learnerLabelByTsId.get(ev.taskStatementId) ?? null;
-    return resolvedLabel ? { ...ev, learnerLabel: resolvedLabel } : ev;
+    const pinnedTs = pinnedTaskStatementsById.get(ev.taskStatementId);
+    const hydrated = resolveHydratedTaskStatementLabels({
+      examId: examCode,
+      taskStatementId: ev.taskStatementId,
+      pinnedTitle: pinnedTs?.title ?? null,
+      pinnedLearnerLabel: pinnedTs?.learnerLabel ?? null,
+      storedTitle: ev.title,
+      storedLearnerLabel: ev.learnerLabel,
+    });
+    if (isAf) {
+      return hydrated.learnerLabel
+        ? { ...ev, title: hydrated.title, learnerLabel: hydrated.learnerLabel }
+        : { ...ev, title: hydrated.title };
+    }
+    return {
+      ...ev,
+      title: hydrated.title,
+      learnerLabel: hydrated.learnerLabel,
+    };
   };
 
   return {
@@ -1242,8 +1363,9 @@ export async function getMockResultMetadataForAttempt(
     isFirstAttempt: row.attempt_kind === 'first_attempt',
     isPractice: row.attempt_kind === 'practice',
     autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
+    unscoredQuestions,
     domainBreakdown: Array.isArray(row.domain_breakdown_json)
-      ? row.domain_breakdown_json
+      ? row.domain_breakdown_json.map(hydrateDomainRow)
       : [],
     scenarioBreakdown: Array.isArray(row.scenario_breakdown_json)
       ? row.scenario_breakdown_json
