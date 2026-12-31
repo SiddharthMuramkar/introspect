@@ -1,0 +1,52 @@
+asset_id: ccdvf_where_runs_quiz_3
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Question 3: After the rewind"
+check_id: chk_ccdvf_where_runs_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_inspect_config
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/checkpointing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/debug-your-config"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is how each file changed: with Claude's own edit tool, or only through a
+  script. Ask that for each of the two files.
+prompt_markdown: >-
+  After your last message, Claude edited `price.php` with its own edit tool. Then it ran a cleanup
+  script, and the script deleted `old-prices.csv`. Claude never edited that file itself. Both
+  files are in git. You run `/rewind`, choose the last message, and restore code and conversation.
+  Which file do you still have to repair?
+options:
+  - option_id: opt_q4z8h5f3
+    label: "`old-prices.csv`, because it is still missing"
+  - option_id: opt_s7r2y7m7
+    label: "`price.php`, because it still has the new code in it"
+  - option_id: opt_s8h3f3q7
+    label: "Both files, because `/rewind` goes back in the conversation"
+  - option_id: opt_v7a2m8g9
+    label: "Neither file, because both are as they were"
+server_only:
+  correct_option_ids:
+    - opt_q4z8h5f3
+  per_option_rationales:
+    opt_q4z8h5f3: "Only the script changed this file, so `/rewind` doesn't bring it back. Take it from git."
+    opt_s7r2y7m7: "Claude changed this file with its own edit tool. `/rewind` puts the old code back."
+    opt_s8h3f3q7: "You chose to restore the code too. `/rewind` then puts back the files that Claude edited itself."
+    opt_v7a2m8g9: "`price.php` is back, but `/rewind` doesn't follow what a script does to other files. `old-prices.csv` is still gone."
+  explanation_summary: >-
+    `/rewind` restores the conversation and the files that Claude edited with its own tools. A file
+    that only a shell command or script changed stays as it is. Git is the safety net for those
+    files.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/checkpointing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/debug-your-config"
+      scope_constraint: standard

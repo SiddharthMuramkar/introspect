@@ -1,0 +1,101 @@
+asset_id: ccdvf_team_setup_home_lab
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: what_if_lab
+title: "One job for database changes: which form fits?"
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  The three questions of the Step give one best answer for each of the 16 combinations: may it
+  never be skipped (B, hook), is it one short convention (A, rule file), is there a lot to read
+  (D, subagent), otherwise C (skill). At the start B is best because of the first fact alone. The
+  capital letters never change the answer: `CLAUDE.md` stays advice. Do NOT name the deciding
+  sentence of the current task or the fact to switch in the current round. If asked, a hook can
+  still be skipped by options that leave out the local setup, such as `--bare` or an SDK app that
+  leaves out these files through `settingSources`. Later Topics teach both.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides."
+  sentences:
+    - id: the_job
+      text: "A web team keeps giving Claude the same job for its database changes."
+      reply: "That is the reason to write the job down. It doesn't say which form fits."
+    - id: must_hold
+      text: "The job must happen every time and may never be skipped."
+      other: "The job may be skipped now and then. It is advice."
+      decides: true
+      reply: "Yes. Rule files, skills and subagents all depend on Claude or a person. A hook runs by itself when its event happens, so B fits. The other facts don't matter here."
+    - id: shape
+      text: "The job is a list of steps that someone starts when needed."
+      other: "The job is one short convention for migration files, not a list of steps."
+      reply: "That sounds like a skill, but Claude or a person can forget to start one. Another sentence is stricter."
+    - id: volume
+      text: "Claude reads 3 files for the job."
+      other: "Claude has to read 300 files for the job and return a short answer."
+      reply: "Three files fit in the chat without trouble. This sentence doesn't decide yet."
+    - id: emphasis
+      text: "The note about the job is in `CLAUDE.md`, in ordinary letters."
+      other: "The note about the job is in `CLAUDE.md`, in CAPITAL LETTERS."
+      reply: "That says where the note is today. It doesn't say what the job needs."
+  answers:
+    - id: rule_file
+      text: "Rule file"
+      fits: "The job may be skipped, and it is one short convention for some files."
+    - id: hook
+      text: "Hook"
+      fits: "The job must happen every time."
+    - id: skill
+      text: "Skill"
+      fits: "The job may be skipped, it is a list of steps, and there is little to read."
+    - id: subagent_file
+      text: "Subagent file"
+      fits: "The job may be skipped, it is a list of steps, and Claude has to read a lot for it."
+  results:
+    - when: { must_hold: start }
+      best: hook
+      why: "The job may never be skipped, so a hook has to start it. The other facts can't change that."
+    - when: { must_hold: other, shape: other }
+      best: rule_file
+      why: "It is advice, and it is one short convention. A rule file with `paths:` loads it when Claude opens a migration file. No list of steps has to be started."
+    - when: { must_hold: other, shape: start, volume: other }
+      best: subagent_file
+      why: "The job may be skipped, and it means reading 300 files. A subagent reads them in its own chat and sends back the short answer."
+    - when: { must_hold: other, shape: start, volume: start }
+      best: skill
+      why: "The job is a list of steps that may be skipped, and 3 files fit in the chat. A skill loads the steps when someone needs them."
+  rounds:
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: skill
+      replies:
+        must_hold: "Now the job is advice. It is a list of steps with little to read, so a skill (C) is enough."
+        shape: "Now it is one short convention, but it still may never be skipped. The hook (B) stays the best."
+        volume: "Now there is a lot to read, but the job still may never be skipped. The hook (B) stays the best."
+        emphasis: "Capital letters don't change what the job needs. The hook (B) stays the best."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: subagent_file
+      replies:
+        must_hold: "Now the job may never be skipped again, so the hook (B) becomes the best."
+        shape: "Now it is one short convention for some files, so a rule file (A) becomes the best."
+        volume: "300 files would fill the chat. A subagent (D) reads them in its own chat and returns the short answer."
+        emphasis: "Capital letters don't change what the job needs. The skill (C) stays the best."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: rule_file
+      replies:
+        must_hold: "Now the job may never be skipped again, so the hook (B) becomes the best."
+        shape: "One short convention is not a job for a helper. A rule file (A) loads it when Claude opens a migration file."
+        volume: "Now there are only 3 files to read, so the skill (C) becomes the best."
+        emphasis: "Capital letters don't change what the job needs. The subagent (D) stays the best."
+    - type: trick
+      task: "The note in `CLAUDE.md` is now in CAPITAL LETTERS. Which answer is best now?"
+      switches: emphasis
+      reply: "Capital letters may help Claude notice a line, but the line is still advice. The job is the same as before, so the rule file (A) stays the best."
+  free_task: "Now switch any fact you like, and go through the three questions in order."

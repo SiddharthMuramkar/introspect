@@ -1,0 +1,58 @@
+asset_id: ccdvf_team_setup_quiz_2_twin
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "Twin 2: The correction that nobody gets"
+check_id: chk_ccdvf_team_setup_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_pack_plugin
+twin_of_asset_id: ccdvf_team_setup_quiz_2
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-publish"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-components"
+    scope_constraint: standard
+tutor_notes: >
+  Flips the deciding fact of Quiz 2: here the file is in the right place and loads, but the
+  version number never changed. So raising `version`, a wrong answer in Quiz 2, is right.
+prompt_markdown: >-
+  A hotel group shares a plugin with the files above through its own git marketplace. All teams
+  have installed it, and its skill works. On Wednesday the authors corrected one step in
+  `SKILL.md` and pushed the commit. Colleagues ran `claude plugin update` for it, but Claude
+  still follows the old step. What should the authors change?
+code_language: text
+code_snippet: |
+  hotel-kit/
+    .claude-plugin/plugin.json      "version": "1.4.0" since May
+    skills/checkin-test/SKILL.md    corrected on Wednesday
+options:
+  - option_id: opt_w8k3p6t2
+    label: "Move the skill into `.claude-plugin/`, so that it sits next to `plugin.json`"
+  - option_id: opt_b5m9d4x7
+    label: "Write the step as a rule file in `rules/`, and describe when Claude should use it"
+  - option_id: opt_r2h6n8v5
+    label: "Add its path with `${CLAUDE_PLUGIN_ROOT}` to `plugin.json`, so that Claude Code finds it"
+  - option_id: opt_q7c4j3f9
+    label: "Raise `version` in `plugin.json`, so that the next update brings the new step along"
+server_only:
+  correct_option_ids:
+    - opt_q7c4j3f9
+  per_option_rationales:
+    opt_w8k3p6t2: "The skill already works where it is. In `.claude-plugin/` it wouldn't load at all, because only `plugin.json` belongs there."
+    opt_b5m9d4x7: "A plugin has no place for rule files, so nobody would get the step. The skill is the right place for it."
+    opt_r2h6n8v5: "Claude Code finds the skill already. It keeps the old copy because the version number is the same."
+    opt_q7c4j3f9: "The update compares version numbers. As long as `plugin.json` says 1.4.0, it finds nothing new and keeps the old copy."
+  explanation_summary: >
+    The deciding fact is the unchanged version number. If `plugin.json` sets a `version`,
+    users keep their copy until the number changes, even when you push new commits. In a git
+    marketplace you can also leave `version` out, and then each commit counts as new.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-publish"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-components"
+      scope_constraint: standard
