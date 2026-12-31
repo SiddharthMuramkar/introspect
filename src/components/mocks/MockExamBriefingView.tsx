@@ -587,6 +587,7 @@ export function MockExamBriefingView({
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
   const isPracticeRetake = briefing.nextAttemptKind === 'practice';
+  const isFlatMock = briefing.scenarioCount === 0;
   const showReadinessNote =
     !briefing.isColdBaselineForm && briefing.showReadinessWarning;
 
@@ -678,15 +679,21 @@ export function MockExamBriefingView({
         >
           <div className="min-w-[min(100%,12rem)] flex-1">
             <dt className="text-note text-ink-faint">Format</dt>
-            <dd className="mt-1 text-body font-medium text-ink tabular-nums">
-              {initialBriefing.questionCount} questions · {initialBriefing.scenarioCount}{' '}
-              {initialBriefing.scenarioCount === 1 ? 'scenario' : 'scenarios'}
+            <dd
+              data-testid="mock-briefing-format"
+              className="mt-1 text-body font-medium text-ink tabular-nums"
+            >
+              {isFlatMock
+                ? `${briefing.questionCount} questions`
+                : `${briefing.questionCount} questions · ${briefing.scenarioCount} ${
+                    briefing.scenarioCount === 1 ? 'scenario' : 'scenarios'
+                  }`}
             </dd>
           </div>
           <div className="min-w-[min(100%,12rem)] flex-1">
             <dt className="text-note text-ink-faint">Timer</dt>
             <dd className="mt-1 text-body font-medium text-ink tabular-nums">
-              {initialBriefing.timeLimitMinutes} min strict
+              {briefing.timeLimitMinutes} min strict
             </dd>
             <dd className="mt-0.5 text-note text-ink-faint">
               No pause · Auto-submits when time runs out
@@ -858,7 +865,7 @@ export function MockExamBriefingView({
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
               You take mock exams without the Tutor, so a Tutor reply can’t run at the same time.
-              Stop the reply now or wait until it finishes — your 120-minute timer will never start
+              Stop the reply now or wait until it finishes — your {briefing.timeLimitMinutes}-minute timer will never start
               automatically.
             </p>
 
@@ -866,7 +873,7 @@ export function MockExamBriefingView({
               <div data-testid="gate-waiting-panel" className="mt-5 space-y-4">
                 <p role="status" className="text-ui text-ink-body">
                   Waiting for your Tutor reply to finish… When it completes, a manual Start now
-                  button will appear (the 120-minute clock will never auto-start).
+                  button will appear (the {briefing.timeLimitMinutes}-minute clock will never auto-start).
                 </p>
                 <div className={assessmentActionRow}>
                   <button
@@ -925,8 +932,8 @@ export function MockExamBriefingView({
           >
             <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
-              No Tutor reply is running. Click Start now whenever you are ready to begin your
-              120-minute mock exam.
+              No Tutor reply is running. Click Start now whenever you are ready to begin your{' '}
+              {briefing.timeLimitMinutes}-minute mock exam.
             </p>
             <div className={`${assessmentActionRow} mt-4`}>
               <button
