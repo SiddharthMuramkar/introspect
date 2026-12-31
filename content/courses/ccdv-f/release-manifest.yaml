@@ -27,7 +27,7 @@ lessons:
   # Position 2: ccdvf-choose-a-model
   - lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
   # Position 3: ccdvf-find-the-cost
-  #cost# - lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
+  - lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
 widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
@@ -96,16 +96,16 @@ widget_assets:
   - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2_twin.yaml
   - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3_twin.yaml
   # ccdvf-find-the-cost
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_bill_lines_check.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_fix_driver_lab.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_task_budget_lab.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_cache_saving_check.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_1.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_1_twin.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2_twin.yaml
-  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_bill_lines_check.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_fix_driver_lab.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_task_budget_lab.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_cache_saving_check.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_1.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_1_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3_twin.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
 shared_lessons: shared-lessons.yaml
 topic_tests: []
