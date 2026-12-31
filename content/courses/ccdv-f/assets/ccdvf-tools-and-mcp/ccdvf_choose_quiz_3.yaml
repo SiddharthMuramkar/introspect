@@ -1,0 +1,71 @@
+asset_id: ccdvf_choose_quiz_3
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: concept_check
+title: "Quiz 3: A price function for a ferry"
+check_id: chk_ccdvf_choose_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_pick_one_of_four
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which facts say something about the place of the function and which don't. Who needs it,
+  who maintains it, and what is Claude missing? Don't name the answer first.
+prompt_markdown: >-
+  A ferry company's ticket site has a chat. One function in the site's code works out the price
+  of a trip from the site's private database, and Claude calls it as a tool. It works well and
+  has grown to 1,800 lines. No other app needs it, and the site's own team changes it with each
+  release. A colleague says that it's time to move it out of the site. What is best?
+options:
+  - option_id: opt_b5w9t2ng
+    label: "Move it to a separate MCP server, because 1,800 lines are too much for a tool in the site"
+  - option_id: opt_s7h3q6xd
+    label: "Write the price rules into a skill, so that Claude can work out each price from the text"
+  - option_id: opt_m2y8v5kr
+    label: "Switch on Anthropic's code execution tool, which is made for working things out"
+  - option_id: opt_z4c6j9fp
+    label: "Leave it in the site's code as a custom tool, and let Claude go on calling it there"
+server_only:
+  correct_option_ids:
+    - opt_z4c6j9fp
+  per_option_rationales:
+    opt_b5w9t2ng: >
+      Claude never sees the code, so its length doesn't matter. A server has to be hosted
+      and protected, and only this chat would use it.
+    opt_s7h3q6xd: >
+      Claude isn't missing any know-how here. It would also need the private data, and code
+      gives the same price each time, while Claude can make a mistake.
+    opt_m2y8v5kr: >
+      That code runs at Anthropic without internet access, so it can't read the site's
+      private database.
+    opt_z4c6j9fp: >
+      One app needs the function, and the same team maintains both. Moving it would add a
+      server and solve no problem.
+  explanation_summary: >
+    Who needs the function and who maintains it decide where it lives. The length of the code
+    doesn't. With one app and one team, a custom tool is enough.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/tool-use-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/mcp-connector"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-overview"
+      scope_constraint: standard

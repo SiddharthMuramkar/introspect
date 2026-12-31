@@ -75,7 +75,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 3: ccdvf-tools-and-mcp, position 5
   'ccdvf-run-an-mcp-server',
   // Topic 3: ccdvf-tools-and-mcp, position 6
-  //#choose# 'ccdvf-tool-skill-or-server',
+  'ccdvf-tool-skill-or-server',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

@@ -124,20 +124,20 @@ differences:
     doc_slug: mcp/streamable-http
     checked_date: "2026-12-31"
 
-  #choose# - id: ccdvf-diff-built-in-tools
-  #choose#   domain_id: ccdvf-d8
-  #choose#   exam_objective: ccdvf-capability-mechanism-selection
-  #choose#   situation: "Choosing a built-in tool"
-  #choose#   exam_guide_says: "Built-in tools are one choice."
-  #choose#   today_says: "Bash and the text editor are Anthropic tools, yet your app runs them."
-  #choose#   lesson_id: ccdvf-tool-skill-or-server
-  #choose#   lesson_title: "Tool, skill or MCP server?"
-  #choose#   beat_id: beat_1_built_in_tools
-  #choose#   step_number: 1
-  #choose#   doc_title: "Tool reference"
-  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
-  #choose#   doc_slug: platform/tool-reference
-  #choose#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-built-in-tools
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-capability-mechanism-selection
+    situation: "Choosing a built-in tool"
+    exam_guide_says: "Built-in tools are one choice."
+    today_says: "Bash and the text editor are Anthropic tools, yet your app runs them."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_title: "Tool reference"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+    doc_slug: platform/tool-reference
+    checked_date: "2026-12-31"
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)

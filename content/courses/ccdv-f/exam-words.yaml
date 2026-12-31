@@ -139,32 +139,32 @@ entries:
     step_number: 4
     doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
 
-  #choose# - id: ccdvf-word-built-in-tool
-  #choose#   word: "built-in tool"
-  #choose#   plain_sentence: "A tool that Anthropic wrote, such as web search or Bash."
-  #choose#   lesson_id: ccdvf-tool-skill-or-server
-  #choose#   lesson_title: "Tool, skill or MCP server?"
-  #choose#   beat_id: beat_1_built_in_tools
-  #choose#   step_number: 1
-  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+  - id: ccdvf-word-built-in-tool
+    word: "built-in tool"
+    plain_sentence: "A tool that Anthropic wrote, such as web search or Bash."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
 
-  #choose# - id: ccdvf-word-custom-tool
-  #choose#   word: "custom tool"
-  #choose#   plain_sentence: "A function of your own app that Claude can ask for."
-  #choose#   lesson_id: ccdvf-tool-skill-or-server
-  #choose#   lesson_title: "Tool, skill or MCP server?"
-  #choose#   beat_id: beat_3_one_app_or_many
-  #choose#   step_number: 3
-  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+  - id: ccdvf-word-custom-tool
+    word: "custom tool"
+    plain_sentence: "A function of your own app that Claude can ask for."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_3_one_app_or_many
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
-  #choose# - id: ccdvf-word-execution-side
-  #choose#   word: "execution side"
-  #choose#   plain_sentence: "Who runs the tool: Anthropic or your own app."
-  #choose#   lesson_id: ccdvf-tool-skill-or-server
-  #choose#   lesson_title: "Tool, skill or MCP server?"
-  #choose#   beat_id: beat_1_built_in_tools
-  #choose#   step_number: 1
-  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
+  - id: ccdvf-word-execution-side
+    word: "execution side"
+    plain_sentence: "Who runs the tool: Anthropic or your own app."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
 
   - id: ccdvf-word-mcp-connector
     word: "MCP connector"
@@ -202,14 +202,14 @@ entries:
     step_number: 2
     doc_url: https://www.anthropic.com/research/writing-tools-for-agents
 
-  #choose# - id: ccdvf-word-skill
-  #choose#   word: "Skill"
-  #choose#   plain_sentence: "A folder with know-how that Claude opens when it fits."
-  #choose#   lesson_id: ccdvf-tool-skill-or-server
-  #choose#   lesson_title: "Tool, skill or MCP server?"
-  #choose#   beat_id: beat_2_know_how_or_access
-  #choose#   step_number: 2
-  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+  - id: ccdvf-word-skill
+    word: "Skill"
+    plain_sentence: "A folder with know-how that Claude opens when it fits."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_2_know_how_or_access
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
 
   - id: ccdvf-word-tool-description
     word: "tool description"

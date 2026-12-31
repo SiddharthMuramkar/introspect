@@ -1,0 +1,67 @@
+asset_id: ccdvf_choose_quiz_1_twin
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: concept_check
+title: "Twin 1: Train times on the web"
+check_id: chk_ccdvf_choose_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_built_in_tools
+twin_of_asset_id: ccdvf_choose_quiz_1
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Compare this with the log file question. Both tools come from Anthropic. What differs is who
+  runs the tool, and what the `stop_reason` asks the app to do. Don't name the answer first.
+prompt_markdown: >-
+  A travel magazine builds a helper that looks up train times on public web pages. Its Messages
+  API request lists Anthropic's web search tool in `tools`. The reply holds four searches with
+  their results, but no answer yet, and it ends with `stop_reason: "pause_turn"`. What should
+  the helper do next?
+options:
+  - option_id: opt_h6t3c9wm
+    label: "Run the next search itself, and send the pages it finds back in a `tool_result`"
+  - option_id: opt_v8k4y2nd
+    label: "Send the conversation again, with this reply added, so that Claude can go on from there"
+  - option_id: opt_r5g9x7bp
+    label: "Show the reader the four results, because this `stop_reason` says that the turn has ended"
+  - option_id: opt_j3q6d8fz
+    label: "Send the question again with a higher `max_tokens`, because the reply was cut off"
+server_only:
+  correct_option_ids:
+    - opt_v8k4y2nd
+  per_option_rationales:
+    opt_h6t3c9wm: >
+      That would be right for a tool that your app runs, such as Bash. Web search runs at
+      Anthropic, and no `tool_use` block waits for a result.
+    opt_v8k4y2nd: >
+      `pause_turn` means that the work at Anthropic isn't finished. With its own reply in
+      the conversation, Claude goes on with the results it already has.
+    opt_r5g9x7bp: >
+      `end_turn` says that. `pause_turn` is only a break, so the reader would get search
+      results without an answer.
+    opt_j3q6d8fz: >
+      A reply that was cut off ends with `max_tokens`. Here the limit isn't the problem, and
+      a new start would throw the four searches away.
+  explanation_summary: >
+    When Anthropic runs the tool, your app never sends a `tool_result` for it. If the reply
+    ends with `pause_turn`, send the conversation again with that reply added, and Claude
+    continues.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/tool-reference"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/server-tools"
+      scope_constraint: standard
