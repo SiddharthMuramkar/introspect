@@ -42,6 +42,7 @@ import {
   SIMULATION_ARCHETYPE_TABLES,
 } from '@/lib/a2ui/simulations';
 import { loadContentRelease } from '@/lib/content/loader';
+import { checkConfigAssetValidationRules } from '@/lib/content/qa/config-rules-check';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import { resolveQuickCheckExamDomain } from '@/lib/lesson/step-widgets';
 import {
@@ -108,6 +109,7 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
   let courseSets: CourseAssetSet[] = [];
   let allAssets: WidgetAssetDocument[] = [];
   let hasCcarF = false;
+  let ccarFAssetIds = new Set<string>();
 
   beforeAll(async () => {
     const courses = resolveSweepCourses();
@@ -136,6 +138,7 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
       );
       courseSets.push({ course, paths, assets: courseAssets, taskStatementToDomain });
       combined.push(...courseAssets);
+      if (course.examCode === 'ccar-f') ccarFAssetIds = new Set(byId.keys());
     }
     allAssets = combined;
   });
@@ -561,6 +564,9 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
             // Its own validation_rules fail the starter (see config-validation-rules.test.ts).
             expect([...codes]).toEqual(['TOOL_SCHEMA_SPARSE_DESCRIPTION']);
             expect(asset.validation_rules.length).toBeGreaterThan(0);
+          } else if (validation.valid && !ccarFAssetIds.has(asset.asset_id)) {
+            // Outside Architect Foundations a form may break only a rule of its own Lesson.
+            expect(checkConfigAssetValidationRules(asset).errors, asset.asset_id).toEqual([]);
           } else {
             expect(validation.valid).toBe(false);
             expect(
