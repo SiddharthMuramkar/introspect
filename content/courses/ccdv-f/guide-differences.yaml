@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -96,35 +96,35 @@ differences: []
   #docs#   doc_slug: anthropic-research/contextual-retrieval
   #docs#   checked_date: "2026-12-31"
 
-  #cleanup# - id: ccdvf-diff-compaction-first
-  #cleanup#   domain_id: ccdvf-d6
-  #cleanup#   exam_objective: ccdvf-context-management-for-long-running-sessions
-  #cleanup#   situation: "Choosing a fix for a full chat"
-  #cleanup#   exam_guide_says: "Lists four techniques as equals."
-  #cleanup#   today_says: "Compaction is the main strategy. Use context editing when you need finer control."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_4_pick_the_lightest_fix
-  #cleanup#   step_number: 4
-  #cleanup#   doc_title: "Context editing"
-  #cleanup#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
-  #cleanup#   doc_slug: platform/context-editing
-  #cleanup#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-compaction-first
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-context-management-for-long-running-sessions
+    situation: "Choosing a fix for a full chat"
+    exam_guide_says: "Lists four techniques as equals."
+    today_says: "Compaction is the main strategy. Use context editing when you need finer control."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2026-12-31"
 
-  #cleanup# - id: ccdvf-diff-subagents-save-space
-  #cleanup#   domain_id: ccdvf-d6
-  #cleanup#   exam_objective: ccdvf-context-management-for-long-running-sessions
-  #cleanup#   situation: "Using subagents to save space"
-  #cleanup#   exam_guide_says: "Subagent isolation is one fix for bloat."
-  #cleanup#   today_says: "Most current models hold 1M tokens. Use subagents for noisy output, parallel work and independent review."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_4_pick_the_lightest_fix
-  #cleanup#   step_number: 4
-  #cleanup#   doc_title: "Best practices for Claude Code"
-  #cleanup#   doc_url: https://code.claude.com/docs/en/best-practices
-  #cleanup#   doc_slug: claude-code/best-practices
-  #cleanup#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-subagents-save-space
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-context-management-for-long-running-sessions
+    situation: "Using subagents to save space"
+    exam_guide_says: "Subagent isolation is one fix for bloat."
+    today_says: "Most current models hold 1M tokens. Use subagents for noisy output, parallel work and independent review."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_title: "Best practices for Claude Code"
+    doc_url: https://code.claude.com/docs/en/best-practices
+    doc_slug: claude-code/best-practices
+    checked_date: "2026-12-31"
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)

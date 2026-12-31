@@ -1,0 +1,107 @@
+asset_id: ccdvf_cleanup_pick_fix_lab
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: what_if_lab
+title: "An agent in a shop's code"
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Which fix is best depends on three facts, checked in this order. An unrelated next job: start fresh
+  (D). A search through hundreds of files: subagent (C). Old search results fill the request: clear
+  them (A). A long discussion fills it: compact (B). The size of the window never changes the best
+  answer: a larger one only delays the problem. Don't quote the deciding sentence, don't say which
+  fact to switch, and don't tell the Learner beforehand that the window doesn't matter. If asked:
+  planning and coding the same change stay in the main chat, and after two failed corrections a
+  fresh session with one better prompt works best.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides which fix is best."
+  sentences:
+    - id: story
+      text: "An agent has worked on a shop's code for hours. Now it makes mistakes."
+      reply: "True, but that can happen in any long chat. It doesn't tell you which fix is best."
+    - id: next_job
+      text: "The next step is part of the same checkout bug."
+      other: "The next job is a billing report. It has nothing to do with the bug."
+      reply: "True, so Claude still needs this chat, and D is out. But three fixes are left."
+    - id: next_search
+      text: "For this, Claude has to edit two files that it knows."
+      other: "For this, Claude has to search hundreds of files."
+      reply: "True, so there isn't much to read, and C is out. But you still can't choose between A and B."
+    - id: whats_filling
+      text: "Old search results fill most of the request."
+      other: "A long discussion fills most of the request."
+      decides: true
+      reply: "The old search results take up the space, and Claude has already read them. So clear them (A), and the talk stays word for word."
+    - id: window_size
+      text: "The team stays with its current model."
+      other: "The team switches to a model with a larger context window."
+      reply: "That tells you how much fits. It doesn't tell you what fills the chat."
+  answers:
+    - id: clear_results
+      text: "Clear the old tool results"
+      fits: "The same job, a small step next, and old search results fill the request."
+    - id: compact_talk
+      text: "Compact the talk"
+      fits: "The same job, a small step next, and a long discussion fills the request."
+    - id: subagent
+      text: "Hand the reading to a subagent"
+      fits: "The same job, and Claude has to search hundreds of files next."
+    - id: start_fresh
+      text: "Start a fresh session"
+      fits: "The next job has nothing to do with this chat."
+  results:
+    - when: { next_job: other, next_search: start }
+      best: start_fresh
+      why: "The old chat can only get in the way of a new job. Start fresh, and give Claude just what the report needs."
+    - when: { next_job: other, next_search: other }
+      best: start_fresh
+      why: "The old chat can only get in the way of a new job, so start fresh. The new session can then give the search to a subagent."
+    - when: { next_job: start, next_search: other }
+      best: subagent
+      why: "Hundreds of files would flood this chat. A subagent reads them and sends back a short list. The decisions and the edits stay here."
+    - when: { next_job: start, next_search: start, whats_filling: start }
+      best: clear_results
+      why: "Clearing removes the old search results and leaves the talk word for word. A summary would change more than you need."
+    - when: { next_job: start, next_search: start, whats_filling: other }
+      best: compact_talk
+      why: "There are few tool results to clear. A summary makes the talk shorter. Tell it to keep exact names, decisions and open points."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: compact_talk
+      replies:
+        next_job: "The billing report doesn't need this chat at all, so D becomes the best answer."
+        next_search: "Hundreds of files would flood the chat, so C becomes the best answer."
+        whats_filling: "Now the talk itself fills the request. There are few tool results to clear, so a summary (B) is best."
+        window_size: "The old search results are still there, so A stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: subagent
+      replies:
+        next_job: "The billing report doesn't need this chat at all, so D becomes the best answer."
+        next_search: "Now hundreds of files would flood the chat. A subagent reads them in its own chat and sends back a short list, so C is best."
+        whats_filling: "Old search results fill the request again, so A becomes the best answer."
+        window_size: "The long discussion is still there, so B stays the best answer."
+    - type: trick
+      task: "The team switches to a model with a larger context window. Which answer is best now?"
+      switches: window_size
+      reply: "C stays the best answer. Hundreds of files may fit now, but they still hide what matters. A larger window only means that the chat fills up later."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: start_fresh
+      replies:
+        next_job: "The report needs nothing from this chat, so D is best. A fresh session starts with only what the new job needs."
+        next_search: "Two files don't need a helper. Now the long discussion is the problem, so B becomes the best answer."
+        whats_filling: "Claude still has to search hundreds of files, so C stays the best answer."
+        window_size: "Claude still has to search hundreds of files, so C stays the best answer."
+  free_task: "Now switch any fact you like."

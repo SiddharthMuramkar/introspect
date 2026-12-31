@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -141,32 +141,32 @@ entries: []
   #docs#   step_number: 2
   #docs#   doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
 
-  #cleanup# - id: ccdvf-word-compaction
-  #cleanup#   word: "compaction"
-  #cleanup#   plain_sentence: "A summary takes the place of the old turns."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_3_keep_rules_when_compacting
-  #cleanup#   step_number: 3
-  #cleanup#   doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
+  - id: ccdvf-word-compaction
+    word: "compaction"
+    plain_sentence: "A summary takes the place of the old turns."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_3_keep_rules_when_compacting
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
 
-  #cleanup# - id: ccdvf-word-context-bloat
-  #cleanup#   word: "context bloat"
-  #cleanup#   plain_sentence: "The chat fills with text that no longer helps."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_1_find_what_fills_the_chat
-  #cleanup#   step_number: 1
-  #cleanup#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-windows
+  - id: ccdvf-word-context-bloat
+    word: "context bloat"
+    plain_sentence: "The chat fills with text that no longer helps."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_1_find_what_fills_the_chat
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-windows
 
-  #cleanup# - id: ccdvf-word-fresh-session
-  #cleanup#   word: "fresh session"
-  #cleanup#   plain_sentence: "A new chat that starts with only what it needs."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_4_pick_the_lightest_fix
-  #cleanup#   step_number: 4
-  #cleanup#   doc_url: https://code.claude.com/docs/en/best-practices
+  - id: ccdvf-word-fresh-session
+    word: "fresh session"
+    plain_sentence: "A new chat that starts with only what it needs."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/best-practices
 
   #docs# - id: ccdvf-word-freshness
   #docs#   word: "freshness"
@@ -204,23 +204,23 @@ entries: []
   #docs#   step_number: 3
   #docs#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary
 
-  #cleanup# - id: ccdvf-word-subagent-isolation
-  #cleanup#   word: "subagent isolation"
-  #cleanup#   plain_sentence: "The reading stays in a helper's own chat."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_4_pick_the_lightest_fix
-  #cleanup#   step_number: 4
-  #cleanup#   doc_url: https://code.claude.com/docs/en/sub-agents
+  - id: ccdvf-word-subagent-isolation
+    word: "subagent isolation"
+    plain_sentence: "The reading stays in a helper's own chat."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/sub-agents
 
-  #cleanup# - id: ccdvf-word-tool-output-pruning
-  #cleanup#   word: "tool-output pruning"
-  #cleanup#   plain_sentence: "Clearing old tool results."
-  #cleanup#   lesson_id: ccdvf-clean-up-a-long-chat
-  #cleanup#   lesson_title: "Find what fills a long chat and clear it out"
-  #cleanup#   beat_id: beat_2_clear_old_results
-  #cleanup#   step_number: 2
-  #cleanup#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+  - id: ccdvf-word-tool-output-pruning
+    word: "tool-output pruning"
+    plain_sentence: "Clearing old tool results."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_2_clear_old_results
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)

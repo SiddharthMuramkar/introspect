@@ -1,0 +1,66 @@
+asset_id: ccdvf_cleanup_quiz_1_twin
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Twin 1: Plenty of room, says the log"
+check_id: chk_ccdvf_cleanup_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_find_what_fills_the_chat
+twin_of_asset_id: ccdvf_cleanup_quiz_1
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: nobody touched the earlier turns. Ask the learner to add up the
+  four numbers in usage, and then the new message.
+prompt_markdown: >-
+  A travel agency's agent uses prompt caching. Its model holds 1,000,000 tokens. After each reply,
+  the code writes `input_tokens` to a log, and the team sees plenty of room. Nobody changes the
+  earlier turns. The last `usage` is below. The customer's next message has 4,000 tokens, and the
+  API answers with a 400. What went wrong?
+code_language: json
+code_snippet: |
+  {
+    "input_tokens": 2400,
+    "cache_creation_input_tokens": 6100,
+    "cache_read_input_tokens": 981500,
+    "output_tokens": 7300
+  }
+options:
+  - option_id: opt_c6r2w8k4
+    label: "The code changed turns that came before Claude's thinking"
+  - option_id: opt_g3p7x5m9
+    label: "The start of the request was no longer in the prompt cache"
+  - option_id: opt_n8d4q6t2
+    label: "The limit in `max_tokens` was too low for this chat"
+  - option_id: opt_v5j9h3z7
+    label: "The request is larger than the model's context window"
+server_only:
+  correct_option_ids:
+    - opt_v5j9h3z7
+  per_option_rationales:
+    opt_c6r2w8k4: >
+      That was the problem in the quiz. Here, all the earlier turns go back just as they were.
+    opt_g3p7x5m9: >
+      Then Claude reads the text again, which takes longer and costs more. It never causes a
+      400.
+    opt_n8d4q6t2: >
+      Then the reply comes with status 200 and stops early, with the stop reason `max_tokens`.
+    opt_v5j9h3z7: >
+      The four numbers add up to 997,300 tokens. With the new message, the request holds about
+      1,001,300, so the API says that the prompt is too long.
+  explanation_summary: >
+    With prompt caching, `input_tokens` counts just the text after the last cache mark. Add the
+    two cache numbers and `output_tokens`, too. Otherwise, a full chat looks almost empty.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-windows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard
