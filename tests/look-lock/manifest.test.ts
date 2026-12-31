@@ -96,6 +96,8 @@ describe('Look-lock manifest and Linux x64 host guard', () => {
       'mock-review-flat',
       'mock-results-flat',
       'test-results-eight-areas',
+      'test-question-multi',
+      'test-results-multi',
     ]) {
       expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain(name);
     }

@@ -11,6 +11,11 @@ import {
 } from '@/components/debrief/debrief-client';
 import { ScoreMeter } from '@/components/assessments/ScoreMeter';
 import { assessmentQuietAction } from '@/components/assessments/assessment-presentation';
+import {
+  formatDisplayLettersCompact,
+  normalizePickCount,
+  resolveItemLetters,
+} from '@/lib/assessments/multi-response';
 import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
 import {
   formatExamObjectiveLabel,
@@ -580,11 +585,34 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               {displayChips.map((chip) => {
+                const { selectedLetters, correctLetters } = resolveItemLetters(chip);
+                const explicitPickCount = normalizePickCount(chip.pickCount);
+                const effectivePickCount: 2 | 3 | null =
+                  explicitPickCount ??
+                  (correctLetters.length === 2 || correctLetters.length === 3
+                    ? (correctLetters.length as 2 | 3)
+                    : null);
+                const isMultiResponse = effectivePickCount !== null;
+                const isMultiComplete =
+                  isMultiResponse && selectedLetters.length >= effectivePickCount;
+                const effectiveUnanswered = isMultiResponse
+                  ? chip.isUnanswered || !isMultiComplete
+                  : chip.isUnanswered;
                 const statusSrLabel = chip.isCorrect
                   ? 'Correct'
-                  : chip.isUnanswered
+                  : effectiveUnanswered
                     ? 'Unanswered'
                     : 'Missed';
+                const compactCorrect = isMultiResponse
+                  ? formatDisplayLettersCompact(correctLetters) || chip.correctDisplayLetter
+                  : (correctLetters[0] ?? chip.correctDisplayLetter);
+                const chipAnswerLabel = isMultiResponse
+                  ? chip.isCorrect
+                    ? compactCorrect
+                    : `${isMultiComplete ? formatDisplayLettersCompact(selectedLetters) : 'Blank'} → ${compactCorrect}`
+                  : chip.isCorrect
+                    ? compactCorrect
+                    : `${selectedLetters[0] ?? chip.selectedDisplayLetter ?? 'Blank'} → ${compactCorrect}`;
                 const objectiveLabel = formatExamObjectiveLabel(chip.primaryTaskStatementId);
                 const chipSkillLabel = formatTaskStatementHeadingLabel({
                   examId,
@@ -605,7 +633,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                   >
                     {chip.isCorrect ? (
                       <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok" />
-                    ) : chip.isUnanswered ? (
+                    ) : effectiveUnanswered ? (
                       <Minus aria-hidden="true" className="size-3.5 shrink-0 text-warn" />
                     ) : (
                       <X aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
@@ -626,9 +654,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                       <span className="text-ink-faint">{chipSkillLabel}</span>
                     )}
                     <span className="tabular-nums text-ink-muted">
-                      {chip.isCorrect
-                        ? chip.correctDisplayLetter
-                        : `${chip.selectedDisplayLetter ?? 'Blank'} → ${chip.correctDisplayLetter}`}
+                      {chipAnswerLabel}
                     </span>
                     {chip.flagged && (
                       <Flag

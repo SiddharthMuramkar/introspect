@@ -3041,6 +3041,167 @@ test.describe('Look-lock visual capture suite', () => {
         'true'
       );
       await captureFullPage(page, captureDir, viewportId, 'test-results-eight-areas');
+
+      // 13–14. Multiple-response Topic Test question & results (#226):
+      // Fresh isolated fixture Learner on demof-tt-multi, leaving all prior Phase 2 learners untouched.
+      const demoFMultiTopicTestForm = demoFLoaded.topicTests.find(
+        (form) => form.form_id === 'demof-tt-multi'
+      );
+      const multiActiveItem = demoFMultiTopicTestForm?.items?.find(
+        (item) => item.status === undefined || item.status === 'active'
+      );
+      if (!multiActiveItem) {
+        throw new Error('Missing active item in demof-tt-multi fixture (content/fixtures/demo-f)');
+      }
+      const multiOptionLetters = ['A', 'B', 'C', 'D'] as const;
+      const multiCorrectIds = new Set(
+        multiActiveItem.answer_key.correct_option_ids &&
+          multiActiveItem.answer_key.correct_option_ids.length > 0
+          ? multiActiveItem.answer_key.correct_option_ids
+          : multiActiveItem.answer_key.correct_option_id
+            ? [multiActiveItem.answer_key.correct_option_id]
+            : []
+      );
+      const multiRightIndices: number[] = [];
+      const multiWrongIndices: number[] = [];
+      multiActiveItem.options.forEach((opt, idx) => {
+        if (multiCorrectIds.has(opt.option_id)) {
+          multiRightIndices.push(idx);
+        } else {
+          multiWrongIndices.push(idx);
+        }
+      });
+      if (multiRightIndices.length < 2 || multiWrongIndices.length < 1) {
+        throw new Error(
+          `Expected at least 2 right options and 1 wrong option in ${multiActiveItem.item_id}`
+        );
+      }
+      const multiFirstRightLetter = multiOptionLetters[multiRightIndices[0]];
+      const multiMissedRightLetter = multiOptionLetters[multiRightIndices[1]];
+      const multiFirstWrongLetter = multiOptionLetters[multiWrongIndices[0]];
+      const multiPickedLettersSorted = [multiFirstRightLetter, multiFirstWrongLetter].sort();
+      const multiCorrectLettersSorted = multiRightIndices
+        .map((idx) => multiOptionLetters[idx])
+        .sort();
+
+      const multiTestWorkosId = `visual_multi_test_${viewportId}`;
+      await phase2Pool.query(
+        `DELETE FROM learners
+          WHERE workos_user_id = $1`,
+        [multiTestWorkosId]
+      );
+
+      await signInVisualLearner(page, {
+        workosUserId: multiTestWorkosId,
+        email: 'visual-multi-test@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = 'demo-f'
+          WHERE workos_user_id = $1`,
+        [multiTestWorkosId]
+      );
+      await configureVisualAdapters(page, {
+        fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+      await page.goto('/topics/demof-topic-beta/tests/demof-tt-multi');
+      await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId('start-assessment-button').click();
+      await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+      const multiTestAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+      // 13. `test-question-multi` (#226): check 1 right option -> Choose 2 answers., 1 of 2 selected,
+      // 1 checked box, 3 unchecked boxes, 0/1 answered in navigator
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${multiTestAttemptId}/responses/0`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId(`option-${multiFirstRightLetter}`).click(),
+      ]);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      await expect(page.getByTestId('multi-response-instruction')).toHaveText('Choose 2 answers.');
+      await expect(page.getByTestId('multi-response-selection-count')).toHaveText(
+        '1 of 2 selected'
+      );
+      await expect(
+        page.getByTestId('active-question-panel').locator('input[type="checkbox"]:checked')
+      ).toHaveCount(1);
+      await expect(
+        page.getByTestId('active-question-panel').locator('input[type="checkbox"]:not(:checked)')
+      ).toHaveCount(3);
+      await expect(page.getByTestId('question-navigator')).toContainText('0/1 answered');
+      await captureViewportPage(page, captureDir, viewportId, 'test-question-multi');
+
+      // 14. `test-results-multi` (#226): check 1 wrong option too (1 right + 1 wrong + 1 missed right),
+      // advance clock +90s, submit, and capture multi-letter results with check and cross marks
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${multiTestAttemptId}/responses/0`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId(`option-${multiFirstWrongLetter}`).click(),
+      ]);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      await expect(page.getByTestId('multi-response-selection-count')).toHaveText(
+        '2 of 2 selected'
+      );
+      await expect(page.getByTestId('question-navigator')).toContainText('1/1 answered');
+
+      await page.getByTestId('review-submit-button').click();
+      await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+      await configureVisualAdapters(page, {
+        fixedNowIso: phase2SubmitIso,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, phase2SubmitIso);
+      await page.waitForTimeout(550);
+      await page.getByTestId('confirm-submit-button').click();
+      await expect(page).toHaveURL(new RegExp(`/attempts/${multiTestAttemptId}/results$`), {
+        timeout: 15_000,
+      });
+      await expect(page.getByTestId('attempt-results-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('results-accuracy-pct')).toHaveText('0%');
+      await expect(page.getByTestId('results-item-pick-summary-0')).toHaveText(
+        `Your answers: ${multiPickedLettersSorted[0]} and ${multiPickedLettersSorted[1]} · Correct answers: ${multiCorrectLettersSorted[0]} and ${multiCorrectLettersSorted[1]}`
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstRightLetter}`)).toHaveAttribute(
+        'data-is-selected',
+        'true'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstRightLetter}`)).toHaveAttribute(
+        'data-is-correct',
+        'true'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstWrongLetter}`)).toHaveAttribute(
+        'data-is-selected',
+        'true'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstWrongLetter}`)).toHaveAttribute(
+        'data-is-correct',
+        'false'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiMissedRightLetter}`)).toHaveAttribute(
+        'data-is-selected',
+        'false'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiMissedRightLetter}`)).toHaveAttribute(
+        'data-is-correct',
+        'true'
+      );
+      await page.evaluate(async () => {
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        window.scrollTo(0, 0);
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      });
+      await captureFullPage(page, captureDir, viewportId, 'test-results-multi');
     } finally {
       await phase2Pool.query(`DELETE FROM active_release WHERE singleton_id = 90`).catch(() => {});
       await phase2Pool.end();
