@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -134,14 +134,14 @@ entries: []
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
-  #rule# - id: ccdvf-approval-pattern
-  #rule#   word: "approval pattern"
-  #rule#   plain_sentence: "A person says yes before a risky call runs."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_4_guard_custom_loop
-  #rule#   step_number: 4
-  #rule#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
+  - id: ccdvf-approval-pattern
+    word: "approval pattern"
+    plain_sentence: "A person says yes before a risky call runs."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_4_guard_custom_loop
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
 
   #lost# - id: ccdvf-context-loss
   #lost#   word: "context loss"
@@ -152,32 +152,32 @@ entries: []
   #lost#   step_number: 4
   #lost#   doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
 
-  #rule# - id: ccdvf-deterministic
-  #rule#   word: "deterministic"
-  #rule#   plain_sentence: "It happens every time, whatever Claude decides."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_2_stop_before_finish
-  #rule#   step_number: 2
-  #rule#   doc_url: https://code.claude.com/docs/en/hooks-guide
+  - id: ccdvf-deterministic
+    word: "deterministic"
+    plain_sentence: "It happens every time, whatever Claude decides."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/hooks-guide
 
-  #rule# - id: ccdvf-hook-as-deterministic-enforcement
-  #rule#   word: "hook as deterministic enforcement"
-  #rule#   plain_sentence: "Code that says no, not a request in the system prompt."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_3_clear_guard_answer
-  #rule#   step_number: 3
-  #rule#   doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
+  - id: ccdvf-hook-as-deterministic-enforcement
+    word: "hook as deterministic enforcement"
+    plain_sentence: "Code that says no, not a request in the system prompt."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_3_clear_guard_answer
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
 
-  #rule# - id: ccdvf-hook-configuration
-  #rule#   word: "hook configuration"
-  #rule#   plain_sentence: "Which hooks are loaded, and from where."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_1_check_what_loads
-  #rule#   step_number: 1
-  #rule#   doc_url: https://code.claude.com/docs/en/agent-sdk/claude-code-features
+  - id: ccdvf-hook-configuration
+    word: "hook configuration"
+    plain_sentence: "Which hooks are loaded, and from where."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_1_check_what_loads
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/claude-code-features
 
   #lost# - id: ccdvf-memory
   #lost#   word: "memory"

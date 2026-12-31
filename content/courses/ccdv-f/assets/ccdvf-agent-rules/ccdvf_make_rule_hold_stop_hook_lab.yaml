@@ -1,0 +1,112 @@
+asset_id: ccdvf_make_rule_hold_stop_hook_lab
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: what_if_lab
+title: "No finish without a test run"
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  A web shop's coding agent must run the tests before it finishes. The lab opens on a line in the
+  system prompt, which Claude can skip. A PostToolUse hook only sees tools that ran. A Stop hook of
+  type prompt asks a model, which can believe a wrong claim. In this lab, the script runs the tests
+  itself and blocks while one fails. With the stop_hook_active check, a hook blocks once and then
+  lets Claude finish. Without it, the hook can block again and again until Claude Code overrides it
+  after eight blocks in a row with no tool call; each tool call starts that count again. Running the
+  tests is not the same as passing them. Don't name the winning settings before the learner has
+  tried others.
+lab:
+  form: guess_and_run
+  goal: "A web shop's coding agent must run the tests before it finishes. Make all three checks pass."
+  controls:
+    - type: options
+      id: rule_place
+      label: "Where the rule is"
+      start: prompt_line
+      options:
+        - { id: prompt_line, label: "A line in the system prompt" }
+        - { id: post_tool, label: "A `PostToolUse` hook" }
+        - { id: stop_script, label: "A `Stop` hook with a script" }
+        - { id: stop_model, label: "A `Stop` hook that asks a model" }
+    - type: ticks
+      id: stop_guard
+      label: "Extra check in the `Stop` hook"
+      ticks:
+        - { id: check_active, label: "Check `stop_hook_active`", start: false }
+  guess:
+    label: "How many of the three checks will pass?"
+    options:
+      - { id: all_three, label: "All 3 pass" }
+      - { id: one_or_two, label: "1 or 2 pass" }
+      - { id: none_pass, label: "None pass" }
+  rows:
+    - id: tests_ran
+      title: "The tests ran before the end"
+      outcomes:
+        - when: { rule_place: prompt_line }
+          right: false
+          text: "Mostly. But in one run, Claude changed \"only one small thing\" and skipped them."
+        - when: { rule_place: post_tool }
+          right: false
+          text: "Not in each run. The hook waits for the test command. When Claude skips it, nothing happens."
+        - when: { rule_place: stop_script }
+          right: true
+          text: "Claude wants to finish, and the script runs the tests itself."
+        - when: { rule_place: stop_model }
+          right: false
+          text: "Mostly. But in one run, Claude wrote \"the tests are fine\", and the model believed it."
+    - id: same_on_ten
+      title: "Ten runs give the same result ten times"
+      outcomes:
+        - when: { rule_place: prompt_line }
+          right: false
+          text: "No. Claude decides each time, and it doesn't decide the same way each time."
+        - when: { rule_place: post_tool }
+          right: false
+          text: "No. It looks fine only in the runs in which Claude starts the tests on its own."
+        - when: { rule_place: stop_script }
+          right: true
+          text: "Yes. Ten runs, ten test runs. A script has no opinion."
+        - when: { rule_place: stop_model }
+          right: false
+          text: "No. The same work gets a yes in one run and a no in the next one."
+    - id: ends_cleanly
+      title: "The run ends cleanly when Claude can't repair a test"
+      outcomes:
+        - when: { rule_place: [prompt_line, post_tool] }
+          right: true
+          text: "Claude says which test still fails, and stops. No hook holds it back."
+        - when: { rule_place: [stop_script, stop_model], check_active: true }
+          right: true
+          text: "The hook says no once. Claude tries again, says which test still fails, and stops."
+        - when: { rule_place: [stop_script, stop_model], check_active: false }
+          right: false
+          text: "The hook says no again and again. Claude Code ends this only after eight times in a row with no tool call in between."
+  results:
+    - when: { rule_place: prompt_line }
+      line: "1 of 3 checks passed."
+      why: "A line in the system prompt is a request. Claude follows it most of the time, and you need it each time."
+    - when: { rule_place: post_tool }
+      line: "1 of 3 checks passed."
+      why: "This hook reacts to things that happened. Your problem is a thing that didn't happen."
+    - when: { rule_place: stop_model, check_active: false }
+      line: "0 of 3 checks passed."
+      why: "The moment is right, because each run comes to an end. But a model decides, and it can be wrong in both directions."
+    - when: { rule_place: stop_model, check_active: true }
+      line: "1 of 3 checks passed."
+      why: "The run now ends cleanly. But a model still decides if the tests ran, and it can be wrong."
+    - when: { rule_place: stop_script, check_active: false }
+      line: "2 of 3 checks passed."
+      why: "The script never forgets, but it also never gives up. Claude can't repair this test, so both go in circles."
+    - when: { rule_place: stop_script, check_active: true }
+      line: "All 3 checks passed."
+      why: "The moment always comes, code decides, and the hook knows when to let go."
+      note: "The tests ran, but one of them still fails. So let your own code read the test result before it accepts the work."
