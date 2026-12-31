@@ -22,7 +22,7 @@ lessons:
   # Position 3: ccdvf-make-a-rule-hold
   - lessons/ccdvf-agent-rules/ccdvf-make-a-rule-hold.yaml
   # Position 5: ccdvf-fix-a-lost-agent
-  #lost# - lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
+  - lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
@@ -80,16 +80,16 @@ widget_assets:
   - assets/ccdvf-agent-rules/ccdvf_make_rule_hold_quiz_2_twin.yaml
   - assets/ccdvf-agent-rules/ccdvf_make_rule_hold_quiz_3_twin.yaml
   # ccdvf-fix-a-lost-agent
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_trace_check.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_memory_lab.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_stop_check.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_causes_lab.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_1.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_2.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_3.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_1_twin.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_2_twin.yaml
-  #lost# - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_3_twin.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_trace_check.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_memory_lab.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_stop_check.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_causes_lab.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_1.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_2.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_3.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_1_twin.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_2_twin.yaml
+  - assets/ccdvf-agent-rules/ccdvf_fix_lost_agent_quiz_3_twin.yaml
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)

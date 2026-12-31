@@ -1,0 +1,224 @@
+lesson_id: ccdvf-fix-a-lost-agent
+topic_id: ccdvf-agent-rules
+title: "Topic 7 · Lesson 5: Traces, Memory and Loop Termination"
+learner_title: "Find out why an agent forgot or stopped"
+slug: ccdvf-fix-a-lost-agent
+display_order: 5
+is_lab: false
+learning_goal: >
+  Read the record of an agent run from the top, find the first round that went wrong, and choose the
+  repair that fits it: memory, the subagent's brief, the chat, or the rule that ends the loop.
+summary: >
+  Find the first round that went wrong and ask what Claude had in front of it. The same "it forgot"
+  can have four different causes.
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_fix_lost_agent_trace_check
+  - ccdvf_fix_lost_agent_memory_lab
+  - ccdvf_fix_lost_agent_stop_check
+  - ccdvf_fix_lost_agent_causes_lab
+
+quiz_asset_ids:
+  - ccdvf_fix_lost_agent_quiz_1
+  - ccdvf_fix_lost_agent_quiz_2
+  - ccdvf_fix_lost_agent_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_first_wrong_round
+    title: "Reading a trace from the top"
+    target_concept: >
+      A trace is the record of a run: what went in, what Claude asked for, what came back and each
+      stop_reason. The last round shows the damage. The earliest wrong round shows the cause, often a
+      failed or incomplete tool result that Claude carried on with.
+    exam_traps:
+      - "Repairing the last round, because that is where the error message is"
+      - "Reading HTTP status 200 as proof that a tool result has everything the next round needs"
+    check_goal: >
+      Learner reads a six-round booking run that ends with an error, and finds the customer lookup in
+      round 3 that worked but came back without a street.
+    asset_ids:
+      - ccdvf_fix_lost_agent_trace_check
+    pinned_source_refs:
+      - "platform/managed-agents-session-observability#debugging-tips"
+      - "platform/managed-agents-session-observability#inspect-a-session-in-the-console"
+    learner:
+      title: "Find the first round that went wrong"
+      explain: |
+        When an agent run goes wrong, don't start with the last round. Read its **trace**: the record of the run, round by round. A trace shows what went in, what Claude asked for, what came back, and each `stop_reason`.
+
+        Read it from the top. The last round shows the damage. The earliest wrong round shows the cause.
+
+        That round is easy to miss, because often nothing crashed. A tool failed quietly, or its result left something out, and Claude carried on. Each later round then built on that gap.
+
+        So ask the same question in every round: what did Claude have in front of it when it chose the next step?
+      try_it: "Read the trace of the violin repair from the top. Pick the round that went wrong first and click Check answer."
+      opener: "Read the trace of the violin repair from the top. Which round did you suspect first, and what does it show?"
+      starters:
+        - "How do I write a trace from my PHP code?"
+        - "Does the Agent SDK give me a trace?"
+        - "What if a trace has 200 rounds?"
+
+  - beat_id: beat_2_remember_next_week
+    title: "Memory across chats: one store per customer, read first, kept current"
+    target_concept: >
+      A Messages API chat and a new Managed Agents session start without earlier facts. A fact that
+      must last longer goes into memory outside the chat: one store per customer, read at the start,
+      and replaced or deleted when the fact changes.
+    exam_traps:
+      - "Expecting a new chat or session to know what an earlier one said"
+      - "Sharing one memory store between customers, so that one customer's facts reach another"
+      - "Saving facts but never replacing or deleting old ones"
+    check_goal: >
+      Learner finds the one combination of storage and habits where a delivery service remembers a
+      customer next week, keeps her address from other customers, and follows her to a new address.
+    asset_ids:
+      - ccdvf_fix_lost_agent_memory_lab
+    pinned_source_refs:
+      - "platform/working-with-messages#multiple-conversational-turns"
+      - "platform/managed-agents-memory#overview"
+      - "platform/managed-agents-memory#best-practices-for-memory-management"
+    learner:
+      title: "Remember a customer next week"
+      explain: |
+        Each new chat starts empty. With the Messages API, your code sends the whole chat in every request, and Claude knows only what is in it. A new session in Claude Managed Agents, where Anthropic runs the agent for you, starts empty, too.
+
+        A fact that must last longer belongs in **memory**: facts kept outside the chat and read at the start of the next one. That can be a file or a row in your database. With Anthropic's memory tool, Claude asks to read or write a file, and your code does it.
+
+        Three questions decide if memory helps. Who shares it? When is it read? What happens when a fact changes?
+      try_it: "Pick your guess and click **Run**. Then change the settings until all 3 pass."
+      opener: "Pick your guess and click **Run** with the starting settings. What happened to Nora, and what happened to Omar?"
+      starters:
+        - "What should never go into memory?"
+        - "How is this different from `CLAUDE.md`?"
+        - "How big can such a file get?"
+
+  - beat_id: beat_3_stops_soon_or_never
+    title: "Tool-use loop termination: check, limit, stop_reason"
+    target_concept: >
+      end_turn is Claude's own opinion, not proof that the job is done. A loop needs a check in code, a
+      limit on rounds, and a move for each stop_reason: pause_turn goes on, max_tokens was cut off. The
+      Agent SDK reports the end in the result's subtype, and success only says that the loop ended.
+    exam_traps:
+      - "Treating every stop_reason except tool_use as the end of the job"
+      - "Running a loop without a limit, so that it repeats a failing call"
+      - "Reading end_turn or the subtype success as proof that the work is complete"
+    check_goal: >
+      Learner compares three bad runs of a candle shop's agent and picks the missing rule that repairs
+      the run that stopped on pause_turn. The wrong options repair the other runs or a cut-off answer.
+    asset_ids:
+      - ccdvf_fix_lost_agent_stop_check
+    pinned_source_refs:
+      - "platform/handling-stop-reasons#quick-reference"
+      - "agent-sdk/agent-loop#handle-the-result"
+      - "agent-sdk/agent-loop#turns-and-budget"
+    learner:
+      title: "When it stops too soon or never"
+      explain: |
+        `end_turn` means that Claude thinks it is finished. That's an opinion, not a proof. An agent also needs **tool-use loop termination**: the rule that says when the loop ends. It has three parts:
+
+        - **Check the work.** Let code look, for example by counting changed rows.
+        - **Set a limit.** Without one, a loop can repeat the same failing call for hours.
+        - **Read each `stop_reason`.** `max_tokens`: the answer was cut off. `pause_turn`: Anthropic's own loop for tools such as web search reached its limit before Claude was finished.
+
+        The Agent SDK runs the loop for you. Its result message has a `subtype`: `error_max_turns` means that your limit was reached. `success` only means that the loop ended.
+      try_it: "Compare the three runs. Pick the rule that repairs run C and click Check answer."
+      opener: "Compare the three runs of the candle shop's agent. What does each run get wrong?"
+      starters:
+        - "How many rounds are a good limit?"
+        - "How can code check a text that Claude wrote?"
+        - "What else can `subtype` say?"
+
+  - beat_id: beat_4_four_causes_forgot
+    title: "Missing memory, a thin brief, context loss or an early stop"
+    target_concept: >
+      "It forgot" hides four failures: the fact was never saved from an earlier chat, the subagent's
+      brief left it out, context loss in a full chat, or a loop that stopped too early. The earliest
+      broken round in the trace names the repair, not a bigger window or louder words.
+    exam_traps:
+      - "Buying a bigger context window for a fact that never reached the chat"
+      - "Writing the fact in capitals when the subagent never sees that message"
+      - "Expecting a subagent to see the coordinator's chat"
+    check_goal: >
+      Learner finds the earliest broken line in a travel assistant's run, then repairs one line per
+      round and sees the best repair move from memory to the brief, to the chat, to the end of the loop.
+    asset_ids:
+      - ccdvf_fix_lost_agent_causes_lab
+    pinned_source_refs:
+      - "agent-sdk/subagents#what-subagents-inherit"
+      - "agent-sdk/agent-loop#automatic-compaction"
+      - "platform/managed-agents-session-observability#debugging-tips"
+      - "platform/managed-agents-session-observability#inspect-a-session-in-the-console"
+    learner:
+      title: "Tell four causes of \"it forgot\" apart"
+      explain: |
+        Last week, a guest told a travel assistant that she doesn't fly. Today she still has no train ticket. "It forgot," she says. That can mean four things:
+
+        - Nobody saved the fact from last week's chat.
+        - A subagent didn't get it in its brief, the task text that it starts with.
+        - **Context loss**: Claude no longer has a fact that it had before, because the chat got too full.
+        - The loop stopped before the work was done.
+
+        To the guest, all four look the same. So read the trace from top to bottom. The earliest broken round tells you what to repair. Don't start with a bigger context window or louder words.
+      try_it: "Click the earliest line that explains the problem. Then repair one line in each round and watch the best answer move."
+      opener: "Read the five lines of the run from the top. Which line would you repair first, and why?"
+      starters:
+        - "How do I see that a chat is too full?"
+        - "What belongs in a good brief?"
+        - "What if two rounds are broken?"
+
+checked_facts:
+  - id: trace_first_fault
+    wrong_belief: "The round with the error message is the round that went wrong."
+    fact: "The error message often shows only the damage: a session's transcript lists each tool call with its input and result, and Anthropic's docs say to review the tool results, because tool failures often explain unexpected agent behavior."
+    sources:
+      - "platform/managed-agents-session-observability#debugging-tips"
+      - "platform/managed-agents-session-observability#inspect-a-session-in-the-console"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/session-observability#debugging-tips"
+    steps:
+      - beat_1_first_wrong_round
+      - beat_4_four_causes_forgot
+  - id: memory_scope_and_freshness
+    wrong_belief: "Claude remembers a customer from an earlier chat by itself."
+    fact: "By default, a Messages API request knows only the chat that you send, and a Managed Agents session starts with a fresh context, so facts for later need a store outside the chat, where Anthropic advises one memory store for each user and deleting stale memories."
+    sources:
+      - "platform/working-with-messages#multiple-conversational-turns"
+      - "platform/managed-agents-memory#overview"
+      - "platform/managed-agents-memory#best-practices-for-memory-management"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/memory#best-practices-for-memory-management"
+    steps:
+      - beat_2_remember_next_week
+  - id: stop_reason_and_loop_end
+    wrong_belief: "When a loop ends with `end_turn` or `success`, the job is done."
+    fact: "`end_turn` means that Claude completed its reply, and `pause_turn` that its content has to be sent back to continue, while the Agent SDK has no turn limit by default and its `success` only says that the loop ended, so check `is_error` and `stop_reason`, and check the work in code."
+    sources:
+      - "platform/handling-stop-reasons#quick-reference"
+      - "agent-sdk/agent-loop#handle-the-result"
+      - "agent-sdk/agent-loop#turns-and-budget"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/agent-loop#handle-the-result"
+    steps:
+      - beat_3_stops_soon_or_never

@@ -1,0 +1,62 @@
+asset_id: ccdvf_fix_lost_agent_quiz_1_twin
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Twin 1: The chess club's long list"
+check_id: chk_ccdvf_fix_lost_agent_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_3_stops_soon_or_never
+twin_of_asset_id: ccdvf_fix_lost_agent_quiz_1
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: now a limit ended the run, not Claude. The subtype says so, and each
+  round before it did useful work.
+prompt_markdown: >-
+  A chess club has 140 members. An agent moves them from an old list to a new one, 10 in each round.
+  It runs in the Agent SDK with a limit of 10 rounds. Here is the end of its trace. What should
+  change next time?
+code_language: text
+code_snippet: |
+  round 9   tool_use  move_members(81 to 90)
+            200  10 moved
+  round 10  tool_use  move_members(91 to 100)
+            200  10 moved
+  result    subtype: error_max_turns
+
+  new list  100 members
+options:
+  - option_id: opt_w8n2j5y9
+    label: "On `end_turn` compare both lists and go on if members are missing"
+  - option_id: opt_x4f7q3k6
+    label: "Raise `max_tokens` so that the last answer isn't cut off"
+  - option_id: opt_d6z9t2c8
+    label: "Allow more rounds so that Claude can reach the last member"
+  - option_id: opt_g3m5r7b4
+    label: "Send the last reply back without a change so that Claude can finish its turn"
+server_only:
+  correct_option_ids:
+    - opt_d6z9t2c8
+  per_option_rationales:
+    opt_w8n2j5y9: >
+      Claude never said that it was finished, so this check never runs. The check is useful, but it
+      doesn't bring the last 40 members.
+    opt_x4f7q3k6: >
+      `max_tokens` limits the length of one answer. No answer was cut off here.
+    opt_d6z9t2c8: >
+      `error_max_turns` means that your own limit ended the run. Each round moved 10 members, so
+      Claude needed a few more rounds.
+    opt_g3m5r7b4: >
+      That is the move for `pause_turn`. Here, your limit ended the loop, and it would end the next
+      run, too.
+  explanation_summary: >
+    `error_max_turns` says that the limit ended the loop, not Claude. If the trace shows useful work
+    in each round, raise the limit. If it shows the same failing call again and again, repair that
+    call first.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

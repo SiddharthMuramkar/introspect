@@ -143,14 +143,14 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
 
-  #lost# - id: ccdvf-context-loss
-  #lost#   word: "context loss"
-  #lost#   plain_sentence: "Claude no longer has a fact that it had before."
-  #lost#   lesson_id: ccdvf-fix-a-lost-agent
-  #lost#   lesson_title: "Find out why an agent forgot or stopped"
-  #lost#   beat_id: beat_4_four_causes_forgot
-  #lost#   step_number: 4
-  #lost#   doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+  - id: ccdvf-context-loss
+    word: "context loss"
+    plain_sentence: "Claude no longer has a fact that it had before."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_4_four_causes_forgot
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
 
   - id: ccdvf-deterministic
     word: "deterministic"
@@ -179,32 +179,32 @@ entries:
     step_number: 1
     doc_url: https://code.claude.com/docs/en/agent-sdk/claude-code-features
 
-  #lost# - id: ccdvf-memory
-  #lost#   word: "memory"
-  #lost#   plain_sentence: "Facts kept outside the chat and read at the start of the next one."
-  #lost#   lesson_id: ccdvf-fix-a-lost-agent
-  #lost#   lesson_title: "Find out why an agent forgot or stopped"
-  #lost#   beat_id: beat_2_remember_next_week
-  #lost#   step_number: 2
-  #lost#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+  - id: ccdvf-memory
+    word: "memory"
+    plain_sentence: "Facts kept outside the chat and read at the start of the next one."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_2_remember_next_week
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
 
-  #lost# - id: ccdvf-tool-use-loop-termination
-  #lost#   word: "tool-use loop termination"
-  #lost#   plain_sentence: "The rule that says when the loop ends."
-  #lost#   lesson_id: ccdvf-fix-a-lost-agent
-  #lost#   lesson_title: "Find out why an agent forgot or stopped"
-  #lost#   beat_id: beat_3_stops_soon_or_never
-  #lost#   step_number: 3
-  #lost#   doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+  - id: ccdvf-tool-use-loop-termination
+    word: "tool-use loop termination"
+    plain_sentence: "The rule that says when the loop ends."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_3_stops_soon_or_never
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
 
-  #lost# - id: ccdvf-trace
-  #lost#   word: "trace"
-  #lost#   plain_sentence: "The record of a run: what went in, what Claude asked for, what came back."
-  #lost#   lesson_id: ccdvf-fix-a-lost-agent
-  #lost#   lesson_title: "Find out why an agent forgot or stopped"
-  #lost#   beat_id: beat_1_first_wrong_round
-  #lost#   step_number: 1
-  #lost#   doc_url: https://platform.claude.com/docs/en/managed-agents/session-observability
+  - id: ccdvf-trace
+    word: "trace"
+    plain_sentence: "The record of a run: what went in, what Claude asked for, what came back."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_1_first_wrong_round
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/session-observability
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)

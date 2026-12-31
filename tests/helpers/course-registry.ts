@@ -73,7 +73,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 7: ccdvf-agent-rules, position 3
   'ccdvf-make-a-rule-hold',
   // Topic 7: ccdvf-agent-rules, position 5
-  //#lost# 'ccdvf-fix-a-lost-agent',
+  'ccdvf-fix-a-lost-agent',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
