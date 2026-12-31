@@ -16,15 +16,15 @@ const FIRST_LESSON_HREF = `/lessons/${GUEST_LESSON_ID}`;
 
 const HOW_IT_WORKS_STEPS = [
   {
-    title: 'Learn',
+    title: 'Learn.',
     body: 'Every lesson is four small steps, each with something to try.',
   },
   {
-    title: 'Ask',
+    title: 'Ask.',
     body: 'The Tutor sits beside every lesson and points you to the official docs.',
   },
   {
-    title: 'Check',
+    title: 'Check.',
     body: "Each lesson ends with a three-question quiz. When you're ready, take a full mock exam.",
   },
 ] as const;
@@ -53,7 +53,7 @@ export function LandingPage({ learner }: LandingPageProps) {
         tabIndex={-1}
         className="focus:outline-none focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
       >
-        <section className="page pt-6 pb-8 sm:pt-10 sm:pb-10">
+        <section className="page pt-3 pb-4 sm:pt-10 sm:pb-10">
           <div className="max-w-3xl">
             <h1 className="font-display text-hero text-balance break-words text-ink">
               Get ready for the Claude Certified Architect exam
@@ -82,24 +82,24 @@ export function LandingPage({ learner }: LandingPageProps) {
             </p>
           </div>
 
-          <div className="mt-6 sm:mt-8">
+          <div className="mt-4 sm:mt-8">
             <LandingLessonPreview />
           </div>
         </section>
 
         <section aria-labelledby="how-heading" className="page">
-          <div className="border-t border-line py-7 sm:py-9">
+          <div className="border-t border-line py-4 sm:py-9">
             <h2 id="how-heading" className="text-title text-balance text-ink">
               How it works
             </h2>
             <ol
               role="list"
-              className="mt-5 grid divide-y divide-line sm:mt-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+              className="mt-3 grid divide-y divide-line sm:mt-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
             >
               {HOW_IT_WORKS_STEPS.map((step, index) => (
                 <li
                   key={step.title}
-                  className="flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:px-6 sm:py-1 sm:first:ps-0 sm:last:pe-0"
+                  className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:gap-1.5 sm:px-6 sm:py-1 sm:first:ps-0 sm:last:pe-0"
                 >
                   <div className="flex items-baseline gap-2.5">
                     <span
@@ -120,7 +120,7 @@ export function LandingPage({ learner }: LandingPageProps) {
         </section>
 
         <section aria-labelledby="domains-heading" className="page">
-          <div className="grid gap-x-10 gap-y-4 border-t border-line py-7 sm:py-9 lg:grid-cols-[14rem_1fr]">
+          <div className="grid gap-x-10 gap-y-2.5 border-t border-line py-4 sm:gap-y-4 sm:py-9 lg:grid-cols-[14rem_1fr]">
             <div>
               <h2 id="domains-heading" className="text-title text-balance text-ink">
                 What you&apos;ll learn
@@ -138,7 +138,7 @@ export function LandingPage({ learner }: LandingPageProps) {
                 return (
                   <li
                     key={domain.domainId}
-                    className="flex flex-col gap-1.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
+                    className="flex flex-col gap-0.5 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3.5"
                   >
                     <div className="flex min-w-0 items-start gap-3">
                       <span
@@ -165,22 +165,23 @@ export function LandingPage({ learner }: LandingPageProps) {
         </section>
 
         <section aria-labelledby="exam-heading" className="page">
-          <div className="grid gap-x-10 gap-y-4 border-t border-line py-7 sm:py-9 lg:grid-cols-[14rem_1fr]">
+          <div className="grid gap-x-10 gap-y-2.5 border-t border-line py-4 sm:gap-y-4 sm:py-9 lg:grid-cols-[14rem_1fr]">
             <h2 id="exam-heading" className="text-title text-balance text-ink">
               The exam
             </h2>
-            <div className="space-y-4">
-              <dl className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="space-y-2.5 sm:space-y-4">
+              <dl className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
                 {EXAM_STATS.map((stat) => (
-                  <div key={stat.label} className="flex min-w-0 flex-col-reverse px-4 py-3.5 sm:px-5">
+                  <div key={stat.label} className="flex min-w-0 flex-col-reverse px-3 py-2 sm:px-5 sm:py-3.5">
                     <dt className="mt-0.5 text-note text-ink-muted">{stat.label}</dt>
-                    <dd className="text-title font-semibold text-ink tabular-nums">{stat.value}</dd>
+                    <dd className="text-ui font-semibold text-ink tabular-nums sm:text-title">{stat.value}</dd>
                   </div>
                 ))}
               </dl>
               <p className="max-w-[62ch] text-ui leading-relaxed text-pretty text-ink-body">
-                Claude Certified Architect – Foundations (CCAR-F v1.2). For now, only people at
-                companies in the Claude Partner Network can book it. Anyone can take this course.
+                Claude Certified Architect – Foundations (CCAR-F v1.2): 60 questions in 120
+                minutes, and 720 out of 1000 to pass. For now, only people at companies in the
+                Claude Partner Network can book it. Anyone can take this course.
               </p>
               <div>
                 <Link

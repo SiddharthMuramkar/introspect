@@ -188,7 +188,7 @@ export function CourseCurriculumNavigator({
     <section
       aria-labelledby="exam-domains-heading"
       data-testid="exam-domains-section"
-      className="mt-7 sm:mt-9"
+      className="mt-4 sm:mt-9"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -227,7 +227,7 @@ export function CourseCurriculumNavigator({
           aria-valuemax={totalLessons}
           aria-valuetext={courseProgressLabel ?? undefined}
           data-testid="course-progress-bar"
-          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-raised"
+          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised sm:mt-3"
         >
           <div
             className={`h-full rounded-full transition-[width] ${
@@ -240,10 +240,10 @@ export function CourseCurriculumNavigator({
 
       {examDomains.length > 0 && (
         <div
-          className="mt-4 overflow-hidden rounded-xl border border-line bg-surface shadow-card"
+          className="mt-2.5 overflow-hidden rounded-xl border border-line bg-surface shadow-card sm:mt-4"
           data-testid="course-weight-jump-strip"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-1.5 sm:px-4 sm:py-2.5">
             <p className="text-note font-medium text-ink-muted">Exam weight</p>
             <p className="text-note text-ink-faint">Jump to an area</p>
           </div>
@@ -372,7 +372,7 @@ export function CourseCurriculumNavigator({
         </div>
       )}
 
-      <div className="mt-4 space-y-2.5 sm:mt-5">
+      <div className="mt-2.5 space-y-1.5 sm:mt-5 sm:space-y-2.5">
         {examDomains.map((domain, index) => {
           const isOpen = openDomainIds.has(domain.domainId);
           const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
@@ -398,7 +398,7 @@ export function CourseCurriculumNavigator({
               <summary
                 id={`exam-domain-summary-${domain.domainId}`}
                 data-testid={`exam-domain-summary-${domain.domainId}`}
-                className="grid min-h-11 list-none grid-cols-[minmax(0,1fr)_minmax(0,6.5rem)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto] sm:gap-4 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
+                className="grid min-h-11 list-none grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)_auto] items-center gap-2 px-3 py-1.5 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto] sm:gap-4 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
               >
                 <span className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
                   <span className="mt-[3px] flex shrink-0 items-center gap-1.5">
@@ -430,7 +430,7 @@ export function CourseCurriculumNavigator({
                         {domain.title}
                       </span>
                     )}
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-note leading-tight text-ink-faint tabular-nums sm:leading-snug">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-note leading-tight text-ink-faint tabular-nums sm:mt-1 sm:gap-y-1 sm:leading-snug">
                       <span>{formatExamDomainWeight(domain.weightPercent)}</span>
                       {topicCountLabel && (
                         <>
@@ -457,7 +457,7 @@ export function CourseCurriculumNavigator({
 
               {domain.hasPublishedContent ? (
                 <div
-                  className={`grid grid-cols-1 gap-3 border-t border-line p-3.5 sm:p-5 ${
+                  className={`grid grid-cols-1 gap-1.5 border-t border-line p-1.5 sm:p-5 ${
                     domain.topics.length > 1 ? 'md:grid-cols-2 md:gap-4' : ''
                   }`}
                 >
@@ -474,7 +474,7 @@ export function CourseCurriculumNavigator({
                         data-testid={`course-topic-${topic.topicId}`}
                         className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-canvas"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-3.5 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-2.5 py-0 sm:px-3.5 sm:py-2">
                           <div className="min-w-0">
                             <h3 className="min-w-0 text-ui font-semibold leading-snug text-ink">
                               <Link

@@ -157,23 +157,21 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       aria-label={`Open ${plainTitle.toLowerCase()}`}
                       className="group block cursor-pointer px-5 py-4 transition-colors hover:bg-raised-hover focus-visible:bg-raised-hover focus-visible:outline-offset-[-2px] sm:px-6"
                     >
-                      <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="text-body font-semibold text-ink tabular-nums group-hover:text-accent group-hover:underline group-focus-visible:underline underline-offset-4">
-                            {plainTitle}
-                          </span>
-                          {isNext && (
-                            <span
-                              data-testid={`mock-index-up-next-${mock.formId}`}
-                              className="inline-flex items-center rounded-full bg-selection px-2.5 py-0.5 text-note font-medium text-accent"
-                            >
-                              Up next
-                            </span>
-                          )}
+                      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                        <span className="text-body font-semibold text-ink tabular-nums group-hover:text-accent group-hover:underline group-focus-visible:underline underline-offset-4">
+                          {plainTitle}
                         </span>
+                        {isNext && (
+                          <span
+                            data-testid={`mock-index-up-next-${mock.formId}`}
+                            className="inline-flex items-center rounded-full bg-selection px-2.5 py-0.5 text-note font-medium text-accent"
+                          >
+                            Up next
+                          </span>
+                        )}
                         <span
                           data-testid={`mock-index-open-${mock.formId}`}
-                          className="shrink-0 text-ui font-medium text-accent group-hover:underline group-focus-visible:underline underline-offset-4"
+                          className="ms-auto shrink-0 text-ui font-medium text-accent group-hover:underline group-focus-visible:underline underline-offset-4"
                         >
                           Open
                         </span>

@@ -174,7 +174,7 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     expect(text).toContain('Show me a real example');
     expect(text).toContain(LANDING_PREVIEW_CAPTION);
 
-    // How it works: exactly 3 steps (not 4), calm titles without trailing periods
+    // How it works: exactly 3 steps (not 4), verbatim copy
     const howSectionMatch = html.match(
       /<section[^>]*aria-labelledby="how-heading"[\s\S]*?<\/section>/
     );
@@ -184,13 +184,13 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     const howText = stripHtml(howSectionMatch![0]);
     expect(howText).toContain('How it works');
     expect(howText).toContain(
-      'Learn Every lesson is four small steps, each with something to try.'
+      'Learn. Every lesson is four small steps, each with something to try.'
     );
     expect(howText).toContain(
-      'Ask The Tutor sits beside every lesson and points you to the official docs.'
+      'Ask. The Tutor sits beside every lesson and points you to the official docs.'
     );
     expect(howText).toContain(
-      "Check Each lesson ends with a three-question quiz. When you're ready, take a full mock exam."
+      "Check. Each lesson ends with a three-question quiz. When you're ready, take a full mock exam."
     );
 
     // What you'll learn: all 5 Exam Domains with plainLine, official title, and weight % in Inset Grouped card (zero bars / objective numbers)
@@ -226,7 +226,7 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     expect(examText).toContain('720 / 1000');
     expect(examText).toContain('Passing score');
     expect(examText).toContain(
-      'Claude Certified Architect – Foundations (CCAR-F v1.2). For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.'
+      'Claude Certified Architect – Foundations (CCAR-F v1.2): 60 questions in 120 minutes, and 720 out of 1000 to pass. For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.'
     );
     expect(examHtml).toContain('href="/course/overview"');
     expect(examText).toContain('About the exam');

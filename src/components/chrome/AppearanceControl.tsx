@@ -34,8 +34,10 @@ function applyColorSchemeMeta(preference: AppearancePreference): void {
       root.dataset.appearance = preference;
     }
   }
+  if (typeof document.querySelector !== 'function') return;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (!meta) {
+    if (!document.head || typeof document.createElement !== 'function') return;
     meta = document.createElement('meta');
     meta.name = 'color-scheme';
     document.head.appendChild(meta);
@@ -72,8 +74,13 @@ export function AppearanceControl() {
       applyColorSchemeMeta(next);
     };
 
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('storage', onStorage);
+      }
+    };
   }, []);
 
   const selectPreference = (next: AppearancePreference) => {
@@ -105,6 +112,7 @@ export function AppearanceControl() {
     <div
       role="radiogroup"
       aria-label="Appearance"
+      data-testid="appearance-control"
       className="grid grid-cols-3 gap-0.5 rounded-lg border border-line bg-raised p-0.5"
     >
       {OPTIONS.map((option, index) => {

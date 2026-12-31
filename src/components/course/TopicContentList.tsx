@@ -73,7 +73,7 @@ export function TopicContentList({
 
   const rowLayoutClass =
     density === 'compact'
-      ? 'flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-3 py-2 sm:px-3.5'
+      ? 'flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2.5 py-1 sm:gap-x-2.5 sm:gap-y-1 sm:px-3.5 sm:py-2'
       : 'flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5';
   const rowClass = `group/row ${rowLayoutClass} min-h-11 border-l-2 text-ui leading-snug transition-colors sm:min-h-10`;
   const rowMetaClass = 'inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1';

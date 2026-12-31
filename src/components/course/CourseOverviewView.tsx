@@ -107,9 +107,8 @@ const EXAM_QA = [
   },
   {
     question: 'Who can take it?',
-    stat: 'Partner Network',
-    detail:
-      'People who work at a company in the Claude Partner Network, using their work email. Anyone can take this course.',
+    stat: 'People who work at a company in the Claude Partner Network, using their work email.',
+    detail: 'Anyone can take this course.',
     isNumericStat: false,
   },
 ] as const;
@@ -217,8 +216,10 @@ export function CourseOverviewView({
                 <dt className="text-note font-medium text-ink-faint">{item.question}</dt>
                 <dd className="mt-1.5 min-w-0 break-words">
                   <span
-                    className={`block font-semibold tracking-tight text-ink tabular-nums ${
-                      item.isNumericStat ? 'text-title' : 'text-body leading-snug'
+                    className={`block tracking-tight text-ink tabular-nums ${
+                      item.isNumericStat
+                        ? 'font-semibold text-title'
+                        : 'text-ui font-medium leading-snug'
                     }`}
                   >
                     {item.stat}
