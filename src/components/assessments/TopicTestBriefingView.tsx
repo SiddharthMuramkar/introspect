@@ -19,6 +19,8 @@ import {
   fetchWithTimeout,
 } from '@/lib/assessments/offline-save';
 import { checkStartOutcomeOnce } from './briefing-recovery';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { courseHomeHref, topicHref } from '@/lib/course/exam-urls';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import {
   getBrowserCalendarContext,
@@ -39,6 +41,8 @@ import { getScoreTextClass } from '@/lib/ui/score-bands';
 export interface TopicTestBriefingViewProps {
   initialBriefing: AssessmentBriefingDTO;
   topicId: string;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
 }
 
 function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
@@ -63,7 +67,13 @@ function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string 
 export function TopicTestBriefingView({
   initialBriefing,
   topicId,
+  examCode = null,
+  showExamParam = false,
 }: TopicTestBriefingViewProps) {
+  const courseHref = examCode
+    ? courseHomeHref({ exam: examCode, showExamParam: Boolean(showExamParam) })
+    : '/course';
+  const topicBackHref = topicHref(topicId);
   const router = useRouter();
   const [briefing, setBriefing] = useState<AssessmentBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
@@ -570,14 +580,14 @@ export function TopicTestBriefingView({
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-baseline gap-x-2">
           <li>
-            <Link href="/course" className={assessmentQuietAction}>
+            <Link href={courseHref} className={assessmentQuietAction}>
               Course
             </Link>
           </li>
           <li aria-hidden="true">/</li>
           <li>
             <Link
-              href={`/topics/${encodeURIComponent(topicId)}`}
+              href={topicBackHref}
               className={assessmentQuietAction}
             >
               {topicLabel}
@@ -811,7 +821,7 @@ export function TopicTestBriefingView({
               >
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
-              <Link href={`/topics/${encodeURIComponent(topicId)}`} className={assessmentQuietAction}>
+              <Link href={topicBackHref} className={assessmentQuietAction}>
                 Back to topic
               </Link>
             </div>
@@ -830,7 +840,7 @@ export function TopicTestBriefingView({
             >
               {startBusy ? 'Starting topic test…' : 'Start topic test'}
             </button>
-            <Link href={`/topics/${encodeURIComponent(topicId)}`} className={assessmentQuietAction}>
+            <Link href={topicBackHref} className={assessmentQuietAction}>
               Back to topic
             </Link>
           </div>

@@ -3,7 +3,13 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getAssessmentBriefing } from '@/lib/assessments/service';
-import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  shouldShowExamParam,
+  signInHref,
+  topicTestBriefingHref,
+} from '@/lib/course/exam-urls';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
@@ -15,26 +21,36 @@ export const dynamic = 'force-dynamic';
 const loadTopicTestBriefing = cache(async (topicId: string, formId: string) => {
   const learner = await getCurrentLearner();
   if (!learner) {
-    return { learner: null, briefing: null };
+    return { learner: null, briefing: null, examCode: null as ExamCode | null, showExamParam: false };
   }
   const pool = await getDbPool();
-  const briefing = await withExamVisibilityCache(async () => {
-    const [topicExam, formExam] = await Promise.all([
+  const loaded = await withExamVisibilityCache(async () => {
+    const [topicExam, formExam, openCourses] = await Promise.all([
       requireExam(learner, { id: topicId }, pool),
       requireExam(learner, { id: formId }, pool),
+      openExams(learner, pool),
     ]);
     if (!topicExam || !formExam || topicExam.examCode !== formExam.examCode) {
       return null;
     }
-    const loaded = await getAssessmentBriefing(learner.learnerId, formId, {
+    const briefing = await getAssessmentBriefing(learner.learnerId, formId, {
       releaseId: formExam.releaseId,
     });
-    if (!loaded || loaded.formKind !== 'topic_test' || loaded.topicId !== topicId) {
+    if (!briefing || briefing.formKind !== 'topic_test' || briefing.topicId !== topicId) {
       return null;
     }
-    return loaded;
+    return {
+      briefing,
+      examCode: formExam.examCode,
+      showExamParam: shouldShowExamParam(openCourses.length),
+    };
   });
-  return { learner, briefing };
+  return {
+    learner,
+    briefing: loaded?.briefing ?? null,
+    examCode: loaded?.examCode ?? null,
+    showExamParam: loaded?.showExamParam ?? false,
+  };
 });
 
 export async function generateMetadata(props: {
@@ -58,11 +74,13 @@ export default async function TopicTestBriefingPage(props: {
   params: Promise<{ topicId: string; formId: string }>;
 }) {
   const { topicId, formId } = await props.params;
-  const { learner, briefing } = await loadTopicTestBriefing(topicId, formId);
+  const { learner, briefing, examCode, showExamParam } = await loadTopicTestBriefing(
+    topicId,
+    formId
+  );
 
   if (!learner) {
-    const returnTo = `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(formId)}`;
-    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    redirect(signInHref(topicTestBriefingHref(topicId, formId)));
   }
 
   if (!briefing) {
@@ -71,8 +89,17 @@ export default async function TopicTestBriefingPage(props: {
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learner.email} />
-      <TopicTestBriefingView initialBriefing={briefing} topicId={topicId} />
+      <TopNav
+        learnerEmail={learner.email}
+        examCode={examCode}
+        showExamParam={showExamParam}
+      />
+      <TopicTestBriefingView
+        initialBriefing={briefing}
+        topicId={topicId}
+        examCode={examCode}
+        showExamParam={showExamParam}
+      />
       <SiteFooter />
     </div>
   );

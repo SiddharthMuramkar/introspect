@@ -1,13 +1,23 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { loadSharedLessonIdsForExam } from '@/lib/lesson/shared-lessons';
+import {
+  readChosenExamCookie,
+  resolvePageExam,
+} from '@/lib/auth/chosen-exam';
+import {
+  GUEST_LESSON_ID,
+  resolveGuestLessonIdForExamContext,
+} from '@/lib/auth/guest';
 import { getCurrentLearner } from '@/lib/auth/session';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import {
   openExams,
-  requireExam,
   withExamVisibilityCache,
   type ExamContext,
 } from '@/lib/content/exam-visibility';
 import { getCourseOutline, getExamWords, getGuideDifferences } from '@/lib/content/projections';
+import { shouldShowExamParam, topicHref } from '@/lib/course/exam-urls';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
@@ -38,69 +48,103 @@ function readExamQueryParam(
 export default async function CourseOverviewPage(props?: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const learner = await getCurrentLearner();
-  const sp = props?.searchParams ? await props.searchParams : undefined;
+  const [learner, sp] = await Promise.all([
+    getCurrentLearner(),
+    props?.searchParams ? props.searchParams : Promise.resolve(undefined),
+  ]);
   const requestedExam = readExamQueryParam(sp);
+  const cookieExam = learner ? null : await readChosenExamCookie();
   const pool = await getDbPool();
 
-  const { outline, examWords, guideDifferences, home } = await withExamVisibilityCache(
-    async () => {
-      let examCtx: ExamContext | null = null;
-      let openExamList: ExamContext[] | undefined;
-      let requestedOpenExam = false;
-      try {
-        openExamList = await openExams(learner, pool);
-        const requestedCtx = requestedExam
-          ? await requireExam(learner, { exam: requestedExam }, pool)
-          : null;
-        requestedOpenExam = Boolean(requestedCtx);
-        examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
-      } catch (err) {
-        // Unit tests (e.g. about-exam.test.ts) pass a minimal mocked fakePool whose `.query()`
-        // returns `undefined`, raising a TypeError when reading `.rows`. Only swallow that
-        // exact case when no explicit `?exam=` was requested so real DB/contract errors surface.
-        if (!requestedExam && err instanceof TypeError) {
-          examCtx = null;
-          openExamList = undefined;
-          requestedOpenExam = false;
-        } else {
-          throw err;
-        }
+  const {
+    outline,
+    examWords,
+    guideDifferences,
+    home,
+    resolvedExamCode,
+    showExamParam,
+    guestLessonId,
+    sharedLessonIds,
+  } = await withExamVisibilityCache(async () => {
+    let examCtx: ExamContext | null = null;
+    let openExamList: ExamContext[] | undefined;
+    let requestedOpenExam = false;
+    let includeExamParam = false;
+    try {
+      openExamList = await openExams(learner, pool);
+      const resolved = resolvePageExam({
+        viewer: learner,
+        openCourses: openExamList,
+        queryExam: requestedExam,
+        cookieExam,
+      });
+      examCtx = resolved?.exam ?? null;
+      requestedOpenExam = resolved?.source === 'query';
+      includeExamParam =
+        resolved?.showExamParam ?? shouldShowExamParam(openExamList.length);
+    } catch (err) {
+      // Unit tests (e.g. about-exam.test.ts) pass a minimal mocked fakePool whose `.query()`
+      // returns `undefined`, raising a TypeError when reading `.rows`. Only swallow that
+      // exact case when no explicit `?exam=` was requested so real DB/contract errors surface.
+      if (!requestedExam && err instanceof TypeError) {
+        examCtx = null;
+        openExamList = undefined;
+        requestedOpenExam = false;
+        includeExamParam = false;
+      } else {
+        throw err;
       }
-
-      const releaseId = examCtx?.releaseId;
-      // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
-      // never execute all 7 outline queries twice in parallel.
-      const [loadedOutline, loadedExamWords, loadedGuideDifferences] = await Promise.all([
-        examCtx
-          ? getCourseOutline(pool, examCtx.releaseId, examCtx.examCode)
-          : getCourseOutline(pool, undefined, 'ccar-f'),
-        releaseId ? getExamWords(pool, releaseId) : getExamWords(pool),
-        releaseId ? getGuideDifferences(pool, releaseId) : getGuideDifferences(pool),
-      ]);
-      const loadedHome = learner
-        ? await getCourseHomeForLearner(pool, learner.learnerId, {
-            calendarCtx: readCalendarContextFromCookies(await cookies()),
-            ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
-            ...(openExamList !== undefined
-              ? {
-                  openExams: openExamList,
-                  viewer: learner,
-                  requestedOpenExam,
-                  includeExamParam: openExamList.length > 1,
-                }
-              : {}),
-          })
-        : null;
-
-      return {
-        outline: loadedOutline,
-        examWords: loadedExamWords,
-        guideDifferences: loadedGuideDifferences,
-        home: loadedHome,
-      };
     }
-  );
+
+    const releaseId = examCtx?.releaseId;
+    const effectiveExamCode: ExamCode = examCtx?.examCode ?? 'ccar-f';
+    // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
+    // never execute all 7 outline queries twice in parallel.
+    const [
+      loadedOutline,
+      loadedExamWords,
+      loadedGuideDifferences,
+      resolvedGuestLessonId,
+      loadedSharedLessonIds,
+    ] = await Promise.all([
+      examCtx
+        ? getCourseOutline(pool, examCtx.releaseId, examCtx.examCode)
+        : getCourseOutline(pool, undefined, 'ccar-f'),
+      releaseId ? getExamWords(pool, releaseId) : getExamWords(pool),
+      releaseId ? getGuideDifferences(pool, releaseId) : getGuideDifferences(pool),
+      !learner && examCtx
+        ? resolveGuestLessonIdForExamContext(examCtx, pool)
+        : Promise.resolve(GUEST_LESSON_ID),
+      includeExamParam && openExamList && openExamList.length >= 2
+        ? loadSharedLessonIdsForExam(pool, effectiveExamCode, openExamList)
+        : Promise.resolve(new Set<string>()),
+    ]);
+    const loadedHome = learner
+      ? await getCourseHomeForLearner(pool, learner.learnerId, {
+          calendarCtx: readCalendarContextFromCookies(await cookies()),
+          ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
+          ...(openExamList !== undefined
+            ? {
+                openExams: openExamList,
+                viewer: learner,
+                requestedOpenExam,
+                includeExamParam,
+              }
+            : {}),
+        })
+      : null;
+
+    return {
+      outline: loadedOutline,
+      examWords: loadedExamWords,
+      guideDifferences: loadedGuideDifferences,
+      home: loadedHome,
+      resolvedExamCode: effectiveExamCode,
+      showExamParam: includeExamParam,
+      guestLessonId: resolvedGuestLessonId,
+      sharedLessonIds: [...loadedSharedLessonIds],
+    };
+  });
 
   const domainObjectives: Record<string, CourseOverviewObjective[]> = {};
   const domainTopics: Record<string, CourseOverviewTopic[]> = {};
@@ -117,7 +161,7 @@ export default async function CourseOverviewPage(props?: {
       return {
         topicId: topic.topicId,
         title: formatLearnerTitle(topic.title, topic.learnerTitle),
-        href: `/topics/${encodeURIComponent(topic.topicId)}`,
+        href: topicHref(topic.topicId),
       };
     });
   }
@@ -127,6 +171,10 @@ export default async function CourseOverviewPage(props?: {
     <CourseOverviewView
       isAuthenticated={Boolean(learner)}
       learnerEmail={learner?.email ?? null}
+      examCode={resolvedExamCode}
+      showExamParam={showExamParam}
+      guestLessonId={guestLessonId}
+      sharedLessonIds={sharedLessonIds}
       primaryAction={
         home
           ? {

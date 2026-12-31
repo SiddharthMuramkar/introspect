@@ -7,7 +7,10 @@ import {
   filterPassagesByAllowedCitations,
   isCitationAllowedForTurn,
 } from '@/lib/ai/turn-sources';
-import { loadTeachingStepResolver } from '@/lib/assessments/grading';
+import {
+  getRememberedAttemptExamLinkContext,
+  loadTeachingStepResolver,
+} from '@/lib/assessments/grading';
 import type {
   AssessmentFormKind,
   AttemptStatus,
@@ -312,6 +315,8 @@ export async function loadAttemptItemForDebrief(params: {
   itemId?: string;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   db?: DbQueryable;
 }): Promise<LoadAttemptItemResult> {
   const db = params.db ?? (await getDbPool());
@@ -433,10 +438,20 @@ export async function loadAttemptItemForDebrief(params: {
     activeReleaseForExam(attempt.exam_id, db),
   ]);
   const scenarioById = new Map(scenarios.map((s) => [s.scenarioId, s]));
+  const remembered =
+    params.showExamParam === undefined && params.sharedLessonIds === undefined
+      ? getRememberedAttemptExamLinkContext(params.learnerId, attempt.id)
+      : null;
+  const showExamParam = params.showExamParam ?? remembered?.showExamParam ?? false;
+  const sharedLessonIds = params.sharedLessonIds ?? remembered?.sharedLessonIds ?? null;
   const baseResolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
     targetReleaseId: sameExamActive?.releaseId ?? attempt.pinned_content_release_id,
     rawRefs: [row.raw_teaching_steps_json],
+    exam: normalizeExamCode(attempt.exam_id),
+    showExamParam,
+    isCourseOpen: params.isCourseOpen !== false,
+    sharedLessonIds,
   });
   const resolveTeachingSteps = (rawRefs: unknown): ResultsTeachingStepDTO[] => {
     const steps = baseResolveTeachingSteps(rawRefs);
@@ -471,6 +486,8 @@ export async function loadScenarioMissesForDebrief(params: {
   includeFlaggedCorrect?: boolean;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   db?: DbQueryable;
 }): Promise<LoadScenarioMissesResult> {
   const db = params.db ?? (await getDbPool());
@@ -554,10 +571,20 @@ export async function loadScenarioMissesForDebrief(params: {
   );
 
   const sameExamActive = await activeReleaseForExam(attempt.exam_id, db);
+  const remembered =
+    params.showExamParam === undefined && params.sharedLessonIds === undefined
+      ? getRememberedAttemptExamLinkContext(params.learnerId, attempt.id)
+      : null;
+  const showExamParam = params.showExamParam ?? remembered?.showExamParam ?? false;
+  const sharedLessonIds = params.sharedLessonIds ?? remembered?.sharedLessonIds ?? null;
   const baseResolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
     targetReleaseId: sameExamActive?.releaseId ?? attempt.pinned_content_release_id,
     rawRefs: rowsRes.rows.map((row) => row.raw_teaching_steps_json),
+    exam: normalizeExamCode(attempt.exam_id),
+    showExamParam,
+    isCourseOpen: params.isCourseOpen !== false,
+    sharedLessonIds,
   });
   const resolveTeachingSteps = (rawRefs: unknown): ResultsTeachingStepDTO[] => {
     const steps = baseResolveTeachingSteps(rawRefs);

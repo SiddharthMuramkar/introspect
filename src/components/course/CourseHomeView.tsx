@@ -10,6 +10,8 @@ import {
   CourseCurriculumNavigator,
   type CurriculumDomainItem,
 } from '@/components/course/CourseCurriculumNavigator';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { mocksIndexHref } from '@/lib/course/exam-urls';
 import type {
   CourseHomeDTO,
   CourseHomeExamDomainDTO,
@@ -28,6 +30,7 @@ export interface CourseHomeViewProps {
   data: CourseHomeDTO;
   learnerEmail: string | null;
   examId?: string;
+  showExamParam?: boolean;
 }
 
 function deriveRecallExamIdFromCourseHome(data: CourseHomeDTO): string {
@@ -262,11 +265,22 @@ function formatTopicReviewFlagStatus(flags: readonly OpenReviewFlagDTO[]): strin
   return scorePart ? `Review suggested · ${scorePart}${suffix}` : `Review suggested${suffix}`;
 }
 
-export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewProps) {
+export function CourseHomeView({
+  data,
+  learnerEmail,
+  examId,
+  showExamParam = false,
+}: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
   const resolvedExamId = normalizeRecallExamId(
     examId ?? deriveRecallExamIdFromCourseHome(data)
   );
+  const resolvedExamCode = resolvedExamId as ExamCode;
+  const effectiveShowExamParam = Boolean(showExamParam);
+  const allMocksHref = mocksIndexHref({
+    exam: resolvedExamCode,
+    showExamParam: effectiveShowExamParam,
+  });
   const heroLabel = primaryAction.label?.trim() || getDefaultPrimaryActionLabel(primaryAction);
   const showActiveMockCountdown =
     primaryAction.kind === 'resume_attempt' &&
@@ -382,7 +396,11 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learnerEmail} />
+      <TopNav
+        learnerEmail={learnerEmail}
+        examCode={resolvedExamCode}
+        showExamParam={effectiveShowExamParam}
+      />
 
       <main id="main-content" tabIndex={-1} className="page flex-1 py-4 sm:py-9 focus:outline-none">
         <section
@@ -496,7 +514,7 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
             className="mt-4 border-y border-line sm:mt-6"
           >
             <Link
-              href="/mocks"
+              href={allMocksHref}
               data-testid="course-home-all-mocks-link"
               className={`group flex min-h-11 px-2 py-3 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-3 ${
                 startedMocks.length > 0

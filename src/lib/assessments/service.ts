@@ -12,6 +12,7 @@ import {
   examOfId,
   normalizeExamCode,
   UnknownExamCodeError,
+  type ExamCode,
 } from '@/lib/content/exam-registry';
 import {
   activeReleaseForExam,
@@ -23,6 +24,10 @@ import {
   getPublicAssessmentForm,
   type DbQueryable,
 } from '@/lib/content/projections';
+import {
+  attemptResultsHref,
+  attemptReturnHref,
+} from '@/lib/course/exam-urls';
 import {
   compareTopicTestsForDisplay,
   formatAssessmentName,
@@ -67,14 +72,24 @@ function toIso(val: Date | string | null | undefined): string | null {
   return val instanceof Date ? val.toISOString() : String(val);
 }
 
-function buildReturnUrl(topicId: string | null, formId: string, formKind: AssessmentFormKind): string {
-  if (formKind === 'topic_test' && topicId) {
-    return `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(formId)}`;
+function buildReturnUrl(
+  topicId: string | null,
+  formId: string,
+  formKind: AssessmentFormKind,
+  options?: {
+    exam?: ExamCode;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
   }
-  if (formKind === 'mock_exam') {
-    return `/mocks/${encodeURIComponent(formId)}`;
-  }
-  return '/course';
+): string {
+  return attemptReturnHref({
+    formKind,
+    formId,
+    topicId,
+    exam: options?.exam ?? 'ccar-f',
+    showExamParam: Boolean(options?.showExamParam),
+    isCourseOpen: options?.isCourseOpen,
+  });
 }
 
 async function resolveFallbackMockTimeLimitMinutes(
@@ -877,7 +892,7 @@ export async function startAssessmentAttempt(params: {
 export async function getAttemptForLearner(
   learnerId: string,
   attemptId: string,
-  options?: { isCourseOpen?: boolean }
+  options?: { isCourseOpen?: boolean; examCode?: ExamCode; showExamParam?: boolean }
 ): Promise<ActiveAttemptDetailDTO | null> {
   const cleanAttemptId = attemptId.trim();
   if (!cleanAttemptId) return null;
@@ -993,11 +1008,12 @@ export async function getAttemptForLearner(
     rawTitle: attempt.form_title,
   });
 
-  const returnUrl =
-    options?.isCourseOpen === false
-      ? '/course'
-      : buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
-  const resultsUrl = `/attempts/${encodeURIComponent(attempt.id)}/results`;
+  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind, {
+    exam: options?.examCode,
+    showExamParam: options?.showExamParam,
+    isCourseOpen: options?.isCourseOpen,
+  });
+  const resultsUrl = attemptResultsHref(attempt.id);
 
   // Abandoned attempts strictly withhold all items, options, keys, rationales, and evidence.
   if (attempt.status === 'abandoned') {
@@ -1634,6 +1650,8 @@ export async function abandonAttempt(params: {
   attemptId: string;
   confirmed: boolean;
   isCourseOpen?: boolean;
+  examCode?: ExamCode;
+  showExamParam?: boolean;
 }): Promise<AbandonAttemptOutcome> {
   if (params.confirmed !== true) {
     return {
@@ -1676,10 +1694,11 @@ export async function abandonAttempt(params: {
         };
       }
 
-      const returnUrl =
-        params.isCourseOpen === false
-          ? '/course'
-          : buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
+      const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind, {
+        exam: params.examCode,
+        showExamParam: params.showExamParam,
+        isCourseOpen: params.isCourseOpen,
+      });
 
       if (attempt.status === 'abandoned') {
         return {

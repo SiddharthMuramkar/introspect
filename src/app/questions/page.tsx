@@ -3,8 +3,17 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { TopNav } from '@/components/chrome/TopNav';
+import {
+  resolvePageExam,
+  validateRegisteredExamParam,
+} from '@/lib/auth/chosen-exam';
 import { getCurrentLearner } from '@/lib/auth/session';
-import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { openExams, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  courseHomeHref,
+  shouldShowExamParam,
+  signedOutSignInRedirectHref,
+} from '@/lib/course/exam-urls';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -12,7 +21,6 @@ import {
   listTutorSessionMessages,
 } from '@/lib/db/tutor-sessions';
 import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
-import { buildRecallCourseHref } from '@/lib/recall/links';
 import { getOrCreateDailyRecallSession } from '@/lib/recall/service';
 import {
   RECALL_DAILY_SESSION_CONFLICT_MESSAGE,
@@ -39,28 +47,40 @@ function readExamQueryParam(
 export default async function RecallQuestionsPage(props?: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const learner = await getCurrentLearner();
+  const [learner, sp] = await Promise.all([
+    getCurrentLearner(),
+    props?.searchParams ? props.searchParams : Promise.resolve(undefined),
+  ]);
+  const requestedExam = readExamQueryParam(sp);
+
   if (!learner) {
-    redirect('/sign-in?returnTo=%2Fquestions');
+    const registeredExam = validateRegisteredExamParam(requestedExam);
+    redirect(
+      signedOutSignInRedirectHref({
+        pathname: '/questions',
+        registeredExam,
+      })
+    );
   }
 
-  const sp = props?.searchParams ? await props.searchParams : undefined;
-  const requestedExam = readExamQueryParam(sp);
   const cookieStore = await cookies();
   const calendarCtx = readCalendarContextFromCookies(cookieStore);
   const pool = await getDbPool();
 
   const resolved = await withExamVisibilityCache(async () => {
     const openExamList = await openExams(learner, pool);
-    const requestedCtx = requestedExam
-      ? await requireExam(learner, { exam: requestedExam }, pool)
-      : null;
-    const examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
+    const pageExam = resolvePageExam({
+      viewer: learner,
+      openCourses: openExamList,
+      queryExam: requestedExam,
+    });
+    const examCtx = pageExam?.exam ?? null;
     const resolvedExamCode = examCtx?.examCode ?? 'ccar-f';
-    const courseHref = buildRecallCourseHref({
-      examId: resolvedExamCode,
-      openExamCount: openExamList.length,
-      requestedOpenExam: Boolean(requestedCtx),
+    const showExamParam =
+      pageExam?.showExamParam ?? shouldShowExamParam(openExamList.length);
+    const courseHref = courseHomeHref({
+      exam: resolvedExamCode,
+      showExamParam,
     });
 
     const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
@@ -92,12 +112,15 @@ export default async function RecallQuestionsPage(props?: {
         kind: 'session' as const,
         session,
         examId: resolvedExamCode,
+        showExamParam,
         courseHref,
       };
     } catch (err) {
       if (isRecallDailySessionConflictError(err)) {
         return {
           kind: 'conflict' as const,
+          examId: resolvedExamCode,
+          showExamParam,
           courseHref,
         };
       }
@@ -112,7 +135,11 @@ export default async function RecallQuestionsPage(props?: {
   if (resolved.kind === 'conflict') {
     return (
       <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-        <TopNav learnerEmail={learner.email} />
+        <TopNav
+          learnerEmail={learner.email}
+          examCode={resolved.examId}
+          showExamParam={resolved.showExamParam}
+        />
         <main
           id="main-content"
           tabIndex={-1}
@@ -147,7 +174,7 @@ export default async function RecallQuestionsPage(props?: {
     );
   }
 
-  const { session, examId, courseHref } = resolved;
+  const { session, examId, showExamParam, courseHref } = resolved;
 
   const [messages, citations] = await Promise.all([
     listTutorSessionMessages(session.sessionId),
@@ -172,6 +199,7 @@ export default async function RecallQuestionsPage(props?: {
       initialCitations={citations}
       learnerEmail={learner.email}
       examId={examId}
+      showExamParam={showExamParam}
       courseHref={courseHref}
     />
   );

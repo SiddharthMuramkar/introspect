@@ -185,7 +185,13 @@ export function resolveTeachingStepRefsFromCatalog(
   rawRefs: unknown,
   catalogByLessonId: ReadonlyMap<string, LessonTeachingCatalogEntry>,
   pinnedCatalogByLessonId?: ReadonlyMap<string, LessonTeachingCatalogEntry> | null,
-  options?: { includeDomainWeight?: boolean }
+  options?: {
+    includeDomainWeight?: boolean;
+    exam?: ExamCode | null;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): ResultsTeachingStepDTO[] {
   const parsed = extractRawTeachingStepRefs(rawRefs);
   if (parsed.length === 0) return [];
@@ -220,7 +226,14 @@ export function resolveTeachingStepRefsFromCatalog(
       beatIndex: targetBeat.beatIndex,
       stepNumber: targetBeat.beatIndex + 1,
       stepTitle: targetBeat.stepTitle,
-      href: buildTeachingStepHref(targetLesson.lessonId, targetBeat.beatId),
+      href: buildTeachingStepHref(targetLesson.lessonId, targetBeat.beatId, {
+        exam: options?.exam,
+        showExamParam: options?.showExamParam,
+        isSharedLesson: options?.sharedLessonIds
+          ? options.sharedLessonIds.has(targetLesson.lessonId)
+          : false,
+        isCourseOpen: options?.isCourseOpen,
+      }),
       ...(includeDomainWeight &&
       typeof targetLesson.domainWeightPercent === 'number' &&
       targetLesson.domainWeightPercent > 0

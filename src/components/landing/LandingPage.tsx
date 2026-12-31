@@ -4,14 +4,22 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
 import { GUEST_LESSON_ID } from '@/lib/auth/guest';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import {
+  courseHomeHref,
+  courseOverviewHref,
+  lessonHref,
+} from '@/lib/course/exam-urls';
 import { LandingLessonPreview } from './LandingLessonPreview';
 
 export interface LandingPageProps {
   learner: { email: string | null } | null;
+  examCode?: ExamCode | null;
+  openCookieExam?: ExamCode | null;
+  showExamParam?: boolean;
+  guestLessonId?: string;
 }
-
-const FIRST_LESSON_HREF = `/lessons/${GUEST_LESSON_ID}`;
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -28,17 +36,51 @@ const HOW_IT_WORKS_STEPS = [
   },
 ] as const;
 
-export function LandingPage({ learner }: LandingPageProps) {
+export function LandingPage({
+  learner,
+  examCode = null,
+  openCookieExam = null,
+  showExamParam = false,
+  guestLessonId = GUEST_LESSON_ID,
+}: LandingPageProps) {
+  const effectiveShowExamParam = Boolean(showExamParam);
+  const firstLessonHref = openCookieExam
+    ? lessonHref(guestLessonId, {
+        exam: openCookieExam,
+        showExamParam: effectiveShowExamParam,
+        isVisitorFirstLesson: true,
+      })
+    : lessonHref(guestLessonId);
   const cta = learner
-    ? { href: '/course', label: 'Go to Course' }
-    : { href: FIRST_LESSON_HREF, label: 'Try the first lesson' };
+    ? {
+        href: examCode
+          ? courseHomeHref({ exam: examCode, showExamParam: effectiveShowExamParam })
+          : '/course',
+        label: 'Go to Course',
+      }
+    : { href: firstLessonHref, label: 'Try the first lesson' };
+  const overviewHref = learner
+    ? examCode
+      ? courseOverviewHref({ exam: examCode, showExamParam: effectiveShowExamParam })
+      : '/course/overview'
+    : openCookieExam
+      ? courseOverviewHref({ exam: openCookieExam, showExamParam: effectiveShowExamParam })
+      : '/course/overview';
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       {learner ? (
-        <TopNav learnerEmail={learner.email} />
+        <TopNav
+          learnerEmail={learner.email}
+          examCode={examCode}
+          showExamParam={effectiveShowExamParam}
+        />
       ) : (
-        <VisitorHeader currentPath="/" />
+        <VisitorHeader
+          currentPath="/"
+          openExam={openCookieExam}
+          showExamParam={effectiveShowExamParam}
+        />
       )}
 
       <main
@@ -155,7 +197,7 @@ export function LandingPage({ learner }: LandingPageProps) {
               </p>
               <div className="mt-3">
                 <Link
-                  href="/course/overview"
+                  href={overviewHref}
                   className="btn-quiet min-h-11 gap-1.5 text-accent underline underline-offset-4 hover:text-accent-hover sm:pointer-fine:min-h-10"
                 >
                   About the exam
