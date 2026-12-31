@@ -439,6 +439,7 @@ export function compileAuthoredWidgetAsset(params: {
     useInlinePrefix: true,
     checkId: asset.check_id,
     checkKind: asset.check_kind,
+    ...(asset.pick_count !== undefined ? { pickCount: asset.pick_count } : {}),
     maxAttempts: params.maxAttempts,
     prompt: asset.prompt_markdown,
     codeSnippet: asset.code_snippet,
