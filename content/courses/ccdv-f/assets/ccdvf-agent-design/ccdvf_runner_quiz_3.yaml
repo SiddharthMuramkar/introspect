@@ -1,0 +1,56 @@
+asset_id: ccdvf_runner_quiz_3
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Quiz 3: The Forgetful Booking Assistant"
+check_id: chk_ccdvf_runner_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_keep_the_chat
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/session-storage"
+    scope_constraint: standard
+tutor_notes: >
+  Ask where the session file is, and which server gets the next message. The disks are fine here.
+prompt_markdown: >-
+  The booking assistant of a campsite uses the Agent SDK. It runs on four servers behind a load
+  balancer. Guests complain that the assistant suddenly doesn't know the first part of their chat.
+  This happens in the middle of the day, without any restart. What should the team do?
+options:
+  - option_id: opt_p6c2w9x4
+    label: "Put the session files on a disk that survives a restart"
+  - option_id: opt_f3m8k5h7
+    label: "Send just the newest message, because the API has the others"
+  - option_id: opt_t9b4r2v6
+    label: "Add a session store that each of the servers can read"
+  - option_id: opt_z7q5n3j8
+    label: "Raise the round limit, so that the agent remembers more rounds"
+server_only:
+  correct_option_ids:
+    - opt_t9b4r2v6
+  per_option_rationales:
+    opt_p6c2w9x4: >
+      No server has restarted. Each session file is still there, but only on one of the four
+      servers.
+    opt_f3m8k5h7: >
+      By default, the API remembers no chat. Then Claude would know even less.
+    opt_t9b4r2v6: >
+      The next message can reach a server that doesn't have the session file. With a session
+      store, this server can load a copy and go on.
+    opt_z7q5n3j8: >
+      The round limit says how often the loop may run. It doesn't change what a server can
+      find.
+  explanation_summary: >
+    An Agent SDK session is a file on one computer. When several servers answer the same guest,
+    they need a shared place for the sessions.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/session-storage"
+      scope_constraint: standard

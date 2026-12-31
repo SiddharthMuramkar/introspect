@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -21,13 +21,13 @@ lessons: []
   # Position 3: ccdvf-workflow-or-agent
   #workflow# - lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
   # Position 5: ccdvf-who-runs-the-agent
-  #runner# - lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
+  - lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -79,16 +79,16 @@ widget_assets: []
   #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2_twin.yaml
   #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3_twin.yaml
   # ccdvf-who-runs-the-agent
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_night_check.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_jobs_lab.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_clinic_plan.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_restart_lab.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_1.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_2.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_3.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_1_twin.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_2_twin.yaml
-  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_3_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_night_check.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_jobs_lab.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_clinic_plan.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_restart_lab.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_1.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_2.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_3.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_1_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_2_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_runner_quiz_3_twin.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)

@@ -1,0 +1,71 @@
+asset_id: ccdvf_runner_clinic_plan
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Quick check: A clinic's rule and its plan"
+check_id: chk_ccdvf_runner_clinic_plan
+check_kind: single_choice
+covers_beat_id: beat_3_what_leaves_your_servers
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+  - ccdvf-application-boundary-and-surface-behavior
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-choosing-an-environment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask where the loop runs in this plan, and what it needs to have for the
+  next request. Don't say if the plan meets the rule. After the answer: self-hosted Managed Agents
+  (the whole service on the clinic's servers, access on request) would store the sessions at the
+  clinic, but each request still goes to Anthropic by default.
+prompt_markdown: >-
+  A dental clinic has one rule for its data: no transcript (the saved text of a conversation with an
+  agent) may be stored outside the clinic's own servers. This is the plan for an agent that sorts
+  letters from patients. Does the plan meet the rule?
+code_language: text
+code_snippet: |
+  Plan: sort the letters from patients
+
+  Service:  Anthropic-hosted Managed Agents
+  Sandbox:  self-hosted, on the clinic's own server
+  Tools:    scripts that open and move letters, in the sandbox
+  Letters:  on the disk of the clinic's server
+options:
+  - option_id: opt_w8n4c6t2
+    label: "Yes, because the scripts run on the clinic's server, so the transcript is saved there"
+  - option_id: opt_k5x9r3m7
+    label: "No, because the scripts run at Anthropic, so the letters are copied there first"
+  - option_id: opt_b2q6v8j4
+    label: "No, because the loop runs at Anthropic, and the transcript is stored there, too"
+  - option_id: opt_f7h3z5p9
+    label: "Yes, because Anthropic reads the transcript for each answer but doesn't store it"
+server_only:
+  correct_option_ids:
+    - opt_b2q6v8j4
+  per_option_rationales:
+    opt_w8n4c6t2: >
+      The place of the sandbox decides where the scripts run and where their files are. The
+      transcript belongs to the loop, and that is at Anthropic.
+    opt_k5x9r3m7: >
+      The scripts run in the clinic's own sandbox, and the files stay on its disk. The plan breaks
+      the rule for another reason: the transcript.
+    opt_b2q6v8j4: >
+      Each script sends its result back to the loop, so text from the letters becomes part of the
+      transcript. Anthropic's service stores it until the clinic deletes the session.
+    opt_f7h3z5p9: >
+      By default, that is how the Messages API works. Managed Agents is different: it stores the
+      history, so that the agent can go on later.
+  explanation_summary: >
+    A sandbox of your own keeps the tools and their files with you. The results of the tools and the
+    history still go to Anthropic. To meet the rule, the clinic can run the loop itself and store the
+    transcripts on its own server. It also has to check its model: some models need 30 days of storage
+    at Anthropic.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-choosing-an-environment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard
