@@ -73,7 +73,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 10: ccdvf-model-and-cost, position 1
   'ccdvf-effort-and-limits',
   // Topic 10: ccdvf-model-and-cost, position 2
-  //#model# 'ccdvf-choose-a-model',
+  'ccdvf-choose-a-model',
   // Topic 10: ccdvf-model-and-cost, position 3
   //#cost# 'ccdvf-find-the-cost',
 ];

@@ -25,7 +25,7 @@ lessons:
   # Position 1: ccdvf-effort-and-limits
   - lessons/ccdvf-model-and-cost/ccdvf-effort-and-limits.yaml
   # Position 2: ccdvf-choose-a-model
-  #model# - lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
+  - lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
   # Position 3: ccdvf-find-the-cost
   #cost# - lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
@@ -85,16 +85,16 @@ widget_assets:
   - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2_twin.yaml
   - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3_twin.yaml
   # ccdvf-choose-a-model
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_tier_start.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_limits_walk.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_finished_job_cost.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_defend_choice_lab.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_1.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_1_twin.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2_twin.yaml
-  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_tier_start.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_limits_walk.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_finished_job_cost.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_defend_choice_lab.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_quiz_1.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_quiz_1_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3_twin.yaml
   # ccdvf-find-the-cost
   #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_bill_lines_check.yaml
   #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_fix_driver_lab.yaml

@@ -155,14 +155,14 @@ entries:
   #cost#   step_number: 2
   #cost#   doc_url: https://platform.claude.com/docs/en/about-claude/pricing
 
-  #model# - id: ccdvf-binding-constraint
-  #model#   word: "binding constraint"
-  #model#   plain_sentence: "A limit that rules a model out, whatever else is good."
-  #model#   lesson_id: ccdvf-choose-a-model
-  #model#   lesson_title: "Choose a model you can defend"
-  #model#   beat_id: beat_2_rule_out_limits
-  #model#   step_number: 2
-  #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+  - id: ccdvf-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "A limit that rules a model out, whatever else is good."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_2_rule_out_limits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
   #cost# - id: ccdvf-cost-driver
   #cost#   word: "cost driver"
@@ -173,14 +173,14 @@ entries:
   #cost#   step_number: 1
   #cost#   doc_url: https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api
 
-  #model# - id: ccdvf-cost-per-finished-task
-  #model#   word: "cost per finished task"
-  #model#   plain_sentence: "All tries added up, divided by the jobs that worked."
-  #model#   lesson_id: ccdvf-choose-a-model
-  #model#   lesson_title: "Choose a model you can defend"
-  #model#   beat_id: beat_3_cost_per_finished_job
-  #model#   step_number: 3
-  #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+  - id: ccdvf-cost-per-finished-task
+    word: "cost per finished task"
+    plain_sentence: "All tries added up, divided by the jobs that worked."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_3_cost_per_finished_job
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   - id: ccdvf-effort-level
     word: "effort level"
@@ -191,23 +191,23 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
 
-  #model# - id: ccdvf-justify-the-selection
-  #model#   word: "justify the selection"
-  #model#   plain_sentence: "Say why this one passes and why each other one fails."
-  #model#   lesson_id: ccdvf-choose-a-model
-  #model#   lesson_title: "Choose a model you can defend"
-  #model#   beat_id: beat_4_defend_model_choice
-  #model#   step_number: 4
-  #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+  - id: ccdvf-justify-the-selection
+    word: "justify the selection"
+    plain_sentence: "Say why this one passes and why each other one fails."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_4_defend_model_choice
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
-  #model# - id: ccdvf-latency
-  #model#   word: "latency"
-  #model#   plain_sentence: "How long the reader waits."
-  #model#   lesson_id: ccdvf-choose-a-model
-  #model#   lesson_title: "Choose a model you can defend"
-  #model#   beat_id: beat_2_rule_out_limits
-  #model#   step_number: 2
-  #model#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+  - id: ccdvf-latency
+    word: "latency"
+    plain_sentence: "How long the reader waits."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_2_rule_out_limits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
 
   - id: ccdvf-model-options
     word: "model options"
@@ -218,14 +218,14 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
 
-  #model# - id: ccdvf-model-tier
-  #model#   word: "model tier"
-  #model#   plain_sentence: "A class of models: Haiku, Sonnet, Opus, Fable."
-  #model#   lesson_id: ccdvf-choose-a-model
-  #model#   lesson_title: "Choose a model you can defend"
-  #model#   beat_id: beat_1_model_tier_roles
-  #model#   step_number: 1
-  #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+  - id: ccdvf-model-tier
+    word: "model tier"
+    plain_sentence: "A class of models: Haiku, Sonnet, Opus, Fable."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_1_model_tier_roles
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
   #cost# - id: ccdvf-quantify-the-impact
   #cost#   word: "quantify the impact"
