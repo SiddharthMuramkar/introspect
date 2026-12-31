@@ -165,7 +165,8 @@ describe('Checked facts in the full validator (#156)', () => {
       for (const lessonId of requiredCheckedLessonIds) {
         const bundle = loaded.lessons.find((entry) => entry.lesson.lesson_id === lessonId);
         expect(bundle, `missing ${course.examCode}:${lessonId}`).toBeDefined();
-        const lesson = bundle!.lesson;
+        // A Shared Lesson is checked as this Course shows it.
+        const lesson = bundle!.sharedCopy?.effectiveLesson ?? bundle!.lesson;
         expect(lesson.checked_facts, `${course.examCode}:${lessonId} checked_facts`).toHaveLength(
           3
         );

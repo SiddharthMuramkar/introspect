@@ -252,6 +252,175 @@ An empty response or a repeated refusal has a fix: check the \`refusal\` first, 
 
 Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
 `,
+  // Topic 2: ccdvf-claude-code (#238)
+  'claude-code/debug-your-config': `# Debug your config
+
+## Find out what loaded
+
+When Claude Code ignores your configuration, \`/context\` shows what loaded into context for this session.
+`,
+  'claude-code/claude-code-on-the-web': `# Claude Code on the web
+
+## Send a job to the cloud
+
+\`claude --cloud\` starts a cloud session from your terminal. Push the branch first, because the cloud copy comes from the remote.
+`,
+  'claude-code/platforms': `# Platforms
+
+## Choose a platform
+
+Choose the terminal for scripting, the Desktop app for visual review, and a phone for work away from your computer.
+`,
+  'claude-code/permission-modes': `# Permission modes
+
+## Pick a permission mode
+
+In an unattended run, the permission mode \`dontAsk\` denies every tool call that needs approval.
+`,
+  'claude-code/remote-control': `# Remote control
+
+## Steer your own computer
+
+Remote Control works from your phone only while the local \`claude\` process keeps running.
+`,
+  'claude-code/cloud-environments': `# Cloud environments
+
+## What a cloud session has
+
+A cloud session carries over the CLAUDE.md in the repository, not your personal CLAUDE.md or the rest of your own setup.
+`,
+  'claude-code/desktop': `# Desktop
+
+## What the Desktop app leaves out
+
+The Desktop app is interactive only, so it has no \`--print\` or \`--output-format\`.
+`,
+  'claude-code/mobile': `# Mobile
+
+## Use your phone
+
+From the Claude app on your phone you can start and monitor cloud sessions.
+`,
+  'claude-code/sessions': `# Sessions
+
+## Branch without losing the original
+
+\`--fork-session\` makes a branch of a session and leaves the original intact.
+`,
+  'claude-code/checkpointing': `# Checkpointing
+
+## What a rewind restores
+
+\`/rewind\` restores files that Claude edited. It can miss file changes that a Bash command made.
+`,
+  'claude-code/quickstart': `# Quickstart
+
+## Start your first session
+
+Open your project folder and run \`claude\` to start your first Claude Code session.
+`,
+  'claude-code/features-overview': `# Features overview
+
+## Compare the ways to extend Claude Code
+
+Use a skill for a procedure, a subagent for separate work, and a Hook for a step that must always run.
+`,
+  'claude-code/plugins-overview': `# Plugins overview
+
+## Plugin or plain files
+
+For one project, standalone \`.claude/\` files are enough. You need a plugin when several projects share them.
+`,
+  'claude-code/plugins-create': `# Plugins create
+
+## The plugin folder
+
+When you create a plugin, only \`plugin.json\` goes inside the \`.claude-plugin/\` folder.
+`,
+  'claude-code/plugins-components': `# Plugins components
+
+## Bundled scripts
+
+A plugin hook finds its bundled script through the path variable \`CLAUDE_PLUGIN_ROOT\`.
+`,
+  'claude-code/plugins-manifest-reference': `# Plugins manifest reference
+
+## Manifest keys
+
+In a plugin manifest, \`name\` is the only required key in \`plugin.json\`.
+`,
+  'claude-code/plugins-publish': `# Plugins publish
+
+## Ship an update
+
+Users keep the old copy of a plugin when you publish an update without a new version.
+`,
+  'claude-code/plugins-create-marketplace': `# Plugins create marketplace
+
+## The marketplace file
+
+When you create a marketplace, \`marketplace.json\` lists each plugin and where to find it.
+`,
+  'claude-code/plugins-install': `# Plugins install
+
+## Install for a project
+
+Project scope turns a plugin on for the repository, and each collaborator must still run the install command.
+`,
+  'claude-code/memory': `# Memory
+
+## Rules with paths
+
+A path-specific rule in \`.claude/rules/\` loads when Claude works on a file that its \`paths\` match.
+`,
+  'claude-code/best-practices': `# Best practices
+
+## What to write down
+
+An effective CLAUDE.md should include commands Claude cannot guess, and leave out what the code already shows.
+`,
+  'claude-code/context-window': `# Context window
+
+## Before the first prompt
+
+Instructions and tool names fill part of the context window before you type your first prompt.
+`,
+  'claude-code/settings': `# Settings
+
+## Which file wins
+
+When settings files differ, the managed file wins, then local, then project, then user settings.
+`,
+  'claude-code/permissions': `# Permissions
+
+## Rule order
+
+Claude Code checks deny permission rules first, then ask, then allow.
+`,
+  'claude-code/hooks': `# Hooks
+
+## What exit codes do
+
+Exit code 2 in a PreToolUse hook stops the tool call. In a PostToolUse hook the tool already ran.
+`,
+  'claude-code/hooks-guide': `# Hooks guide
+
+## Format code after an edit
+
+A PostToolUse hook can auto-format code after Claude edits a file.
+`,
+  'claude-code/skills': `# Skills
+
+## Skip the approval question
+
+\`allowed-tools\` lets a skill skip the approval question. It does not limit the skill to those tools.
+`,
+  'claude-code/sub-agents': `# Subagents
+
+## Tools a subagent gets
+
+When its file omits the \`tools\` field, a custom subagent inherits the tools available to it.
+`,
 };
 
 /**
@@ -341,6 +510,220 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
+  ],
+  // Topic 2: ccdvf-claude-code (#238)
+  'claude-code/debug-your-config': [
+    'See what loaded into context',
+    'Check resolved settings',
+    'Check hooks',
+    'Check common causes',
+  ],
+  'claude-code/claude-code-on-the-web': [
+    'Move tasks between terminal and cloud',
+    'Start a cloud session from your terminal',
+    'Tips for cloud tasks',
+    'Continue a cloud session in your terminal',
+    'Teleport requirements',
+    'Permission modes in cloud sessions',
+    'Limitations',
+  ],
+  'claude-code/platforms': [
+    'Where to run Claude Code',
+    'Work when you are away from your terminal',
+  ],
+  'claude-code/permission-modes': [
+    'Choose a permission mode',
+    'Available modes',
+    'Actions no mode auto-approves',
+    'Which mode a session starts in',
+    'Switch permission modes',
+    'Auto-approve file edits with acceptEdits mode',
+    'Analyze before you edit with plan mode',
+    'Eliminate permission prompts with auto mode',
+    'How auto mode evaluates actions',
+    'Deny tool calls that need approval with dontAsk mode',
+    'Skip all checks with bypassPermissions mode',
+    'Protected paths',
+  ],
+  'claude-code/remote-control': [
+    'Requirements',
+    'Start a Remote Control session',
+    'Connect from another device',
+    'Remote Control vs cloud sessions',
+    'Limitations',
+  ],
+  'claude-code/cloud-environments': [
+    "What's available in cloud sessions",
+    'What carries over from your setup',
+    'Add personal preferences without committing to the repo',
+    'Limitations in cloud sessions',
+  ],
+  'claude-code/desktop': [
+    'Choose a permission mode',
+    'Shared configuration',
+    "What's not available in Desktop",
+  ],
+  'claude-code/mobile': [
+    'Work from your phone',
+    'Start and monitor cloud sessions',
+    'Continue a local session with Remote Control',
+    'Limitations',
+  ],
+  'claude-code/sessions': [
+    'Resume a session',
+    'What a resumed session restores',
+    'Flags to pass again when you resume',
+    'Permission mode on resume',
+    'Resume by session ID or name',
+    'Name your sessions',
+    'Use the session picker',
+    'Branch a session',
+    'Manage context within a session',
+  ],
+  'claude-code/checkpointing': [
+    'Automatic tracking',
+    'Rewind and summarize',
+    'Bash command changes not tracked',
+    'Subagent edits not restored',
+  ],
+  'claude-code/quickstart': [
+    'Step 2: Start your first session',
+    'Shell commands',
+    'Session commands',
+  ],
+  'claude-code/features-overview': [
+    'Match features to your goal',
+    'Build your setup over time',
+    'Compare similar features',
+    'Precedence among personal, project, and organization features',
+    'Combine features',
+    'Understand how features load',
+  ],
+  'claude-code/plugins-overview': [
+    'Understand what a plugin is',
+    'Decide whether you need a plugin',
+    'What an enabled plugin adds to your sessions',
+    'Get plugins from a marketplace',
+    'Understand install scopes',
+  ],
+  'claude-code/plugins-create': [
+    'Decide when to use a plugin',
+    'Create your first plugin',
+    'Plugin layout',
+    'Develop without a marketplace',
+    'Share the plugin through a repository',
+    'Convert an existing `.claude/` setup',
+  ],
+  'claude-code/plugins-components': [
+    'Explore the plugin directory',
+    'Skills',
+    'Agents',
+    'Frontmatter fields in plugin agents',
+    'Hooks',
+    'Reference plugin paths and store data',
+  ],
+  'claude-code/plugins-manifest-reference': [
+    'Manifest file',
+    'Validate the manifest',
+    '`name`',
+    '`version`',
+    'Environment variables',
+    'Standard layout',
+  ],
+  'claude-code/plugins-publish': [
+    'Choose how to distribute',
+    'Prepare your plugin for release',
+    'Share a plugin without a marketplace',
+    'Control who can install',
+    'Tell users how to install',
+    'Ship updates to users',
+  ],
+  'claude-code/plugins-create-marketplace': [
+    'Create a marketplace',
+    'Add plugin entries',
+    'Choose a plugin source',
+    'Host your marketplace',
+  ],
+  'claude-code/plugins-install': [
+    'Install a plugin',
+    'Choose an install scope',
+    'Add a marketplace',
+    'Add a private marketplace',
+    'Keep plugins updated',
+    'Auto-update from a private marketplace',
+  ],
+  'claude-code/memory': [
+    'CLAUDE.md vs auto memory',
+    'When to add to CLAUDE.md',
+    'Choose where to put CLAUDE.md files',
+    'Write effective instructions',
+    'Import additional files',
+    'How CLAUDE.md files load',
+    'Organize rules with `.claude/rules/`',
+    'Set up rules',
+    'Path-specific rules',
+    'Share rules across projects with symlinks',
+    'User-level rules',
+    "Claude isn't following my CLAUDE.md",
+    'My CLAUDE.md is too large',
+  ],
+  'claude-code/best-practices': [
+    'Keep CLAUDE.md short',
+    'Scope rules to one part of the codebase',
+    'Put team procedures in skills',
+    "Enforce the rules that can't have exceptions",
+    'Enforce steps with hooks',
+    'Run Claude from a script',
+  ],
+  'claude-code/context-window': [
+    'Explore the context window',
+    'What survives compaction',
+    'Check your own session',
+  ],
+  'claude-code/settings': [
+    'Compare the scope of each settings file',
+    'Share settings with your team',
+    'Settings precedence',
+  ],
+  'claude-code/permissions': [
+    'Manage permissions',
+    'Permission modes',
+    'Wildcard patterns',
+    'Precedence among rules, hooks, and mods',
+    'Settings precedence',
+  ],
+  'claude-code/hooks': [
+    'Exit code output',
+    'Exit code 2',
+    'Other exit codes',
+    'Exit code 2 behavior per event',
+    'Block the action when a hook fails',
+    'PreToolUse decision control',
+    'PostToolUse',
+    'PostToolUse decision control',
+  ],
+  'claude-code/hooks-guide': [
+    'What you can automate',
+    'Auto-format code after edits',
+    'Block edits to protected files',
+    'Configure hook location',
+    'Hooks and permission modes',
+  ],
+  'claude-code/skills': [
+    'Resolve skills that share a name',
+    'Frontmatter reference',
+    'Run skills in a subagent',
+    'Pre-approve tools for a skill',
+    'Share skills',
+  ],
+  'claude-code/sub-agents': [
+    'Choose the subagent scope',
+    'Write subagent files',
+    'Frontmatter reference',
+    'Available tools',
+    'Restrict which tools a subagent can use',
+    'Tools, permissions, and results of background subagents',
+    'What loads at startup',
   ],
 };
 

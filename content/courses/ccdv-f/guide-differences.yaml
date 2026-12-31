@@ -63,6 +63,65 @@ differences: []
   #errors#   doc_slug: platform/server-side-fallback
   #errors#   checked_date: "2026-12-31"
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  #where# - id: ccdvf-diff-mobile-surface
+  #where#   domain_id: ccdvf-d3
+  #where#   exam_objective: ccdvf-claude-code-operation
+  #where#   situation: "Working from your phone"
+  #where#   exam_guide_says: "Mobile is one surface."
+  #where#   today_says: "The phone runs no code. It steers a cloud session or, through Remote Control, your computer."
+  #where#   lesson_id: ccdvf-where-claude-code-runs
+  #where#   lesson_title: "Open Claude Code in the right place"
+  #where#   beat_id: beat_1_choose_surface
+  #where#   step_number: 1
+  #where#   doc_title: "Claude Code on mobile"
+  #where#   doc_url: https://code.claude.com/docs/en/mobile
+  #where#   doc_slug: claude-code/mobile
+  #where#   checked_date: "2026-12-31"
+
+  #where# - id: ccdvf-diff-claude-md-conflict
+  #where#   domain_id: ccdvf-d3
+  #where#   exam_objective: ccdvf-claude-code-operation
+  #where#   situation: "Two CLAUDE.md files disagree"
+  #where#   exam_guide_says: "CLAUDE.md files have a hierarchy and precedence."
+  #where#   today_says: "All of them load, so Claude may follow either line. Strict precedence belongs to settings files."
+  #where#   lesson_id: ccdvf-where-claude-code-runs
+  #where#   lesson_title: "Open Claude Code in the right place"
+  #where#   beat_id: beat_4_inspect_config
+  #where#   step_number: 4
+  #where#   doc_title: "How Claude remembers your project"
+  #where#   doc_url: https://code.claude.com/docs/en/memory
+  #where#   doc_slug: claude-code/memory
+  #where#   checked_date: "2026-12-31"
+
+  #team# - id: ccdvf-diff-plugin-role
+  #team#   domain_id: ccdvf-d3
+  #team#   exam_objective: ccdvf-claude-code-customization-and-extension
+  #team#   situation: "Choosing a plugin"
+  #team#   exam_guide_says: "A plugin is one of six mechanisms."
+  #team#   today_says: "A plugin is the package: it carries skills, hooks, subagents and MCP servers."
+  #team#   lesson_id: ccdvf-share-a-team-setup
+  #team#   lesson_title: "Share your Claude Code setup with the team"
+  #team#   beat_id: beat_3_pack_plugin
+  #team#   step_number: 3
+  #team#   doc_title: "Extend Claude Code"
+  #team#   doc_url: https://code.claude.com/docs/en/features-overview
+  #team#   doc_slug: claude-code/features-overview
+  #team#   checked_date: "2026-12-31"
+
+  #team# - id: ccdvf-diff-rules-in-plugin
+  #team#   domain_id: ccdvf-d3
+  #team#   exam_objective: ccdvf-claude-code-customization-and-extension
+  #team#   situation: "Sharing a rules file"
+  #team#   exam_guide_says: "Rules files can be packaged."
+  #team#   today_says: "A plugin has no place for rules. Write a skill or hook, or commit .claude/rules/."
+  #team#   lesson_id: ccdvf-share-a-team-setup
+  #team#   lesson_title: "Share your Claude Code setup with the team"
+  #team#   beat_id: beat_3_pack_plugin
+  #team#   step_number: 3
+  #team#   doc_title: "Add components to a plugin"
+  #team#   doc_url: https://code.claude.com/docs/en/plugins/components
+  #team#   doc_slug: claude-code/plugins-components
+  #team#   checked_date: "2026-12-31"
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
