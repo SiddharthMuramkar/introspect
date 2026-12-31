@@ -1,0 +1,120 @@
+asset_id: ccdvf_stream_end_lab
+lesson_id: ccdvf-read-a-stream
+widget_kind: what_if_lab
+title: "Four recipes in a stream"
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  A recipe site streams four answers. Don't name the winning settings before the Learner reaches
+  the goal. The starting settings look fine on the boiled eggs and the pancakes, lose the apple
+  pie (its text is in the second block) and show the cut-off wedding cake as complete. If the code
+  stops at the first content_block_stop, it never reads message_delta, so the max_tokens setting
+  changes nothing. Sending the same request again keeps the same max_tokens, so the long recipe is
+  cut off again. message_stop also comes after a cut-off answer, which is why the stop_reason
+  before it matters.
+lab:
+  form: guess_and_run
+  goal: "Show every recipe whole, or say clearly that it was cut off."
+  controls:
+    - type: options
+      id: ends_on
+      label: "Your code ends the answer when this event comes"
+      start: first_block_stop
+      options:
+        - { id: first_block_stop, label: "The first `content_block_stop`" }
+        - { id: message_stop, label: "`message_stop`" }
+    - type: options
+      id: at_max_tokens
+      label: "If the `stop_reason` is `max_tokens`"
+      start: do_nothing
+      options:
+        - { id: do_nothing, label: "Do nothing" }
+        - { id: cut_off_note, label: "Show a cut-off note with a Continue button" }
+        - { id: resend, label: "Send the same request again" }
+    - type: options
+      id: unknown_event
+      label: "If an event comes that your code doesn't know"
+      start: skip
+      options:
+        - { id: stop, label: "Stop reading" }
+        - { id: skip, label: "Skip it" }
+  guess:
+    label: "How many of the four recipes go right?"
+    options:
+      - { id: all_four, label: "All 4" }
+      - { id: two_or_three, label: "2 or 3" }
+      - { id: none_or_one, label: "0 or 1" }
+  rows:
+    - id: boiled_eggs
+      title: "Boiled eggs: one `text` block · `end_turn`"
+      outcomes:
+        - right: true
+          text: "The whole recipe is on the page."
+    - id: apple_pie
+      title: "Apple pie: a `thinking` block, then a `text` block · `end_turn`"
+      outcomes:
+        - when: { ends_on: first_block_stop }
+          right: false
+          text: "The page stays empty. Your code stopped after the `thinking` block, before the recipe came."
+        - when: { ends_on: message_stop }
+          right: true
+          text: "Your code read both blocks. The whole recipe is on the page."
+    - id: wedding_cake
+      title: "Wedding cake: one long `text` block · `max_tokens`"
+      outcomes:
+        - when: { ends_on: first_block_stop }
+          right: false
+          text: "The recipe breaks off in step 9 but looks complete. Your code never read the `stop_reason`."
+        - when: { ends_on: message_stop, at_max_tokens: do_nothing }
+          right: false
+          text: "The recipe breaks off in step 9 but looks complete. Your code read `max_tokens` and did nothing."
+        - when: { ends_on: message_stop, at_max_tokens: cut_off_note }
+          right: true
+          text: "The recipe breaks off in step 9. The note says so, and the button asks Claude for the rest."
+        - when: { ends_on: message_stop, at_max_tokens: resend }
+          right: false
+          text: "The cook waits again. The new recipe hits the same output limit and is cut off too."
+    - id: pancakes
+      title: "Pancakes: one `text` block with a `ping` in the middle · `end_turn`"
+      outcomes:
+        - when: { unknown_event: stop }
+          right: false
+          text: "Your code didn't know `ping` and stopped there. Only half of the recipe is on the page."
+        - when: { unknown_event: skip }
+          right: true
+          text: "Your code skipped `ping`. The whole recipe is on the page."
+  results:
+    - when: { ends_on: first_block_stop, unknown_event: skip }
+      line: "2 of 4 went right."
+      why: "`content_block_stop` ends one block, not the answer. So your code lost the apple pie and didn't notice that the wedding cake was cut off."
+      note: "It also stops before the `stop_reason` comes, so the `max_tokens` setting changes nothing here."
+    - when: { ends_on: first_block_stop, unknown_event: stop }
+      line: "1 of 4 went right."
+      why: "`content_block_stop` ends one block, not the answer. And a `ping` with no text in it was enough to stop your code in the middle of the pancakes."
+      note: "Your code stops before the `stop_reason` comes, so the `max_tokens` setting changes nothing here."
+    - when: { ends_on: message_stop, at_max_tokens: do_nothing, unknown_event: skip }
+      line: "3 of 4 went right."
+      why: "Your code read every block. But `message_stop` comes after a cut-off answer too, so the cook thinks that the wedding cake recipe is complete."
+    - when: { ends_on: message_stop, at_max_tokens: do_nothing, unknown_event: stop }
+      line: "2 of 4 went right."
+      why: "The wedding cake was cut off and nobody told the cook. The pancakes stopped at `ping`, an event that your code could ignore."
+    - when: { ends_on: message_stop, at_max_tokens: resend, unknown_event: skip }
+      line: "3 of 4 went right."
+      why: "The same request has the same output limit, so the long recipe is cut off again. The cook waits twice and you pay twice."
+    - when: { ends_on: message_stop, at_max_tokens: resend, unknown_event: stop }
+      line: "2 of 4 went right."
+      why: "The same request has the same output limit, so the long recipe is cut off again. The pancakes stopped at `ping`, an event that your code could ignore."
+    - when: { ends_on: message_stop, at_max_tokens: cut_off_note, unknown_event: stop }
+      line: "3 of 4 went right."
+      why: "One event that your code didn't know was enough to lose half of the pancakes. Such an event can come in any stream."
+    - when: { ends_on: message_stop, at_max_tokens: cut_off_note, unknown_event: skip }
+      line: "All 4 went right."
+      why: "`message_stop` told your code that the answer was over. The `stop_reason` just before it told whether the answer was whole."

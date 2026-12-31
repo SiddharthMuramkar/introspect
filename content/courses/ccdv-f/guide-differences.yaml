@@ -1,22 +1,22 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
-  #stream# - id: ccdvf-diff-broken-stream
-  #stream#   domain_id: ccdvf-d2
-  #stream#   exam_objective: ccdvf-integration-resilience
-  #stream#   situation: "Continuing a broken stream"
-  #stream#   exam_guide_says: "Streaming events must be handled correctly."
-  #stream#   today_says: "From Claude 4.6, send the partial answer in a user message. An assistant prefill returns 400."
-  #stream#   lesson_id: ccdvf-read-a-stream
-  #stream#   lesson_title: "Show Claude's answer while it is being written"
-  #stream#   beat_id: beat_4_recover_broken_stream
-  #stream#   step_number: 4
-  #stream#   doc_title: "Streaming messages"
-  #stream#   doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
-  #stream#   doc_slug: platform/streaming
-  #stream#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-broken-stream
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Continuing a broken stream"
+    exam_guide_says: "Streaming events must be handled correctly."
+    today_says: "From Claude 4.6, send the partial answer in a user message. An assistant prefill returns 400."
+    lesson_id: ccdvf-read-a-stream
+    lesson_title: "Show Claude's answer while it is being written"
+    beat_id: beat_4_recover_broken_stream
+    step_number: 4
+    doc_title: "Streaming messages"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+    doc_slug: platform/streaming
+    checked_date: "2026-12-31"
 
   #errors# - id: ccdvf-diff-timeout-type
   #errors#   domain_id: ccdvf-d2
