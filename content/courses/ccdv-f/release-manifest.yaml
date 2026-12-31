@@ -18,6 +18,10 @@ lessons: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  # Position 3: ccdvf-workflow-or-agent
+  #workflow# - lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
+  # Position 5: ccdvf-who-runs-the-agent
+  #runner# - lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
@@ -63,6 +67,28 @@ widget_assets: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  # ccdvf-workflow-or-agent
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_two_logs.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_permit_walkthrough.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_ticket_team.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_path_lab.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_1.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_1_twin.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2_twin.yaml
+  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3_twin.yaml
+  # ccdvf-who-runs-the-agent
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_night_check.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_jobs_lab.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_clinic_plan.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_restart_lab.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_1.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_2.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_3.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_1_twin.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_2_twin.yaml
+  #runner# - assets/ccdvf-agent-design/ccdvf_runner_quiz_3_twin.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)

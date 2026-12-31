@@ -133,6 +133,95 @@ entries: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  #workflow# - id: ccdvf-word-agentic-architecture
+  #workflow#   word: "agentic architecture"
+  #workflow#   plain_sentence: "Claude decides the next step."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_1_who_picks_next
+  #workflow#   step_number: 1
+  #workflow#   doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  #workflow# - id: ccdvf-word-audit-constraints
+  #workflow#   word: "audit constraints"
+  #workflow#   plain_sentence: "Rules that say what you must be able to prove later."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_2_cost_of_a_mistake
+  #workflow#   step_number: 2
+  #workflow#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  #workflow# - id: ccdvf-word-error-tolerance
+  #workflow#   word: "error tolerance"
+  #workflow#   plain_sentence: "How much a mistake may cost."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_2_cost_of_a_mistake
+  #workflow#   step_number: 2
+  #workflow#   doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  #runner# - id: ccdvf-word-harness
+  #runner#   word: "harness"
+  #runner#   plain_sentence: "The program around Claude that runs the loop and the tools."
+  #runner#   lesson_id: ccdvf-who-runs-the-agent
+  #runner#   lesson_title: "Decide who runs your agent: you or Anthropic"
+  #runner#   beat_id: beat_1_three_parts
+  #runner#   step_number: 1
+  #runner#   doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  #runner# - id: ccdvf-word-managed-sandboxed-agent-runtime
+  #runner#   word: "managed, sandboxed agent runtime"
+  #runner#   plain_sentence: "Anthropic runs the loop and gives the tools a closed-off place."
+  #runner#   lesson_id: ccdvf-who-runs-the-agent
+  #runner#   lesson_title: "Decide who runs your agent: you or Anthropic"
+  #runner#   beat_id: beat_2_who_runs_each_part
+  #runner#   step_number: 2
+  #runner#   doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  #workflow# - id: ccdvf-word-orchestrator
+  #workflow#   word: "orchestrator"
+  #workflow#   plain_sentence: "Whoever hands out the work: code or Claude."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_1_who_picks_next
+  #workflow#   step_number: 1
+  #workflow#   doc_url: https://code.claude.com/docs/en/workflows
+
+  #runner# - id: ccdvf-word-self-hosted-harness
+  #runner#   word: "self-hosted harness"
+  #runner#   plain_sentence: "You run the loop on your own servers."
+  #runner#   lesson_id: ccdvf-who-runs-the-agent
+  #runner#   lesson_title: "Decide who runs your agent: you or Anthropic"
+  #runner#   beat_id: beat_2_who_runs_each_part
+  #runner#   step_number: 2
+  #runner#   doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
+  #runner# - id: ccdvf-word-session-store
+  #runner#   word: "session store"
+  #runner#   plain_sentence: "A shared place for saved conversations."
+  #runner#   lesson_id: ccdvf-who-runs-the-agent
+  #runner#   lesson_title: "Decide who runs your agent: you or Anthropic"
+  #runner#   beat_id: beat_4_keep_the_chat
+  #runner#   step_number: 4
+  #runner#   doc_url: https://code.claude.com/docs/en/agent-sdk/session-storage
+
+  #workflow# - id: ccdvf-word-subagent-decomposition
+  #workflow#   word: "subagent decomposition"
+  #workflow#   plain_sentence: "How you split a job among helpers."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_3_split_the_work
+  #workflow#   step_number: 3
+  #workflow#   doc_url: https://code.claude.com/docs/en/sub-agents
+
+  #workflow# - id: ccdvf-word-workflow
+  #workflow#   word: "workflow"
+  #workflow#   plain_sentence: "Your code decides the order of the steps."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_1_who_picks_next
+  #workflow#   step_number: 1
+  #workflow#   doc_url: https://www.anthropic.com/research/building-effective-agents
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)

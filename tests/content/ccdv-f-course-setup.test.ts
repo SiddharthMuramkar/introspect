@@ -300,6 +300,126 @@ const GOLDEN_QUERIES = [
     ['platform/troubleshooting-tool-use'],
     'tool_result',
   ],
+  [
+    'ccdvf_t6_q01_fixed_path_or_agent',
+    'Should my code keep a fixed path when the steps are known and a mistake is costly, or should an agent choose the path?',
+    ['anthropic-research/building-effective-agents'],
+    'fixed',
+  ],
+  [
+    'ccdvf_t6_q02_who_holds_the_plan',
+    'Who decides what runs next with subagents, and who with a dynamic workflow script?',
+    ['claude-code/workflows'],
+    'script',
+  ],
+  [
+    'ccdvf_t6_q03_per_user_audit_trail',
+    'Which Agent SDK telemetry events give a per-user audit trail of allowed and denied tool calls?',
+    ['agent-sdk/observability'],
+    'tool_decision',
+  ],
+  [
+    'ccdvf_t6_q04_session_history_kept',
+    'How long is session history kept in Managed Agents, and how do I copy the events to my own logs before I delete a session?',
+    ['platform/managed-agents-secure-deployment-monitoring'],
+    'session history',
+  ],
+  [
+    'ccdvf_t6_q05_multiagent_patterns',
+    'Which multiagent patterns work well: parallelization, specialization, or escalation?',
+    ['platform/managed-agents-multiagent-orchestration'],
+    'escalation',
+  ],
+  [
+    'ccdvf_t6_q06_shared_session_store',
+    'How does a SessionStore adapter mirror transcripts so that another host can resume the session?',
+    ['agent-sdk/session-storage'],
+    'SessionStore',
+  ],
+  [
+    'ccdvf_t6_q07_retention_by_feature',
+    'Which API features need data retention and are not eligible for zero data retention?',
+    ['platform/api-and-data-retention'],
+    'retention',
+  ],
+  [
+    'ccdvf_t6_q08_own_loop_or_managed',
+    'Should I build custom agent loops with the Messages API or use the managed harness for long-running tasks?',
+    ['platform/managed-agents-overview'],
+    'harness',
+  ],
+  [
+    'ccdvf_t6_q09_hosted_process_state',
+    'What local state does a hosted Agent SDK process lose when its container restarts?',
+    ['agent-sdk/hosting'],
+    'restart',
+  ],
+  [
+    'ccdvf_t6_q10_moves_to_your_client',
+    'Which features, such as hooks and max_turns, move to my client in a migration to Managed Agents?',
+    ['platform/managed-agents-migration'],
+    'max_turns',
+  ],
+  [
+    'ccdvf_t6_q11_own_sandbox_history',
+    'With a self-hosted sandbox, do the conversation history and tool results still go to Anthropic?',
+    ['platform/managed-agents-choosing-an-environment'],
+    'conversation history',
+  ],
+  [
+    'ccdvf_t6_q12_credentials_outside',
+    'How do I keep credentials outside the security boundary of an agent that I host?',
+    ['agent-sdk/secure-deployment'],
+    'boundary',
+  ],
+  [
+    'ccdvf_t6_q13_forked_subagent',
+    'Does a forked subagent in the SDK inherit the parent conversation?',
+    ['agent-sdk/subagents', 'claude-code/sub-agents'],
+    'fork',
+  ],
+  [
+    'ccdvf_t6_q14_multi_agent_fit',
+    'Which tasks are a good fit for a multi-agent research system, and which have too many dependencies between agents?',
+    ['anthropic-research/multi-agent-research-system'],
+    'dependencies',
+  ],
+  [
+    'ccdvf_t6_q15_hook_after_tool',
+    'Which hook runs after a tool call, so that I can log its result?',
+    ['agent-sdk/hooks'],
+    'PostToolUse',
+  ],
+  [
+    'ccdvf_t6_q16_phases_share_context',
+    'Should planning, implementation, and testing that share context stay in the main conversation or go to subagents?',
+    ['claude-code/sub-agents'],
+    'main conversation',
+  ],
+  [
+    'ccdvf_t6_q17_condensed_summary',
+    'How do sub-agent architectures return a condensed summary to the lead agent?',
+    ['anthropic-articles/effective-context-engineering'],
+    'summary',
+  ],
+  [
+    'ccdvf_t6_q18_resume_on_another_host',
+    'How do I resume an SDK session file across hosts?',
+    ['agent-sdk/sessions', 'agent-sdk/session-storage'],
+    'resume',
+  ],
+  [
+    'ccdvf_t6_q19_mcp_tool_search',
+    'How does MCP tool search keep tool definitions out of context until Claude needs them?',
+    ['claude-code/mcp'],
+    'tool search',
+  ],
+  [
+    'ccdvf_t6_q20_skill_in_subagent',
+    'How do I run a skill in a subagent with context: fork?',
+    ['claude-code/skills'],
+    'context: fork',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -408,7 +528,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+  it('seeds the server-only corpus manifest with 43 pages and 47 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -467,6 +587,43 @@ describe('Developer Foundations contract (#232)', () => {
         'platform/troubleshooting-tool-use',
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
       ],
+      ['claude-code/workflows', 'https://code.claude.com/docs/en/workflows'],
+      ['agent-sdk/observability', 'https://code.claude.com/docs/en/agent-sdk/observability'],
+      [
+        'platform/managed-agents-secure-deployment-monitoring',
+        'https://platform.claude.com/docs/en/managed-agents/secure-deployment-monitoring',
+      ],
+      [
+        'platform/managed-agents-multiagent-orchestration',
+        'https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration',
+      ],
+      ['agent-sdk/session-storage', 'https://code.claude.com/docs/en/agent-sdk/session-storage'],
+      [
+        'platform/api-and-data-retention',
+        'https://platform.claude.com/docs/en/manage-claude/api-and-data-retention',
+      ],
+      ['platform/managed-agents-overview', 'https://platform.claude.com/docs/en/managed-agents/overview'],
+      ['agent-sdk/hosting', 'https://code.claude.com/docs/en/agent-sdk/hosting'],
+      ['platform/managed-agents-migration', 'https://platform.claude.com/docs/en/managed-agents/migration'],
+      [
+        'platform/managed-agents-choosing-an-environment',
+        'https://platform.claude.com/docs/en/managed-agents/choosing-an-environment',
+      ],
+      ['agent-sdk/secure-deployment', 'https://code.claude.com/docs/en/agent-sdk/secure-deployment'],
+      ['agent-sdk/subagents', 'https://code.claude.com/docs/en/agent-sdk/subagents'],
+      [
+        'anthropic-research/multi-agent-research-system',
+        'https://www.anthropic.com/research/multi-agent-research-system',
+      ],
+      ['agent-sdk/hooks', 'https://code.claude.com/docs/en/agent-sdk/hooks'],
+      ['claude-code/sub-agents', 'https://code.claude.com/docs/en/sub-agents'],
+      [
+        'anthropic-articles/effective-context-engineering',
+        'https://www.anthropic.com/research/effective-context-engineering-for-ai-agents',
+      ],
+      ['agent-sdk/sessions', 'https://code.claude.com/docs/en/agent-sdk/sessions'],
+      ['claude-code/mcp', 'https://code.claude.com/docs/en/mcp'],
+      ['claude-code/skills', 'https://code.claude.com/docs/en/skills'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -538,12 +695,15 @@ describe('Developer Foundations public Course folder (#232)', () => {
     }
   });
 
-  it('adapts the Shared Lessons 1.1.1 and 1.1.2 and leaves no unlisted mention of the exam (#233)', async () => {
+  it('adapts the Shared Lessons and leaves no unlisted mention of the exam (#233, #242)', async () => {
     const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
     const shared = loaded.lessons.filter((l) => l.sharedCopy);
     expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
       ['topic-1-1-lesson-1', 1],
       ['topic-1-1-lesson-2', 5],
+      ['topic-1-2-lesson-1', 1],
+      ['topic-1-4-lesson-1', 2],
+      ['topic-1-2-lesson-2', 4],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;
@@ -556,7 +716,7 @@ describe('Developer Foundations public Course folder (#232)', () => {
           ...b.learner.starters,
         ]),
         ...(checked_facts ?? []).flatMap((f) => [f.wrong_belief, f.fact]),
-      ].map((text) => text.replace('(the exam says *deterministic*)', ''));
+      ].map((text) => text.replace(/\(the exam says \*(deterministic|least privilege)\*\)/, ''));
       expect(texts.filter((text) => /\bexam\b/i.test(text)), lesson.lesson_id).toEqual([]);
     }
   });

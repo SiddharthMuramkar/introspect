@@ -56,6 +56,78 @@ shared_lessons:
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  - lesson_id: topic-1-2-lesson-1
+    topic_id: ccdvf-agent-design
+    display_order: 1
+    skills:
+      - ccdvf-architecture-and-runtime-selection
+    sentences:
+      - step: beat_3_scoped_toolsets
+        home_says: "The exam guide says 18 tools instead of 4 or 5 make Claude choose worse. Today **tool search**"
+        this_exam_says: "Too many tools make Claude choose worse. **Tool search**"
+      # True here too: the v1.1 guide also says "least privilege".
+      - step: beat_3_scoped_toolsets
+        home_says: "(the exam says *least privilege*)"
+        stays: true
+      - step: beat_4_synthesis_governance
+        home_says: "(the exam calls this *synthesis*)"
+        this_exam_says: "(*synthesis*)"
+  - lesson_id: topic-1-4-lesson-1
+    topic_id: ccdvf-agent-design
+    display_order: 2
+    skills:
+      - ccdvf-architecture-and-runtime-selection
+    sentences:
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_2_prompt_chaining_gates
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+  - lesson_id: topic-1-2-lesson-2
+    topic_id: ccdvf-agent-design
+    display_order: 4
+    skills:
+      - ccdvf-architecture-and-runtime-selection
+    sentences:
+      - step: beat_1_context_isolation
+        home_says: 'Later lessons cover two other "forks"—a saved chat (session) and a reusable instruction file (skill)—which work differently.'
+        this_exam_says: 'Two other "forks" have Lessons of their own: a saved chat (session) and a reusable instruction file (skill). They work differently.'
+      # Tested in ccdvf-tt-agent-rules.
+      - step: beat_2_agent_definition_contract
+        id: ea-1-2-2-s2-agent-tool-allowed
+        exam_answer: true
+        home_says: "On the exam, `Task` starts subagents and must be in `allowedTools`. Today it's `Agent` (no listing needed); `allowedTools` only skips"
+        this_exam_says: "The `Agent` tool (`Task` in older code) starts subagents and needs no listing; `allowedTools` only skips"
+      - step: beat_2_agent_definition_contract
+        home_says: 'allowedTools: ["Task"], // coordinator: starts workers (Agent today)'
+        this_exam_says: 'allowedTools: ["Agent"], // coordinator: approved in advance'
+      - step: beat_2_agent_definition_contract
+        field: starters
+        home_says: "Why do the exam and today's code differ here?"
+        this_exam_says: "What is the difference between `tools` and `allowedTools`?"
+      # Tested in ccdvf-tt-model-and-cost.
+      - step: beat_3_parallel_task_fanout
+        id: ea-1-2-2-s3-lighter-model-retries
+        exam_answer: true
+        home_says: "That cuts both cost and waiting."
+        this_exam_says: "That can cut cost and waiting."
+      - step: beat_2_agent_definition_contract
+        field: target_concept
+        home_says: "while including 'Task' ('Agent' in current SDK code) in the coordinator's allowedTools per Exam Guide v1.2 (clarifying that in live Agent SDK releases allowedTools only auto-approves listed tools and Agent runs without prompting unless removed via tools or disallowedTools)."
+        this_exam_says: "while using 'Agent' ('Task' in older code) to spawn subagents with no listing required (allowedTools only auto-approves listed tools, whereas tools or disallowedTools limits available tools)."
+      - step: beat_3_parallel_task_fanout
+        field: target_concept
+        home_says: "multiple Task tool calls"
+        this_exam_says: "multiple Agent tool calls"
+      - step: beat_2_agent_definition_contract
+        field: check_goal
+        home_says: "Quiz 2 practises the Task wiring from Exam Guide v1.2."
+        this_exam_says: "Quiz 2 practises limiting a subagent through its own tools list."
+      - step: beat_2_agent_definition_contract
+        field: exam_traps
+        home_says: "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"
+        this_exam_says: "Conflating allowedTools auto-approval with tool availability (allowedTools only skips approval prompts; tools or disallowedTools limits which tools a subagent or coordinator can use)"
+      - fact: task_tool_is_now_agent
+        this_exam_says: "The tool that starts subagents is `Agent` (`Task` in older code; old `Task(...)` entries in settings and agent definitions still work), and it needs no listing in `allowedTools` because `allowedTools` only approves tools in advance and leaves unlisted tools available."
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)

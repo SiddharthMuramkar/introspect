@@ -67,6 +67,50 @@ differences: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  #workflow# - id: ccdvf-diff-dynamic-workflow
+  #workflow#   domain_id: ccdvf-d1
+  #workflow#   exam_objective: ccdvf-architecture-and-runtime-selection
+  #workflow#   situation: "Running several agents on one job"
+  #workflow#   exam_guide_says: "Pick a workflow or an agent, then an orchestrator and subagents."
+  #workflow#   today_says: "Managed Agents suggests a dynamic workflow for most of this work: Claude writes a script that runs the agents."
+  #workflow#   lesson_id: ccdvf-workflow-or-agent
+  #workflow#   lesson_title: "Fixed steps or a free agent?"
+  #workflow#   beat_id: beat_1_who_picks_next
+  #workflow#   step_number: 1
+  #workflow#   doc_title: "Multiagent orchestration"
+  #workflow#   doc_url: https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration
+  #workflow#   doc_slug: platform/managed-agents-multiagent-orchestration
+  #workflow#   checked_date: "2026-12-31"
+
+  #runner# - id: ccdvf-diff-self-hosted
+  #runner#   domain_id: ccdvf-d1
+  #runner#   exam_objective: ccdvf-architecture-and-runtime-selection
+  #runner#   situation: 'What "self-hosted" means'
+  #runner#   exam_guide_says: "Self-hosted describes the harness: you run it."
+  #runner#   today_says: "In Managed Agents, it can mean only the sandbox. Anthropic still runs the loop and keeps the history."
+  #runner#   lesson_id: ccdvf-who-runs-the-agent
+  #runner#   lesson_title: "Decide who runs your agent: you or Anthropic"
+  #runner#   beat_id: beat_3_what_leaves_your_servers
+  #runner#   step_number: 3
+  #runner#   doc_title: "Choosing an agent environment"
+  #runner#   doc_url: https://platform.claude.com/docs/en/managed-agents/choosing-an-environment
+  #runner#   doc_slug: platform/managed-agents-choosing-an-environment
+  #runner#   checked_date: "2026-12-31"
+
+  #runner# - id: ccdvf-diff-managed-agents-beta
+  #runner#   domain_id: ccdvf-d1
+  #runner#   exam_objective: ccdvf-architecture-and-runtime-selection
+  #runner#   situation: "Choosing the managed runtime"
+  #runner#   exam_guide_says: "Two runtimes: a self-hosted harness, or a managed, sandboxed one."
+  #runner#   today_says: "Managed Agents is in beta. Check its limits and availability first."
+  #runner#   lesson_id: ccdvf-who-runs-the-agent
+  #runner#   lesson_title: "Decide who runs your agent: you or Anthropic"
+  #runner#   beat_id: beat_3_what_leaves_your_servers
+  #runner#   step_number: 3
+  #runner#   doc_title: "Claude Managed Agents overview"
+  #runner#   doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+  #runner#   doc_slug: platform/managed-agents-overview
+  #runner#   checked_date: "2026-12-31"
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
