@@ -25,7 +25,7 @@ lessons:
   # Position 2: ccdvf-read-a-trace
   - lessons/ccdvf-test-and-debug/ccdvf-read-a-trace.yaml
   # Position 3: ccdvf-fix-a-prompt
-  #prompt# - lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
+  - lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
@@ -94,16 +94,16 @@ widget_assets:
   - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_2_twin.yaml
   - assets/ccdvf-test-and-debug/ccdvf_read_trace_quiz_3_twin.yaml
   # ccdvf-fix-a-prompt
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_shared_cause_check.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_one_change_walk.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_rerun_lab.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_release_check.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_1.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_1_twin.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2_twin.yaml
-  #prompt# - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3_twin.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_shared_cause_check.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_one_change_walk.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_rerun_lab.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_release_check.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_1.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_1_twin.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2_twin.yaml
+  - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3_twin.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

@@ -1,0 +1,126 @@
+asset_id: ccdvf_fix_prompt_rerun_lab
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: what_if_lab
+title: "One new prompt, 20 saved cases"
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  The opening looks like a success: the 3 failing cases pass. Ask what the Learner knows about the
+  other 17, and about a second run. Don't name the change that wins. The numbers belong to this story.
+  One example teaches "money means `refund`", so two price questions break. Strong words repair one of
+  the three cases, and that one is the close call in a lucky run. The clear rule still leaves the close
+  call wrong in 1 of 5 runs. Three examples that show both sides settle it. Five good runs are not a
+  promise either: a case that passes 4 times out of 5 gets five good runs in a row about one time in
+  three. The exam says regression evaluation, Anthropic's article says regression evals.
+lab:
+  form: guess_and_run
+  goal: "Repair the 3 failing cases. Show that the other 17 still pass. Show that the close call holds in 5 runs."
+  controls:
+    - type: options
+      id: change
+      label: "What you change in the prompt"
+      start: one_example
+      options:
+        - { id: one_example, label: "Add one example of a failing case" }
+        - { id: stronger_word, label: "Add strong words: \"ALWAYS check carefully\"" }
+        - { id: clear_rule, label: "Write a clearer rule with its reason" }
+        - { id: three_examples, label: "Add three examples, one of them for the opposite case" }
+    - type: options
+      id: scope
+      label: "Cases that you run again"
+      start: only_3
+      options:
+        - { id: only_3, label: "The 3 failing cases" }
+        - { id: all_20, label: "All 20 saved cases" }
+    - type: options
+      id: repeats
+      label: "How often each case runs"
+      start: once
+      options:
+        - { id: once, label: "Once" }
+        - { id: five, label: "Five times" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_good, label: "The 3 cases pass, and nothing else is wrong" }
+      - { id: hidden, label: "The 3 cases pass, but a problem stays hidden" }
+      - { id: still_fails, label: "Some of the 3 cases still fail" }
+  rows:
+    - id: failing_3
+      title: "The 3 failing cases, first run"
+      detail: "One of them: \"We had to take a taxi. Who pays for it?\" It belongs to `refund`."
+      outcomes:
+        - when: { change: [one_example, clear_rule, three_examples] }
+          right: true
+          text: "All 3 pass."
+        - when: { change: stronger_word }
+          right: false
+          text: "2 of the 3 still fail."
+    - id: passing_17
+      title: "The 17 cases that worked before"
+      detail: "One of them: \"Your website hides what a second bag costs.\" It belongs to `service`."
+      outcomes:
+        - when: { scope: only_3 }
+          right: false
+          text: "Nobody ran them. You don't know if they still pass."
+        - when: { scope: all_20, change: one_example }
+          right: false
+          text: "2 of the 17 fail now. Complaints that only mention a price go to `refund`."
+        - when: { scope: all_20, change: [stronger_word, clear_rule, three_examples] }
+          right: true
+          text: "All 17 still pass."
+    - id: flaky_case
+      title: "The close call, run after run"
+      detail: "\"You charged me twice. How can that happen?\" It belongs to `refund`."
+      outcomes:
+        - when: { repeats: once }
+          right: false
+          text: "It passed, but it ran once. That can be luck."
+        - when: { repeats: five, change: [one_example, stronger_word] }
+          right: false
+          text: "It passed 3 times and failed 2 times."
+        - when: { repeats: five, change: clear_rule }
+          right: false
+          text: "It passed 4 times and failed once."
+        - when: { repeats: five, change: three_examples }
+          right: true
+          text: "It passed 5 times out of 5."
+  results:
+    - when: { failing_3: true, passing_17: true, flaky_case: true }
+      line: "All three checks pass."
+      why: "The examples show both sides: a traveler who wants money back, and one who only talks about a price. So the close call holds, and nothing else breaks."
+      note: "In your own app, another change can win. Let the cases decide. And five good runs can still be luck, so run a case more often if a mistake is expensive."
+    - when: { failing_3: true, passing_17: true, flaky_case: false, repeats: once }
+      line: "Two of three checks pass."
+      why: "All 20 cases pass in this run. That looks finished. But a close call can pass today and fail tomorrow, and one run doesn't show it."
+    - when: { failing_3: true, passing_17: true, flaky_case: false, repeats: five }
+      line: "Two of three checks pass."
+      why: "The rule repairs the clear cases and breaks nothing. But in the close call, the traveler asks a question and wants money back too. Your rule doesn't show which one counts."
+    - when: { failing_3: true, passing_17: false, flaky_case: true }
+      line: "Two of three checks pass."
+      why: "The 3 cases hold, run after run. But you looked only at the cases that you wanted to repair. A change to the prompt can move the others too."
+    - when: { failing_3: true, passing_17: false, flaky_case: false, scope: only_3, repeats: once }
+      line: "One of three checks passes."
+      why: "It looks repaired. But you know nothing about the other 17 cases, and nothing about a second run."
+    - when: { failing_3: true, passing_17: false, flaky_case: false, scope: only_3, repeats: five }
+      line: "One of three checks passes."
+      why: "More runs show what one run hid: the close call still changes its team. And you still know nothing about the other 17 cases."
+    - when: { failing_3: true, passing_17: false, flaky_case: false, scope: all_20, repeats: once }
+      line: "One of three checks passes."
+      why: "Your example repaired 3 cases and broke 2. Claude learned that money means `refund`. You see this now because you ran all the cases."
+    - when: { failing_3: true, passing_17: false, flaky_case: false, scope: all_20, repeats: five }
+      line: "One of three checks passes."
+      why: "Your example repaired 3 cases in the first run and broke 2 others. Claude learned that money means `refund`. And the close call still changes its team."
+    - when: { failing_3: false, passing_17: true }
+      line: "One of three checks passes."
+      why: "Strong words break nothing here, but they don't help much either. Claude was careful before. It still doesn't know which complaints belong to `refund`."
+    - when: { failing_3: false, passing_17: false }
+      line: "None of the three checks passes."
+      why: "\"ALWAYS check carefully\" doesn't say what to look for. Claude still doesn't know which complaints belong to `refund`."

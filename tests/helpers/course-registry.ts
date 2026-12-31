@@ -75,7 +75,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 8: ccdvf-test-and-debug, position 2
   'ccdvf-read-a-trace',
   // Topic 8: ccdvf-test-and-debug, position 3
-  //#prompt# 'ccdvf-fix-a-prompt',
+  'ccdvf-fix-a-prompt',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

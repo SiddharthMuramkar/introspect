@@ -198,14 +198,14 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
 
-  #prompt# - id: ccdvf-word-instruction-clarity
-  #prompt#   word: "instruction clarity"
-  #prompt#   plain_sentence: "A rule that leaves no room for guessing."
-  #prompt#   lesson_id: ccdvf-fix-a-prompt
-  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
-  #prompt#   beat_id: beat_2_change_one_thing
-  #prompt#   step_number: 2
-  #prompt#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccdvf-word-instruction-clarity
+    word: "instruction clarity"
+    plain_sentence: "A rule that leaves no room for guessing."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_2_change_one_thing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   - id: ccdvf-word-integration-layer
     word: "integration layer"
@@ -234,23 +234,23 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/about-claude/glossary
 
-  #prompt# - id: ccdvf-word-regression
-  #prompt#   word: "regression"
-  #prompt#   plain_sentence: "Something that worked before fails now."
-  #prompt#   lesson_id: ccdvf-fix-a-prompt
-  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
-  #prompt#   beat_id: beat_4_keep_it_fixed
-  #prompt#   step_number: 4
-  #prompt#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvf-word-regression
+    word: "regression"
+    plain_sentence: "Something that worked before fails now."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_4_keep_it_fixed
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #prompt# - id: ccdvf-word-regression-evaluation
-  #prompt#   word: "regression evaluation"
-  #prompt#   plain_sentence: "All saved cases run again after each change."
-  #prompt#   lesson_id: ccdvf-fix-a-prompt
-  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
-  #prompt#   beat_id: beat_3_run_every_case
-  #prompt#   step_number: 3
-  #prompt#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvf-word-regression-evaluation
+    word: "regression evaluation"
+    plain_sentence: "All saved cases run again after each change."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_3_run_every_case
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   - id: ccdvf-word-sampling
     word: "sampling"
@@ -279,14 +279,14 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
-  #prompt# - id: ccdvf-word-zero-single-and-multi-shot
-  #prompt#   word: "zero-, single- and multi-shot"
-  #prompt#   plain_sentence: "No example, one example or several in a prompt."
-  #prompt#   lesson_id: ccdvf-fix-a-prompt
-  #prompt#   lesson_title: "Fix a prompt and prove that it worked"
-  #prompt#   beat_id: beat_2_change_one_thing
-  #prompt#   step_number: 2
-  #prompt#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccdvf-word-zero-single-and-multi-shot
+    word: "zero-, single- and multi-shot"
+    plain_sentence: "No example, one example or several in a prompt."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_2_change_one_thing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
