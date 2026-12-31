@@ -479,6 +479,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Request ID',
     'Long requests',
     'Prefill not supported',
+    'Forced tool use not supported',
   ],
   'platform/rate-limits': [
     'Spend limits',
@@ -498,6 +499,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'How programmatic tool calling works',
     'The `allowed_callers` field',
     'Batch processing with loops',
+    'Container expiration during tool call',
     'Tool restrictions',
     'Message formatting restrictions',
     'Token efficiency',

@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -175,14 +175,14 @@ entries: []
   #server#   step_number: 1
   #server#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
 
-  #fixtool# - id: ccdvf-word-parallel-tool-calls
-  #fixtool#   word: "parallel tool calls"
-  #fixtool#   plain_sentence: "Several calls in one round."
-  #fixtool#   lesson_id: ccdvf-fix-a-tool
-  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
-  #fixtool#   beat_id: beat_4_parallel_calls
-  #fixtool#   step_number: 4
-  #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+  - id: ccdvf-word-parallel-tool-calls
+    word: "parallel tool calls"
+    plain_sentence: "Several calls in one round."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_4_parallel_calls
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
 
   #server# - id: ccdvf-word-resources-tools-and-prompts
   #server#   word: "resources, tools and prompts"
@@ -193,14 +193,14 @@ entries: []
   #server#   step_number: 1
   #server#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts
 
-  #fixtool# - id: ccdvf-word-response-shaping
-  #fixtool#   word: "response shaping"
-  #fixtool#   plain_sentence: "Sending back only what the next step needs."
-  #fixtool#   lesson_id: ccdvf-fix-a-tool
-  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
-  #fixtool#   beat_id: beat_2_shape_the_reply
-  #fixtool#   step_number: 2
-  #fixtool#   doc_url: https://www.anthropic.com/research/writing-tools-for-agents
+  - id: ccdvf-word-response-shaping
+    word: "response shaping"
+    plain_sentence: "Sending back only what the next step needs."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_2_shape_the_reply
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/writing-tools-for-agents
 
   #choose# - id: ccdvf-word-skill
   #choose#   word: "Skill"
@@ -211,23 +211,23 @@ entries: []
   #choose#   step_number: 2
   #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
 
-  #fixtool# - id: ccdvf-word-tool-description
-  #fixtool#   word: "tool description"
-  #fixtool#   plain_sentence: "The text from which Claude learns when and how to call your tool."
-  #fixtool#   lesson_id: ccdvf-fix-a-tool
-  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
-  #fixtool#   beat_id: beat_1_wrong_value
-  #fixtool#   step_number: 1
-  #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+  - id: ccdvf-word-tool-description
+    word: "tool description"
+    plain_sentence: "The text from which Claude learns when and how to call your tool."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_1_wrong_value
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
-  #fixtool# - id: ccdvf-word-tool-choice
-  #fixtool#   word: "tool_choice"
-  #fixtool#   plain_sentence: "The setting that says if Claude may, must or must not call a tool."
-  #fixtool#   lesson_id: ccdvf-fix-a-tool
-  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
-  #fixtool#   beat_id: beat_3_tool_choice
-  #fixtool#   step_number: 3
-  #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+  - id: ccdvf-word-tool-choice
+    word: "tool_choice"
+    plain_sentence: "The setting that says if Claude may, must or must not call a tool."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_3_tool_choice
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
   #server# - id: ccdvf-word-transport
   #server#   word: "transport"

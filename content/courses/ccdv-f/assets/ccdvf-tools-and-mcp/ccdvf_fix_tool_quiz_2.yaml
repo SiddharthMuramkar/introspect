@@ -1,0 +1,43 @@
+asset_id: ccdvf_fix_tool_quiz_2
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Quiz 2: A patient record with 40 fields"
+check_id: chk_ccdvf_fix_tool_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_shape_the_reply
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/writing-tools-for-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: "Two questions decide each field: does Claude need it to recognize the row, and does the next call ask for it? Do not name the fields before they answer."
+prompt_markdown: "A dentist's assistant calls `find_patient` and then `move_appointment`, which asks for an appointment ID. Today `find_patient` returns 40 fields for each match, from the address to all past treatments. After a few searches, Claude forgets what the patient asked for. What should each match contain?"
+options:
+  - option_id: opt_n5w2c8jk
+    label: "The patient's name, the appointment's date and its ID"
+  - option_id: opt_q8r4x6th
+    label: "The appointment's ID and no other field"
+  - option_id: opt_d3m7y9bv
+    label: "The patient's name, the appointment's date and the past treatments, but no IDs"
+  - option_id: opt_g6z5k2fp
+    label: "The same 40 fields, but for no more than five patients"
+server_only:
+  correct_option_ids:
+    - opt_n5w2c8jk
+  per_option_rationales:
+    opt_n5w2c8jk: "Claude can recognize the right patient and has the ID that `move_appointment` asks for. The other fields don't help with this task."
+    opt_q8r4x6th: "This is the shortest reply, but Claude can't tell whose appointment it is. It may move the wrong one."
+    opt_d3m7y9bv: "Claude finds the patient and then gets stuck: `move_appointment` asks for an ID. The past treatments still fill the space."
+    opt_g6z5k2fp: "Most of the text is still noise. And if the right patient is number six, Claude never learns that there were more."
+  explanation_summary: "Keep what Claude needs to recognize the row and what the next call asks for. Leave out the rest, because each field takes space in the context window."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/writing-tools-for-agents#returning-meaningful-context-from-your-tools"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/define-tools#best-practices-for-tool-definitions"
+      scope_constraint: standard

@@ -71,7 +71,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
   // Topic 3: ccdvf-tools-and-mcp, position 3
-  //#fixtool# 'ccdvf-fix-a-tool',
+  'ccdvf-fix-a-tool',
   // Topic 3: ccdvf-tools-and-mcp, position 5
   //#server# 'ccdvf-run-an-mcp-server',
   // Topic 3: ccdvf-tools-and-mcp, position 6

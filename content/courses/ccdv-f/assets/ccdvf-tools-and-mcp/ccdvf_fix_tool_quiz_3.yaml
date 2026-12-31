@@ -1,0 +1,46 @@
+asset_id: ccdvf_fix_tool_quiz_3
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Quiz 3: The average price of 150 hotels"
+check_id: chk_ccdvf_fix_tool_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_parallel_calls
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/programmatic-tool-calling"
+    scope_constraint: standard
+tutor_notes: "Side by side saves rounds, not text. Only a script keeps the raw replies away from Claude. Do not say what fills the context window before they answer."
+prompt_markdown: "A travel app asks Claude for the average price of 150 hotels. The tool `get_hotel` returns 80 lines for one hotel. Claude already asks for many hotels in one round, but the context window is full before it can answer. Which change fixes this?"
+options:
+  - option_id: opt_h3v9b6ct
+    label: "Run one call per round, so that the replies arrive in small parts"
+  - option_id: opt_m8x4s2kw
+    label: "Let Claude call `get_hotel` from a script that prints the average"
+  - option_id: opt_z5n7g3qd
+    label: "Set `strict: true` on `get_hotel`, so that its replies get shorter"
+  - option_id: opt_r9t6f4jy
+    label: "Send the results of each round back in one message"
+server_only:
+  correct_option_ids:
+    - opt_m8x4s2kw
+  per_option_rationales:
+    opt_h3v9b6ct: "The same 12,000 lines arrive, only more slowly. The context window fills up just as before."
+    opt_m8x4s2kw: "The script reads the 12,000 lines and works out the average. Claude gets one line, so the context window stays almost empty."
+    opt_z5n7g3qd: "`strict: true` is about what Claude sends, not about what your tool returns. The replies stay as long as they are."
+    opt_r9t6f4jy: "That is right for calls in one round, but it doesn't make the text shorter. Claude still reads each line."
+  explanation_summary: "Calls side by side save rounds, but all results go to Claude. With a script, the results go to the code, and Claude reads what the script prints. That fits many calls with one short answer."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/programmatic-tool-calling#when-to-use-programmatic-calling"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/programmatic-tool-calling#token-efficiency"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/parallel-tool-use#execution-semantics"
+      scope_constraint: standard

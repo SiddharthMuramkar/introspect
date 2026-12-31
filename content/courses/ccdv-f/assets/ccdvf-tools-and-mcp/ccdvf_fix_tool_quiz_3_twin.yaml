@@ -1,0 +1,44 @@
+asset_id: ccdvf_fix_tool_quiz_3_twin
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Twin 3: Five pharmacies, one short line each"
+check_id: chk_ccdvf_fix_tool_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_parallel_calls
+twin_of_asset_id: ccdvf_fix_tool_quiz_3
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/programmatic-tool-calling"
+    scope_constraint: standard
+tutor_notes: "The deciding facts are now the strict tool and the short replies: a script can't call this tool, and there is little text to save. Do not name them before they answer."
+prompt_markdown: "A pharmacy's app asks Claude which of five branches has a medicine. The tool `check_branch` returns one line. It uses `strict: true`, and that has to stay. Claude makes one call per round, and customers complain about the wait. Which change fixes this?"
+options:
+  - option_id: opt_k6q2w8vh
+    label: "Let Claude call `check_branch` from a script that prints the branches"
+  - option_id: opt_b4y8m3xs
+    label: "Set `tool_choice` to `any`, so that Claude calls the tool sooner"
+  - option_id: opt_c7f5r9np
+    label: "Return more details for each branch, so that Claude has more to work with"
+  - option_id: opt_j2d9t4zg
+    label: "Ask Claude to check all five branches in one round"
+server_only:
+  correct_option_ids:
+    - opt_j2d9t4zg
+  per_option_rationales:
+    opt_k6q2w8vh: "A tool with `strict: true` can't be called from a script. And five short lines don't need one."
+    opt_b4y8m3xs: "This forces a call, but it doesn't save rounds. The newest models also refuse it with a 400."
+    opt_c7f5r9np: "Longer replies don't make the five rounds go away. They add text that the question doesn't need."
+    opt_j2d9t4zg: "No check needs the result of another one, so all five fit in one round. The customer waits for one round, and the chat gets five short lines."
+  explanation_summary: "Unlike the 150 hotels, these replies are short, so the rounds are the problem and not the text. Independent checks can run side by side, and that works with `strict: true`."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/parallel-tool-use#execution-semantics"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/programmatic-tool-calling#container-expiration-during-tool-call"
+      scope_constraint: standard
