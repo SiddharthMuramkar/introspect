@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { TopicContentList } from '@/components/course/TopicContentList';
 import type { ExamCode } from '@/lib/content/exam-registry';
 import { getDomainTheme } from '@/lib/course/domain-theme';
@@ -20,6 +20,7 @@ export interface TopicDetailViewProps {
   learnerEmail: string | null;
   examCode?: ExamCode | null;
   showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
 }
 
 function getTopicMasteryTextClass(band: MasteryBand): string {
@@ -115,6 +116,7 @@ export function TopicDetailView({
   learnerEmail,
   examCode = null,
   showExamParam = false,
+  openExams,
 }: TopicDetailViewProps) {
   const effectiveShowExamParam = Boolean(showExamParam && examCode);
   const courseHref = examCode
@@ -198,6 +200,7 @@ export function TopicDetailView({
         learnerEmail={learnerEmail}
         examCode={examCode}
         showExamParam={effectiveShowExamParam}
+        openExams={openExams}
       />
 
       <main id="main-content" tabIndex={-1} className="page flex-1 py-5 sm:py-8 focus:outline-none">

@@ -183,6 +183,11 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'questions',
   'questions-answered',
   'questions-end',
+
+  // Two-course Home & account menu switcher (3)
+  'landing-two-courses',
+  'landing-signed-in-two-courses',
+  'account-menu-two-courses',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

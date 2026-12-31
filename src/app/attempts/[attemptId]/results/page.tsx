@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
 import {
@@ -10,7 +11,7 @@ import * as grading from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
 import type { ExamCode } from '@/lib/content/exam-registry';
-import { withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { openExams, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import {
   attemptCourseBackHref,
   attemptHref,
@@ -62,6 +63,11 @@ export default async function AttemptResultsPage(props: {
     if (visibility === null) {
       return { kind: 'not_found' as const };
     }
+
+    const openCourseOptions =
+      pool && typeof (pool as { query?: unknown }).query === 'function'
+        ? toTopNavExamOptions(await openExams(learner, pool).catch(() => []))
+        : [];
 
     const [outcome, existingDebrief] = await Promise.all([
       visibility
@@ -129,6 +135,7 @@ export default async function AttemptResultsPage(props: {
             examCode,
             showExamParam,
             isCourseOpen,
+            openCourseOptions,
           };
         }
       }
@@ -162,6 +169,7 @@ export default async function AttemptResultsPage(props: {
         examCode,
         showExamParam,
         isCourseOpen,
+        openCourseOptions,
       };
     }
 
@@ -215,6 +223,7 @@ export default async function AttemptResultsPage(props: {
         examCode={result.examCode}
         showExamParam={result.showExamParam}
         isCourseOpen={result.isCourseOpen}
+        openExams={result.openCourseOptions}
       />
     );
   }
@@ -229,6 +238,7 @@ export default async function AttemptResultsPage(props: {
         examCode={result.examCode}
         showExamParam={result.showExamParam}
         isCourseOpen={result.isCourseOpen}
+        openExams={result.openCourseOptions}
       />
     );
   }

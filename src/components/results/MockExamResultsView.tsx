@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { ResultsBreakdownScore } from './ResultsBreakdownScore';
 import { readAttemptExpiredUnsavedAnswers } from '@/lib/assessments/offline-buffer';
@@ -50,6 +50,7 @@ export interface MockExamResultsViewProps {
   examCode?: ExamCode | null;
   showExamParam?: boolean;
   isCourseOpen?: boolean;
+  openExams?: readonly TopNavExamOption[];
   /** Optional server-provided Fix Round summary for first-attempt weak-objective review. */
   fixRoundSummary?: MockFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
@@ -489,6 +490,7 @@ export function MockExamResultsView({
   examCode = null,
   showExamParam = false,
   isCourseOpen: isCourseOpenProp,
+  openExams,
   fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
@@ -787,6 +789,7 @@ export function MockExamResultsView({
         learnerEmail={learnerEmail}
         examCode={resolvedExam}
         showExamParam={effectiveShowExamParam}
+        openExams={openExams}
       />
 
       <main

@@ -202,6 +202,12 @@ export interface ExamContract {
   readonly shortName: string;
   readonly blueprintLabel: string;
   /**
+   * Single-line Home picker description for this exam (#223).
+   * Stored outside authored content hashes (`content_sha256`).
+   * Always present and non-empty on registered contracts (`RegisteredExamContract`).
+   */
+  readonly homeDescription?: string;
+  /**
    * Fallback course summary used when the release `courses.summary` is empty (#213).
    * Always present on registered contracts (`RegisteredExamContract`).
    */
@@ -251,6 +257,7 @@ export interface ExamContract {
  * `corpusManifest` (reconciled with `allowedDocSlugs`) and `examWordPatterns`.
  */
 export interface RegisteredExamContract extends ExamContract {
+  readonly homeDescription: string;
   readonly courseSummary: string;
   readonly examDomains: readonly RegisteredExamContractDomain[];
   readonly plannedMocks: readonly ExamContractPlannedMock[];
@@ -394,6 +401,7 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
   fullName: 'Claude Certified Architect – Foundations',
   shortName: 'Architect – Foundations',
   blueprintLabel: 'CCAR-F v1.2',
+  homeDescription: 'Plan how agents, tools and Claude Code fit together. Starts from zero.',
   courseSummary: 'Interactive preparation course covering all five exam areas.',
   prerequisiteExamCode: null,
   guestLessonId: 'topic-1-1-lesson-1',
@@ -1269,6 +1277,7 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
   fullName: 'Claude Certified Demo – Foundations',
   shortName: 'Demo – Foundations',
   blueprintLabel: 'DEMO-F v1.0',
+  homeDescription: 'Build and test apps in the sample course. Starts from zero.',
   courseSummary: 'Interactive preparation course for Claude Certified Demo – Foundations.',
   prerequisiteExamCode: null,
   guestLessonId: 'topic-1-1-lesson-1',
@@ -1501,6 +1510,15 @@ function contractKey(examCode: ExamCode, guideVersion: string): string {
 }
 
 function assertContractManifestReconciled(contract: RegisteredExamContract): void {
+  if (
+    typeof contract.homeDescription !== 'string' ||
+    contract.homeDescription.trim().length === 0 ||
+    /[\r\n]/.test(contract.homeDescription)
+  ) {
+    throw new Error(
+      `Exam contract (${contract.examCode}, ${contract.guideVersion}) must define a non-empty single-line homeDescription`
+    );
+  }
   const manifestSlugs = contract.corpusManifest.map((entry) => entry.docSlug);
   if (
     manifestSlugs.length !== contract.allowedDocSlugs.length ||

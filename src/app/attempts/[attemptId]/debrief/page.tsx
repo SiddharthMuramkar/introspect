@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { DebriefWorkspace } from '@/components/debrief/DebriefWorkspace';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
@@ -78,6 +79,7 @@ export default async function AttemptDebriefPage(props: {
     const { isCourseOpen } = resolution;
     const examCode = resolution.exam.examCode;
     const showExamParam = shouldShowExamParam(openCourses.length);
+    const openCourseOptions = toTopNavExamOptions(openCourses);
     const courseHref = attemptCourseBackHref({
       exam: examCode,
       showExamParam,
@@ -96,6 +98,7 @@ export default async function AttemptDebriefPage(props: {
         examCode,
         showExamParam,
         isCourseOpen,
+        openCourseOptions,
       };
     }
 
@@ -115,6 +118,7 @@ export default async function AttemptDebriefPage(props: {
         examCode,
         showExamParam,
         isCourseOpen,
+        openCourseOptions,
         courseHref,
         formKind: abandoned?.formKind ?? resolution.attempt.formKind,
         returnUrl,
@@ -141,6 +145,7 @@ export default async function AttemptDebriefPage(props: {
           learnerEmail={learner.email}
           examCode={pageState.examCode}
           showExamParam={pageState.showExamParam && pageState.isCourseOpen}
+          openExams={pageState.openCourseOptions}
         />
         <main
           id="main-content"
@@ -192,6 +197,7 @@ export default async function AttemptDebriefPage(props: {
       examCode={pageState.examCode}
       showExamParam={pageState.showExamParam}
       isCourseOpen={pageState.isCourseOpen}
+      openExams={pageState.openCourseOptions}
     />
   );
 }

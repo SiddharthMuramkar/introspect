@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { TopNav } from '@/components/chrome/TopNav';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import {
   resolvePageExam,
   validateRegisteredExamParam,
@@ -78,6 +79,7 @@ export default async function RecallQuestionsPage(props?: {
     const resolvedExamCode = examCtx?.examCode ?? 'ccar-f';
     const showExamParam =
       pageExam?.showExamParam ?? shouldShowExamParam(openExamList.length);
+    const openCourseOptions = toTopNavExamOptions(openExamList);
     const courseHref = courseHomeHref({
       exam: resolvedExamCode,
       showExamParam,
@@ -113,6 +115,7 @@ export default async function RecallQuestionsPage(props?: {
         session,
         examId: resolvedExamCode,
         showExamParam,
+        openCourseOptions,
         courseHref,
       };
     } catch (err) {
@@ -121,6 +124,7 @@ export default async function RecallQuestionsPage(props?: {
           kind: 'conflict' as const,
           examId: resolvedExamCode,
           showExamParam,
+          openCourseOptions,
           courseHref,
         };
       }
@@ -139,6 +143,7 @@ export default async function RecallQuestionsPage(props?: {
           learnerEmail={learner.email}
           examCode={resolved.examId}
           showExamParam={resolved.showExamParam}
+          openExams={resolved.openCourseOptions}
         />
         <main
           id="main-content"
@@ -174,7 +179,7 @@ export default async function RecallQuestionsPage(props?: {
     );
   }
 
-  const { session, examId, showExamParam, courseHref } = resolved;
+  const { session, examId, showExamParam, openCourseOptions, courseHref } = resolved;
 
   const [messages, citations] = await Promise.all([
     listTutorSessionMessages(session.sessionId),
@@ -200,6 +205,7 @@ export default async function RecallQuestionsPage(props?: {
       learnerEmail={learner.email}
       examId={examId}
       showExamParam={showExamParam}
+      openExams={openCourseOptions}
       courseHref={courseHref}
     />
   );

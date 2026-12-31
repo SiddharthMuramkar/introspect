@@ -22,7 +22,7 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: 'list',
-  timeout: 360_000,
+  timeout: 480_000,
   use: {
     baseURL: VISUAL_BASE_URL,
     actionTimeout: 15_000,

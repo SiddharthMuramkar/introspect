@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
 import { OverviewLookupRestoration } from '@/components/course/OverviewLookupRestoration';
 import { GUEST_LESSON_ID } from '@/lib/auth/guest';
@@ -61,6 +61,7 @@ export interface CourseOverviewViewProps {
   guideDifferences?: readonly GuideDifferenceDTO[];
   examCode?: ExamCode | null;
   showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
   guestLessonId?: string;
   sharedLessonIds?: readonly string[];
 }
@@ -158,6 +159,7 @@ export function CourseOverviewView({
   guideDifferences = [],
   examCode = null,
   showExamParam = false,
+  openExams,
   guestLessonId = GUEST_LESSON_ID,
   sharedLessonIds = [],
 }: CourseOverviewViewProps) {
@@ -219,6 +221,7 @@ export function CourseOverviewView({
           learnerEmail={learnerEmail}
           examCode={resolvedExam}
           showExamParam={effectiveShowExamParam}
+          openExams={openExams}
         />
       ) : (
         <VisitorHeader

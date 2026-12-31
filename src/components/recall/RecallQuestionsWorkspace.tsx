@@ -40,7 +40,7 @@ import {
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
 import { SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
@@ -86,6 +86,7 @@ export interface RecallQuestionsWorkspaceProps {
   learnerEmail: string | null;
   examId?: string;
   showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
   courseHref?: string;
 }
 
@@ -113,6 +114,7 @@ export function RecallQuestionsWorkspace({
   learnerEmail,
   examId,
   showExamParam = false,
+  openExams,
   courseHref = '/course',
 }: RecallQuestionsWorkspaceProps) {
   const resolvedExamId = normalizeRecallExamId(examId ?? initialSession.examId);
@@ -1160,6 +1162,7 @@ export function RecallQuestionsWorkspace({
             learnerEmail={learnerEmail}
             examCode={resolvedExamCode}
             showExamParam={effectiveShowExamParam}
+            openExams={openExams}
           />
         </div>
 

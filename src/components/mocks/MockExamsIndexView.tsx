@@ -6,7 +6,7 @@ import {
   assessmentQuietAction,
 } from '@/components/assessments/assessment-presentation';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import type { ExamCode } from '@/lib/content/exam-registry';
 import {
   attemptHref,
@@ -35,6 +35,7 @@ export interface MockExamsIndexViewProps {
   learnerEmail: string | null;
   examCode?: ExamCode | null;
   showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
 }
 
 export function MockExamsIndexView({
@@ -42,6 +43,7 @@ export function MockExamsIndexView({
   learnerEmail,
   examCode = null,
   showExamParam = false,
+  openExams,
 }: MockExamsIndexViewProps) {
   const { mocks, activeAttempt, openReviewFlags } = data;
   const resolvedExam: ExamCode = examCode ?? 'ccar-f';
@@ -105,6 +107,7 @@ export function MockExamsIndexView({
         learnerEmail={learnerEmail}
         examCode={resolvedExam}
         showExamParam={effectiveShowExamParam}
+        openExams={openExams}
       />
 
       <main

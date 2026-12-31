@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { MockExamsIndexView } from '@/components/mocks/MockExamsIndexView';
 import {
   resolvePageExam,
@@ -49,26 +50,29 @@ export default async function MockExamsIndexPage(props?: {
   }
 
   const pool = await getDbPool();
-  const { data, examCode, showExamParam } = await withExamVisibilityCache(async () => {
-    const openExamList = await openExams(learner, pool);
-    const resolved = resolvePageExam({
-      viewer: learner,
-      openCourses: openExamList,
-      queryExam: requestedExam,
-    });
-    const examCtx = resolved?.exam ?? null;
-    const includeExamParam =
-      resolved?.showExamParam ?? shouldShowExamParam(openExamList.length);
-    const indexData = await getMockExamsIndexForLearner(pool, learner.learnerId, {
-      ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
-      showExamParam: includeExamParam,
-    });
-    return {
-      data: indexData,
-      examCode: examCtx?.examCode ?? 'ccar-f',
-      showExamParam: includeExamParam,
-    };
-  });
+  const { data, examCode, showExamParam, openCourseOptions } = await withExamVisibilityCache(
+    async () => {
+      const openExamList = await openExams(learner, pool);
+      const resolved = resolvePageExam({
+        viewer: learner,
+        openCourses: openExamList,
+        queryExam: requestedExam,
+      });
+      const examCtx = resolved?.exam ?? null;
+      const includeExamParam =
+        resolved?.showExamParam ?? shouldShowExamParam(openExamList.length);
+      const indexData = await getMockExamsIndexForLearner(pool, learner.learnerId, {
+        ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
+        showExamParam: includeExamParam,
+      });
+      return {
+        data: indexData,
+        examCode: examCtx?.examCode ?? 'ccar-f',
+        showExamParam: includeExamParam,
+        openCourseOptions: toTopNavExamOptions(openExamList),
+      };
+    }
+  );
 
   const renderId = crypto.randomUUID();
   return (
@@ -79,6 +83,7 @@ export default async function MockExamsIndexPage(props?: {
         learnerEmail={learner.email}
         examCode={examCode}
         showExamParam={showExamParam}
+        openExams={openCourseOptions}
       />
     </>
   );

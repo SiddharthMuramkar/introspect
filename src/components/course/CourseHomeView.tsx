@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
 import { CourseHomeSkipRecallControl } from '@/components/course/CourseHomeSkipRecallControl';
@@ -31,6 +31,7 @@ export interface CourseHomeViewProps {
   learnerEmail: string | null;
   examId?: string;
   showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
 }
 
 function deriveRecallExamIdFromCourseHome(data: CourseHomeDTO): string {
@@ -270,6 +271,7 @@ export function CourseHomeView({
   learnerEmail,
   examId,
   showExamParam = false,
+  openExams,
 }: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
   const resolvedExamId = normalizeRecallExamId(
@@ -400,6 +402,7 @@ export function CourseHomeView({
         learnerEmail={learnerEmail}
         examCode={resolvedExamCode}
         showExamParam={effectiveShowExamParam}
+        openExams={openExams}
       />
 
       <main id="main-content" tabIndex={-1} className="page flex-1 py-4 sm:py-9 focus:outline-none">

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
@@ -84,6 +85,7 @@ export default async function TopicDetailPage(props: {
       detail,
       examCode: examCtx.examCode,
       showExamParam,
+      openCourseOptions: toTopNavExamOptions(openCourses),
     };
   });
 
@@ -100,6 +102,7 @@ export default async function TopicDetailPage(props: {
         learnerEmail={learner.email}
         examCode={resolved.examCode}
         showExamParam={resolved.showExamParam}
+        openExams={resolved.openCourseOptions}
       />
     </>
   );
