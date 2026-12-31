@@ -7,6 +7,9 @@ import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
+import { textContrast } from './helpers/text-contrast';
+import { expectWidgetTextReflow } from './helpers/widget-reflow';
+
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
@@ -221,6 +224,11 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await expect(ans.locator('input[type="radio"]')).toBeDisabled();
     }
 
+    await expectWidgetTextReflow(widget);
+
+    await expect(widget.getByText('Read only during this step')).toBeVisible();
+    expect(await textContrast(answerB.getByText('A success with an empty list'))).toBeGreaterThanOrEqual(4.5);
+
     await expect(widget.getByTestId('lab-feedback')).toHaveCount(0);
     await expect(widget.getByTestId('lab-result')).toHaveCount(0);
     await expect(widget.getByTestId('lab-summary')).toHaveCount(0);
@@ -289,6 +297,9 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
     );
     await expect(widget.getByTestId('lab-card-reply_size-other').locator('input')).toBeChecked();
     await expect(factGroups.locator('input:not(:disabled)')).toHaveCount(0);
+    await expect(widget.getByText('Locked for this question')).toBeVisible();
+    const lockedFact = widget.getByTestId('lab-card-reply_size-start');
+    expect(await textContrast(lockedFact.getByText('One reply holds 50 books.'))).toBeGreaterThanOrEqual(4.5);
     await expect(widget.locator('[data-result="right"]')).toHaveCount(0);
     for (const ans of [answerA, answerB, answerC, answerD]) {
       await expect(ans.locator('input[type="radio"]')).toBeEnabled();
@@ -785,6 +796,14 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await authenticateLearner(page, `wos_164_heights_${viewport.width}_${Date.now()}`);
       const widget = await openStep3(page);
 
+      // Revealing feedback can scroll a different card under the previous click. Use the keyboard
+      // to reach each state without triggering the same-spot guard exercised by the mouse test.
+      const chooseCard = async (id: string) => {
+        const option = widget.getByTestId(`lab-card-${id}`).getByRole('radio');
+        await expect(option).toBeEnabled();
+        await option.press('Space');
+      };
+
       const assertHeight = async (stateLabel: string) => {
         await waitForLabIdle(widget);
         await waitTwoFrames(page);
@@ -836,11 +855,11 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       // Phase 1: find open, find wrong, find solved
       await assertHeight('find open');
 
-      await widget.getByTestId('lab-card-reader').click();
+      await chooseCard('reader');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'wrong');
       await assertHeight('find wrong');
 
-      await widget.getByTestId('lab-card-search').click();
+      await chooseCard('search');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'right');
       await assertHeight('find solved');
 
@@ -849,12 +868,12 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await expect(widget.getByTestId('lab-goal')).toContainText('B becomes the best answer');
       await assertHeight('R0 open');
 
-      await widget.getByTestId('lab-card-found-other').click();
+      await chooseCard('found-other');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'wrong');
       await assertHeight('R0 wrong');
       await assertFactsAndBestVisibleTogether('R0 wrong');
 
-      await widget.getByTestId('lab-card-search-other').click();
+      await chooseCard('search-other');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'right');
       await assertHeight('R0 solved');
       await assertFactsAndBestVisibleTogether('R0 solved');
@@ -866,7 +885,7 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       );
       await assertHeight('R1 trick open');
 
-      await widget.getByTestId('lab-card-answer-full').click();
+      await chooseCard('answer-full');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'wrong');
       await assertHeight('R1 trick wrong pick');
 
@@ -875,12 +894,12 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await expect(widget.getByTestId('lab-goal')).toContainText('C becomes the best answer');
       await assertHeight('R2 open');
 
-      await widget.getByTestId('lab-card-search-start').click();
+      await chooseCard('search-start');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'wrong');
       await assertHeight('R2 wrong');
       await assertFactsAndBestVisibleTogether('R2 wrong');
 
-      await widget.getByTestId('lab-card-found-other').click();
+      await chooseCard('found-other');
       await expect(widget.getByTestId('lab-feedback')).toHaveAttribute('data-tone', 'right');
       await assertHeight('R2 solved');
       await assertFactsAndBestVisibleTogether('R2 solved');
@@ -890,13 +909,13 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await expect(widget.getByTestId('lab-goal')).toContainText('D becomes the best answer');
       await assertHeight('R3 open');
 
-      await widget.getByTestId('lab-card-reply_size-start').click();
+      await chooseCard('reply_size-start');
       await expect(widget.getByTestId('lab-summary')).toBeVisible();
       await assertHeight('free with summary (D best)');
       await assertFactsAndBestVisibleTogether('free with summary (D best)');
 
       // Free play switches back to A and back to D stay visible together and bounded
-      await widget.getByTestId('lab-card-search-start').click();
+      await chooseCard('search-start');
       await expect(widget.getByTestId('lab-card-answer-retry')).toHaveAttribute(
         'data-result',
         'right'
@@ -904,7 +923,7 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
       await assertHeight('free (A best)');
       await assertFactsAndBestVisibleTogether('free (A best)');
 
-      await widget.getByTestId('lab-card-search-other').click();
+      await chooseCard('search-other');
       await expect(widget.getByTestId('lab-card-answer-part')).toHaveAttribute(
         'data-result',
         'right'

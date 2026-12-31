@@ -755,12 +755,12 @@ describe('Fix Rounds (#165) — Course Home priority, layout, invariance & overv
     expect(extractElementTextByTestId(html, 'primary-action-cta')).toBe('Go on');
     expect(html).toContain(`href="${activeFixRound.currentStep.href}"`);
 
-    const actionRowMatch = /<div class="action-row">([\s\S]*?)<\/div>/.exec(html);
+    const actionRowMatch = /<div class="[^"]*\baction-row\b[^"]*">([\s\S]*?)<\/div>/.exec(html);
     expect(actionRowMatch).not.toBeNull();
     const actionRowHtml = actionRowMatch![1];
     expect(actionRowHtml).toContain('data-testid="primary-action-cta"');
     expect(actionRowHtml).toContain('data-testid="course-stop-fix-round"');
-    expect(actionRowHtml).toContain('class="btn-quiet"');
+    expect(actionRowHtml).toMatch(/<button[^>]*class="[^"]*\bbtn-quiet\b[^"]*"/);
     expect(stripHtml(actionRowHtml)).toContain('Stop this round');
 
     expect(html).not.toContain('course-home-abandon-confirm-panel');

@@ -851,7 +851,7 @@ export function Sources({ indices }: { indices: unknown }) {
             popoverTarget={SOURCE_CARD_ID}
             data-citation-index={c.index}
             onClick={(e) => onOpenCitation?.(c.index, e.currentTarget)}
-            className="inline-flex min-h-6 items-center text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
+            className="widget-source inline-flex items-center text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
           >
             {c.docTitle}
           </button>
@@ -880,7 +880,7 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
     <section
       aria-label="Note from your tutor"
       data-testid="tutor-widget-note"
-      className="rounded-lg border border-line border-l-2 border-l-accent bg-surface px-4 py-3 text-ui"
+      className="widget-tutor-note rounded-lg border border-line border-l-2 border-l-accent bg-surface px-4 py-3 text-ui"
     >
       <p className="font-semibold text-ink">From your tutor</p>
       {annotation && (

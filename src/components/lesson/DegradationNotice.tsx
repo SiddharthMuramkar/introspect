@@ -23,6 +23,7 @@ export interface DegradationNoticeProps {
   onRetry?: () => void;
   /** Optional dismiss handler for non-blocking notices. */
   onDismiss?: () => void;
+  appearance?: 'default' | 'tutor';
 }
 
 interface NoticeCopy {
@@ -147,6 +148,7 @@ export function DegradationNotice({
   retrying = false,
   onRetry,
   onDismiss,
+  appearance = 'default',
 }: DegradationNoticeProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const waitEndsAtMs = limit && isShortWait(limit) ? limit.endsAtMs : null;
@@ -200,10 +202,22 @@ export function DegradationNotice({
       aria-live={copy.ariaLive}
       data-testid="degradation-notice"
       data-degradation-mode={mode}
-      className={`shrink-0 border-b ${copy.borderClass} bg-surface px-4 py-3 sm:px-6`}
+      className={
+        appearance === 'tutor'
+          ? 'shrink-0 border-b border-line bg-surface px-4 py-2 sm:px-6'
+          : `shrink-0 border-b ${copy.borderClass} bg-surface px-4 py-3 sm:px-6`
+      }
     >
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+      <div
+        className={`mx-auto flex w-full max-w-5xl ${
+          appearance === 'tutor'
+            ? `flex-wrap items-center justify-between gap-x-4 gap-y-1 border-s-2 ps-3 ${
+                copy.role === 'alert' ? 'border-bad/60' : 'border-warn/60'
+              }`
+            : 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+        }`}
+      >
+        <div className={appearance === 'tutor' ? 'min-w-0 flex-[1_1_18rem]' : 'min-w-0'}>
           <p data-testid="degradation-notice-title" className="text-ui font-medium text-ink">
             {copy.title}
           </p>
@@ -225,7 +239,7 @@ export function DegradationNotice({
                 disabled={retrying}
                 onClick={onRetry}
                 data-testid="degradation-notice-retry"
-                className="btn-secondary"
+                className={appearance === 'tutor' ? 'btn-secondary min-h-11 lg:min-h-10' : 'btn-secondary'}
               >
                 {retrying ? 'Retrying…' : 'Retry'}
               </button>
@@ -235,7 +249,7 @@ export function DegradationNotice({
                 type="button"
                 onClick={onDismiss}
                 data-testid="degradation-notice-dismiss"
-                className="btn-quiet"
+                className={appearance === 'tutor' ? 'btn-quiet min-h-11 lg:min-h-10' : 'btn-quiet'}
               >
                 Dismiss
               </button>

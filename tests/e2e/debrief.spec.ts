@@ -2,6 +2,7 @@ import path from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { Pool } from 'pg';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { textContrast } from './helpers/text-contrast';
 
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
@@ -314,7 +315,20 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     }
     const summaryWidget = page.getByTestId('debrief-summary-widget');
     await expect(summaryWidget).toBeVisible();
-    await expect(page.getByTestId('debrief-summary-results-link')).toHaveText('Back to results');
+    if (isMobile) {
+      await expect(page.getByTestId('debrief-summary-title')).toBeVisible();
+      await expect(page.getByTestId('debrief-ungraded-drills-note')).toBeVisible();
+    } else {
+      const title = await page.getByRole('heading', { level: 1 }).innerText();
+      await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(1);
+      await expect(summaryWidget.getByRole('heading', { name: 'Summary', exact: true })).toBeVisible();
+      await expect(page.getByTestId('debrief-ungraded-drills-note')).toBeHidden();
+    }
+    const backToResults = page.getByTestId('debrief-summary-results-link');
+    await expect(backToResults).toHaveText('Back to results');
+    const backTarget = (await backToResults.boundingBox())!;
+    expect(backTarget.width).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
+    expect(backTarget.height).toBeGreaterThanOrEqual(isMobile ? 44 : 40);
     // Verify DebriefSummary fits 700px column & 390px viewport with zero horizontal scroll
     const summaryOverflow = await summaryWidget.evaluate((el) => {
       const prevMax = (el as HTMLElement).style.maxWidth;
@@ -349,6 +363,31 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       await expect(page.getByTestId('workspace-stage-pane')).toHaveAttribute('inert', '');
     }
     await expect(tutorPane).not.toHaveAttribute('inert', '');
+
+    const focusedQuestion = page.getByTestId('debrief-focused-item-card');
+    const collapse = focusedQuestion.getByRole('button', { name: 'Collapse focused question' });
+    if (isMobile) {
+      for (const button of [collapse, focusedQuestion.getByRole('button', { name: 'Clear focused question' })]) {
+        const bounds = await button.boundingBox();
+        expect(bounds!.height).toBeGreaterThanOrEqual(44);
+        expect(bounds!.width).toBeGreaterThanOrEqual(44);
+      }
+    }
+    const details = focusedQuestion.getByRole('region', { name: 'Focused Question 3' });
+    await expect(details).toBeVisible();
+    const hasMoreQuestionText = await details.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    const scrollCue = focusedQuestion.getByText('Scroll for more');
+    if (hasMoreQuestionText) await expect(scrollCue).toBeVisible();
+    await details.focus();
+    await details.press('End');
+    await expect(scrollCue).toBeHidden();
+    await expect(collapse).toBeInViewport();
+    await collapse.press('Enter');
+    const expand = focusedQuestion.getByRole('button', { name: 'Expand focused question' });
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expect(details).toBeHidden();
+    await expand.press('Enter');
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
 
     // A lost connection, truncated stream, or early stop keeps the question with "Try again" (#146)
     const composer = page.locator('#debrief-tutor-composer');
@@ -398,12 +437,48 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     const citPill = page
       .getByTestId('message-assistant')
       .locator('button.citation-pill[data-citation-index="1"]');
-    await expect(citPill).toBeVisible();
-    await citPill.click();
+    const verifiedPill = page.getByTestId('debrief-citations-bar').getByRole('button', { name: /^Source 1:/ });
+    for (const pill of [citPill, verifiedPill]) {
+      await expect(pill).toBeVisible();
+      const target = (await pill.boundingBox())!;
+      const minimum = isMobile ? 44 : 24;
+      expect(target.width).toBeGreaterThanOrEqual(minimum);
+      expect(target.height).toBeGreaterThanOrEqual(minimum);
+      expect(await textContrast(pill)).toBeGreaterThanOrEqual(4.5);
+    }
+
     const sourceCard = page.locator('#source-card');
+    await citPill.click();
     await expect(sourceCard).toBeVisible();
     await expect(sourceCard).toContainText('Claude Agent SDK — Hooks');
     await page.keyboard.press('Escape');
+    await expect(sourceCard).toBeHidden();
+
+    await verifiedPill.focus();
+    await expect(verifiedPill).toHaveCSS('outline-style', 'solid');
+    await verifiedPill.press('Enter');
+    await expect(sourceCard).toBeVisible();
+    await expect(sourceCard.getByRole('link', { name: 'Read official docs' })).toHaveAttribute(
+      'href', /^https:\/\/code\.claude\.com\//
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(sourceCard).toHaveCSS('backdrop-filter', 'none');
+    await expect(sourceCard).toHaveCSS('background-color', /^rgb\(/);
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    await cdp.detach();
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(sourceCard).toHaveCSS('backdrop-filter', 'none');
+    await expect(sourceCard).toHaveCSS('box-shadow', 'none');
+    await page.keyboard.press('Escape');
+    await expect(sourceCard).toBeHidden();
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
+    await verifiedPill.click();
+    await expect(sourceCard).toBeVisible();
+    await page.mouse.click(2, 70);
+    await expect(sourceCard).toBeHidden();
 
     // 6. Complete the ungraded inline ConceptCheck remedial Drill via $0 RPC!
     const ccCard = page.getByTestId('concept-check-card');

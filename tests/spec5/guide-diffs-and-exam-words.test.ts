@@ -111,7 +111,11 @@ import {
   setLithosAdapter,
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
-import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import {
+  createDrainingTestPool,
+  createIsolatedTestDatabase,
+  type IsolatedTestDatabase,
+} from '../helpers/pg-test-db';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const PUBLIC_CONTENT_DIR = path.join(REPO_ROOT, 'content');
@@ -726,6 +730,7 @@ describe('Spec 5 (#187 & #188) — About the Exam SSR, Visitor Gating, Back Rest
 describe('Spec 5 (#187 & #188) — Real Postgres End-to-End Verification', () => {
   let db: IsolatedTestDatabase;
   let pool: Pool;
+  let closeTestPool: () => Promise<void>;
   const savedEnv = ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'APP_ORIGIN'].map(
     (name) => [name, process.env[name]] as const
   );
@@ -739,7 +744,7 @@ describe('Spec 5 (#187 & #188) — Real Postgres End-to-End Verification', () =>
     const mig = await runMigrations({ connectionString: db.connectionString });
     expect(mig.applied).toContain('0032_guide_diffs_and_exam_words.sql');
 
-    pool = new Pool({ connectionString: db.connectionString });
+    ({ pool, close: closeTestPool } = createDrainingTestPool(db.connectionString));
 
     await publishRelease({
       dir: LOOK_LOCK_DIR,
@@ -764,7 +769,7 @@ describe('Spec 5 (#187 & #188) — Real Postgres End-to-End Verification', () =>
 
   afterAll(async () => {
     await closeDbPools();
-    await pool.end();
+    await closeTestPool();
     for (const [name, value] of savedEnv) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

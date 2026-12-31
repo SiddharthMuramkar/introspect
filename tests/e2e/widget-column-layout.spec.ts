@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 import { createMilestone1WithSimulators } from './helpers/milestone1-simulators';
@@ -61,6 +62,89 @@ async function assertNoSidewaysScrollOutsideCodeBlocks(
   });
 
   expect(offenders, `${label} had sideways scroll / overflow outside code blocks`).toEqual([]);
+}
+
+async function assertWidgetPresentation(widget: Locator, minTarget: number) {
+  const { problems, samples } = await widget.evaluate((root, minTarget) => {
+    const problems: string[] = [];
+    const samples: { label: string; foreground: number[]; background: number[] }[] = [];
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const clear = () => context.clearRect(0, 0, 1, 1);
+    const draw = (color: string) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data;
+    };
+    const describe = (element: Element) =>
+      element.getAttribute('data-testid') ?? element.textContent?.trim().slice(0, 60) ?? element.tagName;
+    const visible = (element: Element) =>
+      element.getBoundingClientRect().height > 0 &&
+      !element.closest('.sr-only, [aria-hidden="true"]');
+
+    for (const target of root.querySelectorAll('button, summary, label:has(> input)')) {
+      if (!visible(target)) continue;
+      const rect = target.getBoundingClientRect();
+      if (rect.height < minTarget || rect.width < minTarget) {
+        problems.push(`${describe(target)} target is ${rect.width} × ${rect.height}`);
+      }
+    }
+
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      if (!visible(element) || element.namespaceURI !== root.namespaceURI) continue;
+      const style = getComputedStyle(element);
+      if (style.backdropFilter !== 'none' || Number(style.opacity) < 1) {
+        problems.push(`${describe(element)} has backdrop blur or reduced opacity`);
+      }
+      if (![...element.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim())) {
+        continue;
+      }
+      const backgrounds: string[] = [];
+      for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
+        const background = getComputedStyle(ancestor).backgroundColor;
+        clear();
+        const alpha = draw(background)[3];
+        if (alpha === 0) continue;
+        backgrounds.unshift(background);
+        if (alpha === 255) break;
+      }
+      clear();
+      let background = new Uint8ClampedArray(4);
+      for (const layer of backgrounds) background = draw(layer);
+      samples.push({
+        label: describe(element),
+        foreground: Array.from(draw(style.color)),
+        background: Array.from(background),
+      });
+    }
+    return { problems, samples };
+  }, minTarget);
+  for (const { label, foreground, background } of samples) {
+    const contrast = contrastRatio(foreground, background);
+    if (background[3] !== 255 || contrast < 4.5) {
+      problems.push(`${label} text contrast is ${contrast.toFixed(2)}:1`);
+    }
+  }
+  expect(problems).toEqual([]);
+
+  const spacing = await widget.page().addStyleTag({ content: `
+    html { font-size: 200%; }
+    .teaching-widget * {
+      line-height: 1.5 !important;
+      letter-spacing: 0.12em !important;
+      word-spacing: 0.16em !important;
+    }
+    .teaching-widget p { margin-bottom: 2em !important; }
+  ` });
+  try {
+    await assertNoSidewaysScrollOutsideCodeBlocks(widget, 'Teaching widget at 200% text size with adjusted spacing');
+  } finally {
+    await spacing.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+  }
 }
 
 async function assertNoBannedVisibleText(widget: Locator, label: string): Promise<void> {
@@ -434,6 +518,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       .getByTestId('lesson-surface-inline_cc_code_t64')
       .getByTestId('concept-check-card');
     await expect(ccCard).toBeVisible();
+    await assertWidgetPresentation(ccCard, isMobile ? 44 : 40);
     await expect(ccCard.locator('.btn-primary')).toHaveCount(1);
     await expect(ccCard.getByTestId('concept-check-submit')).toHaveText('Check answer');
     await expect(ccCard.getByTestId('concept-check-ungraded-badge')).toContainText(
@@ -447,6 +532,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       .getByTestId('lesson-surface-stage_arch_6box_t64')
       .getByTestId('architecture-diagram-widget');
     await expect(archWidget).toBeVisible();
+    await assertWidgetPresentation(archWidget, isMobile ? 44 : 40);
     // Tutor-opened extra widgets keep their built-in title header (#87)
     await expect(archWidget.locator('h3')).toContainText('Model-Driven Agentic Loop Control Flow');
 
@@ -492,8 +578,24 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     expect(edgeStyles.backText).toContain('Returns to Agentic Loop Harness');
 
     // Select a box (Tool Executor), read what it does, and press the one "Ask about this" button
-    await archWidget.getByTestId('arch-node-tool_runner').click();
+    const diagramRequests: string[] = [];
+    const trackDiagramRequest = (request: { resourceType(): string; url(): string }) => {
+      if (['fetch', 'xhr'].includes(request.resourceType())) diagramRequests.push(request.url());
+    };
+    page.on('request', trackDiagramRequest);
+    const toolNode = archWidget.getByTestId('arch-node-tool_runner');
+    await toolNode.focus();
+    await toolNode.press('Enter');
+    await expect(toolNode).toBeFocused();
     await expect(archWidget.getByTestId('architecture-inspector')).toContainText('Tool Executor');
+    await expect(archWidget.getByTestId('architecture-inspector-live')).toContainText('Tool Executor');
+    expect(diagramRequests).toEqual([]);
+    page.off('request', trackDiagramRequest);
+    await assertWidgetPresentation(archWidget, isMobile ? 44 : 40);
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(toolNode).toHaveCSS('outline-style', 'solid');
+    await expect(archWidget.locator('[data-edge-direction="back"]').first()).toHaveCSS('border-top-style', 'dashed');
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference' });
     await expect(archWidget.getByTestId('architecture-ask-about-selected')).toHaveText(
       'Ask about this'
     );
@@ -548,6 +650,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       .getByTestId('lesson-surface-stage_scn_walk_t64')
       .getByTestId('scenario-walkthrough-widget');
     await expect(scnWidget).toBeVisible();
+    await assertWidgetPresentation(scnWidget, isMobile ? 44 : 40);
     await expect(scnWidget.locator('.btn-primary')).toHaveCount(1);
     await expect(scnWidget.getByTestId('scenario-commit-choice')).toHaveText('Choose');
     await assertNoSidewaysScrollOutsideCodeBlocks(scnWidget, 'ScenarioWalkthrough');
@@ -575,6 +678,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       .getByTestId('lesson-surface-stage_sim_hook_t64')
       .getByTestId('simulation-lab-widget');
     await expect(simWidget).toBeVisible();
+    await assertWidgetPresentation(simWidget, isMobile ? 44 : 40);
     await expect(simWidget.locator('.btn-primary')).toHaveCount(1);
     // Hook labs show only the rule settings, so their one main button checks the rules.
     await expect(simWidget.getByTestId('sim-run-config-button')).toHaveText('Check rules');

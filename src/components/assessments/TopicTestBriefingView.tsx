@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import {
+  assessmentActionRow,
+  assessmentIntervention,
+  assessmentPolicyBand,
+  assessmentQuietAction,
+} from './assessment-presentation';
+import { UnassistedPolicyRow } from './UnassistedPolicyRow';
 import { useRouter } from 'next/navigation';
 import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
 import {
@@ -558,12 +565,12 @@ export function TopicTestBriefingView({
     <main
       id="main-content"
       tabIndex={-1}
-      className="page flex-1 py-10 sm:py-14 focus:outline-none"
+      className="page flex-1 py-6 sm:py-9 focus:outline-none"
     >
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
-        <ol className="flex flex-wrap items-center gap-2">
+        <ol className="flex flex-wrap items-baseline gap-x-2">
           <li>
-            <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
+            <Link href="/course" className={assessmentQuietAction}>
               Course
             </Link>
           </li>
@@ -571,7 +578,7 @@ export function TopicTestBriefingView({
           <li>
             <Link
               href={`/topics/${encodeURIComponent(topicId)}`}
-              className="hover:text-ink hover:underline underline-offset-4"
+              className={assessmentQuietAction}
             >
               {topicLabel}
             </Link>
@@ -595,30 +602,23 @@ export function TopicTestBriefingView({
           {initialBriefing.title}
         </h1>
 
-        <div className="panel mt-7 p-5">
-          <dl className="grid grid-cols-1 gap-4 tabular-nums sm:grid-cols-3">
-            <div>
-              <dt className="text-note text-ink-faint">Questions</dt>
-              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">
-                {initialBriefing.questionCount}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-note text-ink-faint">Timing</dt>
-              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">Untimed</dd>
-            </div>
-            <div>
-              <dt className="text-note text-ink-faint">Target</dt>
-              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">80%</dd>
-            </div>
-          </dl>
-          <p
-            data-testid="briefing-policy-summary"
-            className="mt-4 border-t border-line pt-4 text-ui text-ink-muted"
-          >
-            {initialBriefing.unassistedPolicySummary}
-          </p>
-        </div>
+        <dl className={assessmentPolicyBand}>
+          <div className="min-w-[min(100%,5.5rem)] flex-1">
+            <dt className="text-note text-ink-faint">Questions</dt>
+            <dd className="mt-1 text-body font-medium text-ink">
+              {initialBriefing.questionCount}
+            </dd>
+          </div>
+          <div className="min-w-[min(100%,5.5rem)] flex-1">
+            <dt className="text-note text-ink-faint">Timing</dt>
+            <dd className="mt-1 text-body font-medium text-ink">Untimed</dd>
+          </div>
+          <div className="min-w-[min(100%,5.5rem)] flex-1">
+            <dt className="text-note text-ink-faint">Target</dt>
+            <dd className="mt-1 text-body font-medium text-ink">80%</dd>
+          </div>
+          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} testId="briefing-policy-summary" />
+        </dl>
 
         {wouldBePractice && !isActiveAttemptGate && (
           <p
@@ -634,7 +634,7 @@ export function TopicTestBriefingView({
           <div
             role="alert"
             data-testid="briefing-error"
-            className="panel mt-6 border-l-2 border-l-bad p-4 text-ui text-bad"
+            className={`${assessmentIntervention} mt-5 border-s-bad text-ui text-bad`}
           >
             {errorMessage}
           </div>
@@ -645,7 +645,7 @@ export function TopicTestBriefingView({
           <section
             aria-label={isThisTestRunning ? 'Running topic test' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
-            className="panel mt-8 border-l-2 border-l-warn p-6"
+            className={`${assessmentIntervention} mt-6 border-s-warn`}
           >
             {isThisTestRunning ? (
               <h2 className="text-title text-ink">
@@ -664,7 +664,7 @@ export function TopicTestBriefingView({
               </>
             )}
 
-            <div className="action-row mt-5">
+            <div className={`${assessmentActionRow} mt-4`}>
               <Link
                 href={activeAttempt.resumeUrl}
                 data-testid="gate-resume-attempt"
@@ -678,7 +678,7 @@ export function TopicTestBriefingView({
                   type="button"
                   onClick={() => setAbandonConfirmOpen(true)}
                   data-testid="gate-abandon-trigger"
-                  className="btn-quiet"
+                  className={assessmentQuietAction}
                 >
                   Abandon active attempt
                 </button>
@@ -688,13 +688,13 @@ export function TopicTestBriefingView({
             {abandonConfirmOpen && (
               <div
                 data-testid="gate-abandon-confirm-panel"
-                className="mt-5 border-t border-line pt-4"
+                className="mt-4 border-t border-line pt-3"
               >
                 <p className="text-ui text-ink-muted">
                   Abandoning ends this attempt now and unlocks the Tutor. No answers, explanations,
                   history, or progress will be saved.
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-3">
+                <div className={`${assessmentActionRow} mt-3`}>
                   <button
                     type="button"
                     disabled={abandonBusy}
@@ -710,7 +710,7 @@ export function TopicTestBriefingView({
                     disabled={abandonBusy}
                     onClick={() => setAbandonConfirmOpen(false)}
                     data-testid="gate-abandon-cancel"
-                    className="btn-quiet"
+                    className={assessmentQuietAction}
                   >
                     Cancel
                   </button>
@@ -725,7 +725,7 @@ export function TopicTestBriefingView({
           <section
             aria-label="Active Tutor reply gate"
             data-testid="tutor-active-gate"
-            className="panel mt-8 border-l-2 border-l-warn p-6"
+            className={`${assessmentIntervention} mt-6 border-s-warn`}
           >
             <h2 className="text-title text-ink">
               A Tutor reply is currently in progress
@@ -741,7 +741,7 @@ export function TopicTestBriefingView({
                   Waiting for your Tutor reply to finish… When it completes, a manual Start now
                   button will appear (this test will never start automatically).
                 </p>
-                <div className="action-row">
+                <div className={assessmentActionRow}>
                   <button
                     type="button"
                     disabled={startBusy || checkingStartOutcome}
@@ -755,14 +755,14 @@ export function TopicTestBriefingView({
                     type="button"
                     onClick={() => void checkGateStatus()}
                     data-testid="gate-check-now"
-                    className="btn-quiet"
+                    className={assessmentQuietAction}
                   >
                     Check status
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="action-row mt-5">
+              <div className={`${assessmentActionRow} mt-4`}>
                 <button
                   type="button"
                   disabled={startBusy || checkingStartOutcome}
@@ -794,14 +794,14 @@ export function TopicTestBriefingView({
           <section
             aria-label="Ready to start"
             data-testid="gate-ready-panel"
-            className="panel mt-8 border-l-2 border-l-ok p-6"
+            className={`${assessmentIntervention} mt-6 border-s-ok`}
           >
             <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
               No Tutor reply is running. Click Start now whenever you are ready to begin the topic
               test.
             </p>
-            <div className="action-row mt-5">
+            <div className={`${assessmentActionRow} mt-4`}>
               <button
                 type="button"
                 disabled={startBusy || checkingStartOutcome}
@@ -811,7 +811,7 @@ export function TopicTestBriefingView({
               >
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
-              <Link href={`/topics/${encodeURIComponent(topicId)}`} className="btn-quiet">
+              <Link href={`/topics/${encodeURIComponent(topicId)}`} className={assessmentQuietAction}>
                 Back to topic
               </Link>
             </div>
@@ -820,7 +820,7 @@ export function TopicTestBriefingView({
 
         {/* Default Ready CTA */}
         {!isActiveAttemptGate && !isTutorTurnGate && !isReadyManualStart && (
-          <div className="action-row mt-8">
+          <div className={`${assessmentActionRow} mt-6`}>
             <button
               type="button"
               disabled={startBusy || checkingStartOutcome}
@@ -830,7 +830,7 @@ export function TopicTestBriefingView({
             >
               {startBusy ? 'Starting topic test…' : 'Start topic test'}
             </button>
-            <Link href={`/topics/${encodeURIComponent(topicId)}`} className="btn-quiet">
+            <Link href={`/topics/${encodeURIComponent(topicId)}`} className={assessmentQuietAction}>
               Back to topic
             </Link>
           </div>
@@ -841,7 +841,7 @@ export function TopicTestBriefingView({
       <section
         aria-labelledby="past-attempts-heading"
         data-testid="briefing-history-section"
-        className="mt-14 max-w-3xl border-t border-line pt-10"
+        className="mt-10 max-w-3xl"
       >
         <h2 id="past-attempts-heading" className="text-title text-ink">
           Past attempts
@@ -855,12 +855,12 @@ export function TopicTestBriefingView({
             No submitted attempts yet.
           </p>
         ) : (
-          <ul className="mt-5 divide-y divide-line border-y border-line">
+          <ul className="mt-4 divide-y divide-line border-y border-line">
             {briefing.pastAttempts.map((item) => (
               <li
                 key={item.attemptId}
                 data-testid={`history-attempt-${item.attemptId}`}
-                className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
@@ -896,14 +896,14 @@ export function TopicTestBriefingView({
                     {item.isPractice && (
                       <span
                         data-testid={`briefing-practice-tag-${item.attemptId}`}
-                        className="tag ml-2"
+                        className="ml-2 font-medium text-ink-muted"
                       >
                         Practice
                       </span>
                     )}
                   </p>
                 </div>
-                <Link href={item.resultsUrl} className="btn-quiet shrink-0">
+                <Link href={item.resultsUrl} className={assessmentQuietAction}>
                   View results
                 </Link>
               </li>

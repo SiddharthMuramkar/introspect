@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { contrastRatio } from './helpers/text-contrast';
 
 interface Rgba {
   r: number;
@@ -7,8 +8,12 @@ interface Rgba {
   a: number;
 }
 
-async function measureContrastRatio(page: Page, selector: string): Promise<number> {
-  return page.evaluate((sel) => {
+async function measureContrastRatio(
+  page: Page,
+  selector: string,
+  foreground: 'color' | 'borderTopColor' = 'color'
+): Promise<number> {
+  const { fg, bg } = await page.evaluate(({ selector, foreground }) => {
     function parseRgba(input: string): Rgba {
       const m = input.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i);
       if (!m) return { r: 0, g: 0, b: 0, a: 0 };
@@ -30,33 +35,92 @@ async function measureContrastRatio(page: Page, selector: string): Promise<numbe
       return parseRgba(getComputedStyle(document.body).backgroundColor);
     }
 
-    function luminance({ r, g, b }: Rgba): number {
-      const channels = [r, g, b].map((c) => {
-        const s = c / 255;
-        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-      });
-      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-    }
-
-    const el = document.querySelector(sel);
-    if (!el) throw new Error(`Element not found for contrast check: ${sel}`);
-    const fg = parseRgba(getComputedStyle(el).color);
+    const el = document.querySelector(selector);
+    if (!el) throw new Error(`Element not found for contrast check: ${selector}`);
+    const fg = parseRgba(getComputedStyle(el)[foreground]);
     const bg = effectiveBg(el);
-    const l1 = luminance(fg);
-    const l2 = luminance(bg);
-    const lighter = Math.max(l1, l2);
-    const darker = Math.min(l1, l2);
-    return (lighter + 0.05) / (darker + 0.05);
-  }, selector);
+    return { fg: [fg.r, fg.g, fg.b], bg: [bg.r, bg.g, bg.b] };
+  }, { selector, foreground });
+  return contrastRatio(fg, bg);
 }
 
 test.describe('Foundation landing page, settled chrome, accessibility & sign-out draft purge', () => {
+  test('the visitor header stays readable over scrolled content and respects display preferences', async ({
+    page,
+  }) => {
+    await page.goto('/course/overview');
+
+    const header = page.getByRole('banner');
+    const overview = header.getByRole('link', { name: 'About the exam' });
+    await expect(overview).toHaveAttribute('aria-current', 'page');
+    await expect(header).toHaveCSS('position', 'sticky');
+    expect((await header.boundingBox())?.height).toBe(56);
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await expect(page.locator('html')).toHaveCSS('scroll-padding-top', '56px');
+
+    const activeRail = await overview.evaluate((el) => ({
+      color: getComputedStyle(el, '::after').backgroundColor,
+      thickness: Number.parseFloat(getComputedStyle(el, '::after').blockSize),
+    }));
+    expect(activeRail.thickness).toBeGreaterThanOrEqual(2);
+
+    // Scroll a solid light element behind the sticky header to test the maximum glare case.
+    const scrollTarget = 250;
+    await page.evaluate((scrollTarget) => {
+      const content = document.createElement('div');
+      content.style.cssText =
+        `position: absolute; inset: 12rem 0 auto; height: calc(100vh + ${scrollTarget}px); background: white`;
+      document.body.append(content);
+      window.scrollTo(0, scrollTarget);
+    }, scrollTarget);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(scrollTarget - 5);
+    const screenshot = await page.screenshot({ scale: 'css' });
+    const overLight = await page.evaluate(async ({ png, rail }) => {
+      const image = new Image();
+      image.src = png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const backdrop = ctx.getImageData(10, 28, 1, 1).data;
+      const overview = document.querySelector('header a[aria-current="page"]')!;
+      function sample(color: string) {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      }
+      return {
+        backdrop: Array.from(backdrop),
+        text: sample(getComputedStyle(overview).color),
+        rail: sample(rail),
+      };
+    }, { png: `data:image/png;base64,${screenshot.toString('base64')}`, rail: activeRail.color });
+    expect(overLight.backdrop[0]).toBeGreaterThan(32);
+    expect(contrastRatio(overLight.text, overLight.backdrop)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(overLight.rail, overLight.backdrop)).toBeGreaterThanOrEqual(3);
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+
+    await cdp.detach();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    await expect(header).toHaveCSS('box-shadow', 'none');
+  });
+
   test('signed-out / renders the landing page with settled dark tokens, WCAG AA contrast, keyboard focus, and zero overflow', async ({
     page,
   }) => {
     await page.goto('/');
 
-    // Visual tokens: Editorial Obsidian canvas #0d0f12, single filled primary CTA #eef0f4 -> #0d0f12, Hanken Grotesk h1
+    // Graphite canvas, porcelain primary action, and Hanken Grotesk display type.
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bodyBg).toBe('rgb(13, 15, 18)');
 
@@ -83,7 +147,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       bg: getComputedStyle(el).backgroundColor,
       fg: getComputedStyle(el).color,
     }));
-    expect(ctaColors.bg).toBe('rgb(238, 240, 244)');
+    expect(ctaColors.bg).toBe('rgb(241, 240, 236)');
     expect(ctaColors.fg).toBe('rgb(13, 15, 18)');
 
     // CCA-F Course content present, zero prototype model/effort selectors
@@ -132,6 +196,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     const supportBox = await supportLink.boundingBox();
     const viewportWidth = page.viewportSize()?.width ?? 1280;
     expect(supportBox).not.toBeNull();
+    if (viewportWidth < 640) expect(supportBox!.height).toBeGreaterThanOrEqual(44);
     expect(supportBox!.x).toBeGreaterThanOrEqual(0);
     expect(supportBox!.x + supportBox!.width).toBeLessThanOrEqual(viewportWidth);
     await supportLink.focus();
@@ -161,6 +226,103 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await expect(tutorResponse).toContainText(
       'A customer wants a refund. Claude asks for the order, your code looks it up, and Claude sees it was already refunded. So it skips the refund and replies.'
     );
+  });
+
+  test('sign-in fields and recovery controls stay legible and usable across display preferences', async ({ page }) => {
+    await page.goto('/sign-in');
+    for (const selector of ['label[for="email"]', '#email', 'a[href="/forgot-password"]']) {
+      expect(await measureContrastRatio(page, selector)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(await measureContrastRatio(page, '#email', 'borderTopColor')).toBeGreaterThanOrEqual(3);
+
+    const email = page.getByLabel('Email', { exact: true });
+    const password = page.getByLabel('Password', { exact: true });
+    const toggle = page.getByRole('button', { name: 'Show password' });
+    const recoveryLink = page.getByRole('link', { name: 'Forgot password?' });
+    const passwordId = await password.getAttribute('id');
+    await expect(toggle).toHaveAttribute('aria-controls', passwordId!);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await toggle.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+
+    await email.focus();
+    await page.keyboard.press('Tab');
+    await expect(password).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('Tab');
+    await expect(recoveryLink).toBeFocused();
+
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(email).toHaveCSS('backdrop-filter', 'none');
+    await expect(email).toHaveCSS('box-shadow', 'none');
+    await expect(email).toHaveCSS('border-top-width', '1px');
+    await expect(recoveryLink).toHaveCSS('outline-width', '2px');
+    const style = await email.evaluate((input) => ({
+      background: getComputedStyle(input).backgroundColor,
+      fontSize: Number.parseFloat(getComputedStyle(input).fontSize),
+      rootFontSize: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    }));
+    expect(style.background).toMatch(/^rgb\(/);
+    expect(style.fontSize).toBeGreaterThanOrEqual(style.rootFontSize);
+  });
+
+  test('the missing page focuses its recovery content and offers usable navigation', async ({ page }) => {
+    const response = await page.goto('/unavailable-page-299');
+    expect(response?.status()).toBe(404);
+    const main = page.getByRole('main', { name: 'Page not found' });
+    await expect(main.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expect(main).toBeFocused();
+    await expect(main).toHaveAttribute('id', 'main-content');
+    await expect(main).toHaveCSS('outline-style', 'none');
+    const actions = [
+      main.getByRole('link', { name: 'Go to home page' }),
+      main.getByRole('link', { name: 'Go to Course' }),
+    ];
+    await expect(actions[0]).toHaveAttribute('href', '/');
+    await expect(actions[1]).toHaveAttribute('href', '/course');
+    const minimumTarget = (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))
+      ? 44
+      : 40;
+    for (const action of actions) {
+      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(minimumTarget);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width + 1
+    );
+    await page.keyboard.press('Tab');
+    await expect(actions[0]).toBeFocused();
+    await expect(actions[0]).toHaveCSS('outline-width', '2px');
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.getByRole('link', { name: 'Skip to main content' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(main).toBeFocused();
+    await expect(main).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await expect(actions[0]).toBeFocused();
+    await expect(actions[0]).toHaveCSS('outline-width', '2px');
+  });
+
+  test('landing and recovery actions reflow at 200% text size with custom spacing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ['/', '/unavailable-page-299']) {
+      await page.goto(path);
+      const scrollWidth = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const readerStyles = new CSSStyleSheet();
+        readerStyles.replaceSync(`
+          html { font-size: 200%; }
+          main * { line-height: 1.5; letter-spacing: 0.12em; word-spacing: 0.16em; }
+          main p { margin-block-end: 2em; }
+        `);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, readerStyles];
+        return document.documentElement.scrollWidth;
+      });
+      expect(scrollWidth).toBeLessThanOrEqual(391);
+      await expect(page.locator('main .btn-primary')).toBeVisible();
+    }
   });
 
   test('signed-in chrome renders slim h-14 TopNav with zero sidebars/bottom-bars, zero model toggles, and sign-out invalidates session & purges browser drafts', async ({
@@ -268,10 +430,17 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     // Keyboard Escape closes the account popover and returns focus, then reopen and Sign out
     const accountBtn = page.getByRole('button', { name: 'Account' });
     const accountMenu = page.getByTestId('account-menu');
+    const accountTarget = await accountBtn.boundingBox();
+    expect(accountTarget?.height).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
+    expect(accountTarget?.width).toBeGreaterThanOrEqual(isPhone ? 44 : 40);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await accountBtn.focus();
     await page.keyboard.press('Enter');
     await expect(accountMenu).toBeVisible();
     await expect(accountMenu).toContainText(email);
+    await expect(accountMenu).toHaveCSS('opacity', '1');
+    await expect(accountMenu).toHaveCSS('transition-property', 'all');
+    await expect(accountBtn).toHaveCSS('transition-duration', '0.12s, 0.12s, 0.12s');
     const menuOverview = accountMenu.getByRole('link', { name: 'About the exam' });
     if (isPhone) {
       await expect(menuOverview).toHaveAttribute('href', '/course/overview');

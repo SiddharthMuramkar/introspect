@@ -1,5 +1,10 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
+import {
+  assessmentDisclosureChevron,
+  assessmentDisclosureSummary,
+  assessmentQuietAction,
+} from '@/components/assessments/assessment-presentation';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import {
@@ -79,7 +84,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
         id="main-content"
         tabIndex={-1}
         data-testid="mock-exams-index-view"
-        className="page flex-1 py-8 sm:py-10 focus:outline-none"
+        className="page flex-1 py-7 sm:py-8 focus:outline-none"
       >
         <section aria-labelledby="mocks-index-headline" className="max-w-3xl">
           <h1
@@ -92,7 +97,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
             Four full-length practice exams. Each is 60 questions in 120 minutes, without the Tutor.
           </p>
 
-          <div className="mt-6">
+          <div className="mt-5">
             <Link
               href={primaryCta.href}
               data-testid="mocks-index-primary-cta"
@@ -111,8 +116,8 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           </div>
         </section>
 
-        <section aria-label="Mock exams list" className="mt-8 max-w-3xl">
-          <ul className="space-y-2.5">
+        <section aria-label="Mock exams list" className="mt-6 max-w-3xl">
+          <ul className="divide-y divide-line border-y border-line">
             {mocks.map((mock) => {
               const plainTitle = formatMockExamName({
                 displayOrder: mock.displayOrder,
@@ -121,22 +126,22 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                 rawTitle: mock.title,
               });
               const taken = mock.firstAttempt !== null;
-              const cardActiveAttempt =
+              const rowActiveAttempt =
                 mock.activeAttempt ??
                 (activeAttempt &&
                 activeAttempt.formKind === 'mock_exam' &&
                 activeAttempt.formId === mock.formId
                   ? activeAttempt
                   : null);
-              const isActiveCard = cardActiveAttempt !== null;
-              const isNext = !isActiveCard && highlightedNextMockId === mock.formId;
-              const isSingleLinkRow = !taken && !isActiveCard;
+              const isActiveRow = rowActiveAttempt !== null;
+              const isNext = !isActiveRow && highlightedNextMockId === mock.formId;
+              const isSingleLinkRow = !taken && !isActiveRow;
               const scenarioLine = formatMockExamScenarioLine(
                 scenarioAnalysis.scenariosByFormId.get(mock.formId) ?? []
               );
-              const resumeHref = cardActiveAttempt
-                ? cardActiveAttempt.resumeUrl ||
-                  `/attempts/${encodeURIComponent(cardActiveAttempt.attemptId)}`
+              const resumeHref = rowActiveAttempt
+                ? rowActiveAttempt.resumeUrl ||
+                  `/attempts/${encodeURIComponent(rowActiveAttempt.attemptId)}`
                 : mock.href;
 
               if (isSingleLinkRow) {
@@ -145,20 +150,19 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                     key={mock.formId}
                     data-testid={`mock-index-card-${mock.formId}`}
                     data-suggested={isNext ? 'true' : undefined}
-                    className="rounded-xl border border-line bg-surface transition-colors"
                   >
                     <Link
                       href={mock.href}
                       aria-label={`Open ${plainTitle.toLowerCase()}`}
-                      className="group block rounded-xl px-4 py-3.5 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="group block cursor-pointer py-3 hover:bg-surface focus-visible:bg-surface focus-visible:outline-offset-[-2px]"
                     >
-                      <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-                        <span className="text-body font-medium text-ink transition-colors group-hover:text-accent group-hover:underline underline-offset-4">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+                        <span className="text-body font-semibold text-ink tabular-nums group-hover:text-accent group-hover:underline group-focus-visible:underline underline-offset-4">
                           {plainTitle}
                         </span>
                         <span
                           data-testid={`mock-index-open-${mock.formId}`}
-                          className="btn-quiet shrink-0"
+                          className="shrink-0 text-ui font-medium text-accent group-hover:underline group-focus-visible:underline underline-offset-4"
                         >
                           Open
                         </span>
@@ -180,30 +184,30 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                 <li
                   key={mock.formId}
                   data-testid={`mock-index-card-${mock.formId}`}
-                  className="rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors"
+                  className="py-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                       <Link
                         href={mock.href}
-                        className="text-body font-medium text-ink transition-colors hover:text-accent hover:underline underline-offset-4"
+                        className={`${assessmentQuietAction} text-body font-semibold text-ink tabular-nums`}
                       >
                         {plainTitle}
                       </Link>
-                      {cardActiveAttempt && (
+                      {rowActiveAttempt && (
                         <>
                           <span
                             data-testid={`mock-index-in-progress-${mock.formId}`}
-                            className="tag text-warn"
+                            className="text-note font-medium text-warn"
                           >
                             In progress
                           </span>
-                          {typeof cardActiveAttempt.remainingSeconds === 'number' && (
+                          {typeof rowActiveAttempt.remainingSeconds === 'number' && (
                             <span
                               data-testid={`mock-index-remaining-${mock.formId}`}
                               className="text-note text-ink-muted tabular-nums"
                             >
-                              {formatRemainingTime(cardActiveAttempt.remainingSeconds)}
+                              {formatRemainingTime(rowActiveAttempt.remainingSeconds)}
                             </span>
                           )}
                         </>
@@ -232,23 +236,23 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-x-4">
                       {mock.firstAttempt && (
                         <Link
                           href={mock.firstAttempt.resultsUrl}
                           data-testid={`mock-index-first-results-${mock.formId}`}
                           aria-label={`Results for ${plainTitle.toLowerCase()}`}
-                          className="btn-quiet"
+                          className={assessmentQuietAction}
                         >
                           Results
                         </Link>
                       )}
-                      {cardActiveAttempt ? (
+                      {rowActiveAttempt ? (
                         <Link
                           href={resumeHref}
                           data-testid={`mock-index-open-${mock.formId}`}
                           aria-label={`Resume ${plainTitle.toLowerCase()}`}
-                          className="btn-quiet"
+                          className={assessmentQuietAction}
                         >
                           Resume
                         </Link>
@@ -257,7 +261,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                           href={mock.href}
                           data-testid={`mock-index-open-${mock.formId}`}
                           aria-label={`Open ${plainTitle.toLowerCase()}`}
-                          className="btn-quiet"
+                          className={assessmentQuietAction}
                         >
                           Open
                         </Link>
@@ -277,18 +281,18 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                   {mock.firstAttempt && mock.firstAttempt.domainBreakdown.length > 0 && (
                     <details
                       data-testid={`mock-index-area-scores-${mock.formId}`}
-                      className="group mt-2.5 border-t border-line pt-1"
+                      className="group mt-1"
                     >
-                      <summary className="flex min-h-11 items-center justify-between gap-2 rounded-md py-2 text-note text-ink-muted select-none list-none hover:text-ink sm:min-h-8 sm:py-1 [&::-webkit-details-marker]:hidden">
+                      <summary className={`${assessmentDisclosureSummary} text-note text-ink-muted`}>
                         <span>Scores by exam area</span>
                         <ChevronDown
                           aria-hidden="true"
-                          className="size-3.5 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                          className={assessmentDisclosureChevron}
                         />
                       </summary>
                       <ul
                         aria-label={`${plainTitle} exam area scores`}
-                        className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-3 pb-1 text-note sm:grid-cols-2"
+                        className="grid gap-x-8 gap-y-4 border-t border-line py-3 text-note sm:grid-cols-2"
                       >
                         {mock.firstAttempt.domainBreakdown.map((d) => {
                           const plainLine = getExamDomainPlainLine(d.domainId);
@@ -312,10 +316,10 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                               )}
                               <div
                                 aria-hidden="true"
-                                className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-raised"
+                                className="mt-1.5 h-1 w-full overflow-hidden bg-raised"
                               >
                                 <div
-                                  className={`h-full rounded-full ${getScoreBarClass(
+                                  className={`h-full ${getScoreBarClass(
                                     d.accuracyPct
                                   )}`}
                                   style={{ width: `${pctWidth}%` }}
@@ -334,24 +338,24 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
         </section>
 
         {openReviewFlags.length > 0 && (
-          <section aria-label="What to review" className="mt-8 max-w-3xl">
+          <section aria-label="What to review" className="mt-6 max-w-3xl">
             <details
               data-testid="mocks-index-open-flags"
-              className="group panel"
+              className="group border-y border-line"
             >
-              <summary className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-5 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
-                <span className="inline-flex items-center gap-2.5">
+              <summary className={assessmentDisclosureSummary}>
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
                   <span>What to review</span>
-                  <span className="tag text-warn tabular-nums">
+                  <span className="text-note text-ink-muted tabular-nums">
                     {openReviewFlags.length}
                   </span>
                 </span>
                 <ChevronDown
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                  className={assessmentDisclosureChevron}
                 />
               </summary>
-              <ul className="divide-y divide-line border-t border-line px-5 pb-1">
+              <ul className="divide-y divide-line border-t border-line pb-1">
                 {openReviewFlags.map((flag) => (
                   <li
                     key={flag.taskStatementId}
@@ -360,7 +364,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                     <div className="min-w-0">
                       <Link
                         href={flag.topicHref || `/topics/${encodeURIComponent(flag.topicId)}`}
-                        className="text-ui font-medium text-ink hover:text-accent hover:underline underline-offset-4"
+                        className={`${assessmentQuietAction} text-ink`}
                       >
                         {formatLearnerTitle(flag.topicTitle)}
                       </Link>
@@ -376,7 +380,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       {flag.sourceAttemptId && (
                         <Link
                           href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
-                          className="btn-quiet text-note"
+                          className={`${assessmentQuietAction} text-note`}
                         >
                           Results
                         </Link>

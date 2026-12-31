@@ -588,6 +588,27 @@ function makeCourseHomeDto(overrides?: {
 }
 
 describe('Recall mode in LessonQuizPanel, LessonQuizNavButtons, and LessonEndScreen (#184)', () => {
+  it('offers Finish recall once all questions have answers', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(LessonQuizNavButtons, {
+        mode: 'recall',
+        quizQuestions: UNANSWERED_QUIZ_META,
+        questionIndex: 1,
+        surfaces: [
+          makeSurface('inline_rq_1_abc', 'Question 1', 'First prompt', makeGrading('s1', true)),
+          makeSurface('inline_rq_2_def', 'Question 2', 'Second prompt', makeGrading('s2', true)),
+        ],
+        totalBeats: 0,
+        busy: false,
+        onSelectQuestion: () => {},
+        onGoToStep: () => {},
+        onFinishQuiz: () => {},
+      })
+    );
+
+    expect(html).toContain('Finish recall');
+  });
+
   it('renders Q1 bottom-left as "Back to course" link and Q2 as "Previous question" in recall mode', () => {
     const surfaces = [
       makeSurface('inline_rq_1_abc', 'Question 1', 'First prompt'),

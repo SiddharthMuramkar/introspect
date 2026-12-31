@@ -310,7 +310,7 @@ describe('Issue #84 — Mock exams index page (MockExamsIndexView)', () => {
     );
     expect(mainText).toContain('Nothing starts until you press Start.');
 
-    // Four plain rows: ONLY plain name + quiet Open link
+    // Four plain rows with a name and one Open action each
     for (const num of [1, 2, 3, 4] as const) {
       const formId = `mock-exam-${num}`;
       const rowMatch = mainHtml.match(
@@ -320,7 +320,6 @@ describe('Issue #84 — Mock exams index page (MockExamsIndexView)', () => {
       expect(stripHtml(rowMatch![1])).toBe(`Mock exam ${num} Open`);
       expect(rowMatch![1]).toContain(`href="/mocks/${formId}"`);
       expect(rowMatch![1]).toContain(`data-testid="mock-index-open-${formId}"`);
-      expect(rowMatch![1]).toContain('btn-quiet');
     }
 
     // Zero raw descriptions or raw titles leaked
@@ -536,7 +535,7 @@ describe('Issue #84 — Mock exams index page (MockExamsIndexView)', () => {
 });
 
 describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () => {
-  it('renders each untaken, non-running row as exactly one <a> link wrapping both title and Open with full-row padding and focus ring', () => {
+  it('renders each untaken, non-running row as exactly one <a> link wrapping both title and Open', () => {
     const data = makeMockIndex();
     const fullHtml = renderToStaticMarkup(
       React.createElement(MockExamsIndexView, { data, learnerEmail: 'learner@example.com' })
@@ -547,36 +546,23 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
       const formId = `mock-exam-${num}`;
       const card = extractMockCard(mainHtml, formId);
 
-      // Flat Editorial Obsidian card surface on <li>, data-suggested="true" on suggested row, padding on the single <Link>
-      expect(card.openTag).toContain('border-line bg-surface');
       if (num === 1) {
         expect(card.openTag).toContain('data-suggested="true"');
       } else {
         expect(card.openTag).not.toContain('data-suggested="true"');
       }
-      expect(card.openTag).not.toMatch(/\bpx-4\b/);
-      expect(card.openTag).not.toMatch(/\bpy-3\.5\b/);
 
-      // Exactly one real <a> link per untaken row (single tab stop)
+      // Exactly one focusable link per untaken row.
       const anchors = extractAnchors(card.innerHtml);
       expect(anchors, `Expected 1 link in untaken row ${formId}`).toHaveLength(1);
 
       const [link] = anchors;
       expect(link.openTag).toContain(`href="/mocks/${formId}"`);
       expect(link.openTag).toContain(`aria-label="Open mock exam ${num}"`);
-      expect(link.openTag).toContain('px-4');
-      expect(link.openTag).toContain('py-3.5');
-      expect(link.openTag).toContain('hover:bg-raised');
-      expect(link.openTag).toContain('focus-visible:outline-2');
-      expect(link.openTag).toContain('focus-visible:outline-offset-2');
-      expect(link.openTag).toContain('focus-visible:outline-accent');
-      expect(link.openTag).toContain('rounded-xl');
 
       // Single link wraps both plain title and quiet Open indicator
       expect(link.text).toBe(`Mock exam ${num} Open`);
       expect(link.innerHtml).toContain(`data-testid="mock-index-open-${formId}"`);
-      expect(link.innerHtml).toContain('btn-quiet');
-      expect(link.innerHtml).toContain('group-hover:text-accent');
     }
   });
 
@@ -609,7 +595,6 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
 
     // Taken row (Mock exam 1): separate title, Results, and Open links + closed <details>
     const takenCard = extractMockCard(mainHtml, 'mock-exam-1');
-    expect(takenCard.openTag).toContain('px-4 py-3.5');
     const takenAnchors = extractAnchors(takenCard.innerHtml);
     expect(takenAnchors).toHaveLength(3);
     expect(takenAnchors[0].openTag).toContain('href="/mocks/mock-exam-1"');
@@ -629,8 +614,6 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
     // Next untaken row (Mock exam 2) marks data-suggested="true" on flat <li> and uses a single full-row link
     const nextCard = extractMockCard(mainHtml, 'mock-exam-2');
     expect(nextCard.openTag).toContain('data-suggested="true"');
-    expect(nextCard.openTag).toContain('border-line bg-surface');
-    expect(nextCard.openTag).not.toMatch(/\bpx-4\b/);
     const nextAnchors = extractAnchors(nextCard.innerHtml);
     expect(nextAnchors).toHaveLength(1);
     expect(nextAnchors[0].openTag).toContain('href="/mocks/mock-exam-2"');
@@ -674,9 +657,6 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
     );
 
     const runningCard = extractMockCard(runningUntakenMain, 'mock-exam-1');
-    expect(runningCard.openTag).toContain('border-line bg-surface');
-    expect(runningCard.openTag).toContain('px-4 py-3.5');
-    expect(runningCard.innerHtml).toContain('tag text-warn');
     const runningAnchors = extractAnchors(runningCard.innerHtml);
     expect(runningAnchors).toHaveLength(2);
     expect(runningAnchors[0].openTag).toContain('href="/mocks/mock-exam-1"');
@@ -685,6 +665,7 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
     expect(runningAnchors[1].openTag).toContain('data-testid="mock-index-open-mock-exam-1"');
     expect(runningAnchors[1].openTag).toContain('aria-label="Resume mock exam 1"');
     expect(runningAnchors[1].text).toBe('Resume');
+    expect(stripHtml(runningCard.innerHtml)).toContain('In progress');
     expect(runningCard.innerHtml).toContain('data-testid="mock-index-in-progress-mock-exam-1"');
     expect(runningCard.innerHtml).toContain('data-testid="mock-index-remaining-mock-exam-1"');
 

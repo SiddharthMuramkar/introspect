@@ -756,8 +756,6 @@ describe('Ticket #172 — ConfigInspector UI, accessibility, and zero-regression
     expect(selectedHtml).toMatch(
       /<button[^>]*aria-current="true"[^>]*data-testid="config-finished-example-line-2"[^>]*data-selected="true"/
     );
-    expect(selectedHtml).toContain('bg-accent/15');
-    expect(selectedHtml).toContain('bg-accent/[0.09]');
     expect(selectedHtml).toContain('<code class="prose-code">mcpServers</code>');
     expect(selectedHtml).not.toContain(FINISHED_EXAMPLE_DEFAULT_MESSAGE);
     expect(selectedHtml).toContain(

@@ -1024,10 +1024,15 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
         'This lesson is not in the current course. Go back to the course to pick any topic or lesson.'
       )
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to course' })).toHaveAttribute(
-      'href',
-      '/course'
-    );
+    const recovery = page.getByRole('main', { name: "We can't find this lesson." });
+    await expect(recovery).toBeFocused();
+    await expect(recovery).toHaveAttribute('id', 'main-content');
+    await expect(recovery).toHaveCSS('outline-style', 'none');
+    const backToCourse = recovery.getByRole('link', { name: 'Back to course' });
+    await expect(backToCourse).toHaveAttribute('href', '/course');
+    await page.keyboard.press('Tab');
+    await expect(backToCourse).toBeFocused();
+    await expect(backToCourse).toHaveCSS('outline-width', '2px');
     await expect(page.locator('body')).not.toContainText(activeReleaseId);
 
     // 2. Signed out on Step 2 with unsaved config edit -> Next step shows signed-out message + Sign in link -> returns to Step 2 with edit intact

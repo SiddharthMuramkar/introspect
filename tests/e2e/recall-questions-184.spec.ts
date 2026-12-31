@@ -2,6 +2,7 @@ import path from 'node:path';
 import { Pool } from 'pg';
 import { expect, test, type Page } from '@playwright/test';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
+import { assertCompactLessonNavigation } from '../helpers/lesson-navigation';
 
 const LOOK_LOCK_FIXTURE_DIR = path.resolve(process.cwd(), 'content/fixtures/look-lock');
 const TEST_DB_URL =
@@ -44,9 +45,23 @@ async function configureAdapter(page: Page, fixedNowIso: string): Promise<void> 
       replies: [
         {
           matchUserText: 'hint',
-          content:
-            'Look closely at which structured API field tells the runner whether a tool call was requested instead of relying on prose.',
-          finishReason: 'stop',
+          steps: [
+            {
+              toolCalls: [
+                {
+                  id: 'call_r184_search',
+                  name: 'search_docs',
+                  args: { query: 'agent loop stop_reason tool_use' },
+                },
+              ],
+              finishReason: 'tool_calls',
+            },
+            {
+              content:
+                'Look closely at which structured API field tells the runner whether a tool call was requested instead of relying on prose [1].',
+              finishReason: 'stop',
+            },
+          ],
         },
       ],
     },
@@ -224,6 +239,7 @@ test.describe('Recall questions (#184)', () => {
     await expect(page.locator('[data-testid^="step-menu"]')).toHaveCount(0);
     await expect(page.getByTestId('quiz-back-to-course-link')).toHaveText('Back to course');
     await expect(page.getByTestId('quiz-back-to-course-link')).toHaveAttribute('href', '/course');
+    await assertCompactLessonNavigation(page, 'quiz-navigation', isMobile);
 
     // Verify ZERO pre-answer Topic/Lesson/Step origin leaks in visible text or HTML
     const forbiddenOrigins = [
@@ -241,6 +257,14 @@ test.describe('Recall questions (#184)', () => {
     ];
     const q1Card = page.getByTestId('lesson-quiz-panel').getByTestId('concept-check-card');
     await expect(q1Card).toBeVisible({ timeout: 20_000 });
+    const progressButtons = page.getByRole('group', { name: 'Quiz questions' }).getByRole('button');
+    await expect(progressButtons).toHaveCount(2);
+    const minimumTarget = isMobile ? 44 : 40;
+    for (const button of await progressButtons.all()) {
+      const target = (await button.boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(minimumTarget);
+      expect(target.height).toBeGreaterThanOrEqual(minimumTarget);
+    }
 
     const preAnswerMainText = await page.locator('main').innerText();
     const ssrRes = await page.request.get('/questions');
@@ -257,9 +281,18 @@ test.describe('Recall questions (#184)', () => {
 
     // Tutor starts empty and replies without solving or leaking origin
     if (isMobile) {
-      await page.getByTestId('open-tutor-sheet-button').click();
-      const sheet = page.getByTestId('tutor-sheet');
+      const readingPane = page.getByTestId('lesson-teaching-pane');
+      const scrollTop = await readingPane.evaluate((pane) => {
+        pane.scrollTop = 120;
+        return pane.scrollTop;
+      });
+      const openTutor = page.getByTestId('open-tutor-sheet-button');
+      await openTutor.click();
+      const sheet = page.locator('dialog:modal[data-testid="tutor-sheet"]');
       await expect(sheet).toBeVisible({ timeout: 10_000 });
+      const closeTarget = (await sheet.getByTestId('tutor-sheet-close').boundingBox())!;
+      expect(closeTarget.width).toBeGreaterThanOrEqual(44);
+      expect(closeTarget.height).toBeGreaterThanOrEqual(44);
       await expect(sheet.locator('[data-testid^="message-"]')).toHaveCount(0);
       await sheet.locator('#recall-tutor-composer').fill('Can you give me a hint?');
       await sheet.getByTestId('tutor-send-button').click();
@@ -271,8 +304,47 @@ test.describe('Recall questions (#184)', () => {
       for (const leaked of forbiddenOrigins) {
         expect(replyText, `Tutor leak: ${leaked}`).not.toContain(leaked);
       }
-      await page.getByTestId('tutor-sheet-close').click();
+      const citation = sheet.locator('button[data-citation-index="1"]').first();
+      await citation.click();
+      const source = sheet.locator('#source-card:popover-open');
+      await expect(source.getByRole('link')).toHaveAttribute(
+        'href',
+        'https://code.claude.com/docs/en/agent-sdk/agent-loop'
+      );
+      await page.keyboard.press('Escape');
+      await expect(source).toHaveCount(0);
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
       await expect(sheet).toHaveCount(0);
+      await expect(openTutor).toBeFocused();
+      await expect.poll(() => readingPane.evaluate((pane) => pane.scrollTop)).toBe(scrollTop);
+
+      // An assessment that starts in another tab can refuse a Tutor send.
+      await page.route('**/api/tutor', (route) => route.fulfill({
+        status: 403,
+        json: {
+          error: 'assessment_lock_active',
+          attemptId: 'att_e2e_paused',
+          title: 'Topic test: Build an agent loop',
+          resumeUrl: '/attempts/att_e2e_paused',
+        },
+      }), { times: 1 });
+      await openTutor.click();
+      const draft = 'Can you explain this without giving the answer?';
+      const composer = sheet.locator('#recall-tutor-composer');
+      await composer.fill(draft);
+      const send = sheet.getByTestId('tutor-send-button');
+      await send.click();
+      await expect(send).toBeDisabled();
+      await expect(composer).toHaveValue(draft);
+      await sheet.getByTestId('tutor-sheet-close').click();
+      await expect(openTutor).toHaveAccessibleName('Ask the Tutor (paused)');
+      await openTutor.click();
+      await sheet.getByRole('button', { name: 'Check again' }).click();
+      await expect(send).toBeEnabled();
+      await expect(composer).toHaveValue(draft);
+      await sheet.getByTestId('tutor-sheet-close').click();
+      await expect(openTutor).toHaveAccessibleName('Ask the Tutor');
     } else {
       const tutorPane = page.getByTestId('workspace-tutor-pane');
       await expect(tutorPane.locator('[data-testid^="message-"]')).toHaveCount(0);
@@ -350,6 +422,7 @@ test.describe('Recall questions (#184)', () => {
     await expect(q2Card.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('quiz-missed-step-callout')).toHaveCount(0);
 
+    await assertCompactLessonNavigation(page, 'quiz-navigation', isMobile);
     await page.getByTestId('quiz-finish-button').click();
     const endScreen = page.getByTestId('lesson-end-screen');
     await expect(endScreen).toBeVisible({ timeout: 15_000 });
@@ -357,6 +430,11 @@ test.describe('Recall questions (#184)', () => {
     await expect(page.getByTestId('lesson-quiz-score')).toHaveText('You got 1 out of 2');
     await expect(endScreen).toContainText('The one you missed comes back tomorrow.');
     await expect(page.getByTestId('lesson-end-next-cta')).toHaveText('Back to course');
+    if (isMobile) {
+      await expect(page.getByTestId('open-tutor-sheet-button')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('lesson-bottom-bar')).toBeHidden();
+    }
     await expect(page.getByTestId('lesson-quiz-retake-button')).toHaveCount(0);
     await expect(page.getByTestId('lesson-end-uncovered-steps')).toHaveCount(0);
     await expect(page.getByTestId('end-missed-step-link-0')).toHaveText('Open the step');

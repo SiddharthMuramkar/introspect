@@ -9,7 +9,6 @@ import { moveItem } from '@/lib/labs/shared/orders';
 import { ClaudeRepliesBox, LabTag, ProgramSendsBox, type CodePart } from './boxes';
 import {
   ASK_ABOUT_REPLY,
-  AskAboutButton,
   GoalLine,
   LabActions,
   LabFrame,
@@ -181,7 +180,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
       part.tag === 'cache' ? (
         <LabTag tone="right">Read from cache</LabTag>
       ) : part.tag === 'again' ? (
-        <LabTag tone="plain">Read again</LabTag>
+        <LabTag tone="repeat">Read again</LabTag>
       ) : undefined;
 
     return {
@@ -233,6 +232,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
           actionType="send"
           canAct={canAct}
           actionRef={sendButtonRef}
+          askPrompt={!draft.moved && screen.reply ? ASK_ABOUT_REPLY : undefined}
           resetRef={resetButtonRef}
         />
         {!draft.moved && screen.sentLine && (
@@ -250,7 +250,6 @@ export function OrderView({ context }: { context: ComponentContext }) {
           <div ref={replyWhyRef}>
             <PlainLine text={replyExplanation} />
           </div>
-          <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
         </div>
       )}
     </LabFrame>

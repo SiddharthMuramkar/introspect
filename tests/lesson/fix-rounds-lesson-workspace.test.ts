@@ -133,9 +133,8 @@ describe('Issue #165 Slice 4 — LessonPersistentBottomBar Fix Round navigation'
     expect(html).not.toContain('data-testid="step-next-button"');
     expect(html).not.toContain('data-testid="take-quiz-button"');
     expect(html).toContain('data-testid="step-back-button"');
-    expect(html).toContain(
-      'btn-primary gap-1 !px-3.5 whitespace-nowrap sm:!px-5'
-    );
+    const nextFixButton = html.match(/<button[^>]+data-testid="step-next-fix-button"[^>]*>/)?.[0];
+    expect(nextFixButton).toMatch(/class="[^"]*\bbtn-primary\b/);
   });
 
   it('renders step-next-fix-button ("Back to your results") and hides take-quiz-button and lock helper on the last beat', () => {

@@ -72,6 +72,7 @@ async function watchForNewView(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.__stopWatchingViews?.();
     const selector = '.a2ui-surface[data-surface-id]';
+    const minimumHeight = 20;
     const idOf = (el: Element) => el.getAttribute('data-surface-id');
     const known = new Set([...document.querySelectorAll(selector)].map(idOf));
     const watched = new WeakSet<Element>();
@@ -87,7 +88,7 @@ async function watchForNewView(page: Page): Promise<void> {
       (entries) => {
         for (const { target, intersectionRect, boundingClientRect } of entries) {
           const enough = Math.min(100, boundingClientRect.height);
-          if (enough < 20 || intersectionRect.height < enough || pressedAt === null) continue;
+          if (enough < minimumHeight || intersectionRect.height < enough || pressedAt === null) continue;
           const id = idOf(target);
           if (id && times[id] === undefined) {
             times[id] = Math.round(performance.now() - pressedAt);
@@ -105,6 +106,9 @@ async function watchForNewView(page: Page): Promise<void> {
       if (stopped) return;
       for (const el of document.querySelectorAll(selector)) {
         if (known.has(idOf(el)) || watched.has(el)) continue;
+        // The surface wrapper can mount empty. A zero-area target already fully intersecting the
+        // pane may never cross a threshold when its content loads.
+        if (el.getBoundingClientRect().height < minimumHeight) continue;
         watched.add(el);
         observer.observe(el);
       }

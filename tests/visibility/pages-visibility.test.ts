@@ -1380,7 +1380,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
 
       // Existing topic not-found copy stays unchanged
       const nfHtml = renderToStaticMarkup(await TopicNotFoundPage());
-      expect(stripHtml(nfHtml)).toContain('This topic is not in the current course.');
+      expect(stripHtml(nfHtml)).toContain("This topic isn't in the current Course.");
     });
 
     it('/topics/[topicId]/tests/[formId] returns 404 on closed/unknown exams or mismatched topicId/formId exams, and passes releaseId when open', async () => {

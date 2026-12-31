@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { RecoveryContent } from '@/components/chrome/RecoveryContent';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
@@ -13,26 +14,23 @@ export default async function TopicNotFoundPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       {learner ? <TopNav learnerEmail={learner.email} /> : <VisitorHeader />}
-      <main
-        id="main-content"
-        tabIndex={-1}
-        data-testid="topic-not-found"
-        className="page flex-1 py-14 sm:py-20"
+      <RecoveryContent
+        eyebrow="Topic unavailable"
+        title="We can't find this topic."
+        testId="topic-not-found"
+        actions={(
+          <>
+            <Link href="/course" className="btn-primary">
+              Back to Course
+            </Link>
+            <Link href="/" className="btn-quiet">
+              Go to home page
+            </Link>
+          </>
+        )}
       >
-        <p className="text-note text-ink-faint">Topic unavailable</p>
-        <h1 className="mt-3 font-display text-display text-balance text-ink">
-          We can&apos;t find this topic.
-        </h1>
-        <p className="mt-4 max-w-[54ch] text-lead text-ink-muted">
-          This topic is not in the current course. Go back to the course to pick any topic or
-          lesson.
-        </p>
-        <div className="action-row mt-8">
-          <Link href="/course" className="btn-primary">
-            Back to course
-          </Link>
-        </div>
-      </main>
+        This topic isn&apos;t in the current Course. Go back to Course to choose a topic or lesson.
+      </RecoveryContent>
       <SiteFooter />
     </div>
   );

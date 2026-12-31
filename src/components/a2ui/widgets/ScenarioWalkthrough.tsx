@@ -14,7 +14,6 @@ import {
   ChevronDown,
   MessageSquare,
   RotateCcw,
-  Scale,
   ShieldAlert,
   ShieldCheck,
   ShieldQuestion,
@@ -34,7 +33,6 @@ import {
 } from '@/lib/a2ui/step-resilience';
 import {
   ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
-  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
   InlineText,
   isRecord,
   makeSubmissionId,
@@ -151,11 +149,31 @@ function parseWalkthroughStage(raw: unknown, idx: number): WalkthroughStageView 
   };
 }
 
-const RISK_ICONS: Record<ScenarioRiskLevel, typeof ShieldCheck> = {
+const RISK_ICONS = {
   low: ShieldCheck,
   medium: ShieldQuestion,
   high: ShieldAlert,
+} satisfies Record<ScenarioRiskLevel, typeof ShieldCheck>;
+
+const RISK_TONES: Record<ScenarioRiskLevel, string> = {
+  low: 'text-ok',
+  medium: 'text-warn',
+  high: 'text-bad',
 };
+
+function ScenarioRisk({ level, testId }: { level: ScenarioRiskLevel; testId?: string }) {
+  const Icon = RISK_ICONS[level];
+  return (
+    <span
+      data-testid={testId}
+      data-risk-level={level}
+      className={`inline-flex items-center gap-1.5 text-note font-medium ${RISK_TONES[level]}`}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      {RISK_META[level].label}
+    </span>
+  );
+}
 
 function ScenarioTradeoffNote({
   text,
@@ -167,12 +185,9 @@ function ScenarioTradeoffNote({
   return (
     <p
       data-testid={testId}
-      className="border-l-2 border-line-strong pl-3 text-note break-words text-ink-muted"
+      className="text-ui break-words text-ink-muted"
     >
-      <span className="inline-flex items-center gap-1 font-semibold text-ink">
-        <Scale className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-        Trade-off:
-      </span>{' '}
+      <span className="font-medium text-ink">Trade-off:</span>{' '}
       <InlineText text={text} />
     </p>
   );
@@ -182,7 +197,7 @@ function ScenarioYourChoiceBadge({ testId }: { testId?: string }) {
   return (
     <span
       data-testid={testId}
-      className="inline-flex items-center gap-1 rounded border border-line-strong bg-raised px-1.5 py-0.5 text-note leading-none font-medium text-ink"
+      className="inline-flex items-center gap-1.5 text-note font-medium text-ink-muted"
     >
       <CheckCircle2 className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
       Your choice
@@ -209,8 +224,6 @@ function ScenarioFallbackOutcomeBody({
   riskBadgeTestId?: string;
   tradeoffTestId?: string;
 }) {
-  const riskMeta = riskLevel ? RISK_META[riskLevel] : null;
-  const RiskIcon = riskLevel ? RISK_ICONS[riskLevel] : null;
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -224,15 +237,8 @@ function ScenarioFallbackOutcomeBody({
           </p>
           <ScenarioYourChoiceBadge testId={yourChoiceBadgeTestId} />
         </div>
-        {variant === 'featured' && riskMeta && RiskIcon && (
-          <span
-            data-testid={riskBadgeTestId}
-            data-risk-level={riskLevel}
-            className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
-          >
-            <RiskIcon className="size-3.5" aria-hidden="true" />
-            {riskMeta.label}
-          </span>
+        {variant === 'featured' && riskLevel && (
+          <ScenarioRisk level={riskLevel} testId={riskBadgeTestId} />
         )}
       </div>
       <p className={`${variant === 'featured' ? 'text-ui ' : ''}break-words text-ink`}>
@@ -260,8 +266,6 @@ function ScenarioOptionOutcomeCard({
   riskBadgeTestId?: string;
   tradeoffTestId?: string;
 }) {
-  const oRiskMeta = outcome.riskLevel ? RISK_META[outcome.riskLevel] : null;
-  const ORiskIcon = outcome.riskLevel ? RISK_ICONS[outcome.riskLevel] : null;
   const showSummary = Boolean(outcome.summary) && outcome.summary !== outcome.consequence;
   const containerClass = asListItem
     ? `min-w-0 space-y-2 py-3 text-ui first:pt-0 last:pb-0 ${
@@ -275,11 +279,7 @@ function ScenarioOptionOutcomeCard({
         <div className="flex min-w-0 flex-1 items-start gap-2">
           <span
             aria-hidden="true"
-            className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded border text-note font-semibold ${
-              outcome.isSelected
-                ? 'border-line-strong bg-raised text-ink'
-                : 'border-line bg-raised text-ink-muted'
-            }`}
+            className="shrink-0 text-note font-semibold text-ink-muted"
           >
             {outcome.displayLetter}
           </span>
@@ -297,16 +297,7 @@ function ScenarioOptionOutcomeCard({
             )}
           </div>
         </div>
-        {oRiskMeta && ORiskIcon && (
-          <span
-            data-testid={riskBadgeTestId}
-            data-risk-level={outcome.riskLevel}
-            className={`tag shrink-0 gap-1 ${oRiskMeta.badgeClass}`}
-          >
-            <ORiskIcon className="size-3.5" aria-hidden="true" />
-            {oRiskMeta.label}
-          </span>
-        )}
+        {outcome.riskLevel && <ScenarioRisk level={outcome.riskLevel} testId={riskBadgeTestId} />}
       </div>
 
       {showSummary && outcome.summary && (
@@ -1120,12 +1111,14 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         }
       }
 
-      const finalRect = liEl.getBoundingClientRect();
+      const summary = detailsEl.querySelector('summary');
+      if (!summary) return;
       const bounds = anchor.container
         ? anchor.container.getBoundingClientRect()
         : { top: 0, bottom: window.innerHeight };
-      if (finalRect.top < bounds.top || finalRect.top > bounds.bottom - 48) {
-        liEl.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+      const summaryRect = summary.getBoundingClientRect();
+      if (summaryRect.top < bounds.top || summaryRect.bottom > bounds.bottom) {
+        summary.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
       }
     },
     []
@@ -1153,7 +1146,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           return (
             <span
               key={dotIdx}
-              className={`size-2 rounded-full transition-colors ${dotColor}`}
+              className={`size-1.5 rounded-full ${dotColor}`}
             />
           );
         })}
@@ -1175,7 +1168,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       role="region"
       aria-label={hideHeader ? 'Scenario walkthrough' : undefined}
       aria-labelledby={!hideHeader ? headingId : undefined}
-      className="min-w-0 space-y-5"
+      className="teaching-widget min-w-0 space-y-4 bg-surface-pane"
       data-testid="scenario-walkthrough-widget"
       data-surface-id={surfaceId}
       data-current-stage-id={currentStageId}
@@ -1215,14 +1208,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
       {/* 2. Outcome box (only when an outcome comes first) */}
       {featuredOutcome && featuredOutcomeLabel && (() => {
-        const railTone =
-          featuredOutcome.riskLevel === 'high'
-            ? 'border-l-bad'
-            : featuredOutcome.riskLevel === 'medium'
-              ? 'border-l-warn'
-              : featuredOutcome.riskLevel === 'low'
-                ? 'border-l-ok'
-                : 'border-l-line-strong';
         const featuredOutcomes = featuredOutcome.choiceOutcomes ?? [];
         const selectedOutcome = featuredOutcomes.find((o) => o.isSelected) ?? null;
         const otherOutcomes = featuredOutcomes.filter((o) => !o.isSelected);
@@ -1233,12 +1218,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             tabIndex={-1}
             aria-label={featuredOutcomeLabel}
             data-testid="scenario-latest-outcome"
-            className={`panel min-w-0 scroll-mt-4 space-y-3 border-l-[3px] p-4 text-ui focus:outline-none ${railTone}`}
+            className="min-w-0 scroll-mt-4 space-y-2.5 border-t border-line bg-surface px-3 py-3 text-ui focus:outline-none sm:px-4"
           >
             <div className="min-w-0 space-y-0.5">
               <p
                 data-testid="scenario-outcome-label"
-                className="text-note font-semibold tracking-wide text-ink-muted uppercase"
+                className="text-note font-semibold text-ink-muted"
               >
                 {featuredOutcomeLabel}
               </p>
@@ -1273,23 +1258,23 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <details
               key={`others-${featuredOutcome.stageId}-${featuredOutcome.submissionId ?? presentation.featuredOutcomeIndex}`}
               data-testid="scenario-latest-other-options"
-              className="group mt-2.5 border-t border-line pt-2"
+              className="group mt-2 border-t border-line"
             >
               <summary
                 data-testid="scenario-latest-other-options-toggle"
-                className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded py-2 text-note text-ink-muted select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-8 sm:py-1 [&::-webkit-details-marker]:hidden"
+                className="teaching-target flex w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded py-1.5 text-ui text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden"
               >
                 <span>What the other options lead to</span>
                 <ChevronDown
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                  className="order-first size-3.5 shrink-0 text-ink-faint group-open:rotate-180"
                 />
               </summary>
               <div className="mt-2.5 space-y-3">
                 {featuredOutcome.contextNote && (
                   <p
                     data-testid="scenario-latest-context"
-                    className="border-l-2 border-line-strong pl-3 text-note break-words text-ink-muted"
+                    className="text-ui break-words text-ink-muted"
                   >
                     <span className="font-semibold text-ink">Situation:</span>{' '}
                     <InlineText text={featuredOutcome.contextNote} />
@@ -1319,7 +1304,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                     aria-disabled={callbacks.isTutorStreaming || undefined}
                     onClick={(e) => handleDiscussTradeoffs(featuredOutcome, e)}
                     data-testid="scenario-latest-ask-tutor"
-                    className={`btn-quiet inline-flex items-center gap-1.5 text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                    className={`teaching-target btn-quiet inline-flex items-center gap-1.5 text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                   >
                     <MessageSquare className="size-3.5" aria-hidden="true" />
                     Ask Tutor about this decision
@@ -1337,18 +1322,18 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           ref={activeStageRef}
           aria-label={currentStage.title}
           data-testid="scenario-active-stage"
-          className="panel min-w-0 space-y-4 p-4 sm:p-5"
+          className="min-w-0 space-y-3 border-t border-line pt-3"
         >
           <div className="space-y-2.5">
             <p className="text-note font-semibold text-ink-muted">
               <InlineText text={currentStage.title} />
             </p>
             {currentStage.contextNote && (
-              <div className="border-l-2 border-line-strong py-0.5 pl-3.5">
+              <div className="space-y-0.5">
                 <p className="text-note font-semibold text-ink">
                   Situation
                 </p>
-                <p className="mt-1 text-note break-words text-ink-muted">
+                <p className="text-ui break-words text-ink-muted">
                   <InlineText text={currentStage.contextNote} />
                 </p>
               </div>
@@ -1358,7 +1343,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             </p>
           </div>
 
-          <fieldset disabled={submitting} className="grid gap-2.5">
+          <fieldset disabled={submitting} className="grid min-w-0">
             <legend className="sr-only">Choices for {currentStage.title}</legend>
             {currentStage.choices.map((choice, cIdx) => {
               const isSelected = selectedChoiceId === choice.choiceId;
@@ -1368,7 +1353,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   key={choice.choiceId}
                   data-testid={`scenario-choice-${choice.choiceId}`}
                   data-display-letter={letter}
-                  className="choice min-w-0"
+                  className="choice teaching-choice min-w-0"
                 >
                   <input
                     type="radio"
@@ -1380,16 +1365,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   />
                   <span
                     aria-hidden="true"
-                    className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold transition-colors ${
-                      isSelected
-                        ? 'border-line-strong bg-raised text-ink'
-                        : 'border-line bg-raised text-ink-muted'
-                    }`}
+                    className="shrink-0 text-note font-semibold text-ink-muted"
                   >
                     {letter}
                   </span>
                   <span className="min-w-0 flex-1 space-y-0.5 break-words">
-                    <span className="block text-ui font-semibold text-ink">
+                    <span className="block text-ui font-medium text-ink">
                       <span className="sr-only">Option {letter}: </span>
                       <InlineText text={choice.label} />
                     </span>
@@ -1415,7 +1396,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               aria-disabled={callbacks.isTutorStreaming || undefined}
               onClick={(e) => handleDiscussTradeoffs(undefined, e)}
               data-testid="scenario-discuss-tradeoffs"
-              className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+              className={`teaching-target btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
@@ -1427,7 +1408,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 disabled={submitting}
                 onClick={(e) => void handleResetWalkthrough(e)}
                 data-testid="scenario-reset-walkthrough"
-                className="btn-quiet inline-flex items-center gap-1.5"
+                className="teaching-target btn-quiet inline-flex items-center gap-1.5"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
                 Start over
@@ -1441,7 +1422,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         <section
           aria-label="Scenario walkthrough complete"
           data-testid="scenario-completed-banner"
-          className="panel flex flex-wrap items-center justify-between gap-4 border-l-[3px] border-l-ok p-5"
+          className="space-y-2 border-t border-line pt-3"
         >
           <div className="flex min-w-0 items-start gap-3">
             <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden="true" />
@@ -1453,17 +1434,17 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 {riskTally.total > 0 && (
                   <span className="inline-flex flex-wrap items-center gap-1.5 text-note tabular-nums">
                     {riskTally.low > 0 && (
-                      <span className={`rounded border px-1.5 py-0.5 text-note font-medium ${RISK_META.low.badgeClass}`}>
+                      <span className={RISK_TONES.low}>
                         {riskTally.low} low-risk
                       </span>
                     )}
                     {riskTally.medium > 0 && (
-                      <span className={`rounded border px-1.5 py-0.5 text-note font-medium ${RISK_META.medium.badgeClass}`}>
+                      <span className={RISK_TONES.medium}>
                         {riskTally.medium} moderate-risk
                       </span>
                     )}
                     {riskTally.high > 0 && (
-                      <span className={`rounded border px-1.5 py-0.5 text-note font-medium ${RISK_META.high.badgeClass}`}>
+                      <span className={RISK_TONES.high}>
                         {riskTally.high} high-risk
                       </span>
                     )}
@@ -1476,13 +1457,13 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="action-row">
             <button
               type="button"
               disabled={submitting}
               onClick={(e) => void handleResetWalkthrough(e)}
               data-testid="scenario-reset-walkthrough"
-              className="btn-quiet inline-flex items-center gap-1.5"
+              className="teaching-target btn-quiet inline-flex items-center gap-1.5"
             >
               <RotateCcw className="size-4" aria-hidden="true" />
               Start over
@@ -1492,7 +1473,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               aria-disabled={callbacks.isTutorStreaming || undefined}
               onClick={(e) => handleDiscussTradeoffs(undefined, e)}
               data-testid="scenario-discuss-tradeoffs"
-              className={`btn-secondary inline-flex items-center gap-2 ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
+              className={`teaching-target btn-quiet gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
@@ -1513,16 +1494,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           <p className="text-note font-medium text-ink-faint">Committed decision timeline</p>
           <ol
             data-testid="scenario-decision-history"
-            className={`relative space-y-3 pl-7 ${
-              timelineIndices.length > 1
-                ? 'before:absolute before:top-6 before:bottom-6 before:left-[0.75rem] before:w-px before:bg-line'
-                : ''
-            }`}
+            className="border-t border-line divide-y divide-line"
           >
             {timelineIndices.map((origIdx) => {
               const entry = history[origIdx];
-              const riskMeta = entry.riskLevel ? RISK_META[entry.riskLevel] : null;
-              const RiskIcon = entry.riskLevel ? RISK_ICONS[entry.riskLevel] : null;
               const rowKey = `${entry.stageId}-${entry.choiceId}-${origIdx}`;
               return (
                 <li
@@ -1534,17 +1509,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   data-testid={`scenario-history-entry-${origIdx}`}
                   className="relative"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute top-4 -left-7 z-10 flex size-6 items-center justify-center rounded-full text-note font-semibold tabular-nums ${
-                      riskMeta
-                        ? riskMeta.className
-                        : 'border border-line-strong bg-raised text-ink'
-                    }`}
-                  >
-                    {origIdx + 1}
-                  </span>
-
                   <details
                     ref={(node) => {
                       if (node) detailsRefs.current.set(rowKey, node);
@@ -1553,47 +1517,43 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                     name={`${surfaceId}-timeline`}
                     onToggle={(e) => handleTimelineDetailsToggle(rowKey, e.currentTarget)}
                     data-testid={`scenario-history-details-${origIdx}`}
-                    className="group panel transition-colors hover:border-line-strong"
+                    className="group min-w-0"
                   >
                     <summary
                       data-testid={`scenario-history-toggle-${origIdx}`}
                       onClick={() => handleTimelineSummaryClick(rowKey)}
-                      className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-[inherit] px-4 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 [&::-webkit-details-marker]:hidden"
+                      className="teaching-target flex cursor-pointer list-none items-start gap-2.5 px-2 py-2 text-ui font-medium text-ink hover:bg-raised focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden"
                     >
-                      <span className="min-w-0 flex-1 space-y-0.5">
-                        <span className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="min-w-0 break-words text-ui font-medium text-ink">
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="mt-1 size-4 shrink-0 text-ink-faint group-open:rotate-180"
+                      />
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span className="min-w-0 break-words">
+                            <span aria-hidden="true" className="mr-1.5 text-note text-ink-faint">
+                              {origIdx + 1}.
+                            </span>
                             <InlineText text={entry.stageTitle} />
                           </span>
-                          {riskMeta && RiskIcon && (
-                            <span
-                              data-testid={`scenario-risk-badge-${origIdx}`}
-                              data-risk-level={entry.riskLevel}
-                              className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
-                            >
-                              <RiskIcon className="size-3.5" aria-hidden="true" />
-                              {riskMeta.label}
-                            </span>
+                          {entry.riskLevel && (
+                            <ScenarioRisk level={entry.riskLevel} testId={`scenario-risk-badge-${origIdx}`} />
                           )}
                         </span>
                         <span
                           data-testid={`scenario-history-choice-preview-${origIdx}`}
-                          className="block truncate text-note font-normal text-ink-muted"
+                          className="block break-words text-note font-normal text-ink-muted"
                         >
                           <InlineText text={entry.choiceLabel} />
                         </span>
                       </span>
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
-                      />
                     </summary>
 
-                    <div className="min-w-0 space-y-3 border-t border-line px-4 pt-3.5 pb-4 text-ui sm:px-5">
+                    <div className="min-w-0 space-y-3 bg-surface px-3 py-3 text-ui sm:px-4">
                       {entry.contextNote && (
                         <p
                           data-testid={`scenario-history-context-${origIdx}`}
-                          className="border-l-2 border-line-strong pl-3 text-note break-words text-ink-muted"
+                          className="text-ui break-words text-ink-muted"
                         >
                           <span className="font-semibold text-ink">Situation:</span>{' '}
                           <InlineText text={entry.contextNote} />
@@ -1644,7 +1604,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                           aria-disabled={callbacks.isTutorStreaming || undefined}
                           onClick={(e) => handleDiscussTradeoffs(entry, e)}
                           data-testid={`scenario-history-ask-tutor-${origIdx}`}
-                          className={`btn-quiet inline-flex items-center gap-1.5 text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                          className={`teaching-target btn-quiet inline-flex items-center gap-1.5 text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                         >
                           <MessageSquare className="size-3.5" aria-hidden="true" />
                           Ask Tutor about this decision

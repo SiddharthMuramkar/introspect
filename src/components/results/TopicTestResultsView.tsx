@@ -7,6 +7,7 @@ import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
+import { ResultsBreakdownScore } from './ResultsBreakdownScore';
 import {
   buildItemTeachingStepPlan,
   selectTopicTestPrimaryStepCta,
@@ -20,7 +21,6 @@ import type {
 import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
 import {
   getMasteryTextClass,
-  getScoreTagClass,
   getScoreTextClass,
 } from '@/lib/ui/score-bands';
 import {
@@ -328,7 +328,7 @@ export function TopicTestResultsView({
         data-testid="attempt-results-view"
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page flex-1 py-10 sm:py-14"
+        className="page flex-1 py-8 sm:py-10"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -369,7 +369,7 @@ export function TopicTestResultsView({
             {results.isPractice && (
               <span
                 data-testid="results-practice-badge"
-                className="tag text-ink-muted"
+                className="font-medium text-ink-muted"
               >
                 Practice
               </span>
@@ -393,7 +393,7 @@ export function TopicTestResultsView({
 
           <dl
             data-testid="results-score-summary"
-            className="panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center"
+            className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 sm:grid-cols-3 lg:grid-cols-12 lg:items-center"
           >
             <div className="col-span-2 border-b border-line pb-4 sm:col-span-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
               <dt className="text-note text-ink-faint">Overall score</dt>
@@ -451,100 +451,120 @@ export function TopicTestResultsView({
             </div>
           </dl>
 
-          {/* Actions Bar — strictly ONE filled .btn-primary */}
-          <div className="action-row mt-7">
-            <Link
-              href={primaryAction.href}
-              data-testid={primaryAction.testId}
-              aria-busy={startingRound || undefined}
-              aria-disabled={startingRound || undefined}
-              onClick={fixRoundPrimaryTarget?.startOnClick ? handlePrimaryFixRoundClick : undefined}
-              className={`btn-primary btn-lg max-w-full shrink whitespace-normal text-center${
-                startingRound ? ' pointer-events-none opacity-75' : ''
-              }`}
-            >
-              {startingRound ? 'Starting review…' : primaryAction.label}
-            </Link>
-
-            {prioritizeFirstStep ? (
-              <>
-                {isCourseOpen && (
+          <div className="mt-7 space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={primaryAction.href}
+                data-testid={primaryAction.testId}
+                aria-busy={startingRound || undefined}
+                aria-disabled={startingRound || undefined}
+                onClick={fixRoundPrimaryTarget?.startOnClick ? handlePrimaryFixRoundClick : undefined}
+                className={`btn-primary btn-lg max-w-full shrink text-center [overflow-wrap:anywhere]${
+                  startingRound ? ' pointer-events-none opacity-75' : ''
+                }`}
+              >
+                {startingRound ? 'Starting review…' : primaryAction.label}
+              </Link>
+              {isCourseOpen ? (
+                prioritizeFirstStep || prioritizeDebrief ? (
                   <Link
                     href={results.returnUrl}
                     data-testid="results-retake-link"
-                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                    className="btn-secondary max-w-full shrink text-center"
                   >
                     Retake topic test
-                  </Link>
-                )}
-
-                {debriefActionSlot ?? (
-                  <Link
-                    href={results.debriefUrl}
-                    data-testid="results-open-debrief-cta"
-                    className={`${isCourseOpen ? 'btn-quiet' : 'btn-secondary'} max-w-full shrink whitespace-normal text-center`}
-                  >
-                    {debriefCtaLabel}
-                  </Link>
-                )}
-
-                {isCourseOpen && results.topicUrl ? (
-                  <Link
-                    href={results.topicUrl}
-                    data-testid="results-primary-cta"
-                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
-                  >
-                    {primaryCtaLabel}
-                  </Link>
-                ) : !isCourseOpen ? (
-                  <Link
-                    href="/course"
-                    data-testid="results-primary-cta"
-                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
-                  >
-                    Back to course
-                  </Link>
-                ) : null}
-              </>
-            ) : (
-              <>
-                {prioritizeDebrief ? (
-                  <Link
-                    href={primaryCtaHref}
-                    data-testid="results-primary-cta"
-                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
-                  >
-                    {primaryCtaLabel}
                   </Link>
                 ) : (
                   debriefActionSlot ?? (
                     <Link
                       href={results.debriefUrl}
                       data-testid="results-open-debrief-cta"
-                      className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                      className="btn-secondary max-w-full shrink text-center"
                     >
                       {debriefCtaLabel}
                     </Link>
                   )
-                )}
+                )
+              ) : prioritizeDebrief ? (
+                <Link
+                  href={primaryCtaHref}
+                  data-testid="results-primary-cta"
+                  className="btn-secondary max-w-full shrink text-center"
+                >
+                  {primaryCtaLabel}
+                </Link>
+              ) : (
+                debriefActionSlot ?? (
+                  <Link
+                    href={results.debriefUrl}
+                    data-testid="results-open-debrief-cta"
+                    className="btn-secondary max-w-full shrink text-center"
+                  >
+                    {debriefCtaLabel}
+                  </Link>
+                )
+              )}
+            </div>
 
-                {isCourseOpen && (
+            {isCourseOpen ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                {prioritizeFirstStep &&
+                  (debriefActionSlot ?? (
+                    <Link
+                      href={results.debriefUrl}
+                      data-testid="results-open-debrief-cta"
+                      className="btn-quiet min-h-11 lg:min-h-10"
+                    >
+                      {debriefCtaLabel}
+                    </Link>
+                  ))}
+                {!prioritizeFirstStep && !prioritizeDebrief && (
                   <Link
                     href={results.returnUrl}
                     data-testid="results-retake-link"
-                    className="btn-quiet max-w-full shrink whitespace-normal text-center"
+                    className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Retake topic test
                   </Link>
                 )}
-              </>
-            )}
-
-            {isCourseOpen && (
-              <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
-                Course
-              </Link>
-            )}
+                <nav
+                  aria-label="Return from results"
+                  className="flex flex-wrap items-center gap-x-5"
+                >
+                  {(prioritizeDebrief || (prioritizeFirstStep && results.topicUrl)) && (
+                    <Link
+                      href={primaryCtaHref}
+                      data-testid="results-primary-cta"
+                      className="btn-quiet min-h-11 lg:min-h-10"
+                    >
+                      {primaryCtaLabel}
+                    </Link>
+                  )}
+                  <Link
+                    href="/course"
+                    data-testid="results-course-home-link"
+                    className="btn-quiet min-h-11 lg:min-h-10"
+                  >
+                    Course
+                  </Link>
+                </nav>
+              </div>
+            ) : prioritizeFirstStep ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                <nav
+                  aria-label="Return from results"
+                  className="flex flex-wrap items-center gap-x-5"
+                >
+                  <Link
+                    href="/course"
+                    data-testid="results-primary-cta"
+                    className="btn-quiet min-h-11 lg:min-h-10"
+                  >
+                    Back to course
+                  </Link>
+                </nav>
+              </div>
+            ) : null}
           </div>
           {fixRoundError && (
             <p
@@ -564,10 +584,10 @@ export function TopicTestResultsView({
             <section
               aria-labelledby="mastery-delta-heading"
               data-testid="results-mastery-delta"
-              className="panel mt-10 p-5"
+              className="mt-8 border-t border-line pt-5 sm:mt-10 sm:pt-6"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="mastery-delta-heading" className="text-body font-medium text-ink">
+                <h2 id="mastery-delta-heading" className="text-title text-ink">
                   Progress update
                 </h2>
                 <span className="text-note text-ink-faint">
@@ -599,7 +619,7 @@ export function TopicTestResultsView({
           <section
             aria-labelledby="breakdown-heading"
             data-testid="results-breakdown"
-            className="mt-14 border-t border-line pt-10"
+            className="mt-8 border-t border-line pt-5 sm:mt-10 sm:pt-6"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
@@ -610,38 +630,26 @@ export function TopicTestResultsView({
                   Any topic or exam objective below 80% is highlighted for review.
                 </p>
               </div>
-              <span className="text-note text-ink-faint">Threshold: 80%</span>
             </div>
 
             {results.topicBreakdown.length > 0 && (
               <div className="mt-5">
                 <h3 className="text-note font-medium text-ink-muted">By topic</h3>
-                <ul className="panel mt-2.5 divide-y divide-line">
+                <ul className="mt-2 divide-y divide-line border-t border-line">
                   {results.topicBreakdown.map((row) => (
                     <li
                       key={row.topicId}
                       data-testid={`topic-breakdown-${row.topicId}`}
                       data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                      className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                      className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
                     >
                       <div className="min-w-0">
                         <p className="text-ui font-medium text-ink break-words">{row.title}</p>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                        <span className="text-ink-muted">
-                          {row.correct} / {row.total}
-                        </span>
-                        <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
-                          {formatAccuracyPct(row.accuracyPct)}
-                        </span>
-                        {row.belowThreshold ? (
-                          <span className={`tag ${getScoreTagClass(row.accuracyPct)}`}>
-                            Below 80%
-                          </span>
-                        ) : (
-                          <span className="font-medium text-ok">Strong</span>
-                        )}
-                      </div>
+                      <ResultsBreakdownScore
+                        row={row}
+                        label={row.belowThreshold ? 'Below 80%' : 'Strong'}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -651,13 +659,13 @@ export function TopicTestResultsView({
             {results.taskStatementBreakdown.length > 0 && (
               <div className="mt-6">
                 <h3 className="text-note font-medium text-ink-muted">By exam objective</h3>
-                <ul className="panel mt-2.5 divide-y divide-line">
+                <ul className="mt-2 divide-y divide-line border-t border-line">
                   {results.taskStatementBreakdown.map((row) => (
                     <li
                       key={row.taskStatementId}
                       data-testid={`ts-breakdown-${row.taskStatementId}`}
                       data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                      className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                      className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -667,21 +675,10 @@ export function TopicTestResultsView({
                           <span className="text-ui text-ink break-words">{row.title}</span>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                        <span className="text-ink-muted">
-                          {row.correct} / {row.total}
-                        </span>
-                        <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
-                          {formatAccuracyPct(row.accuracyPct)}
-                        </span>
-                        {row.belowThreshold ? (
-                          <span className={`tag ${getScoreTagClass(row.accuracyPct)}`}>
-                            Below 80%
-                          </span>
-                        ) : (
-                          <span className="font-medium text-ok">Strong</span>
-                        )}
-                      </div>
+                      <ResultsBreakdownScore
+                        row={row}
+                        label={row.belowThreshold ? 'Below 80%' : 'Strong'}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -694,7 +691,7 @@ export function TopicTestResultsView({
         <section
           aria-labelledby="question-inspector-heading"
           data-testid="results-question-inspector"
-          className="mt-14 border-t border-line pt-10"
+          className="mt-8 border-t border-line pt-5 sm:mt-10 sm:pt-6"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -749,7 +746,7 @@ export function TopicTestResultsView({
           {visibleItems.length === 0 ? (
             <div
               data-testid="results-filter-empty"
-              className="panel mt-6 p-6 text-ui text-ink-muted"
+              className="mt-5 border-t border-line py-4 text-ui text-ink-muted"
             >
               {activeFilter === 'missed'
                 ? 'Zero missed questions — every item was answered correctly.'
@@ -758,7 +755,7 @@ export function TopicTestResultsView({
                   : 'No questions available.'}
             </div>
           ) : (
-            <ol className="mt-6 space-y-6">
+            <ol className="mt-5 divide-y divide-line border-y border-line">
               {visibleItems.map((item) => {
                 const verifiedRefs = item.sourceRefs.filter((ref) =>
                   isAllowedOfficialUrl(ref.url)
@@ -784,9 +781,9 @@ export function TopicTestResultsView({
                     data-result={
                       item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
                     }
-                    className="panel p-5 sm:p-6"
+                    className="py-5 sm:py-6 [&_.prose-code]:border-0 [&_.prose-code]:bg-raised"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2.5 text-note">
                         <span className="font-semibold text-ink tabular-nums">
                           Question {item.itemPosition + 1}
@@ -796,7 +793,7 @@ export function TopicTestResultsView({
                           {formatExamObjectiveLabel(item.primaryTaskStatementId)}
                         </span>
                         {item.flagged && (
-                          <span className="tag gap-1 text-warn">
+                          <span className="inline-flex items-center gap-1 font-medium text-warn">
                             <Flag aria-hidden="true" className="size-3" />
                             Flagged
                           </span>
@@ -868,13 +865,13 @@ export function TopicTestResultsView({
                                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
                                   {opt.isSelected && (
                                     <span
-                                      className={`tag ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}
+                                      className={`font-medium ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}
                                     >
                                       Your pick
                                     </span>
                                   )}
                                   {opt.isCorrect && (
-                                    <span className="tag text-ok">Correct answer</span>
+                                    <span className="font-medium text-ok">Correct answer</span>
                                   )}
                                 </div>
                               )}
@@ -936,7 +933,7 @@ export function TopicTestResultsView({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 data-testid={`results-source-link-${item.itemPosition}`}
-                                className="inline-flex min-h-11 items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words sm:min-h-6"
+                                className="inline-flex min-h-11 items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words lg:min-h-10"
                               >
                                 <span>{ref.label}</span>
                                 <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
@@ -966,7 +963,7 @@ export function TopicTestResultsView({
                                     data-testid={`results-review-step-link-${item.itemPosition}`}
                                     data-lesson-id={step.lessonId}
                                     data-beat-id={step.beatId}
-                                    className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-ui text-ink-muted transition-colors hover:text-ink sm:min-h-8"
+                                    className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-ui text-ink-muted transition-colors hover:text-ink lg:min-h-10"
                                   >
                                     <span>Review this:</span>
                                     <span className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-words">
@@ -1001,7 +998,7 @@ export function TopicTestResultsView({
                         <Link
                           href={`${results.debriefUrl}?focusItem=${item.itemPosition}`}
                           data-testid={`ask-tutor-debrief-${item.itemPosition}`}
-                          className={item.isCorrect ? 'btn-quiet gap-2' : 'btn-secondary gap-2'}
+                          className={item.isCorrect ? 'btn-quiet min-h-11 gap-2 lg:min-h-10' : 'btn-secondary gap-2'}
                         >
                           <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
                           <span>Go over this with the Tutor</span>

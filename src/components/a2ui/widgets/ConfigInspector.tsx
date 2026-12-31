@@ -9,16 +9,11 @@ import {
   CheckCircle2,
   ChevronDown,
   Copy,
-  FileCode2,
   FileDiff,
-  FileJson,
-  FileText,
   Info,
   MessageSquare,
   Play,
   RotateCcw,
-  ShieldAlert,
-  Wrench,
 } from 'lucide-react';
 import type {
   ConfigDiagnostic,
@@ -42,6 +37,7 @@ import {
   normalizeLessonActionError,
 } from '@/lib/a2ui/step-resilience';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
+import { revealElements } from '@/lib/tutor/scroll-helpers';
 import {
   ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   getFileKindMeta,
@@ -90,30 +86,6 @@ const LANGUAGE_LABELS: Record<
   yaml: 'YAML',
   text: 'Text',
 };
-
-function getFileKindIcon(format: string, filePath?: string): typeof FileText {
-  const key = format.trim().toLowerCase();
-  if (key === 'settings_json' || key === 'hooks_json') {
-    return ShieldAlert;
-  }
-  if (key === 'mcp_json' || key === 'tool_schema_json') {
-    return Wrench;
-  }
-  if (key === 'claude_json') {
-    return FileJson;
-  }
-  if (key === 'rules_md' || key === 'review_md' || key === 'claude_md') {
-    return FileText;
-  }
-  const lowerPath = (filePath ?? '').toLowerCase();
-  if (lowerPath.endsWith('.json') || key === 'json') {
-    return FileJson;
-  }
-  if (lowerPath.endsWith('.ts') || lowerPath.endsWith('.tsx') || lowerPath.endsWith('.js')) {
-    return FileCode2;
-  }
-  return FileText;
-}
 
 interface NormalizedInspectorTab {
   id: string;
@@ -282,10 +254,7 @@ export function FinishedExamplePanel({
   }, [selectedAnnotation]);
 
   const lineButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
-  const FileIcon = useMemo(
-    () => getFileKindIcon(finishedExample.fileKind, finishedExample.filePath),
-    [finishedExample.fileKind, finishedExample.filePath]
-  );
+  const explanationRef = useRef<HTMLDivElement>(null);
   const inFrontmatter = useMemo(
     () => computeFrontmatterFlags(finishedExample.lines, finishedExample.language),
     [finishedExample.lines, finishedExample.language]
@@ -303,6 +272,11 @@ export function FinishedExamplePanel({
     onSelectLine?.(lineNum);
     const nextText = `Line ${ann.line}: ${ann.note}`;
     setAnnouncement((prev) => (prev === nextText ? `${nextText}\u200B` : nextText));
+    requestAnimationFrame(() => {
+      const line = lineButtonRefs.current[lineNum] ?? null;
+      revealElements([line]);
+      revealElements([explanationRef.current, line]);
+    });
   };
 
   const handleLineKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, lineNum: number) => {
@@ -340,22 +314,18 @@ export function FinishedExamplePanel({
         <InlineText text={finishedExample.companyLine} />
       </p>
 
-      <div className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <FileIcon
-              className="size-3.5 shrink-0 text-ink-muted"
-              aria-hidden="true"
-            />
+      <div className="overflow-hidden rounded-lg border border-code-line bg-code-bg forced-colors:border-[ButtonBorder]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-code-line bg-raised px-3 py-1.5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <span
               data-testid="config-active-file-path"
-              className="truncate font-mono text-note text-ink"
+              className="min-w-0 wrap-anywhere font-mono text-note text-ink"
             >
               {finishedExample.filePath}
             </span>
             <span
               data-testid="config-active-file-language"
-              className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+              className="text-note text-ink-muted"
             >
               {LANGUAGE_LABELS[finishedExample.language]}
             </span>
@@ -368,7 +338,7 @@ export function FinishedExamplePanel({
           aria-label={`${finishedExample.filePath} finished example code`}
           data-testid="config-finished-example-code"
           data-code-block="true"
-          className="relative h-72 overflow-auto rounded-b-[inherit] bg-canvas font-mono text-note leading-6 tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          className="relative h-72 overflow-auto bg-code-bg font-mono text-note leading-[1.85] tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:h-96"
         >
           <div
             className="relative flex min-h-full min-w-full w-max flex-col py-3"
@@ -399,28 +369,28 @@ export function FinishedExamplePanel({
                     data-selected={isSelected ? 'true' : undefined}
                     onClick={() => handleActivateLine(lineNum)}
                     onKeyDown={(e) => handleLineKeyDown(e, lineNum)}
-                    className="flex w-full cursor-pointer items-stretch border-0 bg-transparent p-0 text-left font-mono text-note leading-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    className="flex min-h-11 w-full cursor-pointer items-stretch bg-code-bg p-0 text-left sm:pointer-fine:min-h-10 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                   >
                     <span
                       aria-hidden="true"
                       data-line-number={lineNum}
-                      className="sticky left-0 z-10 inline-flex h-6 w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface sm:w-11"
+                      className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface font-sans sm:w-11"
                     >
                       <span
-                        className={`inline-flex h-full w-full items-center justify-end pr-1.5 font-semibold text-accent sm:pr-2 ${
-                          isSelected ? 'bg-accent/15 ring-1 ring-inset ring-accent' : ''
+                        className={`inline-flex w-full items-center justify-end pr-1.5 font-semibold text-porcelain sm:pr-2 ${
+                          isSelected ? 'bg-selection outline outline-accent -outline-offset-1 forced-colors:outline-[Highlight]' : ''
                         }`}
                       >
                         {lineNum}
                       </span>
                     </span>
                     <span
-                      className={`inline-block h-6 flex-1 px-2 whitespace-pre text-ink sm:px-3 ${
-                        isSelected ? 'bg-accent/[0.09]' : 'hover:bg-raised'
+                      className={`flex flex-1 items-center px-2 whitespace-pre text-ink sm:px-3 ${
+                        isSelected ? 'bg-selection' : 'hover:bg-raised'
                       }`}
                     >
                       <span className="sr-only">Line {lineNum}: </span>
-                      {highlighted}
+                      <span>{highlighted}</span>
                     </span>
                   </button>
                 );
@@ -436,11 +406,11 @@ export function FinishedExamplePanel({
                   <span
                     aria-hidden="true"
                     data-line-number={lineNum}
-                    className="sticky left-0 z-10 inline-flex h-6 w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface pr-1.5 text-ink-faint sm:w-11 sm:pr-2"
+                    className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface font-sans pr-1.5 text-ink-muted sm:w-11 sm:pr-2"
                   >
                     {lineNum}
                   </span>
-                  <span className="inline-block h-6 flex-1 px-2 whitespace-pre text-ink sm:px-3">
+                  <span className="inline-block flex-1 px-2 whitespace-pre text-ink sm:px-3">
                     {highlighted}
                   </span>
                 </div>
@@ -451,8 +421,9 @@ export function FinishedExamplePanel({
       </div>
 
       <div
+        ref={explanationRef}
         data-testid="config-finished-example-message"
-        className="panel px-4 py-3 text-ui text-ink"
+        className="border-l-2 border-l-accent bg-surface px-3 py-2 text-ui text-ink forced-colors:border-l-[ButtonBorder]"
       >
         <p className="min-h-[3em] leading-normal break-words">
           {selectedAnnotation ? (
@@ -470,7 +441,7 @@ export function FinishedExamplePanel({
             aria-disabled={isTutorStreaming || undefined}
             onClick={(e) => onAskTutor(e)}
             data-testid="config-inspector-ask-tutor"
-            className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+            className={`btn-quiet min-h-11 min-w-11 gap-2 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
           >
             <MessageSquare className="size-4" aria-hidden="true" />
             Ask Tutor about this file
@@ -848,14 +819,6 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     [cfgState?.finishedExample]
   );
 
-  const ExampleTabIcon = useMemo(
-    () =>
-      finishedExample
-        ? getFileKindIcon(finishedExample.fileKind, finishedExample.filePath)
-        : null,
-    [finishedExample]
-  );
-
   // Effective per-file contents (learner overlay -> server draftFiles -> server files -> authored content)
   const fileContents = useMemo<Record<string, string>>(() => {
     const out: Record<string, string> = {};
@@ -1068,11 +1031,6 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     [activeLines, activeFileMeta?.language]
   );
 
-  const ActiveFileIcon = useMemo(
-    () => (activeTab ? getFileKindIcon(activeTab.format, activeTab.filePath) : null),
-    [activeTab]
-  );
-
   const parsedDiff = useMemo(
     () =>
       isValidationForDifferentBeat
@@ -1118,7 +1076,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     const el = textareaRef.current;
     if (!el) return;
     const offset = getLineStartOffset(activeCode, jumpRequest.line);
-    const targetLineHeight = 24;
+    const targetLineHeight = Number.parseFloat(getComputedStyle(el).lineHeight);
     const targetScroll = Math.max(0, (jumpRequest.line - 3) * targetLineHeight);
     el.focus({ preventScroll: true });
     el.setSelectionRange(offset, offset);
@@ -1741,7 +1699,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       role="region"
       aria-label={hideHeader ? 'Configuration files' : undefined}
       aria-labelledby={!hideHeader ? headingId : undefined}
-      className="min-w-0 space-y-5"
+      className="min-w-0 space-y-4"
       data-testid="config-inspector-widget"
       data-surface-id={surfaceId}
     >
@@ -1786,9 +1744,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             role="tablist"
             aria-label={hideHeader ? 'Configuration files' : `${title} configuration files`}
             data-testid="config-inspector-file-tabs"
-            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+            className="flex flex-wrap items-center gap-x-4 border-b border-line"
           >
-            {finishedExample && ExampleTabIcon && (
+            {finishedExample && (
               <button
                 key={FINISHED_EXAMPLE_TAB_ID}
                 ref={(el) => {
@@ -1808,13 +1766,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 data-format={finishedExample.fileKind}
                 onClick={() => handleSelectTab(FINISHED_EXAMPLE_TAB_ID)}
                 onKeyDown={(e) => handleTabListKeyDown(e, 0)}
-                className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
+                className="tab inline-flex max-w-full flex-wrap items-center gap-x-2 text-left not-aria-selected:text-ink-muted -outline-offset-2"
               >
-                <ExampleTabIcon
-                  className="size-3.5 shrink-0 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <span className="truncate text-ui leading-[1.4]">Finished example</span>
+
+                <span className="text-ui leading-[1.4]">Finished example</span>
               </button>
             )}
             {tabs.map((tab, tabIdx) => {
@@ -1823,7 +1778,6 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               const tabErrors = tabDiags.filter((d) => d.severity === 'error').length;
               const tabWarnings = tabDiags.filter((d) => d.severity === 'warning').length;
               const tabDirty = (fileContents[tab.id] ?? tab.originalContent) !== tab.originalContent;
-              const TabIcon = getFileKindIcon(tab.format, tab.filePath);
               const hasTabDiff =
                 showDiff && activeStructuredDiff?.fileId === tab.id;
               const tabDomId = `${surfaceId}-tab-${tab.id}`;
@@ -1846,17 +1800,15 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   data-format={tab.format}
                   onClick={() => handleSelectTab(tab.id)}
                   onKeyDown={(e) => handleTabListKeyDown(e, listIndex)}
-                  className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
+                  className="tab inline-flex max-w-full flex-wrap items-center gap-x-2 text-left not-aria-selected:text-ink-muted -outline-offset-2"
                 >
-                  <TabIcon className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span className="truncate font-mono text-note">{tab.label}</span>
+                  <span className="min-w-0 wrap-anywhere font-mono text-note">{tab.label}</span>
                   {tabErrors > 0 && (
                     <>
                       <span
                         aria-hidden="true"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-raised px-1.5 py-0.5 text-note leading-none font-semibold text-bad tabular-nums"
+                        className="shrink-0 text-note font-semibold text-bad tabular-nums"
                       >
-                        <span className="size-1.5 rounded-full bg-bad" />
                         {tabErrors}
                       </span>
                       <span className="sr-only">
@@ -1868,9 +1820,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     <>
                       <span
                         aria-hidden="true"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-raised px-1.5 py-0.5 text-note leading-none font-semibold text-warn tabular-nums"
+                        className="shrink-0 text-note font-semibold text-warn tabular-nums"
                       >
-                        <span className="size-1.5 rounded-full bg-warn" />
                         {tabWarnings}
                       </span>
                       <span className="sr-only">
@@ -1882,8 +1833,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     <>
                       <span
                         aria-hidden="true"
-                        className="size-1.5 shrink-0 rounded-full bg-ink-muted"
-                      />
+                        className="text-note text-ink-muted"
+                      >
+                        Edited
+                      </span>
                       <span className="sr-only">, edited</span>
                     </>
                   )}
@@ -1913,35 +1866,31 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               )}
 
               {/* Editor Toolbar */}
-              {activeTab && activeFileMeta && ActiveFileIcon && (
+              {activeTab && activeFileMeta && (
             <div
               role="tabpanel"
               id={`${surfaceId}-panel-${activeTab.id}`}
               aria-labelledby={`${surfaceId}-tab-${activeTab.id}`}
-              className="panel overflow-hidden"
+              className="overflow-hidden rounded-lg border border-code-line bg-code-bg forced-colors:border-[ButtonBorder]"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <ActiveFileIcon
-                    className="size-3.5 shrink-0 text-ink-muted"
-                    aria-hidden="true"
-                  />
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-code-line bg-raised px-3 py-1.5">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span
                     data-testid="config-active-file-path"
-                    className="truncate font-mono text-note text-ink"
+                    className="min-w-0 wrap-anywhere font-mono text-note text-ink"
                   >
                     {activeTab.filePath}
                   </span>
                   <span
                     data-testid="config-active-file-language"
-                    className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+                    className="text-note text-ink-muted"
                   >
                     {LANGUAGE_LABELS[activeFileMeta.language]}
                   </span>
                   {isActiveFileModified && (
                     <span
                       data-testid="config-active-file-edited"
-                      className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+                      className="text-note text-ink-muted"
                     >
                       Edited
                     </span>
@@ -1954,7 +1903,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       role="group"
                       data-testid="config-editor-legend"
                       aria-label="Editor gutter legend"
-                      className="flex flex-wrap items-center gap-2.5 text-note text-ink-faint"
+                      className="flex flex-wrap items-center gap-2.5 text-note text-ink-muted"
                     >
                       {hasActiveErrorLine && (
                         <span className="inline-flex items-center gap-1">
@@ -1983,7 +1932,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                         type="button"
                         onClick={(e) => void handleResetActiveFile(e)}
                         data-testid="config-reset-file"
-                        className="btn-quiet inline-flex items-center gap-1 text-note sm:min-h-6"
+                        className="btn-quiet min-h-11 min-w-11 gap-1 text-note sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
                       >
                         <RotateCcw className="size-3.5" aria-hidden="true" />
                         Reset
@@ -1993,7 +1942,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       type="button"
                       onClick={() => void handleCopy()}
                       data-testid="config-copy-file"
-                      className={`btn-quiet inline-flex items-center gap-1 text-note sm:min-h-6 ${copied ? 'text-ok' : ''}`}
+                      className={`btn-quiet min-h-11 min-w-11 gap-1 text-note sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${copied ? 'text-ok' : ''}`}
                     >
                       {copied ? (
                         <Check className="size-3.5 text-ok" aria-hidden="true" />
@@ -2008,14 +1957,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
               {/* Line-numbered Scrollable Code Editor with Scroll-Synced Syntax Backdrop */}
               <div
-                className="relative flex h-72 rounded-b-[inherit] bg-canvas"
+                className="relative flex h-72 bg-code-bg"
                 data-code-block="true"
               >
                 <div
                   ref={gutterRef}
                   aria-hidden="true"
                   data-testid="config-editor-gutter"
-                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-mono text-body leading-6 text-ink-faint tabular-nums sm:w-11 lg:text-note lg:leading-6"
+                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-sans text-body leading-[1.42] text-ink-muted tabular-nums sm:w-11 lg:text-note lg:leading-[1.85]"
                 >
                   {activeLines.map((_, idx) => {
                     const lineNum = idx + 1;
@@ -2024,13 +1973,13 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     const isHighlighted = Boolean(sev) || isFocused;
                     const sevClass =
                       sev === 'error'
-                        ? 'bg-bad/25 text-bad font-semibold'
+                        ? 'bg-[color-mix(in_oklab,var(--color-bad)_15%,var(--color-surface))] text-bad font-semibold'
                         : sev === 'warning'
-                          ? 'bg-warn/25 text-warn font-semibold'
+                          ? 'bg-[color-mix(in_oklab,var(--color-warn)_15%,var(--color-surface))] text-warn font-semibold'
                           : sev === 'info'
                             ? 'bg-raised text-ink-muted font-semibold'
                             : isFocused
-                              ? 'bg-accent/15 text-accent font-semibold'
+                              ? 'bg-selection text-accent font-semibold'
                               : '';
                     return (
                       <div
@@ -2038,8 +1987,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                         data-line={lineNum}
                         data-highlighted={isHighlighted ? 'true' : undefined}
                         data-severity={sev}
-                        className={`h-6 pr-1.5 text-right sm:pr-2 ${sevClass} ${
-                          isFocused ? 'ring-1 ring-inset ring-accent' : ''
+                        className={`h-[1lh] pr-1.5 text-right sm:pr-2 ${sevClass} ${
+                          isFocused ? 'outline outline-accent -outline-offset-1 forced-colors:outline-[Highlight]' : ''
                         }`}
                       >
                         {lineNum}
@@ -2054,7 +2003,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     aria-hidden="true"
                     data-testid="config-editor-backdrop"
                     style={{ tabSize: 2 }}
-                    className="pointer-events-none absolute inset-0 m-0 h-full overflow-hidden bg-transparent py-3 font-mono text-body leading-6 whitespace-pre text-ink forced-colors:hidden lg:text-note lg:leading-6"
+                    className="pointer-events-none absolute inset-0 m-0 h-full overflow-hidden bg-transparent py-3 font-mono text-body leading-[1.42] whitespace-pre text-ink forced-colors:hidden lg:text-note lg:leading-[1.85]"
                   >
                     <div className="min-w-full w-max">
                       {activeLines.map((line, idx) => {
@@ -2063,16 +2012,16 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                         const isFocused = focusedLine === lineNum;
                         const rowTint =
                           sev === 'error'
-                            ? 'bg-bad/[0.11]'
+                            ? 'bg-[color-mix(in_oklab,var(--color-bad)_10%,var(--color-code-bg))]'
                             : sev === 'warning'
-                              ? 'bg-warn/[0.10]'
+                              ? 'bg-[color-mix(in_oklab,var(--color-warn)_10%,var(--color-code-bg))]'
                               : sev === 'info'
                                 ? 'bg-raised'
                                 : isFocused
-                                  ? 'bg-accent/[0.09]'
+                                  ? 'bg-selection'
                                   : '';
                         return (
-                          <div key={lineNum} className={`h-6 px-2 sm:px-3 ${rowTint}`}>
+                          <div key={lineNum} className={`h-[1lh] px-2 sm:px-3 ${rowTint}`}>
                             {highlightCodeLine(line, activeFileMeta.language, inFrontmatter[idx])}
                           </div>
                         );
@@ -2096,7 +2045,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     onChange={(e) => handleEditorChange(e.target.value)}
                     onScroll={handleEditorScroll}
                     style={{ tabSize: 2 }}
-                    className="relative z-10 block h-full w-full resize-none overflow-auto border-0 bg-transparent px-2 py-3 font-mono text-body leading-6 whitespace-pre text-transparent caret-ink selection:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent forced-colors:text-[FieldText] sm:px-3 lg:text-note lg:leading-6"
+                    className="relative z-10 block h-full w-full resize-none overflow-auto border-0 bg-transparent px-2 py-3 font-mono text-body leading-[1.42] whitespace-pre text-transparent caret-ink selection:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent forced-colors:bg-[Field] forced-colors:text-[FieldText] sm:px-3 lg:text-note lg:leading-[1.85]"
                   />
                 </div>
               </div>
@@ -2111,7 +2060,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               disabled={validating || tabs.length === 0}
               onClick={(e) => void handleValidateConfig(e)}
               data-testid="config-inspector-validate-btn"
-              className="btn-primary inline-flex items-center gap-2"
+              className="btn-primary max-w-full gap-2"
             >
               <Play className="size-4" aria-hidden="true" />
               {validating ? 'Checking…' : 'Check my work'}
@@ -2130,7 +2079,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   });
                 }}
                 data-testid="config-inspector-diff-toggle"
-                className="btn-quiet inline-flex items-center gap-2"
+                className="btn-quiet min-h-11 min-w-11 gap-2 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
               >
                 <FileDiff className="size-4" aria-hidden="true" />
                 {showDiff ? 'Hide reference diff' : 'Reference diff'}
@@ -2142,7 +2091,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               aria-disabled={callbacks.isTutorStreaming || undefined}
               onClick={(e) => handleAskTutor(undefined, e)}
               data-testid="config-inspector-ask-tutor"
-              className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+              className={`btn-quiet min-h-11 min-w-11 gap-2 sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Ask Tutor about this file
@@ -2168,18 +2117,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         <section
           aria-label="Configuration validation results"
           data-testid="config-inspector-diagnostics"
-          className="panel divide-y divide-line"
+          className="divide-y divide-line border-y border-line bg-surface"
         >
           <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-t-[inherit] px-4 py-3 ${
-              isCheckAgain
-                ? ''
-                : validationValid === true && errorCount === 0 && warningCount === 0
-                  ? 'bg-ok/[0.06]'
-                  : errorCount > 0
-                    ? 'bg-bad/[0.06]'
-                    : 'bg-warn/[0.06]'
-            }`}
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2.5"
           >
             <div className="flex items-center gap-2 text-ui">
               {!isCheckAgain &&
@@ -2194,7 +2135,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 data-testid="config-validation-summary"
                 className={
                   isCheckAgain
-                    ? 'font-medium text-ink-faint'
+                    ? 'font-medium text-ink-muted'
                     : validationValid === true && errorCount === 0 && warningCount === 0
                       ? 'font-medium text-ok'
                       : errorCount > 0
@@ -2211,12 +2152,12 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             {validationSummary && (errorCount > 0 || warningCount > 0) && (
               <div className="flex items-center gap-1.5 text-note tabular-nums">
                 {errorCount > 0 && (
-                  <span className={`inline-flex items-center rounded border px-1.5 py-0.5 leading-none font-semibold ${SEVERITY_META.error.badgeClass}`}>
+                  <span className="font-medium text-bad">
                     {errorCount} {errorCount === 1 ? 'error' : 'errors'}
                   </span>
                 )}
                 {warningCount > 0 && (
-                  <span className={`inline-flex items-center rounded border px-1.5 py-0.5 leading-none font-semibold ${SEVERITY_META.warning.badgeClass}`}>
+                  <span className="font-medium text-warn">
                     {warningCount} {warningCount === 1 ? 'warning' : 'warnings'}
                   </span>
                 )}
@@ -2235,12 +2176,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     data-code={diag.code}
                     data-severity={diag.severity}
                     data-line={diag.line}
-                    className={`flex flex-col gap-2.5 border-l-[3px] px-4 py-3 text-ui sm:flex-row sm:items-start sm:justify-between ${sevMeta.borderClass}`}
+                    className="flex flex-wrap items-start justify-between gap-x-4 px-3 py-2 text-ui"
                   >
-                    <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="min-w-0 flex-1 basis-60 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-note leading-none font-semibold ${sevMeta.badgeClass}`}
+                          className={`inline-flex items-center gap-1 text-note font-semibold ${
+                            diag.severity === 'error' ? 'text-bad' : diag.severity === 'warning' ? 'text-warn' : 'text-ink-muted'
+                          }`}
                         >
                           {diag.severity === 'error' ? (
                             <AlertCircle className="size-3 shrink-0" aria-hidden="true" />
@@ -2254,9 +2197,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                         <button
                           type="button"
                           onClick={() => handleJumpToDiagnostic(diag)}
-                          className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded border border-code-line bg-code-bg px-2 py-1 font-mono text-note text-code-ink transition-colors hover:border-line-strong hover:text-accent sm:min-h-6 sm:py-0.5"
+                          className="btn-quiet min-h-11 min-w-11 max-w-full flex-wrap gap-x-1.5 text-left text-note text-accent underline sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10"
                         >
-                          <span className="truncate">{diag.filePath}</span>
+                          <span className="min-w-0 wrap-anywhere font-mono">{diag.filePath}</span>
                           <span aria-hidden="true" className="text-ink-faint">
                             ·
                           </span>
@@ -2281,7 +2224,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       aria-disabled={callbacks.isTutorStreaming || undefined}
                       onClick={(e) => handleAskTutor(diag, e)}
                       data-testid={`ask-tutor-diagnostic-${idx}`}
-                      className={`btn-quiet inline-flex shrink-0 items-center gap-1.5 self-start text-note ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                      className={`btn-quiet min-h-11 min-w-11 shrink-0 gap-1.5 self-start text-note sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                     >
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       Ask Tutor
@@ -2295,16 +2238,16 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           {otherStepDiagnostics.length > 0 && (
             <details
               data-testid="config-other-steps-details"
-              className="group px-4 py-0 sm:py-2"
+              className="group px-3"
             >
               <summary
                 data-testid="config-other-steps-summary"
-                className="flex min-h-11 items-center justify-between gap-2 rounded py-1 text-note text-ink-faint select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-7 sm:py-0.5 [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 items-center justify-between gap-2 rounded py-1 text-note text-ink-muted select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:pointer-fine:min-h-10 [&::-webkit-details-marker]:hidden"
               >
                 <span>{otherStepsDisclosureLabel}</span>
                 <ChevronDown
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                  className="size-3.5 shrink-0 text-ink-muted group-open:rotate-180"
                 />
               </summary>
               <ul
@@ -2320,8 +2263,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     data-step={diag.stepNumber}
                     className="py-2 first:pt-1 last:pb-0"
                   >
-                    <div className="font-mono text-note text-ink-faint">
-                      <span>{diag.filePath}</span>
+                    <div className="text-note text-ink-muted">
+                      <code className="wrap-anywhere font-mono">{diag.filePath}</code>
                       <span aria-hidden="true"> · </span>
                       <span className="tabular-nums">Line {diag.line}</span>
                     </div>
@@ -2343,36 +2286,35 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           id={referenceDiffId}
           aria-label="Reference diff"
           data-testid="config-inspector-reference-diff"
-          className="panel overflow-hidden"
+          className="overflow-hidden rounded-lg border border-code-line bg-code-bg forced-colors:border-[ButtonBorder]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-4 py-2.5 text-note">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-code-line bg-raised px-3 py-1.5 text-note">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <FileDiff className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
               <span className="font-medium text-ink">Reference diff</span>
               {(activeStructuredDiff?.filePath ?? activeTab?.filePath) && (
-                <code className="truncate rounded border border-code-line bg-code-bg px-1.5 py-0.5 font-mono text-note text-code-ink">
+                <code className="min-w-0 wrap-anywhere font-mono text-note text-code-ink">
                   {activeStructuredDiff?.filePath ?? activeTab?.filePath}
                 </code>
               )}
               {activeStructuredDiff && activeTab && activeStructuredDiff.fileId !== activeTab.id && (
-                <span className="text-note text-ink-faint">
+                <span className="text-note text-ink-muted">
                   (no reference diff for {activeTab.label})
                 </span>
               )}
             </div>
             {activeStructuredDiff && (
-              <span className="shrink-0 tabular-nums text-ink-faint">
+              <span className="shrink-0 tabular-nums text-ink-muted">
                 {activeStructuredDiff.hasChanges ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-semibold text-ok">
+                    <span className="text-note font-semibold text-ok">
                       +{activeStructuredDiff.addedCount}
                     </span>
-                    <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-semibold text-bad">
+                    <span className="text-note font-semibold text-bad">
                       -{activeStructuredDiff.removedCount}
                     </span>
                   </span>
                 ) : (
-                  <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-semibold text-ok">
+                  <span className="text-note font-semibold text-ok">
                     Matches reference
                   </span>
                 )}
@@ -2386,7 +2328,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               role="region"
               aria-label={`${activeStructuredDiff.filePath} reference diff`}
               data-code-block="true"
-              className="max-h-72 overflow-auto rounded-b-[inherit] bg-canvas py-2 font-mono text-note leading-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              className="max-h-72 overflow-auto bg-code-bg py-2 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <div className="min-w-full w-max">
                 {activeStructuredDiff.hunks.map((hunk, i) => (
@@ -2395,16 +2337,16 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     data-diff-type={hunk.type}
                     className={`flex gap-3 px-3 whitespace-pre ${
                       hunk.type === 'added'
-                        ? 'bg-ok/[0.09] text-ok'
+                        ? 'bg-[color-mix(in_oklab,var(--color-ok)_9%,var(--color-code-bg))] text-ok forced-colors:border-l-2 forced-colors:border-l-[ButtonBorder]'
                         : hunk.type === 'removed'
-                          ? 'bg-bad/[0.09] text-bad'
+                          ? 'bg-[color-mix(in_oklab,var(--color-bad)_9%,var(--color-code-bg))] text-bad forced-colors:border-l-2 forced-colors:border-l-[ButtonBorder]'
                           : 'text-ink-muted'
                     }`}
                   >
-                    <span className="w-6 shrink-0 select-none text-right text-ink-faint tabular-nums">
+                    <span className="w-6 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums">
                       {hunk.oldLineNumber ?? ''}
                     </span>
-                    <span className="w-6 shrink-0 select-none text-right text-ink-faint tabular-nums">
+                    <span className="w-6 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums">
                       {hunk.newLineNumber ?? ''}
                     </span>
                     <span className="w-3 shrink-0 select-none font-semibold">
@@ -2421,7 +2363,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               role="region"
               aria-label={`${activeTab?.filePath ?? 'File'} reference diff`}
               data-code-block="true"
-              className="max-h-64 overflow-auto rounded-b-[inherit] bg-canvas py-2 font-mono text-note leading-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              className="max-h-64 overflow-auto bg-code-bg py-2 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <div className="min-w-full w-max">
                 {parsedDiff.rawText.split('\n').map((line, i) => {
@@ -2432,9 +2374,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                       key={i}
                       className={`px-4 whitespace-pre ${
                         isAdded
-                          ? 'bg-ok/[0.09] text-ok'
+                          ? 'bg-[color-mix(in_oklab,var(--color-ok)_9%,var(--color-code-bg))] text-ok forced-colors:border-l-2 forced-colors:border-l-[ButtonBorder]'
                           : isRemoved
-                            ? 'bg-bad/[0.09] text-bad'
+                            ? 'bg-[color-mix(in_oklab,var(--color-bad)_9%,var(--color-code-bg))] text-bad forced-colors:border-l-2 forced-colors:border-l-[ButtonBorder]'
                             : 'text-ink-muted'
                       }`}
                     >

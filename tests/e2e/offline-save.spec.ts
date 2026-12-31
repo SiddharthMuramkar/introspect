@@ -375,18 +375,36 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     const attemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
     await page.unroute('**/api/assessments/mock-exam-1/start');
 
-    // 3. Abandoning with no reply shows exact plain message (never "Failed to fetch")
+    // A pending abandonment prevents keyboard and platform close requests.
+    let finishAbandonRequest!: () => void;
+    const abandonInFlight = new Promise<void>((resolve) => {
+      finishAbandonRequest = resolve;
+    });
     await page.route('**/api/attempts/*/abandon', async (route) => {
+      await abandonInFlight;
       await route.abort('failed');
     });
     await page.getByTestId('runner-menu-trigger').click();
     await page.getByTestId('runner-abandon-trigger').click();
+    const dialog = page.getByRole('dialog', { name: 'Abandon this mock exam?' });
+    const keepWorking = dialog.getByRole('button', { name: 'Keep working' });
+    await expect(keepWorking).toBeFocused();
+    await expect(page.getByTestId('save-status-announcement')).toHaveAttribute('aria-live', 'off');
     await page.getByTestId('runner-abandon-confirm').click();
-    await expect(page.getByTestId('runner-abandon-dialog')).toContainText(
-      'No answer from the server. Press the button again.'
-    );
+    try {
+      await expect(keepWorking).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await dialog.evaluate((el: HTMLDialogElement) => el.requestClose());
+      await expect(dialog).toBeVisible();
+    } finally {
+      finishAbandonRequest();
+    }
+    await expect(dialog).toContainText('No answer from the server. Press the button again.');
     expect((await page.locator('body').textContent()) ?? '').not.toContain('Failed to fetch');
-    await page.getByTestId('runner-abandon-cancel').click();
+    await keepWorking.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('runner-menu-trigger')).toBeFocused();
     await page.unroute('**/api/attempts/*/abandon');
 
     // 4. Lose the reply to Submit (server DOES submit it!) -> red box appears, then results open automatically!
@@ -405,6 +423,121 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       timeout: 15_000,
     });
     await page.unroute('**/api/attempts/*/submit');
+  });
+
+  test('runner glass and display preferences keep the active exam opaque and usable', async ({ page }, testInfo) => {
+    const uid = `wos_runner_304_${testInfo.project.name}_${Date.now()}`;
+    await signInLearner(page, uid);
+    await page.goto('/mocks/mock-exam-1');
+    await page.getByTestId('start-mock-button').click();
+    await expect(page).toHaveURL(/\/attempts\/att_/);
+
+    const header = page.getByRole('banner');
+    const question = page.getByTestId('active-question-panel');
+    const choice = page.getByTestId('option-A');
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+    const headerContrast = await header.evaluate((element) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext('2d')!;
+      const luminance = () => [0.2126, 0.7152, 0.0722].reduce((sum, coefficient, index) => {
+        const channel = context.getImageData(0, 0, 1, 1).data[index] / 255;
+        return sum + coefficient * (channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      const paint = (color: string) => {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      };
+      // White is the brightest underlay the sticky header can cross.
+      paint('white');
+      paint(getComputedStyle(element).backgroundColor);
+      const background = luminance();
+      paint(getComputedStyle(element.querySelectorAll('p')[1]).color);
+      return (luminance() + 0.05) / (background + 0.05);
+    });
+    expect(headerContrast).toBeGreaterThanOrEqual(4.5);
+    for (const surface of [question, choice, page.getByTestId('question-navigator')]) {
+      await expect(surface).toHaveCSS('backdrop-filter', 'none');
+      await expect(surface).toHaveCSS('background-color', /^rgb\(/);
+    }
+    const toggle = page.getByRole('button', { name: 'Hide timer' });
+    const toggleBox = await toggle.boundingBox();
+    const target = testInfo.project.name === 'mobile-390' ? 44 : 40;
+    expect(toggleBox!.height).toBeGreaterThanOrEqual(target);
+    expect(toggleBox!.width).toBeGreaterThanOrEqual(target);
+    if (testInfo.project.name === 'mobile-390') {
+      await page.getByRole('tab', { name: 'Scenario 1' }).click();
+    }
+    const scenario = page.getByTestId('mock-scenario-pane');
+    await expect(scenario).toHaveCSS('backdrop-filter', 'none');
+    await expect(scenario).toHaveCSS('background-color', /^rgb\(/);
+    if (testInfo.project.name === 'mobile-390') {
+      await page.getByRole('tab', { name: 'Question 1/60' }).click();
+    }
+    await choice.click();
+    await page.keyboard.press('ArrowDown');
+    const secondChoice = page.getByTestId('option-B');
+    await expect(secondChoice.getByRole('radio')).toBeChecked();
+    await expect(secondChoice).toHaveCSS('outline-width', '2px');
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    const attemptOptions = page.getByRole('button', { name: 'Attempt options' });
+    await attemptOptions.click();
+    const menu = page.getByRole('menu', { name: 'Attempt options' });
+    await expect(menu).toHaveCSS('backdrop-filter', 'none');
+    await menu.getByRole('menuitem', { name: 'Abandon attempt' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Abandon this mock exam?' });
+    for (const surface of [header, dialog]) {
+      await expect(surface).toHaveCSS('backdrop-filter', 'none');
+      await expect(surface).toHaveCSS('background-color', /^rgb\(/);
+    }
+    await expect(dialog).toHaveCSS('overscroll-behavior', 'contain');
+    expect(await dialog.evaluate((el) => getComputedStyle(el, '::backdrop').overscrollBehavior))
+      .toBe('contain');
+    await dialog.getByRole('button', { name: 'Keep working' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(attemptOptions).toBeFocused();
+
+    await cdp.detach();
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    await expect(header).toHaveCSS('box-shadow', 'none');
+    await attemptOptions.click();
+    await expect(menu).toHaveCSS('backdrop-filter', 'none');
+    await menu.getByRole('menuitem', { name: 'Abandon attempt' }).click();
+    await expect(dialog).toHaveCSS('box-shadow', 'none');
+    await page.keyboard.press('Escape');
+    await expect(attemptOptions).toBeFocused();
+
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+      document.documentElement.style.letterSpacing = '0.12em';
+      document.documentElement.style.wordSpacing = '0.16em';
+    });
+    const overflow = await page.evaluate(() => {
+      const root = document.documentElement;
+      return {
+        width: root.scrollWidth,
+        viewport: root.clientWidth,
+        elements: Array.from(document.querySelectorAll('body *'))
+          .filter((element) => element.getBoundingClientRect().right > root.clientWidth)
+          .filter((element) => !element.closest('pre'))
+          .slice(0, 15)
+          .map((element) => ({
+            tag: element.tagName,
+            testId: element.getAttribute('data-testid'),
+            text: element.textContent?.trim().slice(0, 30),
+            right: element.getBoundingClientRect().right,
+          })),
+      };
+    });
+    expect(overflow.width, JSON.stringify(overflow.elements)).toBeLessThanOrEqual(overflow.viewport);
   });
 
   test('AC #6: blocked Submit shows its reason right above the button and in view at both 1512x850 and 1728x990', async ({
@@ -438,6 +571,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
           { width: 1512, height: 850 },
           { width: 1728, height: 990 },
         ];
+    await page.route('**/api/attempts/*/submit', (route) => route.abort('failed'));
     for (const vp of viewports) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(550);
@@ -459,6 +593,12 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       expect(guardBox!.y + guardBox!.height).toBeLessThanOrEqual(btnBox!.y + 4);
       expect(guardBox!.y).toBeGreaterThanOrEqual(0);
       expect(btnBox!.y + btnBox!.height).toBeLessThanOrEqual(vp.height);
+
+      await page.getByTestId('flush-submit-server-saved').click();
+      const noReply = page.getByTestId('submit-error');
+      await expect(noReply).toHaveText('Your test may not be submitted yet. Check your connection and try again.');
+      await expect(noReply).toBeInViewport({ ratio: 1 });
+      await expect(submitBtn).toBeInViewport({ ratio: 1 });
     }
 
     await page.unroute('**/api/attempts/*/responses/*');

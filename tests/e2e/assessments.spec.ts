@@ -164,9 +164,26 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     // Click manual "Start now" -> enters runner, then immediately abandon cleanly to test Stop gate next
     await testPage.getByTestId('gate-start-now').click();
     await expect(testPage).toHaveURL(/\/attempts\/att_/);
-    await testPage.getByTestId('runner-menu-trigger').click();
+    const attemptOptions = testPage.getByTestId('runner-menu-trigger');
+    await attemptOptions.click();
+    const attemptMenu = testPage.getByRole('menu', { name: 'Attempt options' });
+    await expect(attemptMenu).toHaveAttribute('popover', 'auto');
+    await expect(attemptMenu.getByRole('menuitem', { name: 'Review before submitting' })).toBeFocused();
+    await testPage.keyboard.press('End');
+    await expect(attemptMenu.getByRole('menuitem', { name: 'Abandon attempt' })).toBeFocused();
+    await testPage.keyboard.press('Tab');
+    await expect(attemptMenu).toBeHidden();
+    await attemptOptions.click();
     await testPage.getByTestId('runner-abandon-trigger').click();
-    await expect(testPage.getByTestId('abandon-confirm-dialog')).toBeVisible();
+    const abandonDialog = testPage.getByRole('dialog', { name: 'Abandon this topic test?' });
+    await expect(abandonDialog).toBeVisible();
+    await expect(testPage.locator('dialog:modal')).toHaveCount(1);
+    await expect(abandonDialog.getByRole('button', { name: 'Keep working' })).toBeFocused();
+    await testPage.keyboard.press('Escape');
+    await expect(abandonDialog).toBeHidden();
+    await expect(attemptOptions).toBeFocused();
+    await attemptOptions.click();
+    await testPage.getByTestId('runner-abandon-trigger').click();
     await testPage.getByTestId('abandon-confirm').click();
     await expect(testPage).toHaveURL(/\/topics\/topic-1-3\/tests\/tt-1-3-end/);
     // Abandoned attempt MUST NEVER appear in history!
@@ -399,7 +416,13 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
       'href',
       `/attempts/${attempt1Id}`
     );
-    await page.getByTestId('gate-abandon-trigger').click();
+    const abandonTrigger = page.getByTestId('gate-abandon-trigger');
+    await abandonTrigger.press('Enter');
+    await expect(page.getByTestId('gate-abandon-cancel')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('gate-abandon-confirm-panel')).toBeHidden();
+    await expect(abandonTrigger).toBeFocused();
+    await abandonTrigger.click();
     await expect(page.getByTestId('gate-abandon-confirm-panel')).toBeVisible();
     await page.getByTestId('gate-abandon-confirm').click();
     await expect(page.getByTestId('attempt-active-gate')).toHaveCount(0);
@@ -438,6 +461,11 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
 
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
+    const currentRow = page.getByTestId('review-jump-1');
+    await expect(currentRow).toHaveAttribute('aria-current', 'step');
+    const otherRowBorder = await page.getByTestId('review-jump-0')
+      .evaluate((button) => getComputedStyle(button).borderInlineStartColor);
+    await expect(currentRow).not.toHaveCSS('border-inline-start-color', otherRowBorder);
     await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible();

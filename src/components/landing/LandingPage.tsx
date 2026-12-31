@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
@@ -56,17 +56,16 @@ export function LandingPage({ learner }: LandingPageProps) {
               anything that isn&apos;t clear. No experience with Claude is needed.
             </p>
             <div className="action-row mt-5 sm:mt-6">
-              <Link href={cta.href} className="btn-primary btn-lg group gap-2">
+              <Link href={cta.href} className="btn-primary btn-lg max-w-full gap-2 text-center">
                 {cta.label}
                 <ArrowRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  className="size-4 shrink-0"
                 />
               </Link>
               {!learner && (
-                <p className="inline-flex items-center gap-2 text-ui text-ink-muted">
-                  <Check aria-hidden="true" className="size-4 shrink-0 text-ink-faint" />
-                  <span>Free. No account needed for the first lesson.</span>
+                <p className="text-ui text-pretty text-ink-muted">
+                  Free. No account needed for the first lesson.
                 </p>
               )}
             </div>
@@ -82,11 +81,14 @@ export function LandingPage({ learner }: LandingPageProps) {
             <h2 id="how-heading" className="text-title text-balance text-ink">
               How it works
             </h2>
-            <ol className="mt-4 grid gap-3 sm:mt-5 sm:grid-cols-3 sm:gap-4">
+            <ol
+              role="list"
+              className="mt-4 grid divide-y divide-line border-t border-line sm:mt-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            >
               {HOW_IT_WORKS_STEPS.map((step, index) => (
                 <li
                   key={step.title}
-                  className="panel flex flex-col gap-2 px-4 py-4 sm:p-5"
+                  className="flex flex-col gap-1.5 py-3 sm:px-5 sm:py-4 sm:first:pl-0 sm:last:pr-0"
                 >
                   <div className="flex items-baseline gap-2.5">
                     <span
@@ -116,7 +118,7 @@ export function LandingPage({ learner }: LandingPageProps) {
                 Five parts, written in plain English.
               </p>
             </div>
-            <ol className="divide-y divide-line">
+            <ol role="list" className="divide-y divide-line">
               {CANONICAL_EXAM_DOMAINS.map((domain, index) => (
                 <li
                   key={domain.domainId}
@@ -124,7 +126,7 @@ export function LandingPage({ learner }: LandingPageProps) {
                 >
                   <span
                     aria-hidden="true"
-                    className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-note font-semibold text-ink-muted tabular-nums"
+                    className="mt-0.5 w-4 shrink-0 text-note font-semibold text-ink-muted tabular-nums"
                   >
                     {index + 1}
                   </span>
@@ -145,8 +147,8 @@ export function LandingPage({ learner }: LandingPageProps) {
             <h2 id="exam-heading" className="text-title text-balance text-ink">
               The exam
             </h2>
-            <div className="panel p-4 sm:p-5">
-              <p className="max-w-[62ch] text-ui leading-relaxed text-pretty text-ink-body">
+            <div>
+              <p className="max-w-[62ch] text-ui leading-relaxed text-pretty text-ink-body tabular-nums">
                 Claude Certified Architect – Foundations (CCAR-F v1.2): 60 questions in 120
                 minutes, and 720 out of 1000 to pass. For now, only people at companies in the
                 Claude Partner Network can book it. Anyone can take this course.
@@ -154,7 +156,7 @@ export function LandingPage({ learner }: LandingPageProps) {
               <div className="mt-3">
                 <Link
                   href="/course/overview"
-                  className="btn-quiet gap-1.5 text-accent underline underline-offset-4 hover:text-accent-hover"
+                  className="btn-quiet min-h-11 gap-1.5 text-accent underline underline-offset-4 hover:text-accent-hover sm:pointer-fine:min-h-10"
                 >
                   About the exam
                   <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
