@@ -541,7 +541,8 @@ describe('Developer Foundations public Course folder (#232)', () => {
     for (const kind of ['lessons', 'assets']) {
       expect(fs.readdirSync(path.resolve(COURSE_DIR, kind)).sort()).toEqual(topicIds);
     }
-    for (const file of ['release-manifest.yaml', 'exam-words.yaml', 'guide-differences.yaml']) {
+    // exam-words.yaml has no Topic sections, because the validator wants one alphabetical list.
+    for (const file of ['release-manifest.yaml', 'guide-differences.yaml']) {
       const text = fs.readFileSync(path.resolve(COURSE_DIR, file), 'utf8');
       TOPICS.forEach(([id], i) => expect(text, file).toContain(`# Topic ${i + 1}: ${id} `));
     }
