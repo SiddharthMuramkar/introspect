@@ -3,12 +3,24 @@
 Checks how the Tutor teaches, using the messages in `tests/ai/tutor-eval-set.ts`. Run it by hand against the real model; it does not run in CI.
 
 ```sh
-pnpm exec tsx scripts/eval-tutor.ts --label before --out before   # old prompt
-pnpm exec tsx scripts/eval-tutor.ts --label after --out after     # new prompt
+pnpm exec tsx scripts/eval-tutor.ts --exam ccar-f --label before --out before   # old prompt
+pnpm exec tsx scripts/eval-tutor.ts --exam ccar-f --label after --out after     # new prompt
 pnpm exec tsx scripts/eval-blind.ts --before before.json --after after.json --out packet.md
 ```
 
 Give `packet.md` to a reader with a fresh context. Keep the key file away from them.
+
+## Multi-exam evaluations (`--exam <code>`)
+
+Every evaluation runner defaults to `--exam ccar-f`, records `exam` in saved run metadata (legacy files default to `ccar-f`), prints the Exam in its output, and fails immediately on unknown Exams or Exams without a registered evaluation set (never silently substituting Architect Foundations):
+
+| Evaluator | Command & `--exam` behavior |
+| --- | --- |
+| Tutor replies | `pnpm exec tsx scripts/eval-tutor.ts --exam <code> [--namespace <ns>] --label <before\|after> --out <prefix>` — validates `--domain` and `search_docs` inputs against the Exam's contract, scopes `--snapshot-sources` to that Exam's corpus manifest, requires `--namespace` for live Pinecone preload when `exam !== ccar-f`, and prevents `--resume` from mixing Exams (`ccar-f` 44-message set and template `demo-f` set are registered) |
+| Debrief replies | `pnpm exec tsx scripts/eval-debrief.ts --exam <code> --label <before\|after> --out <prefix>` — sizes question bounds to `totalItems`, omits `load_scenario_misses` on flat Mock Exams, and rejects `--compare` across different Exams (`ccar-f` and flat-mock `demo-f` sets are registered) |
+| Blind comparison | `pnpm exec tsx scripts/eval-blind.ts [--exam <code>] --before <before.json> --after <after.json> --out <packet.md>` — reads `exam` from saved run metadata (legacy runs default to `ccar-f`), refuses pairing runs from different Exams, and loads case specs from that Exam's registered Tutor or Debrief set |
+| Beginner questions | `pnpm exec tsx scripts/eval-beginner.ts --exam <code> ...` — keeps Architect Foundations' 100 core questions, 6 widget questions, and saved [`beginner-baseline.json`](./beginner-baseline.json) strictly separate from new Exams' sets; passes `?exam=<code>` / `exam: <code>` on Lesson calls and resolves content directories and `active_release` rows from the Exam registry; fails immediately on `--list` or `--collect` when an Exam has no registered beginner question set |
+| "Show me another way" | `pnpm exec tsx scripts/eval-another-way.ts --exam <code> --mode <38-presses\|wrong-first-try\|three-presses\|all> [--list]` — loads Lessons and Exam Domains from that Exam's syllabus and manifest, passes `?exam=<code>` on Lesson session/page calls and `exam: <code>` on Lesson mutations, and scales wrong-first-try / three-presses counts to available Lessons |
 
 ## 27 December 2026 (#109)
 
@@ -42,10 +54,10 @@ Full replies: [before](./2026-12-27-before.md), [after](./2026-12-27-after.md). 
 Claude grades the saved replies of a run, through Claude Code on the machine that starts it. Each reply gets its own call, without tools, project instructions or a hint of which Tutor wrote it. CI uses a stand-in and never calls a model.
 
 ```sh
-G="pnpm exec tsx scripts/eval-beginner.ts"
+G="pnpm exec tsx scripts/eval-beginner.ts --exam ccar-f"
 $G --grade <run>                                   # continues after a stop
 $G --answer-marks <run>                            # is there a mark on the sentence that answers? own call, own file
-$G --save-baseline <run> <run> <run>               # writes beginner-baseline.json here
+$G --save-baseline <run> <run> <run>               # writes beginner-baseline.json here (keep AF baseline separate from new Exams)
 $G --report <run>                                  # compares with the baseline, writes report.md in the run folder
 $G --control false-sentence --from <run>           # a broken copy: this has to fail
 $G --control wrong-marks --from <run>              # the same, with passages about something else

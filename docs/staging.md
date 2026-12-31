@@ -201,9 +201,11 @@ curl -sS -o /dev/null -w "Unauth HTTP %{http_code}\n" https://introspect-staging
 
 ### F. Verify the weekly official-source drift monitor
 
-The weekly workflow runs from `main` using `DRIFT_DATABASE_URL` in the separate main-only `drift-monitor` environment. The credential can read the Staging content reference metadata needed for the report. Keep release publishing and deploy keys in their protected environments.
+The weekly workflow (`.github/workflows/weekly-drift-monitor.yml`) runs from `main` using `DRIFT_DATABASE_URL` in the separate main-only `drift-monitor` environment. It installs Playwright Chromium to render Anthropic's live certification page (`#sj-cert-table`), checks all four exam guides (`ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`), official `llms.txt` manifests, and tagged official URLs, and reports impact across every live active release per Exam (skipping Hidden Courses with `live_since IS NULL` under `--public-safe-only` and `--create-issue`). Keep release publishing and deploy keys in their protected environments.
 
-Run the workflow manually on `main` with issue creation turned off to verify the active release and its captured baselines. The public artifact and scheduled errata issue list official source changes and affected Lessons, Topic Tests and Mock Exams. Run a local dry run with `scripts/drift-monitor.ts` and the same scoped database role to investigate assessment item-level impact privately.
+Consistent with [`docs/production.md`](production.md), `DRIFT_DATABASE_URL` in `drift-monitor` currently targets Staging until the release agent repoints it to Production's read-only release database and verifies it with a manual `workflow_dispatch` dry run in [#230](https://github.com/SiddharthMuramkar/introspect/issues/230).
+
+Run the workflow manually on `main` with `create_issue: false` (and optional `exam` input such as `ccar-f`, `ccdv-f`, `ccar-p`, or `ccdv-p`; omit `exam` to check all four guides and every live active release; do not combine `exam` and `release_id`) to verify per-exam active releases and captured baselines. The public artifact and scheduled errata issue label affected Exam(s) and list official source changes, affected Lessons, and aggregate counts for Topic Tests and Mock Exams (never item IDs, scenario titles, or graded wording; the public-safe path queries only `(content_release_id, scenario_id, form_id, display_order)` on `scenarios`). Run a local private dry run with `pnpm exec tsx scripts/drift-monitor.ts [--exam <code>]` against a read-only release database role with `scenarios.title` access to inspect all active releases (including Hidden Courses), scenario titles, and item-level impact privately.
 
 ---
 
@@ -254,7 +256,7 @@ pnpm content:cli status
 unset DATABASE_URL_UNPOOLED
 ```
 
-It must show one active release whose Lessons are the ones you want to measure. With the old release, the two runs can still be compared with each other, but the numbers describe old Lessons. **Publishing the current content changes Staging for everyone, so ask the owner first.** The publish and activate commands are in [`docs/production.md`](production.md); use the Staging database and a namespace that Pinecone already holds, and set `STAGING_CONTENT_RC_SHA` to the same private commit.
+It reports every Exam's active release (`live` vs `hidden`) and `rollbackSafeDeployFloor`, so verify the target Exam's row holds the Lessons you want to measure (`--exam <code>` defaults to `ccar-f`). With an old release, the two runs can still be compared with each other, but the numbers describe old Lessons. **Publishing the current content changes Staging for everyone, so ask the owner first.** The per-exam publish, activate, open/hide, and rollback commands are in [`docs/production.md`](production.md); use the Staging database and a namespace that Pinecone already holds, and set `STAGING_CONTENT_RC_SHA` to the same private commit.
 
 ### C. Create the branch and deploy with the setting off
 
@@ -281,13 +283,14 @@ It is safe to run twice. The passwords are only in `~/.local/state/introspect-st
 Close other heavy programs, because the browser on this computer is part of the measurement.
 
 ```bash
+EXAM_CODE="${EXAM_CODE:-ccar-f}"
 pnpm exec playwright install chromium
-pnpm exec tsx scripts/staging-ultra-check.ts plan
-pnpm exec tsx scripts/staging-ultra-check.ts run --ultra off --learners 1-7 \
+pnpm exec tsx scripts/staging-ultra-check.ts plan --exam "$EXAM_CODE"
+pnpm exec tsx scripts/staging-ultra-check.ts run --exam "$EXAM_CODE" --ultra off --learners 1-7 \
   --env-file "$STAGING_ENV" --env-file "$BYPASS_ENV" --out "$CHECK/off.jsonl"
 ```
 
-The run first submits a Topic Test for each Learner, with the same picks every time, so there are mistakes to go over. If it stops, add `--resume` to the same command: it asks only what is still open. It stops by itself when a turn shows the other state of the setting.
+`--exam <code>` defaults to `ccar-f`, discovers Lessons from that Exam's syllabus and manifest (supporting prefixed Lesson IDs), loads `lesson_chat` turns from that Exam's registered Tutor eval set, and fails immediately if the Exam is unknown, has no registered Tutor eval set, or has fewer than 24 distinct Lessons. The run first submits a Topic Test for each Learner, with the same picks every time, so there are mistakes to go over. If it stops, add `--resume` to the same command: it asks only what is still open. It stops by itself when a turn shows the other state of the setting.
 
 ### F. Turn the setting on for Staging only, and redeploy
 
@@ -305,7 +308,7 @@ vercel inspect introspect-staging.vercel.app --scope acme-ef4b   # must show the
 ### G. Second run, setting on
 
 ```bash
-pnpm exec tsx scripts/staging-ultra-check.ts run --ultra on --learners 8-14 \
+pnpm exec tsx scripts/staging-ultra-check.ts run --exam "$EXAM_CODE" --ultra on --learners 8-14 \
   --env-file "$STAGING_ENV" --env-file "$BYPASS_ENV" --out "$CHECK/on.jsonl"
 pnpm exec tsx scripts/staging-ultra-check.ts compare "$CHECK/off.jsonl" "$CHECK/on.jsonl" | tee "$CHECK/result.md"
 ```

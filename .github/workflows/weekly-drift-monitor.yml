@@ -11,8 +11,13 @@ on:
         type: boolean
         required: false
         default: false
+      exam:
+        description: 'Optional Exam code override (ccar-f, ccdv-f, ccar-p, ccdv-p; defaults to all four)'
+        type: string
+        required: false
+        default: ''
       release_id:
-        description: 'Optional content_release_id override (defaults to active_release)'
+        description: 'Optional content_release_id override (cannot be combined with exam)'
         type: string
         required: false
         default: ''
@@ -23,8 +28,8 @@ permissions:
 
 jobs:
   drift-check:
-    name: Check official Anthropic/MCP docs & Exam Guide PDF drift
-    runs-on: ubuntu-latest
+    name: Check official Anthropic/MCP docs & all four Exam Guide PDFs
+    runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main'
     environment: drift-monitor
     steps:
@@ -45,11 +50,15 @@ jobs:
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      - name: Install Chromium and system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Run weekly upstream drift monitor
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DATABASE_URL: ${{ secrets.DRIFT_DATABASE_URL }}
           SHOULD_CREATE_ISSUE: ${{ github.event_name == 'schedule' || inputs.create_issue == true }}
+          EXAM_OVERRIDE: ${{ inputs.exam }}
           RELEASE_ID_OVERRIDE: ${{ inputs.release_id }}
         run: |
           set -euo pipefail
@@ -58,6 +67,9 @@ jobs:
             --public-safe-only
             --out-md drift-report.md
           )
+          if [ -n "${EXAM_OVERRIDE}" ]; then
+            ARGS+=(--exam "${EXAM_OVERRIDE}")
+          fi
           if [ -n "${RELEASE_ID_OVERRIDE}" ]; then
             ARGS+=(--release-id "${RELEASE_ID_OVERRIDE}")
           fi
