@@ -1,0 +1,58 @@
+asset_id: ccdvf_workflow_quiz_1
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Quiz 1: Refunds for late ferries"
+check_id: chk_ccdvf_workflow_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_4_choose_the_path
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Ask if there is a step here that nobody can write down in advance. The path is known, so it stays in
+  code. A stronger model alone is no reason to change that.
+prompt_markdown: >-
+  A ferry company answers refund claims with this code. `askClaude()` sends one request and returns the
+  text of the reply. Every claim goes this way, and the results are right. Now a stronger Claude model
+  is out, and a colleague wants to give Claude more freedom. What is the best advice?
+code_language: php
+code_snippet: |
+  $trip   = askClaude("Which trip is this claim about? $claim");
+  $delay  = $timetable->delayInMinutes($trip);
+  $amount = $delay >= 60 ? 20 : 0;
+  $letter = askClaude("Write a reply. Refund: $amount euros. $claim");
+options:
+  - option_id: opt_t8k3w6n2
+    label: "Let Claude search for the delay with tools in a loop, and keep the rest in code"
+  - option_id: opt_g5r9m2x7
+    label: "Keep the whole path in code, and try the new model in the two calls"
+  - option_id: opt_b4h7q9c3
+    label: "Turn it into one agent, with a tool for the timetable and a tool for refunds"
+  - option_id: opt_z2v6j8d5
+    label: "Put everything into one call, because the new model can do that"
+server_only:
+  correct_option_ids:
+    - opt_g5r9m2x7
+  per_option_rationales:
+    opt_t8k3w6n2: >
+      That helps when nobody knows where to look for the delay. Here it's always in the timetable, and
+      one line of code finds it.
+    opt_g5r9m2x7: >
+      Every claim takes the same known path, so there is nothing for Claude to choose. The new model may
+      write better letters, and that works without a new plan.
+    opt_b4h7q9c3: >
+      An agent costs more and can go wrong in new places, for example with the refund. The company would
+      get nothing for that, because the steps are known.
+    opt_z2v6j8d5: >
+      Then no code looks up the delay or works out the refund. A wrong number from Claude would go
+      straight into the letter.
+  explanation_summary: >
+    Freedom is for steps that nobody can write down in advance. This job has none, so the path stays in
+    code. A stronger model can make the single calls better, but it's no reason to give up fixed steps.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

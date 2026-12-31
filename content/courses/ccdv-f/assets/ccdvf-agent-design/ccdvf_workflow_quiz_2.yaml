@@ -1,0 +1,59 @@
+asset_id: ccdvf_workflow_quiz_2
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Quiz 2: New pages for a radio station"
+check_id: chk_ccdvf_workflow_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_split_the_work
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which parts have to know the same things. Here, that's the template, the code and the tests of
+  one page.
+prompt_markdown: >-
+  A radio station needs three new pages: a program guide, a podcast page and a form for song wishes.
+  Each page has a template, PHP code and tests, and these three have to fit together exactly. The pages
+  have nothing in common. Three subagents will work at the same time. How should the team split the
+  work?
+options:
+  - option_id: opt_v4n8d2w6
+    label: "Each one builds one page, with its template, its PHP code and its tests"
+  - option_id: opt_k9f3x7m5
+    label: "One writes the three templates, one writes the PHP code, and one writes the tests"
+  - option_id: opt_p2t6h4c8
+    label: "Each one builds the three pages, and the best version stays"
+  - option_id: opt_r5j7b9z3
+    label: "One plans the three pages, one builds them, and one checks the result"
+server_only:
+  correct_option_ids:
+    - opt_v4n8d2w6
+  per_option_rationales:
+    opt_v4n8d2w6: >
+      Whoever writes the template of a page also knows what its code and its tests need. The pages have
+      nothing in common, so the three subagents never wait for each other or change the same file.
+    opt_k9f3x7m5: >
+      Now each page is cut into three parts that have to fit together exactly, and no subagent knows the
+      other two parts. The mistakes appear when you put the page together.
+    opt_p2t6h4c8: >
+      The work isn't split at all. You pay for each page three times, and the station doesn't get it any
+      sooner.
+    opt_r5j7b9z3: >
+      These three can't work at the same time, because each one needs the result of the one before. And
+      at both handovers, knowledge gets lost.
+  explanation_summary: >
+    Cut where two parts need nothing from each other. That's between the pages, not between the
+    template, the code and the tests of one page.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

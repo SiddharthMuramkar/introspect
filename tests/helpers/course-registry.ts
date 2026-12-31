@@ -71,7 +71,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
   // Topic 6: ccdvf-agent-design, position 3
-  //#workflow# 'ccdvf-workflow-or-agent',
+  'ccdvf-workflow-or-agent',
   // Topic 6: ccdvf-agent-design, position 5
   //#runner# 'ccdvf-who-runs-the-agent',
 ];

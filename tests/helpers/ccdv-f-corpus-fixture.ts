@@ -532,6 +532,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Restrict which subagents can be spawned',
     'Run parallel research',
     'Fork the current conversation',
+    'Frontmatter reference',
   ],
   'agent-sdk/sessions': [
     'Choose an approach',
