@@ -1,0 +1,51 @@
+asset_id: ccdvf_outside_quiz_3
+lesson_id: ccdvf-outside-text
+widget_kind: concept_check
+title: "Quiz 3: A Check without a Verdict"
+check_id: chk_ccdvf_outside_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_check_first
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do", scope_constraint: standard }
+tutor_notes: >
+  The reply is a refusal: HTTP 200, no content and no verdict. On a checking call, that counts
+  as a hit. The other 900 ads must be ready by morning, so one refused ad must not stop the run.
+prompt_markdown: >-
+  Every night, a town's job board collects job ads from other websites. A small model checks
+  each ad for hidden orders before the main call reads it. For one ad, the checking call came
+  back with HTTP 200 and the reply above. The other 900 ads passed the check, and they must be
+  online by morning. What should your code do about this one ad?
+code_language: json
+code_snippet: |
+  {
+    "role": "assistant",
+    "content": [],
+    "stop_reason": "refusal"
+  }
+options:
+  - option_id: opt_rc67ndw2
+    label: "Give the ad to the main call, marked as outside text"
+  - option_id: opt_nm9gn6b7
+    label: "Check the ad one more time, then give it to the main call"
+  - option_id: opt_t6njtp94
+    label: "Give the main call an error in place of the ad's text"
+  - option_id: opt_rgv3jr2f
+    label: "Stop the night's run, and let a person read the ad first"
+server_only:
+  correct_option_ids:
+    - opt_t6njtp94
+  per_option_rationales:
+    opt_rc67ndw2: "HTTP 200 only says that the call worked. The checker gave no verdict, so nobody has checked this ad."
+    opt_nm9gn6b7: "The same model will usually refuse the same text again. And this code would send the ad on, whatever the second check says."
+    opt_t6njtp94: "A refusal on a checking call counts as a hit. The main call learns that one ad is missing, and it never gets the raw text."
+    opt_rgv3jr2f: "One refused ad is no reason to hold up 900 good ones. Your code can leave this ad out and go on."
+  explanation_summary: >
+    A refusal is a normal HTTP 200 reply with `stop_reason: "refusal"`. It gives no verdict, so
+    a checking call that ends this way counts as a hit: return an error or a cleaned summary,
+    not the raw text.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do", scope_constraint: standard }

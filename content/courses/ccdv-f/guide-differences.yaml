@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -72,20 +72,20 @@ differences: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
-  #outside# - id: ccdvf-diff-injection-risk
-  #outside#   domain_id: ccdvf-d7
-  #outside#   exam_objective: ccdvf-prompt-injection-and-jailbreak-defense
-  #outside#   situation: "Trusting your defenses"
-  #outside#   exam_guide_says: "Layered mitigations prevent data leakage."
-  #outside#   today_says: "They lower the risk. Claude's behavior is not a security control."
-  #outside#   lesson_id: ccdvf-outside-text
-  #outside#   lesson_title: "Treat a stranger's text as data"
-  #outside#   beat_id: beat_3_text_as_data
-  #outside#   step_number: 3
-  #outside#   doc_title: "Security risks and sandbox boundaries"
-  #outside#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
-  #outside#   doc_slug: platform/managed-agents-secure-deployment-risks
-  #outside#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-injection-risk
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-prompt-injection-and-jailbreak-defense
+    situation: "Trusting your defenses"
+    exam_guide_says: "Layered mitigations prevent data leakage."
+    today_says: "They lower the risk. Claude's behavior is not a security control."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_title: "Security risks and sandbox boundaries"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+    doc_slug: platform/managed-agents-secure-deployment-risks
+    checked_date: "2026-12-31"
 
   #damage# - id: ccdvf-diff-hook-failure
   #damage#   domain_id: ccdvf-d7

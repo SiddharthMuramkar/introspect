@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -24,12 +24,12 @@ lessons: []
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
   # ccdvf-outside-text
-  #outside# - lessons/ccdvf-security/ccdvf-outside-text.yaml
+  - lessons/ccdvf-security/ccdvf-outside-text.yaml
   # ccdvf-stop-the-damage
   #damage# - lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
   # ccdvf-keep-keys-safe
   #keys# - lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -75,16 +75,16 @@ widget_assets: []
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
   # ccdvf-outside-text
-  #outside# - assets/ccdvf-security/ccdvf_outside_who_attacks.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_way_in_way_out.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_data_lab.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_screen_lab.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_quiz_1.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_quiz_2.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_quiz_3.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_quiz_1_twin.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_quiz_2_twin.yaml
-  #outside# - assets/ccdvf-security/ccdvf_outside_quiz_3_twin.yaml
+  - assets/ccdvf-security/ccdvf_outside_who_attacks.yaml
+  - assets/ccdvf-security/ccdvf_outside_way_in_way_out.yaml
+  - assets/ccdvf-security/ccdvf_outside_data_lab.yaml
+  - assets/ccdvf-security/ccdvf_outside_screen_lab.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_1.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_2.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_3.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_1_twin.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_2_twin.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_3_twin.yaml
   # ccdvf-stop-the-damage
   #damage# - assets/ccdvf-security/ccdvf_damage_guard_that_holds.yaml
   #damage# - assets/ccdvf-security/ccdvf_damage_command_reach.yaml

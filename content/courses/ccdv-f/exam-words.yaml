@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -192,23 +192,23 @@ entries: []
   #damage#   step_number: 4
   #damage#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
 
-  #outside# - id: ccdvf-input-sanitization
-  #outside#   word: "input sanitization"
-  #outside#   plain_sentence: "Clean and check a text before it goes into the request."
-  #outside#   lesson_id: ccdvf-outside-text
-  #outside#   lesson_title: "Treat a stranger's text as data"
-  #outside#   beat_id: beat_4_check_first
-  #outside#   step_number: 4
-  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  - id: ccdvf-input-sanitization
+    word: "input sanitization"
+    plain_sentence: "Clean and check a text before it goes into the request."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_4_check_first
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
-  #outside# - id: ccdvf-jailbreak
-  #outside#   word: "jailbreak"
-  #outside#   plain_sentence: "The person who types tries to talk Claude out of its rules."
-  #outside#   lesson_id: ccdvf-outside-text
-  #outside#   lesson_title: "Treat a stranger's text as data"
-  #outside#   beat_id: beat_1_who_attacks
-  #outside#   step_number: 1
-  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  - id: ccdvf-jailbreak
+    word: "jailbreak"
+    plain_sentence: "The person who types tries to talk Claude out of its rules."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_1_who_attacks
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
   #damage# - id: ccdvf-least-privilege
   #damage#   word: "least privilege"
@@ -219,14 +219,14 @@ entries: []
   #damage#   step_number: 2
   #damage#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
 
-  #outside# - id: ccdvf-prompt-injection
-  #outside#   word: "prompt injection"
-  #outside#   plain_sentence: "A text that Claude reads holds a hidden order."
-  #outside#   lesson_id: ccdvf-outside-text
-  #outside#   lesson_title: "Treat a stranger's text as data"
-  #outside#   beat_id: beat_1_who_attacks
-  #outside#   step_number: 1
-  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  - id: ccdvf-prompt-injection
+    word: "prompt injection"
+    plain_sentence: "A text that Claude reads holds a hidden order."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_1_who_attacks
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
   #keys# - id: ccdvf-rotation
   #keys#   word: "rotation"
@@ -246,14 +246,14 @@ entries: []
   #keys#   step_number: 1
   #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/authentication
 
-  #outside# - id: ccdvf-untrusted-content
-  #outside#   word: "untrusted content"
-  #outside#   plain_sentence: "Anything that an outsider can write."
-  #outside#   lesson_id: ccdvf-outside-text
-  #outside#   lesson_title: "Treat a stranger's text as data"
-  #outside#   beat_id: beat_3_text_as_data
-  #outside#   step_number: 3
-  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  - id: ccdvf-untrusted-content
+    word: "untrusted content"
+    plain_sentence: "Anything that an outsider can write."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
   #keys# - id: ccdvf-workspace-scoped-key
   #keys#   word: "workspace-scoped key"
