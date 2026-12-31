@@ -1,0 +1,66 @@
+asset_id: ccdvf_runner_night_check
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Quick check: A server that sleeps at night"
+check_id: chk_ccdvf_runner_night_check
+check_kind: single_choice
+covers_beat_id: beat_1_three_parts
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask who runs the loop, the tools and the history in each setup. Don't
+  say which one goes on. The agent already has all the files and uses only the tools of its sandbox,
+  so in Managed Agents nothing has to come from the gym's server at night. If asked: a tool that the
+  gym's own code runs (a custom tool) would wait for that server in Managed Agents, too.
+prompt_markdown: >-
+  At 8 p.m., the web app of a gym starts an agent. It has to check 3,000 membership forms by the
+  morning, and it already has all the files that it needs. At 10 p.m., the only server of the gym is
+  switched off for the night. Which setup still finishes the job? For each of the others, ask
+  yourself which parts stop.
+options:
+  - option_id: opt_m4t8k2w6
+    label: "Messages API with a loop of your own: Claude runs at Anthropic, so it goes on alone"
+  - option_id: opt_r9c3x7b5
+    label: "Agent SDK on the gym's server: its saved history lets it go on by itself"
+  - option_id: opt_h6p2v8n4
+    label: "Managed Agents with Anthropic's sandbox: no part of it runs on the gym's server"
+  - option_id: opt_d3z7j5q9
+    label: "None of the three: each one waits for the gym's server to send the next request"
+server_only:
+  correct_option_ids:
+    - opt_h6p2v8n4
+  per_option_rationales:
+    opt_m4t8k2w6: >
+      Here, the gym runs all three parts: its server runs the loop and the tools, and its database
+      keeps the history. Claude is at Anthropic, but it only answers requests. The loop stops, so no
+      request comes.
+    opt_r9c3x7b5: >
+      The Agent SDK is a library, so the loop, the tools and the history are all on the gym's server.
+      The loop stops. In the morning, the saved history is still there, but nobody has worked on the
+      forms.
+    opt_h6p2v8n4: >
+      Anthropic runs all three parts: the loop, the tools in its sandbox and the history. The gym's
+      server only starts the job and reads the result the next morning.
+    opt_d3z7j5q9: >
+      This is true for the first two, where the gym's server runs the loop, the tools and the
+      history. In Managed Agents, Anthropic runs all three, so its loop sends the next request.
+  explanation_summary: >
+    A job goes on only as long as something runs its loop. With your own loop or the Agent SDK, that
+    is your server. With Managed Agents, it is Anthropic.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard

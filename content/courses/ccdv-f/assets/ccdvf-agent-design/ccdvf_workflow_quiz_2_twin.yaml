@@ -1,0 +1,59 @@
+asset_id: ccdvf_workflow_quiz_2_twin
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Twin 2: Three checks for a recipe site"
+check_id: chk_ccdvf_workflow_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_split_the_work
+twin_of_asset_id: ccdvf_workflow_quiz_2
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: what a part has to know is now the rule book of one kind of check. So a
+  split by kind of work is right here, and a split by page would send three rule books to everyone.
+prompt_markdown: >-
+  A recipe site is finished. It has three short pages. Before it goes live, three subagents should check
+  it at the same time: for security, for allergy warnings and for privacy. Each kind of check has a rule
+  book of 90 pages. A check needs only its own rule book and never the result of another check. Nobody
+  changes a file. How should the team split the work?
+options:
+  - option_id: opt_m8w4k6q2
+    label: "Each one takes one page, and does the three kinds of check on it"
+  - option_id: opt_c3z9t7n5
+    label: "One reads the rule books, one does the checks, and one writes the report"
+  - option_id: opt_x6b2v5r8
+    label: "One does the security check, one the allergy check, and one the privacy check"
+  - option_id: opt_h7p3j9d4
+    label: "Each one does the three kinds of check on each page, and the team compares the results"
+server_only:
+  correct_option_ids:
+    - opt_x6b2v5r8
+  per_option_rationales:
+    opt_m8w4k6q2: >
+      Then each subagent has to read three rule books, 270 pages, to check one short page. The pages are
+      the small part here. The rules are the big one.
+    opt_c3z9t7n5: >
+      The one who does the checks knows the rules only from a report about them. And the three can't work
+      at the same time, because each one waits for the one before.
+    opt_x6b2v5r8: >
+      Each subagent reads one rule book and three short pages, and that's all it has to know. No check
+      needs another one, so the three run side by side.
+    opt_h7p3j9d4: >
+      The work isn't split. All three subagents read all 270 pages of rules and do the same checks.
+  explanation_summary: >
+    The question is the same as always: what does each part have to know? Here it's a rule book, and each
+    kind of check has its own. So this time, a split by kind of work is right.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-multiagent-orchestration"
+      scope_constraint: standard

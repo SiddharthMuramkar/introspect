@@ -430,6 +430,10 @@ A PostToolUse hook can auto-format code after Claude edits a file.
 ## Control who invokes a skill
 
 With \`disable-model-invocation: true\`, only you invoke a skill in Claude Code, and Claude does not.
+
+## Run skills in a subagent
+
+A skill with \`context: fork\` runs in a subagent of its own.
 `,
   'claude-code/sub-agents': `# Subagents
 
@@ -440,6 +444,8 @@ When its file omits the \`tools\` field, a custom subagent inherits the tools av
 ## Choose between subagents and main conversation
 
 Use the main conversation instead of a Claude Code subagent when the phases of a task share a lot of context.
+
+Keep planning, implementation and testing in the main conversation when they share context.
 `,
   // Topic 3: ccdvf-tools-and-mcp (#239)
   'platform/programmatic-tool-calling': `# Programmatic tool calling
@@ -553,6 +559,8 @@ Environment variable expansion fills \`\${VAR}\` in the entry of an MCP server i
 ## Scale with MCP tool search
 
 MCP tool search in Claude Code keeps tool definitions out of the context window until Claude needs them.
+
+MCP tool search keeps tool definitions out of context until Claude needs them.
 `,
   'agent-sdk/mcp': `# Mcp
 
@@ -755,12 +763,20 @@ On a model with preserved thinking, a request can fail with a 400 error after yo
 ## Why context engineering is important to building capable agents
 
 Context rot means that recall gets weaker as the context grows. Effective context engineering treats attention as a limited budget.
+
+## Sub-agent architectures
+
+In sub-agent architectures, each helper returns a condensed summary to the lead agent.
 `,
   'agent-sdk/subagents': `# Subagents in the SDK
 
 ## What subagents inherit
 
 In the Agent SDK, subagents inherit some settings from the parent. They do not see its conversation.
+
+## Forked subagents
+
+A forked subagent in the SDK starts with the parent conversation. Any other subagent starts without it.
 `,
   'claude-code/common-workflows': `# Common workflows
 
@@ -773,6 +789,91 @@ Use common workflows in Claude Code to understand a new codebase. Start with a b
 ## Choose how to compact
 
 With compaction on demand your code sends the request. Compaction at a token threshold runs inside your ordinary requests.
+`,
+  // Topic 6: ccdvf-agent-design (#242)
+  'claude-code/workflows': `# Dynamic workflows
+
+## When to use a workflow
+
+With subagents, Claude decides turn by turn what runs next. With a dynamic workflow, a script that Claude wrote decides it.
+`,
+  'agent-sdk/observability': `# Observability with OpenTelemetry
+
+## Attribute actions to your end users
+
+Add the user to each run, and the \`tool_decision\` and \`tool_result\` telemetry events become a per-user audit trail of allowed and denied tool calls.
+`,
+  'platform/managed-agents-secure-deployment-monitoring': `# Monitor your Managed Agents deployment
+
+## Monitor sessions and review retention
+
+Managed Agents keeps the session history until you delete the session. Copy the events to your own logs first.
+`,
+  'platform/managed-agents-multiagent-orchestration': `# Multiagent orchestration
+
+## What to delegate
+
+Three multiagent patterns work well: parallelization, specialization and escalation.
+`,
+  'agent-sdk/session-storage': `# Persist sessions to external storage
+
+## Dual-write architecture
+
+A \`SessionStore\` adapter gets a mirror of the local transcripts, so another host can resume the session.
+`,
+  'platform/api-and-data-retention': `# API and data retention
+
+## Feature eligibility
+
+Some API features need data retention, so they are not eligible for zero data retention.
+`,
+  'platform/managed-agents-overview': `# Managed Agents overview
+
+## When to use Claude Managed Agents
+
+Build custom agent loops with the Messages API. Use the managed harness for long-running tasks when you have no servers.
+`,
+  'agent-sdk/hosting': `# Hosting the Agent SDK
+
+## State that lives on local disk
+
+A hosted Agent SDK process loses its local state, such as session transcripts, when its container restarts.
+`,
+  'platform/managed-agents-migration': `# Migration to Managed Agents
+
+## Features that move to your client
+
+In a migration to Managed Agents, features such as hooks and \`max_turns\` move to your client.
+`,
+  'platform/managed-agents-choosing-an-environment': `# Choosing an agent environment
+
+## What a self-hosted sandbox doesn’t change
+
+With a self-hosted sandbox, the conversation history and tool results still go to Anthropic.
+`,
+  'agent-sdk/secure-deployment': `# Securely deploying AI agents
+
+## Security boundaries
+
+For an agent that you host, keep credentials outside its security boundary. A proxy adds them to each request.
+`,
+  'anthropic-research/multi-agent-research-system': `# How we built a multi-agent research system
+
+## Benefits of a multi-agent system
+
+Wide research tasks are a good fit for a multi-agent system. Tasks with many dependencies between agents are not.
+`,
+  'agent-sdk/hooks': `# Hooks in the SDK
+
+## Available hooks
+
+The \`PostToolUse\` hook runs after a tool call, so your code can log its result.
+`,
+  'agent-sdk/sessions': `# Work with sessions
+
+## Resume across hosts
+
+An SDK session file is local to one machine. To resume it across hosts, share the file or use a store.
 `,
 };
 
@@ -1097,6 +1198,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Tools, permissions, and results of background subagents',
     'What loads at startup',
     'Isolate high-volume operations',
+    'Restrict which subagents can be spawned',
+    'Run parallel research',
+    'Fork the current conversation',
   ],
   // Topic 3: ccdvf-tools-and-mcp (#239)
   'platform/programmatic-tool-calling': [
@@ -1388,6 +1492,81 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Sub-agent architectures',
   ],
   'platform/compaction': ['On-demand compaction options'],
+  // Topic 6: ccdvf-agent-design (#242)
+  'agent-sdk/agent-loop': ['The context window', 'Tool permissions'],
+  'agent-sdk/overview': ['Compare the Agent SDK to other Claude tools', 'Capabilities'],
+  'anthropic-research/building-effective-agents': [
+    'What are agents?',
+    'When (and when not) to use agents',
+    'Building block: The augmented LLM',
+    'Workflow: Prompt chaining',
+    'Workflow: Orchestrator-workers',
+    'Agents',
+  ],
+  'claude-code/workflows': ['How a workflow runs', 'Behavior and limits'],
+  'agent-sdk/observability': ['Control sensitive data in exports'],
+  'platform/managed-agents-multiagent-orchestration': [
+    'Hand work to other agents',
+    'Dynamic workflows',
+    'Tell the agent when to use a run',
+  ],
+  'agent-sdk/session-storage': [
+    'The SessionStore interface',
+    'Resume from the store',
+    'Mirror writes are best-effort',
+    'Retention',
+  ],
+  'platform/api-and-data-retention': [
+    'How Anthropic approaches data retention',
+    'Model-specific data retention requirements',
+    'Messages API features',
+    'Managed Agents features',
+  ],
+  'platform/managed-agents-overview': [
+    'Core concepts',
+    'How it works',
+    'Beta access',
+    'Data handling',
+  ],
+  'agent-sdk/hosting': [
+    'The subprocess model',
+    'Long-running sessions',
+    'Hybrid sessions',
+    'Session and state persistence',
+    'Scaling and concurrency',
+  ],
+  'platform/managed-agents-migration': [
+    'What you stop managing',
+    'What you control',
+    'What changes',
+  ],
+  'platform/managed-agents-choosing-an-environment': [
+    'Start with a cloud environment',
+    'Compare the options',
+    'When to choose a self-hosted sandbox',
+    'What you take on and give up with a self-hosted sandbox',
+    'Differences on cloud platforms',
+  ],
+  'agent-sdk/secure-deployment': [
+    'Security principles',
+    'Isolation technologies',
+    'The proxy pattern',
+  ],
+  'agent-sdk/subagents': [
+    'Benefits of using subagents',
+    'What subagents inherit',
+    'Scale up with dynamic workflows',
+  ],
+  'anthropic-research/multi-agent-research-system': [
+    'Architecture overview for Research',
+    'Prompt engineering and evaluations for research agents',
+  ],
+  'agent-sdk/hooks': ['How hooks work', 'Outputs'],
+  'agent-sdk/sessions': [
+    'Choose an approach',
+    'Continue, resume, and fork',
+    'Fork to explore alternatives',
+  ],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */

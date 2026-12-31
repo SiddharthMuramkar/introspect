@@ -1,0 +1,66 @@
+asset_id: ccdvf_runner_quiz_2_twin
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Twin 2: Films That Nobody Has Seen"
+check_id: chk_ccdvf_runner_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_what_leaves_your_servers
+twin_of_asset_id: ccdvf_runner_quiz_2
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-choosing-an-environment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: here the rule is about the files and the scripts, not about the
+  conversation. And the team doesn't want to run the loop.
+prompt_markdown: >-
+  A film archive uses an agent to sort films that nobody has seen yet. A contract says that the
+  film files, and the scripts that open them, must stay on the archive's own server. The
+  conversations may be stored at Anthropic. The team looks after this server, but it doesn't want
+  to run the agent's loop. Which setup fits best?
+options:
+  - option_id: opt_h5t9b3k7
+    label: "Agent SDK on the archive's server, with the sessions on its disk"
+  - option_id: opt_w2v6x8m4
+    label: "Managed Agents with Anthropic's sandbox, and each session deleted at night"
+  - option_id: opt_r8j3p7c5
+    label: "Agent SDK on the archive's server, with a session store at a cloud provider"
+  - option_id: opt_d4n7z2q9
+    label: "Managed Agents with a sandbox on the archive's server"
+server_only:
+  correct_option_ids:
+    - opt_d4n7z2q9
+  per_option_rationales:
+    opt_h5t9b3k7: >
+      This keeps to the contract, but the loop would run on the archive's server. The team
+      doesn't want that.
+    opt_w2v6x8m4: >
+      The scripts would open the films in Anthropic's sandbox, so the files would leave the
+      archive's server.
+    opt_r8j3p7c5: >
+      The team would still run the loop. And nobody asked for a second place for the
+      conversations.
+    opt_d4n7z2q9: >
+      The scripts and the films stay on the archive's server. Anthropic runs the loop and
+      stores the conversations, and the contract allows that.
+  explanation_summary: >
+    A sandbox of your own keeps the tools and their files at your place, while Anthropic runs
+    the loop. That fits when a rule is about files, not about the conversation.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-choosing-an-environment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
