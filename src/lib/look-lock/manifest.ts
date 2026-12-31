@@ -183,6 +183,28 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'questions',
   'questions-answered',
   'questions-end',
+
+  // Two-course Home & account menu switcher (3)
+  'landing-two-courses',
+  'landing-signed-in-two-courses',
+  'account-menu-two-courses',
+
+  // Two-course Course, 8-area bar, Mock Exams, and About (#224) (4)
+  'course-two-courses',
+  'course-eight-areas',
+  'mocks-two-courses',
+  'about-exam-two-courses',
+
+  // Flat Mock Exam & eight-area Topic Test results (#225) (5)
+  'mock-start-flat',
+  'mock-question-flat',
+  'mock-review-flat',
+  'mock-results-flat',
+  'test-results-eight-areas',
+
+  // Multiple-response Topic Test question & results (#226) (2)
+  'test-question-multi',
+  'test-results-multi',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

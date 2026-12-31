@@ -381,6 +381,9 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
     expect(c.fullName).toBe('Claude Certified Architect – Foundations');
     expect(c.shortName).toBe('Architect – Foundations');
     expect(c.blueprintLabel).toBe('CCAR-F v1.2');
+    expect(c.homeDescription).toBe(
+      'Plan how agents, tools and Claude Code fit together. Starts from zero.'
+    );
     expect(c.prerequisiteExamCode).toBeNull();
     expect(c.guestLessonId).toBe(GUEST_LESSON_ID);
     expect(c.guestLessonId).toBe('topic-1-1-lesson-1');
@@ -617,6 +620,9 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(demo.fullName).toBe('Claude Certified Demo – Foundations');
     expect(demo.shortName).toBe('Demo – Foundations');
     expect(demo.blueprintLabel).toBe('DEMO-F v1.0');
+    expect(demo.homeDescription).toBe(
+      'Build and test apps in the sample course. Starts from zero.'
+    );
     expect(demo.prerequisiteExamCode).toBeNull();
     expect(demo.guestLessonId).toBe('topic-1-1-lesson-1');
     expect(demo.guide.docSlug).toBe('exam-guide/demo-f-v1.0');

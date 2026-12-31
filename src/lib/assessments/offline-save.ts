@@ -1,3 +1,8 @@
+import {
+  normalizeSelectedOptionIds,
+  sameAnswer,
+  type AnswerSelectionInput,
+} from './multi-response';
 import type { ExpiredUnsavedAnswer } from './offline-buffer';
 
 export const TEST_REQUEST_TIMEOUT_MS = 10_000;
@@ -209,13 +214,35 @@ export function formatTimeUpBannerText(
 }
 
 /**
+ * Classifies how an unsaved local answer differs from the server-confirmed answer
+ * using normalized set equality (`sameAnswer`):
+ * - `'none'` when both represent the same set (including both empty or reordered)
+ * - `'blank'` when the server has no picks and local has picks
+ * - `'earlier'` when the server has non-empty picks that differ from local (including
+ *   swapping one of several picks or unticking all checkboxes offline).
+ */
+export function classifyUnsavedAnswerForPosition(params: {
+  localSelection: AnswerSelectionInput;
+  serverConfirmedSelection: AnswerSelectionInput;
+}): 'none' | 'blank' | 'earlier' {
+  if (sameAnswer(params.localSelection, params.serverConfirmedSelection)) {
+    return 'none';
+  }
+  return sameAnswer(params.serverConfirmedSelection, null) ? 'blank' : 'earlier';
+}
+
+/**
  * Compares answers waiting on this device when time expired against the server's
  * graded items. Names ONLY questions where the waiting answer would have changed
  * what was graded (answers that actually saved despite a lost reply are excluded).
  */
 export function computeResultsExpiredUnsavedDiff(
   savedUnsaved: readonly ExpiredUnsavedAnswer[],
-  gradedItems: readonly { itemPosition: number; selectedOptionId: string | null }[]
+  gradedItems: readonly {
+    itemPosition: number;
+    selectedOptionId: string | null;
+    selectedOptionIds?: readonly string[] | null;
+  }[]
 ): {
   blankNumbers: number[];
   earlierNumbers: number[];
@@ -225,9 +252,12 @@ export function computeResultsExpiredUnsavedDiff(
     return { blankNumbers: [], earlierNumbers: [], sentence: null };
   }
 
-  const gradedByPos = new Map<number, string | null>();
+  const gradedByPos = new Map<number, string[] | null>();
   for (const item of gradedItems) {
-    gradedByPos.set(item.itemPosition, item.selectedOptionId);
+    gradedByPos.set(
+      item.itemPosition,
+      normalizeSelectedOptionIds(item.selectedOptionIds, item.selectedOptionId)
+    );
   }
 
   const blankNumbers: number[] = [];
@@ -235,13 +265,21 @@ export function computeResultsExpiredUnsavedDiff(
 
   for (const entry of savedUnsaved) {
     if (!gradedByPos.has(entry.itemPosition)) continue;
-    const gradedOptionId = gradedByPos.get(entry.itemPosition) ?? null;
-    if (gradedOptionId === entry.selectedOptionId) {
+    const gradedSelection = gradedByPos.get(entry.itemPosition) ?? null;
+    const waitingSelection = normalizeSelectedOptionIds(
+      entry.selectedOptionIds,
+      entry.selectedOptionId
+    );
+    const diffKind = classifyUnsavedAnswerForPosition({
+      localSelection: waitingSelection,
+      serverConfirmedSelection: gradedSelection,
+    });
+    if (diffKind === 'none') {
       // Saved on server despite lost reply — would NOT have changed what was graded.
       continue;
     }
     const questionNum = entry.itemPosition + 1;
-    if (gradedOptionId === null) {
+    if (diffKind === 'blank') {
       blankNumbers.push(questionNum);
     } else {
       earlierNumbers.push(questionNum);

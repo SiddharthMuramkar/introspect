@@ -43,9 +43,9 @@ import {
   type ActiveReleasePairDTO,
 } from '@/lib/content/projections';
 import type { DataTurnStatusPayload, TutorRequestBody } from '@/lib/contracts';
+import { buildRequestAssessmentLockPayload } from '@/lib/assessments/lock-error-context';
 import {
   assertNoActiveAssessmentLock,
-  buildAssessmentLockErrorPayload,
 } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -466,7 +466,39 @@ export async function POST(request: Request) {
 
   const lockCheck = lockResult.value;
   if (!lockCheck.ok) {
-    return NextResponse.json(lockCheck.payload, { status: 403 });
+    const rawRecord =
+      rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+        ? (rawBody as Record<string, unknown>)
+        : null;
+    const explicitExamForLock = parsed?.success
+      ? (parsed.data.exam ?? null)
+      : typeof rawRecord?.exam === 'string' && rawRecord.exam.trim().length > 0
+        ? rawRecord.exam.trim()
+        : null;
+    const sessionIdForLock =
+      candidateSessionId ??
+      (typeof rawRecord?.sessionId === 'string' && rawRecord.sessionId.trim().length > 0
+        ? rawRecord.sessionId.trim()
+        : null);
+    try {
+      const lockPayload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+        explicitExam: explicitExamForLock,
+        sessionId: sessionIdForLock,
+        db: pool,
+      });
+      return NextResponse.json(lockPayload, { status: 403 });
+    } catch (err) {
+      if (isNeonOutageError(err)) {
+        return NextResponse.json(
+          buildNeonOutagePayload({ operation: 'ownership_check' }),
+          { status: 503, headers: { 'Retry-After': '15' } }
+        );
+      }
+      throw err;
+    }
   }
 
   if (payloadTooLarge) {
@@ -806,10 +838,27 @@ export async function POST(request: Request) {
           retryCount: 0,
           lockOutcome: 'assessment_lock_active',
         });
-        return NextResponse.json(
-          buildAssessmentLockErrorPayload(admission.activeAttempt),
-          { status: 403 }
-        );
+        try {
+          const lockPayload = await buildRequestAssessmentLockPayload({
+            learner,
+            request,
+            activeAttempt: admission.activeAttempt,
+            explicitExam: requestedExam,
+            sessionId: prodSession.id,
+            knownTargetExamCode: resolvedExamCode ?? null,
+            knownOpenCourseCount: resolvedOpenExams?.length ?? null,
+            db: pool,
+          });
+          return NextResponse.json(lockPayload, { status: 403 });
+        } catch (err) {
+          if (isNeonOutageError(err)) {
+            return NextResponse.json(
+              buildNeonOutagePayload({ operation: 'ownership_check' }),
+              { status: 503, headers: { 'Retry-After': '15' } }
+            );
+          }
+          throw err;
+        }
       }
       if (admission.reason === 'LOGICAL_TURN_ALREADY_COMPLETED') {
         return NextResponse.json(
@@ -1001,10 +1050,17 @@ export async function POST(request: Request) {
         });
 
         if (budgetRes.reason === 'ASSESSMENT_LOCK_ACTIVE' && budgetRes.activeAttempt) {
-          return NextResponse.json(
-            buildAssessmentLockErrorPayload(budgetRes.activeAttempt),
-            { status: 403 }
-          );
+          const lockPayload = await buildRequestAssessmentLockPayload({
+            learner,
+            request,
+            activeAttempt: budgetRes.activeAttempt,
+            explicitExam: requestedExam,
+            sessionId: prodSession.id,
+            knownTargetExamCode: resolvedExamCode ?? null,
+            knownOpenCourseCount: resolvedOpenExams?.length ?? null,
+            db: pool,
+          });
+          return NextResponse.json(lockPayload, { status: 403 });
         }
 
         if (budgetRes.reason === 'TURN_FENCED') {

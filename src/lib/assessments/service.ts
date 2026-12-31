@@ -29,6 +29,10 @@ import {
   attemptReturnHref,
 } from '@/lib/course/exam-urls';
 import {
+  loadCourseReleaseExamMeta,
+  resolveExamContractForCourse,
+} from '@/lib/course/exam-meta';
+import {
   compareTopicTestsForDisplay,
   formatAssessmentName,
   formatLearnerTitle,
@@ -205,6 +209,32 @@ async function resolveTopicTestPosition(
   };
 }
 
+const MULTIPLE_RESPONSE_BRIEFING_POLICY_SENTENCE =
+  'Questions with several right answers need every right pick—there is no partial credit, and picking fewer than asked counts as unanswered.';
+
+async function formHasActiveMultipleResponseItem(
+  db: DbQueryable,
+  contentReleaseId: string,
+  formId: string
+): Promise<boolean> {
+  const res = await db.query<{ has_multi_response: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+         FROM form_items fi
+         JOIN items i
+           ON i.content_release_id = fi.content_release_id
+          AND i.item_id = fi.item_id
+        WHERE fi.content_release_id = $1
+          AND fi.form_id = $2
+          AND i.status = 'active'
+          AND i.pick_count IS NOT NULL
+          AND i.pick_count > 1
+     ) AS has_multi_response`,
+    [contentReleaseId, formId]
+  );
+  return Boolean(res.rows[0]?.has_multi_response);
+}
+
 /**
  * Loads the pre-start briefing for a Topic Test or Mock Exam.
  * Strictly read-only: NEVER creates an `attempts` row, NEVER includes abandoned attempts
@@ -225,7 +255,15 @@ export async function getAssessmentBriefing(
   const form = await getPublicAssessmentForm(pool, cleanFormId, options?.releaseId);
   if (!form) return null;
 
-  const [topicRes, siblingPosition, historyRes, lastEndedRes, activeAttempt, activeTutorTurn] = await Promise.all([
+  const [
+    topicRes,
+    siblingPosition,
+    historyRes,
+    lastEndedRes,
+    activeAttempt,
+    activeTutorTurn,
+    releaseMeta,
+  ] = await Promise.all([
     form.topicId
       ? pool.query<{ title: string; learner_title: string | null }>(
           `SELECT t.title,
@@ -317,6 +355,7 @@ export async function getAssessmentBriefing(
       : Promise.resolve({ rows: [] as Array<{ ended_at: Date | string | null }> }),
     getActiveAssessmentAttempt(learnerId, pool),
     queryActiveTutorTurn(pool, learnerId, now),
+    loadCourseReleaseExamMeta(pool, form.contentReleaseId),
   ]);
 
   const lastEndedAt = toIso(lastEndedRes.rows[0]?.ended_at);
@@ -360,6 +399,20 @@ export async function getAssessmentBriefing(
     rawTitle: form.title,
   });
 
+  const examContract = releaseMeta
+    ? resolveExamContractForCourse(releaseMeta.examCode, releaseMeta.examGuideVersion)
+    : null;
+  const includeMultiResponsePolicy =
+    Boolean(examContract?.mockShape.allowsMultipleResponse) &&
+    form.items.length > 0 &&
+    (await formHasActiveMultipleResponseItem(pool, form.contentReleaseId, form.formId));
+  const basePolicySummary = isMock
+    ? `This mock exam has ${questionCount} ${questionWord} and a strict ${timeLimitMinutes ?? 120}-minute timer with no pause. The Tutor is off until you finish.`
+    : `This topic test has ${questionCount} multiple-choice ${questionWord} with no time limit. The Tutor is off until you finish.`;
+  const unassistedPolicySummary = includeMultiResponsePolicy
+    ? `${basePolicySummary} ${MULTIPLE_RESPONSE_BRIEFING_POLICY_SENTENCE}`
+    : basePolicySummary;
+
   const dto: AssessmentBriefingDTO = {
     formId: form.formId,
     stableFormId: form.stableFormId,
@@ -372,9 +425,7 @@ export async function getAssessmentBriefing(
     questionCount,
     timeLimitMinutes,
     timingPolicy: isMock ? 'timed' : 'untimed',
-    unassistedPolicySummary: isMock
-      ? `This mock exam has ${questionCount} ${questionWord} and a strict ${timeLimitMinutes ?? 120}-minute timer with no pause. The Tutor is off until you finish.`
-      : `This topic test has ${questionCount} multiple-choice ${questionWord} with no time limit. The Tutor is off until you finish.`,
+    unassistedPolicySummary,
     lastEndedAt,
     serverNow: now.toISOString(),
     pastAttempts,

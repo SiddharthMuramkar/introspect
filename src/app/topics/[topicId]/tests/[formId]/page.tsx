@@ -11,9 +11,14 @@ import {
   topicTestBriefingHref,
 } from '@/lib/course/exam-urls';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import {
+  formatExamPageTitle,
+  resolveExamShortName,
+} from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { TopicTestBriefingView } from '@/components/assessments/TopicTestBriefingView';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +26,13 @@ export const dynamic = 'force-dynamic';
 const loadTopicTestBriefing = cache(async (topicId: string, formId: string) => {
   const learner = await getCurrentLearner();
   if (!learner) {
-    return { learner: null, briefing: null, examCode: null as ExamCode | null, showExamParam: false };
+    return {
+      learner: null,
+      briefing: null,
+      examCode: null as ExamCode | null,
+      showExamParam: false,
+      openCourseOptions: [] as TopNavExamOption[],
+    };
   }
   const pool = await getDbPool();
   const loaded = await withExamVisibilityCache(async () => {
@@ -43,6 +54,7 @@ const loadTopicTestBriefing = cache(async (topicId: string, formId: string) => {
       briefing,
       examCode: formExam.examCode,
       showExamParam: shouldShowExamParam(openCourses.length),
+      openCourseOptions: toTopNavExamOptions(openCourses),
     };
   });
   return {
@@ -50,34 +62,41 @@ const loadTopicTestBriefing = cache(async (topicId: string, formId: string) => {
     briefing: loaded?.briefing ?? null,
     examCode: loaded?.examCode ?? null,
     showExamParam: loaded?.showExamParam ?? false,
+    openCourseOptions: loaded?.openCourseOptions ?? [],
   };
 });
 
 export async function generateMetadata(props: {
   params: Promise<{ topicId: string; formId: string }>;
 }): Promise<Metadata> {
-  const { topicId, formId } = await props.params;
-  const { briefing } = await loadTopicTestBriefing(topicId, formId);
-  if (!briefing) {
+  try {
+    const { topicId, formId } = await props.params;
+    const { briefing, examCode, showExamParam, openCourseOptions } =
+      await loadTopicTestBriefing(topicId, formId);
+    if (!briefing) {
+      return { title: 'Topic test' };
+    }
+    const topicLabel = sanitizeHumanTitle(briefing.topicTitle, 'Topic', {
+      forbiddenIds: [topicId],
+    });
+    const baseTitle = briefing.title.toLowerCase().includes(topicLabel.toLowerCase())
+      ? briefing.title
+      : `${briefing.title} · ${topicLabel}`;
+    const shortName = resolveExamShortName(examCode, openCourseOptions);
+    return {
+      title: formatExamPageTitle(baseTitle, shortName, showExamParam ? 2 : 1),
+    };
+  } catch {
     return { title: 'Topic test' };
   }
-  const topicLabel = sanitizeHumanTitle(briefing.topicTitle, 'Topic', {
-    forbiddenIds: [topicId],
-  });
-  const title = briefing.title.toLowerCase().includes(topicLabel.toLowerCase())
-    ? briefing.title
-    : `${briefing.title} · ${topicLabel}`;
-  return { title };
 }
 
 export default async function TopicTestBriefingPage(props: {
   params: Promise<{ topicId: string; formId: string }>;
 }) {
   const { topicId, formId } = await props.params;
-  const { learner, briefing, examCode, showExamParam } = await loadTopicTestBriefing(
-    topicId,
-    formId
-  );
+  const { learner, briefing, examCode, showExamParam, openCourseOptions } =
+    await loadTopicTestBriefing(topicId, formId);
 
   if (!learner) {
     redirect(signInHref(topicTestBriefingHref(topicId, formId)));
@@ -93,12 +112,14 @@ export default async function TopicTestBriefingPage(props: {
         learnerEmail={learner.email}
         examCode={examCode}
         showExamParam={showExamParam}
+        openExams={openCourseOptions}
       />
       <TopicTestBriefingView
         initialBriefing={briefing}
         topicId={topicId}
         examCode={examCode}
         showExamParam={showExamParam}
+        openCourseCount={openCourseOptions.length}
       />
       <SiteFooter />
     </div>

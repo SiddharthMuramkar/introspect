@@ -92,6 +92,13 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       ? rawKind
       : 'single_choice';
 
+  const rawPickCount =
+    ccState?.pickCount !== undefined ? ccState.pickCount : props.pickCount;
+  const pickCount: 2 | 3 | null =
+    checkKind === 'multi_select' && (rawPickCount === 2 || rawPickCount === 3)
+      ? rawPickCount
+      : null;
+
   const codeSnippet = typeof ccState?.codeSnippet === 'string' ? ccState.codeSnippet : null;
   const codeLanguageMeta = useMemo(
     () => (codeSnippet ? resolveSnippetLanguage(ccState?.codeLanguage, codeSnippet) : null),
@@ -599,7 +606,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             )}
             {checkKind === 'multi_select' && (
               <span className="text-note font-medium text-ink-muted">
-                Select all that apply
+                {pickCount !== null ? `Choose ${pickCount} answers.` : 'Select all that apply'}
               </span>
             )}
             {checkKind === 'spot_the_bug' && (

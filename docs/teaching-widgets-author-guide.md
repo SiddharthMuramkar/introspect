@@ -1567,3 +1567,53 @@ answer_key:
       scope_constraint: standard
 ```
 <!-- END:MULTIPLE_RESPONSE_EXAMPLE -->
+
+### 5.7 Lesson Concept Checks with `pick_count`
+
+For **Lesson** `concept_check` widget assets (`widget_kind: concept_check`), authors may optionally declare `pick_count` (`2` or `3`, **no default**) when `check_kind: multi_select` so the learner sees an explicit pick count in the existing widget header:
+
+- **`multi_select` only:** Schema and compiler validation reject `pick_count` on `single_choice` and `spot_the_bug` Concept Checks, as well as any value other than `2` or `3` (including `1`, `4`, or `null`).
+- **Exact distinct match:** When `pick_count` is set, it must equal the number of **distinct** entries in `server_only.correct_option_ids`.
+- **Header copy examples:**
+  - `pick_count: 2` → header shows `"Choose 2 answers."`
+  - `pick_count: 3` → header shows `"Choose 3 answers."`
+  - `pick_count` omitted → preserves the existing `"Select all that apply"` header, existing `content_sha256` hashes, and existing approvals byte-for-byte.
+- **No new controls or grading rules:** Unlike graded **Topic Test** and **Mock Exam** Multiple-Response Questions, Lesson Concept Checks keep their existing checkbox interaction and grading behavior (no selection cap or extra counter).
+
+Compact valid `multi_select` Concept Check example with `pick_count: 2`:
+
+```yaml
+asset_id: ccdvp_batch_status_check
+lesson_id: ccdvp-batch-lesson
+widget_kind: concept_check
+title: "Batch reconciliation rules"
+check_id: chk_ccdvp_batch_rules
+check_kind: multi_select
+pick_count: 2
+task_statement_ids:
+  - ccdvp-batch-processing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+prompt_markdown: "Which two practices keep nightly batch reconciliation safe from mismatched rows?"
+options:
+  - { option_id: opt_m3q8v5p2, label: "Attach a unique custom_id to every request" }
+  - { option_id: opt_r9w2f6t4, label: "Check each result status for errored or expired rows" }
+  - { option_id: opt_b7n4x2k9, label: "Match returned JSONL rows strictly by line position" }
+  - { option_id: opt_h4c7j3z8, label: "Keep a 24-hour open HTTP stream per batch" }
+server_only:
+  correct_option_ids:
+    - opt_m3q8v5p2
+    - opt_r9w2f6t4
+  per_option_rationales:
+    opt_m3q8v5p2: "Correct: unique custom_id values map returned batch rows back to the right record."
+    opt_r9w2f6t4: "Correct: checking result status catches errored and expired rows before writes."
+    opt_b7n4x2k9: "Incorrect: JSONL output order is not guaranteed to match submission order."
+    opt_h4c7j3z8: "Incorrect: Message Batches are asynchronous polled jobs, not open HTTP streams."
+  explanation_summary: "Pair unique custom_id identifiers with explicit per-row status checks."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard
+```

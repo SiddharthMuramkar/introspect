@@ -16,6 +16,7 @@ import {
   signInHref,
 } from '@/lib/course/exam-urls';
 import { getDbPool } from '@/lib/db/pool';
+import { buildAttemptPageMetadata } from '@/lib/course/page-metadata';
 import { TopicTestRunner } from '@/components/assessments/TopicTestRunner';
 import { MockExamRunner } from '@/components/mocks/MockExamRunner';
 
@@ -83,12 +84,19 @@ const loadAttempt = cache(async (attemptId: string) => {
 export async function generateMetadata(props: {
   params: Promise<{ attemptId: string }>;
 }): Promise<Metadata> {
-  const { attemptId } = await props.params;
-  const { attempt } = await loadAttempt(attemptId);
-  if (!attempt?.title) {
+  try {
+    const { attemptId } = await props.params;
+    const { attempt } = await loadAttempt(attemptId);
+    if (!attempt?.title) {
+      return { title: 'Assessment' };
+    }
+    return await buildAttemptPageMetadata({
+      baseTitle: attempt.title,
+      attemptId,
+    });
+  } catch {
     return { title: 'Assessment' };
   }
-  return { title: attempt.title };
 }
 
 export default async function AttemptRunnerPage(props: {

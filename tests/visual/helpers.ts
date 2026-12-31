@@ -2,8 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { Pool } from 'pg';
+import { getExamContract } from '../../src/lib/content/exam-contracts';
 import { loadContentRelease } from '../../src/lib/content/loader';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
+import { createInMemoryPineconeAdapter } from '../../src/lib/testing/adapters';
+import type { RetrievedChunk } from '../../src/lib/pinecone/client';
 import {
   SHARED_CLASS_PROBES,
   SHARED_STYLE_PROPERTIES,
@@ -140,6 +143,158 @@ export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): 
     releaseProfile: 'fixture_slice',
     actor: 'look-lock-visual-suite',
   });
+}
+
+export const LOOK_LOCK_DEMO_F_NAMESPACE = 'demo-f-look-lock-v1' as const;
+
+function buildDemoFLookLockChunks(): RetrievedChunk[] {
+  const contract = getExamContract('demo-f', '1.0');
+  const manifestBySlug = new Map(contract.corpusManifest.map((entry) => [entry.docSlug, entry]));
+  const defs: Array<{
+    id: string;
+    docSlug: string;
+    sectionKey: string;
+    headingPath: string;
+    text: string;
+    pdfPage?: number;
+  }> = [
+    {
+      id: 'chk_ll_demof_guide_1',
+      docSlug: 'exam-guide/demo-f-v1.0',
+      sectionKey: 'exam-guide/demo-f-v1.0#page-1-overview',
+      headingPath: 'Demo Foundations Guide > Core Requests & Tool Loops',
+      text: 'Claude Certified Demo – Foundations exam guide v1.0 covers Messages API system instructions, content blocks, tool schemas, structured tool errors, and stop_reason handling (tool_use, end_turn, max_tokens).',
+      pdfPage: 1,
+    },
+    {
+      id: 'chk_ll_demof_how_tool_use_1',
+      docSlug: 'platform/how-tool-use-works',
+      sectionKey: 'platform/how-tool-use-works#user-defined-tools-client-executed',
+      headingPath: 'Tool Use > How Tool Use Works > Client-Executed Tools',
+      text: 'User-defined tools execute inside your application harness, never on Anthropic servers; Claude emits structured tool_use requests with tool definitions and reads your tool_result replies.',
+    },
+    {
+      id: 'chk_ll_demof_handle_tool_calls_1',
+      docSlug: 'platform/handle-tool-calls',
+      sectionKey: 'platform/handle-tool-calls#handling-errors-with-iserror',
+      headingPath: 'Tool Use > Handle Tool Calls > Errors',
+      text: 'Return a matching tool_result block for every tool_use_id in the next user message, setting is_error: true when a tool execution or validation fails.',
+    },
+    {
+      id: 'chk_ll_demof_stop_reasons_1',
+      docSlug: 'platform/handling-stop-reasons',
+      sectionKey: 'platform/handling-stop-reasons#quick-reference',
+      headingPath: 'Messages API > Handling Stop Reasons > Quick Reference',
+      text: 'Inspect response.stop_reason programmatically: tool_use requests tools, end_turn finishes normally, max_tokens means the reply was cut off and partial tool_use blocks must be discarded before retrying.',
+    },
+    {
+      id: 'chk_ll_demof_agent_loop_1',
+      docSlug: 'agent-sdk/agent-loop',
+      sectionKey: 'agent-sdk/agent-loop#turns-and-messages',
+      headingPath: 'Agent SDK > Agent Loop > Turns and Messages',
+      text: 'The agentic loop resends conversation messages each turn, executes requested tool calls in the harness, and returns matching tool_result blocks until stop_reason equals end_turn.',
+    },
+  ];
+
+  return defs.map((def, idx) => {
+    const meta = manifestBySlug.get(def.docSlug);
+    if (!meta) {
+      throw new Error(`Missing demo-f corpus manifest entry for "${def.docSlug}"`);
+    }
+    const anchor = def.sectionKey.includes('#') ? def.sectionKey.split('#')[1] : '';
+    const citationUrl = meta.canonicalUrl.endsWith('.pdf')
+      ? `${meta.canonicalUrl}#page=${def.pdfPage ?? 1}`
+      : anchor && !meta.canonicalUrl.includes('#')
+        ? `${meta.canonicalUrl}#${anchor}`
+        : meta.canonicalUrl;
+    return {
+      id: def.id,
+      score: 0.96 - idx * 0.005,
+      chunkText: def.text,
+      docSlug: def.docSlug,
+      docTitle: meta.docTitle,
+      headingPath: def.headingPath,
+      sectionKey: def.sectionKey,
+      citationUrl,
+      sourcePortal: meta.sourcePortal,
+      productArea: meta.productArea,
+      examDomains: [...meta.examDomains],
+      taskStatements: [...meta.taskStatements],
+      scopeStatus: meta.scopeStatus,
+      symbols: [],
+      docVersion: '2026-06-15',
+      chunkIndex: 0,
+      chunkCount: 1,
+      ...(def.pdfPage ? { pdfPage: def.pdfPage } : {}),
+    };
+  });
+}
+
+/**
+ * Publishes, activates, and opens `content/fixtures/demo-f` on `active_release` row 90
+ * with `live_since = LOOK_LOCK_FIXED_NOW_ISO` for Phase 2 (#223) two-course screenshots.
+ */
+export async function seedLookLockDemoFCourse(
+  dbUrl: string = resolveVisualDbUrl()
+): Promise<void> {
+  const prevTestAdapters = process.env.INTROSPECT_TEST_ADAPTERS;
+  process.env.INTROSPECT_TEST_ADAPTERS = '1';
+  const pool = new Pool({ connectionString: dbUrl });
+  try {
+    await pool.query(`DELETE FROM active_release WHERE singleton_id = 90`);
+
+    const demoFixtureDir = path.resolve(process.cwd(), 'content/fixtures/demo-f');
+    const loaded = await loadContentRelease({
+      dir: demoFixtureDir,
+      requireApprovals: false,
+    });
+    const releaseId = `rel-look-lock-demo-f-v1-${loaded.manifestHash.slice(0, 10)}`;
+    const pineconeAdapter = createInMemoryPineconeAdapter(buildDemoFLookLockChunks(), {
+      namespace: LOOK_LOCK_DEMO_F_NAMESPACE,
+    });
+
+    await publishRelease({
+      dir: demoFixtureDir,
+      exam: 'demo-f',
+      releaseId,
+      namespace: LOOK_LOCK_DEMO_F_NAMESPACE,
+      databaseUrl: dbUrl,
+      releaseProfile: 'fixture_slice',
+      requireApprovals: false,
+      withStepSources: true,
+      pineconeAdapter,
+      enforceLatencyGate: false,
+      actor: 'look-lock-phase-2',
+    });
+
+    await activateRelease({
+      exam: 'demo-f',
+      releaseId,
+      namespace: LOOK_LOCK_DEMO_F_NAMESPACE,
+      databaseUrl: dbUrl,
+      releaseProfile: 'fixture_slice',
+      pineconeAdapter,
+      enforceLatencyGate: false,
+      actor: 'look-lock-phase-2',
+      reason: 'Phase 2 two-course frozen screenshot harness (#223)',
+    });
+
+    await pool.query(
+      `UPDATE active_release
+          SET live_since = $1::timestamptz,
+              live_changed_by = 'look-lock-phase-2',
+              live_reason = 'Phase 2 two-course frozen screenshot harness (#223)'
+        WHERE singleton_id = 90`,
+      [LOOK_LOCK_FIXED_NOW_ISO]
+    );
+  } finally {
+    await pool.end();
+    if (prevTestAdapters === undefined) {
+      delete process.env.INTROSPECT_TEST_ADAPTERS;
+    } else {
+      process.env.INTROSPECT_TEST_ADAPTERS = prevTestAdapters;
+    }
+  }
 }
 
 export async function configureVisualAdapters(

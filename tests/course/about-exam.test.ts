@@ -236,9 +236,9 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     expect(aboveDetailsHtml).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
     expect(aboveDetailsText).toContain('Try the first lesson');
 
-    // Seven closed <details> sections with exact summary headings (5 original + Exam words + Guide differences)
+    // Five closed <details> sections when examWords and guideDifferences are empty (#224 omits empty accordions)
     const detailsOpenTags = html.match(/<details\b[^>]*>/g) ?? [];
-    expect(detailsOpenTags).toHaveLength(7);
+    expect(detailsOpenTags).toHaveLength(5);
     for (const tag of detailsOpenTags) {
       expect(tag).not.toMatch(/\bopen(?:=|\s|>)/i);
     }
@@ -253,8 +253,6 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
       "What isn't on the exam",
       'How we score your practice',
       'Booking, fees and retakes',
-      'Exam words',
-      "Where the exam guide and today's docs differ",
     ]);
 
     // Section 1: 4 of 6 enterprise scenarios, course structure counts, 5 domains with plain lines, official names, weights, and all 19 topic titles
@@ -550,12 +548,12 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     expect(text).toContain('38 lessons, 22 topic tests, and 4 mock exams');
   });
 
-  it('includes /course/overview in sitemap() and explicitly allows it in robots() while disallowing /course and /topics/', () => {
+  it('includes /course/overview in sitemap() and explicitly allows it in robots() while disallowing /course and /topics/', async () => {
     vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('AUTH_SIGN_UP_ENABLED', '');
 
-    const urls = sitemap().map((entry) => entry.url);
+    const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toContain('https://introclaude.online/');
     expect(urls).toContain('https://introclaude.online/course/overview');
 

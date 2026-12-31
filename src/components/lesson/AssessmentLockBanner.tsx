@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
+import { formatAssessmentLockBannerHeading } from '@/lib/course/learner-copy';
 
 export interface AssessmentLockBannerProps {
   lock: ActiveAssessmentAttemptSummary;
   checking: boolean;
   onCheckAgain: () => void;
+  pageExamCode?: string | null;
+  openCourseCount?: number;
 }
 
 /**
@@ -19,7 +22,15 @@ export function AssessmentLockBanner({
   lock,
   checking,
   onCheckAgain,
+  pageExamCode = null,
+  openCourseCount = 1,
 }: AssessmentLockBannerProps) {
+  const heading = formatAssessmentLockBannerHeading({
+    activeAttempt: lock,
+    targetExamCode: pageExamCode,
+    openCourseCount,
+  });
+
   return (
     <div
       role="status"
@@ -29,9 +40,7 @@ export function AssessmentLockBanner({
     >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-ui font-medium text-ink">
-            In progress: {lock.title}
-          </p>
+          <p className="text-ui font-medium text-ink">{heading}</p>
           <p className="mt-0.5 text-note text-ink-muted">
             Tutor replies and saving are paused until your test ends. This page stays readable and
             your unsaved edits stay safe on this device.

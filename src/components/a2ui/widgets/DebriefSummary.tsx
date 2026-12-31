@@ -5,10 +5,24 @@ import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { ArrowUpRight, BookOpen, Check, Flag, Minus, X } from 'lucide-react';
 import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
+import {
+  FLAT_MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
+  buildDebriefItemChipPrompt,
+} from '@/components/debrief/debrief-client';
 import { ScoreMeter } from '@/components/assessments/ScoreMeter';
 import { assessmentQuietAction } from '@/components/assessments/assessment-presentation';
+import {
+  formatDisplayLettersCompact,
+  normalizePickCount,
+  resolveItemLetters,
+} from '@/lib/assessments/multi-response';
 import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatExamObjectiveLabel,
+  formatTaskStatementHeadingLabel,
+  formatTaskStatementPairedParts,
+  isArchitectFoundationsExam,
+} from '@/lib/course/learner-copy';
 import type {
   DebriefMockScenarioOverviewDTO,
   DebriefMockSummaryDTO,
@@ -112,16 +126,18 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const summaryState = useDataModelSlice<Record<string, unknown>>(context, statePath);
   const titleProp = resolveTextProp(context, props.title, 'Go over your mistakes');
 
+  const examId =
+    typeof summaryState?.examId === 'string' && summaryState.examId.trim()
+      ? summaryState.examId.trim()
+      : null;
+  const isAf = isArchitectFoundationsExam(examId);
+
   const formTitle =
     typeof summaryState?.formTitle === 'string' && summaryState.formTitle
       ? summaryState.formTitle
       : titleProp;
   const resultsUrl =
     typeof summaryState?.resultsUrl === 'string' ? summaryState.resultsUrl : null;
-  const ungradedDrillsNote =
-    typeof summaryState?.ungradedDrillsNote === 'string'
-      ? summaryState.ungradedDrillsNote
-      : 'Extra practice — does not change your progress';
 
   const overallScore = isRecord(summaryState?.overallScore)
     ? (summaryState.overallScore as unknown as DebriefOverallScoreDTO)
@@ -153,10 +169,21 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const mockSummary = isRecord(summaryState?.mockSummary)
     ? (summaryState.mockSummary as unknown as DebriefMockSummaryDTO)
     : null;
+  const hasMockScenarios = Boolean(mockSummary && mockSummary.scenarioBreakdown.length > 0);
+  const isFlatMock = Boolean(mockSummary && !hasMockScenarios);
+  const ungradedDrillsNote = isFlatMock
+    ? FLAT_MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE
+    : typeof summaryState?.ungradedDrillsNote === 'string'
+      ? summaryState.ungradedDrillsNote
+      : 'Extra practice — does not change your progress';
   const highlightedTopicId =
     typeof summaryState?.highlightedTopicId === 'string' && summaryState.highlightedTopicId.trim()
       ? summaryState.highlightedTopicId.trim()
       : null;
+
+  const taskStatementTitleById = new Map(
+    taskStatementBreakdown.map((row) => [row.taskStatementId, row.title])
+  );
 
   const [selectedScenarioFilter, setSelectedScenarioFilter] = useState<string>('all');
   const mockTriageRendersScoreLegend = Boolean(
@@ -167,18 +194,18 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   const priorityChips = allChips.filter((c) => !c.isCorrect || c.flagged);
   const baseDisplayChips = priorityChips.length > 0 ? priorityChips : allChips;
   const displayChips =
-    mockSummary && selectedScenarioFilter !== 'all'
+    hasMockScenarios && selectedScenarioFilter !== 'all'
       ? baseDisplayChips.filter((c) => c.scenarioId === selectedScenarioFilter)
       : baseDisplayChips;
   const showingAllForPerfect = priorityChips.length === 0 && allChips.length > 0;
 
   const handleJumpToItem = (chip: DebriefSummaryItemChipDTO) => {
     if (isTutorStreaming) return;
-    const scenarioPrefix = chip.scenarioNumber ? ` in Scenario ${chip.scenarioNumber}` : '';
-    const objectiveLabel = formatExamObjectiveLabel(chip.primaryTaskStatementId);
-    const prompt = !chip.isCorrect
-      ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${objectiveLabel}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
-      : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${objectiveLabel}) to double-check my reasoning and try extra practice if helpful.`;
+    const prompt = buildDebriefItemChipPrompt(chip, {
+      examId,
+      fallbackSkillTitle: taskStatementTitleById.get(chip.primaryTaskStatementId),
+      hasMockScenarios,
+    });
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, {
@@ -191,8 +218,10 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         isCorrect: chip.isCorrect,
         isUnanswered: chip.isUnanswered,
         flagged: chip.flagged,
-        ...(chip.scenarioId ? { scenarioId: chip.scenarioId } : {}),
-        ...(chip.scenarioNumber ? { scenarioNumber: chip.scenarioNumber } : {}),
+        ...(hasMockScenarios && chip.scenarioId ? { scenarioId: chip.scenarioId } : {}),
+        ...(hasMockScenarios && chip.scenarioNumber
+          ? { scenarioNumber: chip.scenarioNumber }
+          : {}),
       });
     }
   };
@@ -287,7 +316,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         </dl>
       )}
 
-      {/* Mock Exam Triage Panel (First attempt vs Practice, Top Gap Cluster, 5-Domain, Scenarios, Review Flags) */}
+      {/* Mock Exam Triage Panel (First attempt vs Practice, Top Gap Cluster, Domain Breakdown, Scenarios, Review Flags) */}
       {mockSummary && (
         <MockTriagePanel
           mockSummary={mockSummary}
@@ -295,6 +324,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           onJumpToItem={handleJumpToItem}
           onAskScenarioMisses={handleAskScenarioMisses}
           isTutorStreaming={isTutorStreaming}
+          examId={examId}
         />
       )}
 
@@ -325,16 +355,18 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
         </section>
       )}
 
-      {/* Topic & Exam Objective Breakdown (< 80% highlighted) */}
+      {/* Topic & Exam Objective / Skill Breakdown (< 80% highlighted) */}
       {(topicBreakdown.length > 0 || taskStatementBreakdown.length > 0) && (
         <section
-          aria-label="Topic and exam objective breakdown"
+          aria-label={
+            isAf ? 'Topic and exam objective breakdown' : 'Topic and exam skill breakdown'
+          }
           data-testid="debrief-summary-breakdown"
           className="space-y-3 border-t border-line pt-4"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-ui font-medium text-ink">
-              Topic &amp; exam objective breakdown
+              {isAf ? 'Topic & exam objective breakdown' : 'Topic & exam skill breakdown'}
             </h3>
             {!mockTriageRendersScoreLegend && (
               <div
@@ -409,37 +441,52 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
 
           {taskStatementBreakdown.length > 0 && (
             <ul className="divide-y divide-line border-y border-line">
-              {taskStatementBreakdown.map((row) => (
-                <li
-                  key={row.taskStatementId}
-                  data-testid={`debrief-ts-breakdown-${row.taskStatementId}`}
-                  data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                  className="py-3"
-                >
-                  <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <span className="text-note font-medium text-ink-muted tabular-nums">
-                        {formatExamObjectiveLabel(row.taskStatementId)}
-                      </span>{' '}
-                      <span className="text-ui text-ink break-words">{row.title}</span>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
-                      <span className="text-ink-muted">
-                        {row.correct}/{row.total}
-                      </span>
-                      <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
-                        {formatAccuracyPct(row.accuracyPct)}
-                      </span>
-                      {row.belowThreshold && (
-                        <span className={`font-medium ${getScoreTextClass(row.accuracyPct)}`}>
-                          Below 80%
+              {taskStatementBreakdown.map((row) => {
+                const paired = formatTaskStatementPairedParts({
+                  examId,
+                  taskStatementId: row.taskStatementId,
+                  title: row.title,
+                  learnerLabel: row.learnerLabel,
+                });
+                return (
+                  <li
+                    key={row.taskStatementId}
+                    data-testid={`debrief-ts-breakdown-${row.taskStatementId}`}
+                    data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                    className="py-3"
+                  >
+                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <span className="text-note font-medium text-ink-muted tabular-nums">
+                          {paired.label}
                         </span>
-                      )}
+                        {paired.description ? (
+                          <>
+                            {' '}
+                            <span className="text-ui text-ink break-words">
+                              {paired.description}
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
+                        <span className="text-ink-muted">
+                          {row.correct}/{row.total}
+                        </span>
+                        <span className={`font-semibold ${getScoreTextClass(row.accuracyPct)}`}>
+                          {formatAccuracyPct(row.accuracyPct)}
+                        </span>
+                        {row.belowThreshold && (
+                          <span className={`font-medium ${getScoreTextClass(row.accuracyPct)}`}>
+                            Below 80%
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-full" />
-                </li>
-              ))}
+                    <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-full" />
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -459,13 +506,15 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                 : 'Missed & flagged items — jump into Tutor review'}
             </h3>
             <p className="mt-0.5 text-note text-ink-faint">
-              {mockSummary
+              {hasMockScenarios
                 ? 'Select any question to focus it and its scenario in the Tutor.'
-                : 'Select a question to focus it in the Tutor.'}
+                : isFlatMock
+                  ? 'Select any question to focus it in the Tutor.'
+                  : 'Select a question to focus it in the Tutor.'}
             </p>
           </div>
 
-          {mockSummary && mockSummary.scenarioBreakdown.length > 0 && (
+          {hasMockScenarios && mockSummary && (
             <div
               role="group"
               aria-label="Filter questions by scenario"
@@ -536,12 +585,42 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               {displayChips.map((chip) => {
+                const { selectedLetters, correctLetters } = resolveItemLetters(chip);
+                const explicitPickCount = normalizePickCount(chip.pickCount);
+                const effectivePickCount: 2 | 3 | null =
+                  explicitPickCount ??
+                  (correctLetters.length === 2 || correctLetters.length === 3
+                    ? (correctLetters.length as 2 | 3)
+                    : null);
+                const isMultiResponse = effectivePickCount !== null;
+                const isMultiComplete =
+                  isMultiResponse && selectedLetters.length >= effectivePickCount;
+                const effectiveUnanswered = isMultiResponse
+                  ? chip.isUnanswered || !isMultiComplete
+                  : chip.isUnanswered;
                 const statusSrLabel = chip.isCorrect
                   ? 'Correct'
-                  : chip.isUnanswered
+                  : effectiveUnanswered
                     ? 'Unanswered'
                     : 'Missed';
+                const compactCorrect = isMultiResponse
+                  ? formatDisplayLettersCompact(correctLetters) || chip.correctDisplayLetter
+                  : (correctLetters[0] ?? chip.correctDisplayLetter);
+                const chipAnswerLabel = isMultiResponse
+                  ? chip.isCorrect
+                    ? compactCorrect
+                    : `${isMultiComplete ? formatDisplayLettersCompact(selectedLetters) : 'Blank'} → ${compactCorrect}`
+                  : chip.isCorrect
+                    ? compactCorrect
+                    : `${selectedLetters[0] ?? chip.selectedDisplayLetter ?? 'Blank'} → ${compactCorrect}`;
                 const objectiveLabel = formatExamObjectiveLabel(chip.primaryTaskStatementId);
+                const chipSkillLabel = formatTaskStatementHeadingLabel({
+                  examId,
+                  taskStatementId: chip.primaryTaskStatementId,
+                  title:
+                    chip.primaryTaskStatementTitle ??
+                    taskStatementTitleById.get(chip.primaryTaskStatementId),
+                });
 
                 return (
                   <button
@@ -554,7 +633,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                   >
                     {chip.isCorrect ? (
                       <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok" />
-                    ) : chip.isUnanswered ? (
+                    ) : effectiveUnanswered ? (
                       <Minus aria-hidden="true" className="size-3.5 shrink-0 text-warn" />
                     ) : (
                       <X aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
@@ -563,17 +642,19 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     <span className="font-semibold tabular-nums">
                       Q{chip.questionNumber}
                     </span>
-                    {chip.scenarioNumber ? (
+                    {hasMockScenarios && chip.scenarioNumber ? (
                       <span className="tabular-nums text-ink-faint">S{chip.scenarioNumber}</span>
                     ) : null}
-                    <span className="tabular-nums text-ink-faint" title={objectiveLabel}>
-                      <span className="sr-only">{objectiveLabel}</span>
-                      <span aria-hidden="true">{chip.primaryTaskStatementId}</span>
-                    </span>
+                    {isAf ? (
+                      <span className="tabular-nums text-ink-faint" title={objectiveLabel}>
+                        <span className="sr-only">{objectiveLabel}</span>
+                        <span aria-hidden="true">{chip.primaryTaskStatementId}</span>
+                      </span>
+                    ) : (
+                      <span className="text-ink-faint">{chipSkillLabel}</span>
+                    )}
                     <span className="tabular-nums text-ink-muted">
-                      {chip.isCorrect
-                        ? chip.correctDisplayLetter
-                        : `${chip.selectedDisplayLetter ?? 'Blank'} → ${chip.correctDisplayLetter}`}
+                      {chipAnswerLabel}
                     </span>
                     {chip.flagged && (
                       <Flag

@@ -5,7 +5,10 @@ import {
   resolveExamContractForCourse,
   safeNormalizeExamCode,
 } from '@/lib/course/exam-meta';
-import { formatAssessmentName } from '@/lib/course/learner-copy';
+import {
+  formatAssessmentLockErrorMessage,
+  formatAssessmentName,
+} from '@/lib/course/learner-copy';
 import { finalizeExpiredMockAttemptsInTx } from '@/lib/assessments/mock-expiry';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -388,12 +391,22 @@ export async function getActiveAssessmentAttempt(
   return candidate;
 }
 
+export interface AssessmentLockErrorContext {
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}
+
 export function buildAssessmentLockErrorPayload(
-  activeAttempt: ActiveAssessmentAttemptSummary
+  activeAttempt: ActiveAssessmentAttemptSummary,
+  context?: AssessmentLockErrorContext
 ): AssessmentLockErrorPayload {
   return {
     error: 'assessment_lock_active',
-    message: `${activeAttempt.title} is currently in progress. Finish or abandon it before using the Tutor or saving changes.`,
+    message: formatAssessmentLockErrorMessage({
+      activeAttempt,
+      targetExamCode: context?.targetExamCode,
+      openCourseCount: context?.openCourseCount,
+    }),
     attemptId: activeAttempt.attemptId,
     formId: activeAttempt.formId,
     formKind: activeAttempt.formKind,

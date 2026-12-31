@@ -966,17 +966,29 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
   });
 
   describe('/ (HomePage)', () => {
-    it('renders single-course landing page unchanged for visitors and signed-in learners while checking openExams read-only for signed-in learners', async () => {
+    it('reads openExams once for visitors and signed-in learners, keeping single-course Home when Hidden 2nd Course is closed and showing both for preview learners', async () => {
       hoisted.currentLearner = null;
+      hoisted.activeReleaseQueries = 0;
       const visitorHtml = renderToStaticMarkup(await HomePage());
       expect(visitorHtml).toContain('Get ready for the Claude Certified Architect exam');
       expect(visitorHtml).toContain('href="/sign-in"');
-      expect(hoisted.activeReleaseQueries).toBe(0);
+      expect(visitorHtml).not.toContain('Pick your exam');
+      expect(hoisted.activeReleaseQueries).toBe(1);
 
       hoisted.currentLearner = ordinaryLearner;
+      hoisted.activeReleaseQueries = 0;
       const signedInHtml = renderToStaticMarkup(await HomePage());
       expect(signedInHtml).toContain('Get ready for the Claude Certified Architect exam');
       expect(signedInHtml).toContain('ordinary@partner.example');
+      expect(signedInHtml).not.toContain('Pick your exam');
+      expect(hoisted.activeReleaseQueries).toBe(1);
+
+      hoisted.currentLearner = previewLearner;
+      hoisted.activeReleaseQueries = 0;
+      const previewHtml = renderToStaticMarkup(await HomePage());
+      expect(previewHtml).toContain('Get ready for your Claude certification exam');
+      expect(previewHtml).toContain('Pick your exam');
+      expect(previewHtml).toContain('Claude Certified Demo – Foundations');
       expect(hoisted.activeReleaseQueries).toBe(1);
     });
   });
@@ -1324,7 +1336,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         params: Promise.resolve({ lessonId: HIDDEN_OWN_LESSON_ID }),
       });
       expect(previewOwnMeta).toEqual({
-        title: `Title:${HIDDEN_OWN_LESSON_ID}@${REL_DEMOF}`,
+        title: `Title:${HIDDEN_OWN_LESSON_ID}@${REL_DEMOF} · Demo – Foundations`,
       });
 
       const previewSharedMeta = await generateLessonMetadata({
@@ -1332,7 +1344,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         searchParams: Promise.resolve({ exam: 'demo-f' }),
       });
       expect(previewSharedMeta).toEqual({
-        title: `Title:${SHARED_LESSON_ID}@${REL_DEMOF}`,
+        title: `Title:${SHARED_LESSON_ID}@${REL_DEMOF} · Demo – Foundations`,
       });
 
       // Empty-DB fallback: if active_release is completely empty, /lessons/[lessonId] does not 404
@@ -1402,7 +1414,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(previewHtml).toContain(`${HIDDEN_TOPIC_ID}:${REL_DEMOF}`);
       expect(
         await generateTopicMetadata({ params: Promise.resolve({ topicId: HIDDEN_TOPIC_ID }) })
-      ).toEqual({ title: 'Secret Hidden Demo Topic' });
+      ).toEqual({ title: 'Secret Hidden Demo Topic · Demo – Foundations' });
 
       // Existing topic not-found copy stays unchanged
       const nfHtml = renderToStaticMarkup(await TopicNotFoundPage());

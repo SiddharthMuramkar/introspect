@@ -13,6 +13,10 @@ import {
   withExamVisibilityCache,
   type ExamViewer,
 } from '@/lib/content/exam-visibility';
+import {
+  buildRequestAssessmentLockPayload,
+  extractBodyLockHints,
+} from '@/lib/assessments/lock-error-context';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -138,7 +142,14 @@ export async function PATCH(
     }
     const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
     if (!lockCheck.ok) {
-      return NextResponse.json(lockCheck.payload, { status: 403 });
+      const hints = await extractBodyLockHints(request);
+      const payload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+        explicitExam: hints.exam,
+      });
+      return NextResponse.json(payload, { status: 403 });
     }
   } catch (err) {
     if (isNeonOutageError(err)) {
@@ -233,7 +244,12 @@ export async function DELETE(
     }
     const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
     if (!lockCheck.ok) {
-      return NextResponse.json(lockCheck.payload, { status: 403 });
+      const payload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+      });
+      return NextResponse.json(payload, { status: 403 });
     }
   } catch (err) {
     if (isNeonOutageError(err)) {

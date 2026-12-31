@@ -55,14 +55,22 @@ import {
   attemptResultsHref,
   lessonHref,
 } from '@/lib/course/exam-urls';
-import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
+  formatLearnerTitle,
+  isArchitectFoundationsExam,
+  isRawSlugId,
+} from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import { getServerClock } from '@/lib/testing/adapters';
 import {
   buildDebriefMockSummary,
+  cleanNonAfSkillText,
   computeTopRecurringGapCluster,
+  resolveNonAfTaskStatementMetadata,
+  type PinnedTaskStatementMeta,
 } from './mock-triage';
 import { resolveDebriefQuestion } from './question-numbers';
 import {
@@ -202,22 +210,166 @@ async function loadOutOfScopeRulesForRelease(
   return getReleaseOutOfScopeRules(db, releaseId, examCode);
 }
 
+async function loadPinnedReleaseTaskStatements(
+  db: DbQueryable,
+  releaseId: string,
+  examCode: ExamCode
+): Promise<Map<string, PinnedTaskStatementMeta>> {
+  const res = await db.query<{
+    task_statement_id: string;
+    title: string | null;
+    learner_label: string | null;
+  }>(
+    `SELECT
+       ts.task_statement_id,
+       NULLIF(BTRIM(ts.title), '') AS title,
+       NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS learner_label
+     FROM task_statements ts
+     JOIN content_releases cr
+       ON cr.id = ts.content_release_id
+     WHERE ts.content_release_id = $1
+       AND LOWER(cr.exam_id) = $2`,
+    [releaseId, examCode.trim().toLowerCase()]
+  );
+  const map = new Map<string, PinnedTaskStatementMeta>();
+  for (const row of res.rows) {
+    map.set(row.task_statement_id, {
+      title: row.title,
+      learnerLabel: row.learner_label,
+    });
+  }
+  return map;
+}
+
+function hydrateAttemptTaskStatementsForDebrief(params: {
+  results: AttemptResultsDTO;
+  mockMeta: MockResultMetadataDTO | null;
+  examCode: ExamCode;
+  pinnedTaskStatements: ReadonlyMap<string, PinnedTaskStatementMeta>;
+}): { results: AttemptResultsDTO; mockMeta: MockResultMetadataDTO | null } {
+  const { results, mockMeta, examCode, pinnedTaskStatements } = params;
+  const isAf = isArchitectFoundationsExam(examCode);
+
+  if (isAf) {
+    const hydratedBreakdown = results.taskStatementBreakdown.map((row) => {
+      if (!isRawSlugId(row.title, [row.taskStatementId])) return row;
+      const pinnedTitle = pinnedTaskStatements.get(row.taskStatementId)?.title?.trim();
+      return pinnedTitle ? { ...row, title: pinnedTitle } : row;
+    });
+    const hydratedMockMeta = mockMeta
+      ? {
+          ...mockMeta,
+          reviewSuggestionsRaised: mockMeta.reviewSuggestionsRaised.map((ev) => {
+            if (!isRawSlugId(ev.title, [ev.taskStatementId])) return ev;
+            const pinnedTitle = pinnedTaskStatements.get(ev.taskStatementId)?.title?.trim();
+            return pinnedTitle ? { ...ev, title: pinnedTitle } : ev;
+          }),
+          reviewSuggestionsCleared: mockMeta.reviewSuggestionsCleared.map((ev) => {
+            if (!isRawSlugId(ev.title, [ev.taskStatementId])) return ev;
+            const pinnedTitle = pinnedTaskStatements.get(ev.taskStatementId)?.title?.trim();
+            return pinnedTitle ? { ...ev, title: pinnedTitle } : ev;
+          }),
+        }
+      : null;
+    return {
+      results: {
+        ...results,
+        examId: examCode,
+        taskStatementBreakdown: hydratedBreakdown,
+        ...(hydratedMockMeta ? { mockMeta: hydratedMockMeta } : {}),
+      },
+      mockMeta: hydratedMockMeta,
+    };
+  }
+
+  const rawBreakdownById = new Map(
+    results.taskStatementBreakdown.map((row) => [row.taskStatementId, row])
+  );
+  const hydratedBreakdown = results.taskStatementBreakdown.map((row) => {
+    const resolved = resolveNonAfTaskStatementMetadata({
+      taskStatementId: row.taskStatementId,
+      storedTitle: row.title,
+      storedLearnerLabel: row.learnerLabel,
+      pinned: pinnedTaskStatements.get(row.taskStatementId) ?? null,
+    });
+    const { learnerLabel: _dropped, ...rest } = row;
+    return {
+      ...rest,
+      title: resolved.title,
+      ...(resolved.learnerLabel ? { learnerLabel: resolved.learnerLabel } : {}),
+    };
+  });
+
+  const hydratedBreakdownById = new Map(
+    hydratedBreakdown.map((row) => [row.taskStatementId, row])
+  );
+
+  const hydratedItems = results.items.map((item) => {
+    const rawRow = rawBreakdownById.get(item.primaryTaskStatementId);
+    const hydratedRow = hydratedBreakdownById.get(item.primaryTaskStatementId);
+    const resolved = resolveNonAfTaskStatementMetadata({
+      taskStatementId: item.primaryTaskStatementId,
+      storedTitle: item.primaryTaskStatementTitle ?? rawRow?.title ?? hydratedRow?.title,
+      storedLearnerLabel: rawRow?.learnerLabel ?? hydratedRow?.learnerLabel,
+      pinned: pinnedTaskStatements.get(item.primaryTaskStatementId) ?? null,
+    });
+    return {
+      ...item,
+      primaryTaskStatementTitle: resolved.title,
+    };
+  });
+
+  const hydrateReviewEvents = (
+    events: MockResultMetadataDTO['reviewSuggestionsRaised']
+  ): MockResultMetadataDTO['reviewSuggestionsRaised'] =>
+    events.map((ev) => {
+      const rawRow = rawBreakdownById.get(ev.taskStatementId);
+      const resolved = resolveNonAfTaskStatementMetadata({
+        taskStatementId: ev.taskStatementId,
+        storedTitle: ev.title || rawRow?.title,
+        storedLearnerLabel: ev.learnerLabel ?? rawRow?.learnerLabel,
+        pinned: pinnedTaskStatements.get(ev.taskStatementId) ?? null,
+      });
+      const { learnerLabel: _dropped, ...rest } = ev;
+      return {
+        ...rest,
+        title: resolved.title,
+        ...(resolved.learnerLabel ? { learnerLabel: resolved.learnerLabel } : {}),
+      };
+    });
+
+  const hydratedMockMeta = mockMeta
+    ? {
+        ...mockMeta,
+        reviewSuggestionsRaised: hydrateReviewEvents(mockMeta.reviewSuggestionsRaised),
+        reviewSuggestionsCleared: hydrateReviewEvents(mockMeta.reviewSuggestionsCleared),
+      }
+    : null;
+
+  return {
+    results: {
+      ...results,
+      examId: examCode,
+      taskStatementBreakdown: hydratedBreakdown,
+      items: hydratedItems,
+      ...(hydratedMockMeta ? { mockMeta: hydratedMockMeta } : {}),
+    },
+    mockMeta: hydratedMockMeta,
+  };
+}
+
 function formatRecommendedLessonSkillLabel(
-  ts: { taskStatementId: string; title: string },
+  ts: { taskStatementId: string; title: string; learnerLabel?: string | null },
   examCode: ExamCode
 ): string {
-  if (examCode === 'ccar-f') {
+  if (isArchitectFoundationsExam(examCode)) {
     return `Exam objective ${ts.taskStatementId}`;
   }
-  const explicit = ts.title.trim();
-  if (explicit && explicit !== ts.taskStatementId && !/^Exam\s+objectives?\b/i.test(explicit)) {
-    return explicit;
-  }
-  const fromContract = listRegisteredExamContracts()
-    .find((c) => c.examCode === examCode)
-    ?.taskStatements.find((entry) => entry.taskStatementId === ts.taskStatementId)
-    ?.title?.trim();
-  return fromContract && fromContract.length > 0 ? fromContract : 'Exam skill';
+  return (
+    cleanNonAfSkillText(ts.title, ts.taskStatementId) ??
+    cleanNonAfSkillText(ts.learnerLabel, ts.taskStatementId) ??
+    UNAVAILABLE_EXAM_SKILL_LABEL
+  );
 }
 
 /**
@@ -382,8 +534,13 @@ export function buildDebriefSummaryDTO(
     preloadedItems?: DebriefPreloadedItemDTO[];
     examCode?: ExamCode;
     timeLimitMinutes?: number | null;
+    pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
   }
 ): DebriefSummaryDTO {
+  const effectiveExamCode: ExamCode = normalizeExamCode(
+    options?.examCode ?? results.examId ?? 'ccar-f'
+  );
+  const isAf = isArchitectFoundationsExam(effectiveExamCode);
   const mockMeta = options?.mockMeta ?? results.mockMeta ?? null;
   const scenarioNumberById = new Map<string, number>();
   if (mockMeta) {
@@ -392,14 +549,45 @@ export function buildDebriefSummaryDTO(
     });
   }
 
+  const normalizedTaskStatementBreakdown = isAf
+    ? results.taskStatementBreakdown
+    : results.taskStatementBreakdown.map((row) => {
+        const resolved = resolveNonAfTaskStatementMetadata({
+          taskStatementId: row.taskStatementId,
+          storedTitle: row.title,
+          storedLearnerLabel: row.learnerLabel,
+          pinned: options?.pinnedTaskStatements?.get(row.taskStatementId) ?? null,
+        });
+        const { learnerLabel: _dropped, ...rest } = row;
+        return {
+          ...rest,
+          title: resolved.title,
+          ...(resolved.learnerLabel ? { learnerLabel: resolved.learnerLabel } : {}),
+        };
+      });
+
+  const normalizedTsById = new Map(
+    normalizedTaskStatementBreakdown.map((row) => [row.taskStatementId, row])
+  );
+
   const itemChips: DebriefSummaryItemChipDTO[] = results.items.map((item) => {
     const scenarioId = mockMeta?.itemScenarioByPosition[item.itemPosition] ?? null;
     const scenarioNumber = scenarioId ? scenarioNumberById.get(scenarioId) ?? null : null;
+    const tsRow = normalizedTsById.get(item.primaryTaskStatementId);
+    const chipSkillTitle = !isAf
+      ? resolveNonAfTaskStatementMetadata({
+          taskStatementId: item.primaryTaskStatementId,
+          storedTitle: item.primaryTaskStatementTitle ?? tsRow?.title,
+          storedLearnerLabel: tsRow?.learnerLabel,
+          pinned: options?.pinnedTaskStatements?.get(item.primaryTaskStatementId) ?? null,
+        }).title
+      : null;
     return {
       itemPosition: item.itemPosition,
       questionNumber: item.itemPosition + 1,
       itemId: item.itemId,
       primaryTaskStatementId: item.primaryTaskStatementId,
+      ...(chipSkillTitle ? { primaryTaskStatementTitle: chipSkillTitle } : {}),
       pickCount: item.pickCount ?? null,
       selectedDisplayLetter: item.selectedDisplayLetter,
       selectedDisplayLetters:
@@ -441,16 +629,23 @@ export function buildDebriefSummaryDTO(
   const mockSummary =
     isMockExam && mockMeta
       ? buildDebriefMockSummary({
-          results,
+          results: isAf
+            ? results
+            : { ...results, taskStatementBreakdown: normalizedTaskStatementBreakdown },
           mockMeta,
           preloadedItemPositions: (options?.preloadedItems ?? []).map((i) => i.itemPosition),
-          examCode: options?.examCode,
+          examCode: effectiveExamCode,
           timeLimitMinutes: options?.timeLimitMinutes,
+          pinnedTaskStatements: options?.pinnedTaskStatements,
         })
       : null;
 
+  const isFlatMockExam =
+    isMockExam && (!mockSummary || mockSummary.scenarioBreakdown.length === 0);
+
   return {
     attemptId: results.attemptId,
+    examId: effectiveExamCode,
     formId: results.formId,
     formKind: results.formKind,
     formTitle: results.title,
@@ -473,15 +668,17 @@ export function buildDebriefSummaryDTO(
     },
     masteryDelta: results.masteryDelta,
     topicBreakdown: results.topicBreakdown,
-    taskStatementBreakdown: results.taskStatementBreakdown,
+    taskStatementBreakdown: normalizedTaskStatementBreakdown,
     itemChips,
     recommendedLessons,
     recommendedSteps,
     resultsUrl: attemptResultsHref(results.attemptId),
     topicUrl: results.topicUrl,
-    ungradedDrillsNote: isMockExam
-      ? MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE
-      : DEBRIEF_UNGRADED_DRILLS_NOTE,
+    ungradedDrillsNote: isFlatMockExam
+      ? 'Based on the questions and explanations from this attempt, plus official sources. Extra practice here never changes your progress or review suggestions.'
+      : isMockExam
+        ? MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE
+        : DEBRIEF_UNGRADED_DRILLS_NOTE,
     serverBuiltNotice: DEBRIEF_SERVER_BUILT_NOTICE,
     ...(mockSummary ? { mockSummary } : {}),
   };
@@ -511,6 +708,7 @@ export function reprojectDebriefSummarySurface(
   }
 
   const freshProjection: Record<string, unknown> = {
+    ...(debriefSummary.examId ? { examId: debriefSummary.examId } : {}),
     formTitle: debriefSummary.formTitle,
     topicTitle: debriefSummary.topicTitle,
     topicUrl: debriefSummary.topicUrl,
@@ -531,9 +729,9 @@ export function reprojectDebriefSummarySurface(
   };
 
   // Scores in the saved chips stay as they are. Backfill `pickCount`, `selectedDisplayLetters`,
-  // and `correctDisplayLetters` (omitting `correctOptionIds`/`selectedOptionIds` so
-  // `assertZeroSecretsSerialized` holds) and refresh step links so pre-0038 persisted Debrief
-  // sessions carry full multi-response metadata and valid current-release links.
+  // `correctDisplayLetters`, and hydrated `primaryTaskStatementTitle` (omitting
+  // `correctOptionIds`/`selectedOptionIds` so `assertZeroSecretsSerialized` holds) and refresh
+  // step links so persisted Debrief sessions carry full metadata and valid current-release links.
   const freshChipByPosition = new Map(
     debriefSummary.itemChips.map((chip) => [chip.itemPosition, chip])
   );
@@ -546,6 +744,7 @@ export function reprojectDebriefSummarySurface(
               teachingSteps: _stale,
               correctOptionIds: _stripCorrectOptionIds,
               selectedOptionIds: _stripSelectedOptionIds,
+              primaryTaskStatementTitle: existingSkillTitle,
               ...rest
             } = chip;
             const fresh = freshChipByPosition.get(Number(chip.itemPosition));
@@ -570,8 +769,16 @@ export function reprojectDebriefSummarySurface(
                   : isDisplayLetter(chip.correctDisplayLetter)
                     ? [chip.correctDisplayLetter]
                     : [];
+            const nextSkillTitle =
+              fresh?.primaryTaskStatementTitle !== undefined
+                ? fresh.primaryTaskStatementTitle
+                : typeof existingSkillTitle === 'string' &&
+                    existingSkillTitle.trim().length > 0
+                  ? existingSkillTitle.trim()
+                  : null;
             return {
               ...rest,
+              ...(nextSkillTitle ? { primaryTaskStatementTitle: nextSkillTitle } : {}),
               pickCount,
               selectedDisplayLetters,
               correctDisplayLetters,
@@ -645,14 +852,28 @@ async function ensureAnchorDebriefSummarySurface(
 
   const hasOtherStageTabs = existingSurfaces.some((s) => s.placement === 'stage');
   const compiled = compileDebriefSummarySurface(debriefSummary);
+  const hydrated = reprojectDebriefSummarySurface(
+    {
+      surfaceId: compiled.surfaceId,
+      placement: 'stage',
+      widgetKind: 'debrief_summary',
+      catalogId: '',
+      title: compiled.title,
+      createSurfaceMessage: compiled.createSurfaceMessage,
+      state: compiled.state,
+      revision: 1,
+      isActiveStageTab: !hasOtherStageTabs,
+    },
+    debriefSummary
+  );
   await upsertProductionSurface({
     sessionId,
     surfaceId: compiled.surfaceId,
     placement: 'stage',
     widgetKind: 'debrief_summary',
     title: compiled.title,
-    createSurfaceMessage: compiled.createSurfaceMessage,
-    state: compiled.state,
+    createSurfaceMessage: hydrated.createSurfaceMessage,
+    state: hydrated.state ?? compiled.state,
     activateStageTab: !hasOtherStageTabs,
   });
 
@@ -1025,7 +1246,7 @@ async function hydrateDebriefContext(params: {
     !prefetched && params.activeReleasePairOverride === undefined;
   const needsColdTurnMessages = !prefetched && forTutorTurn;
 
-  let resolvedExamCode: ExamCode | undefined = params.examCode;
+  let resolvedExamCode: ExamCode | undefined = params.examCode ?? results.examId;
   const resolveEffectiveExamCodeForActivePair = async (): Promise<ExamCode> => {
     if (resolvedExamCode) return resolvedExamCode;
     const relRes = await pool.query<{ exam_id: string }>(
@@ -1079,12 +1300,57 @@ async function hydrateDebriefContext(params: {
     resolvedExamCode = normalizeExamCode(mockFormRow.exam_id);
   }
   const effectiveExamCode: ExamCode = resolvedExamCode ?? 'ccar-f';
+  const isAf = isArchitectFoundationsExam(effectiveExamCode);
 
-  const activeReleasePair = prefetchedActivePair;
+  const needsAfTaskStatementRepair =
+    isAf &&
+    (results.taskStatementBreakdown.some((row) =>
+      isRawSlugId(row.title, [row.taskStatementId])
+    ) ||
+      (mockMeta?.reviewSuggestionsRaised.some((ev) =>
+        isRawSlugId(ev.title, [ev.taskStatementId])
+      ) ??
+        false) ||
+      (mockMeta?.reviewSuggestionsCleared.some((ev) =>
+        isRawSlugId(ev.title, [ev.taskStatementId])
+      ) ??
+        false));
 
-  const enrichedResults: AttemptResultsDTO = mockMeta
-    ? { ...results, mockMeta }
-    : results;
+  const needsWrongExamActivePairRefresh =
+    Boolean(prefetched) &&
+    params.activeReleasePairOverride === undefined &&
+    effectiveExamCode !== (params.examCode ?? 'ccar-f');
+
+  const [pinnedTaskStatements, refreshedActivePair] = await Promise.all([
+    !isAf || needsAfTaskStatementRepair
+      ? loadPinnedReleaseTaskStatements(
+          pool,
+          results.pinnedContentReleaseId,
+          effectiveExamCode
+        )
+      : Promise.resolve<Map<string, PinnedTaskStatementMeta> | null>(null),
+    needsWrongExamActivePairRefresh
+      ? getActiveReleasePair(pool, effectiveExamCode)
+      : Promise.resolve(prefetchedActivePair),
+  ]);
+
+  const activeReleasePair = refreshedActivePair;
+
+  const baseEnrichedResults: AttemptResultsDTO = mockMeta
+    ? { ...results, examId: effectiveExamCode, mockMeta }
+    : { ...results, examId: effectiveExamCode };
+
+  const hydratedAttempt = pinnedTaskStatements
+    ? hydrateAttemptTaskStatementsForDebrief({
+        results: baseEnrichedResults,
+        mockMeta,
+        examCode: effectiveExamCode,
+        pinnedTaskStatements,
+      })
+    : { results: baseEnrichedResults, mockMeta };
+
+  const enrichedResults = hydratedAttempt.results;
+  const hydratedMockMeta = hydratedAttempt.mockMeta;
 
   const formTimeLimitMinutes =
     typeof mockFormRow?.time_limit_seconds === 'number' &&
@@ -1104,7 +1370,7 @@ async function hydrateDebriefContext(params: {
   const normalizedFocus = forTutorTurn
     ? resolveFocusForTurn({
         results: enrichedResults,
-        mockMeta,
+        mockMeta: hydratedMockMeta,
         cardPosition,
         learnerText: params.learnerText ?? null,
         messages: prefetched?.messages ?? coldTurnMessages ?? [],
@@ -1118,22 +1384,22 @@ async function hydrateDebriefContext(params: {
     selectDebriefItemsForAttempt({
       results: enrichedResults,
       focusItemPosition: normalizedFocus,
-      mockMeta,
+      mockMeta: hydratedMockMeta,
       timeLimitMinutes: effectiveTimeLimitMinutes,
       examCode: effectiveExamCode,
     });
 
   let focusedScenario: DebriefFocusedScenarioDTO | null = null;
-  if (focusedItem && mockMeta && mockMeta.scenarios.length > 0) {
+  if (focusedItem && hydratedMockMeta && hydratedMockMeta.scenarios.length > 0) {
     const scId =
       focusedItem.scenarioId ??
-      mockMeta.itemScenarioByPosition[focusedItem.itemPosition] ??
+      hydratedMockMeta.itemScenarioByPosition[focusedItem.itemPosition] ??
       null;
     if (scId) {
-      const scIdx = mockMeta.scenarios.findIndex((s) => s.scenarioId === scId);
+      const scIdx = hydratedMockMeta.scenarios.findIndex((s) => s.scenarioId === scId);
       if (scIdx >= 0) {
         focusedScenario = {
-          ...mockMeta.scenarios[scIdx],
+          ...hydratedMockMeta.scenarios[scIdx],
           scenarioNumber: scIdx + 1,
         };
       }
@@ -1147,7 +1413,7 @@ async function hydrateDebriefContext(params: {
   const recommendedLessons = await loadRecommendedLessonsForAttempt(
     pool,
     enrichedResults,
-    mockMeta,
+    hydratedMockMeta,
     canReuseReleaseLessons ? prefetched.releaseLessons : undefined,
     params.openLessonIds,
     effectiveExamCode,
@@ -1158,10 +1424,11 @@ async function hydrateDebriefContext(params: {
   );
 
   const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {
-    mockMeta,
+    mockMeta: hydratedMockMeta,
     preloadedItems,
     examCode: effectiveExamCode,
     timeLimitMinutes: effectiveTimeLimitMinutes,
+    pinnedTaskStatements: pinnedTaskStatements ?? undefined,
   });
 
   // Anchor server-built DebriefSummary surface in Stage (idempotent; never overwrites active Drill tab).
@@ -1276,7 +1543,7 @@ async function hydrateDebriefContext(params: {
       isNew,
       examCode: effectiveExamCode,
       results: enrichedResults,
-      mockMeta,
+      mockMeta: hydratedMockMeta,
       debriefSummary,
       preloadedItems,
       triageSummaryLines,

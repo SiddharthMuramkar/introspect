@@ -29,9 +29,14 @@ import {
   signedOutSignInRedirectHref,
 } from '@/lib/course/exam-urls';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { formatExamPageTitle } from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { isNeonOutageError } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import {
+  toTopNavExamOptions,
+  type TopNavExamOption,
+} from '@/components/chrome/top-nav-exam-options';
 import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
 
 export const dynamic = 'force-dynamic';
@@ -113,7 +118,13 @@ const loadLessonTitleForMetadata = cache(
           const lesson = await getPublicLesson(pool, lessonId, eligibility.exam.releaseId);
           if (!lesson) return null;
           const displayTitle = formatLearnerTitle(lesson.title, lesson.learnerTitle);
-          return displayTitle || null;
+          return displayTitle
+            ? formatExamPageTitle(
+                displayTitle,
+                eligibility.exam.contract.shortName,
+                eligibility.openExams.length
+              )
+            : null;
         }
 
         const [openCourses, lessonMeta] = await Promise.all([
@@ -131,7 +142,13 @@ const loadLessonTitleForMetadata = cache(
         const lesson = await getPublicLesson(pool, lessonId, resolved.exam.releaseId);
         if (!lesson) return null;
         const displayTitle = formatLearnerTitle(lesson.title, lesson.learnerTitle);
-        return displayTitle || null;
+        return displayTitle
+          ? formatExamPageTitle(
+              displayTitle,
+              resolved.exam.contract.shortName,
+              openCourses.length
+            )
+          : null;
       });
     } catch (err) {
       if (isNeonOutageError(err)) {
@@ -146,17 +163,17 @@ export async function generateMetadata(props: {
   params: Promise<{ lessonId: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  const [{ lessonId }, sp] = await Promise.all([
-    props.params,
-    props.searchParams ? props.searchParams : Promise.resolve(undefined),
-  ]);
-  const learner = await getCurrentLearner();
-  if (!learner && !isStaticGuestLessonCandidate(lessonId)) {
+  try {
+    const [{ lessonId }, sp] = await Promise.all([
+      props.params,
+      props.searchParams ? props.searchParams : Promise.resolve(undefined),
+    ]);
+    const requestedExam = readExamQueryParam(sp);
+    const title = await loadLessonTitleForMetadata(lessonId, requestedExam);
+    return { title: title ?? 'Lesson' };
+  } catch {
     return { title: 'Lesson' };
   }
-  const requestedExam = readExamQueryParam(sp);
-  const title = await loadLessonTitleForMetadata(lessonId, requestedExam);
-  return { title: title ?? 'Lesson' };
 }
 
 export default async function LessonPage(props: {
@@ -215,6 +232,7 @@ export default async function LessonPage(props: {
   let isSharedLesson = false;
   let isVisitorFirstLesson = false;
   let lessonExists = true;
+  let openCourseOptions: TopNavExamOption[] = [];
 
   if (!learner) {
     if (!isStaticGuestLessonCandidate(lessonId)) {
@@ -271,6 +289,7 @@ export default async function LessonPage(props: {
           openExams(learner, pool),
           openExamsForLesson(learner, lessonId, pool),
         ]);
+        openCourseOptions = toTopNavExamOptions(openCourses);
         const resolved = resolveSharedLessonExam({
           viewer: learner,
           lessonOpenCourses: lessonMeta.openCourses,
@@ -322,6 +341,7 @@ export default async function LessonPage(props: {
       initialFromLookup={initialFromLookup}
       initialExam={resolvedExam}
       showExamParam={showExamParam}
+      openExams={openCourseOptions}
       isSharedLesson={isSharedLesson}
       isVisitorFirstLesson={isVisitorFirstLesson}
     />

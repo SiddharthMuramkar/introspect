@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
@@ -13,6 +14,7 @@ import {
 } from '@/lib/course/exam-urls';
 import { getTopicDetailForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { formatExamPageTitle } from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 
 export const dynamic = 'force-dynamic';
@@ -22,13 +24,18 @@ export async function generateMetadata({
 }: {
   params: Promise<{ topicId: string }>;
 }): Promise<Metadata> {
-  const { topicId } = await params;
-
   try {
-    const learner = await getCurrentLearner().catch(() => null);
+    const { topicId } = await params;
+    const learner = await getCurrentLearner();
+    if (!learner) {
+      return { title: 'Topic' };
+    }
     const pool = await getDbPool();
     return await withExamVisibilityCache(async () => {
-      const examCtx = await requireExam(learner, { id: topicId }, pool);
+      const [examCtx, openCourses] = await Promise.all([
+        requireExam(learner, { id: topicId }, pool),
+        openExams(learner, pool),
+      ]);
       if (!examCtx) {
         return { title: 'Topic' };
       }
@@ -39,7 +46,13 @@ export async function generateMetadata({
           if (matched) {
             const formatted = formatLearnerTitle(matched.title, matched.learnerTitle);
             if (formatted) {
-              return { title: formatted };
+              return {
+                title: formatExamPageTitle(
+                  formatted,
+                  examCtx.contract.shortName,
+                  openCourses.length
+                ),
+              };
             }
           }
         }
@@ -84,6 +97,7 @@ export default async function TopicDetailPage(props: {
       detail,
       examCode: examCtx.examCode,
       showExamParam,
+      openCourseOptions: toTopNavExamOptions(openCourses),
     };
   });
 
@@ -100,6 +114,7 @@ export default async function TopicDetailPage(props: {
         learnerEmail={learner.email}
         examCode={resolved.examCode}
         showExamParam={resolved.showExamParam}
+        openExams={resolved.openCourseOptions}
       />
     </>
   );

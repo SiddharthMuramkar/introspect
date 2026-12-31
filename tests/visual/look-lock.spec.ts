@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { Pool } from 'pg';
+import { loadContentRelease } from '../../src/lib/content/loader';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
 import {
   LOOK_LOCK_FIXED_NOW_ISO,
@@ -26,6 +27,7 @@ import {
   resolveVisualDbUrl,
   runRegisteredFrozenSamples,
   seedLookLockCourse,
+  seedLookLockDemoFCourse,
   signInVisualLearner,
 } from './helpers';
 import { captureFrozenLabs } from './frozen-labs';
@@ -251,7 +253,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 132 canonical screenshots and runtime design geometry', async ({
+  test(`captures all ${LOOK_LOCK_SCREENSHOT_NAMES.length} canonical screenshots and runtime design geometry`, async ({
     page,
     browser,
   }, testInfo) => {
@@ -2680,7 +2682,532 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 132 canonical screenshots exist for this viewport
+    // =========================================================================
+    // Phase 2 (#223): Two-course Home & #account-menu switcher using frozen demo-f
+    // =========================================================================
+    await configureVisualAdapters(page, { reset: true, fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    const phase2Pool = new Pool({ connectionString: dbUrl });
+    try {
+      await seedLookLockDemoFCourse(dbUrl);
+
+      // 1. Unauthenticated visitor on `/` with no `introspect-exam` cookie
+      await page.context().clearCookies();
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Get ready for your Claude certification exam'
+      );
+      await expect(page.locator('#domains-heading')).toHaveText('Pick your exam');
+      await expect(page.getByTestId('home-exam-link-ccar-f')).toContainText(
+        'Claude Certified Architect – Foundations'
+      );
+      await expect(page.getByTestId('home-exam-link-demo-f')).toContainText(
+        'Claude Certified Demo – Foundations'
+      );
+      await expect(page.getByRole('link', { name: 'Pick your exam' })).toHaveAttribute(
+        'href',
+        '#domains-heading'
+      );
+      await captureFullPage(page, captureDir, viewportId, 'landing-two-courses');
+
+      // 2. Signed in as Phase 1's `visual_new_${viewportId}` learner account
+      await signInVisualLearner(page, {
+        workosUserId: `visual_new_${viewportId}`,
+        email: 'visual-learner@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = NULL
+          WHERE workos_user_id = $1`,
+        [`visual_new_${viewportId}`]
+      );
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Get ready for your Claude certification exam'
+      );
+      await expect(
+        page.getByText("You're on Architect – Foundations. Pick another one to switch.")
+      ).toBeVisible();
+      await captureFullPage(page, captureDir, viewportId, 'landing-signed-in-two-courses');
+
+      // 3. Same signed-in account on `/` with `#account-menu` open
+      await page.getByRole('button', { name: 'Account menu' }).click();
+      const accountMenu = page.getByTestId('account-menu');
+      await expect(accountMenu).toBeVisible();
+      const examGroup = accountMenu.getByRole('group', { name: 'Your exam' });
+      await expect(examGroup).toBeVisible();
+      await expect(
+        examGroup.getByRole('button', { name: 'Architect – Foundations' })
+      ).toHaveAttribute('aria-current', 'true');
+      await expect(
+        examGroup.getByRole('button', { name: 'Demo – Foundations' })
+      ).not.toHaveAttribute('aria-current', 'true');
+      await captureViewportPage(page, captureDir, viewportId, 'account-menu-two-courses');
+
+      // 4. `course-two-courses` (#224): returning part-way learner on AF Course with 2 open Courses
+      await signInVisualLearner(page, {
+        workosUserId: `visual_partway_${viewportId}`,
+        email: 'visual-partway@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = 'ccar-f'
+          WHERE workos_user_id = $1`,
+        [`visual_partway_${viewportId}`]
+      );
+      await page.goto('/course?exam=ccar-f');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#exam-domains-heading')).toHaveText('Architect – Foundations');
+      await expect(page.getByTestId('mock-exams-summary')).toContainText('60 questions · 120 min');
+      await captureFullPage(page, captureDir, viewportId, 'course-two-courses');
+
+      // 5. `mocks-two-courses` (#224): returning part-way learner on AF Mock Exams (0 mocks taken, accordions closed)
+      await page.goto('/mocks?exam=ccar-f');
+      await expect(page.getByTestId('mock-exams-index-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('mock-exams-index-view')).toContainText(
+        'Four full-length practice exams for Architect – Foundations. Each is 60 questions in 120 minutes, without the Tutor.'
+      );
+      const mockIndexDetails = page.locator('details');
+      for (let i = 0; i < (await mockIndexDetails.count()); i += 1) {
+        await expect(mockIndexDetails.nth(i)).toHaveJSProperty('open', false);
+      }
+      await captureFullPage(page, captureDir, viewportId, 'mocks-two-courses');
+
+      // 6. `about-exam-two-courses` (#224): returning part-way learner on AF About the exam (all accordions closed)
+      await page.goto('/course/overview?exam=ccar-f');
+      await expect(page.getByTestId('course-overview-hero')).toBeVisible({ timeout: 15_000 });
+      const overviewDetails = page.locator('details');
+      for (let i = 0; i < (await overviewDetails.count()); i += 1) {
+        await expect(overviewDetails.nth(i)).toHaveJSProperty('open', false);
+      }
+      await captureFullPage(page, captureDir, viewportId, 'about-exam-two-courses');
+
+      // 7. `course-eight-areas` (#224): fresh learner on demo-f Course (6-color 8-area bar, demof-d3 open, Topic 1 of 2)
+      await signInVisualLearner(page, {
+        workosUserId: `visual_new_${viewportId}`,
+        email: 'visual-learner@example.com',
+      });
+      await page.goto('/course?exam=demo-f');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#exam-domains-heading')).toHaveText('Demo – Foundations');
+      await expect(page.getByTestId('course-home-overview-card')).toContainText(
+        "What's in Demo – Foundations"
+      );
+      await expect(page.getByTestId('course-home-overview-card')).toContainText(
+        'Full 70-question mock exams'
+      );
+      await expect(page.getByTestId('exam-domain-demof-d3')).toHaveJSProperty('open', true);
+      await expect(page.getByTestId('exam-domain-demof-d3')).toContainText(
+        'Topic 1 of 2 · 1 lesson · 1 test'
+      );
+      for (let d = 1; d <= 8; d += 1) {
+        await expect(page.getByTestId(`exam-domain-jump-demof-d${d}`)).toBeVisible();
+      }
+      await captureFullPage(page, captureDir, viewportId, 'course-eight-areas');
+
+      // 8–12. Flat Mock Exam & eight-area Topic Test results (#225)
+      // Two isolated signed-in fixture learners per viewport, reset cleanly before run
+      // so `visual_new` and `visual_partway` remain untouched.
+      const demoFLoaded = await loadContentRelease({
+        dir: path.resolve(process.cwd(), 'content/fixtures/demo-f'),
+        requireApprovals: false,
+      });
+      const resolveFormOptionLetters = (
+        items: ReadonlyArray<{
+          item_id: string;
+          status?: string;
+          options: ReadonlyArray<{ option_id: string }>;
+          answer_key: { correct_option_id?: string | null };
+        }>
+      ): Array<{ rightLetter: string; firstWrongLetter: string }> => {
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        return items
+          .filter((item) => item.status === undefined || item.status === 'active')
+          .map((item) => {
+            const correctId = item.answer_key.correct_option_id;
+            const rightIndex = item.options.findIndex((opt) => opt.option_id === correctId);
+            const firstWrongIndex = item.options.findIndex((opt) => opt.option_id !== correctId);
+            if (rightIndex < 0 || firstWrongIndex < 0) {
+              throw new Error(
+                `Could not resolve right/first-wrong option letters for fixture item ${item.item_id}`
+              );
+            }
+            return {
+              rightLetter: letters[rightIndex],
+              firstWrongLetter: letters[firstWrongIndex],
+            };
+          });
+      };
+
+      const demoFMockForm = demoFLoaded.mockExams.find((form) => form.form_id === 'demof-mock-1');
+      const demoFTopicTestForm = demoFLoaded.topicTests.find(
+        (form) => form.form_id === 'demof-tt-1'
+      );
+      if (!demoFMockForm?.items?.length || !demoFTopicTestForm?.items?.length) {
+        throw new Error('Missing demof-mock-1 or demof-tt-1 items in content/fixtures/demo-f');
+      }
+      const demoFMockLetters = resolveFormOptionLetters(demoFMockForm.items);
+      const demoFTopicTestLetters = resolveFormOptionLetters(demoFTopicTestForm.items);
+
+      const flatMockWorkosId = `visual_flat_mock_${viewportId}`;
+      const eightAreaTestWorkosId = `visual_eight_area_test_${viewportId}`;
+      await phase2Pool.query(
+        `DELETE FROM learners
+          WHERE workos_user_id = ANY($1::text[])`,
+        [[flatMockWorkosId, eightAreaTestWorkosId]]
+      );
+
+      const phase2SubmitIso = new Date(
+        Date.parse(LOOK_LOCK_FIXED_NOW_ISO) + 90_000
+      ).toISOString();
+
+      // 8. `mock-start-flat` (#225): fresh flat Mock Learner on /mocks/demof-mock-1, readiness note closed
+      await signInVisualLearner(page, {
+        workosUserId: flatMockWorkosId,
+        email: 'visual-flat-mock@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = 'demo-f'
+          WHERE workos_user_id = $1`,
+        [flatMockWorkosId]
+      );
+      await configureVisualAdapters(page, {
+        fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+      await page.goto('/mocks/demof-mock-1');
+      await expect(page.getByTestId('mock-briefing-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+      const flatBriefingDetails = page.locator('details');
+      for (let i = 0; i < (await flatBriefingDetails.count()); i += 1) {
+        await expect(flatBriefingDetails.nth(i)).toHaveJSProperty('open', false);
+      }
+      await captureFullPage(page, captureDir, viewportId, 'mock-start-flat');
+
+      // 9. `mock-question-flat` (#225): Q1 right, Q2 first wrong, Q3-8 blank, Q3 flagged, filter All
+      await page.getByTestId('start-mock-button').click();
+      await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+      const flatMockAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+      // Q1 right (authored position 0)
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${flatMockAttemptId}/responses/0`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId(`option-${demoFMockLetters[0].rightLetter}`).click(),
+      ]);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+      // Q2 first wrong (authored position 1)
+      await page.getByTestId('nav-item-1').click();
+      await expect(page.getByTestId('question-counter')).toHaveText('Question 2 of 8');
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${flatMockAttemptId}/responses/1`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId(`option-${demoFMockLetters[1].firstWrongLetter}`).click(),
+      ]);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+      // Q3 blank & flagged (authored position 2), navigator filter All
+      await page.getByTestId('nav-item-2').click();
+      await expect(page.getByTestId('question-counter')).toHaveText('Question 3 of 8');
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${flatMockAttemptId}/responses/2`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId('flag-toggle-button').click(),
+      ]);
+      await expect(page.getByTestId('flag-toggle-button')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      await expect(page.getByTestId('nav-filter-all')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('mock-scenario-pane')).toHaveCount(0);
+      await expect(page.getByTestId('mock-mobile-tabs')).toHaveCount(0);
+      await captureViewportPage(page, captureDir, viewportId, 'mock-question-flat');
+
+      // 10. `mock-review-flat` (#225): Review view showing all 8 numbered buttons without Scenarios
+      await page.getByTestId('review-submit-button').click();
+      await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+      for (let pos = 0; pos < 8; pos += 1) {
+        await expect(page.getByTestId(`review-jump-${pos}`)).toBeVisible();
+      }
+      await captureFullPage(page, captureDir, viewportId, 'mock-review-flat');
+
+      // 11. `mock-results-flat` (#225): submit exactly 90s later; Fix Round toggle closed,
+      // "Breakdown by exam skill" open, question filters and all other collapsibles at defaults
+      await configureVisualAdapters(page, {
+        fixedNowIso: phase2SubmitIso,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, phase2SubmitIso);
+      await page.waitForTimeout(550);
+      await page.getByTestId('confirm-submit-button').click();
+      await expect(page).toHaveURL(new RegExp(`/attempts/${flatMockAttemptId}/results$`), {
+        timeout: 15_000,
+      });
+      await expect(page.getByTestId('mock-exam-results-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('results-scenario-filter')).toHaveCount(0);
+      const fixRoundToggle = page.getByTestId('mock-results-toggle-all-objectives');
+      if ((await fixRoundToggle.count()) > 0) {
+        await expect(fixRoundToggle).toHaveAttribute('aria-expanded', 'false');
+      }
+      const skillBreakdownDetails = page.getByTestId('results-breakdown').locator('details').first();
+      await skillBreakdownDetails.locator('summary').first().click();
+      await expect(skillBreakdownDetails).toHaveJSProperty('open', true);
+      await expect(page.getByTestId('results-filter-missed')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      await page.evaluate(async () => {
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        window.scrollTo(0, 0);
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      });
+      await captureFullPage(page, captureDir, viewportId, 'mock-results-flat');
+
+      // 12. `test-results-eight-areas` (#225): fresh Topic Test Learner, demof-tt-1,
+      // Q1-2 right, Q3-4 first wrong, submitted 90s later -> 50% result, Missed selected
+      await signInVisualLearner(page, {
+        workosUserId: eightAreaTestWorkosId,
+        email: 'visual-eight-area-test@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = 'demo-f'
+          WHERE workos_user_id = $1`,
+        [eightAreaTestWorkosId]
+      );
+      await configureVisualAdapters(page, {
+        fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+      await page.goto('/topics/demof-topic-alpha/tests/demof-tt-1');
+      await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId('start-assessment-button').click();
+      await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+      const eightAreaAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+      for (let pos = 0; pos < 4; pos += 1) {
+        if (pos > 0) {
+          await page.getByTestId(`nav-item-${pos}`).click();
+        }
+        const chosenLetter =
+          pos < 2
+            ? demoFTopicTestLetters[pos].rightLetter
+            : demoFTopicTestLetters[pos].firstWrongLetter;
+        await Promise.all([
+          page.waitForResponse(
+            (res) =>
+              res.url().includes(`/api/attempts/${eightAreaAttemptId}/responses/${pos}`) &&
+              res.status() === 200,
+            { timeout: 10_000 }
+          ),
+          page.getByTestId(`option-${chosenLetter}`).click(),
+        ]);
+        await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      }
+
+      await page.getByTestId('review-submit-button').click();
+      await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+      await configureVisualAdapters(page, {
+        fixedNowIso: phase2SubmitIso,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, phase2SubmitIso);
+      await page.waitForTimeout(550);
+      await page.getByTestId('confirm-submit-button').click();
+      await expect(page).toHaveURL(new RegExp(`/attempts/${eightAreaAttemptId}/results$`), {
+        timeout: 15_000,
+      });
+      await expect(page.getByTestId('attempt-results-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('results-accuracy-pct')).toHaveText('50%');
+      await expect(page.getByTestId('results-filter-missed')).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      await captureFullPage(page, captureDir, viewportId, 'test-results-eight-areas');
+
+      // 13–14. Multiple-response Topic Test question & results (#226):
+      // Fresh isolated fixture Learner on demof-tt-multi, leaving all prior Phase 2 learners untouched.
+      const demoFMultiTopicTestForm = demoFLoaded.topicTests.find(
+        (form) => form.form_id === 'demof-tt-multi'
+      );
+      const multiActiveItem = demoFMultiTopicTestForm?.items?.find(
+        (item) => item.status === undefined || item.status === 'active'
+      );
+      if (!multiActiveItem) {
+        throw new Error('Missing active item in demof-tt-multi fixture (content/fixtures/demo-f)');
+      }
+      const multiOptionLetters = ['A', 'B', 'C', 'D'] as const;
+      const multiCorrectIds = new Set(
+        multiActiveItem.answer_key.correct_option_ids &&
+          multiActiveItem.answer_key.correct_option_ids.length > 0
+          ? multiActiveItem.answer_key.correct_option_ids
+          : multiActiveItem.answer_key.correct_option_id
+            ? [multiActiveItem.answer_key.correct_option_id]
+            : []
+      );
+      const multiRightIndices: number[] = [];
+      const multiWrongIndices: number[] = [];
+      multiActiveItem.options.forEach((opt, idx) => {
+        if (multiCorrectIds.has(opt.option_id)) {
+          multiRightIndices.push(idx);
+        } else {
+          multiWrongIndices.push(idx);
+        }
+      });
+      if (multiRightIndices.length < 2 || multiWrongIndices.length < 1) {
+        throw new Error(
+          `Expected at least 2 right options and 1 wrong option in ${multiActiveItem.item_id}`
+        );
+      }
+      const multiFirstRightLetter = multiOptionLetters[multiRightIndices[0]];
+      const multiMissedRightLetter = multiOptionLetters[multiRightIndices[1]];
+      const multiFirstWrongLetter = multiOptionLetters[multiWrongIndices[0]];
+      const multiPickedLettersSorted = [multiFirstRightLetter, multiFirstWrongLetter].sort();
+      const multiCorrectLettersSorted = multiRightIndices
+        .map((idx) => multiOptionLetters[idx])
+        .sort();
+
+      const multiTestWorkosId = `visual_multi_test_${viewportId}`;
+      await phase2Pool.query(
+        `DELETE FROM learners
+          WHERE workos_user_id = $1`,
+        [multiTestWorkosId]
+      );
+
+      await signInVisualLearner(page, {
+        workosUserId: multiTestWorkosId,
+        email: 'visual-multi-test@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = 'demo-f'
+          WHERE workos_user_id = $1`,
+        [multiTestWorkosId]
+      );
+      await configureVisualAdapters(page, {
+        fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+      await page.goto('/topics/demof-topic-beta/tests/demof-tt-multi');
+      await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId('start-assessment-button').click();
+      await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+      const multiTestAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+      // 13. `test-question-multi` (#226): check 1 right option -> Choose 2 answers., 1 of 2 selected,
+      // 1 checked box, 3 unchecked boxes, 0/1 answered in navigator
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${multiTestAttemptId}/responses/0`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId(`option-${multiFirstRightLetter}`).click(),
+      ]);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      await expect(page.getByTestId('multi-response-instruction')).toHaveText('Choose 2 answers.');
+      await expect(page.getByTestId('multi-response-selection-count')).toHaveText(
+        '1 of 2 selected'
+      );
+      await expect(
+        page.getByTestId('active-question-panel').locator('input[type="checkbox"]:checked')
+      ).toHaveCount(1);
+      await expect(
+        page.getByTestId('active-question-panel').locator('input[type="checkbox"]:not(:checked)')
+      ).toHaveCount(3);
+      await expect(page.getByTestId('question-navigator')).toContainText('0/1 answered');
+      await captureViewportPage(page, captureDir, viewportId, 'test-question-multi');
+
+      // 14. `test-results-multi` (#226): check 1 wrong option too (1 right + 1 wrong + 1 missed right),
+      // advance clock +90s, submit, and capture multi-letter results with check and cross marks
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes(`/api/attempts/${multiTestAttemptId}/responses/0`) &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        ),
+        page.getByTestId(`option-${multiFirstWrongLetter}`).click(),
+      ]);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      await expect(page.getByTestId('multi-response-selection-count')).toHaveText(
+        '2 of 2 selected'
+      );
+      await expect(page.getByTestId('question-navigator')).toContainText('1/1 answered');
+
+      await page.getByTestId('review-submit-button').click();
+      await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+      await configureVisualAdapters(page, {
+        fixedNowIso: phase2SubmitIso,
+        deterministicShuffle: true,
+      });
+      await freezeBrowserClock(page, phase2SubmitIso);
+      await page.waitForTimeout(550);
+      await page.getByTestId('confirm-submit-button').click();
+      await expect(page).toHaveURL(new RegExp(`/attempts/${multiTestAttemptId}/results$`), {
+        timeout: 15_000,
+      });
+      await expect(page.getByTestId('attempt-results-view')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('results-accuracy-pct')).toHaveText('0%');
+      await expect(page.getByTestId('results-item-pick-summary-0')).toHaveText(
+        `Your answers: ${multiPickedLettersSorted[0]} and ${multiPickedLettersSorted[1]} · Correct answers: ${multiCorrectLettersSorted[0]} and ${multiCorrectLettersSorted[1]}`
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstRightLetter}`)).toHaveAttribute(
+        'data-is-selected',
+        'true'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstRightLetter}`)).toHaveAttribute(
+        'data-is-correct',
+        'true'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstWrongLetter}`)).toHaveAttribute(
+        'data-is-selected',
+        'true'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiFirstWrongLetter}`)).toHaveAttribute(
+        'data-is-correct',
+        'false'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiMissedRightLetter}`)).toHaveAttribute(
+        'data-is-selected',
+        'false'
+      );
+      await expect(page.getByTestId(`results-option-0-${multiMissedRightLetter}`)).toHaveAttribute(
+        'data-is-correct',
+        'true'
+      );
+      await page.evaluate(async () => {
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        window.scrollTo(0, 0);
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      });
+      await captureFullPage(page, captureDir, viewportId, 'test-results-multi');
+    } finally {
+      await phase2Pool.query(`DELETE FROM active_release WHERE singleton_id = 90`).catch(() => {});
+      await phase2Pool.end();
+    }
+
+    // Verify every canonical screenshot in LOOK_LOCK_SCREENSHOT_NAMES exists for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

@@ -3,11 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { Check, ExternalLink, Flag, MessageSquare, X } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { ResultsBreakdownScore } from './ResultsBreakdownScore';
+import {
+  formatDisplayLettersProse,
+  normalizePickCount,
+  resolveItemLetters,
+} from '@/lib/assessments/multi-response';
 import {
   buildItemTeachingStepPlan,
   selectTopicTestPrimaryStepCta,
@@ -26,7 +31,9 @@ import {
 import type { ExamCode } from '@/lib/content/exam-registry';
 import { attemptCourseBackHref } from '@/lib/course/exam-urls';
 import {
-  formatExamObjectiveLabel,
+  formatTaskStatementHeadingLabel,
+  formatTaskStatementPairedParts,
+  isArchitectFoundationsExam,
   sanitizeHumanTitle,
 } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
@@ -44,6 +51,7 @@ export interface TopicTestResultsViewProps {
   examCode?: ExamCode | null;
   showExamParam?: boolean;
   isCourseOpen?: boolean;
+  openExams?: readonly TopNavExamOption[];
   /** Optional server-provided Fix Round summary for eligible Topic Tests. */
   fixRoundSummary?: TopicTestFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
@@ -145,6 +153,7 @@ export function TopicTestResultsView({
   examCode = null,
   showExamParam = false,
   isCourseOpen: isCourseOpenProp,
+  openExams,
   fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
@@ -206,6 +215,23 @@ export function TopicTestResultsView({
 
   const isCourseOpen = isCourseOpenProp ?? results.isCourseOpen !== false;
   const resolvedExam: ExamCode = examCode ?? (results.examId as ExamCode | undefined) ?? 'ccar-f';
+  const isAf = isArchitectFoundationsExam(resolvedExam);
+  const breakdownTitleByTsId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of results.taskStatementBreakdown) {
+      if (row.taskStatementId && row.title?.trim() && !map.has(row.taskStatementId)) {
+        map.set(row.taskStatementId, row.title.trim());
+      }
+    }
+    return map;
+  }, [results.taskStatementBreakdown]);
+  const breakdownHeading = isAf
+    ? 'Topic and exam objective breakdown'
+    : 'Topic and exam skill breakdown';
+  const breakdownSubline = isAf
+    ? 'Any topic or exam objective below 80% is highlighted for review.'
+    : 'Any topic or exam skill below 80% is highlighted for review.';
+  const taskStatementSubheading = isAf ? 'By exam objective' : 'By exam skill';
   const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen);
   const courseHref = attemptCourseBackHref({
     exam: resolvedExam,
@@ -339,6 +365,7 @@ export function TopicTestResultsView({
         learnerEmail={learnerEmail}
         examCode={resolvedExam}
         showExamParam={effectiveShowExamParam}
+        openExams={openExams}
       />
 
       <main
@@ -643,11 +670,9 @@ export function TopicTestResultsView({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 id="breakdown-heading" className="text-title text-ink">
-                  Topic and exam objective breakdown
+                  {breakdownHeading}
                 </h2>
-                <p className="mt-1 text-note text-ink-faint">
-                  Any topic or exam objective below 80% is highlighted for review.
-                </p>
+                <p className="mt-1 text-note text-ink-faint">{breakdownSubline}</p>
               </div>
             </div>
 
@@ -677,29 +702,43 @@ export function TopicTestResultsView({
 
             {results.taskStatementBreakdown.length > 0 && (
               <div className="mt-6">
-                <h3 className="text-note font-medium text-ink-muted">By exam objective</h3>
+                <h3 className="text-note font-medium text-ink-muted">
+                  {taskStatementSubheading}
+                </h3>
                 <ul className="mt-2 divide-y divide-line border-t border-line">
-                  {results.taskStatementBreakdown.map((row) => (
-                    <li
-                      key={row.taskStatementId}
-                      data-testid={`ts-breakdown-${row.taskStatementId}`}
-                      data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                      className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className="text-note font-medium text-ink-muted">
-                            {formatExamObjectiveLabel(row.taskStatementId)}
-                          </span>
-                          <span className="text-ui text-ink break-words">{row.title}</span>
+                  {results.taskStatementBreakdown.map((row) => {
+                    const paired = formatTaskStatementPairedParts({
+                      examId: resolvedExam,
+                      taskStatementId: row.taskStatementId,
+                      title: row.title,
+                      learnerLabel: row.learnerLabel,
+                    });
+                    return (
+                      <li
+                        key={row.taskStatementId}
+                        data-testid={`ts-breakdown-${row.taskStatementId}`}
+                        data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                        className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="text-note font-medium text-ink-muted">
+                              {paired.label}
+                            </span>
+                            {paired.description && (
+                              <span className="text-ui text-ink break-words">
+                                {paired.description}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <ResultsBreakdownScore
-                        row={row}
-                        label={row.belowThreshold ? 'Below 80%' : 'Strong'}
-                      />
-                    </li>
-                  ))}
+                        <ResultsBreakdownScore
+                          row={row}
+                          label={row.belowThreshold ? 'Below 80%' : 'Strong'}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -782,23 +821,52 @@ export function TopicTestResultsView({
                 const stepPlan = !item.isCorrect
                   ? itemTeachingStepPlan.get(item.itemPosition)
                   : undefined;
+                const { selectedLetters, correctLetters } = resolveItemLetters(item);
+                const explicitPickCount = normalizePickCount(item.pickCount);
+                const effectivePickCount: 2 | 3 | null =
+                  explicitPickCount ??
+                  (correctLetters.length === 2 || correctLetters.length === 3
+                    ? (correctLetters.length as 2 | 3)
+                    : null);
+                const isMultiResponse = effectivePickCount !== null;
+                const isMultiComplete =
+                  isMultiResponse && selectedLetters.length >= effectivePickCount;
+                const effectiveUnanswered = isMultiResponse
+                  ? item.isUnanswered || !isMultiComplete
+                  : item.isUnanswered;
+                const selectedLettersSet = isMultiResponse ? new Set(selectedLetters) : null;
+                const correctLettersSet = isMultiResponse ? new Set(correctLetters) : null;
+                const singleSelectedLetter =
+                  selectedLetters[0] ?? item.selectedDisplayLetter ?? null;
+                const singleCorrectLetter = correctLetters[0] ?? item.correctDisplayLetter;
+                const selectedProse = isMultiResponse
+                  ? formatDisplayLettersProse(selectedLetters)
+                  : '';
+                const correctProse = isMultiResponse
+                  ? formatDisplayLettersProse(correctLetters) || item.correctDisplayLetter
+                  : singleCorrectLetter;
                 const statusLabel = item.isCorrect
                   ? 'Correct'
-                  : item.isUnanswered
+                  : effectiveUnanswered
                     ? 'Unanswered'
                     : 'Incorrect';
                 const statusClass = item.isCorrect
                   ? 'text-ok'
-                  : item.isUnanswered
+                  : effectiveUnanswered
                     ? 'text-warn'
                     : 'text-bad';
+                const pickTextClass = item.isCorrect
+                  ? 'font-semibold text-ok'
+                  : effectiveUnanswered
+                    ? 'font-semibold text-warn'
+                    : 'font-semibold text-bad';
 
                 return (
                   <li
                     key={item.itemPosition}
                     data-testid={`results-item-${item.itemPosition}`}
                     data-result={
-                      item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
+                      item.isCorrect ? 'correct' : effectiveUnanswered ? 'unanswered' : 'incorrect'
                     }
                     className="py-5 sm:py-6 [&_.prose-code]:border-0 [&_.prose-code]:bg-raised"
                   >
@@ -809,7 +877,13 @@ export function TopicTestResultsView({
                         </span>
                         <span className="text-ink-faint">·</span>
                         <span className="text-ink-muted">
-                          {formatExamObjectiveLabel(item.primaryTaskStatementId)}
+                          {formatTaskStatementHeadingLabel({
+                            examId: resolvedExam,
+                            taskStatementId: item.primaryTaskStatementId,
+                            title:
+                              item.primaryTaskStatementTitle ??
+                              breakdownTitleByTsId.get(item.primaryTaskStatementId),
+                          })}
                         </span>
                         {item.flagged && (
                           <span className="inline-flex items-center gap-1 font-medium text-warn">
@@ -832,33 +906,44 @@ export function TopicTestResultsView({
                       data-testid={`results-item-pick-summary-${item.itemPosition}`}
                       className="mt-4 text-ui text-ink-muted"
                     >
-                      Your pick:{' '}
-                      <span
-                        className={
-                          item.isCorrect
-                            ? 'font-semibold text-ok'
-                            : item.isUnanswered
-                              ? 'font-semibold text-warn'
-                              : 'font-semibold text-bad'
-                        }
-                      >
-                        {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
-                      </span>{' '}
-                      · Correct answer:{' '}
-                      <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
+                      {isMultiResponse ? (
+                        <>
+                          Your answers:{' '}
+                          <span className={pickTextClass}>
+                            {isMultiComplete ? selectedProse : 'Unanswered (graded incorrect)'}
+                          </span>{' '}
+                          · Correct answers:{' '}
+                          <span className="font-semibold text-ok">{correctProse}</span>
+                        </>
+                      ) : (
+                        <>
+                          Your pick:{' '}
+                          <span className={pickTextClass}>
+                            {singleSelectedLetter ?? 'Unanswered (graded incorrect)'}
+                          </span>{' '}
+                          · Correct answer:{' '}
+                          <span className="font-semibold text-ok">{singleCorrectLetter}</span>
+                        </>
+                      )}
                     </p>
 
                     {/* All Options + Pinned Per-Option Rationales */}
                     <ul className="mt-4 divide-y divide-line border-t border-line">
                       {item.options.map((opt) => {
-                        const railClass = opt.isCorrect
+                        const isOptCorrect = isMultiResponse
+                          ? opt.isCorrect || Boolean(correctLettersSet?.has(opt.displayLetter))
+                          : opt.isCorrect;
+                        const isOptSelected = isMultiResponse
+                          ? opt.isSelected || Boolean(selectedLettersSet?.has(opt.displayLetter))
+                          : opt.isSelected;
+                        const railClass = isOptCorrect
                           ? 'border-l-2 border-l-ok'
-                          : opt.isSelected
+                          : isOptSelected
                             ? 'border-l-2 border-l-bad'
                             : 'border-l-2 border-l-transparent';
-                        const letterToneClass = opt.isCorrect
+                        const letterToneClass = isOptCorrect
                           ? 'text-ok'
-                          : opt.isSelected
+                          : isOptSelected
                             ? 'text-bad'
                             : 'text-ink-muted';
 
@@ -866,8 +951,8 @@ export function TopicTestResultsView({
                           <li
                             key={opt.optionId}
                             data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
-                            data-is-correct={opt.isCorrect ? 'true' : 'false'}
-                            data-is-selected={opt.isSelected ? 'true' : 'false'}
+                            data-is-correct={isOptCorrect ? 'true' : 'false'}
+                            data-is-selected={isOptSelected ? 'true' : 'false'}
                             className={`py-3.5 pl-3.5 ${railClass}`}
                           >
                             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
@@ -880,18 +965,36 @@ export function TopicTestResultsView({
                                 </div>
                               </div>
 
-                              {(opt.isSelected || opt.isCorrect) && (
+                              {(isOptSelected || isOptCorrect) && (
                                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
-                                  {opt.isSelected && (
-                                    <span
-                                      className={`font-medium ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}
-                                    >
-                                      Your pick
-                                    </span>
-                                  )}
-                                  {opt.isCorrect && (
-                                    <span className="font-medium text-ok">Correct answer</span>
-                                  )}
+                                  {isOptSelected &&
+                                    (isMultiResponse ? (
+                                      <span
+                                        className={`inline-flex items-center gap-1 font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                                      >
+                                        {isOptCorrect ? (
+                                          <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                                        ) : (
+                                          <X aria-hidden="true" className="size-3.5 shrink-0" />
+                                        )}
+                                        Your pick
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={`font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                                      >
+                                        Your pick
+                                      </span>
+                                    ))}
+                                  {isOptCorrect &&
+                                    (isMultiResponse ? (
+                                      <span className="inline-flex items-center gap-1 font-medium text-ok">
+                                        <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                                        Correct answer
+                                      </span>
+                                    ) : (
+                                      <span className="font-medium text-ok">Correct answer</span>
+                                    ))}
                                 </div>
                               )}
                             </div>

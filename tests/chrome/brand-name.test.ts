@@ -693,11 +693,11 @@ describe('Ticket #79 — Introclaude learner-facing brand name & preserved inter
     expect(debriefPrompt).not.toMatch(/introspect/i);
   });
 
-  it('emits Introclaude across RootLayout generateMetadata titles, applicationName, and OpenGraph preview tags with zero /introspect/i', () => {
+  it('emits Introclaude across RootLayout generateMetadata titles, applicationName, and OpenGraph preview tags with zero /introspect/i', async () => {
     vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
     vi.stubEnv('VERCEL_ENV', 'production');
 
-    const meta = generateMetadata();
+    const meta = await generateMetadata();
     expect(meta.applicationName).toBe('Introclaude');
     expect(meta.title).toEqual({
       default: 'Introclaude · Claude Certified Architect exam prep',

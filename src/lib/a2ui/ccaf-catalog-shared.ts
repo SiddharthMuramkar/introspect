@@ -77,6 +77,7 @@ export const ConceptCheckPropsSchema = z
   .object({
     checkId: z.string(),
     checkKind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']).default('single_choice'),
+    pickCount: z.union([z.literal(2), z.literal(3)]).optional(),
     prompt: DynamicStringSchema,
     examDomain: z.string(),
     taskStatement: z.string(),

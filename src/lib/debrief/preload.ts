@@ -2,8 +2,8 @@ import type {
   AssessmentFormKind,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
-import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import { resolveExamContractForCourse } from '@/lib/course/exam-meta';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
   fetchCoreLessonSources,
@@ -22,8 +22,13 @@ import {
   searchOfficialDocs,
 } from '@/lib/testing/adapters';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
+  formatExamObjectiveLabel,
+  isArchitectFoundationsExam,
+} from '@/lib/course/learner-copy';
 import { MOCK_EXAM_DEBRIEF_STRATEGY } from './mock-tools';
+import { cleanNonAfSkillText } from './mock-triage';
 import {
   formatPerfectScoreTriageLine,
   toDebriefPreloadedItem,
@@ -41,26 +46,42 @@ export { toDebriefPreloadedItem } from './types';
 function resolveTopicDebriefSkillTitle(
   tsId: string,
   explicitTitle: string | null | undefined,
-  examCode: ExamCode
-): string | null {
-  const trimmed = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
-  if (trimmed && trimmed !== tsId.trim() && !/^Exam\s+objectives?\b/i.test(trimmed)) {
-    return trimmed;
+  examCode: ExamCode,
+  options?: {
+    explicitLearnerLabel?: string | null;
+    hasBreakdownRow?: boolean;
   }
-  const fromContract = listRegisteredExamContracts()
-    .find((c) => c.examCode === examCode)
-    ?.taskStatements.find((ts) => ts.taskStatementId === tsId)
-    ?.title?.trim();
-  return fromContract && fromContract.length > 0 ? fromContract : null;
+): string {
+  const trimmed = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
+  if (trimmed === UNAVAILABLE_EXAM_SKILL_LABEL) {
+    return UNAVAILABLE_EXAM_SKILL_LABEL;
+  }
+  const cleanedTitle = cleanNonAfSkillText(trimmed, tsId);
+  if (cleanedTitle) {
+    return cleanedTitle;
+  }
+  const cleanedLearner = cleanNonAfSkillText(options?.explicitLearnerLabel, tsId);
+  if (cleanedLearner) {
+    return cleanedLearner;
+  }
+  if (!options?.hasBreakdownRow) {
+    const fromContract = resolveExamContractForCourse(examCode)?.taskStatements
+      .find((ts) => ts.taskStatementId === tsId)
+      ?.title?.trim();
+    if (fromContract && fromContract.length > 0) {
+      return fromContract;
+    }
+  }
+  return UNAVAILABLE_EXAM_SKILL_LABEL;
 }
 
 const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
   formKind: 'topic_test',
   selectPreloadedItems({ results, examCode: rawExamCode }) {
-    const examCode = normalizeExamCode(rawExamCode ?? 'ccar-f');
-    const isCcarF = examCode === 'ccar-f';
-    const tsTitleById = new Map(
-      results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+    const examCode = normalizeExamCode(rawExamCode ?? results.examId ?? 'ccar-f');
+    const isCcarF = isArchitectFoundationsExam(examCode);
+    const tsById = new Map(
+      results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts])
     );
     const missed = results.items.filter((i) => !i.isCorrect);
     const flaggedCorrect = results.items.filter((i) => i.isCorrect && i.flagged);
@@ -81,8 +102,10 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
         .map((ts) => {
           const label = isCcarF
             ? formatExamObjectiveLabel(ts.taskStatementId)
-            : (resolveTopicDebriefSkillTitle(ts.taskStatementId, ts.title, examCode) ??
-              'Exam skill');
+            : resolveTopicDebriefSkillTitle(ts.taskStatementId, ts.title, examCode, {
+                explicitLearnerLabel: ts.learnerLabel,
+                hasBreakdownRow: true,
+              });
           return `${label} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`;
         });
       triageSummaryLines.push(
@@ -99,11 +122,17 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
 
     return {
       items: chosen.map((item) => {
+        const tsRow = tsById.get(item.primaryTaskStatementId);
         const skillTitle = !isCcarF
           ? resolveTopicDebriefSkillTitle(
               item.primaryTaskStatementId,
-              tsTitleById.get(item.primaryTaskStatementId),
-              examCode
+              item.primaryTaskStatementTitle ?? tsRow?.title,
+              examCode,
+              {
+                explicitLearnerLabel: tsRow?.learnerLabel,
+                hasBreakdownRow:
+                  Boolean(tsRow) || item.primaryTaskStatementTitle !== undefined,
+              }
             )
           : null;
         return toDebriefPreloadedItem(
@@ -411,11 +440,12 @@ export function selectDebriefItemsForAttempt(params: {
   triageSummaryLines: string[];
   focusedItem: DebriefPreloadedItemDTO | null;
 } {
-  const examCode = normalizeExamCode(params.examCode ?? 'ccar-f');
+  const examCode = normalizeExamCode(params.examCode ?? params.results.examId ?? 'ccar-f');
+  const isCcarF = isArchitectFoundationsExam(examCode);
   const strategy = getDebriefStrategy(params.results.formKind);
   const selected = strategy.selectPreloadedItems({ ...params, examCode });
-  const tsTitleById = new Map(
-    params.results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+  const tsById = new Map(
+    params.results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts])
   );
 
   const scenarioById = new Map<
@@ -445,14 +475,19 @@ export function selectDebriefItemsForAttempt(params: {
     if (found) {
       const scId = params.mockMeta?.itemScenarioByPosition[found.itemPosition] ?? null;
       const scMeta = scId ? scenarioById.get(scId) : undefined;
-      const skillTitle =
-        examCode !== 'ccar-f'
-          ? resolveTopicDebriefSkillTitle(
-              found.primaryTaskStatementId,
-              tsTitleById.get(found.primaryTaskStatementId),
-              examCode
-            )
-          : null;
+      const tsRow = tsById.get(found.primaryTaskStatementId);
+      const skillTitle = !isCcarF
+        ? resolveTopicDebriefSkillTitle(
+            found.primaryTaskStatementId,
+            found.primaryTaskStatementTitle ?? tsRow?.title,
+            examCode,
+            {
+              explicitLearnerLabel: tsRow?.learnerLabel,
+              hasBreakdownRow:
+                Boolean(tsRow) || found.primaryTaskStatementTitle !== undefined,
+            }
+          )
+        : null;
       focusedItem = toDebriefPreloadedItem(
         found,
         scMeta

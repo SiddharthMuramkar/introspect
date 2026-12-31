@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { TopNav } from '@/components/chrome/TopNav';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import {
   resolvePageExam,
   validateRegisteredExamParam,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/course/exam-urls';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { buildSignedInMultiExamPageMetadata } from '@/lib/course/page-metadata';
 import {
   listTutorSessionCitations,
   listTutorSessionMessages,
@@ -30,9 +32,15 @@ import type { StoredMessageStatus } from '@/lib/contracts';
 import { RecallQuestionsWorkspace } from '@/components/recall/RecallQuestionsWorkspace';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'Questions from earlier lessons',
-};
+
+export async function generateMetadata(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  return buildSignedInMultiExamPageMetadata({
+    baseTitle: 'Questions from earlier lessons',
+    searchParams: props?.searchParams,
+  });
+}
 
 function readExamQueryParam(
   sp: Record<string, string | string[] | undefined> | undefined
@@ -78,6 +86,7 @@ export default async function RecallQuestionsPage(props?: {
     const resolvedExamCode = examCtx?.examCode ?? 'ccar-f';
     const showExamParam =
       pageExam?.showExamParam ?? shouldShowExamParam(openExamList.length);
+    const openCourseOptions = toTopNavExamOptions(openExamList);
     const courseHref = courseHomeHref({
       exam: resolvedExamCode,
       showExamParam,
@@ -113,6 +122,7 @@ export default async function RecallQuestionsPage(props?: {
         session,
         examId: resolvedExamCode,
         showExamParam,
+        openCourseOptions,
         courseHref,
       };
     } catch (err) {
@@ -121,6 +131,7 @@ export default async function RecallQuestionsPage(props?: {
           kind: 'conflict' as const,
           examId: resolvedExamCode,
           showExamParam,
+          openCourseOptions,
           courseHref,
         };
       }
@@ -139,6 +150,7 @@ export default async function RecallQuestionsPage(props?: {
           learnerEmail={learner.email}
           examCode={resolved.examId}
           showExamParam={resolved.showExamParam}
+          openExams={resolved.openCourseOptions}
         />
         <main
           id="main-content"
@@ -174,7 +186,7 @@ export default async function RecallQuestionsPage(props?: {
     );
   }
 
-  const { session, examId, showExamParam, courseHref } = resolved;
+  const { session, examId, showExamParam, openCourseOptions, courseHref } = resolved;
 
   const [messages, citations] = await Promise.all([
     listTutorSessionMessages(session.sessionId),
@@ -200,6 +212,7 @@ export default async function RecallQuestionsPage(props?: {
       learnerEmail={learner.email}
       examId={examId}
       showExamParam={showExamParam}
+      openExams={openCourseOptions}
       courseHref={courseHref}
     />
   );

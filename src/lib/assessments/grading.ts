@@ -41,8 +41,11 @@ import {
   topicHref,
 } from '@/lib/course/exam-urls';
 import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
   formatAssessmentName,
   formatLearnerTitle,
+  isArchitectFoundationsExam,
+  isRawSlugId,
   normalizeAttemptMasteryDelta,
 } from '@/lib/course/learner-copy';
 import { lockLearnerRow } from '@/lib/db/learner-lock';
@@ -1588,6 +1591,113 @@ export type GetAttemptResultsOutcome =
       message: string;
     };
 
+const LEGACY_EXAM_OBJECTIVE_ID_RE = /^Exam objectives?\s+[a-z0-9._-]+$/i;
+
+function cleanValidNonAfSkillText(
+  raw: string | null | undefined,
+  taskStatementId: string
+): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.toLowerCase() === UNAVAILABLE_EXAM_SKILL_LABEL.toLowerCase()) {
+    return null;
+  }
+  if (LEGACY_EXAM_OBJECTIVE_ID_RE.test(trimmed)) {
+    return null;
+  }
+  if (isRawSlugId(trimmed, [taskStatementId])) {
+    return null;
+  }
+  return trimmed;
+}
+
+/**
+ * Hydrates Task Statement guide skill name (`title`) and plain description (`learnerLabel`)
+ * strictly from the attempt's pinned release and stored same-exam historical fields.
+ *
+ * - Architect Foundations (`ccar-f`): preserves legacy title & optional learnerLabel byte-for-byte.
+ * - Other exams: prefers valid pinned `task_statements.title`, then stored historical `title`,
+ *   then valid pinned or stored `learner_label`, and finally `UNAVAILABLE_EXAM_SKILL_LABEL`
+ *   with `learnerLabel: null`. Never returns a raw slug/ID or consults another exam.
+ */
+export function resolveHydratedTaskStatementLabels(params: {
+  examId: string | null | undefined;
+  taskStatementId: string;
+  pinnedTitle?: string | null;
+  pinnedLearnerLabel?: string | null;
+  storedTitle?: string | null;
+  storedLearnerLabel?: string | null;
+}): { title: string; learnerLabel: string | null } {
+  const { examId, taskStatementId } = params;
+  if (isArchitectFoundationsExam(examId)) {
+    const storedTitle = typeof params.storedTitle === 'string' ? params.storedTitle.trim() : '';
+    const pinnedTitle = typeof params.pinnedTitle === 'string' ? params.pinnedTitle.trim() : '';
+    const storedLabel =
+      typeof params.storedLearnerLabel === 'string' ? params.storedLearnerLabel.trim() : '';
+    const pinnedLabel =
+      typeof params.pinnedLearnerLabel === 'string' ? params.pinnedLearnerLabel.trim() : '';
+    return {
+      title: storedTitle || pinnedTitle || taskStatementId,
+      learnerLabel: storedLabel || pinnedLabel || null,
+    };
+  }
+
+  const validPinnedTitle = cleanValidNonAfSkillText(params.pinnedTitle, taskStatementId);
+  const validPinnedLabel = cleanValidNonAfSkillText(params.pinnedLearnerLabel, taskStatementId);
+  const validStoredTitle = cleanValidNonAfSkillText(params.storedTitle, taskStatementId);
+  const validStoredLabel = cleanValidNonAfSkillText(params.storedLearnerLabel, taskStatementId);
+
+  if (validPinnedTitle) {
+    return {
+      title: validPinnedTitle,
+      learnerLabel: validPinnedLabel ?? validStoredLabel ?? null,
+    };
+  }
+  if (validStoredTitle) {
+    return {
+      title: validStoredTitle,
+      learnerLabel: validPinnedLabel ?? validStoredLabel ?? null,
+    };
+  }
+  if (validPinnedLabel) {
+    return {
+      title: validPinnedLabel,
+      learnerLabel: null,
+    };
+  }
+  if (validStoredLabel) {
+    return {
+      title: validStoredLabel,
+      learnerLabel: null,
+    };
+  }
+  return {
+    title: UNAVAILABLE_EXAM_SKILL_LABEL,
+    learnerLabel: null,
+  };
+}
+
+function parsePinnedTaskStatementsMap(
+  raw: unknown
+): Map<string, { title: string | null; learnerLabel: string | null }> {
+  const map = new Map<string, { title: string | null; learnerLabel: string | null }>();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return map;
+  }
+  for (const [tsId, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const obj = value as Record<string, unknown>;
+    const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : null;
+    const learnerLabel =
+      typeof obj.learnerLabel === 'string' && obj.learnerLabel.trim()
+        ? obj.learnerLabel.trim()
+        : null;
+    map.set(tsId, { title, learnerLabel });
+  }
+  return map;
+}
+
 export interface AttemptResultsVisibilityOptions {
   readonly resolution: AttemptExamResolution;
   readonly activeReleaseId: string | null;
@@ -1611,11 +1721,9 @@ export async function resolveAttemptResultsVisibilityOptions(
   const resolution = await examOfAttempt(viewer, attemptId, db, options);
   if (!resolution) return null;
 
-  const sameExamActive = await activeReleaseForExam(
-    resolution.exam.examCode,
-    db,
-    options
-  );
+  const sameExamActive = resolution.isCourseOpen
+    ? await activeReleaseForExam(resolution.exam.examCode, db, options)
+    : null;
   const activeReleaseId = sameExamActive?.releaseId ?? resolution.exam.releaseId;
   const openCourses = await openExams(viewer, db, options);
   const includeExamParam = shouldShowExamParam(openCourses.length);
@@ -1735,20 +1843,35 @@ export async function getAttemptResultsForLearner(
       task_statement_breakdown_json: TaskStatementBreakdownRowDTO[];
       mastery_delta_json: AttemptMasteryDeltaDTO;
       graded_at: Date | string;
+      pinned_task_statements_json: unknown;
     }>(
       `SELECT
-         total_items,
-         correct_count,
-         unanswered_count,
-         accuracy_pct,
-         elapsed_seconds,
-         topic_breakdown_json,
-         task_statement_breakdown_json,
-         mastery_delta_json,
-         graded_at
-       FROM attempt_outcomes
-      WHERE attempt_id = $1
-        AND learner_id = $2
+         ao.total_items,
+         ao.correct_count,
+         ao.unanswered_count,
+         ao.accuracy_pct,
+         ao.elapsed_seconds,
+         ao.topic_breakdown_json,
+         ao.task_statement_breakdown_json,
+         ao.mastery_delta_json,
+         ao.graded_at,
+         (
+           SELECT COALESCE(
+             jsonb_object_agg(
+               ts.task_statement_id,
+               jsonb_build_object(
+                 'title', NULLIF(BTRIM(ts.title), ''),
+                 'learnerLabel', NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '')
+               )
+             ),
+             '{}'::jsonb
+           )
+           FROM task_statements ts
+           WHERE ts.content_release_id = ao.pinned_content_release_id
+         ) AS pinned_task_statements_json
+       FROM attempt_outcomes ao
+      WHERE ao.attempt_id = $1
+        AND ao.learner_id = $2
       LIMIT 1`,
       [targetAttemptId, learnerId]
     );
@@ -1779,6 +1902,7 @@ export async function getAttemptResultsForLearner(
       // migration 0018 yet: deploys don't run migrations, publishing a release does.
       raw_teaching_steps_json: unknown;
       target_release_id: string | null;
+      task_statement_title: string | null;
       task_statement_learner_label: string | null;
       guide_diff_exam_guide_says: string | null;
       guide_diff_today_says: string | null;
@@ -1810,6 +1934,7 @@ export async function getAttemptResultsForLearner(
              aoi.pinned_grading_source_refs_json,
              COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
              COALESCE($3::text, a.pinned_content_release_id) AS target_release_id,
+             NULLIF(BTRIM(ts.title), '') AS task_statement_title,
              NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
              COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
              COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
@@ -1868,6 +1993,7 @@ export async function getAttemptResultsForLearner(
              aoi.pinned_grading_source_refs_json,
              COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
              COALESCE($3::text, a.pinned_content_release_id) AS target_release_id,
+             NULLIF(BTRIM(ts.title), '') AS task_statement_title,
              NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
              NULL::text AS guide_diff_exam_guide_says,
              NULL::text AS guide_diff_today_says
@@ -1915,6 +2041,7 @@ export async function getAttemptResultsForLearner(
            aoi.pinned_grading_source_refs_json,
            COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
            COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           NULLIF(BTRIM(ts.title), '') AS task_statement_title,
            NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
            COALESCE(gd_pinned.exam_guide_says, gd_active.exam_guide_says) AS guide_diff_exam_guide_says,
            COALESCE(gd_pinned.today_says, gd_active.today_says) AS guide_diff_today_says
@@ -1977,6 +2104,7 @@ export async function getAttemptResultsForLearner(
            aoi.pinned_grading_source_refs_json,
            COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
            COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+           NULLIF(BTRIM(ts.title), '') AS task_statement_title,
            NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
            NULL::text AS guide_diff_exam_guide_says,
            NULL::text AS guide_diff_today_says
@@ -2185,9 +2313,22 @@ export async function getAttemptResultsForLearner(
   const isCourseOpen = options?.isCourseOpen !== false;
   const openLessonIds = options?.openLessonIds ?? null;
   const attemptExamCode: ExamCode = safeNormalizeExamCode(attempt.exam_id) ?? 'ccar-f';
+  const attemptIsAf = isArchitectFoundationsExam(attemptExamCode);
+  const attemptContract = resolveExamContractForCourse(
+    attemptExamCode,
+    attempt.exam_guide_version
+  );
   const attemptExamShortName =
-    resolveExamContractForCourse(attemptExamCode, attempt.exam_guide_version)?.shortName ??
-    getExamRegistryEntry(attemptExamCode).shortName;
+    attemptContract?.shortName ?? getExamRegistryEntry(attemptExamCode).shortName;
+  const unscoredQuestions = attemptContract
+    ? typeof attemptContract.unscoredQuestions === 'number'
+      ? attemptContract.unscoredQuestions
+      : Math.max(
+          0,
+          attemptContract.mockShape.questionsPerMock -
+            attemptContract.mockShape.scoredQuestionsPerMock
+        )
+    : 0;
   const rememberedLinkCtx = getRememberedAttemptExamLinkContext(learnerId, attempt.id);
   const showExamParam =
     options?.showExamParam !== undefined
@@ -2198,7 +2339,9 @@ export async function getAttemptResultsForLearner(
       ? options.sharedLessonIds
       : (rememberedLinkCtx?.sharedLessonIds ?? null);
 
-  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
+  const targetReleaseId = isCourseOpen
+    ? itemsRes.rows[0]?.target_release_id
+    : attempt.pinned_content_release_id;
   const { resolve: resolveTeachingSteps, lessonOrderById } =
     await loadTeachingStepResolverWithOrder(db, {
       pinnedReleaseId: attempt.pinned_content_release_id,
@@ -2209,6 +2352,40 @@ export async function getAttemptResultsForLearner(
       isCourseOpen,
       sharedLessonIds,
     });
+
+  const pinnedTaskStatementsById = parsePinnedTaskStatementsMap(
+    outcome.pinned_task_statements_json
+  );
+  for (const row of itemsRes.rows) {
+    const existing = pinnedTaskStatementsById.get(row.primary_task_statement_id);
+    const title = row.task_statement_title?.trim() || existing?.title || null;
+    const learnerLabel =
+      row.task_statement_learner_label?.trim() || existing?.learnerLabel || null;
+    if (title || learnerLabel) {
+      pinnedTaskStatementsById.set(row.primary_task_statement_id, {
+        title,
+        learnerLabel,
+      });
+    }
+  }
+
+  const rawTaskStatementBreakdown = Array.isArray(outcome.task_statement_breakdown_json)
+    ? outcome.task_statement_breakdown_json
+    : [];
+  const storedBreakdownByTsId = new Map<
+    string,
+    { title: string | null; learnerLabel: string | null }
+  >();
+  for (const row of rawTaskStatementBreakdown) {
+    if (!row?.taskStatementId || storedBreakdownByTsId.has(row.taskStatementId)) continue;
+    storedBreakdownByTsId.set(row.taskStatementId, {
+      title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : null,
+      learnerLabel:
+        typeof row.learnerLabel === 'string' && row.learnerLabel.trim()
+          ? row.learnerLabel.trim()
+          : null,
+    });
+  }
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -2243,6 +2420,16 @@ export async function getAttemptResultsForLearner(
       rawCorrectDisplayLetter: row.correct_display_letter,
       pinnedOptions,
     });
+    const pinnedTs = pinnedTaskStatementsById.get(row.primary_task_statement_id);
+    const storedTs = storedBreakdownByTsId.get(row.primary_task_statement_id);
+    const hydratedItemTs = resolveHydratedTaskStatementLabels({
+      examId: attemptExamCode,
+      taskStatementId: row.primary_task_statement_id,
+      pinnedTitle: row.task_statement_title ?? pinnedTs?.title ?? null,
+      pinnedLearnerLabel: row.task_statement_learner_label ?? pinnedTs?.learnerLabel ?? null,
+      storedTitle: storedTs?.title ?? null,
+      storedLearnerLabel: storedTs?.learnerLabel ?? null,
+    });
 
     return {
       itemPosition: Number(row.item_position),
@@ -2252,6 +2439,12 @@ export async function getAttemptResultsForLearner(
       domainId: row.domain_id,
       topicId: row.topic_id,
       primaryTaskStatementId: row.primary_task_statement_id,
+      primaryTaskStatementTitle: hydratedItemTs.title,
+      ...(hydratedItemTs.learnerLabel !== null
+        ? { primaryTaskStatementLearnerLabel: hydratedItemTs.learnerLabel }
+        : !attemptIsAf
+          ? { primaryTaskStatementLearnerLabel: null }
+          : {}),
       pickCount: multi.pickCount,
       selectedOptionId: row.selected_option_id,
       selectedOptionIds: multi.selectedOptionIds,
@@ -2324,14 +2517,6 @@ export async function getAttemptResultsForLearner(
     rawTitle: attempt.form_title,
   });
 
-  const learnerLabelByTsId = new Map<string, string>();
-  for (const row of itemsRes.rows) {
-    const label = row.task_statement_learner_label?.trim();
-    if (label && !learnerLabelByTsId.has(row.primary_task_statement_id)) {
-      learnerLabelByTsId.set(row.primary_task_statement_id, label);
-    }
-  }
-
   const results: AttemptResultsDTO = {
     attemptId: attempt.id,
     learnerId: attempt.learner_id,
@@ -2341,6 +2526,7 @@ export async function getAttemptResultsForLearner(
     topicTitle: formattedTopicTitle,
     examId: attemptExamCode,
     examShortName: attemptExamShortName,
+    unscoredQuestions,
     title: formattedTitle,
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,
@@ -2372,17 +2558,27 @@ export async function getAttemptResultsForLearner(
               : formatLearnerTitle(row.title),
         }))
       : [],
-    taskStatementBreakdown: Array.isArray(outcome.task_statement_breakdown_json)
-      ? outcome.task_statement_breakdown_json.map((row) => {
-          const existingLabel =
-            typeof row.learnerLabel === 'string' && row.learnerLabel.trim()
-              ? row.learnerLabel.trim()
-              : null;
-          const resolvedLabel =
-            existingLabel ?? learnerLabelByTsId.get(row.taskStatementId) ?? null;
-          return resolvedLabel ? { ...row, learnerLabel: resolvedLabel } : row;
-        })
-      : [],
+    taskStatementBreakdown: rawTaskStatementBreakdown.map((row) => {
+      const pinnedTs = pinnedTaskStatementsById.get(row.taskStatementId);
+      const hydrated = resolveHydratedTaskStatementLabels({
+        examId: attemptExamCode,
+        taskStatementId: row.taskStatementId,
+        pinnedTitle: pinnedTs?.title ?? null,
+        pinnedLearnerLabel: pinnedTs?.learnerLabel ?? null,
+        storedTitle: row.title,
+        storedLearnerLabel: row.learnerLabel,
+      });
+      if (attemptIsAf) {
+        return hydrated.learnerLabel
+          ? { ...row, title: hydrated.title, learnerLabel: hydrated.learnerLabel }
+          : { ...row, title: hydrated.title };
+      }
+      return {
+        ...row,
+        title: hydrated.title,
+        learnerLabel: hydrated.learnerLabel,
+      };
+    }),
     masteryDelta: normalizedMasteryDelta,
     items,
   };

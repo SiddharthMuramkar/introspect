@@ -126,7 +126,7 @@ import {
   measureTutorScrolledNearEnd,
 } from '@/lib/tutor/scroll-helpers';
 import { Logo } from '@/components/chrome/Logo';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
@@ -996,6 +996,7 @@ export interface ProductionLessonWorkspaceProps {
   initialFromLookup?: boolean;
   initialExam?: string | null;
   showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
   isSharedLesson?: boolean;
   isVisitorFirstLesson?: boolean;
 }
@@ -1013,6 +1014,7 @@ export function ProductionLessonWorkspace({
   initialFromLookup = false,
   initialExam = null,
   showExamParam = false,
+  openExams,
   isSharedLesson = false,
   isVisitorFirstLesson = false,
 }: ProductionLessonWorkspaceProps) {
@@ -5724,6 +5726,7 @@ export function ProductionLessonWorkspace({
               learnerEmail={learnerEmail}
               examCode={resolvedExamCode}
               showExamParam={effectiveShowExamParam}
+              openExams={openExams}
             />
           )}
         </div>
@@ -5733,6 +5736,8 @@ export function ProductionLessonWorkspace({
             lock={assessmentLock}
             checking={checkingLock}
             onCheckAgain={() => void checkAssessmentLockStatus()}
+            pageExamCode={resolvedExamCode}
+            openCourseCount={openExams?.length ?? 1}
           />
         )}
 

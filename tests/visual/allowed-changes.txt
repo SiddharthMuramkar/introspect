@@ -395,3 +395,17 @@ what-if #294
 what-if-goal #294
 what-if-result #294
 what-if-run-again #294
+landing-two-courses #223
+landing-signed-in-two-courses #223
+account-menu-two-courses #223
+course-two-courses #224
+course-eight-areas #224
+mocks-two-courses #224
+about-exam-two-courses #224
+mock-start-flat #225
+mock-question-flat #225
+mock-review-flat #225
+mock-results-flat #225
+test-results-eight-areas #225
+test-question-multi #226
+test-results-multi #226
