@@ -483,5 +483,64 @@ differences:
     doc_slug: platform/api-migration-2026-10-21
     checked_date: "2026-12-31"
   # Topic 9: ccdvf-production (Going live and staying live)
+  - id: ccdvf-diff-automatic-caching
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-messages-api-mechanics
+    situation: "Placing cache marks"
+    exam_guide_says: "Prompt caching works through breakpoints."
+    today_says: "One top-level cache_control field can also move the mark for you."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_3_rolling_mark
+    step_number: 3
+    doc_title: "Prompt caching"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    doc_slug: platform/prompt-caching-overview
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-mid-chat-system-message
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-prompt-revision
+    situation: "Adding a rule mid-chat"
+    exam_guide_says: "Placement is system or user."
+    today_says: 'A later message can carry role: "system" on supported models.'
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_2_rule_weight
+    step_number: 2
+    doc_title: "Mid-conversation system messages"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
+    doc_slug: platform/mid-conversation-system-messages
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-bare-mode-default
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-configuration-and-sdlc-integration
+    situation: "Running Claude in CI"
+    exam_guide_says: "CI integration, without naming flags."
+    today_says: "--bare skips CLAUDE.md and hooks. It will become the default for -p."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_title: "Run Claude Code programmatically"
+    doc_url: https://code.claude.com/docs/en/headless
+    doc_slug: claude-code/headless
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-dateless-model-id
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-configuration-and-sdlc-integration
+    situation: "Pinning a model"
+    exam_guide_says: "Pin the model version."
+    today_says: "From Claude 4.6, a dateless ID is already fixed. Claude 4.5 aliases can still move."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_1_exact_model
+    step_number: 1
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2026-12-31"
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

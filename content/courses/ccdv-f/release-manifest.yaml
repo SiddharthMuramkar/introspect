@@ -51,6 +51,12 @@ lessons:
   # Position 3: ccdvf-fix-a-prompt
   - lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
+  # Position 1: ccdvf-place-cache-marks
+  - lessons/ccdvf-production/ccdvf-place-cache-marks.yaml
+  # Position 4: ccdvf-what-reaches-claude
+  - lessons/ccdvf-production/ccdvf-what-reaches-claude.yaml
+  # Position 5: ccdvf-pin-versions
+  - lessons/ccdvf-production/ccdvf-pin-versions.yaml
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
 widget_assets:
@@ -261,6 +267,39 @@ widget_assets:
   - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_2_twin.yaml
   - assets/ccdvf-test-and-debug/ccdvf_fix_prompt_quiz_3_twin.yaml
   # Topic 9: ccdvf-production (Going live and staying live)
+  # ccdvf-place-cache-marks
+  - assets/ccdvf-production/ccdvf_cache_usage_check.yaml
+  - assets/ccdvf-production/ccdvf_cache_marks_lab.yaml
+  - assets/ccdvf-production/ccdvf_cache_chat_lab.yaml
+  - assets/ccdvf-production/ccdvf_cache_php_bug.yaml
+  - assets/ccdvf-production/ccdvf_cache_quiz_1.yaml
+  - assets/ccdvf-production/ccdvf_cache_quiz_2.yaml
+  - assets/ccdvf-production/ccdvf_cache_quiz_3.yaml
+  - assets/ccdvf-production/ccdvf_cache_quiz_1_twin.yaml
+  - assets/ccdvf-production/ccdvf_cache_quiz_2_twin.yaml
+  - assets/ccdvf-production/ccdvf_cache_quiz_3_twin.yaml
+  # ccdvf-what-reaches-claude
+  - assets/ccdvf-production/ccdvf_reach_rule_lab.yaml
+  - assets/ccdvf-production/ccdvf_reach_rule_place.yaml
+  - assets/ccdvf-production/ccdvf_reach_clinic_walkthrough.yaml
+  - assets/ccdvf-production/ccdvf_reach_ci_lab.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_1.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_2.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_3.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_1_twin.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_2_twin.yaml
+  - assets/ccdvf-production/ccdvf_reach_quiz_3_twin.yaml
+  # ccdvf-pin-versions
+  - assets/ccdvf-production/ccdvf_pin_model_names.yaml
+  - assets/ccdvf-production/ccdvf_pin_prompt_walkthrough.yaml
+  - assets/ccdvf-production/ccdvf_pin_plugin_bug.yaml
+  - assets/ccdvf-production/ccdvf_pin_upgrade_lab.yaml
+  - assets/ccdvf-production/ccdvf_pin_quiz_1.yaml
+  - assets/ccdvf-production/ccdvf_pin_quiz_2.yaml
+  - assets/ccdvf-production/ccdvf_pin_quiz_3.yaml
+  - assets/ccdvf-production/ccdvf_pin_quiz_1_twin.yaml
+  - assets/ccdvf-production/ccdvf_pin_quiz_2_twin.yaml
+  - assets/ccdvf-production/ccdvf_pin_quiz_3_twin.yaml
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
 shared_lessons: shared-lessons.yaml

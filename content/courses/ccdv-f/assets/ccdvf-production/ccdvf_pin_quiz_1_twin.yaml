@@ -1,0 +1,46 @@
+asset_id: ccdvf_pin_quiz_1_twin
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Twin 1: The Kite Shop's Model Name"
+check_id: chk_ccdvf_pin_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_exact_model
+twin_of_asset_id: ccdvf_pin_quiz_1
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: Haiku 4.5 is older than the 4.6 generation, so its name without a
+  date is an alias. Here the ID with the date is the exact one.
+prompt_markdown: >-
+  A kite shop's app sends every request to `claude-haiku-4-5`. The owner wants the app to stay on
+  one exact model until the next test. A colleague says: "This name has no date, so it isn't
+  exact." What should the shop do?
+options:
+  - option_id: opt_h6w9c3tn
+    label: "Keep the name, because an ID without a date is the exact one"
+  - option_id: opt_x2m5r8vk
+    label: "Use `claude-haiku-4-5-20251001`, the ID of the same model with its date"
+  - option_id: opt_d8j4p7qz
+    label: "Write only `haiku`, because the shorter name has no version that can change"
+  - option_id: opt_n3y6b9gf
+    label: "Keep the name, and lower `max_tokens`, so that the replies change less"
+server_only:
+  correct_option_ids:
+    - opt_x2m5r8vk
+  per_option_rationales:
+    opt_h6w9c3tn: "That is true from Claude 4.6 on. Haiku 4.5 is older, so its name without a date is an alias."
+    opt_x2m5r8vk: "Before Claude 4.6, the exact ID ends in a date. With this ID, the app stays on one fixed model."
+    opt_d8j4p7qz: "`haiku` is an alias in Claude Code, and it can move even further: to a completely new Haiku."
+    opt_n3y6b9gf: "`max_tokens` limits the length of a reply. It has nothing to do with the question which model answers."
+  explanation_summary: "Look at the generation first. Haiku 4.5 is from before Claude 4.6, so the colleague is right, and the exact ID is the one with the date. For Sonnet 4.6 or a newer model, the name without a date is already exact."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

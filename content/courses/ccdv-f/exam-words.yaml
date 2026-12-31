@@ -11,6 +11,15 @@ entries:
     step_number: 1
     doc_url: https://www.anthropic.com/research/building-effective-agents
 
+  - id: ccdvf-word-application-boundary
+    word: "application boundary"
+    plain_sentence: "What leaves your app and what stays inside."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_3_send_only_needed
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+
   - id: ccdvf-approval-pattern
     word: "approval pattern"
     plain_sentence: "A person says yes before a risky call runs."
@@ -47,6 +56,15 @@ entries:
     step_number: 3
     doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
+  - id: ccdvf-word-breakpoint
+    word: "breakpoint"
+    plain_sentence: "The mark up to which the request is saved for reuse."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_1_read_cache_usage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
   - id: ccdvf-word-built-in-command
     word: "built-in command"
     plain_sentence: "A command that comes with Claude Code, such as /context."
@@ -65,6 +83,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
 
+  - id: ccdvf-word-cache-read-and-cache-write
+    word: "cache read and cache write"
+    plain_sentence: "Reading saved work is cheap, saving it costs a little extra."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_1_read_cache_usage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
   - id: ccdvf-word-calibrated
     word: "calibrated"
     plain_sentence: "The judge's marks were compared with people's marks, and they agree."
@@ -73,6 +100,15 @@ entries:
     beat_id: beat_4_check_the_judge
     step_number: 4
     doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-word-ci-integration
+    word: "CI integration"
+    plain_sentence: "Claude Code runs in your pipeline with nobody there."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/github-actions
 
   - id: ccdvf-word-citation
     word: "citation"
@@ -290,6 +326,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/managed-agents/overview
 
+  - id: ccdvf-word-headless-and-streaming-modes
+    word: "headless and streaming modes"
+    plain_sentence: "claude -p, and its output line by line."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/headless
+
   - id: ccdvf-hook-as-deterministic-enforcement
     word: "hook as deterministic enforcement"
     plain_sentence: "Code that says no, not a request in the system prompt."
@@ -380,6 +425,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
 
+  - id: ccdvf-word-model-version-pinning
+    word: "model version pinning"
+    plain_sentence: "Your app names one exact model ID."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_1_exact_model
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
   - id: ccdvf-word-non-determinism
     word: "non-determinism"
     plain_sentence: "The same request can give different answers."
@@ -443,6 +497,24 @@ entries:
     step_number: 3
     doc_url: https://code.claude.com/docs/en/permission-modes
 
+  - id: ccdvf-word-plugin-dependency
+    word: "plugin dependency"
+    plain_sentence: "A plugin that needs another plugin."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_3_pin_plugins
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugins/dependencies
+
+  - id: ccdvf-word-prompt-versioning
+    word: "prompt versioning"
+    plain_sentence: "Each prompt has a number, and the app asks for one of them."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_2_prompt_version
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/agent-setup
+
   - id: ccdvf-word-rate-limit
     word: "rate limit"
     plain_sentence: "Too many requests or tokens per minute: status 429."
@@ -479,6 +551,15 @@ entries:
     step_number: 3
     doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
+  - id: ccdvf-word-release-planning
+    word: "release planning"
+    plain_sentence: "Test first, then move, and keep the way back."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_4_safe_model_move
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
   - id: ccdvf-word-resources-tools-and-prompts
     word: "resources, tools and prompts"
     plain_sentence: "The three things a server can offer."
@@ -514,6 +595,15 @@ entries:
     beat_id: beat_3_search_picks_passages
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
+  - id: ccdvf-word-rolling-breakpoint
+    word: "rolling breakpoint"
+    plain_sentence: "A mark that moves with the newest turn."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_3_rolling_mark
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   - id: ccdvf-word-rules-file
     word: "Rules file"
@@ -559,6 +649,15 @@ entries:
     beat_id: beat_4_keep_the_chat
     step_number: 4
     doc_url: https://code.claude.com/docs/en/agent-sdk/session-storage
+
+  - id: ccdvf-word-single-and-layered-breakpoints
+    word: "single and layered breakpoints"
+    plain_sentence: "One mark, or one after each part that changes at its own pace."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_2_marks_by_pace
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   - id: ccdvf-word-skill
     word: "Skill"
@@ -658,6 +757,15 @@ entries:
     beat_id: beat_1_request_fields
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-word-system-versus-user-placement
+    word: "system-versus-user placement"
+    plain_sentence: "A rule in the system prompt or in a user message."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_2_rule_weight
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
 
   - id: ccdvf-word-terminal-event
     word: "terminal event"

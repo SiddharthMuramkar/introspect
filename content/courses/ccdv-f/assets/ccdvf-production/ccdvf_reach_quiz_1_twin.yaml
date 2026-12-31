@@ -1,0 +1,52 @@
+asset_id: ccdvf_reach_quiz_1_twin
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: concept_check
+title: "Twin 1: The Carpenter's Chair Texts"
+check_id: chk_ccdvf_reach_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_who_gets_the_rule
+twin_of_asset_id: ccdvf_reach_quiz_1
+task_statement_ids:
+  - ccdvf-application-boundary-and-surface-behavior
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: here the rule is missing in a Claude Code cloud session, not in an app that calls the API. A cloud session works on a fresh clone of the repo.
+prompt_markdown: >-
+  A carpenter's web shop has one repo. You write the texts about new chairs with Claude Code. Your rule "name the kind of wood" is in `~/.claude/CLAUDE.md`, and on your laptop it works. This week you start cloud sessions from your phone, and their texts don't name the wood. Where does the rule have to go?
+options:
+  - option_id: opt_c6t3h8xw
+    label: "In the `system` field of the requests that the web shop's chat sends"
+  - option_id: opt_v2q9m5kd
+    label: "In a managed `CLAUDE.md` that is installed on your laptop"
+  - option_id: opt_j8r4z7bn
+    label: "In the `~/.claude/CLAUDE.md` file again, but in stronger words"
+  - option_id: opt_w5f2y6gs
+    label: "In the `CLAUDE.md` of the repo, with a commit and a push"
+server_only:
+  correct_option_ids:
+    - opt_w5f2y6gs
+  per_option_rationales:
+    opt_c6t3h8xw: "That would help the chat, which calls the Messages API. A cloud session is Claude Code, and it doesn't load the chat's system prompt."
+    opt_v2q9m5kd: "A managed file on your laptop stays on your laptop. The cloud session works on another computer."
+    opt_j8r4z7bn: "The words are fine, since the rule works on your laptop. The cloud session never gets this file."
+    opt_w5f2y6gs: "A cloud session starts from a fresh clone of the repo. After the push, the clone has the file, so Claude gets the rule."
+  explanation_summary: "Ask what the surface loads. A cloud session has the repo's files and nothing from your home folder, so the repo's `CLAUDE.md` is the right place. For an app that calls the Messages API, it would be the `system` field."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/working-with-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/cloud-environments"
+      scope_constraint: standard

@@ -100,6 +100,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-read-a-trace',
   // Topic 8: ccdvf-test-and-debug, position 3
   'ccdvf-fix-a-prompt',
+  // Topic 9: ccdvf-production, position 1
+  'ccdvf-place-cache-marks',
+  // Topic 9: ccdvf-production, position 4
+  'ccdvf-what-reaches-claude',
+  // Topic 9: ccdvf-production, position 5
+  'ccdvf-pin-versions',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -114,7 +120,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 21,
+  expectedSharedLessonCount: 23,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,

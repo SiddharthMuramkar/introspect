@@ -1,0 +1,50 @@
+asset_id: ccdvf_cache_quiz_2
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Quiz 2: Fifteen Plants to Check"
+check_id: chk_ccdvf_cache_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_rolling_mark
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner count the blocks since the last saved point: 15 tool calls and 15 results, one
+  after another, are at least 30 blocks.
+prompt_markdown: >-
+  A garden shop plans gardens with Claude in a long chat. The code sets two marks: one after the
+  system prompt, and one on the customer's newest message. For one message, Claude checks 15
+  plants, with one tool call after another. A minute later, the customer writes again. The next
+  reply shows that Claude reused the system prompt but nothing from the chat. Which change fixes
+  this?
+options:
+  - option_id: opt_c4n8x2wr
+    label: "Give both marks a lifetime of one hour instead of five minutes"
+  - option_id: opt_h9d3m7tk
+    label: "Set a third mark on the customer's message before the newest one"
+  - option_id: opt_s6f2v5jb
+    label: "Set a mark on each of the 15 tool calls and on each of their results"
+  - option_id: opt_y8k5q3zp
+    label: "Move the mark from the system prompt to the newest message"
+server_only:
+  correct_option_ids:
+    - opt_h9d3m7tk
+  per_option_rationales:
+    opt_c4n8x2wr: "The customer writes a minute later, so the saved text is still there. Claude just doesn't look far enough back to find it."
+    opt_h9d3m7tk: "The 15 calls and their results are more than 20 blocks, so the mark on the newest message can't find the last saved point. The third mark sits right on it."
+    opt_s6f2v5jb: "A request can have at most four marks, so the API answers with an error."
+    opt_y8k5q3zp: "The newest message already has a mark. And now the system prompt has none, so Claude would save that a second time too."
+  explanation_summary: >-
+    From each mark, Claude checks at most 20 blocks backward for a saved point. A long run of tool
+    calls puts the last point out of reach. A mark on the message before starts a second search
+    there. With the mark on the system prompt, that makes three of the four marks.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-multiple-breakpoints"
+      scope_constraint: standard
