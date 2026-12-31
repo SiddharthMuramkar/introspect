@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -146,14 +146,14 @@ entries: []
   #effort#   step_number: 1
   #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
 
-  #cost# - id: ccdvf-batch-processing
-  #cost#   word: "batch processing"
-  #cost#   plain_sentence: "Many requests at a lower price, with a later answer."
-  #cost#   lesson_id: ccdvf-find-the-cost
-  #cost#   lesson_title: "Find what makes the bill big, then fix that"
-  #cost#   beat_id: beat_2_fix_biggest_line
-  #cost#   step_number: 2
-  #cost#   doc_url: https://platform.claude.com/docs/en/about-claude/pricing
+  - id: ccdvf-batch-processing
+    word: "batch processing"
+    plain_sentence: "Many requests at a lower price, with a later answer."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_2_fix_biggest_line
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/pricing
 
   #model# - id: ccdvf-binding-constraint
   #model#   word: "binding constraint"
@@ -164,14 +164,14 @@ entries: []
   #model#   step_number: 2
   #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
-  #cost# - id: ccdvf-cost-driver
-  #cost#   word: "cost driver"
-  #cost#   plain_sentence: "The line of the bill that costs most."
-  #cost#   lesson_id: ccdvf-find-the-cost
-  #cost#   lesson_title: "Find what makes the bill big, then fix that"
-  #cost#   beat_id: beat_1_read_bill_lines
-  #cost#   step_number: 1
-  #cost#   doc_url: https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api
+  - id: ccdvf-cost-driver
+    word: "cost driver"
+    plain_sentence: "The line of the bill that costs most."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_1_read_bill_lines
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api
 
   #model# - id: ccdvf-cost-per-finished-task
   #model#   word: "cost per finished task"
@@ -227,23 +227,23 @@ entries: []
   #model#   step_number: 1
   #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
-  #cost# - id: ccdvf-quantify-the-impact
-  #cost#   word: "quantify the impact"
-  #cost#   plain_sentence: "Work out the saving before you build it."
-  #cost#   lesson_id: ccdvf-find-the-cost
-  #cost#   lesson_title: "Find what makes the bill big, then fix that"
-  #cost#   beat_id: beat_4_work_out_saving
-  #cost#   step_number: 4
-  #cost#   doc_url: https://platform.claude.com/docs/en/about-claude/pricing
+  - id: ccdvf-quantify-the-impact
+    word: "quantify the impact"
+    plain_sentence: "Work out the saving before you build it."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_4_work_out_saving
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/pricing
 
-  #cost# - id: ccdvf-token-budget
-  #cost#   word: "token budget"
-  #cost#   plain_sentence: "How many tokens a run may use."
-  #cost#   lesson_id: ccdvf-find-the-cost
-  #cost#   lesson_title: "Find what makes the bill big, then fix that"
-  #cost#   beat_id: beat_3_long_run_budget
-  #cost#   step_number: 3
-  #cost#   doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+  - id: ccdvf-token-budget
+    word: "token budget"
+    plain_sentence: "How many tokens a run may use."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_3_long_run_budget
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
 
   #effort# - id: ccdvf-tokens
   #effort#   word: "tokens"

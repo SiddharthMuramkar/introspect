@@ -1,0 +1,53 @@
+asset_id: ccdvf_cost_quiz_3_twin
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "Twin 3: A bus timetable in every request"
+check_id: chk_ccdvf_cost_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_work_out_saving
+twin_of_asset_id: ccdvf_cost_quiz_3
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: requests come seconds apart instead of 20 minutes apart. So the
+  five-minute cache, the tempting wrong answer of the parent, is right here: it never expires during
+  the day, and its write is cheaper.
+prompt_markdown: >
+  A city's bus app answers questions with Claude. Each request starts with the same 40,000-token
+  timetable. From early morning to late evening, about ten questions come in every minute, and
+  people wait for the answer at the bus stop. Which choice makes the timetable cheapest?
+options:
+  - option_id: opt_t2n6p9
+    label: "A one-hour cache, because it lives longer and needs fewer writes during the day."
+  - option_id: opt_k8b3v5
+    label: "No cache, because the first request of the day pays more than normal input."
+  - option_id: opt_r4h7c2
+    label: "A batch without a cache, because it halves the price of the timetable each time."
+  - option_id: opt_x9m5g6
+    label: "A five-minute cache, because each read starts the time again and the write costs less."
+server_only:
+  correct_option_ids:
+    - opt_x9m5g6
+  per_option_rationales:
+    opt_t2n6p9: "It would work, but its write costs 2 times the input price and not 1.25 times. It saves no writes here, because the five-minute cache doesn't expire during the day either."
+    opt_k8b3v5: "The first request pays 1.25 times the input price. But the next one already pays the low read price, and that wins the extra cost back."
+    opt_r4h7c2: "People at the bus stop can't wait up to 24 hours. And half the input price is still at least five times as much as a cache read."
+    opt_x9m5g6: "With ten questions per minute, the next read always comes in time. So one cheap write lasts all day, and every later request pays the read price."
+  explanation_summary: >
+    The deciding fact is the time between two requests: seconds, not 20 minutes. The five-minute
+    cache never expires while people keep asking, so the more expensive one-hour write brings
+    nothing.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard

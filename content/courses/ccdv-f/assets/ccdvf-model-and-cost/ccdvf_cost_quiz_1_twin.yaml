@@ -1,0 +1,53 @@
+asset_id: ccdvf_cost_quiz_1_twin
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "Twin 1: 3,000 stamps for an auction catalog"
+check_id: chk_ccdvf_cost_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_fix_biggest_line
+twin_of_asset_id: ccdvf_cost_quiz_1
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: nobody waits (the printer needs the text in ten days), and
+  buyers read every line. So the batch, the tempting wrong answer of the parent, is right here.
+prompt_markdown: >
+  An auction house has Claude describe 3,000 old stamps, each from its own page of expert notes. In
+  a small test, input cost $0.30 and output cost $2.20. Buyers read every line of a description. A
+  smaller model mixed up the years of some stamps. The catalog goes to the printer in ten days. How
+  should the team make the bill smaller?
+options:
+  - option_id: opt_d7q3f9
+    label: "Ask Claude in the prompt to leave out half of each description and write the rest."
+  - option_id: opt_y5m8k2
+    label: "Cache the notes about each stamp, so that Claude reads them at the low cache price."
+  - option_id: opt_b3w6h4
+    label: "Send all the stamps as one batch, so that each line of the bill costs half as much."
+  - option_id: opt_g8r2v7
+    label: "Use the smaller model for all the stamps, so that each line of the bill costs less."
+server_only:
+  correct_option_ids:
+    - opt_b3w6h4
+  per_option_rationales:
+    opt_d7q3f9: "This cuts the biggest line, but buyers read every line of a description. The catalog would lose text that people need."
+    opt_y5m8k2: "Each stamp has its own notes, so no later request reads them from the cache. And input is the small line here."
+    opt_b3w6h4: "A batch takes 50% off input and output and doesn't change what Claude answers. It can take up to 24 hours, and the printer needs the text in ten days."
+    opt_g8r2v7: "The bill would fall, but the test already showed the price of that: wrong years in a printed catalog."
+  explanation_summary: >
+    The deciding fact is time: nobody waits for these texts, so a batch gives half price with the
+    same answers. A shorter answer is better when nobody reads the text that you cut. Here, buyers
+    read it all.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#batch-work-that-can-wait"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#batch-processing"
+      scope_constraint: standard

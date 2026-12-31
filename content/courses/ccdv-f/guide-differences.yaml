@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -101,19 +101,19 @@ differences: []
   #effort#   doc_slug: platform/effort
   #effort#   checked_date: "2026-12-31"
 
-  #cost# - id: ccdvf-diff-advisory-task-budget
-  #cost#   domain_id: ccdvf-d5
-  #cost#   exam_objective: ccdvf-cost-diagnosis-and-optimization
-  #cost#   situation: "Capping a long run"
-  #cost#   exam_guide_says: "Token budgets can cut cost."
-  #cost#   today_says: "A task budget (beta) only advises Claude. max_tokens cuts one reply. A Managed Agents session can have a dollar cap (beta)."
-  #cost#   lesson_id: ccdvf-find-the-cost
-  #cost#   lesson_title: "Find what makes the bill big, then fix that"
-  #cost#   beat_id: beat_3_long_run_budget
-  #cost#   step_number: 3
-  #cost#   doc_title: "Task budgets"
-  #cost#   doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
-  #cost#   doc_slug: platform/task-budgets
-  #cost#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-advisory-task-budget
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-cost-diagnosis-and-optimization
+    situation: "Capping a long run"
+    exam_guide_says: "Token budgets can cut cost."
+    today_says: "A task budget (beta) only advises Claude. max_tokens cuts one reply. A Managed Agents session can have a dollar cap (beta)."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_3_long_run_budget
+    step_number: 3
+    doc_title: "Task budgets"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+    doc_slug: platform/task-budgets
+    checked_date: "2026-12-31"
 
   # Topic 11: ccdvf-security (Keeping an app safe)
