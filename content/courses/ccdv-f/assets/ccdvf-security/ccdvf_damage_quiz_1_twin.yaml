@@ -1,0 +1,54 @@
+asset_id: ccdvf_damage_quiz_1_twin
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Twin 1: The missing settings file"
+check_id: chk_ccdvf_damage_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_what_still_holds
+twin_of_asset_id: ccdvf_damage_quiz_1
+task_statement_ids:
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Here the hook is already a script, and it is the crash that opens the gap. That turns the
+  onFailure answer, wrong in the ferry question, into the right one.
+prompt_markdown: >-
+  A bike rental's agent cancels rentals. The tool is approved in advance. A `PreToolUse` hook
+  runs a script that blocks the call when a rental is older than 14 days. Last night the
+  script's settings file was missing. The script crashed, and the agent canceled a rental from
+  last year. Which change makes the limit hold on such a night?
+options:
+  - option_id: opt_e4x7j2s9
+    label: "Ask a model with a hook of type `prompt`, which doesn't need a settings file"
+  - option_id: opt_y9f3v6d5
+    label: "Run the script again after the cancel, with a `PostToolUse` hook that checks the date"
+  - option_id: opt_m2k8r4t6
+    label: "Set `onFailure` to `\"block\"` on the hook, so that a crash of the script stops the call"
+  - option_id: opt_c5w9b3q8
+    label: "Write the 14 days into the system prompt, so that Claude knows the limit without the script"
+server_only:
+  correct_option_ids:
+    - opt_m2k8r4t6
+  per_option_rationales:
+    opt_e4x7j2s9: >
+      This gives the decision to a model, and a good story can fool a model. The script was the
+      right kind of guard. It only needs a safe way to fail.
+    opt_y9f3v6d5: >
+      After the cancel, the rental is already gone. A check that comes later can report it, not
+      stop it.
+    opt_m2k8r4t6: >
+      A hook that crashes can let the call through. With `"block"`, a crash stops the call, so
+      no rental is canceled until the script works again.
+    opt_c5w9b3q8: >
+      Claude may follow the line, or may not. A prompt lowers the risk, but it doesn't make a
+      limit hold.
+  explanation_summary: >
+    A script is the right guard for a fixed limit, but by default a crashed hook doesn't stop
+    the call. Set `onFailure` to `"block"`, so that a broken guard means no.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#block-the-action-when-a-hook-fails"
+      scope_constraint: standard

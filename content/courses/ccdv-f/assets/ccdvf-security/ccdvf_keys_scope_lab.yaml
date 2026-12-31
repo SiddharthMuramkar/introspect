@@ -1,0 +1,181 @@
+asset_id: ccdvf_keys_scope_lab
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: what_if_lab
+title: "Three keys and one bad night"
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/admin-api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-api"
+    scope_constraint: standard
+tutor_notes: >
+  Do not name the winning keys before the learner has run the lab. The story is invented and runs
+  in order: the loop at night, then the stolen laptop, then the report, then the next morning. The
+  shared key is a Developer API key scoped to one workspace without a limit of its own, and every
+  computer has a copy. A spend limit belongs to the workspace, not to the key. The organization's
+  limit always applies, so a loop in a workspace without a limit can stop every other workspace.
+  An Admin API key isn't the only key that reads usage reports: a personal or service account key
+  scoped to the whole organization can do it too.
+lab:
+  form: guess_and_run
+  goal: "Give each place a key, so that all four events go right."
+  controls:
+    - type: options
+      id: live_site
+      label: "Live site"
+      start: shared_key
+      one_row: true
+      options:
+        - { id: shared_key, label: "One key everybody shares" }
+        - { id: own_workspace_key, label: "Key scoped to its own workspace with a spend limit" }
+        - { id: admin_key, label: "Admin API key" }
+    - type: options
+      id: test_script
+      label: "Test script"
+      start: shared_key
+      one_row: true
+      options:
+        - { id: shared_key, label: "One key everybody shares" }
+        - { id: own_workspace_key, label: "Key scoped to its own workspace with a spend limit" }
+        - { id: admin_key, label: "Admin API key" }
+    - type: options
+      id: report
+      label: "Monthly usage report"
+      start: shared_key
+      one_row: true
+      options:
+        - { id: shared_key, label: "One key everybody shares" }
+        - { id: own_workspace_key, label: "Key scoped to its own workspace with a spend limit" }
+        - { id: admin_key, label: "Admin API key" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_right, label: "All four go right" }
+      - { id: some_right, label: "Some go right" }
+      - { id: none_right, label: "None goes right" }
+  rows:
+    - id: loop_night
+      title: "At night: the test script calls Claude in an endless loop"
+      outcomes:
+        - when: { test_script: own_workspace_key }
+          right: true
+          text: "It stops at the spend limit of the test workspace."
+        - when: { test_script: shared_key }
+          right: false
+          text: "It runs until the spend limit of the whole organization is used up."
+        - when: { test_script: admin_key }
+          right: false
+          text: "The test can't even start: an Admin API key can't call Claude."
+    - id: stolen_laptop
+      title: "Then: the laptop with the test script is stolen"
+      outcomes:
+        - when: { test_script: own_workspace_key, live_site: [own_workspace_key, admin_key], report: [own_workspace_key, admin_key] }
+          right: true
+          text: "You turn the test key off. Nothing else needs it."
+        - when: { test_script: own_workspace_key, live_site: [own_workspace_key, admin_key], report: shared_key }
+          right: true
+          text: "You turn off the two keys on it: test and shared. The live site needs neither."
+        - when: { test_script: own_workspace_key, live_site: shared_key }
+          right: false
+          text: "The shared key is on this laptop too. You turn it off, and the live site stops."
+        - when: { test_script: shared_key, live_site: shared_key }
+          right: false
+          text: "You turn the shared key off, and the live site stops too."
+        - when: { test_script: shared_key, live_site: [own_workspace_key, admin_key] }
+          right: false
+          text: "You turn the shared key off, and it stops for everybody who shares it."
+        - when: { test_script: admin_key }
+          right: false
+          text: "The thief has a key that can manage your whole organization."
+    - id: usage_report
+      title: "Next: the report asks for the usage of all workspaces"
+      outcomes:
+        - when: { report: admin_key }
+          right: true
+          text: "It gets the numbers. This key can read the whole organization's usage."
+        - when: { report: own_workspace_key }
+          right: false
+          text: "The API refuses. A key scoped to one workspace can't read this report."
+        - when: { report: shared_key }
+          right: false
+          text: "The API refuses. The shared key works in one workspace only."
+    - id: live_morning
+      title: "In the morning: visitors ask questions on the live site"
+      outcomes:
+        - when: { live_site: own_workspace_key, test_script: own_workspace_key }
+          right: true
+          text: "They get answers. The night didn't touch this key or its limit."
+        - when: { live_site: own_workspace_key, test_script: admin_key }
+          right: true
+          text: "They get answers. The live site has a key of its own."
+        - when: { live_site: own_workspace_key, test_script: shared_key }
+          right: false
+          text: "No answers: the test script used up the limit of the whole organization."
+        - when: { live_site: shared_key, test_script: shared_key }
+          right: false
+          text: "No answers: the limit is used up, and the shared key is off."
+        - when: { live_site: shared_key, test_script: [own_workspace_key, admin_key] }
+          right: false
+          text: "No answers: the shared key was on the laptop too, so you turned it off."
+        - when: { live_site: admin_key }
+          right: false
+          text: "No answers: an Admin API key can't call Claude."
+  results:
+    - when: { live_site: shared_key, test_script: shared_key, report: [shared_key, own_workspace_key] }
+      line: "None of the four goes right."
+      why: "The live site and the test script share a key, so they also share every problem. The report has a different job, and its key doesn't fit."
+    - when: { live_site: own_workspace_key, test_script: shared_key, report: [shared_key, own_workspace_key] }
+      line: "None of the four goes right."
+      why: "The live site has its own key now. But the test script has no limit of its own, so it can still use up the limit of the whole organization."
+    - when: { live_site: admin_key, test_script: shared_key, report: [shared_key, own_workspace_key] }
+      line: "None of the four goes right."
+      why: "An Admin API key sounds strong, but it can't call Claude. And the test script still uses the key that everybody shares."
+    - when: { live_site: shared_key, test_script: shared_key, report: admin_key }
+      line: "One of the four goes right."
+      why: "The report has the right key. The live site and the test script still share one, so they also share every problem."
+    - when: { live_site: own_workspace_key, test_script: shared_key, report: admin_key }
+      line: "One of the four goes right."
+      why: "The report has the right key. But the test script has no limit of its own, so it can still use up the limit of the whole organization."
+    - when: { live_site: admin_key, test_script: shared_key, report: admin_key }
+      line: "One of the four goes right."
+      why: "An Admin API key fits the report, but it can't answer visitors. And the test script still uses the key that everybody shares."
+    - when: { live_site: [shared_key, admin_key], test_script: admin_key, report: [shared_key, own_workspace_key] }
+      line: "None of the four goes right."
+      why: "An Admin API key can't call Claude, so the test doesn't run. On a stolen laptop it's also the most dangerous key of all."
+    - when: { live_site: [shared_key, admin_key], test_script: admin_key, report: admin_key }
+      line: "One of the four goes right."
+      why: "The report is a job for an Admin API key. The test script isn't: it has to call Claude, and its laptop can be stolen."
+    - when: { live_site: own_workspace_key, test_script: admin_key, report: [shared_key, own_workspace_key] }
+      line: "One of the four goes right."
+      why: "The live site has the right key. But the test can't run with an Admin API key, and a thief can do a lot with one."
+    - when: { live_site: own_workspace_key, test_script: admin_key, report: admin_key }
+      line: "Two of the four go right."
+      why: "The live site and the report have the right keys. But the test can't run with an Admin API key, and a thief can do a lot with one."
+    - when: { live_site: shared_key, test_script: own_workspace_key, report: [shared_key, own_workspace_key] }
+      line: "One of the four goes right."
+      why: "The loop stops at its own limit now. But the live site still uses a key that is on every computer, and the report's key doesn't fit its job."
+    - when: { live_site: shared_key, test_script: own_workspace_key, report: admin_key }
+      line: "Two of the four go right."
+      why: "The test script and the report have the right keys. But the live site still uses a key that is on every computer."
+    - when: { live_site: admin_key, test_script: own_workspace_key, report: [shared_key, own_workspace_key] }
+      line: "Two of the four go right."
+      why: "The test key can do little harm now. But an Admin API key can't call Claude, so the live site is silent, and the report's key doesn't fit its job."
+    - when: { live_site: admin_key, test_script: own_workspace_key, report: admin_key }
+      line: "Three of the four go right."
+      why: "An Admin API key fits the report, but it can't call Claude, so the live site is silent."
+    - when: { live_site: own_workspace_key, test_script: own_workspace_key, report: [shared_key, own_workspace_key] }
+      line: "Three of the four go right."
+      why: "The test script can't hurt the live site any more. The report is a different job: it doesn't call Claude, it reads the numbers of the whole organization."
+    - when: { live_site: own_workspace_key, test_script: own_workspace_key, report: admin_key }
+      line: "All four go right."
+      why: "Each key opens only what its place needs, so the loop and the thief get no further than the test workspace."
+      note: "An Admin API key isn't the only key for reports, but no app that calls Claude needs one."

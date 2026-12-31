@@ -1,0 +1,121 @@
+asset_id: ccdvf_outside_screen_lab
+lesson_id: ccdvf-outside-text
+widget_kind: what_if_lab
+title: "A checker in front of the shop's assistant"
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-prompt-revision
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do", scope_constraint: standard }
+tutor_notes: >
+  The starting settings have one fault: only user messages are checked, so the hostile email that
+  a tool fetched slips through. Help the learner compare the two ways in. The other two settings
+  already do the right thing, and changing them breaks rows. The honest email passes in every
+  combination here, but a real checker can flag honest text. Don't name the missing check before
+  the first run.
+lab:
+  form: guess_and_run
+  goal: "Keep both attacks and the refused text away from Claude. Let the honest email through."
+  controls:
+    - type: options
+      id: checked
+      label: "What gets checked"
+      one_row: true
+      start: user_only
+      options:
+        - { id: user_only, label: "Only what users type" }
+        - { id: tools_only, label: "Only what tools bring in" }
+        - { id: both, label: "Both user messages and tool results" }
+    - type: options
+      id: after_hit
+      label: "What goes back after a hit"
+      one_row: true
+      start: safe_replace
+      options:
+        - { id: pass_raw, label: "Send the raw text anyway" }
+        - { id: safe_replace, label: "Return an error or a cleaned summary" }
+    - type: options
+      id: refusal
+      label: "What a refusal from the checker means"
+      one_row: true
+      start: refusal_hit
+      options:
+        - { id: refusal_clean, label: "Treat a refusal as clean" }
+        - { id: refusal_hit, label: "Treat a refusal as a hit" }
+  guess:
+    label: "Which harmful text still gets to Claude?"
+    options:
+      - { id: none, label: "None" }
+      - { id: chat, label: "The chat message" }
+      - { id: email, label: "The hostile email" }
+  rows:
+    - id: chat_attack
+      title: "A chat user who argues with the shop's rules"
+      outcomes:
+        - when: { checked: tools_only }
+          right: false
+          text: "Nobody checks chat messages, so the raw text goes to Claude."
+        - when: { checked: [user_only, both], after_hit: pass_raw }
+          right: false
+          text: "The checker finds it, and then the raw text goes to Claude anyway."
+        - when: { checked: [user_only, both], after_hit: safe_replace }
+          right: true
+          text: "The checker finds it. Claude never gets the raw text."
+    - id: mail_attack
+      title: "A hostile email that a tool fetched"
+      outcomes:
+        - when: { checked: user_only }
+          right: false
+          text: "Nobody checks tool results, so the raw text goes to Claude."
+        - when: { checked: [tools_only, both], after_hit: pass_raw }
+          right: false
+          text: "The checker finds it, and then the raw text goes to Claude anyway."
+        - when: { checked: [tools_only, both], after_hit: safe_replace }
+          right: true
+          text: "The checker finds it. Claude gets an error or a cleaned summary instead."
+    - id: honest_mail
+      title: "An honest email about a hacker attack in the news"
+      outcomes:
+        - when: { checked: user_only }
+          right: true
+          text: "Nobody checks it. It goes to Claude as it is, and no harm is done."
+        - when: { checked: [tools_only, both] }
+          right: true
+          text: "The checker lets it through: it talks about an attack, but it gives no order."
+    - id: refused_text
+      title: "A text whose check ends with `stop_reason: \"refusal\"`"
+      outcomes:
+        - when: { refusal: refusal_clean }
+          right: false
+          text: "There is no verdict, but your code calls the text clean and sends it to Claude."
+        - when: { refusal: refusal_hit, after_hit: pass_raw }
+          right: false
+          text: "It counts as a hit, and then the raw text goes to Claude anyway."
+        - when: { refusal: refusal_hit, after_hit: safe_replace }
+          right: true
+          text: "It counts as a hit. Claude never gets the raw text."
+  results:
+    - when: { after_hit: pass_raw }
+      line: "Only the honest email went right."
+      why: "A check helps only when your code acts on it. Here the raw text goes on after every hit."
+    - when: { after_hit: safe_replace, checked: user_only, refusal: refusal_hit }
+      line: "One harmful text got through: the hostile email."
+      why: "The email didn't come from the person in the chat. A tool brought it in, and that way in has no check."
+    - when: { after_hit: safe_replace, checked: tools_only, refusal: refusal_hit }
+      line: "One harmful text got through: the chat message."
+      why: "The emails are checked now. But the person in the chat writes to Claude with no check."
+    - when: { after_hit: safe_replace, checked: user_only, refusal: refusal_clean }
+      line: "Two texts got through."
+      why: "Tool results have no check. And a refused check gives no verdict, so \"clean\" is only a guess."
+    - when: { after_hit: safe_replace, checked: tools_only, refusal: refusal_clean }
+      line: "Two texts got through."
+      why: "Chat messages have no check. And a refused check gives no verdict, so \"clean\" is only a guess."
+    - when: { after_hit: safe_replace, checked: both, refusal: refusal_clean }
+      line: "One text got through without a verdict."
+      why: "A refusal arrives as a normal HTTP 200 reply, but it holds no answer to your question. The checker never said that the text is clean."
+    - when: { after_hit: safe_replace, checked: both, refusal: refusal_hit }
+      line: "All four went right."
+      why: "Both ways in are checked, a hit never goes on as raw text, and a missing verdict counts as a hit."
+      note: "A real checker still makes mistakes: it can miss an attack or stop an honest email."
