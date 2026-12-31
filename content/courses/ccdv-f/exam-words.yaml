@@ -130,6 +130,113 @@ entries: []
   #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  #server# - id: ccdvf-word-authentication
+  #server#   word: "authentication"
+  #server#   plain_sentence: "The server checks who is calling."
+  #server#   lesson_id: ccdvf-run-an-mcp-server
+  #server#   lesson_title: "Build a small MCP server and put it online"
+  #server#   beat_id: beat_4_check_the_caller
+  #server#   step_number: 4
+  #server#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
+
+  #choose# - id: ccdvf-word-built-in-tool
+  #choose#   word: "built-in tool"
+  #choose#   plain_sentence: "A tool that Anthropic wrote, such as web search or Bash."
+  #choose#   lesson_id: ccdvf-tool-skill-or-server
+  #choose#   lesson_title: "Tool, skill or MCP server?"
+  #choose#   beat_id: beat_1_built_in_tools
+  #choose#   step_number: 1
+  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+
+  #choose# - id: ccdvf-word-custom-tool
+  #choose#   word: "custom tool"
+  #choose#   plain_sentence: "A function of your own app that Claude can ask for."
+  #choose#   lesson_id: ccdvf-tool-skill-or-server
+  #choose#   lesson_title: "Tool, skill or MCP server?"
+  #choose#   beat_id: beat_3_one_app_or_many
+  #choose#   step_number: 3
+  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  #choose# - id: ccdvf-word-execution-side
+  #choose#   word: "execution side"
+  #choose#   plain_sentence: "Who runs the tool: Anthropic or your own app."
+  #choose#   lesson_id: ccdvf-tool-skill-or-server
+  #choose#   lesson_title: "Tool, skill or MCP server?"
+  #choose#   beat_id: beat_1_built_in_tools
+  #choose#   step_number: 1
+  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
+
+  #server# - id: ccdvf-word-mcp-connector
+  #server#   word: "MCP connector"
+  #server#   plain_sentence: "The part of the Messages API that reaches a public server for you."
+  #server#   lesson_id: ccdvf-run-an-mcp-server
+  #server#   lesson_title: "Build a small MCP server and put it online"
+  #server#   beat_id: beat_1_who_starts_it
+  #server#   step_number: 1
+  #server#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+
+  #fixtool# - id: ccdvf-word-parallel-tool-calls
+  #fixtool#   word: "parallel tool calls"
+  #fixtool#   plain_sentence: "Several calls in one round."
+  #fixtool#   lesson_id: ccdvf-fix-a-tool
+  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
+  #fixtool#   beat_id: beat_4_parallel_calls
+  #fixtool#   step_number: 4
+  #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+
+  #server# - id: ccdvf-word-resources-tools-and-prompts
+  #server#   word: "resources, tools and prompts"
+  #server#   plain_sentence: "The three things a server can offer."
+  #server#   lesson_id: ccdvf-run-an-mcp-server
+  #server#   lesson_title: "Build a small MCP server and put it online"
+  #server#   beat_id: beat_1_who_starts_it
+  #server#   step_number: 1
+  #server#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts
+
+  #fixtool# - id: ccdvf-word-response-shaping
+  #fixtool#   word: "response shaping"
+  #fixtool#   plain_sentence: "Sending back only what the next step needs."
+  #fixtool#   lesson_id: ccdvf-fix-a-tool
+  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
+  #fixtool#   beat_id: beat_2_shape_the_reply
+  #fixtool#   step_number: 2
+  #fixtool#   doc_url: https://www.anthropic.com/research/writing-tools-for-agents
+
+  #choose# - id: ccdvf-word-skill
+  #choose#   word: "Skill"
+  #choose#   plain_sentence: "A folder with know-how that Claude opens when it fits."
+  #choose#   lesson_id: ccdvf-tool-skill-or-server
+  #choose#   lesson_title: "Tool, skill or MCP server?"
+  #choose#   beat_id: beat_2_know_how_or_access
+  #choose#   step_number: 2
+  #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+
+  #fixtool# - id: ccdvf-word-tool-description
+  #fixtool#   word: "tool description"
+  #fixtool#   plain_sentence: "The text from which Claude learns when and how to call your tool."
+  #fixtool#   lesson_id: ccdvf-fix-a-tool
+  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
+  #fixtool#   beat_id: beat_1_wrong_value
+  #fixtool#   step_number: 1
+  #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  #fixtool# - id: ccdvf-word-tool-choice
+  #fixtool#   word: "tool_choice"
+  #fixtool#   plain_sentence: "The setting that says if Claude may, must or must not call a tool."
+  #fixtool#   lesson_id: ccdvf-fix-a-tool
+  #fixtool#   lesson_title: "Fix a tool that Claude uses badly"
+  #fixtool#   beat_id: beat_3_tool_choice
+  #fixtool#   step_number: 3
+  #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  #server# - id: ccdvf-word-transport
+  #server#   word: "transport"
+  #server#   plain_sentence: "How messages travel: stdio on one computer, or HTTP."
+  #server#   lesson_id: ccdvf-run-an-mcp-server
+  #server#   lesson_title: "Build a small MCP server and put it online"
+  #server#   beat_id: beat_3_host_the_server
+  #server#   step_number: 3
+  #server#   doc_url: https://modelcontextprotocol.io/docs/learn/architecture
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)

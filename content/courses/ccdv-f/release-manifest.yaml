@@ -15,6 +15,12 @@ lessons: []
   #errors# - lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  # Position 3: ccdvf-fix-a-tool
+  #fixtool# - lessons/ccdvf-tools-and-mcp/ccdvf-fix-a-tool.yaml
+  # Position 5: ccdvf-run-an-mcp-server
+  #server# - lessons/ccdvf-tools-and-mcp/ccdvf-run-an-mcp-server.yaml
+  # Position 6: ccdvf-tool-skill-or-server
+  #choose# - lessons/ccdvf-tools-and-mcp/ccdvf-tool-skill-or-server.yaml
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
@@ -60,6 +66,39 @@ widget_assets: []
   #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_3_twin.yaml
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  # ccdvf-fix-a-tool
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s1_permit_lab.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s2_bike_reply.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s3_tool_choice.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s4_shop_jobs.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_1.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_2.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_3.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_1_twin.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_2_twin.yaml
+  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_3_twin.yaml
+  # ccdvf-run-an-mcp-server
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_s1_who_starts.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_s2_stdout_bug.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_s3_hosting_lab.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_s4_auth_lab.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_quiz_1.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_quiz_2.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_quiz_3.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_quiz_1_twin.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_quiz_2_twin.yaml
+  #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_quiz_3_twin.yaml
+  # ccdvf-tool-skill-or-server
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_s1_builtin_tools.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_s2_knowhow_access.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_s3_one_or_many.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_s4_four_way_lab.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_quiz_1.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_quiz_2.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_quiz_3.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_quiz_1_twin.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_quiz_2_twin.yaml
+  #choose# - assets/ccdvf-tools-and-mcp/ccdvf_choose_quiz_3_twin.yaml
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)

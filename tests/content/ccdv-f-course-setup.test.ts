@@ -300,6 +300,156 @@ const GOLDEN_QUERIES = [
     ['platform/troubleshooting-tool-use'],
     'tool_result',
   ],
+  [
+    'ccdvf_q28_programmatic_tool_calling',
+    'When should Claude call many tools from one script with programmatic tool calling, so that only the summary enters the context?',
+    ['platform/programmatic-tool-calling'],
+    'script',
+  ],
+  [
+    'ccdvf_q29_parallel_tool_calls',
+    'When can Claude make several parallel tool calls at once, and where do all their tool_result blocks go?',
+    ['platform/parallel-tool-use'],
+    'parallel',
+  ],
+  [
+    'ccdvf_q30_truncated_tool_reply',
+    'Should a tool response use pagination, filtering, or truncation, and how does it steer agents to a smaller search?',
+    ['anthropic-research/writing-tools-for-agents'],
+    'pagination',
+  ],
+  [
+    'ccdvf_q31_missing_tool_input',
+    'What does Claude do when the user leaves out a required tool parameter?',
+    ['platform/tool-use-overview'],
+    'required',
+  ],
+  [
+    'ccdvf_q32_who_controls_primitives',
+    'Who controls each building block of an MCP server: tools, resources, and prompts?',
+    ['mcp/server-concepts'],
+    'resources',
+  ],
+  [
+    'ccdvf_q33_server_logs_stderr',
+    'Why should print never write logs to stdout when I build a STDIO-based MCP server?',
+    ['mcp/build-server'],
+    'stdout',
+  ],
+  [
+    'ccdvf_q34_inspector_calls_tools',
+    'How do I launch the MCP Inspector with npx to test and debug a server?',
+    ['mcp/inspector'],
+    'inspector',
+  ],
+  [
+    'ccdvf_q35_stdio_stdout_rule',
+    'What must a server not write to its stdout on the stdio transport?',
+    ['mcp/stdio'],
+    'stdout',
+  ],
+  [
+    'ccdvf_q36_origin_header',
+    'Which Origin header check must a Streamable HTTP server make on incoming connections?',
+    ['mcp/streamable-http'],
+    'Origin',
+  ],
+  [
+    'ccdvf_q37_token_401_403',
+    'When does an MCP server answer an access token with 401 Unauthorized, and when with 403 Forbidden?',
+    ['mcp/authorization'],
+    '403',
+  ],
+  [
+    'ccdvf_q38_token_passthrough',
+    'Why is token passthrough forbidden when an MCP server calls a downstream API?',
+    ['mcp/security-best-practices'],
+    'passthrough',
+  ],
+  [
+    'ccdvf_q39_connector_toolset',
+    'How do mcp_servers and mcp_toolset connect a remote server in the Messages API MCP connector?',
+    ['platform/mcp-connector'],
+    'mcp_toolset',
+  ],
+  [
+    'ccdvf_q40_anthropic_provided_tools',
+    'Which type string and execution side, server or client, does each Anthropic-provided tool such as bash or web search have?',
+    ['platform/tool-reference'],
+    'bash_20250124',
+  ],
+  [
+    'ccdvf_q41_api_skill_container',
+    'How do I list a Skill in container.skills with the code execution tool?',
+    ['platform/agent-skills-overview'],
+    'container.skills',
+  ],
+  [
+    'ccdvf_q42_forced_tool_choice',
+    'Which models return a 400 error for forced tool use with tool_choice?',
+    ['platform/define-tools'],
+    'tool_choice',
+  ],
+  [
+    'ccdvf_q43_all_tools_deferred',
+    'Why does the tool search tool return a 400 error when all tools set defer_loading?',
+    ['platform/tool-search-tool'],
+    'defer_loading',
+  ],
+  [
+    'ccdvf_q44_claude_code_mcp_scope',
+    'How does environment variable expansion work for an MCP server in .mcp.json?',
+    ['claude-code/mcp'],
+    'expansion',
+  ],
+  [
+    'ccdvf_q45_sdk_mcp_servers',
+    'How do I pass an MCP server to the Agent SDK in the mcpServers option of query()?',
+    ['agent-sdk/mcp'],
+    'mcpServers',
+  ],
+  [
+    'ccdvf_q46_claude_code_builtin_tools',
+    'On which systems does Claude Code leave the built-in Glob and Grep tools out by default?',
+    ['claude-code/tools-reference'],
+    'Glob',
+  ],
+  [
+    'ccdvf_q47_mcp_tool_execution_error',
+    'How does an MCP server report a tool execution error with isError instead of a protocol error?',
+    ['mcp/spec-server-tools'],
+    'isError',
+  ],
+  [
+    'ccdvf_q48_mcp_layers',
+    'What do the data layer and the transport layer do in the MCP architecture?',
+    ['mcp/architecture-overview'],
+    'transport',
+  ],
+  [
+    'ccdvf_q49_when_structured_outputs',
+    'When should I use structured outputs instead of strict tool use?',
+    ['platform/structured-outputs'],
+    'structured outputs',
+  ],
+  [
+    'ccdvf_q50_numeric_schema_bounds',
+    'Which numerical constraints such as minimum and maximum are unsupported in a JSON Schema?',
+    ['platform/structured-outputs-schema-rules'],
+    'minimum',
+  ],
+  [
+    'ccdvf_q51_manual_skill',
+    'What does disable-model-invocation change about who invokes a skill in Claude Code?',
+    ['claude-code/skills'],
+    'disable-model-invocation',
+  ],
+  [
+    'ccdvf_q52_mcp_or_skill',
+    'MCP vs Skill in Claude Code: which one connects external services, and which one adds knowledge?',
+    ['claude-code/features-overview'],
+    'external',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -408,7 +558,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+  it('seeds the server-only corpus manifest with 49 pages and 52 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -467,6 +617,82 @@ describe('Developer Foundations contract (#232)', () => {
         'platform/troubleshooting-tool-use',
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
       ],
+      [
+        'platform/programmatic-tool-calling',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling',
+      ],
+      [
+        'platform/parallel-tool-use',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use',
+      ],
+      [
+        'anthropic-research/writing-tools-for-agents',
+        'https://www.anthropic.com/research/writing-tools-for-agents',
+      ],
+      [
+        'platform/tool-use-overview',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview',
+      ],
+      [
+        'mcp/server-concepts',
+        'https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts',
+      ],
+      ['mcp/build-server', 'https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server'],
+      ['mcp/inspector', 'https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector'],
+      [
+        'mcp/stdio',
+        'https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio',
+      ],
+      [
+        'mcp/streamable-http',
+        'https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http',
+      ],
+      [
+        'mcp/authorization',
+        'https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization',
+      ],
+      [
+        'mcp/security-best-practices',
+        'https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices',
+      ],
+      [
+        'platform/mcp-connector',
+        'https://platform.claude.com/docs/en/agents-and-tools/mcp-connector',
+      ],
+      [
+        'platform/tool-reference',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference',
+      ],
+      [
+        'platform/agent-skills-overview',
+        'https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview',
+      ],
+      [
+        'platform/define-tools',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools',
+      ],
+      [
+        'platform/tool-search-tool',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool',
+      ],
+      ['claude-code/mcp', 'https://code.claude.com/docs/en/mcp'],
+      ['agent-sdk/mcp', 'https://code.claude.com/docs/en/agent-sdk/mcp'],
+      ['claude-code/tools-reference', 'https://code.claude.com/docs/en/tools-reference'],
+      [
+        'mcp/spec-server-tools',
+        'https://modelcontextprotocol.io/specification/2026-07-28/server/tools',
+      ],
+      ['mcp/architecture-overview', 'https://modelcontextprotocol.io/docs/learn/architecture'],
+      [
+        'platform/structured-outputs',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs',
+      ],
+      [
+        'platform/structured-outputs-schema-rules',
+        'https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules',
+      ],
+      ['claude-code/skills', 'https://code.claude.com/docs/en/skills'],
+      ['claude-code/features-overview', 'https://code.claude.com/docs/en/features-overview'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -538,12 +764,15 @@ describe('Developer Foundations public Course folder (#232)', () => {
     }
   });
 
-  it('adapts the Shared Lessons 1.1.1 and 1.1.2 and leaves no unlisted mention of the exam (#233)', async () => {
+  it('adapts every Shared Lesson and leaves no unlisted mention of the exam (#233, #239)', async () => {
     const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
     const shared = loaded.lessons.filter((l) => l.sharedCopy);
     expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
       ['topic-1-1-lesson-1', 1],
       ['topic-1-1-lesson-2', 5],
+      ['topic-2-1-lesson-1', 1],
+      ['topic-2-2-lesson-1', 2],
+      ['topic-2-3-lesson-1', 4],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;
