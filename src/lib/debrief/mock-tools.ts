@@ -20,19 +20,22 @@ import type {
   ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
-import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { normalizeExamCode } from '@/lib/content/exam-registry';
 import { isAllowedIndexedCorpusUrl } from '@/lib/content/exam-url-policy';
 import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
 import type { SourcePassagePart } from '@/lib/content/step-sources';
+import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
+  isArchitectFoundationsExam,
+} from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { TurnFencedError, upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type { SourceRef } from '@/lib/pinecone/client';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources } from '@/lib/testing/adapters';
-import { selectMockExamPreloadedItems } from './mock-triage';
+import { cleanNonAfSkillText, selectMockExamPreloadedItems } from './mock-triage';
 import type {
   DebriefExtraToolHooks,
   DebriefFocusedScenarioDTO,
@@ -106,6 +109,7 @@ interface RawPinnedOutcomeItemRow {
   topic_id: string | null;
   primary_task_statement_id: string;
   primary_task_statement_title: string | null;
+  primary_task_statement_learner_label: string | null;
   scenario_id: string | null;
   pick_count: number | null;
   selected_option_id: string | null;
@@ -123,8 +127,9 @@ interface RawPinnedOutcomeItemRow {
   raw_teaching_steps_json: unknown;
 }
 
-// Read through to_jsonb because the database may not have migration 0018's column yet.
-const TEACHING_STEP_COLUMNS_SQL = `ts.title AS primary_task_statement_title,
+// Read through to_jsonb because the database may not have migration 0018/0024's columns yet.
+const TEACHING_STEP_COLUMNS_SQL = `NULLIF(BTRIM(ts.title), '') AS primary_task_statement_title,
+             NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS primary_task_statement_learner_label,
              i.pick_count,
              COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json`;
 const TEACHING_STEP_JOINS_SQL = `JOIN attempts a
@@ -267,15 +272,17 @@ function mapPinnedOutcomeRowToItem(
   );
   const sc = row.scenario_id ? scenarioById.get(row.scenario_id) : undefined;
   const pos = Number(row.item_position);
-  const officialSkillTitle =
-    examCode !== 'ccar-f'
-      ? (row.primary_task_statement_title?.trim() ||
-          listRegisteredExamContracts()
-            .find((c) => c.examCode === examCode)
-            ?.taskStatements.find((ts) => ts.taskStatementId === row.primary_task_statement_id)
-            ?.title?.trim() ||
-          null)
-      : null;
+  const officialSkillTitle = !isArchitectFoundationsExam(examCode)
+    ? (cleanNonAfSkillText(
+        row.primary_task_statement_title,
+        row.primary_task_statement_id
+      ) ??
+        cleanNonAfSkillText(
+          row.primary_task_statement_learner_label,
+          row.primary_task_statement_id
+        ) ??
+        UNAVAILABLE_EXAM_SKILL_LABEL)
+    : null;
 
   const pinnedOptions = Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [];
   const multi = deriveOutcomeItemMultiResponseFields({

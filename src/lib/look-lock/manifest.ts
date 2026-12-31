@@ -194,6 +194,13 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'course-eight-areas',
   'mocks-two-courses',
   'about-exam-two-courses',
+
+  // Flat Mock Exam & eight-area Topic Test results (#225) (5)
+  'mock-start-flat',
+  'mock-question-flat',
+  'mock-review-flat',
+  'mock-results-flat',
+  'test-results-eight-areas',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

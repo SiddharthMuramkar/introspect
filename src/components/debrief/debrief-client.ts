@@ -15,8 +15,144 @@ import {
   buildSurfaceProjections,
   extractClientSurfaceState,
 } from '@/lib/a2ui/client-surface-utils';
+import { formatScenarioHeading } from '@/lib/assessments/scenario-labels';
+import {
+  formatTaskStatementHeadingLabel,
+  isArchitectFoundationsExam,
+} from '@/lib/course/learner-copy';
+import type {
+  DebriefPreloadedItemDTO,
+  DebriefSummaryDTO,
+  DebriefSummaryItemChipDTO,
+} from '@/lib/debrief/types';
 import type { SavedDebriefFocus } from '@/lib/tutor/composer-storage';
 import { decideStoredDraft, type StoredSurfaceDraft } from '@/lib/a2ui/draft-sync';
+
+export const FLAT_MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE =
+  'Based on the questions and explanations from this attempt, plus official sources. Extra practice here never changes your progress or review suggestions.' as const;
+
+export function buildFocusedPrompt(
+  item: DebriefPreloadedItemDTO,
+  options?: {
+    examId?: string | null;
+    fallbackSkillTitle?: string | null;
+    hideScenario?: boolean;
+  }
+): string {
+  const scenarioPart =
+    !options?.hideScenario && item.scenarioNumber ? ` in Scenario ${item.scenarioNumber}` : '';
+  const skillLabel = formatTaskStatementHeadingLabel({
+    examId: options?.examId,
+    taskStatementId: item.primaryTaskStatementId,
+    title: item.primaryTaskStatementTitle ?? options?.fallbackSkillTitle,
+  });
+  if (!item.isCorrect) {
+    const pickText = item.selectedDisplayLetter
+      ? `option ${item.selectedDisplayLetter}`
+      : 'leaving it unanswered';
+    return `Walk me through Question ${item.questionNumber}${scenarioPart} (${skillLabel}): why did ${pickText} miss the official rule, and can we do some extra practice?`;
+  }
+  return `Walk me through Question ${item.questionNumber}${scenarioPart} (${skillLabel}) to confirm my reasoning and offer extra practice if useful.`;
+}
+
+export function buildDebriefItemChipPrompt(
+  chip: DebriefSummaryItemChipDTO,
+  options?: {
+    examId?: string | null;
+    fallbackSkillTitle?: string | null;
+    hasMockScenarios?: boolean;
+  }
+): string {
+  const scenarioPrefix =
+    options?.hasMockScenarios && chip.scenarioNumber ? ` in Scenario ${chip.scenarioNumber}` : '';
+  const skillLabel = formatTaskStatementHeadingLabel({
+    examId: options?.examId,
+    taskStatementId: chip.primaryTaskStatementId,
+    title: chip.primaryTaskStatementTitle ?? options?.fallbackSkillTitle,
+  });
+  return !chip.isCorrect
+    ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
+    : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}) to double-check my reasoning and try extra practice if helpful.`;
+}
+
+export function isFlatMockDebriefSummary(
+  debriefSummary: DebriefSummaryDTO | null | undefined
+): boolean {
+  return Boolean(
+    debriefSummary &&
+      debriefSummary.formKind === 'mock_exam' &&
+      (debriefSummary.mockSummary?.scenarioBreakdown.length ?? 0) === 0
+  );
+}
+
+export function resolveDebriefWorkspaceHeaderNote(
+  debriefSummary: DebriefSummaryDTO | null | undefined
+): string {
+  if (isFlatMockDebriefSummary(debriefSummary)) {
+    return FLAT_MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE;
+  }
+  return debriefSummary?.ungradedDrillsNote ?? 'Extra practice';
+}
+
+export function buildDebriefStarterPrompts(params: {
+  focusedItem: DebriefPreloadedItemDTO | null;
+  debriefSummary: DebriefSummaryDTO | null;
+  examId?: string | null;
+}): string[] {
+  const { focusedItem, debriefSummary } = params;
+  const effectiveExamId = debriefSummary?.examId ?? params.examId ?? null;
+  const isAfExam = isArchitectFoundationsExam(effectiveExamId);
+  const isMockExamDebrief = debriefSummary?.formKind === 'mock_exam';
+  const hasMockScenarios = Boolean(
+    isMockExamDebrief && (debriefSummary?.mockSummary?.scenarioBreakdown.length ?? 0) > 0
+  );
+
+  if (focusedItem) {
+    const fallbackSkillTitle =
+      debriefSummary?.taskStatementBreakdown.find(
+        (row) => row.taskStatementId === focusedItem.primaryTaskStatementId
+      )?.title ?? null;
+    const focusedSkillLabel = formatTaskStatementHeadingLabel({
+      examId: effectiveExamId,
+      taskStatementId: focusedItem.primaryTaskStatementId,
+      title: focusedItem.primaryTaskStatementTitle ?? fallbackSkillTitle,
+    });
+    return [
+      `Walk me through why the right answer works on Question ${focusedItem.questionNumber}.`,
+      `What rule should I remember for ${focusedSkillLabel}?`,
+      `Give me a similar practice question for Question ${focusedItem.questionNumber}.`,
+    ];
+  }
+  if (debriefSummary?.overallScore.isPerfectScore) {
+    return [
+      'What rule should I remember for edge cases here?',
+      'Give me a similar practice question to stretch my understanding.',
+    ];
+  }
+  if (isMockExamDebrief) {
+    const firstWeakScenario = hasMockScenarios
+      ? debriefSummary?.mockSummary?.scenarioBreakdown.find((sc) => sc.missed > 0)
+      : undefined;
+    const scenarioPrompt = firstWeakScenario
+      ? `Walk me through what I missed in ${formatScenarioHeading(firstWeakScenario.scenarioNumber, firstWeakScenario.title)}.`
+      : 'Walk me through why the right answers work on my missed questions.';
+    return [
+      'Walk me through my biggest area to review first.',
+      scenarioPrompt,
+      isAfExam
+        ? 'Give me a similar practice question on my weakest exam objective.'
+        : 'Give me a similar practice question on my weakest exam skill.',
+    ];
+  }
+  const topicSubject = debriefSummary?.topicTitle;
+  return [
+    'Walk me through why the right answer works on my missed questions.',
+    topicSubject
+      ? `What rules should I remember for ${topicSubject}?`
+      : 'What rule should I remember for this?',
+    'Give me a similar practice question on what I missed.',
+  ];
+}
 
 type DraftOverlay = Record<string, Record<string, unknown>>;
 
