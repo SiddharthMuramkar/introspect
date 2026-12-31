@@ -3,14 +3,11 @@
 import { Fragment, useMemo, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
   ArrowRight,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Circle,
-  CircleDot,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -24,14 +21,13 @@ import type {
 import type { RecallQuestionMetaDTO } from '@/lib/recall/types';
 import {
   LESSON_BOTTOM_BAR_ROW_CLASS,
+  LESSON_DOCK_ACTION_BUTTON_CLASS,
+  LESSON_DOCK_BACK_BUTTON_CLASS,
+  LESSON_DOCK_INNER_CLASS,
+  LESSON_DOCK_PRIMARY_SLOT_CLASS,
   LESSON_NAVIGATION_CONTROLS_CLASS,
 } from './lesson-chrome-styles';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
-import {
-  getScoreRailClass,
-  getScoreTagClass,
-  getScoreTextClass,
-} from '@/lib/ui/score-bands';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
   InlineText,
@@ -169,77 +165,82 @@ export function LessonQuizNavButtons({
   return (
     <div className={LESSON_BOTTOM_BAR_ROW_CLASS}>
       <div className={LESSON_NAVIGATION_CONTROLS_CLASS}>
-        {safeIndex > 0 ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onSelectQuestion(safeIndex - 1)}
-            data-testid="quiz-prev-button"
-            className="btn-secondary gap-1.5"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span>Previous question</span>
-          </button>
-        ) : mode === 'recall' ? (
-          <Link
-            href={courseHref}
-            data-testid="quiz-back-to-course-link"
-            className="btn-secondary gap-1.5"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span>Back to course</span>
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
-            data-testid="quiz-back-to-step-button"
-            className="btn-secondary gap-1.5"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span>Back to Step {totalBeats}</span>
-          </button>
-        )}
-        {mobileSlot}
-
-        {currentGrading &&
-          (!isLastQuestion ? (
+        <div className={LESSON_DOCK_INNER_CLASS}>
+          {safeIndex > 0 ? (
             <button
               type="button"
               disabled={busy}
-              onClick={() => onSelectQuestion(safeIndex + 1)}
-              data-testid="quiz-next-button"
-              className="btn-primary gap-1.5"
+              onClick={() => onSelectQuestion(safeIndex - 1)}
+              data-testid="quiz-prev-button"
+              className={LESSON_DOCK_BACK_BUTTON_CLASS}
             >
-              <span>Next question</span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <ChevronLeft aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+              <span>Previous question</span>
             </button>
-          ) : allGraded ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onFinishQuiz}
-              data-testid="quiz-finish-button"
-              className="btn-primary gap-1.5"
+          ) : mode === 'recall' ? (
+            <Link
+              href={courseHref}
+              data-testid="quiz-back-to-course-link"
+              className={LESSON_DOCK_BACK_BUTTON_CLASS}
             >
-              <span>{mode === 'recall' ? 'Finish recall' : 'Finish quiz'}</span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-            </button>
+              <ChevronLeft aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+              <span>Back to course</span>
+            </Link>
           ) : (
             <button
               type="button"
               disabled={busy}
-              onClick={() =>
-                onSelectQuestion(firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0)
-              }
-              data-testid="quiz-next-button"
-              className="btn-primary gap-1.5"
+              onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
+              data-testid="quiz-back-to-step-button"
+              className={LESSON_DOCK_BACK_BUTTON_CLASS}
             >
-              <span>Answer remaining question</span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <ChevronLeft aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+              <span>Back to Step {totalBeats}</span>
             </button>
-          ))}
+          )}
+
+          {mobileSlot}
+
+          <div className={LESSON_DOCK_PRIMARY_SLOT_CLASS}>
+            {currentGrading &&
+              (!isLastQuestion ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSelectQuestion(safeIndex + 1)}
+                  data-testid="quiz-next-button"
+                  className={`btn-primary ${LESSON_DOCK_ACTION_BUTTON_CLASS}`}
+                >
+                  <span>Next question</span>
+                  <ChevronRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+                </button>
+              ) : allGraded ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onFinishQuiz}
+                  data-testid="quiz-finish-button"
+                  className={`btn-primary ${LESSON_DOCK_ACTION_BUTTON_CLASS}`}
+                >
+                  <span>{mode === 'recall' ? 'Finish recall' : 'Finish quiz'}</span>
+                  <ChevronRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    onSelectQuestion(firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0)
+                  }
+                  data-testid="quiz-next-button"
+                  className={`btn-primary ${LESSON_DOCK_ACTION_BUTTON_CLASS}`}
+                >
+                  <span>Answer remaining question</span>
+                  <ChevronRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+                </button>
+              ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -347,7 +348,7 @@ export function LessonQuizPanel({
       data-testid="lesson-quiz-panel"
       className={`flex min-w-0 flex-col ${isLesson ? 'lesson-quiz-prose gap-4' : 'gap-6'}`}
     >
-      <div className={isLesson ? 'space-y-0.5' : 'space-y-3'}>
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             ref={headingRef}
@@ -361,9 +362,7 @@ export function LessonQuizPanel({
             ref={questionProgressRef}
             tabIndex={-1}
             data-testid="quiz-progress-indicator"
-            className={isLesson
-              ? 'text-note font-semibold text-ink-muted tabular-nums focus:outline-none'
-              : 'tag bg-surface text-ink-muted tabular-nums focus:outline-none'}
+            className="text-note font-semibold text-ink-muted tabular-nums focus:outline-none"
           >
             Question {safeIndex + 1} of {quizQuestions.length}
             {gradedCount > 0 ? ` · ${correctCount} of ${quizQuestions.length} right` : ''}
@@ -373,7 +372,7 @@ export function LessonQuizPanel({
         <div
           role="group"
           aria-label="Quiz questions"
-          className={isLesson ? 'flex items-center gap-2' : 'flex flex-wrap items-center gap-x-2'}
+          className="flex flex-wrap items-center gap-x-2"
         >
           {quizQuestions.map((q, idx) => {
             const g = extractSurfaceGrading(surfaceById.get(q.surfaceId));
@@ -383,18 +382,16 @@ export function LessonQuizPanel({
             const barClass = g?.isCorrect
               ? isCurrent
                 ? 'bg-ok ring-2 ring-accent ring-offset-1 ring-offset-canvas'
-                : 'bg-ok/80 group-hover:bg-ok'
+                : 'bg-ok'
               : g
                 ? isCurrent
                   ? 'bg-bad ring-2 ring-accent ring-offset-1 ring-offset-canvas'
-                  : 'bg-bad/80 group-hover:bg-bad'
+                  : 'bg-bad'
                 : isCurrent
-                  ? 'bg-accent'
+                  ? 'bg-accent-fill'
                   : canJump
-                    ? 'bg-line-strong group-hover:bg-ink-muted'
-                    : 'bg-line opacity-60';
-            const ProgressIcon = g?.isCorrect ? Check : g ? X : isCurrent ? CircleDot : Circle;
-            const segmentColor = g?.isCorrect ? 'text-ok' : g ? 'text-bad' : isCurrent ? 'text-accent' : 'text-ink-faint';
+                    ? 'bg-raised group-hover:bg-raised-hover'
+                    : 'bg-raised';
             return (
               <button
                 key={q.assetId}
@@ -404,38 +401,19 @@ export function LessonQuizPanel({
                 aria-label={`Question ${idx + 1} of ${quizQuestions.length}: ${statusText}${isCurrent ? ' (current)' : ''}`}
                 data-testid={`quiz-dot-${idx}`}
                 onClick={() => onSelectQuestion(idx)}
-                className={isLesson
-                  ? `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 ${segmentColor}`
-                  : `group flex min-h-11 min-w-11 flex-1 items-center gap-1.5 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${!canJump ? 'opacity-65' : ''}`}
+                className={`group flex min-h-11 min-w-11 flex-1 items-center gap-1.5 rounded-sm disabled:cursor-default sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 ${!canJump ? 'opacity-65' : ''}`}
               >
                 <span className="sr-only">{statusText}</span>
-                {isLesson ? (
-                  <>
-                    <ProgressIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                    <span aria-hidden="true" className={`flex-1 border-t-current ${isCurrent ? 'border-t-2' : 'border-t'}`} />
-                  </>
-                ) : (
-                  <>
-                    <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
-                      {g?.isCorrect ? (
-                        <Check className="h-3.5 w-3.5 text-ok" />
-                      ) : g ? (
-                        <X className="h-3.5 w-3.5 text-bad" />
-                      ) : (
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                            isCurrent
-                              ? 'bg-accent'
-                              : canJump
-                                ? 'bg-line-strong group-hover:bg-ink-muted'
-                                : 'bg-line'
-                          }`}
-                        />
-                      )}
-                    </span>
-                    <span className={`block h-1.5 w-full rounded-full transition-colors ${barClass}`} />
-                  </>
+                {g && (
+                  <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
+                    {g.isCorrect ? (
+                      <Check className="size-3.5 text-ok" />
+                    ) : (
+                      <X className="size-3.5 text-bad" />
+                    )}
+                  </span>
                 )}
+                <span aria-hidden="true" className={`block h-1.5 w-full rounded-full transition-colors ${barClass}`} />
               </button>
             );
           })}
@@ -653,10 +631,12 @@ export function LessonEndScreen({
       : null;
 
   const scorePct = totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 100;
-  const scoreRailClass = getScoreRailClass(scorePct);
-  const scoreTextClass = getScoreTextClass(scorePct);
-  const scoreTagClass = getScoreTagClass(scorePct);
-  const ScoreIcon = scorePct >= 80 ? CheckCircle2 : scorePct >= 65 ? RotateCcw : AlertCircle;
+  const isStrongScore = scorePct >= 80;
+  const completionRailClass = isStrongScore ? 'border-l-ok' : 'border-l-accent';
+  const completionTextClass = isStrongScore ? 'text-ok' : 'text-accent';
+  const completionTagClass = isStrongScore
+    ? 'tag border-ok/30 bg-ok-soft text-ok'
+    : 'tag bg-raised text-ink-muted';
 
   const effectiveTotalBeats =
     typeof totalBeats === 'number' && totalBeats > 0
@@ -710,15 +690,15 @@ export function LessonEndScreen({
         <div
           className={isLesson
             ? 'space-y-1.5'
-            : `space-y-2 rounded-xl border border-line border-l-2 ${scoreRailClass} bg-surface px-5 py-4`}
+            : `space-y-2 rounded-xl border border-line border-l-2 ${completionRailClass} bg-surface px-5 py-4`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${scoreTextClass}`}>
-              {!isLesson && <ScoreIcon aria-hidden="true" className="h-4 w-4 shrink-0" />}
+            <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${completionTextClass}`}>
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
               <span>{mode === 'recall' ? 'Done for today' : 'Lesson complete'}</span>
             </p>
             {totalQuestions > 0 && (
-              <span className={isLesson ? 'text-note font-semibold text-ink-muted tabular-nums' : `${scoreTagClass} font-semibold tabular-nums`}>
+              <span className={isLesson ? 'text-note font-semibold text-ink-muted tabular-nums' : `${completionTagClass} font-semibold tabular-nums`}>
                 {Math.round(scorePct)}%
               </span>
             )}

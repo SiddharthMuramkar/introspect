@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, ChevronRight, RotateCcw } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CornerDownLeft, RotateCcw } from 'lucide-react';
 
 export const LANDING_PREVIEW_LESSON_ID = 'topic-1-1-lesson-1' as const;
 export const LANDING_PREVIEW_LESSON_TITLE = 'How an agent knows when to stop' as const;
@@ -47,8 +47,6 @@ const PREVIEW_SOURCES: Record<LandingPreviewQuestionItem['id'], readonly Preview
   ],
 };
 
-const IDLE_PREVIEW_SOURCES: readonly PreviewSource[] = PREVIEW_SOURCES.harness;
-
 const LOOP_STEPS = [
   {
     stepNumber: '1',
@@ -72,7 +70,7 @@ const LOOP_STEPS = [
 
 function PreviewSources({
   sources,
-  showCategory = false,
+  showCategory = true,
 }: {
   sources: readonly PreviewSource[];
   showCategory?: boolean;
@@ -101,9 +99,9 @@ export function LandingLessonPreview() {
 
   return (
     <figure className="min-w-0" data-testid="landing-lesson-preview">
-      <div className="panel overflow-hidden">
-        <div className="grid divide-y divide-line lg:grid-cols-[1.15fr_1fr] lg:divide-x lg:divide-y-0">
-          <div className="min-w-0" data-testid="landing-preview-lesson">
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
+        <div className="grid lg:grid-cols-[1.15fr_1fr]">
+          <div className="min-w-0 bg-surface" data-testid="landing-preview-lesson">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 text-note sm:px-5">
               <span className="min-w-0">
                 <span className="font-semibold text-ink">Lesson 1</span>{' '}
@@ -133,21 +131,34 @@ export function LandingLessonPreview() {
               </div>
 
               <div data-testid="landing-preview-loop">
-                <p className="mb-2 text-note font-medium text-ink-muted">How one turn works</p>
+                <p className="mb-2.5 text-note font-medium text-ink-muted">How one turn works</p>
                 <ol
                   role="list"
                   aria-label="How the agentic loop works"
-                  className="grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+                  className="grid grid-cols-1 gap-y-1 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-0"
                 >
-                  {LOOP_STEPS.map((step) => (
-                    <li
-                      key={step.label}
-                      className="grid grid-cols-[min(4.5rem,40%)_minmax(0,1fr)] items-baseline gap-x-2 py-2 sm:flex sm:flex-col sm:gap-y-1 sm:px-3 sm:py-2.5 sm:first:pl-0 sm:last:pr-0"
-                    >
-                      <span className={`text-note font-semibold tabular-nums ${step.roleTextClass}`}>
-                        {step.stepNumber} · {step.roleLabel}
-                      </span>
-                      <span className="text-ui text-pretty wrap-anywhere text-ink">{step.label}</span>
+                  {LOOP_STEPS.map((step, index) => (
+                    <li key={step.label} className="relative flex flex-col">
+                      <div className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg border border-line bg-raised px-3 py-2 text-center">
+                        <span className={`text-note font-semibold tabular-nums ${step.roleTextClass}`}>
+                          {step.stepNumber} · {step.roleLabel}
+                        </span>
+                        <span className="text-ui text-pretty wrap-anywhere text-ink">
+                          {step.label}
+                        </span>
+                      </div>
+                      {index < LOOP_STEPS.length - 1 && (
+                        <>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="pointer-events-none hidden size-4 text-ink-faint sm:absolute sm:-end-5 sm:top-1/2 sm:block sm:-translate-y-1/2"
+                          />
+                          <ChevronDown
+                            aria-hidden="true"
+                            className="mx-auto my-0.5 size-3.5 text-ink-faint sm:hidden"
+                          />
+                        </>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -160,7 +171,7 @@ export function LandingLessonPreview() {
           </div>
 
           <div
-            className="flex min-w-0 flex-col bg-surface-pane"
+            className="flex min-w-0 flex-col border-t border-line bg-surface-pane lg:border-t-0 lg:border-s"
             data-testid="landing-preview-tutor"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 text-note sm:px-5">
@@ -169,14 +180,11 @@ export function LandingLessonPreview() {
             </div>
 
             <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
-              <div className="min-h-44 space-y-3">
+              <div className="space-y-3">
                 {!selected && (
-                  <div className="space-y-3">
-                    <p className="text-ui leading-relaxed text-pretty text-ink-body">
-                      Ask a question about this step to see how the Tutor explains it.
-                    </p>
-                    <PreviewSources sources={IDLE_PREVIEW_SOURCES} />
-                  </div>
+                  <p className="text-ui leading-relaxed text-pretty text-ink-body">
+                    Ask a question about this step to see how the Tutor explains it.
+                  </p>
                 )}
 
                 <div
@@ -215,7 +223,7 @@ export function LandingLessonPreview() {
                 <div
                   role="group"
                   aria-label="Example Tutor questions"
-                  className="divide-y divide-line border-y border-line"
+                  className="flex flex-col gap-2"
                 >
                   {LANDING_PREVIEW_QUESTIONS.map((item) => {
                     const isSelected = selectedId === item.id;
@@ -226,13 +234,20 @@ export function LandingLessonPreview() {
                         aria-pressed={isSelected}
                         data-testid={`landing-preview-question-${item.id}`}
                         onClick={() => setSelectedId(isSelected ? null : item.id)}
-                        className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-ui font-medium text-ink transition-colors hover:bg-raised aria-pressed:text-accent sm:pointer-fine:min-h-10"
+                        className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-ui font-medium transition-colors sm:pointer-fine:min-h-10 ${
+                          isSelected
+                            ? 'border-accent bg-selection text-ink'
+                            : 'border-line bg-surface text-ink hover:bg-raised-hover'
+                        }`}
                       >
                         <span className="min-w-0 break-words">{item.question}</span>
                         {isSelected ? (
-                          <Check aria-hidden="true" className="size-4 shrink-0" />
+                          <Check aria-hidden="true" className="size-4 shrink-0 text-accent" />
                         ) : (
-                          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
+                          <CornerDownLeft
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-ink-muted"
+                          />
                         )}
                       </button>
                     );

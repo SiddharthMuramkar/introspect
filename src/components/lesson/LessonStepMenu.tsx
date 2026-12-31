@@ -9,6 +9,7 @@ export interface LessonStepMenuProps {
   beats: TeachingBeatDTO[];
   totalBeats: number;
   currentBeatIndex: number;
+  completedBeats?: readonly number[];
   lessonView: LessonViewMode;
   disabled: boolean;
   onSelectStep: (beatIndex: number) => void;
@@ -50,6 +51,7 @@ export function LessonStepMenu({
   beats,
   totalBeats,
   currentBeatIndex,
+  completedBeats,
   lessonView,
   disabled,
   onSelectStep,
@@ -118,6 +120,7 @@ export function LessonStepMenu({
   }, [disabled]);
 
   const buttonLabel = formatStepMenuLabel(lessonView, currentBeatIndex, totalBeats);
+  const completedSet = new Set(completedBeats ?? []);
   const showQuizItem = Boolean(hasQuiz) || lessonView === 'quiz' || lessonView === 'complete';
   const isQuizCurrent = lessonView === 'quiz';
   const isQuizComplete = lessonView === 'complete';
@@ -164,6 +167,7 @@ export function LessonStepMenu({
           {Array.from({ length: Math.max(0, totalBeats) }, (_, idx) => {
             const beat = beats[idx];
             const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
+            const isCompleted = completedSet.has(idx);
             const stepTitle = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
             return (
               <li key={beat?.beatId ?? idx}>
@@ -180,7 +184,9 @@ export function LessonStepMenu({
                 >
                   <span className="shrink-0 text-note text-ink-faint tabular-nums">{idx + 1}.</span>
                   <span className="min-w-0 flex-1 wrap-anywhere"><InlineText text={stepTitle} /></span>
-                  {isCurrent && <StepStatus current />}
+                  {(isCurrent || isCompleted) && (
+                    <StepStatus current={isCurrent} completed={isCompleted} />
+                  )}
                 </button>
               </li>
             );
@@ -199,7 +205,9 @@ export function LessonStepMenu({
                 className="lesson-menu-item lesson-step-picker-row"
               >
                 <span className="min-w-0 flex-1 wrap-anywhere">Quiz</span>
-                {(isQuizCurrent || isQuizComplete) && <StepStatus current={isQuizCurrent} />}
+                {(isQuizCurrent || isQuizComplete) && (
+                  <StepStatus current={isQuizCurrent} completed={isQuizComplete} showCompleteLabel />
+                )}
               </button>
             </li>
           )}
@@ -209,11 +217,31 @@ export function LessonStepMenu({
   );
 }
 
-function StepStatus({ current }: { current: boolean }) {
+function StepStatus({
+  current,
+  completed,
+  showCompleteLabel = false,
+}: {
+  current: boolean;
+  completed: boolean;
+  showCompleteLabel?: boolean;
+}) {
+  if (current) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-note font-medium text-accent">
+        {completed ? (
+          <Check aria-hidden="true" className="size-4 shrink-0 text-ok" />
+        ) : (
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
+        )}
+        <span>Current</span>
+      </span>
+    );
+  }
   return (
-    <span className={`inline-flex items-center gap-1 text-note font-medium ${current ? 'text-accent' : 'text-ok'}`}>
+    <span className="inline-flex items-center gap-1 text-note font-medium text-ok">
       <Check aria-hidden="true" className="size-4 shrink-0" />
-      <span>{current ? 'Current' : 'Complete'}</span>
+      <span className={showCompleteLabel ? undefined : 'sr-only'}>Complete</span>
     </span>
   );
 }

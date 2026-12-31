@@ -117,8 +117,8 @@ import {
   computeScrollTopToTopOfTarget,
   measureTutorScrolledNearEnd,
 } from '@/lib/tutor/scroll-helpers';
-import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
+import { VisitorHeader } from '@/components/chrome/VisitorHeader';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
@@ -126,11 +126,20 @@ import {
   LESSON_BOTTOM_BAR_NAV_CLASS,
   LESSON_BOTTOM_BAR_ROW_CLASS,
   LESSON_BOTTOM_BAR_SHELL_CLASS,
+  LESSON_DOCK_ACTION_BUTTON_CLASS,
+  LESSON_DOCK_BACK_BUTTON_CLASS,
+  LESSON_DOCK_INNER_CLASS,
+  LESSON_DOCK_PRIMARY_SLOT_CLASS,
   LESSON_NAVIGATION_CONTROLS_CLASS,
-  TUTOR_COMPOSER_ACTION_CLASS,
-  TUTOR_COMPOSER_SHELL_CLASS,
-  TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
+import {
+  getTutorPhaseCopy,
+  TUTOR_FOOTER_CLASS,
+  TutorComposer,
+  TutorMessageBubble,
+  TutorPaneHeader,
+  type TutorPhase,
+} from './TutorPane';
 import {
   computeLessonQuizProgress,
   LessonEndScreen,
@@ -472,6 +481,7 @@ export function LessonWorkspaceHeader({
   beats,
   totalBeats,
   currentBeatIndex,
+  completedBeats,
   lessonView,
   progressBusy,
   hasQuiz,
@@ -531,6 +541,7 @@ export function LessonWorkspaceHeader({
         beats={beats}
         totalBeats={totalBeats}
         currentBeatIndex={currentBeatIndex}
+        completedBeats={completedBeats}
         lessonView={lessonView}
         disabled={progressBusy}
         hasQuiz={hasQuiz}
@@ -675,7 +686,7 @@ export function LessonPersistentBottomBar({
       >
         <div className={LESSON_BOTTOM_BAR_NAV_CLASS}>
           {errorBanner}
-          <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} lg:hidden`}>
+          <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} px-2 lg:hidden`}>
             {mobileAskTutorButton}
           </div>
         </div>
@@ -694,8 +705,8 @@ export function LessonPersistentBottomBar({
     assessmentLocked,
   });
   const primaryStepButtonClassName = demotePrimary
-    ? 'btn-secondary gap-1'
-    : 'btn-primary gap-1';
+    ? `btn-secondary ${LESSON_DOCK_ACTION_BUTTON_CLASS}`
+    : `btn-primary ${LESSON_DOCK_ACTION_BUTTON_CLASS}`;
 
   const handlePrimaryStepAction = () => {
     switch (primaryStepAction.kind) {
@@ -727,52 +738,56 @@ export function LessonPersistentBottomBar({
         {errorBanner}
         <div className={LESSON_BOTTOM_BAR_ROW_CLASS}>
           <div className={LESSON_NAVIGATION_CONTROLS_CLASS}>
-            <button
-              type="button"
-              disabled={backDisabled}
-              onClick={() => onGoToStep(currentBeatIndex - 1)}
-              data-testid="step-back-button"
-              className="btn-secondary gap-1"
-            >
-              <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-              <span>Back</span>
-            </button>
+            <div className={LESSON_DOCK_INNER_CLASS}>
+              <button
+                type="button"
+                disabled={backDisabled}
+                onClick={() => onGoToStep(currentBeatIndex - 1)}
+                data-testid="step-back-button"
+                className={LESSON_DOCK_BACK_BUTTON_CLASS}
+              >
+                <ChevronLeft aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+                <span>Back</span>
+              </button>
 
-            {mobileAskTutorButton}
+              {mobileAskTutorButton}
 
-            <button
-              type="button"
-              disabled={primaryStepAction.disabled}
-              title={
-                primaryStepAction.showAssessmentLockHelper
-                  ? 'Finish your active assessment to take the quiz'
-                  : undefined
-              }
-              aria-describedby={
-                primaryStepAction.showAssessmentLockHelper
-                  ? 'take-quiz-lock-helper'
-                  : undefined
-              }
-              onClick={handlePrimaryStepAction}
-              data-testid={primaryStepAction.testId}
-              data-fix-last={
-                primaryStepAction.kind === 'fix_round'
-                  ? primaryStepAction.isLastFix
-                    ? 'true'
-                    : 'false'
-                  : undefined
-              }
-              data-quiz-action={
-                primaryStepAction.kind === 'see_quiz_result' ||
-                primaryStepAction.kind === 'take_quiz'
-                  ? primaryStepAction.quizAction
-                  : undefined
-              }
-              className={primaryStepButtonClassName}
-            >
-              <span>{primaryStepAction.label}</span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-            </button>
+              <div className={LESSON_DOCK_PRIMARY_SLOT_CLASS}>
+                <button
+                  type="button"
+                  disabled={primaryStepAction.disabled}
+                  title={
+                    primaryStepAction.showAssessmentLockHelper
+                      ? 'Finish your active assessment to take the quiz'
+                      : undefined
+                  }
+                  aria-describedby={
+                    primaryStepAction.showAssessmentLockHelper
+                      ? 'take-quiz-lock-helper'
+                      : undefined
+                  }
+                  onClick={handlePrimaryStepAction}
+                  data-testid={primaryStepAction.testId}
+                  data-fix-last={
+                    primaryStepAction.kind === 'fix_round'
+                      ? primaryStepAction.isLastFix
+                        ? 'true'
+                        : 'false'
+                      : undefined
+                  }
+                  data-quiz-action={
+                    primaryStepAction.kind === 'see_quiz_result' ||
+                    primaryStepAction.kind === 'take_quiz'
+                      ? primaryStepAction.quizAction
+                      : undefined
+                  }
+                  className={primaryStepButtonClassName}
+                >
+                  <span>{primaryStepAction.label}</span>
+                  <ChevronRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 lg:inline-block" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         {primaryStepAction.showAssessmentLockHelper && (
@@ -2094,16 +2109,6 @@ export function ProductionLessonWorkspace({
     tutorSheetOpen,
     scrollTutorToBottom,
   ]);
-
-  // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    if (el.scrollHeight > 0) {
-      el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    }
-  }, [composerInput, isDesktop, tutorSheetOpen, guestTutorLimitReached, loading]);
 
   const scheduleDraftRetryRef = useRef<(surfaceId: string) => void>(() => {});
 
@@ -4868,6 +4873,7 @@ export function ProductionLessonWorkspace({
               beats={beats}
               totalBeats={totalBeats}
               currentBeatIndex={currentBeatIndex}
+              completedBeats={progress?.completedBeats}
               lessonView={lessonView}
               progressBusy={progressBusy}
               hasQuiz={quizQuestions.length > 0}
@@ -5005,16 +5011,7 @@ export function ProductionLessonWorkspace({
   );
 
   const renderUserBubble = (text: string) => (
-    <div
-      data-testid="message-user"
-      data-message-kind="user"
-      className="flex justify-end"
-    >
-      <span className="sr-only">You said</span>
-      <p className="max-w-[85%] rounded-xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-        {text}
-      </p>
-    </div>
+    <TutorMessageBubble role="user" text={text} />
   );
 
   const renderNewViewLink = (view: DataNewViewPayload) => (
@@ -5124,6 +5121,15 @@ export function ProductionLessonWorkspace({
 
   // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
   const shouldRenderTutor = !loading && !sessionError && (isDesktop || tutorSheetOpen);
+  const tutorPhase: TutorPhase =
+    lessonView === 'complete'
+      ? 'lesson_complete'
+      : lessonView === 'quiz'
+        ? 'quiz'
+        : 'step';
+  const tutorPhaseCopy = getTutorPhaseCopy(tutorPhase, {
+    assessmentLocked: Boolean(assessmentLock),
+  });
   const currentOpener = !hasAskedOnCurrentStep
     ? orderedTranscript.findLast((item) =>
         item.kind === 'message' &&
@@ -5134,46 +5140,19 @@ export function ProductionLessonWorkspace({
       )
     : undefined;
   const renderTutor = ({ questions, actions }: TutorStartersContent) => (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-1 lg:bg-surface-pane lg:py-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-body font-semibold text-ink">Tutor</h2>
-          {assessmentLock && (
-            <span
-              data-testid="tutor-paused-badge"
-              className="text-note font-medium text-warn"
-            >
-              Paused
-            </span>
-          )}
-          {guestMode && (
-            <span
-              data-testid="guest-tutor-remaining"
-              className="text-note text-ink-muted tabular-nums"
-            >
-              {Math.max(0, guestMessageLimit - guestMessagesUsed)} of {guestMessageLimit} free left
-            </span>
-          )}
-          {!guestMode && fewLeftText && (
-            <span
-              data-testid="tutor-messages-left"
-              className="text-note text-ink-muted tabular-nums"
-            >
-              {fewLeftText}
-            </span>
-          )}
-        </div>
-        {!isDesktop && (
-          <button
-            type="button"
-            onClick={closeTutorSheet}
-            data-testid="tutor-sheet-close"
-            className="btn-quiet min-h-11 min-w-11 shrink-0 justify-center"
-          >
-            Close
-          </button>
-        )}
-      </div>
+    <div data-tutor-pane-body="true" className="flex min-h-0 flex-1 flex-col bg-surface-pane">
+      <TutorPaneHeader
+        subtitle={tutorPhaseCopy.subtitle}
+        showCloseButton={!isDesktop}
+        onClose={closeTutorSheet}
+        paused={Boolean(assessmentLock)}
+        guestRemainingText={
+          guestMode
+            ? `${Math.max(0, guestMessageLimit - guestMessagesUsed)} of ${guestMessageLimit} free left`
+            : null
+        }
+        fewLeftText={!guestMode ? fewLeftText : null}
+      />
 
       {sheetCoversLesson && tutorLiveAnnouncement}
       {sheetCoversLesson && renderDegradationNotice()}
@@ -5277,43 +5256,37 @@ export function ProductionLessonWorkspace({
                       {isUser ? (
                         renderUserBubble(text)
                       ) : opener ? (
-                        <div
-                          data-testid="message-assistant"
-                          data-message-kind="opener"
-                          className="min-w-0"
-                        >
-                          <span className="sr-only">Tutor said</span>
-                          <CitationText
-                            text={text}
-                            citations={citations}
-                            onOpenCitation={handleOpenCitation}
-                            compact
-                          />
-                        </div>
+                        <TutorMessageBubble
+                          role="assistant"
+                          text={text}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          messageKind="opener"
+                        />
                       ) : (
-                        <div
-                          data-testid="message-assistant"
-                          data-message-kind="reply"
-                          className="flex min-w-0 flex-col gap-1"
-                        >
-                          <span className="sr-only">Tutor said</span>
-                          <CitationText
-                            text={text}
-                            citations={citations}
-                            onOpenCitation={handleOpenCitation}
-                            compact
-                          />
-                          {newView && renderNewViewLink(newView)}
-                          {item.status === 'stopped' && (
-                            <p
-                              role="status"
-                              data-testid="tutor-status-notice"
-                              className="text-note text-ink-faint"
-                            >
-                              Stopped
-                            </p>
-                          )}
-                        </div>
+                        <TutorMessageBubble
+                          role="assistant"
+                          text={text}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          messageKind="reply"
+                          footer={
+                            (newView || item.status === 'stopped') && (
+                              <>
+                                {newView && renderNewViewLink(newView)}
+                                {item.status === 'stopped' && (
+                                  <p
+                                    role="status"
+                                    data-testid="tutor-status-notice"
+                                    className="text-note text-ink-faint"
+                                  >
+                                    Stopped
+                                  </p>
+                                )}
+                              </>
+                            )
+                          }
+                        />
                       )}
                       {item === currentOpener && questions}
                     </React.Fragment>
@@ -5328,16 +5301,14 @@ export function ProductionLessonWorkspace({
                     <React.Fragment key={`live_${item.logicalTurnId}`}>
                       {userText && renderUserBubble(userText)}
                       {item.assistantText && (
-                        <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
-                          <span className="sr-only">Tutor said</span>
-                          <CitationText
-                            text={item.assistantText}
-                            citations={citations}
-                            onOpenCitation={handleOpenCitation}
-                            compact
-                          />
-                          {item.newView && renderNewViewLink(item.newView)}
-                        </div>
+                        <TutorMessageBubble
+                          role="assistant"
+                          text={item.assistantText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          streaming
+                          footer={item.newView ? renderNewViewLink(item.newView) : undefined}
+                        />
                       )}
                     </React.Fragment>
                   );
@@ -5354,15 +5325,13 @@ export function ProductionLessonWorkspace({
                     <React.Fragment key={`running_${item.turn.id}`}>
                       {userText && renderUserBubble(userText)}
                       {partialText && (
-                        <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
-                          <span className="sr-only">Tutor said</span>
-                          <CitationText
-                            text={partialText}
-                            citations={citations}
-                            onOpenCitation={handleOpenCitation}
-                            compact
-                          />
-                        </div>
+                        <TutorMessageBubble
+                          role="assistant"
+                          text={partialText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          streaming
+                        />
                       )}
                     </React.Fragment>
                   );
@@ -5380,19 +5349,13 @@ export function ProductionLessonWorkspace({
                     <React.Fragment key={`unfinished_${item.turn.id}`}>
                       {userText && renderUserBubble(userText)}
                       {partialText && (
-                        <div
-                          data-testid="message-assistant"
-                          data-message-kind="reply"
-                          className="flex min-w-0 flex-col gap-1"
-                        >
-                          <span className="sr-only">Tutor said</span>
-                          <CitationText
-                            text={partialText}
-                            citations={citations}
-                            onOpenCitation={handleOpenCitation}
-                            compact
-                          />
-                        </div>
+                        <TutorMessageBubble
+                          role="assistant"
+                          text={partialText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          messageKind="reply"
+                        />
                       )}
                       {isStoppedEarly
                         ? renderStoppedEarly(item.canTryAgain, () => handleTryAgainTurn(item.turn))
@@ -5410,28 +5373,24 @@ export function ProductionLessonWorkspace({
                   <React.Fragment key={`local_${item.local.logicalTurnId}`}>
                     {localUserText && renderUserBubble(localUserText)}
                     {localPartialText && (
-                      <div
-                        data-testid="message-assistant"
-                        data-message-kind="reply"
-                        className="flex min-w-0 flex-col gap-1"
-                      >
-                        <span className="sr-only">Tutor said</span>
-                        <CitationText
-                          text={localPartialText}
-                          citations={citations}
-                          onOpenCitation={handleOpenCitation}
-                          compact
-                        />
-                        {item.local.kind === 'stopped_partial' && (
-                          <p
-                            role="status"
-                            data-testid="tutor-status-notice"
-                            className="text-note text-ink-faint"
-                          >
-                            Stopped
-                          </p>
-                        )}
-                      </div>
+                      <TutorMessageBubble
+                        role="assistant"
+                        text={localPartialText}
+                        citations={citations}
+                        onOpenCitation={handleOpenCitation}
+                        messageKind="reply"
+                        footer={
+                          item.local.kind === 'stopped_partial' ? (
+                            <p
+                              role="status"
+                              data-testid="tutor-status-notice"
+                              className="text-note text-ink-faint"
+                            >
+                              Stopped
+                            </p>
+                          ) : undefined
+                        }
+                      />
                     )}
                     {item.local.kind === 'stopped_early'
                       ? renderStoppedEarly(item.canTryAgain, () => handleTryAgainLocal(item.local))
@@ -5542,7 +5501,7 @@ export function ProductionLessonWorkspace({
       {/* Per-Step Suggested Questions + "Show me another way" + Composer (or Guest Free-Account Prompt after 5 messages) */}
       <div
         data-testid="tutor-footer"
-        className="shrink-0 space-y-1 border-t border-line bg-surface-pane px-4 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] lg:pb-2"
+        className={TUTOR_FOOTER_CLASS}
       >
         {guestTutorLimitReached ? (
           <div
@@ -5567,58 +5526,18 @@ export function ProductionLessonWorkspace({
             {actions}
             {hasAskedOnCurrentStep && questions}
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSendMessage();
-              }}
-            >
-              <div className={TUTOR_COMPOSER_SHELL_CLASS}>
-                <label htmlFor="lesson-tutor-composer" className="sr-only">
-                  Ask about this step
-                </label>
-                <textarea
-                  ref={composerRef}
-                  id="lesson-tutor-composer"
-                  rows={1}
-                  enterKeyHint="send"
-                  value={composerInput}
-                  onChange={(e) => handleComposerChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                      e.preventDefault();
-                      handleSendMessage();
-                    }
-                  }}
-                  placeholder={
-                    assessmentLock
-                      ? 'Tutor paused until your active test ends'
-                      : 'Ask about this step'
-                  }
-                  className={`${TUTOR_COMPOSER_TEXTAREA_CLASS} [field-sizing:content]`}
-                />
-                {tutorBusy ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleStopTurn()}
-                    className={`btn-secondary ${TUTOR_COMPOSER_ACTION_CLASS}`}
-                    data-testid="tutor-stop-button"
-                  >
-                    Stop
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={!canSendTutorMessage}
-                    className={`btn-secondary ${TUTOR_COMPOSER_ACTION_CLASS}`}
-                    data-testid="tutor-send-button"
-                  >
-                    Send
-                  </button>
-                )}
-              </div>
-            </form>
+            <TutorComposer
+              id="lesson-tutor-composer"
+              composerRef={composerRef}
+              value={composerInput}
+              onChange={handleComposerChange}
+              onSubmit={handleSendMessage}
+              onStop={() => void handleStopTurn()}
+              busy={tutorBusy}
+              canSend={canSendTutorMessage}
+              label={tutorPhaseCopy.inputLabel}
+              placeholder={tutorPhaseCopy.placeholder}
+            />
           </>
         )}
       </div>
@@ -5647,32 +5566,32 @@ export function ProductionLessonWorkspace({
       <div className="lesson-page flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
         <div className="shrink-0" inert={sheetCoversLesson}>
           {guestMode ? (
-            <header
-              data-testid="guest-lesson-header"
-              className="site-header glass-chrome"
-            >
-              <div className="page gap-x-3 sm:gap-x-6">
-                <Logo />
-                <div className="ml-auto flex flex-wrap items-center gap-x-2.5 sm:gap-x-4">
-                  <Link
-                    href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
-                    onClick={handlePrepareSignIn}
-                    data-testid="guest-header-signin-link"
-                    className="btn-quiet"
-                  >
-                    Sign in
-                  </Link>
-                  <Link
-                    href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
-                    onClick={handlePrepareSignIn}
-                    data-testid="guest-header-signup-link"
-                    className="btn-secondary px-3 sm:px-4"
-                  >
-                    Create a free account
-                  </Link>
-                </div>
-              </div>
-            </header>
+            <div data-testid="guest-lesson-header">
+              <VisitorHeader
+                showSignIn={false}
+                showOverviewLink={false}
+                actions={
+                  <>
+                    <Link
+                      href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      onClick={handlePrepareSignIn}
+                      data-testid="guest-header-signin-link"
+                      className="btn-quiet"
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      onClick={handlePrepareSignIn}
+                      data-testid="guest-header-signup-link"
+                      className="btn-secondary px-3 sm:px-4"
+                    >
+                      Create a free account
+                    </Link>
+                  </>
+                }
+              />
+            </div>
           ) : (
             <TopNav learnerEmail={learnerEmail} />
           )}
@@ -5765,7 +5684,7 @@ export function ProductionLessonWorkspace({
                 <section
                   aria-label="Tutor"
                   data-testid="workspace-tutor-pane"
-                  className="hidden min-h-0 lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:border-l lg:border-line"
+                  className="hidden min-h-0 lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:border-l lg:border-line lg:bg-surface-pane"
                 >
                   {tutorInner}
                 </section>

@@ -168,7 +168,7 @@ export function A2uiSurfaceHostView({
 
   const surfaceBody = (
     <div
-      className="a2ui-surface a2ui-dark min-w-0"
+      className="a2ui-surface min-w-0"
       data-surface-id={surfaceId}
       style={A2UI_SURFACE_BRIDGE_STYLE}
     >

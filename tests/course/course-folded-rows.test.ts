@@ -495,11 +495,13 @@ describe('Issue #82 — Fold the Course into five plain rows', () => {
     expect(visibleMainLinks.hrefs[0]).toBe('/lessons/topic-1-1-lesson-1');
     expect(visibleMainLinks.hrefs[visibleMainLinks.hrefs.length - 1]).toBe('/mocks');
 
-    // 3. "Your course" heading + "38 lessons" and NO progress bar yet
+    // 3. "Your course" heading + "38 lessons" + always-visible 0% progress bar track
     expect(text).toContain('Your course');
     expect(extractByTestId(html, 'course-lesson-totals')).toBe('38 lessons');
-    expect(html).not.toContain('role="progressbar"');
-    expect(html).not.toContain('data-testid="course-progress-bar"');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('data-testid="course-progress-bar"');
+    expect(html).toContain('aria-valuenow="0"');
+    expect(html).toContain('aria-valuemax="38"');
 
     // 4. Right-side closed row lesson counts across all 5 Exam Domains
     expect(extractByTestId(html, 'exam-domain-status-d1')).toBe('10 lessons');

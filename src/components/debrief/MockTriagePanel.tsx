@@ -170,11 +170,11 @@ export function MockTriagePanel({
             <div
               role="region"
               aria-label="Score band legend"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-ink-faint tabular-nums"
+              className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-note text-ink-faint tabular-nums"
             >
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ok" />
-                <span>≥ 80% Target</span>
+                <span>≥ 80% Mastered</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />
@@ -211,7 +211,7 @@ export function MockTriagePanel({
                     </span>
                   </div>
                 </div>
-                <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-full" />
+                <ScoreMeter accuracyPct={row.accuracyPct} className="mt-2 w-44" />
               </li>
             ))}
           </ul>

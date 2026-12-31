@@ -1949,7 +1949,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               <section
                 aria-labelledby="question-heading"
                 data-testid="active-question-panel"
-                className="panel p-5 sm:p-6"
+                className="rounded-2xl border border-line bg-surface p-6 sm:p-8"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h1
@@ -1957,7 +1957,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     id="question-heading"
                     tabIndex={-1}
                     data-testid="question-counter"
-                    className="rounded-sm font-display text-title sm:text-display text-ink tabular-nums focus:outline-none"
+                    className="rounded-sm text-ui font-medium text-ink-muted tabular-nums focus:outline-none"
                   >
                     Question {currentItem.itemPosition + 1} of {totalQuestions}
                   </h1>
@@ -1970,10 +1970,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     onClick={() =>
                       applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
                     }
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 sm:pointer-fine:min-h-10 ${
                       currentResponse.flagged
-                        ? 'border-warn bg-raised text-warn'
-                        : 'border-line-strong text-ink-muted hover:bg-raised hover:text-ink'
+                        ? 'border-warn bg-warn-soft text-warn'
+                        : 'border-line bg-raised text-ink-muted hover:bg-raised-hover hover:text-ink'
                     }`}
                   >
                     <Flag aria-hidden="true" className="size-4" />
@@ -1983,7 +1983,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                 <div
                   data-testid="question-stem"
-                  className="mt-5 text-body text-ink"
+                  className="mt-4 text-lead font-medium text-ink"
                 >
                   <PlainMarkdown
                     text={currentItem.stemMarkdown}
@@ -2089,7 +2089,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               <section
                 aria-label="Question navigator"
                 data-testid="question-navigator"
-                className="panel mt-6 p-4 sm:p-5"
+                className="mt-6 rounded-2xl border border-line bg-surface p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line">
                   <div
@@ -2156,31 +2156,19 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                           aria-label={itemAriaLabel}
                           aria-current={isCurrent ? 'step' : undefined}
                           onClick={() => jumpToQuestion(item.itemPosition)}
-                          className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-lg border px-1.5 text-note font-medium tabular-nums transition-colors ${
+                          className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-1 rounded-lg px-2 text-note tabular-nums transition-colors ${
                             isCurrent
-                              ? 'border-accent bg-raised text-ink ring-1 ring-accent'
-                              : isFlagged
-                                ? isAnswered
-                                  ? 'border-warn bg-raised text-ink hover:border-ink-muted'
-                                  : 'border-dashed border-warn bg-canvas text-ink-muted hover:text-ink'
-                                : isAnswered
-                                  ? 'border-line-strong bg-raised text-ink hover:border-ink-muted'
-                                  : 'border-dashed border-line-strong bg-canvas text-ink-muted hover:border-ink-muted hover:text-ink'
+                              ? `bg-accent-fill font-semibold text-accent-ink${isFlagged ? ' ring-2 ring-inset ring-warn' : ''}`
+                              : isAnswered
+                                ? `bg-selection font-medium text-accent hover:bg-raised-hover${isFlagged ? ' ring-1 ring-inset ring-warn' : ''}`
+                                : `bg-raised font-medium text-ink-muted hover:bg-raised-hover hover:text-ink${isFlagged ? ' ring-1 ring-inset ring-warn' : ''}`
                           }`}
                         >
                           <span>{item.itemPosition + 1}</span>
-                          {isAnswered && (
-                            <span
-                              aria-hidden="true"
-                              className={`size-1.5 rounded-full ${
-                                isCurrent ? 'bg-ink' : 'bg-ink-muted'
-                              }`}
-                            />
-                          )}
                           {isFlagged && (
                             <Flag
                               aria-hidden="true"
-                              className="size-3.5 text-warn"
+                              className={`size-3.5 ${isCurrent ? 'text-accent-ink' : 'text-warn'}`}
                             />
                           )}
                         </button>
@@ -2195,20 +2183,20 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line pt-3 text-note text-ink-faint"
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-ink-muted" />
+                    <span className="inline-block size-3 rounded-xs bg-accent-fill" />
+                    Current
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block size-3 rounded-xs bg-selection" />
                     Answered
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block size-3 rounded-xs border border-dashed border-line-strong bg-canvas" />
+                    <span className="inline-block size-3 rounded-xs bg-raised" />
                     Unanswered
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Flag className="size-3 text-warn" />
                     Flagged
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block size-3 rounded-xs border border-accent bg-raised" />
-                    Current
                   </span>
                 </div>
               </section>
@@ -2235,7 +2223,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </p>
 
               {/* Summary counts */}
-              <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-3 border-y border-line bg-canvas py-3">
+              <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(6rem,100%),1fr))] gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
                 <div>
                   <dt className="text-note text-ink-faint">Answered</dt>
                   <dd
@@ -2270,12 +2258,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </dl>
 
               {/* Question Review List */}
-              <ul className="divide-y divide-line border-b border-line bg-canvas">
+              <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
                 {items.map((item) => {
                   const resp = responses[item.itemPosition];
                   const chosenOption = resp?.selectedOptionId
                     ? item.options.find((o) => o.optionId === resp.selectedOptionId)
                     : null;
+                  const isCurrent = item.itemPosition === currentPosition;
                   const isFlagged = Boolean(resp?.flagged);
                   const isPendingLocal = pendingAnswerPositions.includes(item.itemPosition);
 
@@ -2284,10 +2273,12 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       <button
                         type="button"
                         disabled={isEndedElsewhere}
+                        aria-current={isCurrent ? 'step' : undefined}
                         data-testid={`review-jump-${item.itemPosition}`}
                         onClick={() => jumpToQuestion(item.itemPosition)}
-                        aria-current={item.itemPosition === currentPosition ? 'step' : undefined}
-                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-s-2 border-transparent px-3 py-2 text-left transition-colors hover:bg-raised disabled:opacity-50 aria-[current=step]:border-accent"
+                        className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-s-2 px-5 py-2.5 text-left transition-colors hover:bg-raised-hover disabled:opacity-50 ${
+                          isCurrent ? 'border-s-accent' : 'border-s-transparent'
+                        }`}
                       >
                         <span className="text-ui font-medium text-ink tabular-nums">
                           Question {item.itemPosition + 1}

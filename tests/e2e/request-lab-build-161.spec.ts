@@ -461,8 +461,9 @@ test.describe('Ticket #161 — Request Lab "build" form (Lesson 1.1.1 Step 3)', 
     await expect(feedback).toHaveAttribute('data-tone', 'wrong');
     await expect(feedback).toContainText('The API refuses');
     await expect(feedback).toContainText(
-      '`tool_use` ids were found without `tool_result` blocks immediately after: call_101'
+      'tool_use ids were found without tool_result blocks immediately after: call_101'
     );
+    await expect(feedback.locator('code.prose-code')).toContainText(['tool_use', 'tool_result']);
     await expect(widget.getByTestId('lab-ask-button')).toBeVisible();
 
     if (!isMobile) {
@@ -474,7 +475,7 @@ test.describe('Ticket #161 — Request Lab "build" form (Lesson 1.1.1 Step 3)', 
     expect(await selectedPartIds(widget)).toEqual(['new_text', 'result_101', 'result_100']);
     await pressSend(widget);
     await expect(feedback).toContainText('messages.2.content.2:');
-    await expect(feedback).toContainText('unexpected `tool_use_id`');
+    await expect(feedback).toContainText('unexpected tool_use_id');
     await expect(feedback).toContainText('call_100');
 
     await widget.getByTestId('lab-part-result_100').getByTestId('lab-move-up').click();

@@ -1,23 +1,42 @@
 import Link from 'next/link';
 import { PRODUCT_NAME } from '@/lib/brand';
 
-/** Same drawing as src/app/icon.svg. */
+/** Arch Lens geometric brand mark shared across header chrome and app icons. */
 export function LogoMark({ className = 'size-7' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={`shrink-0 ${className}`}>
-      <rect
-        x="0.5"
-        y="0.5"
-        width="31"
-        height="31"
-        rx="7.5"
-        className="fill-raised stroke-line"
-      />
       <path
-        className="fill-ink"
-        d="M16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM10.5 13.5H18v9.5h4v4H10v-4h4v-5.5h-3.5Z"
+        fill="none"
+        className="stroke-ink"
+        strokeWidth="3.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M27 13V21.5Q27 27 21.5 27H10.5Q5 27 5 21.5V10.5Q5 5 10.5 5H19"
       />
+      <rect x="12" y="12" width="8" height="8" rx="2.5" className="fill-accent" />
     </svg>
+  );
+}
+
+/** Bare Arch Lens mark paired with the Introclaude wordmark. */
+export function LogoLockup({
+  alwaysShowWordmark = false,
+  markClassName = 'size-7',
+}: {
+  alwaysShowWordmark?: boolean;
+  markClassName?: string;
+}) {
+  return (
+    <>
+      <LogoMark className={markClassName} />
+      <span
+        className={`font-display text-lead leading-none font-semibold tracking-tight text-ink ${
+          alwaysShowWordmark ? '' : 'max-[27rem]:hidden'
+        }`}
+      >
+        {PRODUCT_NAME}
+      </span>
+    </>
   );
 }
 
@@ -33,14 +52,7 @@ export function Logo({ alwaysShowWordmark = false }: { alwaysShowWordmark?: bool
           : 'max-[27rem]:-ml-2 max-[27rem]:min-w-11 max-[27rem]:justify-center'
       }`}
     >
-      <LogoMark />
-      <span
-        className={`text-body font-semibold tracking-[-0.015em] text-ink ${
-          alwaysShowWordmark ? '' : 'max-[27rem]:hidden'
-        }`}
-      >
-        {PRODUCT_NAME}
-      </span>
+      <LogoLockup alwaysShowWordmark={alwaysShowWordmark} />
     </Link>
   );
 }

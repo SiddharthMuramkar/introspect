@@ -43,7 +43,7 @@ export function LabFrame({
   const regionLabel = plainLabText(lab.title).trim();
   return (
     <div
-      className={`@container flex min-w-0 flex-col gap-4${panel ? ' panel p-4 sm:p-5' : ''}`}
+      className={`@container flex min-w-0 flex-col gap-3.5${panel ? ' panel p-4 sm:p-5' : ''}`}
       data-testid={testId}
       data-lab-busy={lab.busy || lab.settling ? 'true' : undefined}
       {...(hideHeader && regionLabel.length > 0
@@ -233,7 +233,23 @@ export function AskAboutButton({ lab, prompt }: { lab: AnyLab; prompt: string })
   );
 }
 
-/** "Up" and "Down" beside a piece or a part. `name` completes the label for screen readers. */
+/** Quiet section header for Inset Grouped lab sections (Facts, Answers, etc.). */
+export function LabSectionHeader({
+  title,
+  hint,
+}: {
+  title: string;
+  hint?: string | null;
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <p className="text-note font-medium text-ink-muted">{title}</p>
+      {hint && <p className="text-note text-ink-faint">{hint}</p>}
+    </div>
+  );
+}
+
+/** Fixed-width joined ↑ | ↓ segmented chevron pills beside a piece or a part. */
 export function MoveButtons({
   name,
   canMoveUp,
@@ -254,18 +270,17 @@ export function MoveButtons({
       <button
         type="button"
         data-testid={`lab-move-${label.toLowerCase()}`}
-        className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded border border-line-strong bg-surface px-1.5 font-sans text-note font-medium text-ink-body hover:bg-raised-hover hover:text-ink disabled:cursor-default disabled:border-transparent disabled:bg-code-bg disabled:text-ink-muted sm:pointer-fine:min-h-10 sm:pointer-fine:min-w-10 forced-colors:border-[ButtonBorder] forced-colors:disabled:border-transparent"
+        className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center bg-raised text-ink-body transition-colors hover:bg-raised-hover hover:text-ink active:bg-raised-pressed focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:bg-surface-pane disabled:text-ink-faint sm:pointer-fine:h-10 sm:pointer-fine:w-10"
         aria-label={`${label}: ${cleanName}`}
         disabled={disabled || !enabled}
         onClick={() => onMove(by)}
       >
-        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-        {label}
+        <Icon aria-hidden="true" className="size-4 shrink-0" />
       </button>
     );
   };
   return (
-    <span className="flex shrink-0 items-center gap-1.5 @md:gap-2">
+    <span className="inline-flex shrink-0 items-center overflow-hidden rounded-lg border border-line bg-raised divide-x divide-line forced-colors:border-[ButtonBorder]">
       {move(-1, 'Up', canMoveUp)}
       {move(1, 'Down', canMoveDown)}
     </span>

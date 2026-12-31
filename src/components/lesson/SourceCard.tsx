@@ -41,10 +41,17 @@ export function SourceCard({
     >
       <div>
         {verifiedUrl && <p className="text-note font-medium text-ink-muted">Verified source</p>}
-        <p id="source-card-title" className="mt-1 font-semibold text-ink">
+        <p
+          id="source-card-title"
+          className={
+            verifiedUrl
+              ? 'mt-1 text-ui font-semibold text-balance text-ink'
+              : 'text-ui font-semibold text-balance text-ink'
+          }
+        >
           {name ? name.page : 'Source not available'}
         </p>
-        {name?.section && <p className="mt-0.5 text-note text-ink-faint">{name.section}</p>}
+        {name?.section && <p className="mt-0.5 text-note text-ink-muted">{name.section}</p>}
       </div>
       {cleanedExcerpt.length > 0 && (
         <div
@@ -77,25 +84,25 @@ export function SourceCard({
           )}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 border-t border-line pt-1">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-2">
         {verifiedUrl ? (
           <a
             href={verifiedUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
+            className="inline-flex min-h-11 items-center gap-1.5 text-ui font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
           >
             <span>Read official docs</span>
             <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           </a>
         ) : (
-          <span className="text-note text-ink-faint">Unverified URL withheld</span>
+          <span className="text-note text-ink-muted">Source link unavailable</span>
         )}
         <button
           type="button"
           popoverTarget={SOURCE_CARD_ID}
           popoverTargetAction="hide"
-          className="btn-quiet min-h-11 min-w-11 justify-center lg:min-h-10"
+          className="btn-quiet min-h-11 min-w-11 justify-center rounded-lg px-3 transition-colors hover:bg-raised-hover hover:no-underline lg:min-h-10 lg:min-w-10"
         >
           Close
         </button>

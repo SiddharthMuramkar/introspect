@@ -42,15 +42,12 @@ import {
 import { SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
-import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import {
   LESSON_BOTTOM_BAR_NAV_CLASS,
   LESSON_BOTTOM_BAR_ROW_CLASS,
   LESSON_BOTTOM_BAR_SHELL_CLASS,
   LESSON_SCROLL_PADDING_CLASS,
-  TUTOR_COMPOSER_SHELL_CLASS,
-  TUTOR_COMPOSER_TEXTAREA_CLASS,
 } from '@/components/lesson/lesson-chrome-styles';
 import { LessonMobileTutorButton } from '@/components/lesson/LessonMobileTutorButton';
 import {
@@ -60,6 +57,13 @@ import {
 } from '@/components/lesson/LessonQuizPanel';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import { TutorMobileSheet } from '@/components/lesson/TutorMobileSheet';
+import {
+  getTutorPhaseCopy,
+  TUTOR_FOOTER_CLASS,
+  TutorComposer,
+  TutorMessageBubble,
+  TutorPaneHeader,
+} from '@/components/lesson/TutorPane';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
 import type { ActiveAssessmentAttemptSummary, AssessmentGateStatusDTO } from '@/lib/assessments/types';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
@@ -213,13 +217,6 @@ export function RecallQuestionsWorkspace({
     sheet.showModal();
     composerRef.current?.focus({ preventScroll: true });
   }, [tutorSheetOpen, isDesktop]);
-
-  useEffect(() => {
-    const el = composerRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-  }, [composerInput]);
 
   useEffect(() => {
     if (!isTutorPinnedToBottomRef.current) return;
@@ -832,31 +829,23 @@ export function RecallQuestionsWorkspace({
     />
   );
 
+  const tutorPhaseCopy = getTutorPhaseCopy(
+    completed ? 'recall_complete' : 'recall_active',
+    { assessmentLocked: Boolean(assessmentLock) }
+  );
+
   const tutorInner = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-body font-semibold text-ink">Tutor</h2>
-          {fewLeftText && (
-            <span
-              data-testid="tutor-messages-left"
-              className="tag text-ink-muted"
-            >
-              {fewLeftText}
-            </span>
-          )}
-        </div>
-        {!isDesktop && (
-          <button
-            type="button"
-            onClick={closeTutorSheet}
-            data-testid="tutor-sheet-close"
-            className="btn-quiet min-h-11 min-w-11 shrink-0 justify-center"
-          >
-            Close
-          </button>
-        )}
-      </div>
+    <div
+      data-tutor-pane-body="true"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane"
+    >
+      <TutorPaneHeader
+        subtitle={tutorPhaseCopy.subtitle}
+        showCloseButton={!isDesktop}
+        onClose={closeTutorSheet}
+        paused={Boolean(assessmentLock)}
+        fewLeftText={fewLeftText}
+      />
 
       {assessmentLock && (
         <AssessmentLockBanner
@@ -893,13 +882,13 @@ export function RecallQuestionsWorkspace({
             nearEnd,
           });
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
       >
         <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-4">
-          {orderedTranscript.length === 0 && !tutorBusy && (
+          {!completed && orderedTranscript.length === 0 && !tutorBusy && (
             <div
               data-testid="recall-tutor-empty-state"
-              className="panel p-4 text-ui text-ink-muted"
+              className="rounded-xl border border-line bg-surface p-3.5 text-ui text-ink-muted"
             >
               <p className="font-medium text-ink">Need a hint?</p>
               <p className="mt-1">
@@ -916,37 +905,23 @@ export function RecallQuestionsWorkspace({
               const text = getMessagePlainText(msg);
               if (!text) return null;
               return isUser ? (
-                <div
-                  key={msg.id}
-                  data-testid="message-user"
-                  data-message-kind="user"
-                  className="flex justify-end"
-                >
-                  <span className="sr-only">You said</span>
-                  <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                    {text}
-                  </p>
-                </div>
+                <TutorMessageBubble key={msg.id} role="user" text={text} />
               ) : (
-                <div
+                <TutorMessageBubble
                   key={msg.id}
-                  data-testid="message-assistant"
-                  data-message-kind="reply"
-                  className="flex min-w-0 flex-col gap-1"
-                >
-                  <span className="sr-only">Tutor said</span>
-                  <CitationText
-                    text={text}
-                    citations={citations}
-                    onOpenCitation={handleOpenCitation}
-                    compact
-                  />
-                  {item.status === 'stopped' && (
-                    <p role="status" data-testid="tutor-status-notice" className="text-note text-ink-faint">
-                      Stopped
-                    </p>
-                  )}
-                </div>
+                  role="assistant"
+                  text={text}
+                  citations={citations}
+                  onOpenCitation={handleOpenCitation}
+                  messageKind="reply"
+                  footer={
+                    item.status === 'stopped' ? (
+                      <p role="status" data-testid="tutor-status-notice" className="text-note text-ink-faint">
+                        Stopped
+                      </p>
+                    ) : undefined
+                  }
+                />
               );
             }
 
@@ -954,31 +929,15 @@ export function RecallQuestionsWorkspace({
               const userText = item.userMessage ? getMessagePlainText(item.userMessage) : '';
               return (
                 <React.Fragment key={`live_${item.logicalTurnId}`}>
-                  {userText && (
-                    <div
-                      data-testid="message-user"
-                      data-message-kind="user"
-                      className="flex justify-end"
-                    >
-                      <span className="sr-only">You said</span>
-                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                        {userText}
-                      </p>
-                    </div>
-                  )}
+                  {userText && <TutorMessageBubble role="user" text={userText} />}
                   {item.assistantText && (
-                    <div
-                      data-testid="message-assistant-streaming"
-                      className="flex min-w-0 flex-col gap-1"
-                    >
-                      <span className="sr-only">Tutor said</span>
-                      <CitationText
-                        text={item.assistantText}
-                        citations={citations}
-                        onOpenCitation={handleOpenCitation}
-                        compact
-                      />
-                    </div>
+                    <TutorMessageBubble
+                      role="assistant"
+                      text={item.assistantText}
+                      citations={citations}
+                      onOpenCitation={handleOpenCitation}
+                      streaming
+                    />
                   )}
                 </React.Fragment>
               );
@@ -988,32 +947,15 @@ export function RecallQuestionsWorkspace({
               const userText = getMessagePlainText(item.local.userMessage);
               return (
                 <React.Fragment key={`local_${item.local.logicalTurnId}`}>
-                  {userText && (
-                    <div
-                      data-testid="message-user"
-                      data-message-kind="user"
-                      className="flex justify-end"
-                    >
-                      <span className="sr-only">You said</span>
-                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                        {userText}
-                      </p>
-                    </div>
-                  )}
+                  {userText && <TutorMessageBubble role="user" text={userText} />}
                   {item.local.partialAssistantText && (
-                    <div
-                      data-testid="message-assistant"
-                      data-message-kind="reply"
-                      className="flex min-w-0 flex-col gap-1"
-                    >
-                      <span className="sr-only">Tutor said</span>
-                      <CitationText
-                        text={item.local.partialAssistantText}
-                        citations={citations}
-                        onOpenCitation={handleOpenCitation}
-                        compact
-                      />
-                    </div>
+                    <TutorMessageBubble
+                      role="assistant"
+                      text={item.local.partialAssistantText}
+                      citations={citations}
+                      onOpenCitation={handleOpenCitation}
+                      messageKind="reply"
+                    />
                   )}
                   {item.local.kind === 'interrupted' && !tutorBusy && (
                     <div
@@ -1076,60 +1018,20 @@ export function RecallQuestionsWorkspace({
 
       <div
         data-testid="tutor-footer"
-        className="shrink-0 border-t border-line bg-surface-pane px-4 py-2.5"
+        className={TUTOR_FOOTER_CLASS}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendTutorTurn(composerInput);
-          }}
-        >
-          <div className={TUTOR_COMPOSER_SHELL_CLASS}>
-            <label htmlFor="recall-tutor-composer" className="sr-only">
-              Ask about this question
-            </label>
-            <textarea
-              ref={composerRef}
-              id="recall-tutor-composer"
-              rows={1}
-              enterKeyHint="send"
-              value={composerInput}
-              onChange={(e) => setComposerInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                  e.preventDefault();
-                  void sendTutorTurn(composerInput);
-                }
-              }}
-              placeholder="Ask about this question"
-              className={`${TUTOR_COMPOSER_TEXTAREA_CLASS} [field-sizing:content]`}
-            />
-            {tutorBusy ? (
-              <button
-                type="button"
-                onClick={() => void handleStopTurn()}
-                className="btn-secondary"
-                data-testid="tutor-stop-button"
-              >
-                Stop
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!canSendTutorMessage}
-                className={
-                  canSendTutorMessage
-                    ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-ink-muted bg-raised-hover px-5 py-2 text-ui leading-tight font-semibold text-ink transition-colors hover:border-ink hover:bg-raised sm:min-h-10'
-                    : 'btn-secondary'
-                }
-                data-testid="tutor-send-button"
-              >
-                Send
-              </button>
-            )}
-          </div>
-        </form>
+        <TutorComposer
+          id="recall-tutor-composer"
+          composerRef={composerRef}
+          value={composerInput}
+          onChange={setComposerInput}
+          onSubmit={() => void sendTutorTurn(composerInput)}
+          onStop={() => void handleStopTurn()}
+          busy={tutorBusy}
+          canSend={canSendTutorMessage}
+          label={tutorPhaseCopy.inputLabel}
+          placeholder={tutorPhaseCopy.placeholder}
+        />
       </div>
     </div>
   );
@@ -1188,9 +1090,9 @@ export function RecallQuestionsWorkspace({
                 ref={lessonScrollRef}
                 tabIndex={-1}
                 data-testid="lesson-teaching-pane"
-                className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${LESSON_SCROLL_PADDING_CLASS}`}
+                className={`lesson-reading-pane min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-canvas ${LESSON_SCROLL_PADDING_CLASS}`}
               >
-                <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 pb-8 sm:px-7 sm:pt-5 sm:pb-8">
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 pb-14 sm:px-7 sm:pt-5 sm:pb-16">
                   <header className="border-b border-line pb-3">
                     <h1
                       data-testid="questions-header-title"
@@ -1251,7 +1153,7 @@ export function RecallQuestionsWorkspace({
                 {completed ? (
                   <div className={LESSON_BOTTOM_BAR_NAV_CLASS}>
                     {errorBanner}
-                    <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} lg:hidden`}>
+                    <div className={`${LESSON_BOTTOM_BAR_ROW_CLASS} px-2 lg:hidden`}>
                       {mobileAskTutorButton}
                     </div>
                   </div>
@@ -1284,7 +1186,7 @@ export function RecallQuestionsWorkspace({
               <section
                 aria-label="Tutor"
                 data-testid="workspace-tutor-pane"
-                className="hidden min-h-0 lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:border-l lg:border-line"
+                className="hidden min-h-0 lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:border-l lg:border-line lg:bg-surface-pane"
               >
                 {tutorInner}
               </section>

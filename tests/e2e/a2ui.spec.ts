@@ -332,6 +332,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await expect(simPanel.getByTestId('simulation-trace-timeline')).toBeVisible();
 
     // Type draft notes (autosaved locally & synced via PATCH)
+    await simPanel.getByTestId('learner-notes-toggle').click();
     const notesPatchSaved = page.waitForResponse(
       (r) =>
         r.url().includes('/api/a2ui/surfaces/stage_sim_loop_e2e/state') &&

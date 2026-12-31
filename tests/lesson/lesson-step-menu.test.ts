@@ -216,15 +216,28 @@ describe('LessonStepMenu popover list', () => {
     expect(item0).not.toContain('<svg');
     expect(item0).not.toContain('Current');
 
-    // Step 1 (current, learner.title with inline code via InlineText)
+    // Step 1 (current in-progress, learner.title with inline code via InlineText):
+    // renders soft accent dot (no completed green check yet)
     const item1 = extractStepItemHtml(html, 1);
     expect(item1).toContain('aria-current="step"');
     expect(item1).toContain('2.');
     expect(item1).toContain('<code class="prose-code">stop_reason</code>');
     expect(item1).toContain('before every tool call and never trust raw text');
     expect(item1).not.toContain('`stop_reason`');
-    expect(item1).toMatch(/<svg\b[^>]*aria-hidden="true"[^>]*>/);
+    expect(item1).toContain('bg-accent');
+    expect(item1).not.toContain('<svg');
     expect(item1).toContain('>Current<');
+
+    // Completed steps (in completedBeats) render a green Check icon (text-ok)
+    const completedHtml = renderMenu({ currentBeatIndex: 1, completedBeats: [0, 1] });
+    const completedItem0 = extractStepItemHtml(completedHtml, 0);
+    expect(completedItem0).toMatch(/<svg\b[^>]*aria-hidden="true"[^>]*>/);
+    expect(completedItem0).toContain('text-ok');
+    const completedItem1 = extractStepItemHtml(completedHtml, 1);
+    expect(completedItem1).toContain('aria-current="step"');
+    expect(completedItem1).toMatch(/<svg\b[^>]*aria-hidden="true"[^>]*>/);
+    expect(completedItem1).toContain('text-ok');
+    expect(completedItem1).toContain('>Current<');
 
     // Step 2 (non-current, falls back to beat.title)
     const item2 = extractStepItemHtml(html, 2);

@@ -36,6 +36,7 @@ import {
   useDataModelSlice,
   useWidgetCallbacks,
   WIDGET_ROLE_META,
+  WIDGET_SHELL_CLASS,
   type WidgetRoleKey,
 } from './shared';
 
@@ -716,11 +717,11 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       role="region"
       aria-label={hideHeader ? regionLabel : undefined}
       aria-labelledby={hideHeader ? undefined : headingId}
-      className="teaching-widget @container min-w-0 bg-surface-pane"
+      className={`${WIDGET_SHELL_CLASS} @container min-w-0`}
       data-testid="architecture-diagram-widget"
       data-layout={layout}
     >
-      <div className="min-w-0 space-y-2.5">
+      <div className="min-w-0 space-y-3">
         {!hideHeader && (
         <div className="min-w-0 space-y-1">
           <h3 id={headingId} className="text-lead leading-snug font-medium break-words text-ink">
@@ -739,7 +740,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       {/* Sequence layout: participants wrap at top, steps read top-to-bottom as one connected flow */}
       {layout === 'sequence' && participants.length > 0 && (
         <div
-          className="min-w-0 border-y border-line py-2"
+          className="min-w-0 py-1"
           data-testid="architecture-sequence-view"
           data-flow-direction="top-to-bottom"
         >
@@ -761,7 +762,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                   data-selected={isSelected ? 'true' : 'false'}
                   data-trace-active={isTraceActive ? 'true' : 'false'}
                   onClick={() => handleSelectElement(p.id)}
-                  className="diagram-part min-w-0 rounded-sm px-2.5 py-1.5 text-left text-ui @md:flex-1 @md:basis-32"
+                  className="diagram-part min-w-0 px-3 py-2 text-left text-ui @md:flex-1 @md:basis-32"
                 >
                   {(conciseRole || isTraceActive) && (
                     <span className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
@@ -781,11 +782,13 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                       )}
                     </span>
                   )}
-                  <span className="flex items-start gap-1.5">
-                    <RoleIcon
+                  <span className="flex items-start gap-2">
+                    <span
                       aria-hidden="true"
-                      className="mt-0.5 size-3.5 shrink-0 text-ink-faint"
-                    />
+                      className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-raised ${roleStyle.textClass}`}
+                    >
+                      <RoleIcon className="size-3.5" />
+                    </span>
                     <span className="min-w-0 flex-1 leading-snug font-medium break-words text-ink">
                       <InlineText text={p.label} />
                     </span>
@@ -809,7 +812,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
               return (
                 <li key={msg.id} className="min-w-0">
                   {idx > 0 && (
-                    <div className="flex justify-start pl-4" aria-hidden="true">
+                    <div className="flex justify-start pl-5" aria-hidden="true">
                       <span className="block h-2.5 w-px bg-line-strong" />
                     </div>
                   )}
@@ -822,7 +825,9 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                     data-selected={isSelected ? 'true' : 'false'}
                     data-trace-active={isTraceActive ? 'true' : 'false'}
                     onClick={() => handleSelectElement(msg.id)}
-                    className="diagram-part flex w-full min-w-0 items-start gap-2 rounded-sm px-2.5 py-1.5 text-left text-ui"
+                    className={`diagram-part flex w-full min-w-0 items-start gap-2 rounded-2xl px-3.5 py-2 text-left text-ui ${
+                      isSelected ? '' : 'bg-raised'
+                    }`}
                   >
                     <span className="mt-0.5 flex shrink-0 items-center gap-1 text-note text-ink-faint tabular-nums">
                       {isBackEdge ? (
@@ -871,7 +876,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       {/* Flow diagram (all dag_lr & dag_tb): reads top-to-bottom as one connected flow */}
       {layout !== 'sequence' && dagLayers.length > 0 && (
         <div
-          className="min-w-0 border-y border-line py-2"
+          className="min-w-0 py-1"
           data-testid="architecture-flow-view"
           data-flow-direction="top-to-bottom"
         >
@@ -994,7 +999,9 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                         data-edge-direction="forward"
                         data-trace-active={inlineTraceActive ? 'true' : 'false'}
                         onClick={() => handleSelectElement(inlineSingleConnector.id)}
-                        className="diagram-part inline-flex max-w-full items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-center text-note leading-snug font-medium"
+                        className={`diagram-part inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 text-center text-note leading-snug font-medium ${
+                          inlineSelected ? '' : 'bg-raised'
+                        }`}
                       >
                         <ArrowDown aria-hidden="true" className={`size-3.5 shrink-0 ${edgeTone}`} />
                         <span className="min-w-0 break-words">
@@ -1265,7 +1272,9 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                       data-edge-direction="forward"
                                       data-trace-active={edgeTraceActive ? 'true' : 'false'}
                                       onClick={() => handleSelectElement(edge.id)}
-                                      className="diagram-part inline-flex max-w-full items-center justify-center gap-1 rounded-sm px-2 py-1 text-left text-note leading-snug font-medium"
+                                      className={`diagram-part inline-flex max-w-full items-center justify-center gap-1 rounded-full px-3 py-1 text-left text-note leading-snug font-medium ${
+                                        edgeSelected ? '' : 'bg-raised'
+                                      }`}
                                     >
                                       <ArrowRight
                                         aria-hidden="true"
@@ -1310,26 +1319,28 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                             data-selected={isSelected ? 'true' : 'false'}
                             data-trace-active={isTraceActive ? 'true' : 'false'}
                             onClick={() => handleSelectElement(node.id)}
-                            className={`diagram-part w-full min-w-0 rounded-sm px-2.5 py-1.5 text-left text-ui ${
+                            className={`diagram-part w-full min-w-0 px-3 py-2.5 text-left text-ui ${
                               isMultiColumnLayer && !layerHasBackEdges ? 'flex-1' : ''
                             }`}
                           >
                             <div
                               className={
                                 isMultiColumnLayer
-                                  ? 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1 @md:flex-col @md:items-start'
-                                  : 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1'
+                                  ? 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 @md:flex-col @md:items-start'
+                                  : 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5'
                               }
                             >
                               <span
-                                className={`inline-flex min-w-0 items-start gap-2 ${
+                                className={`inline-flex min-w-0 items-center gap-2 ${
                                   isMultiColumnLayer ? '@md:order-2' : ''
                                 }`}
                               >
-                                <RoleIcon
+                                <span
                                   aria-hidden="true"
-                                  className="mt-0.5 size-4 shrink-0 text-ink-faint"
-                                />
+                                  className={`inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-raised ${roleStyle.textClass}`}
+                                >
+                                  <RoleIcon className="size-3.5" />
+                                </span>
                                 <span className="min-w-0 leading-snug font-medium break-words text-ink">
                                   <InlineText text={node.label} />
                                 </span>
@@ -1381,7 +1392,9 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                     data-edge-direction="back"
                                     data-trace-active={edgeTraceActive ? 'true' : 'false'}
                                     onClick={() => handleSelectElement(edge.id)}
-                                    className="diagram-part flex w-full min-w-0 items-start gap-2 rounded-sm px-2.5 py-1.5 text-left text-note leading-snug"
+                                    className={`diagram-part flex w-full min-w-0 items-start gap-2 rounded-2xl px-3 py-1.5 text-left text-note leading-snug ${
+                                      edgeSelected ? '' : 'bg-raised'
+                                    }`}
                                   >
                                     <Undo2
                                       aria-hidden="true"
@@ -1430,7 +1443,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
           ref={inspectorRef}
           aria-label={selectedNode ? 'Selected element details' : 'Selected step details'}
           data-testid="architecture-inspector"
-          className="min-w-0 border-s-2 border-line-strong bg-surface px-3 py-2 text-ui @md:flex @md:items-start @md:justify-between @md:gap-4"
+          className="min-w-0 rounded-lg border-s-2 border-accent bg-raised px-3.5 py-2.5 text-ui @md:flex @md:items-start @md:justify-between @md:gap-4"
         >
           {selectedNode && selectedNodeVisual && SelectedNodeRoleIcon ? (
             <div className="min-w-0 flex-1 space-y-1">

@@ -310,14 +310,16 @@ describe('Issue #84 — Mock exams index page (MockExamsIndexView)', () => {
     );
     expect(mainText).toContain('Nothing starts until you press Start.');
 
-    // Four plain rows with a name and one Open action each
+    // Four plain rows with a name, "Up next" badge on the suggested row, and one Open action each
     for (const num of [1, 2, 3, 4] as const) {
       const formId = `mock-exam-${num}`;
       const rowMatch = mainHtml.match(
         new RegExp(`<li[^>]*data-testid="mock-index-card-${formId}"[^>]*>([\\s\\S]*?)<\\/li>`)
       );
       expect(rowMatch, `Missing row for ${formId}`).not.toBeNull();
-      expect(stripHtml(rowMatch![1])).toBe(`Mock exam ${num} Open`);
+      expect(stripHtml(rowMatch![1])).toBe(
+        num === 1 ? `Mock exam ${num} Up next Open` : `Mock exam ${num} Open`
+      );
       expect(rowMatch![1]).toContain(`href="/mocks/${formId}"`);
       expect(rowMatch![1]).toContain(`data-testid="mock-index-open-${formId}"`);
     }
@@ -467,13 +469,15 @@ describe('Issue #84 — Mock exams index page (MockExamsIndexView)', () => {
     expect(mainText).toContain('Context Management & Reliability');
     expect(mainText).toContain('55.6%');
 
-    // Untaken rows (Mock exam 2..4) stay completely clean
+    // Untaken rows (Mock exam 2..4) stay clean with "Up next" on the suggested next row (Mock exam 2)
     for (const num of [2, 3, 4] as const) {
       const formId = `mock-exam-${num}`;
       const rowMatch = mainHtml.match(
         new RegExp(`<li[^>]*data-testid="mock-index-card-${formId}"[^>]*>([\\s\\S]*?)<\\/li>`)
       );
-      expect(stripHtml(rowMatch![1])).toBe(`Mock exam ${num} Open`);
+      expect(stripHtml(rowMatch![1])).toBe(
+        num === 2 ? `Mock exam ${num} Up next Open` : `Mock exam ${num} Open`
+      );
     }
 
     // Closed "What to review" <details> section with topic + results continuity
@@ -560,8 +564,10 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
       expect(link.openTag).toContain(`href="/mocks/${formId}"`);
       expect(link.openTag).toContain(`aria-label="Open mock exam ${num}"`);
 
-      // Single link wraps both plain title and quiet Open indicator
-      expect(link.text).toBe(`Mock exam ${num} Open`);
+      // Single link wraps plain title, optional "Up next" pill on the suggested row, and Open indicator
+      expect(link.text).toBe(
+        num === 1 ? `Mock exam ${num} Up next Open` : `Mock exam ${num} Open`
+      );
       expect(link.innerHtml).toContain(`data-testid="mock-index-open-${formId}"`);
     }
   });
@@ -618,7 +624,7 @@ describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () 
     expect(nextAnchors).toHaveLength(1);
     expect(nextAnchors[0].openTag).toContain('href="/mocks/mock-exam-2"');
     expect(nextAnchors[0].openTag).toContain('aria-label="Open mock exam 2"');
-    expect(nextAnchors[0].text).toBe('Mock exam 2 Open');
+    expect(nextAnchors[0].text).toBe('Mock exam 2 Up next Open');
 
     // Remaining untaken rows (Mock exam 3 & 4) also use a single full-row link
     for (const num of [3, 4] as const) {

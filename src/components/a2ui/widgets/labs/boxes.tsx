@@ -1,10 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Check, CheckCircle2, CircleDot, RotateCcw, X, XCircle } from 'lucide-react';
-import { highlightCodeLine, InlineText, type HighlightLanguage } from '../shared';
+import {
+  highlightCodeLine,
+  InlineText,
+  WIDGET_ROLE_META,
+  type HighlightLanguage,
+  type WidgetRoleKey,
+} from '../shared';
+import { plainLabText } from './LabFrame';
 
-/** Boxes of the lab forms: code, reply, result and feedback, in the style of today's widgets. */
+/** Boxes of the lab forms: code, reply, result and feedback, in the Apple Inset Grouped language. */
 
 export interface CodePart {
   id: string;
@@ -22,6 +29,27 @@ export interface CodePart {
   actions?: ReactNode;
   /** Anchor `followNewest` scrolling to this part instead of the last part (#44, #66, #83). */
   followTarget?: boolean;
+  /** Restrained 6px semantic role dot beside the part name. */
+  roleDot?: WidgetRoleKey;
+  /** Adds subtle row-group hover feedback for movable blocks. */
+  hoverable?: boolean;
+  /** Optional divider rendered immediately before this part (e.g. prompt cache prefix break). */
+  dividerBefore?: ReactNode;
+}
+
+/** Parses inline backtick spans into real `.prose-code` chips so literal backticks never show. */
+function renderBacktickChips(text: string): ReactNode {
+  const segments = text.split(/(`[^`\n]+`)/g);
+  if (segments.length === 1) return text;
+  return segments.map((segment, index) =>
+    segment.startsWith('`') && segment.endsWith('`') && segment.length >= 2 ? (
+      <code key={index} className="prose-code">
+        {segment.slice(1, -1)}
+      </code>
+    ) : (
+      segment
+    )
+  );
 }
 
 /**
@@ -33,6 +61,7 @@ function CodeBox({
   headerRight,
   parts,
   followNewest = false,
+  maxHeightClass = 'max-h-[336px]',
   testId,
   boxRef,
 }: {
@@ -41,12 +70,31 @@ function CodeBox({
   headerRight?: ReactNode;
   parts: readonly CodePart[];
   followNewest?: boolean;
+  maxHeightClass?: string;
   testId: string;
   boxRef?: Ref<HTMLDivElement>;
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const newestRef = useRef<HTMLDivElement | null>(null);
-  const [isScrollable, setIsScrollable] = useState(false);
+  const [scrollState, setScrollState] = useState({
+    scrollable: false,
+    top: false,
+    bottom: false,
+  });
+
+  const updateScrollState = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const scrollable = body.scrollHeight > body.clientHeight + 1;
+    const top = scrollable && body.scrollTop > 2;
+    const bottom = scrollable && body.scrollTop + body.clientHeight < body.scrollHeight - 2;
+    setScrollState((prev) =>
+      prev.scrollable === scrollable && prev.top === top && prev.bottom === bottom
+        ? prev
+        : { scrollable, top, bottom }
+    );
+  }, []);
+
   let lineCount = 0;
   const numbered = parts.map((part) => {
     const lines = part.code === '' ? [] : part.code.split('\n');
@@ -68,15 +116,12 @@ function CodeBox({
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    const updateScrollable = () => {
-      setIsScrollable(body.scrollHeight > body.clientHeight + 1);
-    };
-    updateScrollable();
+    updateScrollState();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(updateScrollable);
+    const observer = new ResizeObserver(updateScrollState);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [contentKey]);
+  }, [contentKey, updateScrollState]);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -85,6 +130,7 @@ function CodeBox({
     const maxScrollTop = Math.max(0, body.scrollHeight - body.clientHeight);
     if (maxScrollTop <= 0) {
       body.scrollTop = 0;
+      updateScrollState();
       return;
     }
     const bodyTop = body.getBoundingClientRect().top;
@@ -107,110 +153,149 @@ function CodeBox({
     }
     // Snap onto a whole row top so the first visible line and line number are never sliced.
     body.scrollTop = snapped;
-  }, [followNewest, contentKey]);
+    updateScrollState();
+  }, [followNewest, contentKey, updateScrollState]);
+
+  const showLineRanges = parts.length > 1;
 
   return (
     <div
       ref={boxRef}
       data-testid={testId}
-      className="overflow-hidden rounded-lg border border-code-line bg-code-bg forced-colors:border-[ButtonBorder]"
+      className="overflow-hidden rounded-xl border border-code-line bg-code-bg forced-colors:border-[ButtonBorder]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-code-line bg-raised px-3 py-1.5 text-note forced-colors:border-[ButtonBorder]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-code-line bg-raised px-3.5 py-1.5 text-note forced-colors:border-[ButtonBorder]">
         <span className="font-medium text-ink">{label}</span>
         {headerRight ?? (
-          <span className="text-note text-ink-muted tabular-nums">
-            {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+          <span className="inline-flex items-center gap-1.5 text-note text-ink-muted tabular-nums">
+            <span>
+              {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+            </span>
+            {scrollState.bottom && <span className="text-ink-faint">· Scroll</span>}
           </span>
         )}
       </div>
-      <div className="py-2">
+      <div className="py-2 relative">
         <div
           ref={bodyRef}
           role="region"
           data-code-block="true"
-          tabIndex={isScrollable ? 0 : undefined}
+          tabIndex={scrollState.scrollable ? 0 : undefined}
           aria-label={label}
-          className="max-h-[336px] overflow-y-auto overscroll-contain font-mono text-note leading-[1.85] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          onScroll={updateScrollState}
+          className={`${maxHeightClass} overflow-y-auto overscroll-contain font-mono text-note leading-[1.85] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent`}
         >
-          {numbered.map(({ part, lines, firstNumber }, idx) => (
-            <div
-              key={part.id}
-              ref={idx === followIdx ? newestRef : undefined}
-              data-testid={`lab-part-${part.id}`}
-              className={
-                idx > 0 && part.name !== undefined
-                  ? followNewest
-                    ? 'pt-2'
-                    : 'mt-2'
-                  : undefined
-              }
-            >
-              {part.name !== undefined && (
-                <div data-code-row="true" className="flex min-w-0 px-3 font-sans text-ink-muted">
-                  <span aria-hidden="true" className="mr-4 w-7 shrink-0" />
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                    <span className="font-medium">
-                      <InlineText text={part.name} />
-                    </span>
-                    {part.detail && <span className="tabular-nums">{part.detail}</span>}
-                    {part.tag}
-                    {part.actions && <span className="ml-auto">{part.actions}</span>}
+          {numbered.map(({ part, lines, firstNumber }, idx) => {
+            const spacingClass =
+              idx > 0 && part.name !== undefined ? (followNewest ? 'pt-2' : 'mt-2') : '';
+            const hoverClass = part.hoverable
+              ? 'rounded-lg transition-colors hover:bg-raised-hover'
+              : '';
+            const partClass = [spacingClass, hoverClass].filter(Boolean).join(' ') || undefined;
+            const rangeLabel =
+              showLineRanges && lines.length > 1 && !part.detail
+                ? `L${firstNumber}–${firstNumber + lines.length - 1}`
+                : null;
+            return (
+              <div
+                key={part.id}
+                ref={idx === followIdx ? newestRef : undefined}
+                data-testid={`lab-part-${part.id}`}
+                className={partClass}
+              >
+                {part.dividerBefore}
+                {part.name !== undefined && (
+                  <div data-code-row="true" className="flex min-w-0 px-3 font-sans text-ink-muted">
+                    <span aria-hidden="true" className="mr-4 w-7 shrink-0" />
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
+                      {part.roleDot && (
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 shrink-0 rounded-full forced-colors:bg-[Highlight] ${WIDGET_ROLE_META[part.roleDot].dotClass}`}
+                        />
+                      )}
+                      <span className="font-medium text-ink-body">
+                        <InlineText text={part.name} />
+                      </span>
+                      {part.detail && (
+                        <span className="text-ink-faint tabular-nums">{part.detail}</span>
+                      )}
+                      {rangeLabel && (
+                        <span className="hidden text-ink-faint tabular-nums @sm:inline">
+                          {rangeLabel}
+                        </span>
+                      )}
+                      {part.tag}
+                      {part.actions && <span className="ml-auto">{part.actions}</span>}
+                    </div>
                   </div>
-                </div>
-              )}
-              {lines.map((line, lineIdx) => {
-                const indent = /^ +/.exec(line)?.[0].length ?? 0;
-                const hasInlineActions =
-                  lineIdx === 0 && part.name === undefined && Boolean(part.actions);
-                const codeStyle =
-                  indent > 0
-                    ? { paddingLeft: `${indent}ch`, textIndent: `-${indent}ch` }
-                    : undefined;
-                if (hasInlineActions) {
-                  return (
-                    <div
-                      key={lineIdx}
-                      data-code-row="true"
-                      className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-3 @md:flex @md:items-start @md:gap-x-0"
-                    >
-                      <div className="col-span-2 mb-1 flex items-center justify-end font-sans @md:order-3 @md:mb-0 @md:ml-3 @md:shrink-0">
-                        {part.actions}
+                )}
+                {lines.map((line, lineIdx) => {
+                  const indent = /^ +/.exec(line)?.[0].length ?? 0;
+                  const hasInlineActions =
+                    lineIdx === 0 && part.name === undefined && Boolean(part.actions);
+                  const codeStyle =
+                    indent > 0
+                      ? { paddingLeft: `${indent}ch`, textIndent: `-${indent}ch` }
+                      : undefined;
+                  if (hasInlineActions) {
+                    return (
+                      <div
+                        key={lineIdx}
+                        data-code-row="true"
+                        className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-3 @md:flex @md:items-start @md:gap-x-0"
+                      >
+                        <div className="col-span-2 mb-1 flex items-center justify-end font-sans @md:order-3 @md:mb-0 @md:ml-3 @md:shrink-0">
+                          {part.actions}
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          className="w-7 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums @md:order-1 @md:mr-4"
+                        >
+                          {firstNumber + lineIdx}
+                        </span>
+                        <code
+                          style={codeStyle}
+                          className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink @md:order-2 @md:flex-1"
+                        >
+                          {highlightCodeLine(line, part.language ?? 'json')}
+                        </code>
                       </div>
+                    );
+                  }
+                  return (
+                    <div key={lineIdx} data-code-row="true" className="flex min-w-0 px-3">
                       <span
                         aria-hidden="true"
-                        className="w-7 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums @md:order-1 @md:mr-4"
+                        className="mr-4 w-7 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums"
                       >
                         {firstNumber + lineIdx}
                       </span>
                       <code
                         style={codeStyle}
-                        className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink @md:order-2 @md:flex-1"
+                        className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink"
                       >
                         {highlightCodeLine(line, part.language ?? 'json')}
                       </code>
                     </div>
                   );
-                }
-                return (
-                  <div key={lineIdx} data-code-row="true" className="flex min-w-0 px-3">
-                    <span
-                      aria-hidden="true"
-                      className="mr-4 w-7 shrink-0 select-none text-right font-sans text-ink-muted tabular-nums"
-                    >
-                      {firstNumber + lineIdx}
-                    </span>
-                    <code
-                      style={codeStyle}
-                      className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink"
-                    >
-                      {highlightCodeLine(line, part.language ?? 'json')}
-                    </code>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+                })}
+              </div>
+            );
+          })}
         </div>
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-5 bg-linear-to-b from-code-bg to-transparent transition-opacity duration-150 forced-colors:hidden ${
+            scrollState.top ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-code-bg to-transparent transition-opacity duration-150 forced-colors:hidden ${
+            scrollState.bottom ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
       </div>
     </div>
   );
@@ -220,6 +305,7 @@ function CodeBox({
 export function ProgramSendsBox(props: {
   parts: readonly CodePart[];
   followNewest?: boolean;
+  maxHeightClass?: string;
   boxRef?: Ref<HTMLDivElement>;
 }) {
   return <CodeBox label="Your program sends" testId="lab-program-sends" {...props} />;
@@ -255,6 +341,7 @@ function splitReplyParts(
     parts.push({
       id: `reply-${parts.length}`,
       name: valid[i].name,
+      roleDot: 'agent',
       code: lines.slice(start, end).join('\n'),
     });
   }
@@ -282,7 +369,7 @@ export function ClaudeRepliesBox({
   );
 }
 
-/** "The API refuses" (#161), in the style of today's "Not quite" box. */
+/** "The API refuses" (#161), styled calmly with inline backticks rendered as real `.prose-code` chips. */
 export function ApiErrorBox({
   code,
   why,
@@ -292,13 +379,20 @@ export function ApiErrorBox({
   why: string;
   boxRef?: Ref<HTMLDivElement>;
 }) {
+  const hasBackticks = /`[^`\n]+`/.test(code);
   return (
     <FeedbackBox tone="wrong" title="The API refuses" boxRef={boxRef}>
-      <code className="mt-1 block font-mono text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-code-ink">
-        {code}
-      </code>
+      {hasBackticks ? (
+        <p className="mt-1 text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-ink-body">
+          {renderBacktickChips(code)}
+        </p>
+      ) : (
+        <code className="mt-1 block font-mono text-note whitespace-pre-wrap [overflow-wrap:anywhere] text-code-ink">
+          {code}
+        </code>
+      )}
       {why && (
-        <span className="mt-1.5 block text-ink-body [&_.prose-code]:border-0 [&_.prose-code]:bg-transparent [&_.prose-code]:p-0">
+        <span className="mt-1.5 block text-ink-body">
           <InlineText text={why} />
         </span>
       )}
@@ -323,17 +417,29 @@ function StatusCallout({
   boxRef?: Ref<HTMLDivElement>;
   lineRef?: Ref<HTMLParagraphElement>;
 }) {
-  const { rail, icon, Icon } = {
-    right: { rail: 'border-l-ok', icon: 'text-ok', Icon: CheckCircle2 },
-    wrong: { rail: 'border-l-bad', icon: 'text-bad', Icon: XCircle },
-    neutral: { rail: 'border-l-line-strong', icon: 'text-ink-muted', Icon: CircleDot },
+  const { surface, icon, Icon } = {
+    right: {
+      surface: 'border-ok/35 bg-ok-soft',
+      icon: 'text-ok',
+      Icon: CheckCircle2,
+    },
+    wrong: {
+      surface: 'border-bad/40 bg-bad-soft',
+      icon: 'text-bad',
+      Icon: XCircle,
+    },
+    neutral: {
+      surface: 'border-line bg-raised',
+      icon: 'text-ink-muted',
+      Icon: CircleDot,
+    },
   }[tone];
   return (
     <div
       ref={boxRef}
       data-testid={testId}
       data-tone={tone}
-      className={`flex items-start gap-3 border-l-2 bg-surface px-3 py-2.5 forced-colors:border-l-[ButtonBorder] text-ui ${rail}`}
+      className={`flex items-start gap-3 rounded-xl border px-3.5 py-2.5 text-ui forced-colors:border-[ButtonBorder] ${surface}`}
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${icon}`} />
       <div className="min-w-0 max-w-[68ch] flex-1 break-words">
@@ -369,7 +475,7 @@ export function FeedbackBox({
       title={title}
       boxRef={boxRef}
     >
-      <div className="mt-1 text-ui text-ink-muted">{children}</div>
+      <div className="mt-1 text-ui text-ink-body">{children}</div>
     </StatusCallout>
   );
 }
@@ -402,7 +508,7 @@ export function ResultBox({
       lineRef={lineRef}
     >
       {why && (
-        <p className="mt-1 text-ink-muted">
+        <p className="mt-1 text-ink-body">
           <InlineText text={why} />
         </p>
       )}
@@ -420,7 +526,7 @@ export interface ResultRow {
 }
 
 /**
- * The rows under the result, in the style of the refund rules simulator (#162).
+ * The rows under the result, in the Apple Inset Grouped card language (#162).
  * Longer lists without details (such as #163 Step 4's seven families) render one line per row.
  */
 export function ResultRows({
@@ -441,7 +547,9 @@ export function ResultRows({
       ref={boxRef}
       data-testid="lab-rows"
       data-stale={stale ? 'true' : undefined}
-      className={`divide-y divide-line ${stale ? 'bg-surface-pane' : 'bg-surface'}`}
+      className={`overflow-hidden rounded-xl border border-line divide-y divide-line forced-colors:border-[ButtonBorder] ${
+        stale ? 'bg-surface-pane' : 'bg-surface shadow-[var(--shadow-card)]'
+      }`}
     >
       {rows.map(({ id, title, detail, outcome }) => {
         const isStaleOutcome = Boolean(outcome && stale);
@@ -462,14 +570,22 @@ export function ResultRows({
               ? 'text-ok'
               : 'text-bad';
         const changedBadge = outcome?.changed ? (
-          <span className="text-note font-medium text-ink-body @md:ml-auto">Changed</span>
+          <span
+            className={
+              isStaleOutcome
+                ? 'inline-flex items-center rounded-full border border-line bg-raised px-2 py-0 text-note font-normal text-ink-faint @md:ml-auto'
+                : 'inline-flex items-center rounded-full border border-accent/30 bg-selection px-2 py-0 text-note font-medium text-accent @md:ml-auto'
+            }
+          >
+            Changed
+          </span>
         ) : null;
         return (
           <li
             key={id}
             data-testid={`lab-row-${id}`}
             data-right={outcome ? String(outcome.right) : undefined}
-            className={`relative flex gap-2.5 px-3 text-ui ${
+            className={`relative flex gap-2.5 px-3.5 text-ui ${
               oneLine ? 'items-center py-2' : 'py-2.5'
             }${rail}`}
           >
@@ -545,13 +661,15 @@ export function LabTag({
   children: ReactNode;
 }) {
   const toneClass = {
-    right: 'font-semibold text-ok',
-    wrong: 'font-semibold text-bad',
-    plain: 'text-ink-muted',
-    repeat: 'text-ink-muted',
+    right: 'bg-ok-soft font-medium text-ok',
+    wrong: 'bg-bad-soft font-medium text-bad',
+    plain: 'bg-raised font-medium text-ink-muted',
+    repeat: 'bg-warn-soft font-medium text-warn',
   }[tone];
   return (
-    <span className={`inline-flex items-center gap-1 font-sans text-note ${toneClass}`}>
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-sans text-note ${toneClass}`}
+    >
       {tone === 'right' && <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />}
       {tone === 'wrong' && <XCircle aria-hidden="true" className="size-3.5 shrink-0" />}
       {tone === 'repeat' && <RotateCcw aria-hidden="true" className="size-3.5 shrink-0" />}
@@ -560,14 +678,23 @@ export function LabTag({
   );
 }
 
-/** "About 52,000 of 200,000 tokens" with the thin bar of the simulators under it (#169). */
+export interface SizeSegment {
+  id: string;
+  name: string;
+  tokens: number;
+  role: WidgetRoleKey;
+}
+
+/** "About 52,000 of 200,000 tokens" with a proportional color-coded segmented bar and 80% tick (#169). */
 export function SizeLine({
   tokens,
   limit,
+  segments,
   boxRef,
 }: {
   tokens: number;
   limit: number;
+  segments?: readonly SizeSegment[];
   boxRef?: Ref<HTMLDivElement>;
 }) {
   const safeLimit = limit > 0 ? limit : 1;
@@ -579,12 +706,15 @@ export function SizeLine({
   const percent = Math.max(0, Math.min(100, ratio * 100));
   const baseText = `About ${tokens.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} tokens`;
   const valueText = isOverLimit ? `${baseText} (over limit)` : baseText;
+  const activeSegments = (segments ?? []).filter((segment) => segment.tokens > 0);
+  const scaleDenom = isOverLimit ? Math.max(tokens, safeLimit) : safeLimit;
+
   return (
     <div
       ref={boxRef}
       data-testid="lab-size-line"
       data-over-limit={isOverLimit ? 'true' : undefined}
-      className="space-y-1.5"
+      className="space-y-1.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-[var(--shadow-card)] forced-colors:border-[ButtonBorder]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
@@ -594,7 +724,19 @@ export function SizeLine({
         >
           {baseText}
         </p>
-        {isOverLimit && <span className="text-note font-semibold text-bad">Over limit</span>}
+        {isOverLimit ? (
+          <span className="inline-flex items-center rounded-full bg-bad-soft px-2 py-0.5 text-note font-semibold text-bad">
+            Over limit
+          </span>
+        ) : (
+          <span
+            className={`text-note tabular-nums ${
+              isHigh ? 'font-medium text-warn' : 'text-ink-faint'
+            }`}
+          >
+            {Math.round(ratio * 100)}%
+          </span>
+        )}
       </div>
       <div
         role="progressbar"
@@ -603,13 +745,52 @@ export function SizeLine({
         aria-valuemax={safeLimit}
         aria-valuenow={clampedTokens}
         aria-valuetext={valueText}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-code-bg outline outline-line-strong forced-colors:outline-[ButtonBorder]"
+        className={`relative flex h-2.5 w-full overflow-hidden rounded-full bg-raised outline forced-colors:outline-[ButtonBorder] ${
+          isOverLimit ? 'outline-bad' : 'outline-line'
+        }`}
       >
-        <div
-          className={`h-full rounded-full forced-colors:bg-[Highlight] ${fillClass}`}
-          style={{ width: `${percent}%` }}
+        {activeSegments.length > 0 ? (
+          activeSegments.map((segment, index) => {
+            const segPercent = Math.max(0, Math.min(100, (segment.tokens / scaleDenom) * 100));
+            return (
+              <div
+                key={segment.id}
+                className={`h-full shrink-0 transition-[width] duration-200 forced-colors:bg-[Highlight] ${
+                  WIDGET_ROLE_META[segment.role].dotClass
+                }${index > 0 ? ' border-l border-surface' : ''}`}
+                style={{ width: `${segPercent}%` }}
+              />
+            );
+          })
+        ) : (
+          <div
+            className={`h-full rounded-full transition-[width] duration-200 forced-colors:bg-[Highlight] ${fillClass}`}
+            style={{ width: `${percent}%` }}
+          />
+        )}
+        <span
+          aria-hidden="true"
+          title="80% threshold"
+          className="pointer-events-none absolute inset-y-0 left-[80%] w-0.5 bg-warn forced-colors:bg-[CanvasText]"
         />
       </div>
+      {activeSegments.length > 0 && (
+        <ul
+          aria-label="Request size by part"
+          className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-note text-ink-muted tabular-nums"
+        >
+          {activeSegments.map((segment) => (
+            <li key={segment.id} className="inline-flex min-w-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full forced-colors:bg-[Highlight] ${WIDGET_ROLE_META[segment.role].dotClass}`}
+              />
+              <span className="truncate text-ink-body">{plainLabText(segment.name)}</span>
+              <span className="text-ink-faint">{segment.tokens.toLocaleString('en-US')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

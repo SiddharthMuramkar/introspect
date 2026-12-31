@@ -63,6 +63,10 @@ vi.mock('@/lib/content/projections', async (importOriginal) => {
 });
 
 import { generateMetadata as generateRootMetadata } from '@/app/layout';
+import renderOpenGraphImage, {
+  alt as openGraphImageAlt,
+  contentType as openGraphImageContentType,
+} from '@/app/opengraph-image';
 import { metadata as courseRouteMetadata } from '@/app/course/page';
 import { metadata as aboutExamRouteMetadata } from '@/app/course/overview/page';
 import { generateMetadata as generateLessonMetadata } from '@/app/lessons/[lessonId]/page';
@@ -198,13 +202,12 @@ describe('Issue #203 Section 4 — Architect Foundations single-course metadata,
       vercelEnv: 'preview',
     });
 
-    const altText = fs
-      .readFileSync(path.join(REPO_ROOT, 'src/app/opengraph-image.alt.txt'), 'utf8')
-      .trim();
-    const ogPngPath = path.join(REPO_ROOT, 'src/app/opengraph-image.png');
-    const ogPngHeader = fs.readFileSync(ogPngPath).subarray(0, 8);
+    const altText = openGraphImageAlt.trim();
+    const ogResponse = await renderOpenGraphImage();
+    const ogPngHeader = Buffer.from(await ogResponse.arrayBuffer()).subarray(0, 8);
     const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    const pngPresent = ogPngHeader.equals(pngSignature);
+    const pngPresent =
+      openGraphImageContentType === 'image/png' && ogPngHeader.equals(pngSignature);
 
     const lesson111Meta = await generateLessonMetadata({
       params: Promise.resolve({ lessonId: 'topic-1-1-lesson-1' }),
