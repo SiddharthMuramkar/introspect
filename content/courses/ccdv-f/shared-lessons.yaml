@@ -71,6 +71,8 @@ shared_lessons:
         this_exam_says: "Text that outsiders wrote, such as an email or a web page, goes in a `tool_result`, as JSON."
       - fact: review_rules_files
         this_exam_says: "Code Review, the service that checks pull requests, reads project-wide rules from CLAUDE.md and AGENTS.md, and review-only rules from REVIEW.md at the repository root plus added checks from REVIEW.md in most subfolders on a protected branch."
+      - fact: xml_tag_names_are_yours
+        this_exam_says: "Give each part of your own prompt a clear XML tag—such as <rubric>, <exclusions>, and <diff>—so Claude keeps your team's rules and diff apart; today's docs recommend passing text from strangers in a tool_result block as JSON rather than raw prompt text."
   - lesson_id: topic-4-1-lesson-2
     topic_id: ccdvf-prompts-and-data
     display_order: 2
