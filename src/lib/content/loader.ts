@@ -2,6 +2,32 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { z } from 'zod';
+import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/surface-ids';
+import {
+  getExamContract,
+  hasExamContract,
+  resolveHomeGuideMetadata,
+  type ExamContract,
+} from './exam-contracts';
+import { examOfId, normalizeExamCode, type ExamCode } from './exam-registry';
+import {
+  CopyCheckedFactSchema,
+  SharedLessonExamAnswersDocumentSchema,
+  SharedLessonsDocumentSchema,
+  applySharedLessonSentences,
+  buildCourseFitJson,
+  computeSharedLessonApprovalSha256,
+  isGuideSectionKey,
+  normalizeSharedLessonEntry,
+  normalizeSharedLessonExamAnswersMap,
+  stripHomeGuideFromCheckedFacts,
+  validateSharedLessonExamAnswerCoverage,
+  type AppliedSharedLessonResult,
+  type CopyCheckedFactDocument,
+  type CourseFitJson,
+  type NormalizedSharedLessonEntry,
+  type SharedLessonEntry,
+} from './shared-lessons';
 import {
   computeCanonicalSha256,
   computeItemContentSha256,
@@ -21,7 +47,10 @@ import {
   SyllabusSchema,
   TopicTestSchema,
   WidgetAssetSchema,
+  validateEntityIdForExam,
+  validateWidgetSurfaceKeyLength,
   type BlindSolveRecordDocument,
+  type ClosedEntityIdKind,
   type ContentApprovalDocument,
   type ExamWordEntryDocument,
   type GuideDifferenceEntryDocument,
@@ -72,11 +101,108 @@ export interface LoadedWidgetAsset {
   sourcePath: string;
 }
 
+/**
+ * A Shared Lesson copied into this exam's release (#207). The bundle's `lesson`, `assets` and
+ * `contentSha256` stay the unchanged Home Lesson; everything exam-specific lives here.
+ */
+export interface LoadedSharedLessonCopy {
+  /** `examOfId(lesson_id)`; always differs from the release's exam. */
+  homeExamId: ExamCode;
+  /** The normalized `shared-lessons` entry (placement, skills, sentences, guardrails). */
+  entry: SharedLessonEntry;
+  /** What publish stores in `lessons.course_fit_json`. */
+  courseFit: CourseFitJson;
+  /**
+   * The Home Lesson with `sentences` applied, `task_statement_ids` replaced by `entry.skills`,
+   * this exam's `topic_id`/`display_order`/`out_of_scope_guardrails`, and `checked_facts` reduced
+   * to the retained facts with Home-guide `sources`/`official_url` stripped (copy-aware shape).
+   * Use it for every check that reads Lesson text; never persist or hash it.
+   */
+  effectiveLesson: LessonDocument;
+  /** `checked_facts` ids removed by `fact: { leave_out: true }`. */
+  leftOutFactIds: string[];
+  /** Exact span-tracking output of `applySharedLessonSentences` for exam-mention scanning. */
+  appliedResult: AppliedSharedLessonResult;
+}
+
+export function buildLoadedSharedLessonCopy(params: {
+  homeExamId: ExamCode;
+  homeLesson: LessonDocument;
+  entry: SharedLessonEntry;
+  homeGuide: { docSlug: string; url: string | null };
+}): { sharedCopy: LoadedSharedLessonCopy; errors: string[] } {
+  const normalizedEntry = normalizeSharedLessonEntry(params.entry);
+  const applied = applySharedLessonSentences(params.homeLesson, normalizedEntry.sentences, {
+    mode: 'strict',
+  });
+  const errors = [...applied.errors];
+
+  let strippedFacts: CopyCheckedFactDocument[] | undefined;
+  if (params.homeLesson.checked_facts !== undefined) {
+    const rawRetained = applied.retainedFacts.map((r) => r.fact);
+    strippedFacts = stripHomeGuideFromCheckedFacts(rawRetained, {
+      homeGuideDocSlug: params.homeGuide.docSlug,
+      homeGuideUrl: params.homeGuide.url,
+    });
+    for (const fact of strippedFacts) {
+      const parsed = CopyCheckedFactSchema.safeParse(fact);
+      if (!parsed.success) {
+        const issues = parsed.error.issues
+          .map((i) => `${i.path.join('.')}: ${i.message}`)
+          .join('; ');
+        errors.push(
+          `Copied Lesson "${params.homeLesson.lesson_id}" checked_facts "${fact.id}" failed copy-aware validation: ${issues}`
+        );
+      }
+    }
+  }
+
+  const effectiveLesson: LessonDocument = {
+    ...applied.lesson,
+    topic_id: normalizedEntry.topic_id,
+    display_order: normalizedEntry.display_order,
+    task_statement_ids: [...normalizedEntry.skills],
+    out_of_scope_guardrails: [...(normalizedEntry.out_of_scope_guardrails ?? [])],
+    core_source_refs: applied.lesson.core_source_refs.filter(
+      (ref) => !isGuideSectionKey(ref.ref_value, params.homeGuide.docSlug)
+    ),
+    teaching_beats: applied.lesson.teaching_beats.map((beat) => ({
+      ...beat,
+      ...(beat.pinned_source_refs
+        ? {
+            pinned_source_refs: beat.pinned_source_refs.filter(
+              (key) => !isGuideSectionKey(key, params.homeGuide.docSlug)
+            ),
+          }
+        : {}),
+    })),
+    ...(strippedFacts !== undefined
+      ? {
+          checked_facts: strippedFacts as unknown as LessonDocument['checked_facts'],
+        }
+      : {}),
+  };
+
+  return {
+    sharedCopy: {
+      homeExamId: params.homeExamId,
+      entry: normalizedEntry,
+      courseFit: buildCourseFitJson(normalizedEntry),
+      effectiveLesson,
+      leftOutFactIds: applied.leftOutFactIds,
+      appliedResult: applied,
+    },
+    errors,
+  };
+}
+
 export interface LoadedLessonBundle {
   lesson: LessonDocument;
   assets: LoadedWidgetAsset[];
   contentSha256: string;
   sourcePath: string;
+  /** Set only on a Shared Lesson copy. */
+  sharedCopy?: LoadedSharedLessonCopy;
 }
 
 export interface LoadedContentRelease {
@@ -93,6 +219,12 @@ export interface LoadedContentRelease {
   guideDifferences?: GuideDifferenceEntryDocument[];
   examWords?: ExamWordEntryDocument[];
   questionDifferences?: Record<string, string>;
+  /** Normalized `shared-lessons` entries sorted by `lesson_id` (omitted when absent). */
+  sharedLessons?: NormalizedSharedLessonEntry[];
+  /** Canonical ID-only `entry_to_items` coverage map for `exam_answer: true` entries (omitted when absent). */
+  sharedLessonExamAnswers?: Record<string, string[]>;
+  /** Persisted DB `task_statements.learner_label` values (excluded from `syllabus` and `manifest_hash`). */
+  taskStatementLearnerLabels?: Record<string, string>;
 }
 
 export interface LoadContentReleaseOptions {
@@ -100,10 +232,16 @@ export interface LoadContentReleaseOptions {
   dir: string;
   /** Optional private graded-content directory containing topic-tests, mock-exams, approvals. */
   privateDir?: string;
+  /** Optional direct override for a Home exam's public content folder (`--home-public-dir`). */
+  homePublicDir?: string;
+  /** Optional override for the directory containing per-exam sibling course folders (`--courses-dir`). */
+  coursesDir?: string;
   /** Enforce exact-revision approval hashes for every Lesson (+ assets) and graded item (default true). */
   requireApprovals?: boolean;
   /** Validate ONLY public Course YAML (syllabus, lessons, widget assets), skipping private graded banks & approvals. */
   publicOnly?: boolean;
+  /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f` contract). */
+  examContractOverride?: ExamContract;
 }
 
 async function fileExists(targetPath: string): Promise<boolean> {
@@ -274,12 +412,168 @@ async function readAndParseYaml<TSchema extends z.ZodTypeAny>(
   return result.data;
 }
 
+async function dirExists(targetPath: string): Promise<boolean> {
+  try {
+    const stat = await fs.stat(targetPath);
+    return stat.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+interface HomeExamDiskCatalog {
+  homeExamId: ExamCode;
+  homeDir: string;
+  syllabus: SyllabusDocument;
+  lessonsById: Map<string, { lesson: LessonDocument; sourcePath: string }>;
+  assetsById: Map<string, LoadedWidgetAsset>;
+}
+
+async function resolveHomePublicDirOnDisk(params: {
+  homeExamId: ExamCode;
+  targetPublicDir: string;
+  homePublicDirOverride?: string;
+  coursesDirOverride?: string;
+}): Promise<string> {
+  const { homeExamId, targetPublicDir, homePublicDirOverride, coursesDirOverride } = params;
+  if (homePublicDirOverride) {
+    return path.resolve(homePublicDirOverride);
+  }
+  if (coursesDirOverride) {
+    const resolvedCoursesDir = path.resolve(coursesDirOverride);
+    if (homeExamId === 'ccar-f') {
+      const nestedCcarF = safeJoin(resolvedCoursesDir, 'ccar-f');
+      if (await fileExists(path.join(nestedCcarF, 'release-manifest.yaml'))) {
+        return nestedCcarF;
+      }
+      const parentOfCourses = path.dirname(resolvedCoursesDir);
+      if (await fileExists(path.join(parentOfCourses, 'release-manifest.yaml'))) {
+        return parentOfCourses;
+      }
+      return path.resolve('content');
+    }
+    return safeJoin(resolvedCoursesDir, homeExamId);
+  }
+
+  // Infer from #205 layout: `ccar-f` at `<root>`, non-`ccar-f` at `<root>/courses/<code>`
+  if (path.basename(path.dirname(targetPublicDir)) === 'courses') {
+    const inferredCoursesDir = path.dirname(targetPublicDir);
+    const inferredRootDir = path.dirname(inferredCoursesDir);
+    if (homeExamId === 'ccar-f') {
+      if (await fileExists(path.join(inferredRootDir, 'release-manifest.yaml'))) {
+        return inferredRootDir;
+      }
+    } else {
+      const siblingDir = safeJoin(inferredCoursesDir, homeExamId);
+      if (await fileExists(path.join(siblingDir, 'release-manifest.yaml'))) {
+        return siblingDir;
+      }
+    }
+  }
+
+  if (homeExamId === 'ccar-f') {
+    return path.resolve('content');
+  }
+  return path.resolve('content', 'courses', homeExamId);
+}
+
+async function loadHomeExamDiskCatalog(params: {
+  homeExamId: ExamCode;
+  targetPublicDir: string;
+  homePublicDirOverride?: string;
+  coursesDirOverride?: string;
+}): Promise<HomeExamDiskCatalog> {
+  const homeDir = await resolveHomePublicDirOnDisk(params);
+  if (!(await dirExists(homeDir))) {
+    throw new ContentValidationError(
+      `Home public content directory not found for "${params.homeExamId}": ${homeDir}`
+    );
+  }
+  const manifestCandidate = safeJoin(homeDir, 'release-manifest.yaml');
+  if (!(await fileExists(manifestCandidate))) {
+    throw new ContentValidationError(
+      `Home exam "${params.homeExamId}" release-manifest.yaml not found in ${homeDir}`
+    );
+  }
+  const manifestPath = await assertPathStrictlyContained(
+    homeDir,
+    'release-manifest.yaml',
+    `home:${params.homeExamId}:release-manifest.yaml`
+  );
+  const homeManifest = await readAndParseYaml(
+    manifestPath,
+    ReleaseManifestSchema,
+    `home:${params.homeExamId}:release-manifest`
+  );
+
+  const homeSyllabusPath = await resolveContentFilePath(
+    homeManifest.syllabus,
+    homeDir,
+    undefined,
+    false
+  );
+  const homeSyllabus = await readAndParseYaml(
+    homeSyllabusPath,
+    SyllabusSchema,
+    `home:${params.homeExamId}:${homeManifest.syllabus}`
+  );
+  const actualHomeExam = normalizeExamCode(homeSyllabus.exam_code);
+  if (actualHomeExam !== params.homeExamId) {
+    throw new ContentValidationError(
+      `Home public directory "${homeDir}" declares exam_code "${homeSyllabus.exam_code}" (normalized "${actualHomeExam}"), expected "${params.homeExamId}"`
+    );
+  }
+
+  const assetsById = new Map<string, LoadedWidgetAsset>();
+  for (const relAssetPath of homeManifest.widget_assets) {
+    const assetPath = await resolveContentFilePath(relAssetPath, homeDir, undefined, false);
+    const asset = await readAndParseYaml(
+      assetPath,
+      WidgetAssetSchema,
+      `home:${params.homeExamId}:${relAssetPath}`
+    );
+    assetsById.set(asset.asset_id, {
+      asset,
+      contentSha256: computeWidgetAssetSha256(asset as Record<string, unknown>),
+      sourcePath: `home:${params.homeExamId}:${relAssetPath}`,
+    });
+  }
+
+  const lessonsById = new Map<string, { lesson: LessonDocument; sourcePath: string }>();
+  for (const relLessonPath of homeManifest.lessons) {
+    const lessonPath = await resolveContentFilePath(relLessonPath, homeDir, undefined, false);
+    const lesson = await readAndParseYaml(
+      lessonPath,
+      LessonSchema,
+      `home:${params.homeExamId}:${relLessonPath}`
+    );
+    lessonsById.set(lesson.lesson_id, {
+      lesson,
+      sourcePath: `home:${params.homeExamId}:${relLessonPath}`,
+    });
+  }
+
+  return {
+    homeExamId: params.homeExamId,
+    homeDir,
+    syllabus: homeSyllabus,
+    lessonsById,
+    assetsById,
+  };
+}
+
 export async function loadContentRelease(
   options: LoadContentReleaseOptions
 ): Promise<LoadedContentRelease> {
   assertRelativePathHasNoEscape(options.dir, '--public-dir');
   if (options.privateDir) {
     assertRelativePathHasNoEscape(options.privateDir, '--private-dir');
+  }
+  if (options.homePublicDir) {
+    assertRelativePathHasNoEscape(options.homePublicDir, '--home-public-dir');
+  }
+  if (options.coursesDir) {
+    assertRelativePathHasNoEscape(options.coursesDir, '--courses-dir');
   }
   const publicDir = path.resolve(options.dir);
   const privateDir = options.privateDir ? path.resolve(options.privateDir) : undefined;
@@ -300,6 +594,16 @@ export async function loadContentRelease(
   // 1. Syllabus
   const syllabusPath = await resolveContentFilePath(manifest.syllabus, publicDir, privateDir, false);
   const syllabus = await readAndParseYaml(syllabusPath, SyllabusSchema, manifest.syllabus);
+  const examCode: ExamCode = normalizeExamCode(syllabus.exam_code);
+  const guideVersion = syllabus.exam_guide_version.trim();
+  const examContract: ExamContract | null =
+    options.examContractOverride &&
+    options.examContractOverride.examCode === examCode &&
+    options.examContractOverride.guideVersion === guideVersion
+      ? options.examContractOverride
+      : hasExamContract(examCode, guideVersion)
+        ? getExamContract(examCode, guideVersion)
+        : null;
 
   const topicById = new Map(syllabus.topics.map((t) => [t.topic_id, t]));
   const taskStatementById = new Map(
@@ -309,7 +613,20 @@ export async function loadContentRelease(
 
   // 2. Widget assets
   const assetsById = new Map<string, LoadedWidgetAsset>();
+  const stageSurfaceKeyOwner = new Map<string, string>();
+  const inlineSurfaceKeyOwner = new Map<string, string>();
   const crossIssues: string[] = [];
+
+  const checkClosedEntityId = (
+    kind: ClosedEntityIdKind,
+    id: string,
+    context: string
+  ) => {
+    const err = validateEntityIdForExam(kind, id, examCode);
+    if (err) {
+      crossIssues.push(`${context}: ${err}`);
+    }
+  };
 
   for (const relAssetPath of manifest.widget_assets) {
     const assetPath = await resolveContentFilePath(relAssetPath, publicDir, privateDir, false);
@@ -318,7 +635,46 @@ export async function loadContentRelease(
       crossIssues.push(`Duplicate widget asset_id "${asset.asset_id}"`);
       continue;
     }
+
+    checkClosedEntityId('widget_asset', asset.asset_id, `Widget asset "${asset.asset_id}"`);
+    checkClosedEntityId('lesson', asset.lesson_id, `Widget asset "${asset.asset_id}" lesson_id`);
+    if (asset.widget_kind === 'concept_check' && asset.twin_of_asset_id) {
+      checkClosedEntityId(
+        'widget_asset',
+        asset.twin_of_asset_id,
+        `Widget asset "${asset.asset_id}" twin_of_asset_id`
+      );
+    }
+
+    const surfaceLenErr = validateWidgetSurfaceKeyLength(asset.asset_id);
+    if (surfaceLenErr) {
+      crossIssues.push(surfaceLenErr);
+    }
+    const stageKey = makeStageSurfaceId(asset.asset_id);
+    const prevStageOwner = stageSurfaceKeyOwner.get(stageKey);
+    if (prevStageOwner && prevStageOwner !== asset.asset_id) {
+      crossIssues.push(
+        `Widget surface key collision: "${asset.asset_id}" and "${prevStageOwner}" both map to stage key "${stageKey}"`
+      );
+    } else {
+      stageSurfaceKeyOwner.set(stageKey, asset.asset_id);
+    }
+    const inlineKey = makeInlineSurfaceId(asset.asset_id);
+    const prevInlineOwner = inlineSurfaceKeyOwner.get(inlineKey);
+    if (prevInlineOwner && prevInlineOwner !== asset.asset_id) {
+      crossIssues.push(
+        `Widget surface key collision: "${asset.asset_id}" and "${prevInlineOwner}" both map to inline key "${inlineKey}"`
+      );
+    } else {
+      inlineSurfaceKeyOwner.set(inlineKey, asset.asset_id);
+    }
+
     for (const tsId of asset.task_statement_ids) {
+      checkClosedEntityId(
+        'task_statement',
+        tsId,
+        `Widget asset "${asset.asset_id}" task_statement_ids`
+      );
       if (!taskStatementById.has(tsId)) {
         crossIssues.push(
           `Widget asset "${asset.asset_id}" references unknown task_statement_id "${tsId}"`
@@ -338,10 +694,16 @@ export async function loadContentRelease(
   const lessonTopicById = new Map<string, string>();
   const lessonSlugs = new Set<string>();
   const referencedAssetIds = new Set<string>();
+  const topicDisplayOrderOwner = new Map<string, string>();
+  const sharedLessonIdSet = new Set<string>();
+  const normalizedSharedLessons: NormalizedSharedLessonEntry[] = [];
 
   for (const relLessonPath of manifest.lessons) {
     const lessonPath = await resolveContentFilePath(relLessonPath, publicDir, privateDir, false);
     const lesson = await readAndParseYaml(lessonPath, LessonSchema, relLessonPath);
+
+    checkClosedEntityId('lesson', lesson.lesson_id, `Lesson "${lesson.lesson_id}"`);
+    checkClosedEntityId('topic', lesson.topic_id, `Lesson "${lesson.lesson_id}" topic_id`);
 
     if (lessonIds.has(lesson.lesson_id)) {
       crossIssues.push(`Duplicate lesson_id "${lesson.lesson_id}"`);
@@ -353,15 +715,47 @@ export async function loadContentRelease(
       crossIssues.push(`Duplicate lesson slug "${lesson.slug}"`);
     }
     lessonSlugs.add(lesson.slug);
+    topicDisplayOrderOwner.set(
+      `${lesson.topic_id}::${lesson.display_order}`,
+      lesson.lesson_id
+    );
 
     const topic = topicById.get(lesson.topic_id);
     if (!topic) {
       crossIssues.push(`Lesson "${lesson.lesson_id}" references unknown topic_id "${lesson.topic_id}"`);
     }
     for (const tsId of lesson.task_statement_ids) {
+      checkClosedEntityId(
+        'task_statement',
+        tsId,
+        `Lesson "${lesson.lesson_id}" task_statement_ids`
+      );
       if (!taskStatementById.has(tsId)) {
         crossIssues.push(
           `Lesson "${lesson.lesson_id}" references unknown task_statement_id "${tsId}"`
+        );
+      }
+    }
+    for (const aid of lesson.widget_asset_ids) {
+      checkClosedEntityId(
+        'widget_asset',
+        aid,
+        `Lesson "${lesson.lesson_id}" widget_asset_ids`
+      );
+    }
+    for (const qid of lesson.quiz_asset_ids) {
+      checkClosedEntityId(
+        'widget_asset',
+        qid,
+        `Lesson "${lesson.lesson_id}" quiz_asset_ids`
+      );
+    }
+    for (const beat of lesson.teaching_beats) {
+      for (const aid of beat.asset_ids) {
+        checkClosedEntityId(
+          'widget_asset',
+          aid,
+          `Lesson "${lesson.lesson_id}" beat "${beat.beat_id}" asset_ids`
         );
       }
     }
@@ -556,6 +950,216 @@ export async function loadContentRelease(
     }
   }
 
+  // 3b. Shared Lessons (#207): copy unchanged Home Lessons & widgets from disk with exam-specific fit
+  if (manifest.shared_lessons) {
+    const sharedPath = await resolveContentFilePath(
+      manifest.shared_lessons,
+      publicDir,
+      privateDir,
+      false
+    );
+    const sharedDoc = await readAndParseYaml(
+      sharedPath,
+      SharedLessonsDocumentSchema,
+      manifest.shared_lessons
+    );
+    const sharedDocExam = normalizeExamCode(sharedDoc.exam);
+    if (sharedDocExam !== examCode) {
+      crossIssues.push(
+        `shared_lessons file declares exam "${sharedDoc.exam}" (normalized "${sharedDocExam}"), which does not match syllabus exam_code "${examCode}"`
+      );
+    }
+
+    const homeCatalogCache = new Map<ExamCode, HomeExamDiskCatalog>();
+    const getHomeCatalog = async (homeExamId: ExamCode): Promise<HomeExamDiskCatalog> => {
+      const cached = homeCatalogCache.get(homeExamId);
+      if (cached) return cached;
+      const loadedHome = await loadHomeExamDiskCatalog({
+        homeExamId,
+        targetPublicDir: publicDir,
+        homePublicDirOverride: options.homePublicDir,
+        coursesDirOverride: options.coursesDir,
+      });
+      homeCatalogCache.set(homeExamId, loadedHome);
+      return loadedHome;
+    };
+
+    for (const entry of sharedDoc.shared_lessons) {
+      const homeExamId = examOfId(entry.lesson_id);
+
+      checkClosedEntityId('topic', entry.topic_id, `Shared Lesson "${entry.lesson_id}" topic_id`);
+      if (!topicById.has(entry.topic_id)) {
+        crossIssues.push(
+          `Shared Lesson "${entry.lesson_id}" references unknown topic_id "${entry.topic_id}"`
+        );
+      }
+
+      const topicOrderKey = `${entry.topic_id}::${entry.display_order}`;
+      const existingOrderOwner = topicDisplayOrderOwner.get(topicOrderKey);
+      if (existingOrderOwner && existingOrderOwner !== entry.lesson_id) {
+        crossIssues.push(
+          `Shared Lesson "${entry.lesson_id}" display_order ${entry.display_order} collides with Lesson "${existingOrderOwner}" in topic_id "${entry.topic_id}"`
+        );
+      } else {
+        topicDisplayOrderOwner.set(topicOrderKey, entry.lesson_id);
+      }
+
+      for (const tsId of entry.skills) {
+        checkClosedEntityId(
+          'task_statement',
+          tsId,
+          `Shared Lesson "${entry.lesson_id}" skills`
+        );
+        if (!taskStatementById.has(tsId)) {
+          crossIssues.push(
+            `Shared Lesson "${entry.lesson_id}" references unknown task_statement_id "${tsId}" in skills`
+          );
+        }
+      }
+
+      for (const guardrail of entry.out_of_scope_guardrails ?? []) {
+        if (!outOfScopeRuleIds.has(guardrail.rule_id)) {
+          crossIssues.push(
+            `Shared Lesson "${entry.lesson_id}" guardrail references unknown out_of_scope_rule "${guardrail.rule_id}"`
+          );
+        }
+      }
+
+      if (lessonIds.has(entry.lesson_id)) {
+        crossIssues.push(
+          `Duplicate lesson_id "${entry.lesson_id}" across own and shared Lessons`
+        );
+        continue;
+      }
+
+      const homeCatalog = await getHomeCatalog(homeExamId);
+      const homeEntry = homeCatalog.lessonsById.get(entry.lesson_id);
+      if (!homeEntry) {
+        crossIssues.push(
+          `Shared Lesson "${entry.lesson_id}" not found in Home exam "${homeExamId}" (${homeCatalog.homeDir})`
+        );
+        continue;
+      }
+
+      const { lesson: homeLesson, sourcePath: homeSourcePath } = homeEntry;
+      const homeLessonIdErr = validateEntityIdForExam('lesson', homeLesson.lesson_id, homeExamId);
+      if (homeLessonIdErr) {
+        crossIssues.push(`Shared Lesson "${entry.lesson_id}": ${homeLessonIdErr}`);
+      }
+
+      if (lessonSlugs.has(homeLesson.slug)) {
+        crossIssues.push(
+          `Duplicate lesson slug "${homeLesson.slug}" (collides with Shared Lesson "${entry.lesson_id}")`
+        );
+      }
+      lessonSlugs.add(homeLesson.slug);
+
+      // Gather Home Lesson's unchanged widget assets, quiz assets, and quiz twins
+      const copiedAssets: LoadedWidgetAsset[] = [];
+      const seenCopiedAssetIds = new Set<string>();
+      const registerCopiedAsset = (loadedAsset: LoadedWidgetAsset) => {
+        const aid = loadedAsset.asset.asset_id;
+        if (seenCopiedAssetIds.has(aid)) return;
+        seenCopiedAssetIds.add(aid);
+
+        const assetIdErr = validateEntityIdForExam('widget_asset', aid, homeExamId);
+        if (assetIdErr) {
+          crossIssues.push(`Shared Lesson "${entry.lesson_id}" asset "${aid}": ${assetIdErr}`);
+        }
+        if (assetsById.has(aid)) {
+          crossIssues.push(
+            `Copied widget asset_id "${aid}" from Shared Lesson "${entry.lesson_id}" collides with an own widget asset`
+          );
+        }
+        const surfaceLenErr = validateWidgetSurfaceKeyLength(aid);
+        if (surfaceLenErr) {
+          crossIssues.push(surfaceLenErr);
+        }
+        const stageKey = makeStageSurfaceId(aid);
+        const prevStageOwner = stageSurfaceKeyOwner.get(stageKey);
+        if (prevStageOwner && prevStageOwner !== aid) {
+          crossIssues.push(
+            `Widget surface key collision: "${aid}" and "${prevStageOwner}" both map to stage key "${stageKey}"`
+          );
+        } else {
+          stageSurfaceKeyOwner.set(stageKey, aid);
+        }
+        const inlineKey = makeInlineSurfaceId(aid);
+        const prevInlineOwner = inlineSurfaceKeyOwner.get(inlineKey);
+        if (prevInlineOwner && prevInlineOwner !== aid) {
+          crossIssues.push(
+            `Widget surface key collision: "${aid}" and "${prevInlineOwner}" both map to inline key "${inlineKey}"`
+          );
+        } else {
+          inlineSurfaceKeyOwner.set(inlineKey, aid);
+        }
+
+        copiedAssets.push(loadedAsset);
+      };
+
+      for (const assetId of [...homeLesson.widget_asset_ids, ...homeLesson.quiz_asset_ids]) {
+        const loadedAsset = homeCatalog.assetsById.get(assetId);
+        if (!loadedAsset) {
+          crossIssues.push(
+            `Shared Lesson "${entry.lesson_id}" references missing Home widget asset "${assetId}" in "${homeExamId}"`
+          );
+          continue;
+        }
+        if (loadedAsset.asset.lesson_id !== homeLesson.lesson_id) {
+          crossIssues.push(
+            `Home widget asset "${assetId}" declares lesson_id "${loadedAsset.asset.lesson_id}" but is referenced by Shared Lesson "${entry.lesson_id}"`
+          );
+        }
+        registerCopiedAsset(loadedAsset);
+      }
+
+      const homeQuizIdSet = new Set(homeLesson.quiz_asset_ids);
+      for (const loadedAsset of homeCatalog.assetsById.values()) {
+        if (loadedAsset.asset.lesson_id !== homeLesson.lesson_id) continue;
+        if (loadedAsset.asset.widget_kind !== 'concept_check') continue;
+        if (!loadedAsset.asset.twin_of_asset_id) continue;
+        if (!homeQuizIdSet.has(loadedAsset.asset.twin_of_asset_id)) continue;
+        registerCopiedAsset(loadedAsset);
+      }
+
+      const homeGuide = resolveHomeGuideMetadata(
+        homeExamId,
+        homeCatalog.syllabus.exam_guide_version
+      );
+      const built = buildLoadedSharedLessonCopy({
+        homeExamId,
+        homeLesson,
+        entry,
+        homeGuide,
+      });
+      crossIssues.push(...built.errors);
+
+      // Keep Home's unchanged Lesson bundle SHA-256 in `contentSha256`
+      const homeContentSha256 = computeLessonBundleSha256(
+        homeLesson as Record<string, unknown>,
+        copiedAssets.map((a) => a.asset)
+      );
+
+      lessonIds.add(entry.lesson_id);
+      lessonTopicById.set(entry.lesson_id, entry.topic_id);
+      sharedLessonIdSet.add(entry.lesson_id);
+      normalizedSharedLessons.push(built.sharedCopy.entry);
+
+      lessons.push({
+        lesson: homeLesson,
+        assets: copiedAssets,
+        contentSha256: homeContentSha256,
+        sourcePath: homeSourcePath,
+        sharedCopy: built.sharedCopy,
+      });
+    }
+  }
+
+  const checkLessonRefId = (id: string, context: string) => {
+    if (sharedLessonIdSet.has(id)) return;
+    checkClosedEntityId('lesson', id, context);
+  };
+
   // 4. Topic Tests & Mock Exams
   const formIds = new Set<string>();
   const stableFormIds = new Set<string>();
@@ -571,6 +1175,40 @@ export async function loadContentRelease(
     contextLabel: string,
     allowedTopicTaskStatements?: Set<string>
   ) => {
+    checkClosedEntityId('item', item.item_id, `${contextLabel} item_id`);
+    if (item.supersedes) {
+      checkClosedEntityId(
+        'item',
+        item.supersedes.item_id,
+        `${contextLabel} item "${item.item_id}" supersedes.item_id`
+      );
+    }
+    if (item.slot_id) {
+      checkClosedEntityId(
+        'slot',
+        item.slot_id,
+        `${contextLabel} item "${item.item_id}" slot_id`
+      );
+    }
+    checkClosedEntityId(
+      'task_statement',
+      item.primary_task_statement_id,
+      `${contextLabel} item "${item.item_id}" primary_task_statement_id`
+    );
+    for (const secId of item.secondary_task_statement_ids) {
+      checkClosedEntityId(
+        'task_statement',
+        secId,
+        `${contextLabel} item "${item.item_id}" secondary_task_statement_ids`
+      );
+    }
+    for (const step of item.teaching_steps ?? []) {
+      checkLessonRefId(
+        step.lesson_id,
+        `${contextLabel} item "${item.item_id}" teaching_steps.lesson_id`
+      );
+    }
+
     if (globalItemIds.has(item.item_id)) {
       crossIssues.push(`Duplicate item_id "${item.item_id}" (${contextLabel})`);
     }
@@ -603,6 +1241,20 @@ export async function loadContentRelease(
   for (const relTestPath of publicOnly ? [] : manifest.topic_tests) {
     const testPath = await resolveContentFilePath(relTestPath, publicDir, privateDir, true);
     const tt = await readAndParseYaml(testPath, TopicTestSchema, relTestPath);
+
+    checkClosedEntityId('topic_test', tt.form_id, `Topic Test "${tt.form_id}" form_id`);
+    checkClosedEntityId(
+      'topic_test',
+      tt.stable_form_id,
+      `Topic Test "${tt.form_id}" stable_form_id`
+    );
+    checkClosedEntityId('topic', tt.topic_id, `Topic Test "${tt.form_id}" topic_id`);
+    if (tt.after_lesson_id !== undefined) {
+      checkLessonRefId(
+        tt.after_lesson_id,
+        `Topic Test "${tt.form_id}" after_lesson_id`
+      );
+    }
 
     if (formIds.has(tt.form_id)) crossIssues.push(`Duplicate form_id "${tt.form_id}"`);
     formIds.add(tt.form_id);
@@ -643,10 +1295,25 @@ export async function loadContentRelease(
     topicTests.push(tt);
   }
 
+  const hasGradedManifestForms =
+    !publicOnly && (manifest.topic_tests.length > 0 || manifest.mock_exams.length > 0);
+  if (hasGradedManifestForms && !examContract) {
+    crossIssues.push(
+      `No registered Exam contract for (${examCode}, ${guideVersion}); non-public-only graded content requires a registered Exam contract`
+    );
+  }
+
   const mockExams: ResolvedMockExamDocument[] = [];
   for (const relMockPath of publicOnly ? [] : manifest.mock_exams) {
     const mockPath = await resolveContentFilePath(relMockPath, publicDir, privateDir, true);
     const mockManifest = await readAndParseYaml(mockPath, MockExamManifestSchema, relMockPath);
+
+    checkClosedEntityId('mock_exam', mockManifest.form_id, `Mock Exam "${mockManifest.form_id}" form_id`);
+    checkClosedEntityId(
+      'mock_exam',
+      mockManifest.stable_form_id,
+      `Mock Exam "${mockManifest.form_id}" stable_form_id`
+    );
 
     if (formIds.has(mockManifest.form_id)) {
       crossIssues.push(`Duplicate form_id "${mockManifest.form_id}"`);
@@ -661,56 +1328,100 @@ export async function loadContentRelease(
     }
     formSlugs.add(mockManifest.slug);
 
-    const mockBaseDir = path.dirname(mockPath);
-    const resolvedScenarios: MockScenarioDocument[] = [];
+    if (examContract) {
+      if (examContract.mockShape.scenariosEnabled && !mockManifest.scenarios) {
+        crossIssues.push(
+          `Mock Exam "${mockManifest.form_id}" declares flat items, but Exam contract (${examCode}, ${guideVersion}) requires Scenarios (scenariosEnabled=true)`
+        );
+      } else if (!examContract.mockShape.scenariosEnabled && !mockManifest.items) {
+        crossIssues.push(
+          `Mock Exam "${mockManifest.form_id}" declares scenarios, but Exam contract (${examCode}, ${guideVersion}) requires flat items (scenariosEnabled=false)`
+        );
+      }
+      const expectedTimeLimitSeconds = examContract.mockShape.timeLimitMinutes * 60;
+      if (mockManifest.time_limit_seconds !== expectedTimeLimitSeconds) {
+        crossIssues.push(
+          `Mock Exam "${mockManifest.form_id}" declares time_limit_seconds=${mockManifest.time_limit_seconds}, but Exam contract (${examCode}, ${guideVersion}) requires ${expectedTimeLimitSeconds} seconds (${examContract.mockShape.timeLimitMinutes} minutes)`
+        );
+      }
+    }
 
-    for (const scenarioRef of mockManifest.scenarios) {
-      let scenario: MockScenarioDocument;
-      if (typeof scenarioRef === 'string') {
-        const scenarioCandidate = safeJoin(mockBaseDir, scenarioRef);
-        if (!(await fileExists(scenarioCandidate))) {
-          throw new ContentValidationError(
-            `Mock Exam "${mockManifest.form_id}" scenario file not found: ${scenarioRef}`
+    const { scenarios: rawScenarios, items: rawFlatItems, ...manifestRest } = mockManifest;
+
+    if (rawScenarios) {
+      const mockBaseDir = path.dirname(mockPath);
+      const resolvedScenarios: MockScenarioDocument[] = [];
+
+      for (const scenarioRef of rawScenarios) {
+        let scenario: MockScenarioDocument;
+        if (typeof scenarioRef === 'string') {
+          const scenarioCandidate = safeJoin(mockBaseDir, scenarioRef);
+          if (!(await fileExists(scenarioCandidate))) {
+            throw new ContentValidationError(
+              `Mock Exam "${mockManifest.form_id}" scenario file not found: ${scenarioRef}`
+            );
+          }
+          const scenarioPath = await assertPathStrictlyContained(
+            mockBaseDir,
+            scenarioRef,
+            `${relMockPath}:${scenarioRef}`
           );
+          scenario = await readAndParseYaml(
+            scenarioPath,
+            MockScenarioSchema,
+            `${relMockPath}:${scenarioRef}`
+          );
+        } else {
+          scenario = scenarioRef;
         }
-        const scenarioPath = await assertPathStrictlyContained(
-          mockBaseDir,
-          scenarioRef,
-          `${relMockPath}:${scenarioRef}`
+
+        checkClosedEntityId(
+          'scenario',
+          scenario.scenario_id,
+          `Mock Exam "${mockManifest.form_id}" scenario_id`
         );
-        scenario = await readAndParseYaml(
-          scenarioPath,
-          MockScenarioSchema,
-          `${relMockPath}:${scenarioRef}`
-        );
-      } else {
-        scenario = scenarioRef;
+        if (scenarioIds.has(scenario.scenario_id)) {
+          crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
+        }
+        scenarioIds.add(scenario.scenario_id);
+        scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
+
+        for (const item of scenario.items) {
+          if (item.status === 'active' && item.slot_id) {
+            if (globalActiveSlotIds.has(item.slot_id)) {
+              crossIssues.push(
+                `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id}/${scenario.scenario_id})`
+              );
+            }
+            globalActiveSlotIds.add(item.slot_id);
+          }
+          validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
+        }
+        resolvedScenarios.push(scenario);
       }
 
-      if (scenarioIds.has(scenario.scenario_id)) {
-        crossIssues.push(`Duplicate scenario_id "${scenario.scenario_id}"`);
-      }
-      scenarioIds.add(scenario.scenario_id);
-      scenarioHashes.set(scenario.scenario_id, computeScenarioContentSha256(scenario));
-
-      for (const item of scenario.items) {
+      mockExams.push({
+        ...manifestRest,
+        scenarios: resolvedScenarios,
+      });
+    } else if (rawFlatItems) {
+      for (const item of rawFlatItems) {
         if (item.status === 'active' && item.slot_id) {
           if (globalActiveSlotIds.has(item.slot_id)) {
             crossIssues.push(
-              `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id}/${scenario.scenario_id})`
+              `Duplicate active slot_id "${item.slot_id}" across assessment items (Mock Exam ${mockManifest.form_id})`
             );
           }
           globalActiveSlotIds.add(item.slot_id);
         }
-        validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}/${scenario.scenario_id}`);
+        validateGradedItemCrossRefs(item, `Mock Exam ${mockManifest.form_id}`);
       }
-      resolvedScenarios.push(scenario);
-    }
 
-    mockExams.push({
-      ...mockManifest,
-      scenarios: resolvedScenarios,
-    });
+      mockExams.push({
+        ...manifestRest,
+        items: rawFlatItems,
+      });
+    }
   }
 
   // 4b. Guide differences (#187), Exam words (#188), and server-only question_differences mapping
@@ -730,10 +1441,41 @@ export async function loadContentRelease(
     );
     guideDifferences = diffDoc.differences;
 
+    for (const domainEntry of diffDoc.domains ?? []) {
+      checkClosedEntityId(
+        'domain',
+        domainEntry.domain_id,
+        `Guide differences domains entry "${domainEntry.domain_id}"`
+      );
+    }
+    for (const watched of diffDoc.new_watched_urls ?? []) {
+      for (const diffId of watched.diff_ids) {
+        checkClosedEntityId(
+          'guide_difference',
+          diffId,
+          `Guide differences new_watched_urls diff_id "${diffId}"`
+        );
+      }
+    }
+
     for (const diff of guideDifferences) {
-      if (!taskStatementById.has(diff.exam_objective)) {
+      checkClosedEntityId('guide_difference', diff.id, `Guide difference "${diff.id}" id`);
+      checkClosedEntityId('domain', diff.domain_id, `Guide difference "${diff.id}" domain_id`);
+      checkClosedEntityId(
+        'task_statement',
+        diff.exam_objective,
+        `Guide difference "${diff.id}" exam_objective`
+      );
+      checkLessonRefId(diff.lesson_id, `Guide difference "${diff.id}" lesson_id`);
+
+      const objectiveTs = taskStatementById.get(diff.exam_objective);
+      if (!objectiveTs) {
         crossIssues.push(
           `Guide difference "${diff.id}" references unknown exam_objective "${diff.exam_objective}"`
+        );
+      } else if (diff.domain_id !== objectiveTs.domain_id) {
+        crossIssues.push(
+          `Guide difference "${diff.id}" declares domain_id "${diff.domain_id}" but exam_objective "${diff.exam_objective}" belongs to "${objectiveTs.domain_id}"`
         );
       }
       const lesson = lessonById.get(diff.lesson_id);
@@ -772,6 +1514,8 @@ export async function loadContentRelease(
     examWords = wordsDoc.entries;
 
     for (const entry of examWords) {
+      checkClosedEntityId('exam_word', entry.id, `Exam word "${entry.id}" id`);
+      checkLessonRefId(entry.lesson_id, `Exam word "${entry.id}" lesson_id`);
       const lesson = lessonById.get(entry.lesson_id);
       if (!lesson) {
         crossIssues.push(
@@ -825,6 +1569,12 @@ export async function loadContentRelease(
       questionDifferences = qDiffDoc.item_to_diff;
       const diffIdSet = new Set(guideDifferences.map((d) => d.id));
       for (const [itemId, diffId] of Object.entries(questionDifferences)) {
+        checkClosedEntityId('item', itemId, `Question difference mapping item_id "${itemId}"`);
+        checkClosedEntityId(
+          'guide_difference',
+          diffId,
+          `Question difference mapping diff_id "${diffId}"`
+        );
         if (!diffIdSet.has(diffId)) {
           crossIssues.push(
             `Question difference mapping for "${itemId}" references unknown diff_id "${diffId}"`
@@ -834,6 +1584,63 @@ export async function loadContentRelease(
           crossIssues.push(
             `Question difference mapping references unknown graded item_id "${itemId}"`
           );
+        }
+      }
+    }
+  }
+
+  let sharedLessonExamAnswers: Record<string, string[]> | undefined;
+  if (!publicOnly && manifest.shared_lesson_exam_answers) {
+    let answersPath: string | null = null;
+    if (manifest.shared_lesson_exam_answers.startsWith('private:') && !privateDir) {
+      if (requireApprovals) {
+        throw new ContentValidationError(
+          `Manifest references private path "${manifest.shared_lesson_exam_answers}" but no --private-dir was provided`
+        );
+      }
+    } else {
+      answersPath = await resolveContentFilePath(
+        manifest.shared_lesson_exam_answers,
+        publicDir,
+        privateDir,
+        true
+      );
+    }
+
+    if (answersPath) {
+      const answersDoc = await readAndParseYaml(
+        answersPath,
+        SharedLessonExamAnswersDocumentSchema,
+        manifest.shared_lesson_exam_answers
+      );
+      sharedLessonExamAnswers = normalizeSharedLessonExamAnswersMap(answersDoc.entry_to_items);
+
+      const activeTopicTestItemIds = new Set<string>();
+      for (const tt of topicTests) {
+        for (const item of tt.items) {
+          if (item.status === 'active') {
+            activeTopicTestItemIds.add(item.item_id);
+          }
+        }
+      }
+      for (const [entryKey, itemIds] of Object.entries(sharedLessonExamAnswers)) {
+        for (const itemId of itemIds) {
+          checkClosedEntityId(
+            'item',
+            itemId,
+            `shared_lesson_exam_answers "${entryKey}" item_id`
+          );
+        }
+      }
+      const coverageIssues = validateSharedLessonExamAnswerCoverage({
+        sharedLessons: normalizedSharedLessons,
+        entryToItems: sharedLessonExamAnswers,
+        activeTopicTestItemIds,
+        uncoveredSeverity: 'warning',
+      });
+      for (const issue of coverageIssues) {
+        if (issue.severity === 'blocker') {
+          crossIssues.push(issue.message);
         }
       }
     }
@@ -875,6 +1682,22 @@ export async function loadContentRelease(
 
   if (requireApprovals) {
     for (const lessonBundle of lessons) {
+      if (lessonBundle.sharedCopy) {
+        const expectedHash = computeSharedLessonApprovalSha256(lessonBundle.sharedCopy.entry);
+        const key = `shared_lesson:${lessonBundle.lesson.lesson_id}`;
+        const approval = approvalByKey.get(key);
+        if (!approval) {
+          crossIssues.push(
+            `Missing exact-revision approval for ${key} (expected content_sha256=${expectedHash})`
+          );
+        } else if (approval.content_sha256 !== expectedHash) {
+          crossIssues.push(
+            `Approval content_sha256 hash mismatch for ${key}: ledger=${approval.content_sha256}, computed=${expectedHash}`
+          );
+        }
+        continue;
+      }
+
       const key = `lesson:${lessonBundle.lesson.lesson_id}`;
       const approval = approvalByKey.get(key);
       if (!approval) {
@@ -973,7 +1796,26 @@ export async function loadContentRelease(
           })),
         }
       : {}),
+    ...(normalizedSharedLessons.length > 0
+      ? {
+          shared_lessons: [...normalizedSharedLessons].sort((a, b) =>
+            a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
+          ),
+        }
+      : {}),
+    ...(sharedLessonExamAnswers && Object.keys(sharedLessonExamAnswers).length > 0
+      ? {
+          shared_lesson_exam_answers: sharedLessonExamAnswers,
+        }
+      : {}),
   });
+
+  const sortedSharedLessons =
+    normalizedSharedLessons.length > 0
+      ? [...normalizedSharedLessons].sort((a, b) =>
+          a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
+        )
+      : undefined;
 
   return {
     manifest,
@@ -989,5 +1831,7 @@ export async function loadContentRelease(
     guideDifferences,
     examWords,
     questionDifferences,
+    ...(sortedSharedLessons ? { sharedLessons: sortedSharedLessons } : {}),
+    ...(sharedLessonExamAnswers ? { sharedLessonExamAnswers } : {}),
   };
 }

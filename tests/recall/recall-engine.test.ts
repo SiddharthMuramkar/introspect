@@ -394,11 +394,11 @@ describe('Recall questions engine (#184)', () => {
     });
 
     // Day 1: not due yet
-    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() })).dueCount).toBe(0);
+    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
 
     // Day 2 (+1d): due!
     clock.set('2026-06-02T14:00:00.000Z');
-    const day2Summary = await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() });
+    const day2Summary = await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(day2Summary).toEqual({
       dueCount: 1,
       remainingCount: 1,
@@ -406,13 +406,14 @@ describe('Recall questions engine (#184)', () => {
       completedToday: false,
     });
 
-    const day2Session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const day2Session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(day2Session).not.toBeNull();
     expect(day2Session!.questions).toHaveLength(1);
     // Answer RIGHT on Day 2 -> moves to +7d (Day 9)
     await recordRecallSurfaceAnswer({
       sessionId: day2Session!.sessionId,
       learnerId: learner.id,
+      examId: 'ccar-f',
       surfaceId: day2Session!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
@@ -421,17 +422,18 @@ describe('Recall questions engine (#184)', () => {
     // Days 3..8: not due
     for (let day = 3; day <= 8; day += 1) {
       clock.set(`2026-06-${String(day).padStart(2, '0')}T14:00:00.000Z`);
-      const s = await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() });
+      const s = await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
       expect(s.dueCount).toBe(0);
     }
 
     // Day 9 (+7d): due again!
     clock.set('2026-06-09T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() })).dueCount).toBe(1);
-    const day9Session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(1);
+    const day9Session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: day9Session!.sessionId,
       learnerId: learner.id,
+      examId: 'ccar-f',
       surfaceId: day9Session!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
@@ -440,7 +442,7 @@ describe('Recall questions engine (#184)', () => {
     // Days 10..16: done, never reappears
     for (let day = 10; day <= 16; day += 1) {
       clock.set(`2026-06-${String(day).padStart(2, '0')}T14:00:00.000Z`);
-      const s = await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() });
+      const s = await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
       expect(s.dueCount).toBe(0);
     }
 
@@ -456,10 +458,11 @@ describe('Recall questions engine (#184)', () => {
     });
 
     clock.set('2026-06-02T14:00:00.000Z');
-    const b2 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const b2 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: b2!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: b2!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
@@ -467,10 +470,11 @@ describe('Recall questions engine (#184)', () => {
 
     // Miss on Day 9 -> back on Day 10
     clock.set('2026-06-09T14:00:00.000Z');
-    const b9 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const b9 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: b9!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: b9!.questions[0].surfaceId,
       isCorrect: false,
       now: clock.now(),
@@ -478,7 +482,7 @@ describe('Recall questions engine (#184)', () => {
 
     // Verify deterministic non-repeating option shuffle on Day 10
     clock.set('2026-06-10T14:00:00.000Z');
-    const b10 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const b10 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     expect(b10).not.toBeNull();
     const order9 = (b9!.surfaces[0].state as { options: Array<{ id: string }> }).options.map((o) => o.id);
     const order10 = (b10!.surfaces[0].state as { options: Array<{ id: string }> }).options.map((o) => o.id);
@@ -487,25 +491,27 @@ describe('Recall questions engine (#184)', () => {
     await recordRecallSurfaceAnswer({
       sessionId: b10!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: b10!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
     });
 
     clock.set('2026-06-16T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, now: clock.now() })).dueCount).toBe(0);
+    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
 
     clock.set('2026-06-17T14:00:00.000Z');
-    const b17 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const b17 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: b17!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: b17!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
     });
     clock.set('2026-06-25T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, now: clock.now() })).dueCount).toBe(0);
+    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
   });
 
   it('surfaces a mistake-free finished lesson 7 days later (single confirmation or +1d -> +7d on miss)', async () => {
@@ -522,23 +528,24 @@ describe('Recall questions engine (#184)', () => {
     // Days 1..7: not due
     for (let day = 1; day <= 7; day += 1) {
       clock.set(`2026-06-${String(day).padStart(2, '0')}T14:00:00.000Z`);
-      expect((await getCourseHomeRecallSummary({ learnerId: learnerA.id, now: clock.now() })).dueCount).toBe(0);
+      expect((await getCourseHomeRecallSummary({ learnerId: learnerA.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
     }
 
     // Day 8 (+7d): due! Right -> done immediately
     clock.set('2026-06-08T14:00:00.000Z');
-    const s8 = await getOrCreateDailyRecallSession({ learnerId: learnerA.id, now: clock.now() });
+    const s8 = await getOrCreateDailyRecallSession({ learnerId: learnerA.id, examId: 'ccar-f', now: clock.now() });
     expect(s8!.questions).toHaveLength(1);
     await recordRecallSurfaceAnswer({
       sessionId: s8!.sessionId,
       learnerId: learnerA.id,
+      examId: 'ccar-f',
       surfaceId: s8!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
     });
     for (let day = 9; day <= 17; day += 1) {
       clock.set(`2026-06-${String(day).padStart(2, '0')}T14:00:00.000Z`);
-      expect((await getCourseHomeRecallSummary({ learnerId: learnerA.id, now: clock.now() })).dueCount).toBe(0);
+      expect((await getCourseHomeRecallSummary({ learnerId: learnerA.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
     }
 
     // Separate learner misses on Day 8 -> back Day 9 -> right -> due Day 16 -> right -> done
@@ -550,36 +557,39 @@ describe('Recall questions engine (#184)', () => {
       [learnerB.id, clock.now()]
     );
     clock.set('2026-06-08T14:00:00.000Z');
-    const bm8 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const bm8 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: bm8!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: bm8!.questions[0].surfaceId,
       isCorrect: false,
       now: clock.now(),
     });
     clock.set('2026-06-09T14:00:00.000Z');
-    const bm9 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const bm9 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: bm9!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: bm9!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
     });
     clock.set('2026-06-15T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, now: clock.now() })).dueCount).toBe(0);
+    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
     clock.set('2026-06-16T14:00:00.000Z');
-    const bm16 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, now: clock.now() });
+    const bm16 = await getOrCreateDailyRecallSession({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: bm16!.sessionId,
       learnerId: learnerB.id,
+      examId: 'ccar-f',
       surfaceId: bm16!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
     });
     clock.set('2026-06-24T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, now: clock.now() })).dueCount).toBe(0);
+    expect((await getCourseHomeRecallSummary({ learnerId: learnerB.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
   });
 
   it('caps daily recall at 5, puts missed before lesson_review oldest first, freezes daily set, and handles >5/day overflow', async () => {
@@ -618,11 +628,11 @@ describe('Recall questions engine (#184)', () => {
     }
 
     clock.set('2026-06-02T14:00:00.000Z');
-    const summary = await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() });
+    const summary = await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(summary.dueCount).toBe(5);
     expect(summary.remainingCount).toBe(5);
 
-    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(session).not.toBeNull();
     expect(session!.questions).toHaveLength(5);
 
@@ -652,6 +662,7 @@ describe('Recall questions engine (#184)', () => {
       const reveal = await recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: q.surfaceId,
         isCorrect: true,
         now: clock.now(),
@@ -669,13 +680,13 @@ describe('Recall questions engine (#184)', () => {
     expect(revealedLessonIds[4]).toBe('topic-3-1-lesson-1');
 
     // No 6th question appears today after answering all 5!
-    const afterSummary = await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() });
+    const afterSummary = await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(afterSummary.remainingCount).toBe(0);
     expect(afterSummary.completedToday).toBe(true);
 
     // Remaining 2 lesson reviews roll over to Day 3!
     clock.set('2026-06-03T14:00:00.000Z');
-    const day3Session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const day3Session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(day3Session!.questions).toHaveLength(2);
   });
 
@@ -716,7 +727,7 @@ describe('Recall questions engine (#184)', () => {
     });
 
     clock.set('2026-06-02T14:00:00.000Z');
-    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(session!.questions).toHaveLength(2);
 
     const rowsRes = await dbQuery<{ preferred_quiz_asset_id: string }>(
@@ -736,6 +747,7 @@ describe('Recall questions engine (#184)', () => {
       recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: session!.questions[0].surfaceId,
         isCorrect: true,
         now: clock.now(),
@@ -743,6 +755,7 @@ describe('Recall questions engine (#184)', () => {
       recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: session!.questions[0].surfaceId,
         isCorrect: false,
         now: clock.now(),
@@ -803,6 +816,7 @@ describe('Recall questions engine (#184)', () => {
     clock.set('2026-06-08T14:00:00.000Z');
     const summaryFresh = await getCourseHomeRecallSummary({
       learnerId: learnerFresh.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(summaryFresh.dueCount).toBe(1);
@@ -844,6 +858,7 @@ describe('Recall questions engine (#184)', () => {
     );
     const summaryDone = await getCourseHomeRecallSummary({
       learnerId: learnerDone.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(summaryDone.dueCount).toBe(0);
@@ -873,6 +888,7 @@ describe('Recall questions engine (#184)', () => {
     );
     const summaryWaiting = await getCourseHomeRecallSummary({
       learnerId: learnerWaiting.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(summaryWaiting.dueCount).toBe(0);
@@ -911,7 +927,7 @@ describe('Recall questions engine (#184)', () => {
     );
 
     clock.set('2026-06-09T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() })).dueCount).toBe(0);
+    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() })).dueCount).toBe(0);
 
     // Publish/activate release with twins -> both saved entries surface!
     await activateRelease({
@@ -922,7 +938,7 @@ describe('Recall questions engine (#184)', () => {
     });
     clearImmutableReleaseCachesForTests(await getDbPool());
 
-    const summary = await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() });
+    const summary = await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(summary.dueCount).toBe(2);
   });
 
@@ -985,10 +1001,11 @@ describe('Recall questions engine (#184)', () => {
       now: clock.now(),
     });
     clock.set('2026-06-02T14:00:00.000Z');
-    const recallSession = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const recallSession = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     await recordRecallSurfaceAnswer({
       sessionId: recallSession!.sessionId,
       learnerId: learner.id,
+      examId: 'ccar-f',
       surfaceId: recallSession!.questions[0].surfaceId,
       isCorrect: true,
       now: clock.now(),
@@ -997,10 +1014,10 @@ describe('Recall questions engine (#184)', () => {
     expect(masteryAfter).toEqual(masteryBefore);
 
     // Skip today hides recall card until tomorrow
-    await skipRecallForToday({ learnerId: learner.id, now: clock.now() });
-    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() })).skippedToday).toBe(true);
+    await skipRecallForToday({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
+    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() })).skippedToday).toBe(true);
     clock.set('2026-06-03T14:00:00.000Z');
-    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, now: clock.now() })).skippedToday).toBe(false);
+    expect((await getCourseHomeRecallSummary({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() })).skippedToday).toBe(false);
   });
 
   it('resolves recall Tutor context by surfaceId and questionIndex and enforces pre-answer no-origin rule', async () => {
@@ -1024,12 +1041,13 @@ describe('Recall questions engine (#184)', () => {
     });
 
     clock.set('2026-06-02T14:00:00.000Z');
-    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(session!.questions).toHaveLength(2);
 
     const byIndex = await getRecallQuestionContextForTutor({
       sessionId: session!.sessionId,
       learnerId: learner.id,
+      examId: 'ccar-f',
       questionIndex: 1,
     });
     expect(byIndex?.questionIndex).toBe(1);
@@ -1038,6 +1056,7 @@ describe('Recall questions engine (#184)', () => {
     const bySurface = await getRecallQuestionContextForTutor({
       sessionId: session!.sessionId,
       learnerId: learner.id,
+      examId: 'ccar-f',
       surfaceId: session!.questions[0].surfaceId,
     });
     expect(bySurface?.questionIndex).toBe(0);
@@ -1116,7 +1135,7 @@ describe('Recall questions engine (#184)', () => {
     });
 
     clock.set('2026-06-02T14:00:00.000Z');
-    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     expect(session!.questions).toHaveLength(1);
     const q0 = session!.questions[0];
 
@@ -1124,6 +1143,7 @@ describe('Recall questions engine (#184)', () => {
     const tutorCtx = await getRecallQuestionContextForTutor({
       sessionId: session!.sessionId,
       learnerId: learner.id,
+      examId: 'ccar-f',
       surfaceId: q0.surfaceId,
     });
     expect(tutorCtx?.checkedFacts).toHaveLength(1);
@@ -1310,7 +1330,7 @@ describe('Recall questions engine (#184)', () => {
       ];
 
       clock.set('2026-06-02T14:00:00.000Z');
-      const day2 = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+      const day2 = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
       expect(day2).not.toBeNull();
       const orderDay2 = (day2!.surfaces[0].state as { options: Array<{ id: string }> }).options.map(
         (o) => o.id
@@ -1320,13 +1340,14 @@ describe('Recall questions engine (#184)', () => {
       await recordRecallSurfaceAnswer({
         sessionId: day2!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: day2!.questions[0].surfaceId,
         isCorrect: false,
         now: clock.now(),
       });
 
       clock.set('2026-06-03T14:00:00.000Z');
-      const day3 = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+      const day3 = await getOrCreateDailyRecallSession({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
       expect(day3).not.toBeNull();
       const orderDay3 = (day3!.surfaces[0].state as { options: Array<{ id: string }> }).options.map(
         (o) => o.id

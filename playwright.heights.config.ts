@@ -4,6 +4,16 @@ import {
   assertLinuxX64ForScreenshots,
 } from './src/lib/look-lock/manifest';
 
+if (
+  process.env.NODE_ENV !== 'production' &&
+  process.env.VERCEL_ENV !== 'production' &&
+  process.env.VERCEL_ENV !== 'preview' &&
+  (process.env.INTROSPECT_TEST_ADAPTERS === undefined ||
+    process.env.INTROSPECT_TEST_ADAPTERS.trim() === '')
+) {
+  process.env.INTROSPECT_TEST_ADAPTERS = '1';
+}
+
 assertLinuxX64ForScreenshots();
 
 const HEIGHTS_PORT = Number(process.env.PLAYWRIGHT_PORT || 3249);

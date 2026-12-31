@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import { getLessonProgress, getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import { applyLessonProgressActionForLearner } from '@/lib/lesson/session-service';
 import {
@@ -21,6 +23,7 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       sessionId: z.string().min(1).max(120),
       action: z.literal('advance_beat'),
       beatIndex: z.number().int().min(0).max(50).optional(),
+      exam: z.string().trim().min(1).max(64).optional(),
     })
     .strict(),
   z
@@ -29,12 +32,14 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       action: z.literal('go_to_beat'),
       beatIndex: z.number().int().min(0).max(50),
       fromQuestions: z.boolean().optional(),
+      exam: z.string().trim().min(1).max(64).optional(),
     })
     .strict(),
   z
     .object({
       sessionId: z.string().min(1).max(120),
       action: z.literal('complete_lesson'),
+      exam: z.string().trim().min(1).max(64).optional(),
     })
     .strict(),
   z
@@ -42,6 +47,7 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       sessionId: z.string().min(1).max(120),
       action: z.literal('start_quiz'),
       questionIndex: z.number().int().min(0).max(2).optional(),
+      exam: z.string().trim().min(1).max(64).optional(),
     })
     .strict(),
   z
@@ -49,12 +55,14 @@ const ProgressActionSchema = z.discriminatedUnion('action', [
       sessionId: z.string().min(1).max(120),
       action: z.literal('go_to_quiz_question'),
       questionIndex: z.number().int().min(0).max(2),
+      exam: z.string().trim().min(1).max(64).optional(),
     })
     .strict(),
   z
     .object({
       sessionId: z.string().min(1).max(120),
       action: z.literal('retake_quiz'),
+      exam: z.string().trim().min(1).max(64).optional(),
     })
     .strict(),
 ]);
@@ -78,6 +86,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const lessonId = url.searchParams.get('lessonId')?.trim();
+  const requestedExam = url.searchParams.get('exam')?.trim() || null;
   if (!lessonId) {
     return NextResponse.json({ error: 'lessonId query parameter is required' }, { status: 400 });
   }
@@ -86,12 +95,25 @@ export async function GET(request: Request) {
   }
 
   try {
-    const progress = await getLessonProgress(learner.learnerId, lessonId);
-    if (!progress) {
-      return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
-    }
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const examCtx = await requireExam(
+        learner,
+        { lessonId, exam: requestedExam },
+        pool,
+        { request }
+      );
+      if (!examCtx) {
+        return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
+      }
 
-    return NextResponse.json({ ok: true, progress });
+      const progress = await getLessonProgress(learner.learnerId, lessonId);
+      if (!progress) {
+        return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
+      }
+
+      return NextResponse.json({ ok: true, progress });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -177,60 +199,83 @@ export async function POST(request: Request) {
               : { action: 'complete_lesson' as const };
 
   try {
-    if (learner.isGuest) {
-      const guestSession = await getTutorSessionForLearner(data.sessionId, learner.learnerId);
+    return await withExamVisibilityCache(async () => {
+      const ownedSession = await getTutorSessionForLearner(data.sessionId, learner.learnerId);
       if (
-        !guestSession ||
-        guestSession.sessionKind !== 'lesson' ||
-        !isGuestAllowedLessonId(guestSession.lessonId)
+        !ownedSession ||
+        ownedSession.sessionKind !== 'lesson' ||
+        !ownedSession.lessonId ||
+        (learner.isGuest && !isGuestAllowedLessonId(ownedSession.lessonId))
       ) {
         return NextResponse.json(
           { error: 'Session not found', code: 'SESSION_NOT_FOUND' },
           { status: 404 }
         );
       }
-    }
 
-    const result = await applyLessonProgressActionForLearner({
-      sessionId: data.sessionId,
-      learnerId: learner.learnerId,
-      mutation,
-      calendarCtx: readCalendarContextFromRequest(request),
-      isGuest: learner.isGuest,
-      fromQuestions: data.action === 'go_to_beat' ? Boolean(data.fromQuestions) : false,
-    });
+      const pool = await getDbPool();
+      const [availableOpenExams, examCtx] = await Promise.all([
+        openExams(learner, pool, { request }),
+        requireExam(
+          learner,
+          { lessonId: ownedSession.lessonId, exam: data.exam ?? null },
+          pool,
+          { request }
+        ),
+      ]);
+      if (!examCtx) {
+        return NextResponse.json(
+          { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
+          { status: 404 }
+        );
+      }
 
-    if (!result.ok) {
-      const status =
-        result.code === 'SESSION_NOT_FOUND'
-          ? 404
-          : result.code === 'FENCED' || result.code === 'RELEASE_CHANGED'
-            ? 409
-            : 400;
-      return NextResponse.json({ error: result.error, code: result.code }, { status });
-    }
+      const result = await applyLessonProgressActionForLearner({
+        sessionId: data.sessionId,
+        learnerId: learner.learnerId,
+        mutation,
+        addressExam: examCtx,
+        openExams: availableOpenExams,
+        calendarCtx: readCalendarContextFromRequest(request),
+        isGuest: learner.isGuest,
+        fromQuestions: data.action === 'go_to_beat' ? Boolean(data.fromQuestions) : false,
+      });
 
-    return NextResponse.json({
-      ok: true,
-      progress: result.progress,
-      lessonView: result.lessonView,
-      quizQuestionIndex: result.quizQuestionIndex,
-      pinnedContentReleaseId: result.pinnedContentReleaseId,
-      ...(result.quizQuestions !== undefined ? { quizQuestions: result.quizQuestions } : {}),
-      ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
-      ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
-      ...(result.messages !== undefined ? { messages: result.messages } : {}),
-      ...('messageSeqs' in result && result.messageSeqs
-        ? { messageSeqs: result.messageSeqs }
-        : {}),
-      ...('messageStatuses' in result &&
-      result.messageStatuses &&
-      Object.keys(result.messageStatuses).length > 0
-        ? { messageStatuses: result.messageStatuses }
-        : {}),
-      ...(result.widgetErrors && result.widgetErrors.length > 0
-        ? { widgetErrors: result.widgetErrors }
-        : {}),
+      if (!result.ok) {
+        const status =
+          result.code === 'SESSION_NOT_FOUND'
+            ? 404
+            : result.code === 'FENCED' || result.code === 'RELEASE_CHANGED'
+              ? 409
+              : 400;
+        return NextResponse.json({ error: result.error, code: result.code }, { status });
+      }
+
+      return NextResponse.json({
+        ok: true,
+        progress: result.progress,
+        lessonView: result.lessonView,
+        quizQuestionIndex: result.quizQuestionIndex,
+        pinnedContentReleaseId: result.pinnedContentReleaseId,
+        ...(result.quizQuestions !== undefined ? { quizQuestions: result.quizQuestions } : {}),
+        ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
+        ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
+        ...('stepSources' in result && result.stepSources !== undefined
+          ? { stepSources: result.stepSources }
+          : {}),
+        ...(result.messages !== undefined ? { messages: result.messages } : {}),
+        ...('messageSeqs' in result && result.messageSeqs
+          ? { messageSeqs: result.messageSeqs }
+          : {}),
+        ...('messageStatuses' in result &&
+        result.messageStatuses &&
+        Object.keys(result.messageStatuses).length > 0
+          ? { messageStatuses: result.messageStatuses }
+          : {}),
+        ...(result.widgetErrors && result.widgetErrors.length > 0
+          ? { widgetErrors: result.widgetErrors }
+          : {}),
+      });
     });
   } catch (err) {
     if (isNeonOutageError(err)) {

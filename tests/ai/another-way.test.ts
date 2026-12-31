@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildNewViewIntroClosingInstruction,
   buildShowAnotherWayDirective,
+  buildSimulationLabToolDescription,
   SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION,
 } from '@/lib/ai/another-way';
 import { CITATION_PHRASES } from '@/lib/ai/prompt/citation-rules';
@@ -207,5 +208,80 @@ describe('buildNewViewIntroClosingInstruction (#167)', () => {
     expect(note).toContain('"Ask about this"');
     expect(note).toContain(CITATION_PHRASES.newViewIntro);
     expect(note).toMatch(/open check/i);
+  });
+});
+
+describe('Exam-aware open_simulation_lab description and non-home simulator sanitization (#212)', () => {
+  const EXPECTED_CCAR_F_DESCRIPTION =
+    'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). On a Lesson step it opens with its own Lesson title and case; leave tutorAnnotation blank unless you have a very short 1-sentence note so the view stays within the 1,140 px opening height.';
+
+  it('keeps exact #203 CCA-F tool description for ccar-f and drops "all 5 CCA-F archetypes" outside ccar-f', () => {
+    expect(buildSimulationLabToolDescription()).toBe(EXPECTED_CCAR_F_DESCRIPTION);
+    expect(buildSimulationLabToolDescription('ccar-f')).toBe(EXPECTED_CCAR_F_DESCRIPTION);
+    expect(buildSimulationLabToolDescription('CCA-F')).toBe(EXPECTED_CCAR_F_DESCRIPTION);
+
+    for (const examCode of ['demo-f', 'ccdv-f', 'ccar-p', 'ccdv-p']) {
+      const desc = buildSimulationLabToolDescription(examCode);
+      expect(desc, examCode).not.toContain('CCA-F');
+      expect(desc, examCode).not.toContain('all 5 CCA-F archetypes');
+      for (const archetype of [
+        'agentic_loop',
+        'hook_lifecycle',
+        'tool_choice_router',
+        'context_compaction',
+        'validation_retry',
+      ]) {
+        expect(desc, `${examCode}:${archetype}`).toContain(archetype);
+      }
+    }
+  });
+
+  it('strips all Exam objective(s) forms from borrowed simulator summaries outside Home Course while keeping ccar-f Home Course unchanged', () => {
+    const simulators = [
+      {
+        archetype: 'agentic_loop' as const,
+        title: 'Agentic Loop Lab (Exam objective 1.1)',
+        scenarioSummary:
+          'Exam objective 1.1 trap: verify stop_reason branches cleanly — Exam objectives 4.3 & 4.4.',
+      },
+    ];
+
+    const nonHomeByFlag = buildShowAnotherWayDirective({
+      stepTitle: 'Branch on stop_reason',
+      stepIdea: 'Check stop_reason after each Messages API call.',
+      authoredWidgetKinds: ['concept_check'],
+      existingExtraWidgetKinds: [],
+      openableSimulators: simulators,
+      capReached: false,
+      examCode: 'ccar-f',
+      isHomeCourse: false,
+    });
+    expect(nonHomeByFlag).not.toMatch(/Exam\s+objectives?/i);
+    expect(nonHomeByFlag).toContain('Agentic Loop Lab');
+    expect(nonHomeByFlag).toContain('Verify stop_reason branches cleanly.');
+
+    const nonHomeByExam = buildShowAnotherWayDirective({
+      stepTitle: 'Branch on stop_reason',
+      stepIdea: 'Check stop_reason after each Messages API call.',
+      authoredWidgetKinds: ['concept_check'],
+      existingExtraWidgetKinds: [],
+      openableSimulators: simulators,
+      capReached: false,
+      examCode: 'demo-f',
+    });
+    expect(nonHomeByExam).not.toMatch(/Exam\s+objectives?/i);
+    expect(nonHomeByExam).toContain('Verify stop_reason branches cleanly.');
+
+    const ccarFHome = buildShowAnotherWayDirective({
+      stepTitle: 'Branch on stop_reason',
+      stepIdea: 'Check stop_reason after each Messages API call.',
+      authoredWidgetKinds: ['concept_check'],
+      existingExtraWidgetKinds: [],
+      openableSimulators: simulators,
+      capReached: false,
+      examCode: 'ccar-f',
+      isHomeCourse: true,
+    });
+    expect(ccarFHome).toContain('Exam objective 1.1');
   });
 });

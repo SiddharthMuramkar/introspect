@@ -475,10 +475,18 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               <ul className="space-y-2 border-t border-line px-2 py-3 sm:px-3">
                 {taskStatements.map((ts) => (
                   <li key={ts.taskStatementId} className="text-ui text-ink-body">
-                    <span className="font-medium text-ink tabular-nums">
-                      {formatExamObjectiveLabel(ts.taskStatementId)}
-                    </span>{' '}
-                    — {ts.title}
+                    {ts.learnerLabel ? (
+                      <>
+                        <span className="font-medium text-ink">{ts.title}</span> — {ts.learnerLabel}
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium text-ink tabular-nums">
+                          {formatExamObjectiveLabel(ts.taskStatementId)}
+                        </span>{' '}
+                        — {ts.title}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

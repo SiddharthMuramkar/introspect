@@ -1,0 +1,1134 @@
+{
+  "schemaVersion": 1,
+  "examCode": "ccar-f",
+  "viewport": {
+    "name": "laptop-1512x850",
+    "width": 1512,
+    "height": 850
+  },
+  "homeVisitor": {
+    "head": {
+      "title": "Introclaude · Claude Certified Architect exam prep",
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": null
+        },
+        {
+          "label": "Sign in",
+          "href": "/sign-in",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": false,
+        "visible": false,
+        "ariaLabel": null
+      }
+    },
+    "headings": [
+      {
+        "level": 1,
+        "text": "Get ready for the Claude Certified Architect exam"
+      },
+      {
+        "level": 2,
+        "text": "How it works"
+      },
+      {
+        "level": 3,
+        "text": "Learn."
+      },
+      {
+        "level": 3,
+        "text": "Ask."
+      },
+      {
+        "level": 3,
+        "text": "Check."
+      },
+      {
+        "level": 2,
+        "text": "What you'll learn"
+      },
+      {
+        "level": 2,
+        "text": "The exam"
+      }
+    ],
+    "heroSubline": "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. No experience with Claude is needed.",
+    "primaryLinks": [
+      {
+        "label": "Try the first lesson",
+        "href": "/lessons/topic-1-1-lesson-1"
+      }
+    ],
+    "noAccountNote": "Free. No account needed for the first lesson.",
+    "howItWorksSteps": [
+      {
+        "title": "Learn.",
+        "body": "Every lesson is four small steps, each with something to try."
+      },
+      {
+        "title": "Ask.",
+        "body": "The Tutor sits beside every lesson and points you to the official docs."
+      },
+      {
+        "title": "Check.",
+        "body": "Each lesson ends with a three-question quiz. When you're ready, take a full mock exam."
+      }
+    ],
+    "domainsSummary": [
+      {
+        "plainLine": "How agents work, alone and in teams",
+        "officialTitle": "Agentic Architecture & Orchestration"
+      },
+      {
+        "plainLine": "Giving Claude tools it can use without mistakes",
+        "officialTitle": "Tool Design & MCP Integration"
+      },
+      {
+        "plainLine": "Setting up Claude Code for a real project",
+        "officialTitle": "Claude Code Configuration & Workflows"
+      },
+      {
+        "plainLine": "Asking clearly and getting answers you can use",
+        "officialTitle": "Prompt Engineering & Structured Output"
+      },
+      {
+        "plainLine": "Keeping long tasks on track",
+        "officialTitle": "Context Management & Reliability"
+      }
+    ],
+    "examSummaryFacts": "Claude Certified Architect – Foundations (CCAR-F v1.2): 60 questions in 120 minutes, and 720 out of 1000 to pass. For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.",
+    "examSummaryLink": {
+      "label": "About the exam",
+      "href": "/course/overview"
+    },
+    "multiExamPickerAbsent": true,
+    "footer": {
+      "lines": [
+        "Introclaude",
+        "Independent study course. Not made or endorsed by Anthropic.",
+        "Write to us at support@introclaude.online"
+      ],
+      "links": [
+        {
+          "label": "support@introclaude.online",
+          "href": "mailto:support@introclaude.online"
+        }
+      ]
+    }
+  },
+  "homeSignedIn": {
+    "head": {
+      "title": "Introclaude · Claude Certified Architect exam prep",
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "Course",
+          "href": "/course",
+          "ariaCurrent": null
+        },
+        {
+          "label": "Mock exams",
+          "href": "/mocks",
+          "ariaCurrent": null
+        },
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": true,
+        "visible": true,
+        "ariaLabel": "Account menu"
+      }
+    },
+    "headings": [
+      {
+        "level": 1,
+        "text": "Get ready for the Claude Certified Architect exam"
+      },
+      {
+        "level": 2,
+        "text": "How it works"
+      },
+      {
+        "level": 3,
+        "text": "Learn."
+      },
+      {
+        "level": 3,
+        "text": "Ask."
+      },
+      {
+        "level": 3,
+        "text": "Check."
+      },
+      {
+        "level": 2,
+        "text": "What you'll learn"
+      },
+      {
+        "level": 2,
+        "text": "The exam"
+      }
+    ],
+    "heroSubline": "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. No experience with Claude is needed.",
+    "primaryLinks": [
+      {
+        "label": "Go to Course",
+        "href": "/course"
+      }
+    ],
+    "noAccountNote": null,
+    "howItWorksSteps": [
+      {
+        "title": "Learn.",
+        "body": "Every lesson is four small steps, each with something to try."
+      },
+      {
+        "title": "Ask.",
+        "body": "The Tutor sits beside every lesson and points you to the official docs."
+      },
+      {
+        "title": "Check.",
+        "body": "Each lesson ends with a three-question quiz. When you're ready, take a full mock exam."
+      }
+    ],
+    "domainsSummary": [
+      {
+        "plainLine": "How agents work, alone and in teams",
+        "officialTitle": "Agentic Architecture & Orchestration"
+      },
+      {
+        "plainLine": "Giving Claude tools it can use without mistakes",
+        "officialTitle": "Tool Design & MCP Integration"
+      },
+      {
+        "plainLine": "Setting up Claude Code for a real project",
+        "officialTitle": "Claude Code Configuration & Workflows"
+      },
+      {
+        "plainLine": "Asking clearly and getting answers you can use",
+        "officialTitle": "Prompt Engineering & Structured Output"
+      },
+      {
+        "plainLine": "Keeping long tasks on track",
+        "officialTitle": "Context Management & Reliability"
+      }
+    ],
+    "examSummaryFacts": "Claude Certified Architect – Foundations (CCAR-F v1.2): 60 questions in 120 minutes, and 720 out of 1000 to pass. For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.",
+    "examSummaryLink": {
+      "label": "About the exam",
+      "href": "/course/overview"
+    },
+    "multiExamPickerAbsent": true,
+    "footer": {
+      "lines": [
+        "Introclaude",
+        "Independent study course. Not made or endorsed by Anthropic.",
+        "Write to us at support@introclaude.online"
+      ],
+      "links": [
+        {
+          "label": "support@introclaude.online",
+          "href": "mailto:support@introclaude.online"
+        }
+      ]
+    },
+    "openAccountMenu": {
+      "emailLabel": "baseline-learner@example.com",
+      "items": [
+        {
+          "kind": "button",
+          "label": "Sign out",
+          "href": null,
+          "ariaCurrent": null
+        }
+      ],
+      "examSwitcherEntryCount": 0
+    }
+  },
+  "courseSignedIn": {
+    "head": {
+      "title": "Course · Introclaude",
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "Course",
+          "href": "/course",
+          "ariaCurrent": "page"
+        },
+        {
+          "label": "Mock exams",
+          "href": "/mocks",
+          "ariaCurrent": null
+        },
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": true,
+        "visible": true,
+        "ariaLabel": "Account menu"
+      }
+    },
+    "headings": [
+      {
+        "level": 1,
+        "text": "How an agent knows when to stop"
+      },
+      {
+        "level": 2,
+        "text": "Your course"
+      },
+      {
+        "level": 3,
+        "text": "How agents loop"
+      },
+      {
+        "level": 3,
+        "text": "Teams of agents"
+      },
+      {
+        "level": 3,
+        "text": "Rules an agent can't skip"
+      },
+      {
+        "level": 3,
+        "text": "Splitting up work and picking it up later"
+      }
+    ],
+    "primaryAction": {
+      "priorityKind": "start_lesson",
+      "label": "Start here",
+      "headline": "How an agent knows when to stop",
+      "description": "Lesson 1 of 38 · How agents loop",
+      "ctaLabel": "Start lesson",
+      "ctaHref": "/lessons/topic-1-1-lesson-1"
+    },
+    "onboardingHeading": "How this course works",
+    "onboardingSteps": [
+      "Interactive lessons & hands-on labs with the Tutor",
+      "Topic tests on your own (80% target)",
+      "Full 60-question mock exams"
+    ],
+    "courseTotalsLabel": "38 lessons",
+    "expandAllButtonLabel": "Expand all",
+    "weightJumpButtons": [
+      {
+        "testId": "exam-domain-jump-d1",
+        "label": "27% 01 Agents",
+        "ariaLabel": "How agents work, alone and in teams — 27% of the exam",
+        "ariaPressed": "true"
+      },
+      {
+        "testId": "exam-domain-jump-d2",
+        "label": "18% 02 Tools & MCP",
+        "ariaLabel": "Giving Claude tools it can use without mistakes — 18% of the exam",
+        "ariaPressed": "false"
+      },
+      {
+        "testId": "exam-domain-jump-d3",
+        "label": "20% 03 Claude Code",
+        "ariaLabel": "Setting up Claude Code for a real project — 20% of the exam",
+        "ariaPressed": "false"
+      },
+      {
+        "testId": "exam-domain-jump-d4",
+        "label": "20% 04 Prompts",
+        "ariaLabel": "Asking clearly and getting answers you can use — 20% of the exam",
+        "ariaPressed": "false"
+      },
+      {
+        "testId": "exam-domain-jump-d5",
+        "label": "15% 05 Context",
+        "ariaLabel": "Keeping long tasks on track — 15% of the exam",
+        "ariaPressed": "false"
+      }
+    ],
+    "domainRows": [
+      {
+        "domainId": "d1",
+        "open": true,
+        "plainLine": "How agents work, alone and in teams",
+        "officialTitle": "Agentic Architecture & Orchestration",
+        "metaLine": "27% of the exam 4 topics",
+        "visibleRightStatus": "10 lessons"
+      },
+      {
+        "domainId": "d2",
+        "open": false,
+        "plainLine": "Giving Claude tools it can use without mistakes",
+        "officialTitle": "Tool Design & MCP Integration",
+        "metaLine": "18% of the exam 4 topics",
+        "visibleRightStatus": "6 lessons"
+      },
+      {
+        "domainId": "d3",
+        "open": false,
+        "plainLine": "Setting up Claude Code for a real project",
+        "officialTitle": "Claude Code Configuration & Workflows",
+        "metaLine": "20% of the exam 4 topics",
+        "visibleRightStatus": "9 lessons"
+      },
+      {
+        "domainId": "d4",
+        "open": false,
+        "plainLine": "Asking clearly and getting answers you can use",
+        "officialTitle": "Prompt Engineering & Structured Output",
+        "metaLine": "20% of the exam 4 topics",
+        "visibleRightStatus": "7 lessons"
+      },
+      {
+        "domainId": "d5",
+        "open": false,
+        "plainLine": "Keeping long tasks on track",
+        "officialTitle": "Context Management & Reliability",
+        "metaLine": "15% of the exam 3 topics",
+        "visibleRightStatus": "6 lessons"
+      }
+    ],
+    "visibleMainLinks": [
+      {
+        "label": "Start lesson",
+        "href": "/lessons/topic-1-1-lesson-1"
+      },
+      {
+        "label": "How agents loop",
+        "href": "/topics/topic-1-1"
+      },
+      {
+        "label": "How an agent knows when to stop Next",
+        "href": "/lessons/topic-1-1-lesson-1"
+      },
+      {
+        "label": "Step through a loop and break it on purpose",
+        "href": "/lessons/topic-1-1-lesson-2"
+      },
+      {
+        "label": "Topic test 1 question",
+        "href": "/topics/topic-1-1/tests/tt-1-1-end"
+      },
+      {
+        "label": "Teams of agents",
+        "href": "/topics/topic-1-2"
+      },
+      {
+        "label": "One coordinator, several specialists",
+        "href": "/lessons/topic-1-2-lesson-1"
+      },
+      {
+        "label": "Give each subagent exactly what it needs",
+        "href": "/lessons/topic-1-2-lesson-2"
+      },
+      {
+        "label": "Run a research team of agents Lab",
+        "href": "/lessons/topic-1-2-lesson-3"
+      },
+      {
+        "label": "Topic test 1 of 2 1 question",
+        "href": "/topics/topic-1-2/tests/tt-1-2-mid"
+      },
+      {
+        "label": "Topic test 2 of 2 1 question",
+        "href": "/topics/topic-1-2/tests/tt-1-2-end"
+      },
+      {
+        "label": "Rules an agent can't skip",
+        "href": "/topics/topic-1-3"
+      },
+      {
+        "label": "Make a rule the agent can't skip",
+        "href": "/lessons/topic-1-3-lesson-1"
+      },
+      {
+        "label": "Block or fix a tool call with hooks",
+        "href": "/lessons/topic-1-3-lesson-2"
+      },
+      {
+        "label": "Stop a booking your agent shouldn't make Lab",
+        "href": "/lessons/topic-1-3-lesson-3"
+      },
+      {
+        "label": "Topic test 1 question",
+        "href": "/topics/topic-1-3/tests/tt-1-3-end"
+      },
+      {
+        "label": "Splitting up work and picking it up later",
+        "href": "/topics/topic-1-4"
+      },
+      {
+        "label": "Pick the simplest way to split the work",
+        "href": "/lessons/topic-1-4-lesson-1"
+      },
+      {
+        "label": "Resume, fork or restart a session",
+        "href": "/lessons/topic-1-4-lesson-2"
+      },
+      {
+        "label": "Topic test 1 question",
+        "href": "/topics/topic-1-4/tests/tt-1-4-end"
+      },
+      {
+        "label": "Mock exams Four full-length practice exams, for when you've done the lessons 60 questions · 120 min Open mock exams",
+        "href": "/mocks"
+      }
+    ],
+    "mockExamsSummary": {
+      "title": "Mock exams",
+      "lead": "Four full-length practice exams, for when you've done the lessons",
+      "meta": "60 questions · 120 min",
+      "href": "/mocks",
+      "openLabelVisible": true
+    },
+    "footer": {
+      "lines": [
+        "Introclaude",
+        "Independent study course. Not made or endorsed by Anthropic.",
+        "Write to us at support@introclaude.online"
+      ],
+      "links": [
+        {
+          "label": "support@introclaude.online",
+          "href": "mailto:support@introclaude.online"
+        }
+      ]
+    },
+    "openAccountMenu": {
+      "emailLabel": "baseline-learner@example.com",
+      "items": [
+        {
+          "kind": "button",
+          "label": "Sign out",
+          "href": null,
+          "ariaCurrent": null
+        }
+      ],
+      "examSwitcherEntryCount": 0
+    }
+  },
+  "mocksSignedIn": {
+    "head": {
+      "title": "Mock exams · Introclaude",
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "Course",
+          "href": "/course",
+          "ariaCurrent": null
+        },
+        {
+          "label": "Mock exams",
+          "href": "/mocks",
+          "ariaCurrent": "page"
+        },
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": true,
+        "visible": true,
+        "ariaLabel": "Account menu"
+      }
+    },
+    "headings": [
+      {
+        "level": 1,
+        "text": "Mock exams"
+      }
+    ],
+    "leadText": "Four full-length practice exams. Each is 60 questions in 120 minutes, without the Tutor.",
+    "primaryAction": {
+      "label": "Open mock exam 1",
+      "href": "/mocks/mock-exam-1",
+      "reassuranceNote": "Nothing starts until you press Start."
+    },
+    "mockCards": [
+      {
+        "formId": "mock-exam-1",
+        "title": "Mock exam 1",
+        "actionLabel": "Open",
+        "href": "/mocks/mock-exam-1",
+        "ariaLabel": "Open mock exam 1",
+        "scenariosLine": "Customer support · Multi-agent research · Claude Code in CI · Data extraction",
+        "suggested": true
+      },
+      {
+        "formId": "mock-exam-2",
+        "title": "Mock exam 2",
+        "actionLabel": "Open",
+        "href": "/mocks/mock-exam-2",
+        "ariaLabel": "Open mock exam 2",
+        "scenariosLine": "Customer support · Code generation · Developer productivity · Data extraction",
+        "suggested": false
+      },
+      {
+        "formId": "mock-exam-3",
+        "title": "Mock exam 3",
+        "actionLabel": "Open",
+        "href": "/mocks/mock-exam-3",
+        "ariaLabel": "Open mock exam 3",
+        "scenariosLine": "Multi-agent research · Developer productivity · Code generation · Claude Code in CI",
+        "suggested": false
+      },
+      {
+        "formId": "mock-exam-4",
+        "title": "Mock exam 4",
+        "actionLabel": "Open",
+        "href": "/mocks/mock-exam-4",
+        "ariaLabel": "Open mock exam 4",
+        "scenariosLine": "Customer support · Developer productivity · Claude Code in CI · Data extraction",
+        "suggested": false
+      }
+    ],
+    "footer": {
+      "lines": [
+        "Introclaude",
+        "Independent study course. Not made or endorsed by Anthropic.",
+        "Write to us at support@introclaude.online"
+      ],
+      "links": [
+        {
+          "label": "support@introclaude.online",
+          "href": "mailto:support@introclaude.online"
+        }
+      ]
+    }
+  },
+  "aboutExamVisitor": {
+    "head": {
+      "title": "About the exam · Introclaude",
+      "description": "Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": "page"
+        },
+        {
+          "label": "Sign in",
+          "href": "/sign-in",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": false,
+        "visible": false,
+        "ariaLabel": null
+      }
+    },
+    "headings": [
+      {
+        "level": 1,
+        "text": "About the exam"
+      }
+    ],
+    "subtitle": "The official Claude Certified Architect – Foundations (CCAR-F v1.2) certification exam.",
+    "examQa": [
+      {
+        "question": "What's in it?",
+        "answer": "60 multiple-choice questions across four scenarios"
+      },
+      {
+        "question": "How long is it?",
+        "answer": "120 minutes"
+      },
+      {
+        "question": "What score passes?",
+        "answer": "720 out of 1000"
+      },
+      {
+        "question": "Who can take it?",
+        "answer": "People who work at a company in the Claude Partner Network, using their work email. Anyone can take this course."
+      }
+    ],
+    "primaryAction": {
+      "label": "Try the first lesson",
+      "href": "/lessons/topic-1-1-lesson-1",
+      "nextStepHeadline": null
+    },
+    "detailSectionSummaries": [
+      {
+        "testId": "overview-section-areas",
+        "open": false,
+        "label": "The five areas and how much each counts"
+      },
+      {
+        "testId": "overview-section-objectives",
+        "open": false,
+        "label": "All 30 exam objectives"
+      },
+      {
+        "testId": "overview-section-exclusions",
+        "open": false,
+        "label": "What isn't on the exam"
+      },
+      {
+        "testId": "overview-section-scoring",
+        "open": false,
+        "label": "How we score your practice"
+      },
+      {
+        "testId": "overview-section-logistics",
+        "open": false,
+        "label": "Booking, fees and retakes"
+      },
+      {
+        "testId": "overview-section-words",
+        "open": false,
+        "label": "Exam words"
+      },
+      {
+        "testId": "overview-section-differences",
+        "open": false,
+        "label": "Where the exam guide and today's docs differ"
+      }
+    ],
+    "visibleMainLinks": [
+      {
+        "label": "Try the first lesson",
+        "href": "/lessons/topic-1-1-lesson-1"
+      }
+    ],
+    "footer": {
+      "lines": [
+        "Introclaude",
+        "Independent study course. Not made or endorsed by Anthropic.",
+        "Write to us at support@introclaude.online"
+      ],
+      "links": [
+        {
+          "label": "support@introclaude.online",
+          "href": "mailto:support@introclaude.online"
+        }
+      ]
+    }
+  },
+  "aboutExamSignedIn": {
+    "head": {
+      "title": "About the exam · Introclaude",
+      "description": "Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "Course",
+          "href": "/course",
+          "ariaCurrent": null
+        },
+        {
+          "label": "Mock exams",
+          "href": "/mocks",
+          "ariaCurrent": null
+        },
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": "page"
+        }
+      ],
+      "accountMenuButton": {
+        "present": true,
+        "visible": true,
+        "ariaLabel": "Account menu"
+      }
+    },
+    "headings": [
+      {
+        "level": 1,
+        "text": "About the exam"
+      }
+    ],
+    "subtitle": "The official Claude Certified Architect – Foundations (CCAR-F v1.2) certification exam.",
+    "examQa": [
+      {
+        "question": "What's in it?",
+        "answer": "60 multiple-choice questions across four scenarios"
+      },
+      {
+        "question": "How long is it?",
+        "answer": "120 minutes"
+      },
+      {
+        "question": "What score passes?",
+        "answer": "720 out of 1000"
+      },
+      {
+        "question": "Who can take it?",
+        "answer": "People who work at a company in the Claude Partner Network, using their work email. Anyone can take this course."
+      }
+    ],
+    "primaryAction": {
+      "label": "Start lesson",
+      "href": "/lessons/topic-1-1-lesson-1",
+      "nextStepHeadline": "Next: How an agent knows when to stop"
+    },
+    "detailSectionSummaries": [
+      {
+        "testId": "overview-section-areas",
+        "open": false,
+        "label": "The five areas and how much each counts"
+      },
+      {
+        "testId": "overview-section-objectives",
+        "open": false,
+        "label": "All 30 exam objectives"
+      },
+      {
+        "testId": "overview-section-exclusions",
+        "open": false,
+        "label": "What isn't on the exam"
+      },
+      {
+        "testId": "overview-section-scoring",
+        "open": false,
+        "label": "How we score your practice"
+      },
+      {
+        "testId": "overview-section-logistics",
+        "open": false,
+        "label": "Booking, fees and retakes"
+      },
+      {
+        "testId": "overview-section-words",
+        "open": false,
+        "label": "Exam words"
+      },
+      {
+        "testId": "overview-section-differences",
+        "open": false,
+        "label": "Where the exam guide and today's docs differ"
+      }
+    ],
+    "visibleMainLinks": [
+      {
+        "label": "Start lesson",
+        "href": "/lessons/topic-1-1-lesson-1"
+      }
+    ],
+    "footer": {
+      "lines": [
+        "Introclaude",
+        "Independent study course. Not made or endorsed by Anthropic.",
+        "Write to us at support@introclaude.online"
+      ],
+      "links": [
+        {
+          "label": "support@introclaude.online",
+          "href": "mailto:support@introclaude.online"
+        }
+      ]
+    },
+    "openAccountMenu": {
+      "emailLabel": "baseline-learner@example.com",
+      "items": [
+        {
+          "kind": "button",
+          "label": "Sign out",
+          "href": null,
+          "ariaCurrent": null
+        }
+      ],
+      "examSwitcherEntryCount": 0
+    }
+  },
+  "lesson111Guest": {
+    "head": {
+      "title": "How an agent knows when to stop · Introclaude",
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "Sign in",
+          "href": "/sign-in?returnTo=%2Flessons%2Ftopic-1-1-lesson-1",
+          "ariaCurrent": null
+        },
+        {
+          "label": "Create a free account",
+          "href": "/sign-up?returnTo=%2Flessons%2Ftopic-1-1-lesson-1",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": false,
+        "visible": false,
+        "ariaLabel": null
+      }
+    },
+    "lessonHeader": {
+      "topicLabel": "How agents loop",
+      "topicHref": null,
+      "topicPosition": "Lesson 1 of 2",
+      "lessonTitle": "How an agent knows when to stop",
+      "stepIndicatorLabel": "Step 1 of 4",
+      "stepIndicatorAriaLabel": "Step 1 of 4, choose a step"
+    },
+    "step": {
+      "heading": "An agent is a loop",
+      "tryItVisible": true
+    },
+    "bottomNavButtons": [
+      {
+        "testId": "step-back-button",
+        "label": "Back",
+        "disabled": true,
+        "isPrimary": false
+      },
+      {
+        "testId": "step-next-button",
+        "label": "Next step",
+        "disabled": false,
+        "isPrimary": true
+      }
+    ],
+    "tutorPane": {
+      "desktopPaneVisible": true,
+      "guestRemainingLabel": "5 of 5 free left",
+      "starterLabels": [
+        "What does the harness do?",
+        "Show me a real example",
+        "Why does Claude forget between requests?"
+      ],
+      "showAnotherWayVisible": true
+    }
+  },
+  "lesson111SignedIn": {
+    "head": {
+      "title": "How an agent knows when to stop · Introclaude",
+      "description": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogType": "website",
+      "ogSiteName": "Introclaude",
+      "ogTitle": "Introclaude · Claude Certified Architect exam prep",
+      "ogDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "ogImageAlt": "Introclaude: practice for the Claude Certified Architect exam",
+      "twitterCard": "summary_large_image",
+      "twitterTitle": "Introclaude · Claude Certified Architect exam prep",
+      "twitterDescription": "Lessons, labs and a tutor for the Claude Certified Architect – Foundations exam.",
+      "twitterImageAlt": "Introclaude: practice for the Claude Certified Architect exam"
+    },
+    "header": {
+      "logo": {
+        "ariaLabel": "Introclaude home",
+        "href": "/",
+        "wordmarkVisible": true
+      },
+      "navLinks": [
+        {
+          "label": "Course",
+          "href": "/course",
+          "ariaCurrent": "page"
+        },
+        {
+          "label": "Mock exams",
+          "href": "/mocks",
+          "ariaCurrent": null
+        },
+        {
+          "label": "About the exam",
+          "href": "/course/overview",
+          "ariaCurrent": null
+        }
+      ],
+      "accountMenuButton": {
+        "present": true,
+        "visible": true,
+        "ariaLabel": "Account menu"
+      }
+    },
+    "lessonHeader": {
+      "topicLabel": "How agents loop",
+      "topicHref": "/topics/topic-1-1",
+      "topicPosition": "Lesson 1 of 2",
+      "lessonTitle": "How an agent knows when to stop",
+      "stepIndicatorLabel": "Step 1 of 4",
+      "stepIndicatorAriaLabel": "Step 1 of 4, choose a step"
+    },
+    "step": {
+      "heading": "An agent is a loop",
+      "tryItVisible": true
+    },
+    "bottomNavButtons": [
+      {
+        "testId": "step-back-button",
+        "label": "Back",
+        "disabled": true,
+        "isPrimary": false
+      },
+      {
+        "testId": "step-next-button",
+        "label": "Next step",
+        "disabled": false,
+        "isPrimary": true
+      }
+    ],
+    "tutorPane": {
+      "desktopPaneVisible": true,
+      "guestRemainingLabel": null,
+      "starterLabels": [
+        "What does the harness do?",
+        "Show me a real example",
+        "Why does Claude forget between requests?"
+      ],
+      "showAnotherWayVisible": true
+    },
+    "openAccountMenu": {
+      "emailLabel": "baseline-learner@example.com",
+      "items": [
+        {
+          "kind": "button",
+          "label": "Sign out",
+          "href": null,
+          "ariaCurrent": null
+        }
+      ],
+      "examSwitcherEntryCount": 0
+    }
+  },
+  "httpCrawl": {
+    "robotsTxtLines": [
+      "User-Agent: *",
+      "Allow: /",
+      "Allow: /course/overview",
+      "Disallow: /api/",
+      "Disallow: /attempts/",
+      "Disallow: /lessons/",
+      "Disallow: /course",
+      "Disallow: /topics/",
+      "Disallow: /mocks/",
+      "Disallow: /callback",
+      "Disallow: /auth/",
+      "Disallow: /sign-out",
+      "Disallow: /verify-email",
+      "Disallow: /forgot-password",
+      "Disallow: /reset-password",
+      "Sitemap: <SITE_ORIGIN>/sitemap.xml"
+    ],
+    "sitemapUrls": [
+      "<SITE_ORIGIN>/",
+      "<SITE_ORIGIN>/course/overview",
+      "<SITE_ORIGIN>/sign-in"
+    ]
+  }
+}

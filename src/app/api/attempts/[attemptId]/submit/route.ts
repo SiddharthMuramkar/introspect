@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
+import { examOfAttempt, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { submitAttempt } from '@/lib/assessments/service';
 import { assessmentNeonOutage, recoverAssessmentOutage } from '@/lib/assessments/outage-receipt';
+import { getDbPool } from '@/lib/db/pool';
 import { isNeonOutageError } from '@/lib/limits/degradation';
 import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
 import { recordInterruptedMockIncident } from '@/lib/telemetry/incidents';
@@ -45,22 +47,35 @@ export async function POST(
   }
 
   try {
-    const recovered = await recoverAssessmentOutage(request, attemptId, learner);
-    const result = await submitAttempt({
-      learnerId: learner.learnerId,
-      attemptId,
-      calendarCtx: readCalendarContextFromRequest(request),
+    return await withExamVisibilityCache(async () => {
+      const recovered = await recoverAssessmentOutage(request, attemptId, learner);
+      const pool = await getDbPool();
+      const attemptResolution = await examOfAttempt(learner, attemptId, pool, { request });
+      if (!attemptResolution) {
+        return recovered(
+          NextResponse.json(
+            { error: 'attempt_not_found', message: 'Attempt not found.' },
+            { status: 404 }
+          )
+        );
+      }
+
+      const result = await submitAttempt({
+        learnerId: learner.learnerId,
+        attemptId,
+        calendarCtx: readCalendarContextFromRequest(request),
+      });
+
+      if (!result.ok) {
+        return recovered(NextResponse.json(
+          { error: result.error, message: result.message },
+          { status: result.status }
+        ));
+      }
+
+      assertNoSecretFields(result, 'POST /api/attempts/[attemptId]/submit');
+      return recovered(NextResponse.json(result, { status: 200 }));
     });
-
-    if (!result.ok) {
-      return recovered(NextResponse.json(
-        { error: result.error, message: result.message },
-        { status: result.status }
-      ));
-    }
-
-    assertNoSecretFields(result, 'POST /api/attempts/[attemptId]/submit');
-    return recovered(NextResponse.json(result, { status: 200 }));
   } catch (err) {
     const errorTag = normalizeRedactedErrorClass(err);
     console.error(`[api/attempts/[attemptId]/submit] POST error (${errorTag})`);

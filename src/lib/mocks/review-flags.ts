@@ -1,7 +1,11 @@
 import type { PoolClient } from 'pg';
 import { closeOpenFixRoundsForLearnerInTx } from '@/lib/assessments/fix-rounds';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
-import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import {
+  resolveExamContractForCourse,
+  safeNormalizeExamCode,
+} from '@/lib/course/exam-meta';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
@@ -17,9 +21,31 @@ function toIso(value: Date | string | null | undefined): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-const CANONICAL_DOMAIN_BY_ID = new Map<string, (typeof CANONICAL_EXAM_DOMAINS)[number]>(
-  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d])
-);
+interface FallbackDomainMeta {
+  code: string;
+  title: string;
+  weightPercent: number;
+  displayOrder: number;
+}
+
+function lookupFallbackDomainMetaForExam(
+  examId: string,
+  domainId: string,
+  examGuideVersion?: string | null
+): FallbackDomainMeta | null {
+  const normalizedExam = safeNormalizeExamCode(examId);
+  if (!normalizedExam) return null;
+  const contract = resolveExamContractForCourse(normalizedExam, examGuideVersion);
+  if (!contract) return null;
+  const match = contract.examDomains.find((d) => d.domainId === domainId);
+  if (!match) return null;
+  return {
+    code: match.code?.trim() || `D${match.displayOrder}`,
+    title: match.title,
+    weightPercent: match.weightPercent,
+    displayOrder: match.displayOrder,
+  };
+}
 
 export interface RecordMockResultTxContext {
   attemptId: string;
@@ -54,6 +80,7 @@ interface RawGradedMockItemRow {
   topic_learner_title: string | null;
   primary_task_statement_id: string;
   task_statement_title: string | null;
+  task_statement_learner_label: string | null;
   task_statement_display_order: number | null;
   scenario_id: string | null;
   scenario_title: string | null;
@@ -125,7 +152,7 @@ export async function recordMockResultAndReviewFlagsInTx(
     };
   }
 
-  // 2. Resolve stable_form_id for this Mock Exam form
+  // 2. Resolve stable_form_id and exam_id for this Mock Exam form
   const formRes = await client.query<{ stable_form_id: string }>(
     `SELECT stable_form_id
        FROM assessment_forms
@@ -135,6 +162,21 @@ export async function recordMockResultAndReviewFlagsInTx(
     [ctx.pinnedContentReleaseId, ctx.formId]
   );
   const stableFormId = formRes.rows[0]?.stable_form_id ?? ctx.formId;
+
+  const releaseExamRes = await client.query<{
+    exam_id: string;
+    exam_guide_version: string | null;
+  }>(
+    `SELECT cr.exam_id, c.exam_guide_version
+       FROM content_releases cr
+       LEFT JOIN courses c
+         ON c.content_release_id = cr.id
+      WHERE cr.id = $1
+      LIMIT 1`,
+    [ctx.pinnedContentReleaseId]
+  );
+  const examId = releaseExamRes.rows[0]?.exam_id ?? 'ccar-f';
+  const examGuideVersion = releaseExamRes.rows[0]?.exam_guide_version ?? null;
 
   // 3. Determine first_attempt vs practice (serialized under learner row FOR UPDATE + partial unique index)
   const priorFirstRes = await client.query<{ attempt_id: string }>(
@@ -162,6 +204,7 @@ export async function recordMockResultAndReviewFlagsInTx(
        NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
        aoi.primary_task_statement_id,
        ts.title AS task_statement_title,
+       NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
        ts.display_order AS task_statement_display_order,
        ai.scenario_id,
        s.title AS scenario_title,
@@ -271,6 +314,7 @@ export async function recordMockResultAndReviewFlagsInTx(
     {
       taskStatementId: string;
       title: string;
+      learnerLabel: string | null;
       topicId: string;
       topicTitle: string;
       domainId: string;
@@ -283,11 +327,15 @@ export async function recordMockResultAndReviewFlagsInTx(
 
   for (const row of rows) {
     const correct = Boolean(row.is_correct);
-    const canonicalDomain = CANONICAL_DOMAIN_BY_ID.get(row.domain_id);
+    const fallbackDomain = lookupFallbackDomainMetaForExam(
+      examId,
+      row.domain_id,
+      examGuideVersion
+    );
     const domainDisplayOrder =
       row.domain_display_order !== null
         ? Number(row.domain_display_order)
-        : canonicalDomain?.displayOrder ?? 99;
+        : fallbackDomain?.displayOrder ?? 99;
 
     const existingDomain = domainAgg.get(row.domain_id);
     if (existingDomain) {
@@ -296,16 +344,20 @@ export async function recordMockResultAndReviewFlagsInTx(
     } else {
       domainAgg.set(row.domain_id, {
         domainId: row.domain_id,
-        code: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
+        code:
+          fallbackDomain?.code ??
+          (row.domain_display_order !== null
+            ? `D${Number(row.domain_display_order)}`
+            : row.domain_id.toUpperCase()),
         title: sanitizeHumanTitle(
-          row.domain_title ?? canonicalDomain?.title,
+          row.domain_title ?? fallbackDomain?.title,
           'Exam area',
           { forbiddenIds: [row.domain_id] }
         ),
         weightPercent:
           row.domain_weight !== null
             ? Number(row.domain_weight)
-            : canonicalDomain?.weightPercent ?? 0,
+            : fallbackDomain?.weightPercent ?? 0,
         displayOrder: domainDisplayOrder,
         correct: correct ? 1 : 0,
         total: 1,
@@ -318,12 +370,18 @@ export async function recordMockResultAndReviewFlagsInTx(
         existingScenario.total += 1;
         if (correct) existingScenario.correct += 1;
       } else {
+        const archetype = row.scenario_archetype?.trim();
+        if (!archetype) {
+          throw new Error(
+            `Missing scenario archetype for scenario_id "${row.scenario_id}" in release "${ctx.pinnedContentReleaseId}"`
+          );
+        }
         scenarioAgg.set(row.scenario_id, {
           scenarioId: row.scenario_id,
           title: sanitizeHumanTitle(row.scenario_title, 'Scenario', {
             forbiddenIds: [row.scenario_id],
           }),
-          archetype: row.scenario_archetype ?? 'A1',
+          archetype,
           displayOrder:
             row.scenario_display_order !== null ? Number(row.scenario_display_order) : 0,
           correct: correct ? 1 : 0,
@@ -350,10 +408,12 @@ export async function recordMockResultAndReviewFlagsInTx(
       existingTs.total += 1;
       if (correct) existingTs.correct += 1;
     } else {
+      const learnerLabel = row.task_statement_learner_label?.trim() || null;
       tsAgg.set(row.primary_task_statement_id, {
         taskStatementId: row.primary_task_statement_id,
         title:
           row.task_statement_title ?? `Exam objective ${row.primary_task_statement_id}`,
+        learnerLabel,
         topicId: resolvedTopicId,
         topicTitle: resolvedTopicTitle,
         domainId: row.domain_id,
@@ -414,18 +474,23 @@ export async function recordMockResultAndReviewFlagsInTx(
   const clearedEvents: MockReviewSuggestionEventDTO[] = [];
 
   if (attemptKind === 'first_attempt') {
-    await closeOpenFixRoundsForLearnerInTx(client, ctx.learnerId, ctx.finalizedAt);
+    await closeOpenFixRoundsForLearnerInTx(client, ctx.learnerId, examId, ctx.finalizedAt);
 
     const openFlagsRes = await client.query<{
       task_statement_id: string;
       source_stable_form_id: string;
     }>(
-      `SELECT task_statement_id, source_stable_form_id
-         FROM review_flags
-        WHERE learner_id = $1
-          AND status = 'open'
-        FOR UPDATE`,
-      [ctx.learnerId]
+      `SELECT rf.task_statement_id, rf.source_stable_form_id
+         FROM review_flags rf
+         JOIN attempts src_a
+           ON src_a.id = rf.source_attempt_id
+         JOIN content_releases src_cr
+           ON src_cr.id = src_a.pinned_content_release_id
+        WHERE rf.learner_id = $1
+          AND rf.status = 'open'
+          AND src_cr.exam_id = $2
+        FOR UPDATE OF rf`,
+      [ctx.learnerId, examId]
     );
     const openFlagsByTs = new Map(
       openFlagsRes.rows.map((r) => [r.task_statement_id, r.source_stable_form_id])
@@ -534,6 +599,7 @@ export async function recordMockResultAndReviewFlagsInTx(
         raisedEvents.push({
           taskStatementId: ts.taskStatementId,
           title: ts.title,
+          ...(ts.learnerLabel ? { learnerLabel: ts.learnerLabel } : {}),
           topicId: ts.topicId,
           topicTitle: ts.topicTitle,
           domainId: ts.domainId,
@@ -565,11 +631,16 @@ export async function recordMockResultAndReviewFlagsInTx(
              last_correct,
              last_total,
              last_accuracy_pct
-           )
+           ),
+           attempts src_a,
+           content_releases src_cr
           WHERE rf.learner_id = $1
             AND rf.task_statement_id = v.task_statement_id
             AND rf.status = 'open'
             AND rf.source_stable_form_id <> $2
+            AND src_a.id = rf.source_attempt_id
+            AND src_cr.id = src_a.pinned_content_release_id
+            AND src_cr.exam_id = $9
          RETURNING rf.task_statement_id`,
         [
           ctx.learnerId,
@@ -580,6 +651,7 @@ export async function recordMockResultAndReviewFlagsInTx(
           toClear.map((c) => c.ts.correct),
           toClear.map((c) => c.ts.total),
           toClear.map((c) => c.accuracyPct),
+          examId,
         ]
       );
 
@@ -589,6 +661,7 @@ export async function recordMockResultAndReviewFlagsInTx(
           clearedEvents.push({
             taskStatementId: ts.taskStatementId,
             title: ts.title,
+            ...(ts.learnerLabel ? { learnerLabel: ts.learnerLabel } : {}),
             topicId: ts.topicId,
             topicTitle: ts.topicTitle,
             domainId: ts.domainId,
@@ -674,24 +747,33 @@ export async function evaluateTopicTestReviewFlagClearanceInTx(
 ): Promise<string[]> {
   const tsRes = await client.query<{
     primary_task_statement_id: string;
+    exam_id: string;
     correct_count: string;
     total_count: string;
   }>(
     `SELECT
        aoi.primary_task_statement_id,
+       cr.exam_id,
        count(*) FILTER (WHERE aoi.is_correct)::text AS correct_count,
        count(*)::text AS total_count
      FROM attempt_outcome_items aoi
      JOIN attempts a
        ON a.id = aoi.attempt_id
+     JOIN content_releases cr
+       ON cr.id = a.pinned_content_release_id
     WHERE aoi.attempt_id = $1
       AND aoi.learner_id = $2
       AND aoi.form_kind = 'topic_test'
       AND a.form_kind = 'topic_test'
       AND NOT a.is_practice
-    GROUP BY aoi.primary_task_statement_id`,
+    GROUP BY aoi.primary_task_statement_id, cr.exam_id`,
     [ctx.attemptId, ctx.learnerId]
   );
+
+  const attemptExamId = tsRes.rows[0]?.exam_id ?? null;
+  if (!attemptExamId) {
+    return [];
+  }
 
   const qualifying: Array<{
     taskStatementId: string;
@@ -739,10 +821,15 @@ export async function evaluateTopicTestReviewFlagClearanceInTx(
          last_correct,
          last_total,
          last_accuracy_pct
-       )
+       ),
+       attempts src_a,
+       content_releases src_cr
       WHERE rf.learner_id = $1
         AND rf.task_statement_id = v.task_statement_id
         AND rf.status = 'open'
+        AND src_a.id = rf.source_attempt_id
+        AND src_cr.id = src_a.pinned_content_release_id
+        AND src_cr.exam_id = $8
      RETURNING rf.task_statement_id`,
     [
       ctx.learnerId,
@@ -752,6 +839,7 @@ export async function evaluateTopicTestReviewFlagClearanceInTx(
       qualifying.map((q) => q.correct),
       qualifying.map((q) => q.total),
       qualifying.map((q) => q.accuracyPct),
+      attemptExamId,
     ]
   );
 
@@ -786,20 +874,28 @@ export function sortOpenReviewFlags(flags: readonly OpenReviewFlagDTO[]): OpenRe
 }
 
 /**
- * Loads all currently `'open'` Task Statement review suggestions for a learner,
- * enriched with active-release titles and sorted per Course Home priority rules.
+ * Loads all currently `'open'` Task Statement review suggestions for a learner in `examId`,
+ * filtered via `source_attempt_id -> attempts -> content_releases.exam_id`, enriched with
+ * release titles via `LEFT JOIN` (never dropping saved suggestions lacking a release title),
+ * and sorted per Course Home priority rules.
  */
 export async function getOpenReviewFlagsForLearner(
   db: DbQueryable,
   learnerId: string,
-  contentReleaseId?: string | null
+  contentReleaseId: string | null | undefined,
+  examId: string
 ): Promise<OpenReviewFlagDTO[]> {
-  let targetReleaseId = contentReleaseId ?? null;
-  if (!targetReleaseId) {
-    const activeRes = await db.query<{ content_release_id: string }>(
-      `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
-    );
-    targetReleaseId = activeRes.rows[0]?.content_release_id ?? null;
+  const normalizedExamId = examId.trim();
+  if (!normalizedExamId) {
+    throw new Error('getOpenReviewFlagsForLearner requires a non-empty examId');
+  }
+
+  let targetReleaseId: string | null;
+  if (contentReleaseId !== undefined) {
+    targetReleaseId = contentReleaseId;
+  } else {
+    const active = await activeReleaseForExam(normalizedExamId, db);
+    targetReleaseId = active?.releaseId ?? null;
   }
 
   const res = await db.query<{
@@ -813,9 +909,11 @@ export async function getOpenReviewFlagsForLearner(
     source_stable_form_id: string;
     raised_at: Date | string;
     task_statement_title: string | null;
+    task_statement_learner_label: string | null;
     topic_title: string | null;
     topic_learner_title: string | null;
     domain_title: string | null;
+    domain_display_order?: number | null;
   }>(
     `SELECT
        rf.task_statement_id,
@@ -828,10 +926,16 @@ export async function getOpenReviewFlagsForLearner(
        rf.source_stable_form_id,
        rf.raised_at,
        ts.title AS task_statement_title,
+       NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
        t.title AS topic_title,
        NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
-       ed.title AS domain_title
+       ed.title AS domain_title,
+       ed.display_order AS domain_display_order
      FROM review_flags rf
+     JOIN attempts src_a
+       ON src_a.id = rf.source_attempt_id
+     JOIN content_releases src_cr
+       ON src_cr.id = src_a.pinned_content_release_id
      LEFT JOIN task_statements ts
        ON ts.content_release_id = $2
       AND ts.task_statement_id = rf.task_statement_id
@@ -846,25 +950,36 @@ export async function getOpenReviewFlagsForLearner(
       AND c.course_id = ed.course_id
     WHERE rf.learner_id = $1
       AND rf.status = 'open'
+      AND src_cr.exam_id = $3
     ORDER BY rf.raised_at DESC, rf.task_statement_id ASC`,
-    [learnerId, targetReleaseId]
+    [learnerId, targetReleaseId, normalizedExamId]
   );
 
   const mapped: OpenReviewFlagDTO[] = res.rows.map((row) => {
-    const canonicalDomain = CANONICAL_DOMAIN_BY_ID.get(row.domain_id);
+    const fallbackDomain = lookupFallbackDomainMetaForExam(normalizedExamId, row.domain_id);
+    const domainDisplayOrder =
+      row.domain_display_order !== undefined && row.domain_display_order !== null
+        ? Number(row.domain_display_order)
+        : null;
+    const learnerLabel = row.task_statement_learner_label?.trim() || null;
     return {
       taskStatementId: row.task_statement_id,
       taskStatementTitle:
         row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
+      ...(learnerLabel ? { learnerLabel } : {}),
       topicId: row.topic_id,
       topicTitle: sanitizeHumanTitle(row.topic_title, 'Topic', {
         learnerTitle: row.topic_learner_title,
         forbiddenIds: [row.topic_id, row.domain_id],
       }),
       domainId: row.domain_id,
-      domainCode: canonicalDomain?.code ?? row.domain_id.toUpperCase(),
+      domainCode:
+        fallbackDomain?.code ??
+        (domainDisplayOrder !== null
+          ? `D${domainDisplayOrder}`
+          : row.domain_id.toUpperCase()),
       domainTitle: sanitizeHumanTitle(
-        row.domain_title ?? canonicalDomain?.title,
+        row.domain_title ?? fallbackDomain?.title,
         'Exam area',
         { forbiddenIds: [row.domain_id] }
       ),

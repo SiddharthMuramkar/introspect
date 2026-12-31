@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getAssessmentBriefing } from '@/lib/assessments/service';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import { getDbPool } from '@/lib/db/pool';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { TopicTestBriefingView } from '@/components/assessments/TopicTestBriefingView';
@@ -15,10 +17,23 @@ const loadTopicTestBriefing = cache(async (topicId: string, formId: string) => {
   if (!learner) {
     return { learner: null, briefing: null };
   }
-  const briefing = await getAssessmentBriefing(learner.learnerId, formId);
-  if (!briefing || briefing.formKind !== 'topic_test' || briefing.topicId !== topicId) {
-    return { learner, briefing: null };
-  }
+  const pool = await getDbPool();
+  const briefing = await withExamVisibilityCache(async () => {
+    const [topicExam, formExam] = await Promise.all([
+      requireExam(learner, { id: topicId }, pool),
+      requireExam(learner, { id: formId }, pool),
+    ]);
+    if (!topicExam || !formExam || topicExam.examCode !== formExam.examCode) {
+      return null;
+    }
+    const loaded = await getAssessmentBriefing(learner.learnerId, formId, {
+      releaseId: formExam.releaseId,
+    });
+    if (!loaded || loaded.formKind !== 'topic_test' || loaded.topicId !== topicId) {
+      return null;
+    }
+    return loaded;
+  });
   return { learner, briefing };
 });
 

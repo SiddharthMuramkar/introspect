@@ -1,0 +1,44 @@
+asset_id: demof_own_quiz_3_twin
+lesson_id: demof-lesson-own
+widget_kind: concept_check
+title: "Twin 3: Routing an Interlibrary Branch Transfer"
+check_id: chk_demof_own_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_hold_queue
+twin_of_asset_id: demof_own_quiz_3
+task_statement_ids:
+  - demof-ts-6
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to verify that the transfer tool locks the copy and records the crate slip
+  and destination branch before dispatch.
+prompt_markdown: >-
+  A reader at Maple Street requests a field guide whose lone available copy sits on a shelf at
+  the Riverview branch. What should the transfer tool record before dispatch?
+options:
+  - option_id: opt_dt3w9m4j
+    label: "Leave the Riverview copy marked shelf-available, skip transit slips, and wait until the delivery van arrives."
+  - option_id: opt_dt3p2k7x
+    label: "Reserve the Riverview copy with a crate barcode slip and log the Maple Street desk."
+  - option_id: opt_dt3v6c8r
+    label: "Charge the field guide to the Maple Street clerk until pickup."
+  - option_id: opt_dt3n4h5q
+    label: "Ask the reader to phone the Riverview desk manually after the transfer workflow finishes."
+server_only:
+  correct_option_ids:
+    - opt_dt3p2k7x
+  per_option_rationales:
+    opt_dt3w9m4j: "Leaving the copy shelf-available allows another patron to borrow it before the van collects it."
+    opt_dt3p2k7x: "Reserving the copy with a crate barcode slip and destination desk keeps transit inventory accurate."
+    opt_dt3v6c8r: "Charging a transit copy to a staff member's personal loan record distorts circulation counts."
+    opt_dt3n4h5q: "Asking the reader to phone manually defeats automated interlibrary transfer tracking."
+  explanation_summary: >-
+    Reserve the source branch copy, generate a crate barcode transit slip, and record the target
+    pickup desk before bookmobile dispatch.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

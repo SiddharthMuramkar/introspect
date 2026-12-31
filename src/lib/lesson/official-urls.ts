@@ -1,68 +1,234 @@
 export const EXAM_GUIDE_V1_2_PDF_URL =
   'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf' as const;
 
+export const CCAR_F_LEGACY_EXAM_GUIDE_PDF_URL = EXAM_GUIDE_V1_2_PDF_URL;
+
+export const CCAR_F_CURRENT_EXAM_GUIDE_PDF_URL =
+  'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161298/Claude_Certified_Architect_-_Foundations_Exam_Guide_v1.2.pdf' as const;
+
+export const CCDV_F_EXAM_GUIDE_PDF_URL =
+  'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161303/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf' as const;
+
+export const CCAR_P_EXAM_GUIDE_PDF_URL =
+  'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf' as const;
+
+export const CCDV_P_EXAM_GUIDE_PDF_URL =
+  'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf' as const;
+
+/**
+ * Test-only synthetic `demo-f` Exam Guide PDF URL (#211).
+ * Accepted in Part 1 ONLY under #210's test gate (`NODE_ENV === 'test'` or
+ * `INTROSPECT_TEST_ADAPTERS === '1'`; strictly rejected in production and Vercel preview).
+ */
+export const DEMO_F_EXAM_GUIDE_PDF_URL =
+  'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/9000000001/Claude_Certified_Demo_-_Foundations_Exam_Guide_v1.0.pdf' as const;
+
+export type OfficialGuideExamCode = 'ccar-f' | 'ccdv-f' | 'ccar-p' | 'ccdv-p' | 'demo-f';
+
+export const PRODUCTION_EXAM_GUIDE_PDF_URLS: Readonly<
+  Record<Exclude<OfficialGuideExamCode, 'demo-f'>, readonly string[]>
+> = {
+  'ccar-f': [CCAR_F_LEGACY_EXAM_GUIDE_PDF_URL, CCAR_F_CURRENT_EXAM_GUIDE_PDF_URL],
+  'ccdv-f': [CCDV_F_EXAM_GUIDE_PDF_URL],
+  'ccar-p': [CCAR_P_EXAM_GUIDE_PDF_URL],
+  'ccdv-p': [CCDV_P_EXAM_GUIDE_PDF_URL],
+} as const;
+
+export const EXAM_GUIDE_PDF_URLS_BY_EXAM: Readonly<
+  Record<OfficialGuideExamCode, readonly string[]>
+> = {
+  ...PRODUCTION_EXAM_GUIDE_PDF_URLS,
+  'demo-f': [DEMO_F_EXAM_GUIDE_PDF_URL],
+} as const;
+
+const GUIDE_OWNER_BY_EXACT_URL: ReadonlyMap<string, OfficialGuideExamCode> = new Map(
+  (
+    Object.entries(EXAM_GUIDE_PDF_URLS_BY_EXAM) as Array<[OfficialGuideExamCode, readonly string[]]>
+  ).flatMap(([examCode, urls]) => urls.map((url) => [url, examCode] as const))
+);
+
+export interface GuideUrlGateEnv {
+  NODE_ENV?: string;
+  VERCEL_ENV?: string;
+  INTROSPECT_TEST_ADAPTERS?: string;
+}
+
+/**
+ * Widened test gate matching #210/#211: active ONLY when
+ * `(NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1')` and NEVER when
+ * `NODE_ENV === 'production'` or `VERCEL_ENV` is `'production'` or `'preview'`.
+ */
+export function isTestGuideUrlGateEnabled(env?: GuideUrlGateEnv): boolean {
+  const nodeEnv =
+    env !== undefined
+      ? env.NODE_ENV
+      : typeof process !== 'undefined'
+        ? process.env.NODE_ENV
+        : undefined;
+  const vercelEnv =
+    env !== undefined
+      ? env.VERCEL_ENV
+      : typeof process !== 'undefined'
+        ? process.env.VERCEL_ENV
+        : undefined;
+  const testAdapters =
+    env !== undefined
+      ? env.INTROSPECT_TEST_ADAPTERS
+      : typeof process !== 'undefined'
+        ? process.env.INTROSPECT_TEST_ADAPTERS
+        : undefined;
+
+  if (nodeEnv === 'production' || vercelEnv === 'production' || vercelEnv === 'preview') {
+    return false;
+  }
+  return nodeEnv === 'test' || testAdapters === '1';
+}
+
+export interface ExternalSourceAttribution {
+  readonly url: string;
+  readonly license: string;
+  readonly credit: string;
+  readonly licenseUrl?: string;
+  readonly linkOnly: boolean;
+  readonly isPdf?: boolean;
+}
+
+/**
+ * Exact approved third-party reference pages and their public attribution metadata (#211).
+ * Kept strictly zero-import in this shared module so `SourceCard` (client) and Part 2
+ * server-only URL policy share one canonical exact-URL registry without browser bundle
+ * leaks or database migrations. NEVER uses host or path wildcards.
+ */
+export const APPROVED_EXTERNAL_SOURCES: readonly ExternalSourceAttribution[] = [
+  {
+    url: 'https://genai.owasp.org/llm-top-10/',
+    license: 'CC BY-SA 4.0',
+    credit: 'OWASP GenAI Security Project',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    linkOnly: false,
+  },
+  {
+    url: 'https://www.nist.gov/itl/ai-risk-management-framework',
+    license: 'Public information',
+    credit: 'National Institute of Standards and Technology (NIST)',
+    licenseUrl: 'https://www.nist.gov/open/license',
+    linkOnly: false,
+  },
+  {
+    url: 'https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf',
+    license: 'Public information',
+    credit: 'National Institute of Standards and Technology (NIST)',
+    licenseUrl: 'https://www.nist.gov/open/license',
+    linkOnly: false,
+    isPdf: true,
+  },
+  {
+    url: 'https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf',
+    license: 'Public information',
+    credit: 'National Institute of Standards and Technology (NIST)',
+    licenseUrl: 'https://www.nist.gov/open/license',
+    linkOnly: false,
+    isPdf: true,
+  },
+  {
+    url: 'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html',
+    license: 'CC BY-SA 4.0 (docs) / MIT-0 (code)',
+    credit: 'Amazon Web Services',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    linkOnly: false,
+  },
+  {
+    url: 'https://sre.google/sre-book/being-on-call/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/sre-book/effective-troubleshooting/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/sre-book/handling-overload/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/sre-book/monitoring-distributed-systems/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/sre-book/postmortem-culture/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/sre-book/service-level-objectives/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/workbook/alerting-on-slos/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://sre.google/workbook/incident-response/',
+    license: 'CC BY-NC-ND 4.0',
+    credit: 'Google SRE',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker',
+    license: 'Microsoft Learn Terms of Use',
+    credit: 'Microsoft Learn',
+    licenseUrl: 'https://learn.microsoft.com/en-us/legal/termsofuse',
+    linkOnly: true,
+  },
+] as const;
+
+const APPROVED_EXTERNAL_BY_URL: ReadonlyMap<string, ExternalSourceAttribution> = new Map(
+  APPROVED_EXTERNAL_SOURCES.map((entry) => [entry.url, entry])
+);
+
 export interface OutOfScopeSubtreeRule {
   ruleId: string;
   description: string;
   pattern: RegExp;
 }
 
+export const AUTHORED_CONTENT_FORBIDDEN_RULE: OutOfScopeSubtreeRule = {
+  ruleId: 'authored_content_forbidden',
+  description:
+    'App-authored Lessons, Topic Tests, Mock Exams, and answer keys belong exclusively in Neon',
+  pattern:
+    /(?:^|\/)(?:content|lessons|topic-tests|mock-exams|approvals|item_keys|answer_keys)(?:\/|\.ya?ml|\.json|$)/i,
+};
+
 /**
- * §17 Out-of-Scope documentation subtrees and authored-content paths strictly excluded
- * from Pinecone ingestion and verified citation URLs (ADR-0002).
+ * Part 1 site-wide excluded URL-subtree rules (amends ADR-0002, #211).
+ * Exam-specific off-limits subtrees (such as `ccar-f` §17) live exclusively in server-only
+ * Exam contracts (`exam-contracts.ts`) and Part 2 (`exam-url-policy.ts`); Part 1 enforces
+ * site-wide `authored_content_forbidden` unconditionally.
  * Kept zero-import so client components and server validators share one canonical policy.
  */
 export const OUT_OF_SCOPE_SUBTREE_RULES: ReadonlyArray<OutOfScopeSubtreeRule> = [
-  {
-    ruleId: 'sec17_third_party_cloud_providers',
-    description: 'Third-party cloud deployment providers (Bedrock, Vertex AI, Microsoft Foundry, Azure)',
-    pattern:
-      /(?:^|\/)(?:amazon-bedrock|aws-bedrock|bedrock|google-vertex(?:-ai)?|vertex-ai|microsoft-foundry|azure(?:-ai)?|third-party)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_voice_and_audio',
-    description: 'Voice dictation and audio modality docs',
-    pattern: /(?:^|\/)(?:voice|voice-dictation|voice-mode|audio)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_admin_enterprise_iam_sso_billing',
-    description: 'Enterprise admin, SSO/SAML/SCIM, IAM, OAuth, analytics, pricing, billing, rate limits',
-    pattern:
-      /(?:^|\/)(?:iam|sso|saml|scim|enterprise(?:-[a-z0-9-]+)?|admin(?:-[a-z0-9-]+)?|analytics|billing|pricing|rate-limits|costs|usage-and-cost|oauth|authorization|zero-data-retention)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_non_ccaf_exams',
-    description: 'CCAR-P / Practitioner or non-CCA-F certification materials',
-    pattern: /(?:^|\/|[-_])(?:ccar-p|practitioner)(?:\/|\.md|[-_]|$)/i,
-  },
-  {
-    ruleId: 'sec17_streaming_and_sse',
-    description: 'Streaming / SSE transport APIs',
-    pattern: /(?:^|\/)(?:streaming|messages-streaming|sse)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_vision_multimodal_computer_use',
-    description: 'Vision, multimodal image/PDF upload APIs, and computer use',
-    pattern:
-      /(?:^|\/)(?:vision|computer-use(?:-tool)?|pdf-support|files-api|multimodal)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_embeddings_and_finetuning',
-    description: 'Embeddings, vector databases, and fine-tuning',
-    pattern:
-      /(?:^|\/)(?:embeddings|fine-tuning|finetuning|vector-database|vector-databases)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'sec17_remote_mcp_hosting',
-    description: 'Remote MCP server hosting / deployment infrastructure',
-    pattern: /(?:^|\/)(?:mcp-hosting|remote-mcp-hosting|hosting-mcp)(?:\/|\.md|$)/i,
-  },
-  {
-    ruleId: 'authored_content_forbidden',
-    description: 'App-authored Lessons, Topic Tests, Mock Exams, and answer keys belong exclusively in Neon',
-    pattern:
-      /(?:^|\/)(?:content\/|lessons\/|topic-tests\/|mock-exams\/|approvals|item_keys|answer_keys)(?:\/|\.yaml|\.json|$)/i,
-  },
+  AUTHORED_CONTENT_FORBIDDEN_RULE,
 ];
 
 export interface SubtreeCheckResult {
@@ -71,17 +237,33 @@ export interface SubtreeCheckResult {
   reason?: string;
 }
 
-function isExactExamGuidePdfUrl(parsed: URL): boolean {
-  return (
-    `${parsed.origin}${parsed.pathname}` === EXAM_GUIDE_V1_2_PDF_URL &&
-    parsed.search === ''
-  );
+export interface OutOfScopeSubtreeCheckOptions {
+  /**
+   * When `false`, ignores any supplied `examScopedRules`/`rules` and enforces ONLY
+   * site-wide `authored_content_forbidden`.
+   */
+  includeExamScopedRules?: boolean;
+  /**
+   * Optional contract-provided exam-scoped URL-subtree rules enforced alongside site-wide
+   * `authored_content_forbidden`.
+   */
+  examScopedRules?: ReadonlyArray<OutOfScopeSubtreeRule>;
+  /**
+   * Alias for `examScopedRules`.
+   */
+  rules?: ReadonlyArray<OutOfScopeSubtreeRule>;
+  /**
+   * Optional env override for deterministic testing of the `demo-f` guide URL gate.
+   */
+  env?: GuideUrlGateEnv;
 }
 
 const MAX_PERCENT_DECODE_PASSES = 4;
+const PDF_PAGE_HASH_RE = /^#page=[1-9]\d*$/;
+const SAFE_HASH_RE = /^#[^\s\p{Cc}]+$/u;
 
 /**
- * Percent-decodes repeatedly to neutralize single- and multi-encoded §17 bypasses.
+ * Percent-decodes repeatedly to neutralize single- and multi-encoded bypasses.
  * `complete` is false when a malformed escape or too many encoding layers stop the decoding
  * early, in which case `decoded` may still hide an excluded path segment.
  */
@@ -106,20 +288,57 @@ function decodePercentEncoding(input: string): { decoded: string; complete: bool
 const UNSAFE_DECODED_PATH_CHAR_RE = /[\s\p{Cc}\\?#]/u;
 
 /**
- * Checks whether a URL path or docSlug targets an excluded §17 documentation subtree
- * or app-authored Lesson/Assessment content path.
+ * Looks up external attribution metadata for an exact approved third-party URL after
+ * stripping any `#...` fragment. Returns `null` for Anthropic, MCP, exam-guide, or
+ * unapproved URLs so `SourceCard` renders zero extra UI on Architect Foundations cards.
+ */
+export function getExternalSourceAttribution(
+  rawUrl: string | null | undefined
+): ExternalSourceAttribution | null {
+  if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    if (parsed.port) return null;
+    if (parsed.search !== '') return null;
+
+    const baseUrl = `${parsed.origin}${parsed.pathname}`;
+    const entry = APPROVED_EXTERNAL_BY_URL.get(baseUrl) ?? null;
+    if (!entry) return null;
+
+    if (entry.isPdf) {
+      if (parsed.hash !== '' && !PDF_PAGE_HASH_RE.test(parsed.hash)) return null;
+    } else if (parsed.hash !== '' && !SAFE_HASH_RE.test(parsed.hash)) {
+      return null;
+    }
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks whether a URL path or docSlug targets site-wide `authored_content_forbidden` or
+ * any caller-supplied exam-scoped excluded documentation subtrees.
  */
 export function detectOutOfScopeSubtree(
   rawUrl: string,
-  docSlug?: string
+  docSlug?: string,
+  options?: OutOfScopeSubtreeCheckOptions
 ): SubtreeCheckResult {
+  const includeExamScopedRules = options?.includeExamScopedRules ?? true;
+  const suppliedRules = options?.examScopedRules ?? options?.rules ?? [];
+  const activeRules: ReadonlyArray<OutOfScopeSubtreeRule> = !includeExamScopedRules
+    ? OUT_OF_SCOPE_SUBTREE_RULES
+    : [
+        ...suppliedRules.filter((r) => r.ruleId !== 'authored_content_forbidden'),
+        AUTHORED_CONTENT_FORBIDDEN_RULE,
+      ];
+
   let pathToInspect = rawUrl;
   try {
     const parsed = new URL(rawUrl.trim());
-    // Exam Guide PDF itself is explicitly curated (§4-§8 & §17 rules only, never §9 sample questions)
-    if (isExactExamGuidePdfUrl(parsed)) {
-      return { excluded: false };
-    }
     pathToInspect = parsed.pathname;
   } catch {
     pathToInspect = rawUrl;
@@ -128,8 +347,12 @@ export function detectOutOfScopeSubtree(
   const decodedPath = decodePercentEncoding(pathToInspect).decoded;
   const decodedSlug = docSlug ? decodePercentEncoding(docSlug).decoded : undefined;
 
-  for (const rule of OUT_OF_SCOPE_SUBTREE_RULES) {
-    if (rule.pattern.test(pathToInspect) || rule.pattern.test(decodedPath)) {
+  for (const rule of activeRules) {
+    if (
+      rule.pattern.test(pathToInspect) ||
+      rule.pattern.test(decodedPath) ||
+      (rule.ruleId === 'authored_content_forbidden' && rule.pattern.test(rawUrl))
+    ) {
       return {
         excluded: true,
         ruleId: rule.ruleId,
@@ -151,10 +374,18 @@ export function detectOutOfScopeSubtree(
 }
 
 /**
- * Checks whether a URL belongs to one of the approved official Anthropic / MCP hosts/paths
- * or the exact Exam Guide v1.2 PDF anchor URL (1-indexed `#page=[1-9]\d*` only).
+ * Part 1 host/path/exact-URL gate:
+ * - Official Anthropic & MCP hosts/paths (`code.claude.com`, `platform.claude.com`,
+ *   `modelcontextprotocol.io`, `www.anthropic.com/research(/...)`,
+ *   `claude.com/resources/articles(/...)`)
+ * - All five exact Anthropic exam-guide PDF URLs (`#page=[1-9]\d*` only, no query params)
+ *   plus test-only `demo-f`'s guide PDF URL strictly under #210's test gate
+ * - Exact approved third-party reference pages in `APPROVED_EXTERNAL_SOURCES` (never host wildcards)
  */
-export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boolean {
+export function isAllowedOfficialHostUrl(
+  rawUrl: string | null | undefined,
+  options?: { env?: GuideUrlGateEnv }
+): boolean {
   if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) return false;
   const trimmed = rawUrl.trim();
   try {
@@ -165,7 +396,34 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
 
     const host = parsed.hostname.toLowerCase();
     const pathname = parsed.pathname;
+    const baseUrl = `${parsed.origin}${pathname}`;
 
+    // 1. Exact Exam Guide PDF URLs (5 production + test-gated demo-f)
+    const guideOwner = GUIDE_OWNER_BY_EXACT_URL.get(baseUrl) ?? null;
+    if (guideOwner !== null) {
+      if (guideOwner === 'demo-f' && !isTestGuideUrlGateEnabled(options?.env)) {
+        return false;
+      }
+      return (
+        parsed.search === '' &&
+        (parsed.hash === '' || PDF_PAGE_HASH_RE.test(parsed.hash))
+      );
+    }
+
+    // 2. Exact approved outside pages (never whole third-party hosts)
+    const externalEntry = APPROVED_EXTERNAL_BY_URL.get(baseUrl) ?? null;
+    if (externalEntry !== null) {
+      if (parsed.search !== '') return false;
+      if (externalEntry.isPdf) {
+        return parsed.hash === '' || PDF_PAGE_HASH_RE.test(parsed.hash);
+      }
+      return parsed.hash === '' || SAFE_HASH_RE.test(parsed.hash);
+    }
+
+    // 3. Official Anthropic & MCP hosts/paths
+    if (parsed.hash !== '' && !SAFE_HASH_RE.test(parsed.hash)) {
+      return false;
+    }
     if (host === 'code.claude.com') return true;
     if (host === 'platform.claude.com') return true;
     if (host === 'modelcontextprotocol.io') return true;
@@ -181,12 +439,6 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
     ) {
       return true;
     }
-    if (
-      isExactExamGuidePdfUrl(parsed) &&
-      (parsed.hash === '' || /^#page=[1-9]\d*$/.test(parsed.hash))
-    ) {
-      return true;
-    }
     return false;
   } catch {
     return false;
@@ -194,15 +446,19 @@ export function isAllowedOfficialHostUrl(rawUrl: string | null | undefined): boo
 }
 
 /**
- * Client- and server-safe strict official CCA-F citation URL allowlist (ADR-0002 & Issue #28).
- * Enforces BOTH the strict official host/path/PDF allowlist AND exclusion of all §17
- * out-of-scope doc subtrees and authored-content paths. Fails closed: a path that cannot be
- * fully percent-decoded, or that decodes to unexpected delimiters, is never allowed, because
- * the subtree rules cannot inspect it reliably.
+ * Part 1 client- and server-safe shared official & approved-external URL allowlist
+ * (amends ADR-0002, #211).
+ * Enforces the Part 1 host/path/exact-URL allowlist, fail-closed percent-encoding checks,
+ * site-wide `authored_content_forbidden`, and any caller-supplied exam-scoped subtree rules.
+ * Exam-specific off-limits rules and per-exam manifest/guide isolation live in Part 2
+ * (`src/lib/content/exam-url-policy.ts`).
  */
-export function isAllowedOfficialUrl(rawUrl: string | null | undefined): boolean {
-  if (typeof rawUrl !== 'string' || !isAllowedOfficialHostUrl(rawUrl)) return false;
+export function isAllowedOfficialUrl(
+  rawUrl: string | null | undefined,
+  options?: OutOfScopeSubtreeCheckOptions
+): boolean {
+  if (typeof rawUrl !== 'string' || !isAllowedOfficialHostUrl(rawUrl, options)) return false;
   const { decoded, complete } = decodePercentEncoding(new URL(rawUrl.trim()).pathname);
   if (!complete || UNSAFE_DECODED_PATH_CHAR_RE.test(decoded)) return false;
-  return !detectOutOfScopeSubtree(rawUrl).excluded;
+  return !detectOutOfScopeSubtree(rawUrl, undefined, options).excluded;
 }

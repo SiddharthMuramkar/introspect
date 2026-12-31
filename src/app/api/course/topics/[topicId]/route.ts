@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireLearner } from '@/lib/auth/session';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getTopicDetailForLearner } from '@/lib/course/home-service';
 import { getDbPool } from '@/lib/db/pool';
@@ -45,13 +46,22 @@ export async function GET(
   }
 
   try {
-    const pool = await getDbPool();
-    const detail = await getTopicDetailForLearner(pool, learner.learnerId, cleanTopicId);
-    if (!detail) {
-      return NextResponse.json({ error: 'Topic not found' }, { status: 404 });
-    }
-    assertNoSecretFields(detail, 'GET /api/course/topics/[topicId]');
-    return NextResponse.json(detail, { status: 200 });
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const examCtx = await requireExam(learner, { id: cleanTopicId }, pool, { request });
+      if (!examCtx) {
+        return NextResponse.json({ error: 'Topic not found' }, { status: 404 });
+      }
+      const detail = await getTopicDetailForLearner(pool, learner.learnerId, cleanTopicId, {
+        releaseId: examCtx.releaseId,
+        examCode: examCtx.examCode,
+      });
+      if (!detail) {
+        return NextResponse.json({ error: 'Topic not found' }, { status: 404 });
+      }
+      assertNoSecretFields(detail, 'GET /api/course/topics/[topicId]');
+      return NextResponse.json(detail, { status: 200 });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

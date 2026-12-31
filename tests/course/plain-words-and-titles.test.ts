@@ -13,7 +13,8 @@ import {
   formatTopicTestName,
   getExamDomainPlainLine,
 } from '@/lib/course/learner-copy';
-import { CANONICAL_EXAM_DOMAINS, CANONICAL_MOCK_EXAMS } from '@/lib/course/blueprint';
+import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import { getExamContract } from '@/lib/content/exam-contracts';
 import { LessonSchema, TopicDefinitionSchema } from '@/lib/content/schemas';
 import { getCourseOutline, getPublicLesson } from '@/lib/content/projections';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -104,7 +105,7 @@ describe('Ticket #65 — Learner titles and plain-word helpers', () => {
       ['d5', EXAM_DOMAIN_PLAIN_LINES.d5],
     ]);
 
-    expect(CANONICAL_MOCK_EXAMS.map((m) => m.title)).toEqual([
+    expect(getExamContract('ccar-f', '1.2').plannedMocks.map((m) => m.title)).toEqual([
       'Mock exam 1',
       'Mock exam 2',
       'Mock exam 3',
@@ -567,9 +568,8 @@ describe('Ticket #65 — learner_title publish, projection, and Course Home / To
       MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE,
     } = await import('@/lib/debrief/types');
     const { buildTutorDegradationPayload } = await import('@/lib/limits/degradation');
-    const { CANONICAL_MOCK_EXAMS, CCAR_F_SECTION_17_EXCLUSIONS } = await import(
-      '@/lib/course/blueprint'
-    );
+    const { CCAR_F_SECTION_17_EXCLUSIONS } = await import('@/lib/course/blueprint');
+    const ccarFContract = getExamContract('ccar-f', '1.2');
     const { normalizeAttemptMasteryDelta } = await import('@/lib/course/learner-copy');
 
     expect(MASTERY_BAND_LABELS).toEqual({
@@ -610,7 +610,7 @@ describe('Ticket #65 — learner_title publish, projection, and Course Home / To
     });
     expect(deg.guidance).not.toMatch(/deterministic|\$0/i);
 
-    for (const mock of CANONICAL_MOCK_EXAMS) {
+    for (const mock of ccarFContract.plannedMocks) {
       expect(mock.description).not.toMatch(/CCAR-F v1\.2|unassisted|task statement/i);
     }
     for (const excl of CCAR_F_SECTION_17_EXCLUSIONS) {

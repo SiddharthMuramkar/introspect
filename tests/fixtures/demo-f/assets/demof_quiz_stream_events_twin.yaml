@@ -1,0 +1,37 @@
+asset_id: demof_quiz_stream_events_twin
+lesson_id: demof-core-requests-lesson-1
+widget_kind: concept_check
+title: "Twin 3: Checking Completion in a Streamed Reply"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+check_id: chk_demof_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: step_streaming_flow
+twin_of_asset_id: demof_quiz_stream_events
+prompt_markdown: "A CLI client streams a long answer and needs to detect whether generation stopped at end_turn or hit max_tokens before saving the transcript. Which event supplies that final stop_reason?"
+options:
+  - option_id: opt_u4m7z2c9
+    label: "The initial message_start event sent before generation starts, with null status."
+  - option_id: opt_k8x3v5n1
+    label: "The final content_block_delta event carrying the last words."
+  - option_id: opt_p6d9b4q2
+    label: "The message_delta event right before message_stop."
+  - option_id: opt_r2h5t8s6
+    label: "The opening content_block_start event."
+server_only:
+  correct_option_ids:
+    - opt_p6d9b4q2
+  per_option_rationales:
+    opt_u4m7z2c9: "When message_start arrives, generation has not completed yet so stop_reason is still null."
+    opt_k8x3v5n1: "content_block_delta only carries incremental text pieces and does not include the final stop_reason."
+    opt_p6d9b4q2: "message_delta carries the final stop_reason right before message_stop closes the stream."
+    opt_r2h5t8s6: "content_block_start marks the start of a block before the response has finished."
+  explanation_summary: "Inspect stop_reason on the message_delta event right before message_stop to confirm how a streamed reply ended."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard

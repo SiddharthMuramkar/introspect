@@ -1,0 +1,44 @@
+asset_id: demof_own_quiz_2_twin
+lesson_id: demof-lesson-own
+widget_kind: concept_check
+title: "Twin 2: Blocking Renewal on a Reserved Book"
+check_id: chk_demof_own_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_loan_rules
+twin_of_asset_id: demof_own_quiz_2
+task_statement_ids:
+  - demof-ts-4
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Highlight that blocked renewals return a matching tool_result with is_error: true rather than
+  returning an empty success string.
+prompt_markdown: >-
+  A patron tries to renew a mystery novel that has two other readers waiting on the hold list.
+  What should the renewal tool return to your circulation harness?
+options:
+  - option_id: opt_dt2k5p8m
+    label: "Return a tool result with is_error true explaining that active holds block renewal."
+  - option_id: opt_dt2c7w2n
+    label: "Return an empty string so the model guesses the renewal outcome."
+  - option_id: opt_dt2x3r9v
+    label: "Extend the due date by two weeks first, ignore the hold shelf, and email waiting readers about the delay."
+  - option_id: opt_dt2h6q4b
+    label: "Drop the assistant tool request from message history so the renewal call disappears cleanly."
+server_only:
+  correct_option_ids:
+    - opt_dt2k5p8m
+  per_option_rationales:
+    opt_dt2k5p8m: "Returning is_error true with the hold-queue reason tells Claude the renewal failed and why."
+    opt_dt2c7w2n: "Without is_error true, Claude treats the tool output as a successful renewal and misleads the reader."
+    opt_dt2x3r9v: "Extending a reserved book violates branch renewal rules and delays waiting hold-list patrons."
+    opt_dt2h6q4b: "Dropping the assistant tool_use block corrupts conversation history and loses audit traceability."
+  explanation_summary: >-
+    Block reserved-book renewals in server code and send a matching tool_result with is_error
+    true naming the waiting hold list.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

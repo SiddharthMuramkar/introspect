@@ -3,6 +3,12 @@ import path from 'node:path';
 import type { UIMessage } from 'ai';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { compileConceptCheckSurface } from '@/lib/a2ui/server-compiler';
+import {
+  ALL_SIMULATION_ARCHETYPES,
+  SIMULATION_ARCHETYPE_TABLES,
+  runHookLifecycleSimulation,
+} from '@/lib/a2ui/simulations';
 import {
   FINAL_RESPONSE_CLOSING_INSTRUCTION,
   LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
@@ -17,10 +23,30 @@ import {
   buildLessonImmutableSystemPrompt,
   type CompactedPromptResult,
 } from '@/lib/ai/compaction';
+import {
+  debriefIdentitySection,
+  examObjectiveBreakdownSection,
+  focusedQuestionLines,
+  mockExamLoadersBlock,
+  mockExamSummaryBlock,
+  pinnedQuestionsSection,
+} from '@/lib/ai/prompt/debrief-attempt';
+import { debriefPracticeRulesSection } from '@/lib/ai/prompt/debrief-practice-rules';
+import { debriefReplyRulesSection } from '@/lib/ai/prompt/debrief-reply-rules';
 import { lessonFactsBlock } from '@/lib/ai/prompt/lesson-facts-block';
+import { lessonIdentitySection } from '@/lib/ai/prompt/lesson-outline';
+import { misconceptionRulesSection } from '@/lib/ai/prompt/misconception-rules';
+import { buildRecallSystemPrompt } from '@/lib/ai/prompt/recall-prompt';
 import { lessonReplyRulesSection } from '@/lib/ai/prompt/reply-rules';
+import {
+  debriefLookupAndScopeSection,
+  lessonLookupAndScopeSection,
+} from '@/lib/ai/prompt/scope-rules';
+import { officialSourcesSection } from '@/lib/ai/prompt/sources-block';
+import { formatSurfaceProjectionLine } from '@/lib/ai/prompt/surface-lines';
 import { lessonViewRulesSection } from '@/lib/ai/prompt/view-rules';
 import { questionFromAttempt } from '@/lib/ai/question-on-screen';
+import { getExamContract } from '@/lib/content/exam-contracts';
 import type { LessonFact } from '@/lib/content/lesson-facts';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
@@ -36,12 +62,26 @@ import type {
   DebriefSummaryDTO,
 } from '@/lib/debrief/types';
 import { parseTeachingBeats, type OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import {
+  SHA256_HEX_RE,
+  assertGoldenFilesMatchManifest,
+  sha256Hex,
+  type PromptGoldenManifest,
+} from '../baselines/ccar-f-prompts/helpers';
 
 /**
  * The exact text the model receives, recorded from c1730c7 before the prompt was split into
- * sections. After a wording change on purpose, run this file with `-u` and read the diff.
+ * sections. Protected as read-only strict-equality Architect Foundations baselines pinned by
+ * SHA-256 manifest (#203) so `vitest -u` can never overwrite them on disk.
  */
 const GOLDEN_DIR = path.join(import.meta.dirname, 'prompt-golden');
+const GOLDEN_MANIFEST_PATH = path.resolve(
+  import.meta.dirname,
+  '../baselines/ccar-f-prompts/prompt-golden-manifest.json'
+);
+const GOLDEN_MANIFEST = JSON.parse(
+  fs.readFileSync(GOLDEN_MANIFEST_PATH, 'utf8')
+) as PromptGoldenManifest;
 
 const FIXED_NOW = new Date('2026-12-28T00:00:00.000Z');
 beforeAll(() => {
@@ -583,8 +623,32 @@ const CASES: Record<string, () => string> = {
 };
 
 describe('exact prompt text', () => {
-  it.each(Object.keys(CASES))('%s', async (name) => {
-    await expect(CASES[name]()).toMatchFileSnapshot(path.join(GOLDEN_DIR, `${name}.txt`));
+  it.each(Object.keys(CASES))('%s', (name) => {
+    const fileName = `${name}.txt`;
+    const expected = fs.readFileSync(path.join(GOLDEN_DIR, fileName), 'utf8');
+    const actual = CASES[name]();
+    expect(actual).toBe(expected);
+
+    const expectedSha = GOLDEN_MANIFEST.files[fileName];
+    expect(expectedSha).toMatch(SHA256_HEX_RE);
+    expect(sha256Hex(expected)).toBe(expectedSha);
+    expect(sha256Hex(actual)).toBe(expectedSha);
+  });
+
+  it('pins all 28 golden files on disk and in rendered output against the committed SHA-256 manifest', () => {
+    expect(GOLDEN_MANIFEST.totalFiles).toBe(28);
+    expect(Object.keys(CASES)).toHaveLength(28);
+    expect(Object.keys(GOLDEN_MANIFEST.files)).toHaveLength(28);
+
+    const renderedCases: Record<string, string> = {};
+    for (const [name, render] of Object.entries(CASES)) {
+      renderedCases[name] = render();
+    }
+    assertGoldenFilesMatchManifest({
+      goldenDir: GOLDEN_DIR,
+      expectedFiles: GOLDEN_MANIFEST.files,
+      renderedCases,
+    });
   });
 });
 
@@ -603,5 +667,558 @@ describe('openQuestionRules seam', () => {
     expect(text).toContain(
       'and never reveal an open check answer.\n- Use patch_widget ONLY'
     );
+  });
+});
+
+describe('exam-aware prompt builders, recall prompt, <widget_state> sanitization, and concept check titles (#212)', () => {
+  const demoContract = getExamContract('demo-f', '1.0');
+  const demoSkill1Title = demoContract.taskStatements[0].title;
+  const demoSkill3Title = demoContract.taskStatements[2].title;
+
+  it('renders non-ccar-f Lesson prompt sections with exam metadata, official skill names, conditional scope rules, and zero AF leaks', () => {
+    const demoLesson = lesson({
+      lessonId: 'demof-topic-1-lesson-1',
+      contentReleaseId: 'rel_demof_1',
+      title: 'Structure API requests cleanly',
+      blueprint: {
+        summary: 'Practice building clean request blocks.',
+        learning_goal: 'Validate request structure and error returns.',
+        task_statement_ids: ['demof-ts-1', 'demof-ts-3'],
+      },
+      taskStatementTitles: {
+        'demof-ts-1': demoSkill1Title,
+        'demof-ts-3': demoSkill3Title,
+      },
+    });
+
+    const identity = lessonIdentitySection(demoLesson, { exam: demoContract });
+    expect(identity).toContain(
+      'Exam: Claude Certified Demo – Foundations (DEMO-F v1.0)'
+    );
+    expect(identity).toContain(
+      `Exam Domains: ${demoContract.examDomains[0].title} (${demoContract.examDomains[0].weightPercent}%); ${demoContract.examDomains[1].title} (${demoContract.examDomains[1].weightPercent}%)`
+    );
+    expect(identity).toContain(
+      `Exam skills: ${demoSkill1Title}; ${demoSkill3Title}`
+    );
+    expect(identity).not.toContain('Task Statements:');
+    expect(identity).not.toContain('demof-ts-1');
+    expect(identity).not.toContain('demof-ts-3');
+    expect(identity).not.toContain('This chat is shared with another exam');
+
+    const sharedIdentity = lessonIdentitySection(
+      lesson({
+        ...demoLesson,
+        homeExamId: 'ccar-f',
+        courseFitJson: { skills: ['demof-ts-3'], sentences: [] },
+      }),
+      {
+        exam: demoContract,
+        sharedChatExamName: demoContract.fullName,
+      }
+    );
+    expect(sharedIdentity).toContain(`Exam skills: ${demoSkill3Title}`);
+    expect(sharedIdentity).not.toContain(demoSkill1Title);
+    expect(sharedIdentity).toContain(
+      "This chat is shared with another exam's course. When you say that something is or isn't on the exam, name the exam: Claude Certified Demo – Foundations."
+    );
+
+    const ccarFSharedIdentity = lessonIdentitySection(lesson(), {
+      sharedChatExamName: 'Claude Certified Architect – Foundations',
+    });
+    expect(ccarFSharedIdentity).toContain(
+      "This chat is shared with another exam's course. When you say that something is or isn't on the exam, name the exam: Claude Certified Architect – Foundations."
+    );
+    expect(lessonIdentitySection(lesson())).not.toContain(
+      'This chat is shared with another exam'
+    );
+
+    const sources = officialSourcesSection(citations, { exam: demoContract });
+    expect(sources).toContain('## Preloaded Official DEMO-F Sources (Immutable Prefix)');
+    expect(sources).not.toContain('CCA-F');
+
+    const emptyScope = lessonLookupAndScopeSection([], { exam: demoContract });
+    expect(emptyScope).toContain('## Pure Documentation Lookup');
+    expect(emptyScope).toContain('ZERO unsolicited Interactive Widgets');
+    expect(emptyScope).not.toContain('§17');
+    expect(emptyScope).not.toContain('Out-of-Scope Boundary Rules');
+    expect(emptyScope).not.toContain('CCA-F');
+    expect(emptyScope).not.toContain('CCAR-F');
+
+    const nonEmptyScope = lessonLookupAndScopeSection(
+      [
+        {
+          ruleId: 'demof_r1',
+          title: 'Image generation',
+          sectionRef: '',
+          description: 'Not tested on Demo Foundations.',
+          redirectConcept: 'Structured JSON outputs',
+          keywords: ['image'],
+        },
+      ],
+      { exam: demoContract }
+    );
+    expect(nonEmptyScope).toContain('DEMO-F v1.0');
+    expect(nonEmptyScope).toContain('- Image generation: Not tested on Demo Foundations.');
+    expect(nonEmptyScope).not.toContain('()');
+    expect(nonEmptyScope).not.toContain('§17');
+    expect(nonEmptyScope).not.toContain('CCA-F');
+
+    expect(misconceptionRulesSection({ exam: demoContract })).toBe('');
+
+    const replyRules = lessonReplyRulesSection([], { exam: demoContract });
+    expect(replyRules).not.toContain('Lesson 1.1.1');
+    expect(replyRules).not.toContain('stop_reason');
+    expect(replyRules).not.toContain('end_turn');
+  });
+
+  it('builds Daily Questions prompts identically for ccar-f and exam-aware for demo-f (anti-spoiler pre-answer, official skill post-answer)', () => {
+    const baseRecallContext = {
+      dailySessionId: 'daily_1',
+      contentReleaseId: 'rel_demof_1',
+      questionIndex: 0,
+      surfaceId: 'stage_recall_q0',
+      isCorrect: null,
+      beatIndex: 0,
+      twinAssetId: 'twin_1',
+      twinPromptMarkdown: 'Where do system instructions belong in a Messages request?',
+      lessonId: 'demof-topic-1-lesson-1',
+      lessonTitle: 'Request Structure Basics',
+      beatId: 'beat_1',
+      stepTitle: 'System and content blocks',
+      taskStatementId: 'demof-ts-1',
+      skillTitle: demoSkill1Title,
+      answered: false,
+      twinTutorNotes: 'Private author hint explaining why system instructions sit top-level.',
+      checkedFacts: [
+        {
+          wrong_belief: 'System prompts go inside user messages.',
+          fact: 'System instructions use the top-level system field.',
+          sources: ['exam-guide/demo-f-v1.0#requests'],
+        },
+      ],
+      sourceRefs: [
+        {
+          refType: 'section_key',
+          refValue: 'exam-guide/demo-f-v1.0#requests',
+          scopeConstraint: 'in_scope',
+        },
+      ],
+      stepNotes: {
+        targetConcept: 'Top-level system field',
+        checkGoal: 'Place system prompt correctly',
+        examTraps: ['Putting system prompt in assistant role'],
+      },
+    };
+    const sampleStepSources = [
+      {
+        index: 1,
+        source: {
+          rank: 1,
+          origin: 'docs' as const,
+          sectionKey: 'exam-guide/demo-f-v1.0#requests',
+          docSlug: 'exam-guide/demo-f-v1.0',
+          docTitle: 'Demo Exam Guide',
+          headingPath: 'Requests',
+          citationUrl: 'https://platform.claude.com/docs/en/api/messages',
+          scopeStatus: 'in_scope',
+          corpusVersion: 'demof-v1',
+          closestChunkId: 'demo_c1',
+          parts: [
+            {
+              chunkId: 'demo_c1',
+              chunkIndex: 0,
+              contentSha256: 'sha_demo_c1',
+              citationUrl: 'https://platform.claude.com/docs/en/api/messages',
+              text: 'Use the top-level system parameter for instructions.',
+            },
+          ],
+        },
+      },
+    ];
+    const openRecallQuestion = {
+      place: 'recall_question' as const,
+      surfaceId: 'stage_recall_q0',
+      questionNumber: null,
+      itemPosition: null,
+      text: 'Where do system instructions belong in a Messages request?',
+      options: [
+        { letter: 'A', optionId: 'a', text: 'Top-level system field', isPicked: false, isWrongFirstTry: false, rationale: null },
+        { letter: 'B', optionId: 'b', text: 'Assistant prefill', isPicked: false, isWrongFirstTry: false, rationale: null },
+      ],
+      hasSeveralAnswers: false,
+      status: 'open' as const,
+      firstTryWrong: false,
+      correctLetters: null,
+      explanation: null,
+      alsoOnScreen: [],
+    };
+
+    const preDemo = buildRecallSystemPrompt({
+      recallContext: baseRecallContext,
+      stepSources: sampleStepSources,
+      questionOnScreen: openRecallQuestion,
+      exam: demoContract,
+      outOfScopeRules: [],
+    });
+    expect(preDemo).toContain('Exam: Claude Certified Demo – Foundations (DEMO-F v1.0)');
+    expect(preDemo).toContain('Exam Domains:');
+    expect(preDemo).toContain(
+      'Do not name the Topic, Lesson, Step, Exam Domain, or exam skill this question came from before the Learner answers.'
+    );
+    expect(preDemo).not.toContain('Request Structure Basics');
+    expect(preDemo).not.toContain('System and content blocks');
+    expect(preDemo).not.toContain(demoSkill1Title);
+    expect(preDemo).not.toContain('demof-ts-1');
+    expect(preDemo).not.toContain('Author tutor notes');
+    expect(preDemo).not.toContain('Out-of-Scope Boundary Rules');
+    expect(preDemo).not.toContain('## Preloaded Official');
+    expect(preDemo).toContain('step_sources:');
+
+    const postDemo = buildRecallSystemPrompt({
+      recallContext: { ...baseRecallContext, answered: true, isCorrect: true },
+      stepSources: sampleStepSources,
+      questionOnScreen: {
+        ...openRecallQuestion,
+        status: 'answered',
+        correctLetters: ['A'],
+        explanation: 'System instructions sit in the top-level system parameter.',
+      },
+      exam: demoContract,
+      outOfScopeRules: [
+        {
+          ruleId: 'demof_r2',
+          title: 'Legacy batching',
+          sectionRef: '',
+          description: 'Not on Demo Foundations.',
+          redirectConcept: 'Streaming events',
+          keywords: [],
+        },
+      ],
+    });
+    expect(postDemo).toContain(
+      `It comes from Lesson "Request Structure Basics", Step "System and content blocks", covering exam skill "${demoSkill1Title}".`
+    );
+    expect(postDemo).toContain('Author tutor notes (explain in your own words):');
+    expect(postDemo).toContain('## Out-of-Scope Boundary Rules');
+    expect(postDemo).toContain('Legacy batching');
+    expect(postDemo).not.toContain('CCA-F');
+    expect(postDemo).not.toContain('§17');
+    expect(postDemo).not.toContain('Exam objective');
+    expect(postDemo).not.toContain('demof-ts-1');
+
+    const preCcarF = buildRecallSystemPrompt({
+      recallContext: baseRecallContext,
+      stepSources: sampleStepSources,
+      questionOnScreen: openRecallQuestion,
+    });
+    expect(preCcarF).toContain(
+      'Do not name the Topic, Lesson, or Step this question came from before the Learner answers.'
+    );
+    expect(preCcarF).not.toContain('Exam:');
+    expect(preCcarF).not.toContain('Exam Domains:');
+    expect(preCcarF).not.toContain('Out-of-Scope Boundary Rules');
+  });
+
+  it('renders non-ccar-f Topic Test and scenario-free Mock Exam Debrief prompts without AF or Scenario leaks', () => {
+    const demoTopicSummary = summary({
+      formTitle: 'Request Anatomy Test',
+      taskStatementBreakdown: [
+        {
+          taskStatementId: 'demof-ts-1',
+          title: demoSkill1Title,
+          topicId: 'demof-topic-1',
+          domainId: 'demof-d1',
+          correct: 2,
+          total: 4,
+          accuracyPct: 50,
+          belowThreshold: true,
+        },
+      ],
+    });
+    const demoItem = item(1, {
+      domainId: 'demof-d1',
+      topicId: 'demof-topic-1',
+      primaryTaskStatementId: 'demof-ts-1',
+      primaryTaskStatementTitle: demoSkill1Title,
+      scenarioNumber: null,
+      scenarioTitle: null,
+    });
+
+    const topicCombined = [
+      debriefIdentitySection(demoTopicSummary, { exam: demoContract }),
+      examObjectiveBreakdownSection(demoTopicSummary, { exam: demoContract }),
+      pinnedQuestionsSection([demoItem], { exam: demoContract, hasScenarios: false }),
+      debriefPracticeRulesSection({ exam: demoContract }),
+      debriefReplyRulesSection(false, { exam: demoContract }),
+      debriefLookupAndScopeSection([], { exam: demoContract }),
+      officialSourcesSection(citations, { exam: demoContract }),
+    ].join('\n\n');
+
+    expect(topicCombined).toContain(
+      'Claude Certified Demo – Foundations (DEMO-F v1.0) AI Tutor'
+    );
+    expect(topicCombined).toContain('Exam Domains:');
+    expect(topicCombined).toContain('## Exam Skill Breakdown');
+    expect(topicCombined).toContain(`- ${demoSkill1Title}: 2/4 (50%) [BELOW 80%]`);
+    expect(topicCombined).toContain(`### Question 1 (${demoSkill1Title}) — Missed`);
+    expect(topicCombined).toContain('multi-file DEMO-F configuration practice');
+    expect(topicCombined).toContain('## Preloaded Official DEMO-F Sources (Immutable Prefix)');
+    expect(topicCombined).toContain('ZERO unsolicited widgets');
+    expect(topicCombined).toContain('exam skill');
+    expect(topicCombined).not.toContain('CCA-F');
+    expect(topicCombined).not.toContain('§17');
+    expect(topicCombined).not.toMatch(/Exam objective/i);
+    expect(topicCombined).not.toContain('stop_reason');
+    expect(topicCombined).not.toContain('CLAUDE.md');
+    expect(topicCombined).not.toContain('1.5');
+    expect(topicCombined).not.toContain(', Scenario N');
+    expect(topicCombined).not.toContain('demof-ts-1');
+
+    const flatMockSummary = summary({
+      formKind: 'mock_exam',
+      formTitle: 'Demo Foundations Mock 1',
+      overallScore: {
+        ...summary().overallScore,
+        totalItems: 70,
+        correctCount: 50,
+        missedCount: 20,
+      },
+      mockSummary: mockSummary({
+        timeLimitMinutes: 90,
+        autoSubmittedOnExpiry: true,
+        domainBreakdown: demoContract.examDomains.map((d) => ({
+          domainId: d.domainId,
+          code: `D${d.displayOrder}`,
+          title: d.title,
+          weightPercent: d.weightPercent,
+          correct: 6,
+          total: 9,
+          accuracyPct: 67,
+          belowThreshold: true,
+        })),
+        scenarioBreakdown: [],
+        reviewSuggestionsRaised: [],
+      }),
+    });
+
+    const mockIdentity = debriefIdentitySection(flatMockSummary, { exam: demoContract });
+    expect(mockIdentity).toContain('Claude Certified Demo – Foundations (DEMO-F v1.0) AI Tutor');
+    expect(mockIdentity).not.toContain('Exam Domains:');
+
+    const mockSummaryText = mockExamSummaryBlock(flatMockSummary, {
+      exam: demoContract,
+      hasScenarios: false,
+    });
+    expect(mockSummaryText).toContain('Auto-submitted on 90-minute timer expiry');
+    expect(mockSummaryText).toContain('### 8-Exam Domain Breakdown');
+    expect(mockSummaryText).toContain(
+      'All exam skills achieved >=80% — zero review suggestions raised.'
+    );
+    expect(mockSummaryText).not.toContain('Scenario Breakdown');
+    expect(mockSummaryText).not.toContain('120-minute');
+
+    const mockLoadersText = mockExamLoadersBlock(flatMockSummary, [demoItem], {
+      exam: demoContract,
+      hasScenarios: false,
+    });
+    expect(mockLoadersText).toContain('(70-Item Mock Exam Context Budget)');
+    expect(mockLoadersText).toContain('`questionNumber` 1..70');
+    expect(mockLoadersText).not.toContain('load_scenario_misses');
+    expect(mockLoadersText).not.toContain('Scenario brief');
+
+    const mockReplyRules = debriefReplyRulesSection(true, {
+      exam: demoContract,
+      hasScenarios: false,
+    });
+    expect(mockReplyRules).not.toContain(', Scenario N');
+    expect(mockReplyRules).not.toContain('stop_reason');
+    expect(mockReplyRules).not.toContain('CLAUDE.md');
+
+    const focusLines = focusedQuestionLines({
+      preloadedItems: [],
+      focusedItem: demoItem,
+      focusedScenario,
+      exam: demoContract,
+      hasScenarios: false,
+    });
+    const focusText = focusLines.join('\n');
+    expect(focusText).toContain(`exam skill "${demoSkill1Title}"`);
+    expect(focusText).not.toContain('focused_scenario');
+    expect(focusText).not.toContain('demof-ts-1');
+  });
+
+  it('sanitizes all Exam objective(s) forms in <widget_state> across all 5 SimulationLab archetypes outside Home Course without mutating state', () => {
+    const hookRun = runHookLifecycleSimulation(
+      {
+        requireIdentityGate: false,
+        refundThresholdUsd: 1000,
+        preToolUseAction: 'prompt_only',
+        postToolUseNormalize: false,
+        handoffFields: {
+          customerId: true,
+          rootCause: false,
+          refundAmount: true,
+          recommendedAction: false,
+        },
+        learnerNotes: '',
+      },
+      'sub_1',
+      0
+    );
+
+    const archetypeFixtures: Record<(typeof ALL_SIMULATION_ARCHETYPES)[number], Record<string, unknown>> = {
+      agentic_loop: {
+        archetype: 'agentic_loop',
+        scenarioSummary: SIMULATION_ARCHETYPE_TABLES.agentic_loop.defaultSummary,
+        summary: 'Loop stopped early (Exam objective 1.1).',
+        policyViolations: ['Exam objective 1.1 trap: scanning prose for DONE'],
+        machine: {
+          trace: [
+            {
+              stepIndex: 0,
+              detail:
+                'Exam objective 1.1 trap: parsing natural language ("I am done") breaks when Claude explains a tool call.',
+              summary: 'Stopped on prose — Exam objective 1.1',
+            },
+          ],
+        },
+      },
+      hook_lifecycle: {
+        archetype: 'hook_lifecycle',
+        scenarioSummary: 'Configure PreToolUse and PostToolUse hooks (Exam objectives 1.4 & 1.5).',
+        summary: 'Refund check failed — Exam objective 1.5.',
+        lastRun: hookRun,
+        machine: {
+          trace: [
+            {
+              stepIndex: 0,
+              detail:
+                'Exam objective 1.4: prerequisite tools must be gated programmatically in code/hooks.',
+              summary: 'Identity check (Exam objective 1.4)',
+            },
+          ],
+        },
+      },
+      tool_choice_router: {
+        archetype: 'tool_choice_router',
+        scenarioSummary: SIMULATION_ARCHETYPE_TABLES.tool_choice_router.defaultSummary,
+        summary: 'Router checked tool_choice constraints (Exam objectives 2.1 & 2.3).',
+        failedChecks: ['Tool routing incompatible with extended thinking — Exam objective 2.3'],
+        machine: {
+          trace: [
+            {
+              stepIndex: 0,
+              detail: 'Forced tool choice conflicts with thinking (Exam objectives 2.1 & 2.3).',
+            },
+          ],
+        },
+      },
+      context_compaction: {
+        archetype: 'context_compaction',
+        scenarioSummary: SIMULATION_ARCHETYPE_TABLES.context_compaction.defaultSummary,
+        summary: 'Prefix stability check (Exam objectives 5.1, 5.4).',
+        policyViolations: ['Mutated static prefix — Exam objective 5.1'],
+        machine: {
+          trace: [
+            {
+              stepIndex: 0,
+              detail: 'Compacted middle turns cleanly (Exam objectives 5.1, 5.4).',
+            },
+          ],
+        },
+      },
+      validation_retry: {
+        archetype: 'validation_retry',
+        scenarioSummary: SIMULATION_ARCHETYPE_TABLES.validation_retry.defaultSummary,
+        summary: 'Cross-field discrepancy detected (Exam objectives 4.3 & 4.4).',
+        failedChecks: ['Exam objective 4.4: source manifest contradicts itself'],
+        machine: {
+          trace: [
+            {
+              stepIndex: 0,
+              detail:
+                'Exam objective 4.3 & 4.4: JSON Schema enforces structure and types, not arithmetic truth.',
+            },
+          ],
+        },
+      },
+    };
+
+    expect(ALL_SIMULATION_ARCHETYPES).toHaveLength(5);
+    for (const archetype of ALL_SIMULATION_ARCHETYPES) {
+      const proj = surface(`stage_sim_${archetype}`, 'simulation_lab', archetypeFixtures[archetype]);
+      const before = structuredClone(proj.summary);
+
+      const sanitizedLine = formatSurfaceProjectionLine(proj, 8000, { sanitizeNonHome: true });
+      expect(sanitizedLine, `archetype ${archetype} must leak zero Exam objective strings`).not.toMatch(
+        /exam\s+objectives?/i
+      );
+      expect(proj.summary, `archetype ${archetype} input summary must not be mutated`).toEqual(
+        before
+      );
+    }
+
+    // ConfigInspector preserves indented file contents while neutralizing Home-exam rule prompt
+    const cfgProj = surface('stage_cfg_non_home', 'config_inspector', {
+      notes: 'Explain the CCA-F rule without overwriting my file edits.',
+      files: { 'settings.json': '{\n  "hooks": {\n    "PreToolUse": []\n  }\n}' },
+    });
+    const cfgLine = formatSurfaceProjectionLine(cfgProj, 4000, { sanitizeNonHome: true });
+    expect(cfgLine).toContain('Explain the rule without overwriting my file edits.');
+    expect(cfgLine).not.toContain('CCA-F');
+    expect(cfgLine).toContain('  \\"hooks\\":');
+
+    // ConceptCheck strips taskStatement in non-home <widget_state>
+    const ccProj = surface('inline_cc_non_home', 'concept_check', {
+      taskStatement: '1.4',
+      prompt: 'Which gate runs first?',
+      options,
+    });
+    const ccLine = formatSurfaceProjectionLine(ccProj, 2000, { sanitizeNonHome: true });
+    expect(ccLine).toContain('"taskStatement":""');
+    expect(ccProj.summary.taskStatement).toBe('1.4');
+  });
+
+  it('titles ConceptCheck surfaces with official guide skill names outside ccar-f (or plain Quick check when unmapped)', () => {
+    const baseInput = {
+      checkId: 'chk_demo_title_test',
+      examDomain: 'demof-d1',
+      prompt: 'Which field holds system instructions?',
+      options: [
+        { id: 'a', label: 'system' },
+        { id: 'b', label: 'assistant' },
+      ],
+      correctOptionIds: ['a'],
+      perOptionRationales: {
+        a: 'System instructions belong in the top-level system field.',
+        b: 'Assistant role is for model replies.',
+      },
+      rationale: 'Use the top-level system parameter.',
+      citationIndices: [1],
+    };
+
+    const ccarFSurface = compileConceptCheckSurface({
+      ...baseInput,
+      taskStatement: '1.5',
+    });
+    expect(ccarFSurface.title).toBe('Quick check (1.5)');
+
+    const mappedDemoSurface = compileConceptCheckSurface({
+      ...baseInput,
+      examCode: 'demo-f',
+      contract: demoContract,
+      taskStatement: 'demof-ts-3',
+    });
+    expect(mappedDemoSurface.title).toBe(`Quick check (${demoSkill3Title})`);
+    expect(mappedDemoSurface.title).not.toContain('demof-ts-3');
+
+    const unmappedDemoSurface = compileConceptCheckSurface({
+      ...baseInput,
+      examCode: 'demo-f',
+      contract: demoContract,
+      taskStatement: 'demof-ts-unmapped-long-skill-identifier-within-80-chars-limit',
+    });
+    expect(unmappedDemoSurface.title).toBe('Quick check');
   });
 });

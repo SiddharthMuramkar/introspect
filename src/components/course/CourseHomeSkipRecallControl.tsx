@@ -3,10 +3,12 @@
 import { useCallback, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
+import { normalizeRecallExamId } from '@/lib/recall/links';
 import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
 
 export interface UseCourseHomePostActionOptions {
   endpoint: string;
+  body?: Record<string, unknown>;
   defaultError: string;
   networkError?: string;
   onSuccess?: () => void;
@@ -27,6 +29,7 @@ export interface CourseHomePostActionState {
  */
 export function useCourseHomePostAction({
   endpoint,
+  body: requestPayload,
   defaultError,
   networkError,
   onSuccess,
@@ -37,6 +40,8 @@ export function useCourseHomePostAction({
   const [busy, setBusy] = useState(false);
   const [isRefreshing, startRefreshTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const serializedPayload =
+    requestPayload !== undefined ? JSON.stringify(requestPayload) : undefined;
 
   const clearError = useCallback(() => {
     setError(null);
@@ -56,6 +61,12 @@ export function useCourseHomePostAction({
       const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
+        ...(serializedPayload !== undefined
+          ? {
+              headers: { 'Content-Type': 'application/json' },
+              body: serializedPayload,
+            }
+          : {}),
       });
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -80,7 +91,7 @@ export function useCourseHomePostAction({
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, [busy, defaultError, endpoint, isRefreshing, networkError, onSuccess, router]);
+  }, [busy, defaultError, endpoint, isRefreshing, networkError, onSuccess, router, serializedPayload]);
 
   return {
     isPending: busy || isRefreshing,
@@ -90,9 +101,17 @@ export function useCourseHomePostAction({
   };
 }
 
-export function CourseHomeSkipRecallControl() {
+export interface CourseHomeSkipRecallControlProps {
+  examId?: string;
+}
+
+export function CourseHomeSkipRecallControl({
+  examId,
+}: CourseHomeSkipRecallControlProps = {}) {
+  const resolvedExam = normalizeRecallExamId(examId);
   const { isPending, error, execute } = useCourseHomePostAction({
     endpoint: '/api/recall/skip',
+    body: { exam: resolvedExam },
     defaultError: 'Could not skip today',
     networkError: 'Unable to skip today',
   });

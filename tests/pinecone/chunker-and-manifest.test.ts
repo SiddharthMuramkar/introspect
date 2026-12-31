@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { getDefaultCcarFContract, getExamContract } from '@/lib/content/exam-contracts';
+import {
+  CCDV_F_EXAM_GUIDE_PDF_URL,
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+  evaluateReferenceUrl,
+} from '@/lib/content/exam-url-policy';
 import { CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS } from '@/lib/content/schemas';
 import { createSampleFingerprint } from '@/lib/content/qa/fingerprints';
 import {
@@ -15,9 +21,12 @@ import {
   CHUNK_MIN_TOKENS,
   CHUNK_TARGET_MAX_TOKENS,
   CorpusRejectionError,
+  buildUnnumberedExamGuideSpecFromContract,
   chunkExamGuidePdfText,
   chunkMarkdownDocument,
+  chunkUnnumberedExamGuidePdfText,
   estimateTokens,
+  type UnnumberedExamGuideSpec,
 } from '@/lib/pinecone/chunker';
 import { validateChunkDocumentSchema } from '@/lib/pinecone/index-schema';
 
@@ -109,9 +118,17 @@ describe('Curated CCA-F v1.2 Corpus Manifest & Official URL Allowlist', () => {
       'https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization',
       'https://www.anthropic.com/research/ccar-p-exam-guide',
     ];
+    const ccarfSubtreeRules = getDefaultCcarFContract().offLimitsPolicy.excludedUrlSubtreeRules;
     for (const url of excludedUrls) {
       expect(isApprovedCitationUrl(url), `Should reject §17 subtree ${url}`).toBe(false);
-      expect(detectOutOfScopeSubtree(url).excluded, `Should flag §17 subtree ${url}`).toBe(true);
+      expect(
+        evaluateReferenceUrl(url, 'ccar-f').allowed,
+        `Should reject §17 subtree via ccar-f Part 2 Reference-link ${url}`
+      ).toBe(false);
+      expect(
+        detectOutOfScopeSubtree(url, undefined, { examScopedRules: ccarfSubtreeRules }).excluded,
+        `Should flag §17 subtree ${url}`
+      ).toBe(true);
     }
   });
 });
@@ -483,6 +500,330 @@ describe('Markdown-AST Heading Chunker & Content Guard', () => {
         '## Policy Guidance\n\nA financial compliance coordinator delegates transaction auditing to scoped subagents while blocking payouts over policy limits cleanly.',
         { extraSampleQuestionFingerprints: [canonicalFp] }
       )
+    ).toThrow(CorpusRejectionError);
+  });
+});
+
+describe('Unnumbered Exam Guide PDF Cutter & Policy Guards (#211)', () => {
+  it('cuts a 7-area unnumbered exam guide fixture: strips headers, drops §1-§3, §7 Sample 1-3 + Answer key, §9+, keeps §4/§5/§6/§8 with exact per-section tags and real guide version', () => {
+    const sevenAreaDomains = Array.from({ length: 7 }, (_, idx) => ({
+      domainNumber: idx + 1,
+      domainId: `ccdvf-d${idx + 1}`,
+      title: `Domain Area ${idx + 1}`,
+    }));
+    const sevenAreaSkills = [
+      {
+        taskStatementId: 'ccdvf-ts-1',
+        domainId: 'ccdvf-d1',
+        domainNumber: 1,
+        title: 'Structure Messages API requests with system prompts and content blocks',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-2',
+        domainId: 'ccdvf-d1',
+        domainNumber: 1,
+        title: 'Handle streaming server-sent events and stop reasons',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-3',
+        domainId: 'ccdvf-d2',
+        domainNumber: 2,
+        title: 'Design tool schemas and structured tool errors',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-4',
+        domainId: 'ccdvf-d3',
+        domainNumber: 3,
+        title: 'Manage prompt caching breakpoints and cache TTLs',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-5',
+        domainId: 'ccdvf-d4',
+        domainNumber: 4,
+        title: 'Apply vision inputs and PDF document blocks',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-6',
+        domainId: 'ccdvf-d5',
+        domainNumber: 5,
+        title: 'Build multi-turn agent loops and batch processing pipelines',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-7',
+        domainId: 'ccdvf-d6',
+        domainNumber: 6,
+        title: 'Evaluate output quality with rubric graders and tracing',
+      },
+      {
+        taskStatementId: 'ccdvf-ts-8',
+        domainId: 'ccdvf-d7',
+        domainNumber: 7,
+        title: 'Implement defensive guardrails and rate-limit backoff',
+      },
+    ];
+    const guideSpec: UnnumberedExamGuideSpec = {
+      examCode: 'ccdv-f',
+      guideVersion: '1.1',
+      domains: sevenAreaDomains,
+      skills: sevenAreaSkills,
+    };
+    const guideEntry: CuratedDocEntry = {
+      docSlug: 'exam-guide/ccdv-f-v1.1',
+      docTitle: 'Claude Certified Developer – Foundations Exam Guide (v1.1)',
+      sourceUrl: CCDV_F_EXAM_GUIDE_PDF_URL,
+      canonicalUrl: CCDV_F_EXAM_GUIDE_PDF_URL,
+      sourcePortal: 'exam_guide',
+      examDomains: sevenAreaDomains.map((d) => d.domainId),
+      taskStatements: sevenAreaSkills.map((s) => s.taskStatementId),
+      productArea: 'exam-guide',
+      scopeStatus: 'core',
+      kind: 'exam_guide_pdf',
+    };
+
+    const pages = [
+      // Page 1: Cover + §1-§3 (all dropped)
+      [
+        'Claude Certification Program',
+        'Exam guide',
+        '1. Introduction',
+        'Welcome to the certification program overview that should be dropped.',
+        '2. Target Candidate Profile',
+        'Six months of API experience that should be dropped.',
+        '3. Recommended Experience',
+        'General familiarity with REST APIs that should be dropped.',
+        '1',
+      ].join('\n'),
+      // Page 2: §4 Exam Details at a Glance (kept, all domains, [])
+      [
+        'Claude Certification Program',
+        'Exam guide',
+        '4. Exam Details at a Glance',
+        'The exam includes 60 scored questions over 120 minutes with a passing score of 720 on a 100-1000 scale across seven developer competency areas.',
+        '2',
+      ].join('\n'),
+      // Page 3: §5 Blueprint intro + Domain 1 intro + wrapped 2-line skill + inline-colon skill
+      [
+        'Claude Certification Program',
+        'Exam guide',
+        '5. Exam Content Outline (Blueprint)',
+        'The blueprint weights seven developer domains across core Messages API and production workflow tasks.',
+        'Domain 1: Domain Area 1 (18%)',
+        'Domain 1 evaluates foundational Messages API request construction and response handling across multi-turn sessions.',
+        'Structure Messages API requests with',
+        'system prompts and content blocks',
+        'Candidates configure role arrays, system instructions, and typed content blocks cleanly for deterministic multi-turn exchanges.',
+        'Handle streaming server-sent events and stop reasons: Inspect message_start, content_block_delta, and stop_reason transitions cleanly.',
+        '3',
+      ].join('\n'),
+      // Page 4: Domains 2..7
+      [
+        'Claude Certification Program',
+        'Exam guide',
+        'Domain 2: Domain Area 2 (15%)',
+        'Design tool schemas and structured tool errors',
+        'Define strict JSON schemas, required parameter constraints, and recoverable is_error tool_result payloads.',
+        'Domain 3: Domain Area 3 (14%)',
+        'Manage prompt caching breakpoints and cache TTLs',
+        'Place cache_control markers on stable prefixes to reduce latency and input cost.',
+        'Domain 4: Domain Area 4 (13%)',
+        'Apply vision inputs and PDF document blocks',
+        'Pass base64 or URL image and document blocks while respecting size limits.',
+        'Domain 5: Domain Area 5 (14%)',
+        'Build multi-turn agent loops and batch processing pipelines',
+        'Coordinate tool loops and asynchronous Message Batches jobs.',
+        'Domain 6: Domain Area 6 (13%)',
+        'Evaluate output quality with rubric graders and tracing',
+        'Run automated LLM-as-judge evaluations and structured assertions.',
+        'Domain 7: Domain Area 7 (13%)',
+        'Implement defensive guardrails and rate-limit backoff',
+        'Apply exponential backoff with jitter on 429 and 529 status responses.',
+        '4',
+      ].join('\n'),
+      // Page 5: §6 How to Prepare (kept) + §7 Sample Questions (dropped completely)
+      [
+        'Claude Certification Program',
+        'Exam guide',
+        '6. How to Prepare',
+        'Review the official Messages API docs, build hands-on streaming and tool-use prototypes, and practice reading real JSON responses.',
+        '7. Sample Questions',
+        'Sample 1',
+        'SECRET_SAMPLE_1_STEM: Which stop_reason indicates Claude finished a turn cleanly?',
+        'A) tool_use',
+        'B) end_turn',
+        'Sample 2',
+        'SECRET_SAMPLE_2_STEM: Which header enables extended cache duration?',
+        'Sample 3',
+        'SECRET_SAMPLE_3_STEM: Which status code signals overloaded capacity?',
+        'Answer key and rationale',
+        'SECRET_RATIONALE_TEXT: Sample 1 is B because end_turn signals normal completion.',
+        '5',
+      ].join('\n'),
+      // Page 6: §8 How the Exam Is Scored (kept) + §9-§15 (dropped)
+      [
+        'Claude Certification Program',
+        'Exam guide',
+        '8. How the Exam Is Scored',
+        'Scores are scaled from 100 to 1000 with no penalty for guessing; every scored question contributes equally.',
+        '9. Registration and Scheduling',
+        'DROPPED_REGISTRATION_TEXT: Schedule online or at a Pearson VUE center.',
+        '15. Document Control',
+        'DROPPED_DOC_CONTROL_TEXT: Version 1.1 published December 7.',
+        '6',
+      ].join('\n'),
+    ].join('\f');
+
+    const chunks = chunkUnnumberedExamGuidePdfText(guideEntry, pages, {
+      examCode: 'ccdv-f',
+      guideVersion: '1.1',
+      manifest: [guideEntry],
+      guideSpec,
+    });
+
+    const fullText = chunks.map((c) => c.chunk_text).join('\n');
+
+    // Running headers, §1-§3, §7 samples + rationale, and §9-§15 are completely absent
+    expect(fullText).not.toContain('Claude Certification Program');
+    expect(fullText).not.toContain('Welcome to the certification program overview');
+    expect(fullText).not.toContain('Six months of API experience');
+    expect(fullText).not.toContain('SECRET_SAMPLE_1_STEM');
+    expect(fullText).not.toContain('SECRET_SAMPLE_2_STEM');
+    expect(fullText).not.toContain('SECRET_SAMPLE_3_STEM');
+    expect(fullText).not.toContain('SECRET_RATIONALE_TEXT');
+    expect(fullText).not.toContain('DROPPED_REGISTRATION_TEXT');
+    expect(fullText).not.toContain('DROPPED_DOC_CONTROL_TEXT');
+
+    // Real exam_guide_version stamped everywhere (NEVER '1.2')
+    expect(chunks.length).toBeGreaterThanOrEqual(11);
+    expect(chunks.every((c) => c.exam_guide_version === '1.1')).toBe(true);
+    expect(chunks.every((c) => c.section_key.startsWith('exam-guide/ccdv-f-v1.1#page-'))).toBe(true);
+    expect(
+      chunks.every((c) => c.citation_url === `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=${c.pdf_page}`)
+    ).toBe(true);
+
+    const allDomainIds = sevenAreaDomains.map((d) => d.domainId);
+
+    // Non-domain kept sections (§4, §5 intro, §6, §8) carry all 7 domains and empty task_statements
+    const sec4 = chunks.find((c) => c.heading_path.includes('4. Exam Details at a Glance'));
+    const sec5Intro = chunks.find((c) => c.heading_path.endsWith('5. Exam Content Outline (Blueprint)'));
+    const sec6 = chunks.find((c) => c.heading_path.includes('6. How to Prepare'));
+    const sec8 = chunks.find((c) => c.heading_path.includes('8. How the Exam Is Scored'));
+    for (const nonDomain of [sec4, sec5Intro, sec6, sec8]) {
+      expect(nonDomain).toBeDefined();
+      expect(nonDomain!.exam_domains).toEqual(allDomainIds);
+      expect(nonDomain!.task_statements).toEqual([]);
+    }
+
+    // Domain 1 intro prose carries [domainId] and []
+    const d1Intro = chunks.find(
+      (c) => c.heading_path.includes('Domain 1: Domain Area 1') && !c.heading_path.includes('Structure Messages') && !c.heading_path.includes('Handle streaming')
+    );
+    expect(d1Intro).toBeDefined();
+    expect(d1Intro!.exam_domains).toEqual(['ccdvf-d1']);
+    expect(d1Intro!.task_statements).toEqual([]);
+
+    // Every official skill (including 2-line wrapped and inline-colon headings) carries [domainId] and [skillId]
+    for (const skill of sevenAreaSkills) {
+      const matched = chunks.filter((c) => c.task_statements.includes(skill.taskStatementId));
+      expect(matched.length, `Missing chunk for ${skill.taskStatementId}`).toBeGreaterThanOrEqual(
+        1
+      );
+      for (const chunk of matched) {
+        expect(chunk.exam_domains).toEqual([skill.domainId]);
+        expect(chunk.task_statements).toEqual([skill.taskStatementId]);
+      }
+    }
+
+    // Deterministic output across repeated runs
+    const rerun = chunkUnnumberedExamGuidePdfText(guideEntry, pages, {
+      examCode: 'ccdv-f',
+      guideVersion: '1.1',
+      manifest: [guideEntry],
+      guideSpec,
+    });
+    expect(rerun).toEqual(chunks);
+  });
+
+  it('builds an 8-area unnumbered guide spec directly from getExamContract("demo-f", "1.0") without reading any syllabus file from disk', () => {
+    const demoContract = getExamContract('demo-f', '1.0');
+    const guideSpec = buildUnnumberedExamGuideSpecFromContract(demoContract);
+    expect(guideSpec.examCode).toBe('demo-f');
+    expect(guideSpec.guideVersion).toBe('1.0');
+    expect(guideSpec.domains).toHaveLength(8);
+    expect(guideSpec.skills).toHaveLength(8);
+
+    const guideEntry = demoContract.corpusManifest.find((e) => e.kind === 'exam_guide_pdf')!;
+    const domainPages = demoContract.examDomains.map((domain, idx) => {
+      const domainSkills = demoContract.taskStatements.filter(
+        (ts) => ts.domainId === domain.domainId
+      );
+      return [
+        'Claude Certification Program',
+        'Exam guide',
+        ...(idx === 0 ? ['5. Exam Content Outline (Blueprint)', 'Eight-domain blueprint summary.'] : []),
+        `Domain ${idx + 1}: ${domain.title} (${domain.weightPercent}%)`,
+        `Introductory overview for ${domain.title} covering foundational patterns.`,
+        ...domainSkills.flatMap((skill) => [
+          skill.title,
+          `Detailed exam skill coverage for ${skill.taskStatementId} within ${domain.domainId}.`,
+        ]),
+        String(idx + 3),
+      ].join('\n');
+    });
+
+    const rawPdfText = [
+      '1. Introduction\nDropped intro.\n2. Target Candidate Profile\nDropped profile.',
+      '4. Exam Details at a Glance\nDemo exam format across eight competency areas.',
+      ...domainPages,
+      '6. How to Prepare\nPractice with the Messages API.\n7. Sample Questions\nSample 1\nDropped demo sample stem.\nAnswer key and rationale\nDropped demo answer.',
+      '8. How the Exam Is Scored\nScaled score from 100 to 1000.\n9. Registration and Scheduling\nDropped registration.',
+    ].join('\f');
+
+    const chunks = chunkUnnumberedExamGuidePdfText(guideEntry, rawPdfText, {
+      examCode: 'demo-f',
+      guideVersion: '1.0',
+      contract: demoContract,
+    });
+
+    expect(chunks.every((c) => c.exam_guide_version === '1.0')).toBe(true);
+    expect(chunks.every((c) => c.citation_url.startsWith(`${DEMO_F_EXAM_GUIDE_PDF_URL}#page=`))).toBe(true);
+    expect(chunks.some((c) => c.chunk_text.includes('Dropped demo sample stem'))).toBe(false);
+
+    // Every single one of the 8 demo-f skills gets exact [domainId] / [skillId] metadata
+    for (const ts of demoContract.taskStatements) {
+      const skillChunks = chunks.filter((c) => c.task_statements.includes(ts.taskStatementId));
+      expect(skillChunks.length, `Missing chunk for ${ts.taskStatementId}`).toBeGreaterThanOrEqual(1);
+      expect(skillChunks[0].exam_domains).toEqual([ts.domainId]);
+      expect(skillChunks[0].task_statements).toEqual([ts.taskStatementId]);
+    }
+  });
+
+  it('rejects Sample 1-3 / Answer key and rationale in markdown chunks and refuses linkOnly: true entries', () => {
+    expect(() =>
+      chunkMarkdownDocument(
+        makeValidEntry(),
+        ['## Notes', '', '7. Sample Questions', 'Sample 1', 'Answer key and rationale'].join('\n')
+      )
+    ).toThrow(CorpusRejectionError);
+
+    const linkOnlyEntry: CuratedDocEntry = {
+      docSlug: 'google-sre/service-level-objectives',
+      docTitle: 'Google SRE — Service Level Objectives',
+      sourceUrl: 'https://sre.google/sre-book/service-level-objectives/',
+      canonicalUrl: 'https://sre.google/sre-book/service-level-objectives/',
+      sourcePortal: 'google_sre',
+      examDomains: ['demof-d1'],
+      taskStatements: ['demof-ts-1'],
+      productArea: 'reliability-resilience',
+      scopeStatus: 'core',
+      kind: 'html_article',
+      linkOnly: true,
+    };
+
+    expect(() =>
+      chunkMarkdownDocument(linkOnlyEntry, '# SLOs\n\nTarget availability guidance.', {
+        examCode: 'demo-f',
+        manifest: [linkOnlyEntry],
+      })
     ).toThrow(CorpusRejectionError);
   });
 });

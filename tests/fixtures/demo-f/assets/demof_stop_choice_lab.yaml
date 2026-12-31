@@ -1,0 +1,76 @@
+asset_id: demof_stop_choice_lab
+lesson_id: demof-core-requests-lesson-1
+widget_kind: what_if_lab
+title: "Request Fix Priority"
+task_statement_ids:
+  - demof-ts-1
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/demo-f-v1.0"
+    scope_constraint: standard
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides."
+  sentences:
+    - id: role_place
+      text: "The refund policy rules are placed in the top-level system field."
+      other: "The refund policy rules are placed inside a user message."
+      decides: true
+      reply: "With policy rules in the top-level system field and max_tokens set, the request is ready to send."
+    - id: reply_cap
+      text: "max_tokens is set to 512 for the short summary."
+      other: "max_tokens is omitted from the request payload."
+      reply: "max_tokens is already present, so no length cap needs adding right now."
+    - id: trace_hdr
+      text: "The request includes a custom trace header for local logs."
+      other: "The request omits the custom trace header for local logs."
+      reply: "An optional local trace header does not decide whether the payload is valid."
+  answers:
+    - id: send_now
+      text: "Send the request as written."
+      fits: "Policy rules are in the top-level system field and max_tokens is set."
+    - id: move_system
+      text: "Move the policy rules into the top-level system field."
+      fits: "max_tokens is set, while the policy rules sit inside a user message."
+    - id: add_cap
+      text: "Add a required max_tokens value first."
+      fits: "No token cap is declared on this call yet."
+  results:
+    - when: { role_place: start, reply_cap: start, trace_hdr: start }
+      best: send_now
+      why: "Both the top-level system field and max_tokens are set properly, so send the request as written."
+    - when: { role_place: start, reply_cap: start, trace_hdr: other }
+      best: send_now
+      why: "Omitting the optional trace header does not break the request; send it as written."
+    - when: { role_place: other, reply_cap: start, trace_hdr: start }
+      best: move_system
+      why: "max_tokens is already set, so move the policy rules out of the user turn into the top-level system field."
+    - when: { role_place: other, reply_cap: start, trace_hdr: other }
+      best: move_system
+      why: "The optional trace header changes nothing; move the policy rules into the top-level system field."
+    - when: { role_place: start, reply_cap: other }
+      best: add_cap
+      why: "Messages requests require max_tokens, so add a token cap before sending."
+    - when: { role_place: other, reply_cap: other }
+      best: add_cap
+      why: "Without max_tokens the request is rejected immediately, so add max_tokens first."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: move_system
+      replies:
+        role_place: "Placing the policy rules inside a user turn makes moving them to the top-level system field the best fix (B)."
+        reply_cap: "Removing max_tokens makes adding a token cap the top priority (C), not B."
+        trace_hdr: "Dropping the optional trace header leaves the payload valid, so A stays best."
+    - type: trick
+      task: "The custom trace header is now omitted. Which answer is best now?"
+      switches: trace_hdr
+      reply: "The trace header is optional and changes nothing about request validity; B stays best."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: add_cap
+      replies:
+        role_place: "Moving policy rules back to system makes the request ready to send (A), not C."
+        reply_cap: "Omitting max_tokens makes adding a required token cap the top fix (C)."
+        trace_hdr: "Restoring the optional trace header does not change the fix; B stays best."
+  free_task: "Now switch any fact you like."

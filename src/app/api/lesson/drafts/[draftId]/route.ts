@@ -2,7 +2,19 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import {
+  UnknownExamCodeError,
+  examOfId,
+  normalizeExamCode,
+  type ExamCode,
+} from '@/lib/content/exam-registry';
+import {
+  requireExam,
+  withExamVisibilityCache,
+  type ExamViewer,
+} from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import {
   LearnerDraftLimitError,
   MAX_LEARNER_DRAFT_BYTES,
@@ -22,7 +34,55 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const PatchDraftSchema = z.object({
   payload: z.record(z.string(), z.unknown()),
+  exam: z.string().trim().min(1).max(64).optional(),
 });
+
+function tryExamOfDraftKey(draftKey: string): ExamCode | null {
+  try {
+    return examOfId(draftKey);
+  } catch (err) {
+    if (err instanceof UnknownExamCodeError) return null;
+    throw err;
+  }
+}
+
+function tryNormalizeRequestedExam(raw: string): ExamCode | null {
+  try {
+    return normalizeExamCode(raw);
+  } catch (err) {
+    if (err instanceof UnknownExamCodeError) return null;
+    throw err;
+  }
+}
+
+async function isDraftAccessible(
+  viewer: ExamViewer,
+  draftKey: string,
+  request: Request,
+  explicitExam?: string
+): Promise<boolean> {
+  const keyExam = tryExamOfDraftKey(draftKey);
+  if (!keyExam) return false;
+
+  const url = new URL(request.url);
+  const rawExam =
+    explicitExam !== undefined
+      ? explicitExam
+      : url.searchParams.has('exam')
+        ? (url.searchParams.get('exam') ?? '')
+        : undefined;
+  if (rawExam !== undefined) {
+    const requestedExam = tryNormalizeRequestedExam(rawExam);
+    if (!requestedExam || requestedExam !== keyExam) return false;
+  }
+
+  if (keyExam === 'ccar-f') {
+    return true;
+  }
+  const pool = await getDbPool();
+  const ctx = await requireExam(viewer, { exam: keyExam }, pool, { request });
+  return ctx !== null;
+}
 
 export async function GET(
   request: Request,
@@ -39,12 +99,14 @@ export async function GET(
       return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
     }
 
-    const draft = await getLearnerDraftById(draftId, learner.learnerId);
-    if (!draft) {
-      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
-    }
+    return await withExamVisibilityCache(async () => {
+      const draft = await getLearnerDraftById(draftId, learner.learnerId);
+      if (!draft || !(await isDraftAccessible(learner, draft.draftKey, request))) {
+        return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+      }
 
-    return NextResponse.json({ draft });
+      return NextResponse.json({ draft });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
@@ -116,16 +178,26 @@ export async function PATCH(
   }
 
   try {
-    const updated = await patchLearnerDraftById({
-      draftId,
-      learnerId: learner.learnerId,
-      payload: parsed.data.payload,
-    });
-    if (!updated) {
-      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
-    }
+    return await withExamVisibilityCache(async () => {
+      const existing = await getLearnerDraftById(draftId, learner.learnerId);
+      if (
+        !existing ||
+        !(await isDraftAccessible(learner, existing.draftKey, request, parsed.data.exam))
+      ) {
+        return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+      }
 
-    return NextResponse.json({ ok: true, draft: updated });
+      const updated = await patchLearnerDraftById({
+        draftId,
+        learnerId: learner.learnerId,
+        payload: parsed.data.payload,
+      });
+      if (!updated) {
+        return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+      }
+
+      return NextResponse.json({ ok: true, draft: updated });
+    });
   } catch (err) {
     if (err instanceof LearnerDraftLimitError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
@@ -179,12 +251,19 @@ export async function DELETE(
   }
 
   try {
-    const deleted = await deleteLearnerDraftById(draftId, learner.learnerId);
-    if (!deleted) {
-      return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
-    }
+    return await withExamVisibilityCache(async () => {
+      const existing = await getLearnerDraftById(draftId, learner.learnerId);
+      if (!existing || !(await isDraftAccessible(learner, existing.draftKey, request))) {
+        return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+      }
 
-    return NextResponse.json({ ok: true, deleted: true });
+      const deleted = await deleteLearnerDraftById(draftId, learner.learnerId);
+      if (!deleted) {
+        return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+      }
+
+      return NextResponse.json({ ok: true, deleted: true });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

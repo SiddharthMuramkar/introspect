@@ -8,7 +8,12 @@ import {
 import { hasBearerAuth, verifySameOrigin } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
 import { resolveTutorQuotaConfig } from '@/lib/limits/quotas';
-import { getActiveReleasePair } from '@/lib/content/projections';
+import {
+  openExams,
+  requireExam,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
+import { getReleasePairMetadata } from '@/lib/content/projections';
 import { getDbPool } from '@/lib/db/pool';
 import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import {
@@ -38,6 +43,7 @@ async function handleLessonSession(
     const url = new URL(request.url);
     let requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
     let requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
+    let requestedExam = url.searchParams.get('exam')?.trim() || null;
     const requestedBeatId = url.searchParams.get('beatId')?.trim() || null;
     const rawFrom = url.searchParams.get('from')?.trim();
     const fromQuestions = rawFrom === 'questions';
@@ -50,16 +56,23 @@ async function handleLessonSession(
         ? parsedBeatIndex
         : null;
 
-    if (options.methodLabel === 'POST' && !requestedSessionId && !requestedLessonId) {
+    if (options.methodLabel === 'POST' && (!requestedSessionId || !requestedExam)) {
       try {
         const text = await request.text();
         if (text.trim().length > 0) {
-          const parsed = JSON.parse(text) as { sessionId?: unknown; lessonId?: unknown };
-          if (typeof parsed?.sessionId === 'string' && parsed.sessionId.trim()) {
+          const parsed = JSON.parse(text) as {
+            sessionId?: unknown;
+            lessonId?: unknown;
+            exam?: unknown;
+          };
+          if (!requestedSessionId && typeof parsed?.sessionId === 'string' && parsed.sessionId.trim()) {
             requestedSessionId = parsed.sessionId.trim();
           }
-          if (typeof parsed?.lessonId === 'string' && parsed.lessonId.trim()) {
+          if (!requestedLessonId && typeof parsed?.lessonId === 'string' && parsed.lessonId.trim()) {
             requestedLessonId = parsed.lessonId.trim();
+          }
+          if (!requestedExam && typeof parsed?.exam === 'string' && parsed.exam.trim()) {
+            requestedExam = parsed.exam.trim();
           }
         }
       } catch {
@@ -132,25 +145,127 @@ async function handleLessonSession(
           }
         : { tutor: await getLearnerTutorUsage(learnerId, { pool }) };
 
-    // 1. Direct lookup by sessionId
-    if (requestedSessionId) {
-      const prodSession = await getTutorSessionForLearner(
-        requestedSessionId,
-        learner.learnerId
+    return await withExamVisibilityCache(async () => {
+      // 1. Direct lookup by sessionId
+      if (requestedSessionId) {
+        const prodSession = await getTutorSessionForLearner(
+          requestedSessionId,
+          learner.learnerId
+        );
+        if (!prodSession || prodSession.sessionKind !== 'lesson' || !prodSession.lessonId) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        if (
+          learner.isGuest &&
+          !isGuestAllowedLessonId(prodSession.lessonId)
+        ) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+
+        const [availableOpenExams, examCtx] = await Promise.all([
+          openExams(learner, pool, { request }),
+          requireExam(
+            learner,
+            { lessonId: prodSession.lessonId, exam: requestedExam },
+            pool,
+            { request }
+          ),
+        ]);
+        if (!examCtx) {
+          return NextResponse.json(
+            { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
+            { status: 404 }
+          );
+        }
+        const activePair = await getReleasePairMetadata(
+          pool,
+          examCtx.releaseId,
+          examCtx.namespace
+        );
+
+        const [res, usage] = await Promise.all([
+          startOrResumeLessonSession({
+            learnerId: learner.learnerId,
+            sessionId: requestedSessionId,
+            existingSession: prodSession,
+            activeReleasePair: activePair,
+            addressExam: examCtx,
+            openExams: availableOpenExams,
+            ensureBeatId: requestedBeatId,
+            ensureBeatIndex: requestedBeatIndex,
+            fromQuestions,
+            fromLookup,
+          }),
+          loadUsage(),
+        ]);
+        if (!res.ok) {
+          return NextResponse.json({ error: res.error, code: res.code }, { status: 404 });
+        }
+        return withGuestCookie(
+          NextResponse.json(buildProductionSessionStateResponse(res.context, learner, usage))
+        );
+      }
+
+      // 2. Require an explicit lessonId when sessionId is omitted (no legacy prototype fallback)
+      if (!requestedLessonId) {
+        return NextResponse.json(
+          { error: 'lessonId or sessionId query parameter is required', code: 'MISSING_LESSON_ID' },
+          { status: 400 }
+        );
+      }
+
+      const targetLessonId = requestedLessonId;
+      if (learner.isGuest && !isGuestAllowedLessonId(targetLessonId)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+
+      // 3. Open published release holding lessonId -> production Lesson session flow
+      const availableOpenExams = await openExams(learner, pool, { request });
+      if (availableOpenExams.length === 0) {
+        return withGuestCookie(
+          NextResponse.json(
+            { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
+            { status: 503 }
+          )
+        );
+      }
+
+      const examCtx = await requireExam(
+        learner,
+        { lessonId: targetLessonId, exam: requestedExam },
+        pool,
+        { request }
       );
-      if (!prodSession) {
-        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      if (!examCtx) {
+        return withGuestCookie(
+          NextResponse.json(
+            { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
+            { status: 404 }
+          )
+        );
       }
-      if (
-        learner.isGuest &&
-        (prodSession.sessionKind !== 'lesson' || !isGuestAllowedLessonId(prodSession.lessonId))
-      ) {
-        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+
+      const activePair = await getReleasePairMetadata(
+        pool,
+        examCtx.releaseId,
+        examCtx.namespace
+      );
+      if (!activePair) {
+        return withGuestCookie(
+          NextResponse.json(
+            { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
+            { status: 503 }
+          )
+        );
       }
+
       const [res, usage] = await Promise.all([
         startOrResumeLessonSession({
           learnerId: learner.learnerId,
-          sessionId: requestedSessionId,
+          lessonId: targetLessonId,
+          activeReleasePair: activePair,
+          addressExam: examCtx,
+          openExams: availableOpenExams,
           ensureBeatId: requestedBeatId,
           ensureBeatIndex: requestedBeatIndex,
           fromQuestions,
@@ -159,57 +274,15 @@ async function handleLessonSession(
         loadUsage(),
       ]);
       if (!res.ok) {
-        return NextResponse.json({ error: res.error, code: res.code }, { status: 404 });
+        const status = res.code === 'NO_ACTIVE_RELEASE' ? 503 : 404;
+        return withGuestCookie(
+          NextResponse.json({ error: res.error, code: res.code }, { status })
+        );
       }
       return withGuestCookie(
         NextResponse.json(buildProductionSessionStateResponse(res.context, learner, usage))
       );
-    }
-
-    // 2. Require an explicit lessonId when sessionId is omitted (no legacy prototype fallback)
-    if (!requestedLessonId) {
-      return NextResponse.json(
-        { error: 'lessonId or sessionId query parameter is required', code: 'MISSING_LESSON_ID' },
-        { status: 400 }
-      );
-    }
-
-    // 3. Active published release -> production Lesson session flow
-    const activePair = await getActiveReleasePair(pool);
-    if (!activePair) {
-      return withGuestCookie(
-        NextResponse.json(
-          { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
-          { status: 503 }
-        )
-      );
-    }
-
-    const targetLessonId = requestedLessonId;
-    if (learner.isGuest && !isGuestAllowedLessonId(targetLessonId)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const [res, usage] = await Promise.all([
-      startOrResumeLessonSession({
-        learnerId: learner.learnerId,
-        lessonId: targetLessonId,
-        activeReleasePair: activePair,
-        ensureBeatId: requestedBeatId,
-        ensureBeatIndex: requestedBeatIndex,
-        fromQuestions,
-        fromLookup,
-      }),
-      loadUsage(),
-    ]);
-    if (!res.ok) {
-      const status = res.code === 'NO_ACTIVE_RELEASE' ? 503 : 404;
-      return withGuestCookie(
-        NextResponse.json({ error: res.error, code: res.code }, { status })
-      );
-    }
-    return withGuestCookie(
-      NextResponse.json(buildProductionSessionStateResponse(res.context, learner, usage))
-    );
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

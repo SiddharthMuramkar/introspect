@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import type {
   PersistedSurfaceDTO,
   RpcFn,
@@ -1082,7 +1083,9 @@ interface RawOptimisticSurfaceRpcRow {
   owned_session_id: string | null;
   owned_session_kind: 'lesson' | 'debrief' | 'recall' | null;
   owned_session_lesson_id: string | null;
+  owned_session_attempt_id: string | null;
   owned_session_release_id: string | null;
+  owned_session_exam_id: string | null;
   session_id: string | null;
   surface_id: string | null;
   placement: SurfacePlacement | null;
@@ -1257,6 +1260,7 @@ async function executeSerializedSurfaceRpcFallback(params: {
   expectedAuthoredContentSha256?: string | null;
   expectedContentReleaseId?: string | null;
   touchLessonLastWorkedAt?: boolean;
+  lessonWorkExamCode?: ExamCode;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1400,6 +1404,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
           sessionMeta.sessionKind === 'lesson' &&
           sessionMeta.lessonId
       );
+      const lessonWorkExamCode: ExamCode = params.lessonWorkExamCode ?? 'ccar-f';
+      const nowIso = params.now.toISOString();
       const writeRes = await client.query<{ resulting_revision: number }>(
         `WITH updated_surface AS (
            UPDATE surfaces
@@ -1420,8 +1426,19 @@ async function executeSerializedSurfaceRpcFallback(params: {
          touched_progress AS (
            UPDATE lesson_progress
               SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
-                  updated_at = CASE WHEN status = 'not_started' THEN $5 ELSE updated_at END,
-                  last_worked_at = $5
+                  updated_at = CASE
+                    WHEN $13::text = 'ccar-f' AND status = 'not_started' THEN $5
+                    ELSE updated_at
+                  END,
+                  last_worked_at = CASE
+                    WHEN $13::text = 'ccar-f' THEN $5
+                    ELSE last_worked_at
+                  END,
+                  worked_by_exam = CASE
+                    WHEN $13::text <> 'ccar-f'
+                      THEN worked_by_exam || jsonb_build_object($13::text, to_jsonb($14::text))
+                    ELSE worked_by_exam
+                  END
             WHERE $11::boolean
               AND learner_id = $10
               AND lesson_id = $12::text
@@ -1459,6 +1476,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
           params.learnerId,
           shouldTouchLastWorkedAt,
           sessionMeta.lessonId,
+          lessonWorkExamCode,
+          nowIso,
         ]
       );
 
@@ -1529,8 +1548,18 @@ export async function executeAtomicSurfaceRpc(params: {
   expectedContentReleaseId?: string | null;
   /** When true (conflict-safe config validation), evaluates without mutating `surfaces` or `submissions`. */
   dryRun?: boolean;
-  /** When true, atomically updates `lesson_progress.last_worked_at` for unlocked Lesson mutations. */
+  /** When true, atomically updates Lesson work recency (`last_worked_at` or `worked_by_exam`) for unlocked Lesson mutations. */
   touchLessonLastWorkedAt?: boolean;
+  /** Returns the resolved open exam code for Lesson work recency (read after `verifySessionVisibility`). */
+  resolveLessonWorkExamCode?: () => ExamCode;
+  /** Optional exam-visibility verifier invoked after active-lock & ownership checks and before any replay or write. */
+  verifySessionVisibility?: (session: {
+    sessionKind: 'lesson' | 'debrief' | 'recall';
+    lessonId: string | null;
+    attemptId: string | null;
+    pinnedContentReleaseId: string | null;
+    pinnedExamId: string | null;
+  }) => Promise<boolean>;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1558,7 +1587,9 @@ export async function executeAtomicSurfaceRpc(params: {
          owned_session.id AS owned_session_id,
          owned_session.session_kind AS owned_session_kind,
          owned_session.lesson_id AS owned_session_lesson_id,
+         owned_session.attempt_id AS owned_session_attempt_id,
          owned_session.pinned_content_release_id AS owned_session_release_id,
+         cr.exam_id AS owned_session_exam_id,
          s.session_id,
          s.surface_id,
          s.placement,
@@ -1585,6 +1616,8 @@ export async function executeAtomicSurfaceRpc(params: {
         AND owned_session.id = $1
         AND owned_session.learner_id = $2
         AND ($5::text IS NULL OR (owned_session.session_kind = 'lesson' AND owned_session.lesson_id = $5))
+       LEFT JOIN content_releases AS cr
+         ON cr.id = owned_session.pinned_content_release_id
        LEFT JOIN surfaces AS s
          ON s.session_id = owned_session.id
         AND s.surface_id = $3
@@ -1607,6 +1640,18 @@ export async function executeAtomicSurfaceRpc(params: {
     }
     if (probeRow.owned_session_id === null) {
       return { kind: 'session_not_found' };
+    }
+    if (params.verifySessionVisibility) {
+      const visible = await params.verifySessionVisibility({
+        sessionKind: probeRow.owned_session_kind ?? 'lesson',
+        lessonId: probeRow.owned_session_lesson_id ?? null,
+        attemptId: probeRow.owned_session_attempt_id ?? null,
+        pinnedContentReleaseId: probeRow.owned_session_release_id ?? null,
+        pinnedExamId: probeRow.owned_session_exam_id ?? null,
+      });
+      if (!visible) {
+        return { kind: 'session_not_found' };
+      }
     }
     if (probeRow.surface_id === null) {
       return { kind: 'not_found', error: `Surface "${params.surfaceId}" not found` };
@@ -1681,12 +1726,14 @@ export async function executeAtomicSurfaceRpc(params: {
       execute: params.execute,
     });
 
-    // 2. Single-statement atomic CAS UPDATE + optional last_worked_at touch + INSERT CTE (1 RTT, no BEGIN/COMMIT).
+    // 2. Single-statement atomic CAS UPDATE + optional exam-scoped recency touch + INSERT CTE (1 RTT, no BEGIN/COMMIT).
     const shouldTouchLastWorkedAt = Boolean(
       params.touchLessonLastWorkedAt &&
         (probeRow.owned_session_kind ?? 'lesson') === 'lesson' &&
         probeRow.owned_session_lesson_id
     );
+    const lessonWorkExamCode: ExamCode = params.resolveLessonWorkExamCode?.() ?? 'ccar-f';
+    const nowIso = now.toISOString();
     try {
       const writeRes = await dbQuery<{ resulting_revision: number }>(
         `WITH updated_surface AS (
@@ -1722,8 +1769,19 @@ export async function executeAtomicSurfaceRpc(params: {
          touched_progress AS (
            UPDATE lesson_progress
               SET status = CASE WHEN status = 'not_started' THEN 'in_progress' ELSE status END,
-                  updated_at = CASE WHEN status = 'not_started' THEN $6 ELSE updated_at END,
-                  last_worked_at = $6
+                  updated_at = CASE
+                    WHEN $17::text = 'ccar-f' AND status = 'not_started' THEN $6
+                    ELSE updated_at
+                  END,
+                  last_worked_at = CASE
+                    WHEN $17::text = 'ccar-f' THEN $6
+                    ELSE last_worked_at
+                  END,
+                  worked_by_exam = CASE
+                    WHEN $17::text <> 'ccar-f'
+                      THEN worked_by_exam || jsonb_build_object($17::text, to_jsonb($18::text))
+                    ELSE worked_by_exam
+                  END
             WHERE $15::boolean
               AND learner_id = $7
               AND lesson_id = $16::text
@@ -1765,6 +1823,8 @@ export async function executeAtomicSurfaceRpc(params: {
           params.expectedAuthoredContentSha256 ?? null,
           shouldTouchLastWorkedAt,
           probeRow.owned_session_lesson_id ?? null,
+          lessonWorkExamCode,
+          nowIso,
         ]
       );
 
@@ -1794,6 +1854,7 @@ export async function executeAtomicSurfaceRpc(params: {
     return await executeSerializedSurfaceRpcFallback({
       ...params,
       touchLessonLastWorkedAt: params.touchLessonLastWorkedAt,
+      lessonWorkExamCode,
       requestHash,
       now,
     });

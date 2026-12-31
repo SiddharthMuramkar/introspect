@@ -2,7 +2,10 @@
 
 import { ExternalLink } from 'lucide-react';
 import type { CitationRecord } from '@/lib/contracts';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import {
+  getExternalSourceAttribution,
+  isAllowedOfficialUrl,
+} from '@/lib/lesson/official-urls';
 import { formatSourceCardExcerpt } from '@/lib/lesson/source-card-excerpt';
 import { sourceName } from '@/lib/lesson/source-names';
 
@@ -23,6 +26,7 @@ export function SourceCard({
 }) {
   const verifiedUrl =
     citation && isAllowedOfficialUrl(citation.citationUrl) ? citation.citationUrl : null;
+  const externalAttribution = verifiedUrl ? getExternalSourceAttribution(verifiedUrl) : null;
   const name = citation ? sourceName(citation) : null;
   const cleanedExcerpt = citation
     ? (excerpt ?? formatSourceCardExcerpt(citation.excerpt, citation.headingPath))
@@ -52,6 +56,26 @@ export function SourceCard({
         >
           {cleanedExcerpt}
         </div>
+      )}
+      {externalAttribution && (
+        <p
+          className="mt-1.5 text-note text-ink-faint"
+          data-testid="source-card-attribution"
+        >
+          Credit: {externalAttribution.credit} ·{' '}
+          {externalAttribution.licenseUrl ? (
+            <a
+              href={externalAttribution.licenseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4 transition-colors hover:text-ink-muted"
+            >
+              {externalAttribution.license}
+            </a>
+          ) : (
+            externalAttribution.license
+          )}
+        </p>
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 border-t border-line pt-1">
         {verifiedUrl ? (

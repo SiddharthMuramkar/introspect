@@ -36,6 +36,8 @@ export interface LearnerRow {
   id: string;
   workosUserId: string;
   email: string | null;
+  canOpenHiddenCourses: boolean;
+  chosenExamId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +46,8 @@ interface RawLearnerDbRow {
   id: string;
   workos_user_id: string;
   email: string | null;
+  can_open_hidden_courses: boolean;
+  chosen_exam_id: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -67,6 +71,8 @@ function mapLearnerRow(row: RawLearnerDbRow): LearnerRow {
     id: row.id,
     workosUserId: row.workos_user_id,
     email: row.email,
+    canOpenHiddenCourses: Boolean(row.can_open_hidden_courses),
+    chosenExamId: row.chosen_exam_id ?? null,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
@@ -126,7 +132,9 @@ export async function upsertLearnerForSession(
   // Lock-free read-only fast path: avoids learners row locks, XID churn, and WAL writes
   // on every authenticated request when the learner already exists with an unchanged email.
   const fastRes = await dbQuery<RawLearnerDbRow & { is_revoked: boolean }>(
-    `SELECT l.id, l.workos_user_id, l.email, l.created_at, l.updated_at,
+    `SELECT l.id, l.workos_user_id, l.email,
+            l.can_open_hidden_courses, l.chosen_exam_id,
+            l.created_at, l.updated_at,
             EXISTS (
               SELECT 1 FROM revoked_sessions rs WHERE rs.session_id = $2
             ) AS is_revoked
@@ -159,7 +167,9 @@ export async function upsertLearnerForSession(
                THEN now()
              ELSE learners.updated_at
            END
-     RETURNING id, workos_user_id, email, created_at, updated_at`,
+     RETURNING id, workos_user_id, email,
+               can_open_hidden_courses, chosen_exam_id,
+               created_at, updated_at`,
     [trimmedId, normalizedEmail, cleanSessionId]
   );
   return res.rows.length > 0 ? mapLearnerRow(res.rows[0]) : null;

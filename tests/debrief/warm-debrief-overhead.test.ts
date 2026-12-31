@@ -275,12 +275,28 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
       }) as unknown as ReturnType<typeof pool.query>;
     });
 
+    // Standalone call without activeReleaseId performs 1 visibility active_release lookup
+    // followed by 3 parallel attempt + outcome + items queries (#206).
     const outcome = await getAttemptResultsForLearner(learnerAId, submitted.attemptId, pool);
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
       expect(outcome.results.attemptId).toBe(submitted.attemptId);
       expect(outcome.results.items.length).toBeGreaterThan(0);
     }
+    expect(spy.mock.calls).toHaveLength(4);
+    expect(maxInFlight).toBe(3);
+
+    // Passing the resolved activeReleaseId skips the active_release lookup and runs
+    // strictly the 3 parallel attempt + outcome + items queries.
+    spy.mockClear();
+    maxInFlight = 0;
+    const outcomeWithRelease = await getAttemptResultsForLearner(
+      learnerAId,
+      submitted.attemptId,
+      pool,
+      { activeReleaseId: RELEASE_V1 }
+    );
+    expect(outcomeWithRelease.ok).toBe(true);
     expect(spy.mock.calls).toHaveLength(3);
     expect(maxInFlight).toBe(3);
   });
@@ -471,6 +487,7 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
 
     // Give item 0 a distinct section_key + doc_slug source ref not present in the missed items' preload
     const distinctSectionKey = 'claude-code/memory#focused-item-distinct-anchor';
+    const distinctCitationUrl = 'https://code.claude.com/docs/en/memory#focused-item-distinct-anchor';
     await pool.query(
       `UPDATE attempt_outcome_items
           SET pinned_grading_source_refs_json = $2::jsonb
@@ -482,7 +499,7 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
             refType: 'section_key',
             refValue: distinctSectionKey,
             label: 'Distinct Focused Anchor',
-            url: `https://code.claude.com/docs/en/${distinctSectionKey}`,
+            url: distinctCitationUrl,
           },
         ]),
       ]
@@ -496,7 +513,7 @@ describe('Warm Debrief overhead & getAttemptResultsForLearner parallel query gua
       examDomains: ['d3'],
       taskStatements: ['3.1'],
       chunkText: 'CLAUDE.md hierarchy loads project memory files deterministically.',
-      citationUrl: `https://code.claude.com/docs/en/${distinctSectionKey}`,
+      citationUrl: distinctCitationUrl,
     };
 
     const fetchCoreSpy = vi.fn();

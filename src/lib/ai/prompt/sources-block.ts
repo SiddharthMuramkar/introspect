@@ -1,6 +1,7 @@
 import type { CitationPassages, NumberedStepSource } from '@/lib/ai/turn-sources';
 import type { CitationRecord } from '@/lib/contracts';
 import { makeSafeExcerpt } from '@/lib/lesson/citations';
+import { resolvePromptExamMeta, type PromptExamInput } from './exam-prompt-meta';
 import { escapeClosingTag } from './text-safety';
 
 const RECENT_SEARCH_CITATIONS = 24;
@@ -49,9 +50,12 @@ export function officialSourcesSection(
     inFull?: boolean;
     /** The sources come at the end of each message instead. */
     inEachMessage?: boolean;
+    /** Optional active exam context (`ccar-f` default keeps `CCA-F` heading byte-identical). */
+    exam?: PromptExamInput | null;
   } = {}
 ): string {
   const { passages } = options;
+  const meta = resolvePromptExamMeta(options.exam);
   const preloadOnly = citations
     .filter((c) => c.sourceStage === 'preload')
     .sort((a, b) => a.index - b.index);
@@ -76,7 +80,7 @@ export function officialSourcesSection(
       .join('\n\n');
   }
 
-  return `## Preloaded Official CCA-F Sources (Immutable Prefix)
+  return `## Preloaded Official ${meta.uppercaseCode} Sources (Immutable Prefix)
 ${sourcesBlock}`;
 }
 

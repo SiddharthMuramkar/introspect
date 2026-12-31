@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "examCode": "ccar-f",
+  "examGuideVersion": "1.2",
+  "entryCount": 47,
+  "fieldsPinned": [
+    "docSlug",
+    "docTitle",
+    "sourceUrl",
+    "canonicalUrl",
+    "sourcePortal",
+    "examDomains",
+    "taskStatements",
+    "productArea",
+    "scopeStatus",
+    "kind",
+    "overviewOnly"
+  ],
+  "combinedSha256": "f5ee954e6a6d7c387e7666acc10b0c7ee1e8f54529800bda311fe396de4e9f9f",
+  "entries": [
+    {
+      "docSlug": "exam-guide/ccar-f-v1.2",
+      "sha256": "cf5c2641fbbed8b52330f75f1ff57fcbdde4344a7d408878dd6799664d888cab"
+    },
+    {
+      "docSlug": "agent-sdk/hooks",
+      "sha256": "a8cf6070ec45026e2928e5e4aa8ffa8de2fc0ff1baf0b499b8505b4d12cff9be"
+    },
+    {
+      "docSlug": "claude-code/hooks",
+      "sha256": "117aa28b982bd99f569d0da7554b7538052fca7eeb83412094e54b47e5143fdd"
+    },
+    {
+      "docSlug": "claude-code/hooks-guide",
+      "sha256": "212c3996bff47b3b66b1c26fabde591d9b2c7c0a5e2a3775a5989f800fe5863f"
+    },
+    {
+      "docSlug": "agent-sdk/agent-loop",
+      "sha256": "94793a999b4218ea95459c266e16b2906a5c94d001d3e4952481ee106773786b"
+    },
+    {
+      "docSlug": "agent-sdk/overview",
+      "sha256": "1df4f40c4ba8b5e912944dcf15acaa539925d5d2563e2f1a16c7b5f0d811b5f0"
+    },
+    {
+      "docSlug": "agent-sdk/permissions",
+      "sha256": "f7cff8dda09ea7d7e95e9180f2bcb61421d69cb4fd120bc8ccb0a35af963e54c"
+    },
+    {
+      "docSlug": "agent-sdk/user-input",
+      "sha256": "9c49bd01e025d4b2a1ff454f1e4827bbec17a978d1e1f1c1ce925f70ae558694"
+    },
+    {
+      "docSlug": "agent-sdk/subagents",
+      "sha256": "de9119e9e330e240c226db4e73207e3bcb563de91792603af37630606cf3563f"
+    },
+    {
+      "docSlug": "claude-code/sub-agents",
+      "sha256": "03953d8e8cd24b69b5b3396b5a802364b6d2d9d53dae28368d202e843cc8ba6d"
+    },
+    {
+      "docSlug": "agent-sdk/sessions",
+      "sha256": "58c2056fbaac588fecf141ddb0cd7cecc5d8f466fbdea85f4de7daf76134f115"
+    },
+    {
+      "docSlug": "platform/handling-stop-reasons",
+      "sha256": "ead65b92ffd9cd368d4363976b44667bd5752b73d617b60949c379727f5f0d38"
+    },
+    {
+      "docSlug": "platform/how-tool-use-works",
+      "sha256": "dff1458347410bc742516f6da1086a82368095d9c8c3faaa1a2ca944cce6cc18"
+    },
+    {
+      "docSlug": "platform/define-tools",
+      "sha256": "c06cf694435eba9481624edeec2ea2a3163b8993e2e108ade15f0e91a788899b"
+    },
+    {
+      "docSlug": "platform/handle-tool-calls",
+      "sha256": "7a1b16f99f918a73e9da7e96cac9bf5c97ac17f9dd1490167063b6c40570ba16"
+    },
+    {
+      "docSlug": "platform/tool-search-tool",
+      "sha256": "02e6fd0698f10f08e0b972b674ee2c1f70a73e4b0ba6c6b98d40a7be9b9d949c"
+    },
+    {
+      "docSlug": "claude-code/mcp",
+      "sha256": "7c2ca86914396252d4d758c98ba4c303eda364b6da58c4b8bfd91ecf2a9faee5"
+    },
+    {
+      "docSlug": "agent-sdk/mcp",
+      "sha256": "a312462623e4a314eea668b965a1ebb3d03b92bcd8bf19f3a43904e39804b66c"
+    },
+    {
+      "docSlug": "claude-code/tools-reference",
+      "sha256": "b6ec87a7d0670668d62f36370a973ee2129f6bd68b80af839d2addb31e8212e1"
+    },
+    {
+      "docSlug": "mcp/spec-server-tools",
+      "sha256": "38764959948510b938e90e227e963cac2d272f835ad15b9d38b17bbbf51aa783"
+    },
+    {
+      "docSlug": "mcp/spec-server-resources",
+      "sha256": "1865cef326e7746965505d5bdc57d4cd64607800b391cb20cb65d1313c2e8758"
+    },
+    {
+      "docSlug": "mcp/architecture-overview",
+      "sha256": "1c961bde0b155a2290fca22244c42beedc3318e9ac4a2024fb6f3a6eb7fbefd4"
+    },
+    {
+      "docSlug": "claude-code/memory",
+      "sha256": "0ca35140d2ac62e96b9af321b8124b1433a88d876bc943c6685b340929e2ae0e"
+    },
+    {
+      "docSlug": "claude-code/settings",
+      "sha256": "8c481acec3436c849a79438719eadc40ce9799250459cbeb7eccd85818f3c9b1"
+    },
+    {
+      "docSlug": "claude-code/permissions",
+      "sha256": "dbd0e9783756fed8a8a2cbc3686db2e76541250410863c3a2e921d47600e2a95"
+    },
+    {
+      "docSlug": "claude-code/skills",
+      "sha256": "99f57ee55adfed29639fc4d9ea74a2414327b6cee3127b68f7758313b520b09c"
+    },
+    {
+      "docSlug": "claude-code/common-workflows",
+      "sha256": "8471f57f888927277035c5555086cd373de52ddbe0bbeeadd36cc318cf8987da"
+    },
+    {
+      "docSlug": "claude-code/best-practices",
+      "sha256": "95d66c70398e54817316907e4c92d251ca253fd1d35e76a546e055003dc43b55"
+    },
+    {
+      "docSlug": "claude-code/headless",
+      "sha256": "1ae5ccdc355956c798dd43c312ae35ec748e2ad32605eabd9d5106849ef8b7a2"
+    },
+    {
+      "docSlug": "claude-code/code-review-customize",
+      "sha256": "6bcfbfdc270de8983be529bf4f057bdf8e6581a5d607aeb2167b6264ab59f507"
+    },
+    {
+      "docSlug": "claude-code/github-actions",
+      "sha256": "47fe914399ce822af37990bb4188cf14b06b64aa4d3c4e55a447d7bc1a867977"
+    },
+    {
+      "docSlug": "platform/prompt-engineering-be-clear",
+      "sha256": "1b324bce7ff824fc79fe301dac897124c582aa89cb02e9fc24d915bfbe2c7d20"
+    },
+    {
+      "docSlug": "platform/prompt-engineering-xml-tags",
+      "sha256": "c31d6add34924ef6b1a1d22f424373d858d390684c3715d11f9e8aa024edb1e7"
+    },
+    {
+      "docSlug": "platform/multishot-prompting",
+      "sha256": "e3e2d77784d96228080247ef7b2315545616764eb9f05fa19459807851768e59"
+    },
+    {
+      "docSlug": "platform/structured-outputs",
+      "sha256": "5c7979e51a06d247f0c51de6c9154b604773d88f70787fc750987bda3e802651"
+    },
+    {
+      "docSlug": "platform/structured-outputs-troubleshooting",
+      "sha256": "90cee5b87322a32cc805ec171ad07d6b047b548e237ca53f110a4dcefd5d9f93"
+    },
+    {
+      "docSlug": "platform/chain-prompts",
+      "sha256": "a00650a8c54fe063e434497c13ccdd1d6c810b10e4c336d872a58f9177fa74b6"
+    },
+    {
+      "docSlug": "platform/batch-processing",
+      "sha256": "8268b42dfe4df4a04f9996fc3832b3b5cf8e09d5e8a105ef1a0b1f840ee9dddc"
+    },
+    {
+      "docSlug": "platform/reduce-hallucinations",
+      "sha256": "f6ebb208dcb1b791e7cb70e53e1928fd3a18c522c5fed939d7216cce0cd9ad76"
+    },
+    {
+      "docSlug": "platform/compaction",
+      "sha256": "825437becc6f47c8271e9e92c4348f4934a18b29e55f3c51b4be42ef6e201f49"
+    },
+    {
+      "docSlug": "platform/preserved-thinking-prefix-checks",
+      "sha256": "cab576dfefd6cd281ab3165fb321c380eb4e5f8b8e0ce7c21a296bbc172bbb7a"
+    },
+    {
+      "docSlug": "claude-code/context-window",
+      "sha256": "05b8b86f2bb284f81e95b118f58662b4f71e2fb49bc1e51ca518fe64ec8ee2fa"
+    },
+    {
+      "docSlug": "platform/citations",
+      "sha256": "509899fd6541fc94b34abde51c46e7dba15dd19cd58f922c9ecac81666e36b68"
+    },
+    {
+      "docSlug": "platform/prompt-caching-overview",
+      "sha256": "85e9840f3a8a231ae5472463926c892dbc7f4f402534f61b70301426fd6e0e9c"
+    },
+    {
+      "docSlug": "anthropic-research/building-effective-agents",
+      "sha256": "2a7c0cd95937cf40fd7842cb52986082530e1237fc4fb5cea9391c9c95664757"
+    },
+    {
+      "docSlug": "anthropic-research/multi-agent-research-system",
+      "sha256": "b6f575476de7d67438b49449463f0e991018574eb2090740ecd641af9d41243c"
+    },
+    {
+      "docSlug": "anthropic-articles/effective-context-engineering",
+      "sha256": "6690e72df1fdeef3871bd2b6a5be8c2bcfa5fe69b497bd10c4a5215dbd611e72"
+    }
+  ]
+}

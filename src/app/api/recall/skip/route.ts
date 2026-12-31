@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import {
   buildNeonOutagePayload,
   isNeonOutageError,
@@ -11,6 +14,12 @@ import { skipRecallForToday } from '@/lib/recall/service';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
+
+const SkipRecallBodySchema = z
+  .object({
+    exam: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict();
 
 export async function POST(request: Request) {
   const csrfCheck = verifyCookieCsrf(request);
@@ -52,13 +61,46 @@ export async function POST(request: Request) {
     throw err;
   }
 
+  let requestedExam: string | undefined;
+  const rawText = await request.text();
+  if (rawText.trim().length > 0) {
+    let rawBody: unknown;
+    try {
+      rawBody = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    const parsed = SkipRecallBodySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid recall skip payload', details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+    requestedExam = parsed.data.exam;
+  }
+
   try {
-    const calendarCtx = readCalendarContextFromRequest(request);
-    const result = await skipRecallForToday({
-      learnerId: learner.learnerId,
-      calendarCtx,
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const examCtx = await requireExam(
+        learner,
+        { exam: requestedExam ?? 'ccar-f' },
+        pool,
+        { request }
+      );
+      if (requestedExam !== undefined && !examCtx) {
+        return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+      }
+
+      const calendarCtx = readCalendarContextFromRequest(request);
+      const result = await skipRecallForToday({
+        learnerId: learner.learnerId,
+        examId: examCtx?.examCode ?? 'ccar-f',
+        calendarCtx,
+      });
+      return NextResponse.json({ ok: true, ...result }, { status: 200 });
     });
-    return NextResponse.json({ ok: true, ...result }, { status: 200 });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

@@ -1,9 +1,10 @@
-# CCA-F v1.2 — 30 Task Statements Coverage Map
+# Architect Foundations (`ccar-f`, CCAR-F v1.2) — 30 Task Statements Coverage Map
 
-> **Security & Privacy Contract:** This document is safe for the public repository (`docs/exam-objectives-map.md`). For all graded assessments stored in the private `introspect-content` repository, it records **test/exam IDs and item IDs only** — never question wording, scenarios, options, answer keys, rationales, or private tested facts.
+> **Security & Privacy Contract:** This document is Architect Foundations' (`ccar-f`) coverage map and is safe for the public repository (`docs/exam-objectives-map.md`). For all graded assessments stored in the private `introspect-content` repository, it records **test/exam IDs and item IDs only** — never question wording, scenarios, options, answer keys, rationales, or private tested facts. Each new **Exam** (`ccdv-f`, `ccar-p`, `ccdv-p`) keeps its own separate ID-only coverage map.
 
-## Snapshot & Inventory
+## Architect Foundations Snapshot & Inventory
 
+- **Exam:** Claude Certified Architect – Foundations (`ccar-f`, blueprint `CCAR-F v1.2`). This snapshot covers Architect Foundations only; each new **Exam** keeps its own separate ID-only coverage map.
 - **Syllabus:** `ccar-f-v1.2` — Claude Certified Architect – Foundations (CCAR-F v1.2) (`content/syllabus.yaml`)
 - **Public content branch:** `spec4-139` (release `ccar-f-v1.2-rc1`, Spec 4 `#139` final content)
 - **Private graded content revision:** `db719ae6` (`origin/feat/introspect-v2-content-rc`, read-only)

@@ -2,6 +2,9 @@ import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import type { LessonNextStepDTO } from '@/lib/contracts';
 import { formatLearnerTitle, formatTopicTestName } from '@/lib/course/learner-copy';
 import { isLabWidgetKind } from '@/lib/labs/kinds';
+import { getExamContract, listRegisteredExamContracts } from './exam-contracts';
+import { normalizeExamCode, type ExamCode } from './exam-registry';
+import { activeReleaseForExam, normalizeGuideVersion } from './exam-visibility';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -43,6 +46,7 @@ const outOfScopeRulesPoolCache = new WeakMap<Pool, Map<string, ReleaseOutOfScope
 const releaseLessonsPoolCache = new WeakMap<Pool, Map<string, ReleaseLessonSummaryRow[]>>();
 const guideDifferencesPoolCache = new WeakMap<Pool, Map<string, GuideDifferenceDTO[]>>();
 const examWordsPoolCache = new WeakMap<Pool, Map<string, ExamWordDTO[]>>();
+const releasePairMetaPoolCache = new WeakMap<Pool, Map<string, ActiveReleasePairDTO>>();
 const extraImmutableCacheClearers: Array<(pool: Pool) => void> = [];
 
 export function registerImmutableReleaseCacheClearer(clearer: (pool: Pool) => void): void {
@@ -56,6 +60,7 @@ export function clearImmutableReleaseCachesForTests(pool: Pool): void {
   releaseLessonsPoolCache.delete(pool);
   guideDifferencesPoolCache.delete(pool);
   examWordsPoolCache.delete(pool);
+  releasePairMetaPoolCache.delete(pool);
   for (const clearer of extraImmutableCacheClearers) {
     clearer(pool);
   }
@@ -211,6 +216,7 @@ export interface CourseOutlineDTO {
     examGuideVersion: string;
     summary: string;
     outOfScopeRules: Array<Record<string, unknown>>;
+    topicStudyOrder?: string[];
   };
   examDomains: Array<{
     domainId: string;
@@ -220,6 +226,7 @@ export interface CourseOutlineDTO {
     taskStatements: Array<{
       taskStatementId: string;
       title: string;
+      learnerLabel?: string | null;
       description: string;
       examGuideVersion: string;
       isV12Addition: boolean;
@@ -284,6 +291,15 @@ export interface PublicLessonDTO {
   displayOrder: number;
   isLab: boolean;
   contentSha256: string;
+  /**
+   * Set only on a Shared Lesson copy (#207): the Lesson's Home exam. `blueprint` and
+   * `contentSha256` stay the unchanged Home Lesson; `courseFitJson` holds this exam's
+   * `{ skills, sentences, out_of_scope_guardrails? }` (parse with `CourseFitJsonSchema`).
+   */
+  homeExamId?: string;
+  courseFitJson?: unknown;
+  /** Official guide skill names (`task_statements.title`) keyed by `task_statement_id` for this release. */
+  taskStatementTitles?: Record<string, string>;
   blueprint: Record<string, unknown>;
   sourceRefs: PublicSourceRefDTO[];
   widgetAssets: Array<{
@@ -329,7 +345,7 @@ export interface PublicScenarioDTO {
 
 export interface GuideDifferenceDTO {
   diffId: string;
-  domainId: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+  domainId: string;
   examObjective: string;
   situation: string;
   examGuideSays: string;
@@ -386,18 +402,29 @@ async function resolveTargetReleaseId(
     );
     return check.rows[0]?.id ?? null;
   }
-  const active = await db.query<{ content_release_id: string }>(
-    `SELECT content_release_id FROM active_release WHERE singleton_id = 1`
-  );
-  return active.rows[0]?.content_release_id ?? null;
+  const active = await activeReleaseForExam('ccar-f', db);
+  return active?.releaseId ?? null;
 }
 
 /**
- * Reads the single active (content_release_id, pinecone_namespace) release pair.
+ * Resolves the immutable release-pair metadata (`corpusVersion`, `versionLabel`, `manifestHash`)
+ * for an already-known `(contentReleaseId, pineconeNamespace)` pair without touching `active_release`.
+ * Memoized per `Pool` instance (ADR-0004) so warm callers pay 0 extra DB queries.
  */
-export async function getActiveReleasePair(
-  db: DbQueryable
+export async function getReleasePairMetadata(
+  db: DbQueryable,
+  contentReleaseId: string,
+  pineconeNamespace: string
 ): Promise<ActiveReleasePairDTO | null> {
+  const poolHandle = isPoolInstance(db) ? db : null;
+  const cacheKey = `${contentReleaseId}::${pineconeNamespace}`;
+  if (poolHandle) {
+    const cached = releasePairMetaPoolCache.get(poolHandle)?.get(cacheKey);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+
   const res = await db.query<{
     content_release_id: string;
     pinecone_namespace: string;
@@ -405,60 +432,105 @@ export async function getActiveReleasePair(
     version_label: string;
     manifest_hash: string;
     activated_by: string | null;
-    activated_at: Date;
+    activated_at: Date | string;
   }>(
     `SELECT
-       ar.content_release_id,
-       ar.pinecone_namespace,
+       rp.content_release_id,
+       rp.pinecone_namespace,
        rp.corpus_version,
        cr.version_label,
        cr.manifest_hash,
-       ar.activated_by,
-       ar.activated_at
-     FROM active_release ar
-     JOIN release_pairs rp
-       ON rp.content_release_id = ar.content_release_id
-      AND rp.pinecone_namespace = ar.pinecone_namespace
+       rah.actor AS activated_by,
+       COALESCE(rah.created_at, cr.published_at) AS activated_at
+     FROM release_pairs rp
      JOIN content_releases cr
-       ON cr.id = ar.content_release_id
-    WHERE ar.singleton_id = 1`
+       ON cr.id = rp.content_release_id
+     LEFT JOIN LATERAL (
+       SELECT actor, created_at
+         FROM release_activation_history
+        WHERE content_release_id = rp.content_release_id
+          AND pinecone_namespace = rp.pinecone_namespace
+        ORDER BY id DESC
+        LIMIT 1
+     ) rah ON TRUE
+    WHERE rp.content_release_id = $1
+      AND rp.pinecone_namespace = $2
+    LIMIT 1`,
+    [contentReleaseId, pineconeNamespace]
   );
 
   const row = res.rows[0];
   if (!row) return null;
 
-  return {
+  const dto: ActiveReleasePairDTO = {
     contentReleaseId: row.content_release_id,
     pineconeNamespace: row.pinecone_namespace,
     corpusVersion: row.corpus_version,
     versionLabel: row.version_label,
     manifestHash: row.manifest_hash,
     activatedBy: row.activated_by,
-    activatedAt: row.activated_at.toISOString(),
+    activatedAt:
+      row.activated_at instanceof Date
+        ? row.activated_at.toISOString()
+        : String(row.activated_at),
   };
+
+  if (poolHandle) {
+    setBoundedCacheEntry(
+      getPoolScopedMap(releasePairMetaPoolCache, poolHandle),
+      cacheKey,
+      structuredClone(dto)
+    );
+  }
+
+  return dto;
+}
+
+/**
+ * Reads the active `(content_release_id, pinecone_namespace)` release pair for an exam
+ * (defaulting to `'ccar-f'` for backward compatibility with existing unit tests),
+ * delegating the `active_release` lookup exclusively through `exam-visibility.ts`.
+ */
+export async function getActiveReleasePair(
+  db: DbQueryable,
+  examCode: ExamCode = 'ccar-f'
+): Promise<ActiveReleasePairDTO | null> {
+  const active = await activeReleaseForExam(examCode, db);
+  if (!active) return null;
+
+  return getReleasePairMetadata(db, active.releaseId, active.namespace);
 }
 
 /**
  * Returns the public Course outline (domains, task statements, topics, lesson summaries,
- * topic test summaries, and mock exam summaries) for the active or pinned content_release_id.
+ * topic test summaries, and mock exam summaries) for a published `(content_release_id, exam_id)` pair.
+ *
+ * App callers supply both `releaseId` and `examId`; mismatches return `null` without caching.
+ * Legacy test calls that omit `examId` derive the exam from the selected release's `content_releases.exam_id`
+ * (or the active `'ccar-f'` release when both arguments are omitted).
  */
 export async function getCourseOutline(
   db: DbQueryable,
-  releaseId?: string
+  releaseId?: string,
+  examId?: ExamCode | string
 ): Promise<CourseOutlineDTO | null> {
-  const poolHandle = isPoolInstance(db) ? db : null;
-  if (releaseId && poolHandle) {
-    const cached = courseOutlinePoolCache.get(poolHandle)?.get(releaseId);
-    if (cached) {
-      return structuredClone(cached);
-    }
-  }
+  const expectedExamCode: ExamCode | null =
+    examId !== undefined ? normalizeExamCode(examId) : null;
+  const effectiveExpectedExam: ExamCode | null =
+    expectedExamCode ?? (!releaseId ? 'ccar-f' : null);
 
-  const targetReleaseId = releaseId ?? (await resolveTargetReleaseId(db, undefined));
+  let targetReleaseId = releaseId;
+  if (!targetReleaseId) {
+    const active = await activeReleaseForExam(effectiveExpectedExam ?? 'ccar-f', db);
+    targetReleaseId = active?.releaseId;
+  }
   if (!targetReleaseId) return null;
 
-  if (!releaseId && poolHandle) {
-    const cached = courseOutlinePoolCache.get(poolHandle)?.get(targetReleaseId);
+  const poolHandle = isPoolInstance(db) ? db : null;
+  if (poolHandle && effectiveExpectedExam !== null) {
+    const cached = courseOutlinePoolCache
+      .get(poolHandle)
+      ?.get(`${targetReleaseId}\0${effectiveExpectedExam}`);
     if (cached) {
       return structuredClone(cached);
     }
@@ -472,17 +544,38 @@ export async function getCourseOutline(
     summary: string;
     out_of_scope_rules_json: Array<Record<string, unknown>>;
     metadata_json: Record<string, unknown> | null;
+    release_exam_id: string;
   }>(
-    `SELECT course_id, title, exam_code, exam_guide_version, summary,
-            out_of_scope_rules_json, metadata_json
-       FROM courses
-      WHERE content_release_id = $1
-      ORDER BY course_id ASC
+    `SELECT c.course_id, c.title, c.exam_code, c.exam_guide_version, c.summary,
+            c.out_of_scope_rules_json, c.metadata_json, cr.exam_id AS release_exam_id
+       FROM courses c
+       JOIN content_releases cr
+         ON cr.id = c.content_release_id
+      WHERE c.content_release_id = $1
+        AND ($2::text IS NULL OR cr.exam_id = $2)
       LIMIT 1`,
-    [targetReleaseId]
+    [targetReleaseId, effectiveExpectedExam]
   );
   const courseRow = courseRes.rows[0];
   if (!courseRow) return null;
+
+  const resolvedExamId: ExamCode =
+    effectiveExpectedExam ??
+    (() => {
+      try {
+        return normalizeExamCode(courseRow.release_exam_id);
+      } catch {
+        return normalizeExamCode(courseRow.exam_code);
+      }
+    })();
+
+  const cacheKey = `${targetReleaseId}\0${resolvedExamId}`;
+  if (poolHandle && effectiveExpectedExam === null) {
+    const cached = courseOutlinePoolCache.get(poolHandle)?.get(cacheKey);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
 
   const rawTopicLearnerTitles =
     courseRow.metadata_json &&
@@ -492,6 +585,31 @@ export async function getCourseOutline(
     !Array.isArray(courseRow.metadata_json.topic_learner_titles)
       ? (courseRow.metadata_json.topic_learner_titles as Record<string, unknown>)
       : null;
+
+  const rawTopicStudyOrder =
+    courseRow.metadata_json &&
+    typeof courseRow.metadata_json === 'object' &&
+    Array.isArray(courseRow.metadata_json.topic_study_order)
+      ? courseRow.metadata_json.topic_study_order
+          .filter((entry): entry is string => typeof entry === 'string')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0)
+      : [];
+
+  let contractMockTimeLimitSeconds = 7200;
+  try {
+    const normalizedCode = normalizeExamCode(courseRow.exam_code);
+    const normalizedVersion = normalizeGuideVersion(courseRow.exam_guide_version);
+    const contract =
+      normalizedVersion !== null
+        ? getExamContract(normalizedCode, normalizedVersion)
+        : listRegisteredExamContracts().find((c) => c.examCode === normalizedCode) ?? null;
+    if (contract && contract.mockShape.timeLimitMinutes > 0) {
+      contractMockTimeLimitSeconds = contract.mockShape.timeLimitMinutes * 60;
+    }
+  } catch {
+    contractMockTimeLimitSeconds = 7200;
+  }
 
   const queryDomains = () =>
     db.query<{
@@ -511,12 +629,15 @@ export async function getCourseOutline(
       task_statement_id: string;
       domain_id: string;
       title: string;
+      learner_label: string | null;
       description: string;
       exam_guide_version: string;
       is_v1_2_addition: boolean;
       display_order: number;
     }>(
-      `SELECT task_statement_id, domain_id, title, description, exam_guide_version,
+      `SELECT task_statement_id, domain_id, title,
+              NULLIF(BTRIM(to_jsonb(task_statements) ->> 'learner_label'), '') AS learner_label,
+              description, exam_guide_version,
               is_v1_2_addition, display_order
          FROM task_statements
         WHERE content_release_id = $1
@@ -657,6 +778,7 @@ export async function getCourseOutline(
     list.push({
       taskStatementId: row.task_statement_id,
       title: row.title,
+      ...(row.learner_label ? { learnerLabel: row.learner_label } : {}),
       description: row.description,
       examGuideVersion: row.exam_guide_version,
       isV12Addition: row.is_v1_2_addition,
@@ -739,7 +861,7 @@ export async function getCourseOutline(
         stableFormId: form.stable_form_id,
         title: form.title,
         slug: form.slug,
-        timeLimitSeconds: form.time_limit_seconds ?? 7200,
+        timeLimitSeconds: form.time_limit_seconds ?? contractMockTimeLimitSeconds,
         displayOrder: form.display_order,
         description: form.description,
         scenarioCount: Number(form.scenario_count),
@@ -779,6 +901,7 @@ export async function getCourseOutline(
       examGuideVersion: courseRow.exam_guide_version,
       summary: courseRow.summary,
       outOfScopeRules: courseRow.out_of_scope_rules_json,
+      ...(rawTopicStudyOrder.length > 0 ? { topicStudyOrder: rawTopicStudyOrder } : {}),
     },
     examDomains: domainsRes.rows.map((d) => ({
       domainId: d.domain_id,
@@ -795,7 +918,7 @@ export async function getCourseOutline(
   if (poolHandle) {
     setBoundedCacheEntry(
       getPoolScopedMap(courseOutlinePoolCache, poolHandle),
-      targetReleaseId,
+      cacheKey,
       structuredClone(outline)
     );
   }
@@ -874,6 +997,9 @@ export async function getPublicLesson(
     is_lab: boolean;
     blueprint_json: Record<string, unknown>;
     content_sha256: string;
+    home_exam_id: string | null;
+    course_fit_json: unknown;
+    task_statement_titles_json: Record<string, unknown> | null;
     lesson_refs_json: RawSourceRefJson[];
     assets_json: RawAssetJson[];
     after_lesson_test_json: RawTopicTestJson;
@@ -907,6 +1033,17 @@ export async function getPublicLesson(
        l.is_lab,
        l.blueprint_json,
        l.content_sha256,
+       -- Read through to_jsonb so pages keep working on a database without migration 0034.
+       to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
+       to_jsonb(l) -> 'course_fit_json' AS course_fit_json,
+       COALESCE(
+         (
+           SELECT json_object_agg(ts.task_statement_id, ts.title)
+           FROM task_statements ts
+           WHERE ts.content_release_id = l.content_release_id
+         ),
+         '{}'::json
+       ) AS task_statement_titles_json,
        COALESCE(
          (
            SELECT json_agg(
@@ -1146,6 +1283,19 @@ export async function getPublicLesson(
     };
   }
 
+  const taskStatementTitles: Record<string, string> = {};
+  if (
+    lessonRow.task_statement_titles_json &&
+    typeof lessonRow.task_statement_titles_json === 'object' &&
+    !Array.isArray(lessonRow.task_statement_titles_json)
+  ) {
+    for (const [tsId, rawTitle] of Object.entries(lessonRow.task_statement_titles_json)) {
+      if (typeof rawTitle === 'string' && rawTitle.trim().length > 0) {
+        taskStatementTitles[tsId] = rawTitle.trim();
+      }
+    }
+  }
+
   const dto: PublicLessonDTO = {
     contentReleaseId: targetReleaseId,
     lessonId: lessonRow.lesson_id,
@@ -1159,6 +1309,13 @@ export async function getPublicLesson(
     displayOrder: lessonRow.display_order,
     isLab: lessonRow.is_lab,
     contentSha256: lessonRow.content_sha256,
+    ...(lessonRow.home_exam_id
+      ? {
+          homeExamId: lessonRow.home_exam_id,
+          courseFitJson: lessonRow.course_fit_json ?? null,
+        }
+      : {}),
+    ...(Object.keys(taskStatementTitles).length > 0 ? { taskStatementTitles } : {}),
     blueprint: stripConceptCheckSecrets(lessonRow.blueprint_json),
     sourceRefs: lessonRefs.map((r) => ({
       refType: r.ref_type,
@@ -1203,16 +1360,20 @@ export async function getPublicLesson(
 }
 
 /**
- * Returns immutable §17 out-of-scope rules for a published `content_release_id`.
- * Memoized per Pool instance since published Content Releases are immutable (ADR-0004).
+ * Returns immutable out-of-scope rules for a published `(content_release_id, exam_id)` pair.
+ * Joins `content_releases` so `content_releases.exam_id = $2` strictly scopes the release
+ * whenever `examId` is supplied, memoized per Pool instance by `(releaseId, examId)` (ADR-0004).
  */
 export async function getReleaseOutOfScopeRules(
   db: DbQueryable,
-  releaseId: string
+  releaseId: string,
+  examId?: ExamCode | string
 ): Promise<ReleaseOutOfScopeRuleDTO[]> {
+  const normalizedExamId = examId !== undefined ? normalizeExamCode(examId) : null;
+  const cacheKey = `${releaseId}\0${normalizedExamId ?? '*'}`;
   const poolHandle = isPoolInstance(db) ? db : null;
   if (poolHandle) {
-    const cached = outOfScopeRulesPoolCache.get(poolHandle)?.get(releaseId);
+    const cached = outOfScopeRulesPoolCache.get(poolHandle)?.get(cacheKey);
     if (cached) {
       return structuredClone(cached);
     }
@@ -1221,12 +1382,14 @@ export async function getReleaseOutOfScopeRules(
   const res = await db.query<{
     out_of_scope_rules_json: Array<Record<string, unknown>> | null;
   }>(
-    `SELECT out_of_scope_rules_json
-       FROM courses
-      WHERE content_release_id = $1
-      ORDER BY course_id ASC
+    `SELECT c.out_of_scope_rules_json
+       FROM courses c
+       JOIN content_releases cr
+         ON cr.id = c.content_release_id
+      WHERE c.content_release_id = $1
+        AND ($2::text IS NULL OR cr.exam_id = $2)
       LIMIT 1`,
-    [releaseId]
+    [releaseId, normalizedExamId]
   );
   if (res.rows.length === 0) return [];
   const rawRules = res.rows[0]?.out_of_scope_rules_json;
@@ -1234,7 +1397,12 @@ export async function getReleaseOutOfScopeRules(
     ? rawRules.map((raw) => ({
         ruleId: String(raw.rule_id ?? ''),
         title: String(raw.title ?? ''),
-        sectionRef: String(raw.section_ref ?? 'CCAR-F v1.2 §17'),
+        sectionRef:
+          typeof raw.section_ref === 'string'
+            ? raw.section_ref
+            : raw.section_ref === null || raw.section_ref === undefined
+              ? ''
+              : String(raw.section_ref),
         description: String(raw.description ?? ''),
         redirectConcept: String(raw.redirect_concept ?? ''),
         keywords: Array.isArray(raw.keywords) ? raw.keywords.map(String) : [],
@@ -1244,7 +1412,7 @@ export async function getReleaseOutOfScopeRules(
   if (poolHandle) {
     setBoundedCacheEntry(
       getPoolScopedMap(outOfScopeRulesPoolCache, poolHandle),
-      releaseId,
+      cacheKey,
       structuredClone(rules)
     );
   }
@@ -1488,7 +1656,7 @@ export async function getGuideDifferences(
 
   let rows: Array<{
     diff_id: string;
-    domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+    domain_id: string;
     exam_objective: string;
     situation: string;
     exam_guide_says: string;
@@ -1506,7 +1674,7 @@ export async function getGuideDifferences(
   try {
     const res = await db.query<{
       diff_id: string;
-      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      domain_id: string;
       exam_objective: string;
       situation: string;
       exam_guide_says: string;

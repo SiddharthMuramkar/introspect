@@ -7,7 +7,13 @@ import { DebriefWorkspace } from '@/components/debrief/DebriefWorkspace';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
+import {
+  activeReleaseForExam,
+  examOfAttempt,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
 export const metadata: Metadata = { title: 'Go over your mistakes' };
@@ -24,9 +30,14 @@ const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
  */
 export default async function AttemptDebriefPage(props: {
   params: Promise<{ attemptId: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ attemptId }, sp] = await Promise.all([props.params, props.searchParams]);
+  const [{ attemptId }, sp] = await Promise.all([
+    props.params,
+    props.searchParams
+      ? props.searchParams
+      : Promise.resolve({} as Record<string, string | string[] | undefined>),
+  ]);
 
   const rawFocus = Array.isArray(sp.focusItem) ? sp.focusItem[0] : sp.focusItem;
   let focusItemPosition: number | null = null;
@@ -45,47 +56,88 @@ export default async function AttemptDebriefPage(props: {
   }
 
   await ensureOverdueAttemptsFinalized(learner.learnerId);
-  const outcome = await getAttemptResultsForLearner(learner.learnerId, attemptId);
 
-  if (!outcome.ok) {
+  const pool = await getDbPool();
+  const pageState = await withExamVisibilityCache(async () => {
+    const resolution = await examOfAttempt(learner, attemptId, pool);
+    if (!resolution) {
+      return { kind: 'not_found' as const };
+    }
+
+    const { isCourseOpen } = resolution;
+    const activeRelease = await activeReleaseForExam(resolution.exam.examCode, pool);
+    const outcome = await getAttemptResultsForLearner(learner.learnerId, attemptId, pool, {
+      activeReleaseId: activeRelease?.releaseId ?? null,
+      isCourseOpen,
+    });
+
+    if (outcome.ok) {
+      return { kind: 'ready' as const };
+    }
+
     if (outcome.error === 'attempt_in_progress') {
-      redirect(`/attempts/${encodeURIComponent(attemptId)}`);
+      return { kind: 'in_progress' as const };
     }
 
     if (outcome.error === 'attempt_abandoned') {
-      const abandoned = await getAttemptForLearner(learner.learnerId, attemptId);
-      const returnUrl = abandoned?.returnUrl ?? '/course';
-      return (
-        <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-          <TopNav learnerEmail={learner.email} />
-          <main
-            id="main-content"
-            tabIndex={-1}
-            className="page flex-1 py-12 sm:py-16"
-          >
-            <div className="max-w-[62ch]">
-              <p className="text-note text-ink-faint">Abandoned attempt</p>
-              <h1 className="mt-3 font-display text-display text-ink">No review available</h1>
-              <p className="mt-4 text-lead text-ink-muted">
-                Abandoned attempts do not produce results, answers, or a Tutor review.
-              </p>
-              <div className="action-row mt-8">
-                <Link href={returnUrl} className="btn-primary">
-                  {abandoned?.formKind === 'mock_exam'
-                    ? 'Back to mock exams'
-                    : 'Back to topic test'}
-                </Link>
+      const abandoned = await getAttemptForLearner(learner.learnerId, attemptId, {
+        isCourseOpen,
+      });
+      const returnUrl = isCourseOpen ? (abandoned?.returnUrl ?? '/course') : '/course';
+      return {
+        kind: 'abandoned' as const,
+        isCourseOpen,
+        formKind: abandoned?.formKind ?? resolution.attempt.formKind,
+        returnUrl,
+      };
+    }
+
+    return { kind: 'not_found' as const };
+  });
+
+  if (pageState.kind === 'in_progress') {
+    redirect(`/attempts/${encodeURIComponent(attemptId)}`);
+  }
+
+  if (pageState.kind === 'abandoned') {
+    const primaryLabel = !pageState.isCourseOpen
+      ? 'Back to course'
+      : pageState.formKind === 'mock_exam'
+        ? 'Back to mock exams'
+        : 'Back to topic test';
+
+    return (
+      <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+        <TopNav learnerEmail={learner.email} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="page flex-1 py-12 sm:py-16"
+        >
+          <div className="max-w-[62ch]">
+            <p className="text-note text-ink-faint">Abandoned attempt</p>
+            <h1 className="mt-3 font-display text-display text-ink">No review available</h1>
+            <p className="mt-4 text-lead text-ink-muted">
+              Abandoned attempts do not produce results, answers, or a Tutor review.
+            </p>
+            <div className="action-row mt-8">
+              <Link href={pageState.returnUrl} className="btn-primary">
+                {primaryLabel}
+              </Link>
+              {pageState.isCourseOpen && (
                 <Link href="/course" className="btn-quiet">
                   Course
                 </Link>
-              </div>
+              )}
             </div>
-          </main>
-          <SiteFooter />
-        </div>
-      );
-    }
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
 
+  if (pageState.kind !== 'ready') {
     notFound();
   }
 

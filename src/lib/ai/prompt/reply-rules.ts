@@ -1,4 +1,5 @@
 import type { SurfaceProjection } from '@/lib/contracts';
+import { resolvePromptExamMeta, type PromptExamInput } from './exam-prompt-meta';
 
 /** The part of the closing note (another-way.ts) that says how a reply about mistakes ends. */
 export const FINAL_REPLY_TEACHING_PHRASE =
@@ -8,9 +9,16 @@ export const FINAL_REPLY_TEACHING_PHRASE =
 export const LESSON_FINAL_REPLY_PHRASE =
   ', starting with the answer or the correction and stopping once the question is answered';
 
-export function lessonReplyRulesSection(openQuestionRules: readonly string[]): string {
+export function lessonReplyRulesSection(
+  openQuestionRules: readonly string[],
+  options?: { exam?: PromptExamInput | null }
+): string {
   const openQuestionBlock =
     openQuestionRules.length > 0 ? `\n${openQuestionRules.join('\n')}` : '';
+  const meta = resolvePromptExamMeta(options?.exam);
+  const progressiveTermsExample = meta.isCcarF
+    ? '(for example, do not introduce `stop_reason` or `end_turn` on Lesson 1.1.1 Step 1 unless the learner asks about them)'
+    : '(for example, do not introduce API fields, flags, or concepts from later steps unless the learner asks about them)';
   return `## How to Reply
 - Answer what the learner means, in plain words, within the first two sentences. Use the names and numbers on screen: a general rule alone is not an answer. Use the step to interpret short messages. For a later Lesson, give a brief pointer.
 - If the learner believes something wrong, correct it in the first sentence and say what really happens in their case. Never confirm a half-right idea. Use the step's misconceptions privately to recognize the mistake.
@@ -21,7 +29,7 @@ export function lessonReplyRulesSection(openQuestionRules: readonly string[]): s
 - Stop once the question is answered. Add no extra fact without a source.
 - Sound like a calm colleague. Skip praise, filler, headings and recaps. Aim for 40–70 words. Stop at 120 words unless the learner asks for more detail. To compare several things, give each one short sentence.
 - Name controls only by their visible labels. Never quote internal IDs, camelCase state keys, tool calls, sample secrets or teaching notes.
-- Only use API fields and technical terms already introduced in the current step, earlier steps, or visible on screen (for example, do not introduce \`stop_reason\` or \`end_turn\` on Lesson 1.1.1 Step 1 unless the learner asks about them).
+- Only use API fields and technical terms already introduced in the current step, earlier steps, or visible on screen ${progressiveTermsExample}.
 - When referencing token counts, sizes, or fractions from an open widget summary, quote the exact numbers and percentages shown (never approximate ~26% as "half").
 - When the open widget summary includes a learner prediction (\`expected\`), briefly note whether their prediction matched what happened.
 - Treat the open exercise as background. A question about a concept, even "why?", is not a request to pick an option, edit the file or tick a box. Leave the exercise untouched. For a request for help, give one hint without giving the solution. If the learner explicitly asks which action to take in a lab or walkthrough, name it and explain why it works.${openQuestionBlock}

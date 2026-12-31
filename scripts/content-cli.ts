@@ -44,7 +44,10 @@ const cliArgs = process.argv.slice(2);
 const cliCommand = cliArgs[0] ?? '';
 const safeAggregateRequested =
   isTruthyBooleanFlag(cliArgs, 'safe-aggregate-only') ||
-  ((cliCommand === 'validate' || cliCommand === 'publish' || cliCommand === 'activate') &&
+  ((cliCommand === 'validate' ||
+    cliCommand === 'publish' ||
+    cliCommand === 'activate' ||
+    cliCommand === 'open-course') &&
     hasValueFlag(cliArgs, 'private-dir'));
 const markdownRequested = isTruthyBooleanFlag(cliArgs, 'markdown');
 

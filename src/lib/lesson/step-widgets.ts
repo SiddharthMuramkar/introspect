@@ -18,6 +18,14 @@ import {
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
 import {
+  buildTaskStatementDomainMap,
+  getDefaultCcarFContract,
+  listRegisteredExamContracts,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
+import type { DbQueryable } from '@/lib/content/projections';
+import {
   WidgetAssetSchema,
   type ContentWidgetKind,
   type WidgetAssetDocument,
@@ -82,9 +90,124 @@ export function canonicalSurfaceIdForAuthoredAsset(
     : makeStageSurfaceId(assetId);
 }
 
-function deriveExamDomainLabel(taskStatementId: string | undefined): string {
-  const match = taskStatementId?.trim().match(/^(\d+)\./);
-  return match ? `D${match[1]}` : 'D1';
+export type TaskStatementDomainLookup =
+  | ReadonlyMap<string, string>
+  | Readonly<Record<string, string>>;
+
+let cachedDefaultCcarFDomainMap: ReadonlyMap<string, string> | null = null;
+
+function getDefaultCcarFTaskStatementDomainMap(): ReadonlyMap<string, string> {
+  if (!cachedDefaultCcarFDomainMap) {
+    cachedDefaultCcarFDomainMap = buildTaskStatementDomainMap(getDefaultCcarFContract());
+  }
+  return cachedDefaultCcarFDomainMap;
+}
+
+function lookupDomainId(
+  lookup: TaskStatementDomainLookup,
+  taskStatementId: string
+): string | undefined {
+  if (lookup instanceof Map) {
+    return lookup.get(taskStatementId);
+  }
+  const record = lookup as Readonly<Record<string, string>>;
+  return Object.prototype.hasOwnProperty.call(record, taskStatementId)
+    ? record[taskStatementId]
+    : undefined;
+}
+
+/**
+ * Resolves a quick check's `examDomain` label from an explicit `taskStatementId -> domainId`
+ * lookup (defaulting to the canonical `('ccar-f', '1.2')` contract when omitted).
+ *
+ * - Throws if `taskStatementId` is missing/empty or unknown in the lookup (zero `'1.1'`/`'D1'`/`'d1'` fallback).
+ * - Emits `D1`–`D5` for bare `ccar-f` domain IDs (`d1`–`d5`) and verbatim `domain_id`
+ *   (e.g. `demof-d1`–`demof-d8`) for non-`ccar-f` exams.
+ */
+export function resolveQuickCheckExamDomain(
+  taskStatementId: string | undefined,
+  taskStatementToDomain?: TaskStatementDomainLookup
+): string {
+  const trimmedId = taskStatementId?.trim();
+  if (!trimmedId) {
+    throw new Error(
+      'Cannot resolve quick check examDomain: missing task_statement_id'
+    );
+  }
+  const lookup = taskStatementToDomain ?? getDefaultCcarFTaskStatementDomainMap();
+  const rawDomainId = lookupDomainId(lookup, trimmedId)?.trim();
+  if (!rawDomainId) {
+    throw new Error(
+      `Cannot resolve quick check examDomain: unknown task_statement_id "${trimmedId}"`
+    );
+  }
+  if (/^d[1-5]$/.test(rawDomainId)) {
+    return rawDomainId.toUpperCase();
+  }
+  return rawDomainId;
+}
+
+/**
+ * Resolves the explicit `taskStatementId -> domainId` lookup for a Lesson's own `concept_check`
+ * Step widgets and Lesson Quizzes (#210):
+ * - Returns `provided` untouched if caller already supplied a lookup.
+ * - Returns `undefined` for `ccar-f` (zero extra DB queries; `compileAuthoredWidgetAsset` uses
+ *   the cached `('ccar-f', '1.2')` contract).
+ * - For non-`ccar-f` own Lessons (`examOfId(lessonId) !== 'ccar-f'`), queries the pinned release's
+ *   `task_statements` table first and falls back to the exam's registered contract (`openExams` or
+ *   `listRegisteredExamContracts()`).
+ */
+export async function resolveTaskStatementDomainLookupForLesson(params: {
+  lessonId: string;
+  pinnedContentReleaseId: string;
+  pool?: DbQueryable;
+  provided?: TaskStatementDomainLookup;
+  openExams?: readonly { examCode: ExamCode; contract?: ExamContract | null }[];
+}): Promise<TaskStatementDomainLookup | undefined> {
+  if (params.provided) {
+    return params.provided;
+  }
+
+  let homeExamId: ExamCode;
+  try {
+    homeExamId = examOfId(params.lessonId);
+  } catch {
+    return undefined;
+  }
+  if (homeExamId === 'ccar-f') {
+    return undefined;
+  }
+
+  if (params.pinnedContentReleaseId) {
+    try {
+      const db = params.pool ?? (await getDbPool());
+      const res = await db.query<{ task_statement_id: string; domain_id: string }>(
+        `SELECT task_statement_id, domain_id
+           FROM task_statements
+          WHERE content_release_id = $1`,
+        [params.pinnedContentReleaseId]
+      );
+      if (res.rows.length > 0) {
+        return new Map(
+          res.rows.map((row) => [row.task_statement_id, row.domain_id] as const)
+        );
+      }
+    } catch (err) {
+      if (isNeonOutageError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  const fromOpen = params.openExams?.find((e) => e.examCode === homeExamId)?.contract;
+  if (fromOpen) {
+    return buildTaskStatementDomainMap(fromOpen);
+  }
+  const fromRegistered = listRegisteredExamContracts().find((c) => c.examCode === homeExamId);
+  if (fromRegistered) {
+    return buildTaskStatementDomainMap(fromRegistered);
+  }
+  return undefined;
 }
 
 export function resolveAssetCitationIndices(
@@ -145,6 +268,7 @@ export function compileAuthoredWidgetAsset(params: {
   sessionId: string;
   citationIndices: number[];
   fallbackTaskStatement?: string;
+  taskStatementToDomain?: TaskStatementDomainLookup;
   maxAttempts?: 1 | 2;
   openingBeatId?: string;
 }): CompiledAuthoredWidget {
@@ -300,7 +424,16 @@ export function compileAuthoredWidgetAsset(params: {
 
   // concept_check: inline, ungraded & excluded from Mastery; server_only keys NEVER leave server
   const primaryTaskStatement =
-    asset.task_statement_ids[0] ?? params.fallbackTaskStatement ?? '1.1';
+    asset.task_statement_ids[0]?.trim() || params.fallbackTaskStatement?.trim();
+  if (!primaryTaskStatement) {
+    throw new Error(
+      `ConceptCheck "${asset.asset_id}" is missing a task_statement_id`
+    );
+  }
+  const examDomain = resolveQuickCheckExamDomain(
+    primaryTaskStatement,
+    params.taskStatementToDomain
+  );
   const compiled = compileConceptCheckSurface({
     surfaceId: asset.asset_id,
     useInlinePrefix: true,
@@ -310,7 +443,7 @@ export function compileAuthoredWidgetAsset(params: {
     prompt: asset.prompt_markdown,
     codeSnippet: asset.code_snippet,
     codeLanguage: asset.code_language,
-    examDomain: deriveExamDomainLabel(primaryTaskStatement),
+    examDomain,
     taskStatement: primaryTaskStatement,
     options: asset.options.map((o) => ({
       id: o.option_id,
@@ -366,6 +499,7 @@ export async function ensureStepWidgetsOpened(params: {
   existingSurfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   surfaces: PersistedSurfaceDTO[];
@@ -394,14 +528,22 @@ export async function ensureStepWidgetsOpened(params: {
   }
 
   const pool = params.pool ?? (await getDbPool());
-  const res = await pool.query<RawLessonAssetRow>(
-    `SELECT asset_id, widget_kind, title, asset_json, content_sha256
-       FROM lesson_assets
-      WHERE content_release_id = $1
-        AND lesson_id = $2
-        AND asset_id = ANY($3::text[])`,
-    [params.pinnedContentReleaseId, params.lessonId, missingAssetIds]
-  );
+  const [res, resolvedTaskStatementToDomain] = await Promise.all([
+    pool.query<RawLessonAssetRow>(
+      `SELECT asset_id, widget_kind, title, asset_json, content_sha256
+         FROM lesson_assets
+        WHERE content_release_id = $1
+          AND lesson_id = $2
+          AND asset_id = ANY($3::text[])`,
+      [params.pinnedContentReleaseId, params.lessonId, missingAssetIds]
+    ),
+    resolveTaskStatementDomainLookupForLesson({
+      lessonId: params.lessonId,
+      pinnedContentReleaseId: params.pinnedContentReleaseId,
+      pool,
+      provided: params.taskStatementToDomain,
+    }),
+  ]);
 
   const rowByAssetId = new Map(res.rows.map((r) => [r.asset_id, r]));
   const widgetErrors: StepWidgetLoadErrorDTO[] = [];
@@ -435,6 +577,7 @@ export async function ensureStepWidgetsOpened(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        taskStatementToDomain: resolvedTaskStatementToDomain,
         maxAttempts: 2,
         openingBeatId: beat.beatId,
       });

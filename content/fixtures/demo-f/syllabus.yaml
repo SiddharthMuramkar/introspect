@@ -1,0 +1,166 @@
+syllabus_scope: subset
+course_id: demo-f-v1.0
+title: "Claude Certified Demo – Foundations (DEMO-F v1.0)"
+exam_code: demo-f
+exam_guide_version: "1.0"
+summary: >
+  Synthetic eight-domain test fixture course modeled around the Cedarbrook Municipal Library
+  book-lending web service, covering cross-area study order, shared lessons, and flat mock exams.
+topic_study_order:
+  - demof-topic-alpha
+  - demof-topic-beta
+
+exam_domains:
+  - domain_id: demof-d1
+    title: "Catalog Intake & Metadata Hygiene"
+    weight_percent: 14
+    display_order: 1
+
+  - domain_id: demof-d2
+    title: "Patron Card Identity & Access Rules"
+    weight_percent: 12
+    display_order: 2
+
+  - domain_id: demof-d3
+    title: "Circulation Loop Control & Stop Rules"
+    weight_percent: 14
+    display_order: 3
+
+  - domain_id: demof-d4
+    title: "Loan Limit & Renewal Policies"
+    weight_percent: 12
+    display_order: 4
+
+  - domain_id: demof-d5
+    title: "Hold Queue Prioritization"
+    weight_percent: 12
+    display_order: 5
+
+  - domain_id: demof-d6
+    title: "Interlibrary Transfer Routing"
+    weight_percent: 12
+    display_order: 6
+
+  - domain_id: demof-d7
+    title: "Fine Waivers & Escalation Desks"
+    weight_percent: 12
+    display_order: 7
+
+  - domain_id: demof-d8
+    title: "Return Shelf Audits & Inventory Recovery"
+    weight_percent: 12
+    display_order: 8
+
+task_statements:
+  - task_statement_id: demof-ts-1
+    domain_id: demof-d1
+    title: "Validate incoming book catalog records and ISBN metadata"
+    learner_label: "Check new catalog records for clean metadata"
+    description: >
+      Verify ISBN check digits, branch shelf codes, and author entries before saving new books
+      into the Cedarbrook Municipal Library catalog service.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 1
+
+  - task_statement_id: demof-ts-2
+    domain_id: demof-d2
+    title: "Verify patron library cards and branch borrowing tiers"
+    learner_label: "Verify library cards before lending"
+    description: >
+      Confirm active patron card registration, age-tier lending rules, and branch borrowing
+      eligibility before releasing physical or audio titles.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 2
+
+  - task_statement_id: demof-ts-3
+    domain_id: demof-d3
+    title: "Control tool-driven circulation loops and reply stop signals"
+    learner_label: "Control when a lending loop runs or stops"
+    description: >
+      Inspect reply stop reasons, run catalog tools from the lending harness, return matching
+      tool results, and handle truncated replies safely.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 3
+
+  - task_statement_id: demof-ts-4
+    domain_id: demof-d4
+    title: "Enforce patron checkout quotas and renewal window rules"
+    learner_label: "Enforce checkout limits and renewal caps"
+    description: >
+      Apply numeric book-count caps, maximum renewal counts, and waiting-list renewal blocks in
+      server code before extending any loan due date.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 4
+
+  - task_statement_id: demof-ts-5
+    domain_id: demof-d5
+    title: "Manage hold-shelf queues and pickup expiration windows"
+    learner_label: "Order book holds and pickup windows fairly"
+    description: >
+      Preserve first-in-first-out hold priority, expire unclaimed shelf holds on schedule, and
+      notify the next waiting patron with accurate branch pickup dates.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 5
+
+  - task_statement_id: demof-ts-6
+    domain_id: demof-d6
+    title: "Route interlibrary transfer requests across branch desks"
+    learner_label: "Route book transfers between branches"
+    description: >
+      Select available copies at partner branches, generate transit slips with crate barcodes,
+      and handle bookmobile delivery cutoffs cleanly.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 6
+
+  - task_statement_id: demof-ts-7
+    domain_id: demof-d7
+    title: "Prepare structured fine-waiver handoffs for branch librarians"
+    learner_label: "Hand off fee waivers with clear context"
+    description: >
+      Escalate damaged-copy assessments and discretionary late-fee waivers above the counter
+      threshold with a structured patron and barcode packet.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 7
+
+  - task_statement_id: demof-ts-8
+    domain_id: demof-d8
+    title: "Audit return-bin scans and reconcile missing barcode records"
+    learner_label: "Audit returned books and missing barcodes"
+    description: >
+      Cross-check overnight drop-box scans against active loans, flag unreadable spine labels,
+      and keep shelf inventory counts consistent across branches.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 8
+
+topics:
+  - topic_id: demof-topic-alpha
+    domain_id: demof-d3
+    title: "Circulation Loop Control"
+    learner_title: "Controlling the lending loop"
+    summary: >
+      Run book-lending tools cleanly inside a model-driven loop, match every tool result by ID,
+      and branch reliably on stop_reason values.
+    task_statement_ids:
+      - demof-ts-3
+    display_order: 1
+
+  - topic_id: demof-topic-beta
+    domain_id: demof-d1
+    title: "Catalog Intake & Branch Lending Rules"
+    learner_title: "Running the library lending desk"
+    summary: >
+      Build reliable Cedarbrook Municipal Library lending workflows covering catalog checks,
+      patron card gates, checkout caps, hold queues, branch transfers, fee waivers, and return audits.
+    task_statement_ids:
+      - demof-ts-1
+    display_order: 1
+
+out_of_scope_rules: []

@@ -1,5 +1,6 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
-import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import { resolveExamContractForCourse } from '@/lib/course/exam-meta';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -23,10 +24,6 @@ export const MAX_MOCK_PRELOADED_ITEMS = 6;
 
 const MAX_CLUSTER_TASK_STATEMENTS = 2;
 
-const CANONICAL_DOMAIN_BY_ID = new Map<string, (typeof CANONICAL_EXAM_DOMAINS)[number]>(
-  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d])
-);
-
 function buildScenarioLookup(mockMeta: MockResultMetadataDTO | null | undefined) {
   const byId = new Map<
     string,
@@ -45,16 +42,59 @@ function buildScenarioLookup(mockMeta: MockResultMetadataDTO | null | undefined)
   return byId;
 }
 
+function resolveOfficialSkillTitleForExam(
+  tsId: string,
+  explicitTitle: string | null | undefined,
+  examCode: ExamCode
+): string | null {
+  const trimmedExplicit = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
+  if (
+    trimmedExplicit &&
+    trimmedExplicit !== tsId.trim() &&
+    !/^Exam\s+objectives?\b/i.test(trimmedExplicit)
+  ) {
+    return trimmedExplicit;
+  }
+  const contract = resolveExamContractForCourse(examCode);
+  const fromContract = contract?.taskStatements
+    .find((ts) => ts.taskStatementId === tsId)
+    ?.title?.trim();
+  return fromContract && fromContract.length > 0 ? fromContract : null;
+}
+
+function formatDebriefSkillLabel(
+  tsId: string,
+  explicitTitle: string | null | undefined,
+  examCode: ExamCode
+): string {
+  if (examCode === 'ccar-f') {
+    return formatExamObjectiveLabel(tsId);
+  }
+  return resolveOfficialSkillTitleForExam(tsId, explicitTitle, examCode) ?? 'Exam skill';
+}
+
 function enrichItemWithScenario(
   item: ResultsItemDTO,
   mockMeta: MockResultMetadataDTO | null | undefined,
   scenarioById: Map<
     string,
     { scenarioId: string; scenarioNumber: number; title: string; archetype: string }
-  >
+  >,
+  options?: {
+    examCode: ExamCode;
+    tsTitleById: Map<string, string>;
+  }
 ): DebriefPreloadedItemDTO {
   const scId = mockMeta?.itemScenarioByPosition[item.itemPosition] ?? null;
   const scMeta = scId ? scenarioById.get(scId) : undefined;
+  const skillTitle =
+    options && options.examCode !== 'ccar-f'
+      ? resolveOfficialSkillTitleForExam(
+          item.primaryTaskStatementId,
+          options.tsTitleById.get(item.primaryTaskStatementId),
+          options.examCode
+        )
+      : null;
   return toDebriefPreloadedItem(
     item,
     scMeta
@@ -64,7 +104,8 @@ function enrichItemWithScenario(
           scenarioTitle: scMeta.title,
           scenarioArchetype: scMeta.archetype,
         }
-      : undefined
+      : undefined,
+    skillTitle ? { primaryTaskStatementTitle: skillTitle } : undefined
   );
 }
 
@@ -80,20 +121,24 @@ function enrichItemWithScenario(
  */
 export function computeTopRecurringGapCluster(
   results: AttemptResultsDTO,
-  mockMeta?: MockResultMetadataDTO | null
+  mockMeta?: MockResultMetadataDTO | null,
+  options?: { examCode?: ExamCode }
 ): DebriefMockGapClusterDTO | null {
+  const examCode = normalizeExamCode(options?.examCode ?? 'ccar-f');
+  const isCcarF = examCode === 'ccar-f';
   const missedItems = results.items.filter((i) => !i.isCorrect);
   if (missedItems.length === 0) return null;
 
   const domainWeightById = new Map<string, number>();
   const domainMetaById = new Map<string, { code: string; title: string; weightPercent: number }>();
 
-  for (const canonical of CANONICAL_EXAM_DOMAINS) {
-    domainWeightById.set(canonical.domainId, canonical.weightPercent);
-    domainMetaById.set(canonical.domainId, {
-      code: canonical.code,
-      title: canonical.title,
-      weightPercent: canonical.weightPercent,
+  const contract = resolveExamContractForCourse(examCode);
+  for (const d of contract?.examDomains ?? []) {
+    domainWeightById.set(d.domainId, d.weightPercent);
+    domainMetaById.set(d.domainId, {
+      code: d.code?.trim() || `D${d.displayOrder}`,
+      title: d.title,
+      weightPercent: d.weightPercent,
     });
   }
   for (const row of mockMeta?.domainBreakdown ?? []) {
@@ -141,7 +186,9 @@ export function computeTopRecurringGapCluster(
       const dom = domainMetaById.get(item.domainId);
       byTs.set(tsId, {
         taskStatementId: tsId,
-        title: tsRow?.title ?? `Exam objective ${tsId}`,
+        title: isCcarF
+          ? (tsRow?.title ?? `Exam objective ${tsId}`)
+          : formatDebriefSkillLabel(tsId, tsRow?.title, examCode),
         domainId: item.domainId,
         domainCode: dom?.code ?? item.domainId.toUpperCase(),
         topicId: tsRow?.topicId ?? item.topicId ?? null,
@@ -190,8 +237,7 @@ export function computeTopRecurringGapCluster(
     }
   }
 
-  const primaryDomainMeta =
-    domainMetaById.get(primary.domainId) ?? CANONICAL_DOMAIN_BY_ID.get(primary.domainId);
+  const primaryDomainMeta = domainMetaById.get(primary.domainId);
   const primaryDomainCode = primaryDomainMeta?.code ?? primary.domainId.toUpperCase();
   const primaryDomainTitle = primaryDomainMeta?.title ?? primary.domainId;
 
@@ -219,13 +265,14 @@ export function computeTopRecurringGapCluster(
   }
   orderedClusterPositions.sort((a, b) => a - b);
 
+  const isCourseOpen = results.isCourseOpen !== false;
   const taskStatements: DebriefMockGapClusterTaskStatementDTO[] = selectedTs.map((ts) => ({
     taskStatementId: ts.taskStatementId,
     title: ts.title,
     domainId: ts.domainId,
     domainCode: ts.domainCode,
     topicId: ts.topicId,
-    topicHref: ts.topicId ? `/topics/${encodeURIComponent(ts.topicId)}` : null,
+    topicHref: isCourseOpen && ts.topicId ? `/topics/${encodeURIComponent(ts.topicId)}` : null,
     correct: ts.correct,
     total: ts.total,
     missed: ts.missed,
@@ -234,15 +281,18 @@ export function computeTopRecurringGapCluster(
 
   const missedInCluster = selectedTs.reduce((sum, ts) => sum + ts.missed, 0);
   const totalInCluster = selectedTs.reduce((sum, ts) => sum + ts.total, 0);
-  const objectiveIds = selectedTs.map((ts) => ts.taskStatementId);
-  const label =
-    selectedTs.length === 1
+  const label = isCcarF
+    ? selectedTs.length === 1
       ? `${primaryDomainTitle} · Exam objective ${primary.taskStatementId}`
-      : `${primaryDomainTitle} · Exam objectives ${objectiveIds.join(' & ')}`;
+      : `${primaryDomainTitle} · Exam objectives ${selectedTs.map((ts) => ts.taskStatementId).join(' & ')}`
+    : `${primaryDomainTitle} · ${selectedTs
+        .map((ts) => formatDebriefSkillLabel(ts.taskStatementId, ts.title, examCode))
+        .join(' & ')}`;
 
-  const detailParts = selectedTs.map(
-    (ts) =>
-      `Exam objective ${ts.taskStatementId} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
+  const detailParts = selectedTs.map((ts) =>
+    isCcarF
+      ? `Exam objective ${ts.taskStatementId} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
+      : `${formatDebriefSkillLabel(ts.taskStatementId, ts.title, examCode)} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
   );
   const summary = `${missedInCluster} missed ${
     missedInCluster === 1 ? 'question' : 'questions'
@@ -273,14 +323,29 @@ export function computeTopRecurringGapCluster(
 export function selectMockExamPreloadedItems(params: {
   results: AttemptResultsDTO;
   mockMeta?: MockResultMetadataDTO | null;
+  timeLimitMinutes?: number | null;
+  examCode?: ExamCode;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   topGapCluster: DebriefMockGapClusterDTO | null;
 } {
   const { results, mockMeta = null } = params;
+  const examCode = normalizeExamCode(params.examCode ?? 'ccar-f');
+  const isCcarF = examCode === 'ccar-f';
+  const contractTimeLimitMinutes =
+    resolveExamContractForCourse(examCode)?.mockShape.timeLimitMinutes ?? null;
+  const resolvedTimeLimitMinutes =
+    typeof params.timeLimitMinutes === 'number' &&
+    Number.isFinite(params.timeLimitMinutes) &&
+    params.timeLimitMinutes > 0
+      ? Math.round(params.timeLimitMinutes)
+      : (contractTimeLimitMinutes ?? 120);
   const scenarioById = buildScenarioLookup(mockMeta);
-  const topGapCluster = computeTopRecurringGapCluster(results, mockMeta);
+  const topGapCluster = computeTopRecurringGapCluster(results, mockMeta, { examCode });
+  const tsTitleById = new Map(
+    results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+  );
 
   const itemByPos = new Map(results.items.map((i) => [i.itemPosition, i]));
   const selectedPositions: number[] = [];
@@ -331,7 +396,9 @@ export function selectMockExamPreloadedItems(params: {
   const items = selectedPositions
     .map((pos) => itemByPos.get(pos))
     .filter((i): i is ResultsItemDTO => Boolean(i))
-    .map((item) => enrichItemWithScenario(item, mockMeta, scenarioById));
+    .map((item) =>
+      enrichItemWithScenario(item, mockMeta, scenarioById, { examCode, tsTitleById })
+    );
 
   // Compact triage summary lines (bounded for 60-item prompt budget!)
   const triageSummaryLines: string[] = [];
@@ -341,7 +408,7 @@ export function selectMockExamPreloadedItems(params: {
       ? 'First attempt (preserved permanently; separate from Topic test progress)'
       : 'Practice retake (never alters first-attempt score, progress, or review suggestions)';
     const expiryNote = mockMeta.autoSubmittedOnExpiry
-      ? ' · Auto-submitted on 120-minute timer expiry.'
+      ? ` · Auto-submitted on ${resolvedTimeLimitMinutes}-minute timer expiry.`
       : '';
     triageSummaryLines.push(`Attempt classification: ${attemptKindLabel}${expiryNote}`);
 
@@ -352,7 +419,9 @@ export function selectMockExamPreloadedItems(params: {
             d.accuracyPct
           )})${d.belowThreshold ? ' [<80%]' : ''}`
       );
-      triageSummaryLines.push(`5-Domain breakdown: ${domainParts.join(' | ')}.`);
+      triageSummaryLines.push(
+        `${mockMeta.domainBreakdown.length}-Domain breakdown: ${domainParts.join(' | ')}.`
+      );
     }
 
     if (mockMeta.scenarioBreakdown.length > 0) {
@@ -369,7 +438,7 @@ export function selectMockExamPreloadedItems(params: {
           .slice(0, 8)
           .map(
             (ev) =>
-              `${formatExamObjectiveLabel(ev.taskStatementId)} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
+              `${formatDebriefSkillLabel(ev.taskStatementId, ev.title, examCode)} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
           );
         const overflow =
           mockMeta.reviewSuggestionsRaised.length > 8
@@ -379,11 +448,15 @@ export function selectMockExamPreloadedItems(params: {
           `Raised/refreshed review suggestions (<80%): ${raised.join(', ')}${overflow}.`
         );
       } else {
-        triageSummaryLines.push('Review suggestions: zero exam objectives fell below 80%.');
+        triageSummaryLines.push(
+          isCcarF
+            ? 'Review suggestions: zero exam objectives fell below 80%.'
+            : 'Review suggestions: zero exam skills fell below 80%.'
+        );
       }
       if (mockMeta.reviewSuggestionsCleared.length > 0) {
         const cleared = mockMeta.reviewSuggestionsCleared.map((ev) =>
-          formatExamObjectiveLabel(ev.taskStatementId)
+          formatDebriefSkillLabel(ev.taskStatementId, ev.title, examCode)
         );
         triageSummaryLines.push(`Cleared prior review suggestions (>=80%): ${cleared.join(', ')}.`);
       }
@@ -418,12 +491,20 @@ export function buildDebriefMockSummary(params: {
   mockMeta: MockResultMetadataDTO;
   preloadedItemPositions: number[];
   topGapCluster?: DebriefMockGapClusterDTO | null;
+  examCode?: ExamCode;
+  timeLimitMinutes?: number | null;
 }): DebriefMockSummaryDTO {
   const { results, mockMeta, preloadedItemPositions } = params;
   const topGapCluster =
     params.topGapCluster !== undefined
       ? params.topGapCluster
-      : computeTopRecurringGapCluster(results, mockMeta);
+      : computeTopRecurringGapCluster(results, mockMeta, { examCode: params.examCode });
+  const resolvedTimeLimitMinutes =
+    typeof params.timeLimitMinutes === 'number' &&
+    Number.isFinite(params.timeLimitMinutes) &&
+    params.timeLimitMinutes > 0
+      ? Math.round(params.timeLimitMinutes)
+      : null;
 
   const scenarioIndexById = new Map<string, number>();
   mockMeta.scenarios.forEach((sc, idx) => {
@@ -443,14 +524,16 @@ export function buildDebriefMockSummary(params: {
     })
   );
 
+  const isCourseOpen = results.isCourseOpen !== false;
   const mapReviewEvent = (
     ev: MockResultMetadataDTO['reviewSuggestionsRaised'][number]
   ): DebriefMockReviewSuggestionDTO => ({
     taskStatementId: ev.taskStatementId,
     title: ev.title,
+    ...(ev.learnerLabel ? { learnerLabel: ev.learnerLabel } : {}),
     topicId: ev.topicId,
     topicTitle: ev.topicTitle,
-    topicHref: `/topics/${encodeURIComponent(ev.topicId)}`,
+    topicHref: isCourseOpen ? `/topics/${encodeURIComponent(ev.topicId)}` : null,
     domainId: ev.domainId,
     correct: ev.correct,
     total: ev.total,
@@ -475,6 +558,9 @@ export function buildDebriefMockSummary(params: {
     isFirstAttempt: mockMeta.isFirstAttempt,
     isPractice: mockMeta.isPractice,
     autoSubmittedOnExpiry: mockMeta.autoSubmittedOnExpiry,
+    ...(resolvedTimeLimitMinutes !== null
+      ? { timeLimitMinutes: resolvedTimeLimitMinutes }
+      : {}),
     domainBreakdown,
     scenarioBreakdown,
     reviewSuggestionsRaised: mockMeta.reviewSuggestionsRaised.map(mapReviewEvent),

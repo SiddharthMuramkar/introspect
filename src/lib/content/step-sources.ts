@@ -1,14 +1,30 @@
 import { computeChunkSha256 } from '@/lib/lesson/citations';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
-import type { RetrievedChunk, SearchDocsParams, SourceRef } from '@/lib/pinecone/client';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
+import {
+  resolvePineconeNamespace,
+  type RetrievedChunk,
+  type SearchDocsParams,
+  type SourceRef,
+} from '@/lib/pinecone/client';
+import {
+  getExamContract,
+  hasExamContract,
+  listRegisteredGuideDocSlugs,
+  type ExamContract,
+} from './exam-contracts';
+import { normalizeExamCode, type ExamCode } from './exam-registry';
+import {
+  isAllowedIndexedCorpusUrl,
+  type PolicyManifestEntry,
+} from './exam-url-policy';
 import type { DbQueryable } from './projections';
 import { DEFAULT_NEAR_DUPLICATE_JACCARD_THRESHOLD, extractWordShingles } from './qa/fingerprints';
 import type { LessonDocument } from './schemas';
 
 /**
- * Why an entry is there: `docs` is among the passages closest to the Step, `exam_guide` is the text
- * of one of the Lesson's exam objectives. A search can also find other parts of the exam guide:
- * those are `docs` and give way like any other. `docSlug` tells which document an entry is from.
+ * Why an entry is there: `docs` is among the non-guide passages closest to the Step,
+ * `exam_guide` is the text of one of the Lesson's exam objectives, and `pinned` is an authored
+ * Step pin. No exam guide ever counts as `docs`. `docSlug` tells which document an entry is from.
  */
 export type StepSourceOrigin = 'docs' | 'exam_guide' | 'pinned';
 
@@ -106,7 +122,7 @@ export interface StepSourceIndex {
   searchDocs(params: SearchDocsParams): Promise<{ chunks: RetrievedChunk[] }>;
   fetchCoreLessonSources(
     refs: SourceRef[],
-    options: { namespace: string; maxChunks: number }
+    options: { namespace: string; maxChunks: number; examCode?: string }
   ): Promise<{ chunks: RetrievedChunk[] }>;
 }
 
@@ -116,14 +132,94 @@ export interface SelectedStepSources {
   sources: StepSource[];
 }
 
+export interface SelectStepSourcesOptions {
+  /** Target exam code (defaults to `'ccar-f'` for legacy callers). */
+  examCode?: string;
+  /** Target exam guide version for contract lookup. */
+  guideVersion?: string;
+  /** Optional explicit exam contract override. */
+  contract?: ExamContract;
+  /** Optional explicit manifest override for Part 2 Indexed-corpus URL checks. */
+  manifest?: ReadonlyArray<PolicyManifestEntry>;
+  /** Optional env override for deterministic testing of the test-only guide URL gate. */
+  env?: GuideUrlGateEnv;
+  /** Target exam's guide docSlug (defaults to contract guide slug or `EXAM_GUIDE_DOC_SLUG`). */
+  guideDocSlug?: string;
+  /** Registered guide docSlugs across all exams (no exam's guide ever counts as docs). */
+  registeredGuideDocSlugs?: ReadonlySet<string>;
+  /**
+   * Optional server-side URL predicate overriding the default Part 2 Indexed-corpus check.
+   */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
+  /**
+   * Optional server-side allowed doc slugs predicate for non-guide passages (target `guideDocSlug`
+   * is always permitted).
+   */
+  allowedDocSlugs?: ReadonlySet<string>;
+  /**
+   * Effective skill IDs per Lesson (e.g., `course_fit_json.skills` for copied Shared Lessons).
+   * Falls back to `lesson.task_statement_ids`.
+   */
+  effectiveSkillsByLessonId?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * When `true` (default when `guideDocSlug === EXAM_GUIDE_DOC_SLUG`), match guide chunks via
+   * `objectiveOf(chunk.headingPath)` (`Task Statement N.N`). When `false` (non-`ccar-f`), match
+   * guide chunks via each chunk's `taskStatements` metadata array.
+   */
+  useNumberedGuideHeadings?: boolean;
+}
+
 type TeachingBeat = LessonDocument['teaching_beats'][number];
 
-function isUsable(chunk: RetrievedChunk): boolean {
-  return (
-    chunk.scopeStatus !== 'out_of_scope_rule' &&
-    chunk.chunkText.trim() !== '' &&
-    isAllowedOfficialUrl(chunk.citationUrl)
-  );
+function resolveStepSourceContract(
+  examCode: ExamCode,
+  options?: SelectStepSourcesOptions
+): ExamContract | undefined {
+  if (options?.contract) return options.contract;
+  const version =
+    options?.guideVersion?.trim() ||
+    (examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : '');
+  if (version && hasExamContract(examCode, version)) {
+    return getExamContract(examCode, version);
+  }
+  return undefined;
+}
+
+function buildIsUsablePredicate(
+  examCode: ExamCode,
+  guideDocSlug: string,
+  otherGuideDocSlugs: ReadonlySet<string>,
+  contract: ExamContract | undefined,
+  options?: SelectStepSourcesOptions
+): (chunk: RetrievedChunk) => boolean {
+  const isAllowedUrl = options?.isAllowedUrl;
+  const allowedDocSlugs = options?.allowedDocSlugs;
+  return (chunk: RetrievedChunk): boolean => {
+    if (chunk.scopeStatus === 'out_of_scope_rule') return false;
+    if (chunk.chunkText.trim() === '') return false;
+    if (otherGuideDocSlugs.has(chunk.docSlug)) return false;
+    if (allowedDocSlugs && chunk.docSlug !== guideDocSlug && !allowedDocSlugs.has(chunk.docSlug)) {
+      return false;
+    }
+    if (isAllowedUrl) {
+      return isAllowedUrl(chunk.citationUrl, chunk.docSlug);
+    }
+    return isAllowedIndexedCorpusUrl(chunk.citationUrl, examCode, {
+      guideVersion: options?.guideVersion ?? contract?.guideVersion,
+      contract,
+      manifest: options?.manifest,
+      docSlug: chunk.docSlug,
+      env: options?.env,
+    });
+  };
+}
+
+function isSectionKeyFromDisallowedGuide(
+  sectionKey: string,
+  otherGuideDocSlugs: ReadonlySet<string>
+): boolean {
+  const slug = sectionKey.split('#')[0];
+  return otherGuideDocSlugs.has(slug);
 }
 
 /** Every exam guide passage lists all 30 objectives, so only its heading says which one it is about. */
@@ -177,12 +273,17 @@ function chooseForStep(input: {
   pinnable: ReadonlyMap<string, readonly RetrievedChunk[]>;
   objectives: ReadonlyArray<readonly RetrievedChunk[]>;
   namespace: string;
+  isUsable: (chunk: RetrievedChunk) => boolean;
+  allGuideDocSlugs: ReadonlySet<string>;
+  otherGuideDocSlugs: ReadonlySet<string>;
 }): StepSource[] {
   const excluded = new Set(input.beat.excluded_source_refs);
-  const pinned = (input.beat.pinned_source_refs ?? []).flatMap((key) => {
-    const parts = input.pinnable.get(key);
-    return parts ? [parts] : [];
-  });
+  const pinned = (input.beat.pinned_source_refs ?? [])
+    .filter((key) => !isSectionKeyFromDisallowedGuide(key, input.otherGuideDocSlugs))
+    .flatMap((key) => {
+      const parts = input.pinnable.get(key);
+      return parts ? [parts] : [];
+    });
   const taken = new Set(pinned.map(([part]) => part.sectionKey));
   const objectives: Array<readonly RetrievedChunk[]> = [];
   for (const parts of input.objectives) {
@@ -196,7 +297,14 @@ function chooseForStep(input: {
   const closest: RetrievedChunk[] = [];
   for (const chunk of input.found) {
     if (kept.length >= CLOSEST_PASSAGES_PER_STEP) break;
-    if (!isUsable(chunk) || taken.has(chunk.sectionKey) || excluded.has(chunk.sectionKey)) continue;
+    if (
+      input.allGuideDocSlugs.has(chunk.docSlug) ||
+      !input.isUsable(chunk) ||
+      taken.has(chunk.sectionKey) ||
+      excluded.has(chunk.sectionKey)
+    ) {
+      continue;
+    }
     const words = wordTriples(chunk);
     const isCopy = kept.some(
       (k) => k.chunk.docSlug !== chunk.docSlug && hasAlmostTheSameText(k.words, words)
@@ -220,28 +328,89 @@ function chooseForStep(input: {
  * Chooses the sources of every Step, with the Tutor's own search and without the reranker. Called
  * when content is published, so a Learner never waits for it.
  *
- * A Step gets its pinned passages, then the passages closest to its title and text up to 14 in
- * all, then the exam guide's text for the Lesson's objectives. Several parts of one section count
- * as several passages but become one entry.
+ * A Step gets its pinned passages, then the non-guide docs passages closest to its title and text
+ * up to 14 in all, then the exam guide's text for the Lesson's objectives. Several parts of one
+ * section count as several passages but become one entry.
  */
 export async function selectStepSources(
   lessons: readonly LessonDocument[],
   namespace: string,
-  index: StepSourceIndex
+  index: StepSourceIndex,
+  options?: SelectStepSourcesOptions
 ): Promise<SelectedStepSources[]> {
+  const examCode = normalizeExamCode(options?.examCode ?? options?.contract?.examCode ?? 'ccar-f');
+  const resolvedNamespace = resolvePineconeNamespace(namespace, examCode);
+  const contract = resolveStepSourceContract(examCode, options);
+  const guideDocSlug =
+    options?.guideDocSlug ?? contract?.guide.docSlug ?? EXAM_GUIDE_DOC_SLUG;
+  const allGuideDocSlugs = new Set<string>(
+    options?.registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs(contract)
+  );
+  allGuideDocSlugs.add(guideDocSlug);
+  allGuideDocSlugs.add(EXAM_GUIDE_DOC_SLUG);
+
+  const otherGuideDocSlugs = new Set<string>();
+  for (const slug of allGuideDocSlugs) {
+    if (slug && slug !== guideDocSlug) {
+      otherGuideDocSlugs.add(slug);
+    }
+  }
+
+  const isUsable = buildIsUsablePredicate(
+    examCode,
+    guideDocSlug,
+    otherGuideDocSlugs,
+    contract,
+    options
+  );
+  const useNumberedHeadings =
+    options?.useNumberedGuideHeadings ?? guideDocSlug === EXAM_GUIDE_DOC_SLUG;
+
   const steps = lessons.flatMap((lesson) => lesson.teaching_beats.map((beat) => ({ lesson, beat })));
-  const pinnedKeys = [...new Set(steps.flatMap(({ beat }) => beat.pinned_source_refs ?? []))];
+  const pinnedKeys = [
+    ...new Set(
+      steps
+        .flatMap(({ beat }) => beat.pinned_source_refs ?? [])
+        .filter((key) => !isSectionKeyFromDisallowedGuide(key, otherGuideDocSlugs))
+    ),
+  ];
+  const forwardExamCode = Boolean(options?.examCode || options?.contract);
   const { chunks } = await index.fetchCoreLessonSources(
     [
-      { type: 'page', docSlug: EXAM_GUIDE_DOC_SLUG },
+      { type: 'page', docSlug: guideDocSlug },
       ...pinnedKeys.map((sectionKey) => ({ type: 'section' as const, sectionKey })),
     ],
-    { namespace, maxChunks: Number.POSITIVE_INFINITY }
+    {
+      namespace: resolvedNamespace,
+      maxChunks: Number.POSITIVE_INFINITY,
+      ...(forwardExamCode ? { examCode } : {}),
+    }
   );
   const usable = chunks.filter(isUsable);
   const pinnable = Map.groupBy(usable, (chunk) => chunk.sectionKey);
-  const guide = usable.filter((chunk) => chunk.docSlug === EXAM_GUIDE_DOC_SLUG);
-  const guideByObjective = Map.groupBy(guide, objectiveOf);
+  const guide = usable.filter((chunk) => chunk.docSlug === guideDocSlug);
+
+  // ccar-f matches via headingPath ("Task Statement N.N"); non-ccar-f matches via chunk.taskStatements (#207/#211)
+  const guideBySkill = new Map<string, RetrievedChunk[]>();
+  if (useNumberedHeadings) {
+    for (const chunk of guide) {
+      const obj = objectiveOf(chunk);
+      if (!obj) continue;
+      const list = guideBySkill.get(obj) ?? [];
+      list.push(chunk);
+      guideBySkill.set(obj, list);
+    }
+  } else {
+    for (const chunk of guide) {
+      for (const skillId of chunk.taskStatements ?? []) {
+        const trimmed = skillId.trim();
+        if (!trimmed) continue;
+        const list = guideBySkill.get(trimmed) ?? [];
+        list.push(chunk);
+        guideBySkill.set(trimmed, list);
+      }
+    }
+  }
 
   const selected: SelectedStepSources[] = [];
   let next = 0;
@@ -251,17 +420,29 @@ export async function selectStepSources(
       const { lesson, beat } = steps[position];
       const { chunks: found } = await index.searchDocs({
         query: `${beat.learner.title}\n\n${beat.learner.explain}`,
-        namespace,
+        namespace: resolvedNamespace,
         mode: 'rrf2',
         topK: SEARCH_RESULTS_PER_STEP,
+        ...(forwardExamCode ? { examCode } : {}),
       });
-      const objectives = [...new Set(lesson.task_statement_ids)].flatMap((id) => [
-        ...Map.groupBy(guideByObjective.get(id) ?? [], (chunk) => chunk.sectionKey).values(),
+      const effectiveSkills =
+        options?.effectiveSkillsByLessonId?.get(lesson.lesson_id) ?? lesson.task_statement_ids;
+      const objectives = [...new Set(effectiveSkills)].flatMap((id) => [
+        ...Map.groupBy(guideBySkill.get(id) ?? [], (chunk) => chunk.sectionKey).values(),
       ]);
       selected[position] = {
         lessonId: lesson.lesson_id,
         beatId: beat.beat_id,
-        sources: chooseForStep({ beat, found, pinnable, objectives, namespace }),
+        sources: chooseForStep({
+          beat,
+          found,
+          pinnable,
+          objectives,
+          namespace: resolvedNamespace,
+          isUsable,
+          allGuideDocSlugs,
+          otherGuideDocSlugs,
+        }),
       };
     }
   };

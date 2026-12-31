@@ -1,12 +1,19 @@
 import { Pinecone } from '@pinecone-database/pinecone';
 import type { Pool } from 'pg';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
+import {
+  isAllowedIndexedCorpusUrl,
+  type PolicyExamContractLike,
+  type PolicyManifestEntry,
+} from '@/lib/content/exam-url-policy';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
 import {
   checkPineconeRuBudget,
   recordPineconeRuUsage,
   type PineconeRuConfig,
 } from '@/lib/limits/pinecone-ru';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import { isApprovedCitationUrl } from './corpus-manifest';
+import type { ProductArea } from './corpus-manifest';
 import {
   PINECONE_RERANK_MODEL,
   assertValidPineconeDirectHost,
@@ -16,6 +23,47 @@ export const DEFAULT_READ_NAMESPACE =
   process.env.PINECONE_NAMESPACE || 'cca-f-knowledge-staging';
 export const DEFAULT_STAGING_WRITE_NAMESPACE =
   'cca-f-knowledge-staging-v20261223-1';
+export const MAX_TASK_STATEMENT_FILTER_LENGTH = 80 as const;
+
+export interface NormalizeRecordPolicyOptions {
+  examCode?: string;
+  guideVersion?: string;
+  contract?: PolicyExamContractLike | null;
+  manifest?: ReadonlyArray<PolicyManifestEntry>;
+  env?: GuideUrlGateEnv;
+}
+
+/**
+ * Resolves and validates a target Pinecone namespace for `examCode` (#211):
+ * - Always rejects empty or whitespace-only `namespace` values everywhere (including `ccar-f`).
+ * - Throws immediately when `examCode !== 'ccar-f'` and `namespace` is missing/omitted.
+ * - Falls back to `DEFAULT_READ_NAMESPACE` ONLY when `namespace === undefined` on `ccar-f`.
+ */
+export function resolvePineconeNamespace(
+  namespace: string | undefined | null,
+  examCode = 'ccar-f'
+): string {
+  const normalizedExam = normalizeExamCode(examCode);
+  if (namespace !== undefined && namespace !== null) {
+    const trimmed = namespace.trim();
+    if (!trimmed) {
+      throw new Error(
+        `Pinecone namespace must be non-empty (got blank namespace for exam "${normalizedExam}")`
+      );
+    }
+    return trimmed;
+  }
+  if (normalizedExam !== 'ccar-f') {
+    throw new Error(
+      `Pinecone namespace is required for exam "${normalizedExam}" (default namespace fallback is restricted to ccar-f)`
+    );
+  }
+  const fallback = DEFAULT_READ_NAMESPACE.trim();
+  if (!fallback) {
+    throw new Error('Default Pinecone read namespace must be non-empty');
+  }
+  return fallback;
+}
 
 export const INCLUDE_FIELDS = [
   'chunk_text',
@@ -241,11 +289,11 @@ export function selectPreloadChunks(
   return selected;
 }
 
-export interface SearchDocsParams {
+export interface SearchDocsParams extends NormalizeRecordPolicyOptions {
   query: string;
-  examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+  examDomain?: string;
   taskStatement?: string;
-  productArea?: 'agent-sdk' | 'claude-code' | 'anthropic-api' | 'mcp' | 'exam-guide';
+  productArea?: ProductArea;
   symbols?: string[];
   topK?: number;
   mode?: 'rrf2' | 'rrf3' | 'rrf2_rerank';
@@ -352,11 +400,15 @@ export function getPineconeClient(): Pinecone {
   return cachedClient;
 }
 
-export function getKnowledgeIndex(namespace: string = DEFAULT_READ_NAMESPACE) {
+export function getKnowledgeIndex(
+  namespace?: string,
+  options?: { examCode?: string }
+) {
+  const resolvedNamespace = resolvePineconeNamespace(namespace, options?.examCode ?? 'ccar-f');
   const host = process.env.PINECONE_INDEX_HOST;
   if (!host) throw new Error('PINECONE_INDEX_HOST is not set');
   const validatedHost = assertValidPineconeDirectHost(host);
-  return getPineconeClient().index({ host: validatedHost, namespace });
+  return getPineconeClient().index({ host: validatedHost, namespace: resolvedNamespace });
 }
 
 function extractSdkUsage(raw: unknown): { readUnits?: number } | undefined {
@@ -393,8 +445,8 @@ function waitForMetadataFetchSlot(): Promise<void> {
   return next;
 }
 
-function createSdkSearchTransport(namespace: string): PineconeSearchTransport {
-  const index = getKnowledgeIndex(namespace);
+function createSdkSearchTransport(namespace: string, examCode = 'ccar-f'): PineconeSearchTransport {
+  const index = getKnowledgeIndex(namespace, { examCode });
   return {
     async search(req) {
       const res = await index.documents.search({
@@ -449,20 +501,31 @@ function isRateLimit429Error(err: unknown): boolean {
   );
 }
 
-function normalizeRecord(
+export function normalizeRecord(
   id: string,
   raw: Record<string, unknown>,
-  score: number | null
+  score: number | null,
+  options?: NormalizeRecordPolicyOptions
 ): RetrievedChunk {
   const rawCitationUrl = String(raw.citation_url ?? raw.canonical_url ?? '');
-  const safeCitationUrl = isApprovedCitationUrl(rawCitationUrl) ? rawCitationUrl : '';
+  const docSlug = String(raw.doc_slug ?? '');
+  const examCode = normalizeExamCode(options?.examCode ?? options?.contract?.examCode ?? 'ccar-f');
+  const safeCitationUrl = isAllowedIndexedCorpusUrl(rawCitationUrl, examCode, {
+    guideVersion: options?.guideVersion,
+    contract: options?.contract,
+    manifest: options?.manifest,
+    docSlug: docSlug || undefined,
+    env: options?.env,
+  })
+    ? rawCitationUrl
+    : '';
   return {
     id,
     score,
     chunkText: String(raw.chunk_text ?? ''),
     headingPath: String(raw.heading_path ?? ''),
     sectionKey: String(raw.section_key ?? ''),
-    docSlug: String(raw.doc_slug ?? ''),
+    docSlug,
     sourcePortal: String(raw.source_portal ?? ''),
     examDomains: Array.isArray(raw.exam_domains) ? raw.exam_domains.map(String) : [],
     taskStatements: Array.isArray(raw.task_statements) ? raw.task_statements.map(String) : [],
@@ -512,7 +575,7 @@ export async function fetchCoreLessonSources(
     transport?: PineconeSearchTransport;
     ruTracking?: PineconeRuTrackingOptions;
     rateLimitRetryBaseMs?: number;
-  }
+  } & NormalizeRecordPolicyOptions
 ): Promise<{
   chunks: RetrievedChunk[];
   pineconeMs: number;
@@ -520,8 +583,16 @@ export async function fetchCoreLessonSources(
   ruUnitsConsumed?: number;
 }> {
   const start = performance.now();
-  const namespace = options?.namespace ?? DEFAULT_READ_NAMESPACE;
-  const transport = options?.transport ?? createSdkSearchTransport(namespace);
+  const examCode = normalizeExamCode(options?.examCode ?? options?.contract?.examCode ?? 'ccar-f');
+  const namespace = resolvePineconeNamespace(options?.namespace, examCode);
+  const policyOpts: NormalizeRecordPolicyOptions = {
+    examCode,
+    guideVersion: options?.guideVersion,
+    contract: options?.contract,
+    manifest: options?.manifest,
+    env: options?.env,
+  };
+  const transport = options?.transport ?? createSdkSearchTransport(namespace, examCode);
   const byId = new Map<string, RetrievedChunk>();
   let resolvedNamespace = namespace;
   let fetchPageCount = 0;
@@ -570,7 +641,7 @@ export async function fetchCoreLessonSources(
         reportedReadUnits += res.usage.readUnits;
       }
       for (const [docId, fields] of Object.entries(res.documents ?? {})) {
-        const rec = normalizeRecord(docId, fields as Record<string, unknown>, null);
+        const rec = normalizeRecord(docId, fields as Record<string, unknown>, null, policyOpts);
         if (rec.citationUrl) {
           byId.set(docId, rec);
         }
@@ -638,8 +709,30 @@ export async function searchDocs(
   const mode = params.mode ?? 'rrf2';
   const topK = params.topK ?? 6;
   const candidateK = mode === 'rrf2_rerank' ? Math.max(24, topK) : topK;
-  const namespace = params.namespace ?? DEFAULT_READ_NAMESPACE;
-  const transport = deps?.transport ?? createSdkSearchTransport(namespace);
+  const examCode = normalizeExamCode(params.examCode ?? params.contract?.examCode ?? 'ccar-f');
+  const namespace = resolvePineconeNamespace(params.namespace, examCode);
+  const policyOpts: NormalizeRecordPolicyOptions = {
+    examCode,
+    guideVersion: params.guideVersion,
+    contract: params.contract,
+    manifest: params.manifest,
+    env: params.env,
+  };
+
+  let cleanTaskStatement: string | undefined;
+  if (params.taskStatement !== undefined) {
+    const trimmed = params.taskStatement.trim();
+    if (trimmed.length > MAX_TASK_STATEMENT_FILTER_LENGTH) {
+      throw new Error(
+        `taskStatement filter exceeds maximum length of ${MAX_TASK_STATEMENT_FILTER_LENGTH} characters (got ${trimmed.length})`
+      );
+    }
+    if (trimmed.length > 0) {
+      cleanTaskStatement = trimmed;
+    }
+  }
+
+  const transport = deps?.transport ?? createSdkSearchTransport(namespace, examCode);
   const logger = deps?.logger ?? console;
 
   const trackingState = shouldRunRuTracking(deps?.ruTracking);
@@ -675,7 +768,7 @@ export async function searchDocs(
 
   const filterClauses: Record<string, unknown> = {};
   if (params.examDomain) filterClauses.exam_domains = { $eq: params.examDomain };
-  if (params.taskStatement) filterClauses.task_statements = { $eq: params.taskStatement };
+  if (cleanTaskStatement) filterClauses.task_statements = { $eq: cleanTaskStatement };
   if (params.productArea) filterClauses.product_area = { $eq: params.productArea };
   if (params.symbols && params.symbols.length > 0) {
     filterClauses.symbols = { $in: params.symbols };
@@ -752,7 +845,7 @@ export async function searchDocs(
   const pineconeMs = Math.round(performance.now() - t0);
 
   let chunks = (res.matches ?? [])
-    .map((m) => normalizeRecord(m._id, m as Record<string, unknown>, m._score ?? null))
+    .map((m) => normalizeRecord(m._id, m as Record<string, unknown>, m._score ?? null, policyOpts))
     .filter((c) => Boolean(c.citationUrl));
 
   let rerankMs: number | null = null;
@@ -836,7 +929,9 @@ export async function searchDocs(
           ? fetched.usage.readUnits
           : 2;
       const neighbors = Object.entries(fetched.documents ?? {})
-        .map(([id, fields]) => normalizeRecord(id, fields as Record<string, unknown>, null))
+        .map(([id, fields]) =>
+          normalizeRecord(id, fields as Record<string, unknown>, null, policyOpts)
+        )
         .filter((c) => Boolean(c.citationUrl));
       neighborExpansionCount = neighbors.length;
       chunks = [...chunks, ...neighbors];

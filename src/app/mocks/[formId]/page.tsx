@@ -5,6 +5,7 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { MockExamBriefingView } from '@/components/mocks/MockExamBriefingView';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { formatMockExamName } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { getMockExamBriefingForLearner } from '@/lib/mocks/service';
@@ -17,7 +18,16 @@ const loadMockBriefing = cache(async (formId: string) => {
     return { learner: null, briefing: null };
   }
   const pool = await getDbPool();
-  const briefing = await getMockExamBriefingForLearner(pool, learner.learnerId, formId);
+  const briefing = await withExamVisibilityCache(async () => {
+    const examCtx = await requireExam(learner, { id: formId }, pool);
+    if (!examCtx) {
+      return null;
+    }
+    return getMockExamBriefingForLearner(pool, learner.learnerId, formId, {
+      releaseId: examCtx.releaseId,
+      examCode: examCtx.examCode,
+    });
+  });
   return { learner, briefing };
 });
 

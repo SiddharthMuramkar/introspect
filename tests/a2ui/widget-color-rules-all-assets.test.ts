@@ -43,6 +43,13 @@ import {
 } from '@/lib/a2ui/simulations';
 import { loadContentRelease } from '@/lib/content/loader';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
+import { resolveQuickCheckExamDomain } from '@/lib/lesson/step-widgets';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  type CourseSweepEntry,
+  type ResolvedCourseSweepPaths,
+} from '../helpers/course-registry';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -90,26 +97,55 @@ function renderArchitectureHtml(compiled: {
 }
 
 describe('Widget color rules & diagnostics across all real YAML assets', () => {
+  interface CourseAssetSet {
+    course: CourseSweepEntry;
+    paths: ResolvedCourseSweepPaths;
+    assets: WidgetAssetDocument[];
+    taskStatementToDomain: ReadonlyMap<string, string>;
+  }
+
+  let courseSets: CourseAssetSet[] = [];
   let allAssets: WidgetAssetDocument[] = [];
+  let hasCcarF = false;
 
   beforeAll(async () => {
-    const release = await loadContentRelease({
-      dir: path.join(REPO_ROOT, 'content'),
-      publicOnly: true,
-    });
-    const byId = new Map<string, WidgetAssetDocument>();
-    for (const lessonBundle of release.lessons) {
-      for (const loadedAsset of lessonBundle.assets) {
-        byId.set(loadedAsset.asset.asset_id, loadedAsset.asset);
+    const courses = resolveSweepCourses();
+    courseSets = [];
+    const combined: WidgetAssetDocument[] = [];
+
+    for (const course of courses) {
+      if (course.examCode === 'ccar-f') hasCcarF = true;
+      const paths = resolveCourseSweepPaths(course);
+      const release = await loadContentRelease({
+        dir: paths.contentDir,
+        publicOnly: true,
+        requireApprovals: false,
+      });
+      const taskStatementToDomain = new Map(
+        release.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id] as const)
+      );
+      const byId = new Map<string, WidgetAssetDocument>();
+      for (const lessonBundle of release.lessons) {
+        for (const loadedAsset of lessonBundle.assets) {
+          byId.set(loadedAsset.asset.asset_id, loadedAsset.asset);
+        }
       }
+      const courseAssets = Array.from(byId.values()).sort((a, b) =>
+        a.asset_id.localeCompare(b.asset_id)
+      );
+      courseSets.push({ course, paths, assets: courseAssets, taskStatementToDomain });
+      combined.push(...courseAssets);
     }
-    allAssets = Array.from(byId.values()).sort((a, b) => a.asset_id.localeCompare(b.asset_id));
+    allAssets = combined;
   });
 
-  it('loads every YAML widget asset under content/assets/ via loadContentRelease, none left over', () => {
-    const onDiskCount = countYamlFiles(path.join(REPO_ROOT, 'content/assets'));
-    expect(onDiskCount).toBeGreaterThan(0);
-    expect(allAssets).toHaveLength(onDiskCount);
+  it('loads every YAML widget asset under every registered course assetsDir via loadContentRelease, none left over', () => {
+    expect(courseSets.length).toBeGreaterThan(0);
+    for (const { course, paths, assets } of courseSets) {
+      const onDiskCount = countYamlFiles(paths.assetsDir);
+      expect(onDiskCount, `${course.examCode} on-disk asset count`).toBeGreaterThan(0);
+      expect(assets, `${course.examCode} loaded asset count`).toHaveLength(onDiskCount);
+    }
   });
 
   it('verifies every architecture_diagram asset passes computeDagLayers and resolves valid display roles', async () => {
@@ -260,7 +296,9 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
       (a): a is Extract<WidgetAssetDocument, { widget_kind: 'simulation_lab' }> =>
         a.widget_kind === 'simulation_lab'
     );
-    expect(sims).toHaveLength(5);
+    if (hasCcarF) {
+      expect(sims).toHaveLength(5);
+    }
 
     const seenArchetypes = new Set<string>();
 
@@ -347,15 +385,17 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
       }
     }
 
-    expect(seenArchetypes).toEqual(
-      new Set([
-        'agentic_loop',
-        'hook_lifecycle',
-        'tool_choice_router',
-        'context_compaction',
-        'validation_retry',
-      ])
-    );
+    if (hasCcarF) {
+      expect(seenArchetypes).toEqual(
+        new Set([
+          'agentic_loop',
+          'hook_lifecycle',
+          'tool_choice_router',
+          'context_compaction',
+          'validation_retry',
+        ])
+      );
+    }
 
     // 1. agentic_loop: inject_tool_error emits outcome 'tool_error'
     let loopMachine = createInitialSimulationMachineState('agentic_loop');
@@ -435,7 +475,9 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
       (a): a is Extract<WidgetAssetDocument, { widget_kind: 'config_inspector' }> =>
         a.widget_kind === 'config_inspector'
     );
-    expect(inspectors.length).toBeGreaterThan(0);
+    if (hasCcarF) {
+      expect(inspectors.length).toBeGreaterThan(0);
+    }
 
     const verifiedAltKeyToolSchemaAssets = new Set<string>();
     let totalToolSchemaTabs = 0;
@@ -546,28 +588,36 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
       }
     }
 
-    expect(totalToolSchemaTabs).toBeGreaterThanOrEqual(4);
-    expect(verifiedAltKeyToolSchemaAssets).toEqual(
-      new Set([
-        'asset_d2_t1_l1_tool_schema_inspector',
-        'asset_d4_t2_l1_schema_inspector',
-        'asset_d4_t2_l3_ex3_schema_inspector',
-      ])
-    );
+    if (hasCcarF) {
+      expect(totalToolSchemaTabs).toBeGreaterThanOrEqual(4);
+      expect(verifiedAltKeyToolSchemaAssets).toEqual(
+        new Set([
+          'asset_d2_t1_l1_tool_schema_inspector',
+          'asset_d4_t2_l1_schema_inspector',
+          'asset_d4_t2_l3_ex3_schema_inspector',
+        ])
+      );
+    }
   });
 
-  it('verifies every scenario_walkthrough and concept_check asset has valid risk and option metadata', () => {
+  it('verifies every scenario_walkthrough and concept_check asset across all registered courses has valid risk and option metadata', () => {
     const walkthroughs = allAssets.filter(
       (a): a is Extract<WidgetAssetDocument, { widget_kind: 'scenario_walkthrough' }> =>
         a.widget_kind === 'scenario_walkthrough'
     );
-    const checks = allAssets.filter(
-      (a): a is Extract<WidgetAssetDocument, { widget_kind: 'concept_check' }> =>
-        a.widget_kind === 'concept_check'
+    const checksWithCourse = courseSets.flatMap(({ course, assets, taskStatementToDomain }) =>
+      assets
+        .filter(
+          (a): a is Extract<WidgetAssetDocument, { widget_kind: 'concept_check' }> =>
+            a.widget_kind === 'concept_check'
+        )
+        .map((asset) => ({ course, asset, taskStatementToDomain }))
     );
 
-    expect(walkthroughs.length).toBeGreaterThan(0);
-    expect(checks.length).toBeGreaterThan(0);
+    if (hasCcarF) {
+      expect(walkthroughs.length).toBeGreaterThan(0);
+    }
+    expect(checksWithCourse.length).toBeGreaterThan(0);
 
     // Every scenario_walkthrough stage & choice has valid RISK_META risk_level and clean public projection
     for (const asset of walkthroughs) {
@@ -616,8 +666,10 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
 
     // Every concept_check has valid check_kind, unique options, valid answer key, rationales, and zero pre-submit secret leakage
     const validCheckKinds = new Set(['single_choice', 'multi_select', 'spot_the_bug']);
-    for (const asset of checks) {
-      expect(validCheckKinds.has(asset.check_kind)).toBe(true);
+    for (const { course, asset, taskStatementToDomain } of checksWithCourse) {
+      expect(validCheckKinds.has(asset.check_kind), `${course.examCode}:${asset.asset_id}`).toBe(
+        true
+      );
       expect(asset.options.length).toBeGreaterThanOrEqual(2);
 
       const optionIds = new Set(asset.options.map((o) => o.option_id));
@@ -641,6 +693,10 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
         expect(typeof rationale === 'string' && rationale.trim().length > 0).toBe(true);
       }
 
+      const examDomain = resolveQuickCheckExamDomain(
+        asset.task_statement_ids[0],
+        taskStatementToDomain
+      );
       const compiled = compileConceptCheckSurface({
         surfaceId: asset.asset_id,
         checkId: asset.check_id,
@@ -648,7 +704,7 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
         prompt: asset.prompt_markdown,
         codeSnippet: asset.code_snippet,
         codeLanguage: asset.code_language,
-        examDomain: `D${asset.task_statement_ids[0].split('.')[0]}`,
+        examDomain,
         taskStatement: asset.task_statement_ids[0],
         options: asset.options.map((o) => ({
           id: o.option_id,

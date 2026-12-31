@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireLearner } from '@/lib/auth/session';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoSecretFields } from '@/lib/content/projections';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { getDbPool } from '@/lib/db/pool';
@@ -37,13 +38,29 @@ export async function GET(request: Request) {
   }
 
   try {
-    const pool = await getDbPool();
-    const calendarCtx = readCalendarContextFromRequest(request);
-    const payload = await getCourseHomeForLearner(pool, learner.learnerId, {
-      calendarCtx,
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const url = new URL(request.url);
+      const hasExamParam = url.searchParams.has('exam');
+      const requestedExam = hasExamParam ? (url.searchParams.get('exam') ?? '') : 'ccar-f';
+      const examCtx = await requireExam(learner, { exam: requestedExam }, pool, { request });
+      if (hasExamParam && !examCtx) {
+        return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+      }
+
+      const openExamList = await openExams(learner, pool, { request });
+      const calendarCtx = readCalendarContextFromRequest(request);
+      const payload = await getCourseHomeForLearner(pool, learner.learnerId, {
+        calendarCtx,
+        ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
+        openExams: openExamList,
+        viewer: learner,
+        requestedOpenExam: Boolean(hasExamParam && examCtx),
+        includeExamParam: openExamList.length > 1,
+      });
+      assertNoSecretFields(payload, 'GET /api/course/home');
+      return NextResponse.json(payload, { status: 200 });
     });
-    assertNoSecretFields(payload, 'GET /api/course/home');
-    return NextResponse.json(payload, { status: 200 });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

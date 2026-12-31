@@ -201,6 +201,14 @@ export interface ReleaseGateContext {
   overrides?: Readonly<Record<string, QaGateMode>>;
   /** Set only when activating a release that was published before these checks existed. */
   publishedBeforeChecks?: boolean;
+  /**
+   * When true (non-Architect full-syllabus releases with a registered contract),
+   * keys omitted from a partial `map` fail closed to `'blocker'` even in PR checks
+   * (`releaseMode` false), still honoring `publishedBeforeChecks`, `overrides`, and
+   * `syllabusScope === 'subset'`.
+   * Defaults to `false` so `ccar-f` and custom maps preserve `resolveGateMode`.
+   */
+  failClosedOnMissingKey?: boolean;
 }
 
 /**
@@ -219,5 +227,82 @@ export function resolveReleaseGateMode(
   const { overrides } = context;
   if (overrides && Object.prototype.hasOwnProperty.call(overrides, key)) return overrides[key];
   if (context.syllabusScope === 'subset') return 'warning';
+  if (Object.prototype.hasOwnProperty.call(map, key)) {
+    return map[key];
+  }
+  if (context.failClosedOnMissingKey) {
+    return 'blocker';
+  }
   return resolveGateMode(map, key, context.releaseMode);
+}
+
+/**
+ * Canonical Lesson-set key for a non-Architect Exam Domain (never uses `'lessons_other'`).
+ */
+export function lessonSetIdForExamDomain(domainId: string): string {
+  return `lessons_${domainId.trim()}`;
+}
+
+export interface ReleaseFormsForGateConfig {
+  syllabus: {
+    exam_domains: ReadonlyArray<{ domain_id: string }>;
+  };
+  topicTests: ReadonlyArray<{ form_id: string }>;
+  mockExams: ReadonlyArray<{ form_id: string }>;
+}
+
+/**
+ * Builds the default guessing-gate mode map for a loaded release:
+ * - `ccar-f`: returns `GUESSING_CHECK_MODE` (7 Lesson sets, 22 Topic Tests, 4 Mock Exams, 3 totals).
+ * - Non-Architect courses: builds one entry per loaded Exam Domain Lesson set (`lessons_<domain_id>`),
+ *   every loaded Topic Test `form_id`, every loaded Mock Exam `form_id`, and all 3 per-exam bank totals,
+ *   defaulting to `'blocker'` (or `defaultMode` when explicitly overridden, e.g. `'warning'` on
+ *   contract-less non-release fallback).
+ */
+export function buildGuessingGateModeMapForRelease(
+  loaded: ReleaseFormsForGateConfig,
+  options?: { isCcarF?: boolean; defaultMode?: QaGateMode }
+): Readonly<Record<string, QaGateMode>> {
+  if (options?.isCcarF) {
+    return GUESSING_CHECK_MODE;
+  }
+  const mode: QaGateMode = options?.defaultMode ?? 'blocker';
+  const map: Record<string, QaGateMode> = {};
+  for (const domain of loaded.syllabus.exam_domains) {
+    map[lessonSetIdForExamDomain(domain.domain_id)] = mode;
+  }
+  for (const tt of loaded.topicTests) {
+    map[tt.form_id] = mode;
+  }
+  for (const mock of loaded.mockExams) {
+    map[mock.form_id] = mode;
+  }
+  for (const totalId of BANK_TOTAL_IDS) {
+    map[totalId] = mode;
+  }
+  return map;
+}
+
+/**
+ * Builds the default teaching-step gate mode map for a loaded release:
+ * - `ccar-f`: returns `TEACHING_STEP_CHECK_MODE` (22 Topic Tests + 4 Mock Exams).
+ * - Non-Architect courses: builds one entry per loaded Topic Test `form_id` and Mock Exam `form_id`,
+ *   defaulting to `'blocker'` (or `defaultMode`).
+ */
+export function buildTeachingStepGateModeMapForRelease(
+  loaded: Pick<ReleaseFormsForGateConfig, 'topicTests' | 'mockExams'>,
+  options?: { isCcarF?: boolean; defaultMode?: QaGateMode }
+): Readonly<Record<string, QaGateMode>> {
+  if (options?.isCcarF) {
+    return TEACHING_STEP_CHECK_MODE;
+  }
+  const mode: QaGateMode = options?.defaultMode ?? 'blocker';
+  const map: Record<string, QaGateMode> = {};
+  for (const tt of loaded.topicTests) {
+    map[tt.form_id] = mode;
+  }
+  for (const mock of loaded.mockExams) {
+    map[mock.form_id] = mode;
+  }
+  return map;
 }

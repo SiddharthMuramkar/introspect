@@ -1,9 +1,20 @@
 import {
+  getExamContract,
+  hasExamContract,
+  type ExamContract,
+} from '../content/exam-contracts';
+import { examOfId, normalizeExamCode } from '../content/exam-registry';
+import {
+  evaluateIndexedCorpusUrl,
+  evaluateReferenceUrl,
+  isAllowedReferenceUrl,
+} from '../content/exam-url-policy';
+import {
   EXAM_GUIDE_V1_2_PDF_URL,
   OUT_OF_SCOPE_SUBTREE_RULES,
   detectOutOfScopeSubtree,
   isAllowedOfficialHostUrl,
-  isAllowedOfficialUrl,
+  type GuideUrlGateEnv,
   type SubtreeCheckResult,
 } from '../lesson/official-urls';
 
@@ -15,22 +26,37 @@ export {
   type SubtreeCheckResult,
 };
 
-export type SourcePortal =
-  | 'exam_guide'
-  | 'code_docs'
-  | 'platform_docs'
-  | 'mcp_spec'
-  | 'anthropic_research'
-  | 'anthropic_articles';
+export const SOURCE_PORTALS = [
+  'exam_guide',
+  'code_docs',
+  'platform_docs',
+  'mcp_spec',
+  'anthropic_research',
+  'anthropic_articles',
+  'owasp',
+  'nist',
+  'aws_docs',
+  'google_sre',
+  'azure_docs',
+] as const;
+
+export type SourcePortal = (typeof SOURCE_PORTALS)[number];
 
 export type ScopeStatus = 'core' | 'in_scope' | 'conceptual_only' | 'out_of_scope_rule';
 
-export type ProductArea =
-  | 'agent-sdk'
-  | 'claude-code'
-  | 'anthropic-api'
-  | 'mcp'
-  | 'exam-guide';
+export const PRODUCT_AREAS = [
+  'agent-sdk',
+  'claude-code',
+  'anthropic-api',
+  'mcp',
+  'exam-guide',
+  'security-governance',
+  'reliability-resilience',
+  'cloud-platforms',
+  'evals-observability',
+] as const;
+
+export type ProductArea = (typeof PRODUCT_AREAS)[number];
 
 export interface CuratedDocEntry {
   docSlug: string;
@@ -38,17 +64,25 @@ export interface CuratedDocEntry {
   sourceUrl: string;
   canonicalUrl: string;
   sourcePortal: SourcePortal;
-  examDomains: Array<'d1' | 'd2' | 'd3' | 'd4' | 'd5'>;
+  examDomains: string[];
   taskStatements: string[];
   productArea: ProductArea;
   scopeStatus: ScopeStatus;
   kind: 'markdown' | 'html_article' | 'exam_guide_pdf';
   /** If true, only ingest overview / non-implementation conceptual sections */
   overviewOnly?: boolean;
+  /** Optional license label mirrored from Part 1 attribution registry for approved external docs */
+  license?: string;
+  /** Optional attribution credit mirrored from Part 1 attribution registry for approved external docs */
+  credit?: string;
+  /** Optional license URL mirrored from Part 1 attribution registry for approved external docs */
+  licenseUrl?: string;
+  /** When true, page is reference/link-only and must be refused for excerpt ingestion */
+  linkOnly?: boolean;
 }
 
 export interface OfficialLlmsTxtManifest {
-  portal: Exclude<SourcePortal, 'exam_guide' | 'anthropic_research' | 'anthropic_articles'>;
+  portal: 'code_docs' | 'platform_docs' | 'mcp_spec';
   url: string;
   description: string;
 }
@@ -708,19 +742,60 @@ export const STAGING_CORPUS_MANIFEST: CuratedDocEntry[] = CURATED_CORPUS_MANIFES
 );
 
 /**
- * Approved official citation URL allowlist (ADR-0002):
- * Enforces BOTH the strict official host/path allowlist AND exclusion of all §17
- * out-of-scope doc subtrees and authored-content paths.
+ * Approved citation URL check (amends ADR-0002, #211):
+ * Delegates to Part 2's per-exam Reference-link rule (defaulting to `'ccar-f'` for
+ * legacy callers), enforcing exam-scoped off-limits subtrees, guide isolation, and
+ * `ccar-f`'s five explicitly-forbidden platform URLs.
  */
-export function isApprovedCitationUrl(rawUrl: string): boolean {
-  return isAllowedOfficialUrl(rawUrl);
+export function isApprovedCitationUrl(rawUrl: string, examCode = 'ccar-f'): boolean {
+  return isAllowedReferenceUrl(rawUrl, examCode);
 }
 
+export type ManifestValidationContractContext = Pick<
+  ExamContract,
+  'examCode' | 'guideVersion' | 'examDomains' | 'offLimitsPolicy'
+>;
+
+export interface ValidateCorpusManifestOptions {
+  /** Canonical exam code or alias (defaults to `'ccar-f'`). */
+  examCode?: string;
+  /** Optional guide version for contract lookup (defaults to `'1.2'` for `ccar-f`, `'1.0'` for `demo-f`). */
+  guideVersion?: string;
+  /** Optional explicit ExamContract (e.g., synthetic contract for unregistered exams in tests). */
+  contract?: ManifestValidationContractContext;
+  /** Optional env override for deterministic testing of the `demo-f` test-adapter gate. */
+  env?: GuideUrlGateEnv;
+}
+
+const VALID_SOURCE_PORTALS: ReadonlySet<string> = new Set(SOURCE_PORTALS);
+const VALID_PRODUCT_AREAS: ReadonlySet<string> = new Set(PRODUCT_AREAS);
+const VALID_SCOPE_STATUSES: ReadonlySet<string> = new Set<ScopeStatus>([
+  'core',
+  'in_scope',
+  'conceptual_only',
+  'out_of_scope_rule',
+]);
+const VALID_DOC_KINDS: ReadonlySet<string> = new Set<CuratedDocEntry['kind']>([
+  'markdown',
+  'html_article',
+  'exam_guide_pdf',
+]);
+
 /**
- * Validates an entire corpus manifest before ingestion.
+ * Validates an entire corpus manifest before ingestion against the target exam/contract context
+ * (defaulting to `'ccar-f'`):
+ * - Checks non-empty unique `docSlug`, widened `SourcePortal` (11) & `ProductArea` (9),
+ *   `scopeStatus`, `kind`, and `taskStatements`.
+ * - Checks `examDomains` against the contract's domain IDs (or exam-prefixed IDs for an
+ *   unregistered production exam without an explicit contract override).
+ * - Checks entry URLs against the exam's Part 2 rules:
+ *   - non-`linkOnly` entries -> Part 2 **Indexed-corpus rule**
+ *   - `linkOnly: true` entries -> Part 2 **Reference-link rule** (while `ingestCorpus`
+ *     refuses `linkOnly: true` entries for excerpt ingestion).
  */
 export function validateCorpusManifest(
-  manifest: ReadonlyArray<CuratedDocEntry>
+  manifest: ReadonlyArray<CuratedDocEntry>,
+  options?: string | ValidateCorpusManifestOptions
 ): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
   if (manifest.length === 0) {
@@ -728,14 +803,28 @@ export function validateCorpusManifest(
     return { valid: false, errors };
   }
 
+  const normalizedOptions: ValidateCorpusManifestOptions =
+    typeof options === 'string' ? { examCode: options } : (options ?? {});
+  const resolvedExamCode = normalizeExamCode(
+    normalizedOptions.examCode ?? normalizedOptions.contract?.examCode ?? 'ccar-f'
+  );
+  const defaultGuideVersion =
+    resolvedExamCode === 'ccar-f' ? '1.2' : resolvedExamCode === 'demo-f' ? '1.0' : undefined;
+  const resolvedGuideVersion =
+    normalizedOptions.guideVersion?.trim() ||
+    normalizedOptions.contract?.guideVersion ||
+    defaultGuideVersion;
+  const resolvedContract: ManifestValidationContractContext | null =
+    normalizedOptions.contract ??
+    (resolvedGuideVersion && hasExamContract(resolvedExamCode, resolvedGuideVersion)
+      ? getExamContract(resolvedExamCode, resolvedGuideVersion)
+      : null);
+
+  const validDomains: ReadonlySet<string> | null = resolvedContract
+    ? new Set(resolvedContract.examDomains.map((d) => d.domainId))
+    : null;
+
   const seenSlugs = new Set<string>();
-  const validDomains = new Set(['d1', 'd2', 'd3', 'd4', 'd5']);
-  const validScopeStatuses = new Set<ScopeStatus>([
-    'core',
-    'in_scope',
-    'conceptual_only',
-    'out_of_scope_rule',
-  ]);
 
   for (const entry of manifest) {
     if (!entry.docSlug || !entry.docSlug.trim()) {
@@ -747,24 +836,66 @@ export function validateCorpusManifest(
     }
     seenSlugs.add(entry.docSlug);
 
-    if (!isApprovedCitationUrl(entry.sourceUrl)) {
-      errors.push(`Entry "${entry.docSlug}" has disallowed sourceUrl "${entry.sourceUrl}"`);
+    if (!VALID_SOURCE_PORTALS.has(entry.sourcePortal)) {
+      errors.push(
+        `Entry "${entry.docSlug}" has invalid sourcePortal "${String(entry.sourcePortal)}"`
+      );
     }
-    if (!isApprovedCitationUrl(entry.canonicalUrl)) {
-      errors.push(`Entry "${entry.docSlug}" has disallowed canonicalUrl "${entry.canonicalUrl}"`);
+    if (!VALID_PRODUCT_AREAS.has(entry.productArea)) {
+      errors.push(
+        `Entry "${entry.docSlug}" has invalid productArea "${String(entry.productArea)}"`
+      );
     }
-    const subtree = detectOutOfScopeSubtree(entry.canonicalUrl, entry.docSlug);
-    if (subtree.excluded) {
-      errors.push(`Entry "${entry.docSlug}" rejected: ${subtree.reason}`);
+    if (!VALID_SCOPE_STATUSES.has(entry.scopeStatus)) {
+      errors.push(
+        `Entry "${entry.docSlug}" has invalid scopeStatus "${String(entry.scopeStatus)}"`
+      );
     }
-    if (entry.examDomains.length === 0 || entry.examDomains.some((d) => !validDomains.has(d))) {
-      errors.push(`Entry "${entry.docSlug}" has invalid examDomains`);
+    if (!VALID_DOC_KINDS.has(entry.kind)) {
+      errors.push(`Entry "${entry.docSlug}" has invalid kind "${String(entry.kind)}"`);
     }
+
+    const urlPolicyOptions = {
+      guideVersion: resolvedGuideVersion,
+      contract: resolvedContract ?? undefined,
+      manifest,
+      docSlug: entry.docSlug,
+      env: normalizedOptions.env,
+    };
+    const evaluateUrl = entry.linkOnly === true ? evaluateReferenceUrl : evaluateIndexedCorpusUrl;
+
+    const sourceResult = evaluateUrl(entry.sourceUrl, resolvedExamCode, urlPolicyOptions);
+    if (!sourceResult.allowed) {
+      errors.push(
+        `Entry "${entry.docSlug}" has disallowed sourceUrl "${entry.sourceUrl}"${sourceResult.reason ? `: ${sourceResult.reason}` : ''}`
+      );
+    }
+    const canonicalResult = evaluateUrl(entry.canonicalUrl, resolvedExamCode, urlPolicyOptions);
+    if (!canonicalResult.allowed) {
+      errors.push(
+        `Entry "${entry.docSlug}" has disallowed canonicalUrl "${entry.canonicalUrl}"${canonicalResult.reason ? `: ${canonicalResult.reason}` : ''}`
+      );
+    }
+
+    const hasInvalidDomain =
+      entry.examDomains.length === 0 ||
+      entry.examDomains.some((d) => {
+        if (typeof d !== 'string' || d.trim().length === 0) return true;
+        if (validDomains) return !validDomains.has(d);
+        try {
+          return examOfId(d) !== resolvedExamCode;
+        } catch {
+          return true;
+        }
+      });
+    if (hasInvalidDomain) {
+      errors.push(
+        `Entry "${entry.docSlug}" has invalid examDomains for exam "${resolvedExamCode}"`
+      );
+    }
+
     if (entry.taskStatements.length === 0) {
       errors.push(`Entry "${entry.docSlug}" must list at least one Task Statement`);
-    }
-    if (!validScopeStatuses.has(entry.scopeStatus)) {
-      errors.push(`Entry "${entry.docSlug}" has invalid scopeStatus "${String(entry.scopeStatus)}"`);
     }
   }
 

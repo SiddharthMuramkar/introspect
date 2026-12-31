@@ -377,7 +377,7 @@ describe('Ticket #129: moving a Learner to a new content release', () => {
         failed: await resultsOf(learnerId, attempts[FAILED_TEST]),
         mock: await resultsOf(learnerId, attempts[MOCK]),
       },
-      mockSummary: (await getLearnerMockResultsByForm(pool, learnerId)).firstAttemptByStableFormId,
+      mockSummary: (await getLearnerMockResultsByForm(pool, learnerId, 'ccar-f')).firstAttemptByStableFormId,
       // The one field that names the live release rather than the Debrief's own.
       debrief: { ...debrief, session: { ...debrief.session, activeContentReleaseId: null } },
       lesson: {

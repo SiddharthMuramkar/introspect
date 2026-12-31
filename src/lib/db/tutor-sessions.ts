@@ -13,9 +13,11 @@ import type {
   TurnStatus,
   TurnSummaryDTO,
 } from '@/lib/contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { SourcePassagePart, StepSource } from '@/lib/content/step-sources';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { isAllowedOfficialUrl } from '@/lib/lesson/citations';
+import { parseWorkedByExam } from '@/lib/lesson/progress';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import { getServerClock } from '@/lib/testing/adapters';
 import type { ClientCalendarContext } from '@/lib/recall/calendar';
@@ -129,6 +131,11 @@ export interface StoredMessageRow {
   id: number;
   sessionId: string;
   turnId: string | null;
+  /**
+   * Exam code recorded on the message's `turns.exam_id` row (`null` for turnless rows such as
+   * `step_opener_*`; pre-#208 turn-bearing rows default to `'ccar-f'`).
+   */
+  turnExamId?: ExamCode | null;
   seq: number;
   role: 'user' | 'assistant';
   messageText: string;
@@ -183,6 +190,7 @@ interface RawTurnRow {
   beat_index?: number | null;
   beat_id?: string | null;
   lesson_view?: string | null;
+  exam_id?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -191,6 +199,7 @@ interface RawMessageRow {
   id: string | number;
   session_id: string;
   turn_id: string | null;
+  turn_exam_id?: string | null;
   seq: number;
   role: 'user' | 'assistant';
   message_text: string;
@@ -228,10 +237,18 @@ interface RawLessonProgressRow {
   completed_beats_json: string;
   completed_at: Date | string | null;
   updated_at: Date | string;
+  last_worked_at?: Date | string | null;
+  worked_by_exam?: unknown;
   last_quiz_correct_count?: number | string | null;
   last_quiz_total_count?: number | string | null;
   last_quiz_missed_beats_json?: string | null;
   quiz_retake_in_progress?: boolean | null;
+}
+
+export interface LessonProgressRecord {
+  progress: LessonProgressDTO;
+  lastWorkedAt: string | null;
+  workedByExam: Record<string, string>;
 }
 
 function toIso(val: Date | string | null | undefined): string | null {
@@ -390,12 +407,18 @@ function parseStoredUiMessage(row: RawMessageRow): UIMessage {
   };
 }
 
+function normalizeStoredTurnExamId(raw: string | null | undefined): ExamCode {
+  if (typeof raw !== 'string' || raw.trim().length === 0) return 'ccar-f';
+  return normalizeExamCode(raw);
+}
+
 function mapStoredMessageRow(row: RawMessageRow): StoredMessageRow {
   const status = row.message_status === 'stopped' ? 'stopped' : null;
   return {
     id: Number(row.id),
     sessionId: row.session_id,
     turnId: row.turn_id,
+    turnExamId: row.turn_id === null ? null : normalizeStoredTurnExamId(row.turn_exam_id),
     seq: Number(row.seq),
     role: row.role,
     messageText: row.message_text,
@@ -490,11 +513,13 @@ export async function createOrGetPinnedLessonSession(params: {
   pinnedContentReleaseId: string;
   pinnedCorpusNamespace: string;
   totalBeats: number;
+  examCode?: ExamCode;
   fromQuestions?: boolean;
   fromLookup?: boolean;
 }): Promise<{ session: TutorSessionRow; isNew: boolean; progress: LessonProgressDTO }> {
   const now = getServerClock().now();
   const safeTotalBeats = Math.max(1, params.totalBeats);
+  const examCode: ExamCode = params.examCode ?? 'ccar-f';
 
   return withTransaction(async (client) => {
     const newId = `tsess_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -551,39 +576,96 @@ export async function createOrGetPinnedLessonSession(params: {
     }
 
     const skipWorkBump = Boolean(params.fromQuestions || params.fromLookup);
-    // Initialize lesson_progress to in_progress (unless opened from /questions or lookup) and bump
-    // last_worked_at on normal lesson opens in this single upsert (0 extra queries).
-    const progRes = await client.query<RawLessonProgressRow>(
-      `INSERT INTO lesson_progress (
-         learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, updated_at, last_worked_at
-       )
-       VALUES (
-         $1, $2,
-         CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
-         0, $3, '[]', $4,
-         CASE WHEN $5::boolean THEN NULL ELSE $4::timestamptz END
-       )
-       ON CONFLICT (learner_id, lesson_id) DO UPDATE
-          SET status = CASE
-                WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN 'in_progress'
-                ELSE lesson_progress.status
-              END,
-              total_beats = GREATEST(lesson_progress.total_beats, EXCLUDED.total_beats),
-              updated_at = CASE
-                WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN EXCLUDED.updated_at
-                ELSE lesson_progress.updated_at
-              END,
-              last_worked_at = CASE
-                WHEN NOT $5::boolean THEN EXCLUDED.last_worked_at
-                ELSE lesson_progress.last_worked_at
-              END
-       RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at,
-                 last_quiz_correct_count, last_quiz_total_count,
-                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
-      [params.learnerId, params.lessonId, safeTotalBeats, now, skipWorkBump]
-    );
+    // Initialize lesson_progress to in_progress (unless opened from /questions or lookup) and stamp
+    // recency for the open exam in this single upsert (0 extra queries).
+    const progRes =
+      examCode === 'ccar-f'
+        ? await client.query<RawLessonProgressRow>(
+            `INSERT INTO lesson_progress (
+               learner_id, lesson_id, status, current_beat_index, total_beats,
+               completed_beats_json, updated_at, last_worked_at, worked_by_exam
+             )
+             VALUES (
+               $1, $2,
+               CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
+               0, $3, '[]', $4,
+               CASE WHEN $5::boolean THEN NULL ELSE $4::timestamptz END,
+               '{}'::jsonb
+             )
+             ON CONFLICT (learner_id, lesson_id) DO UPDATE
+                SET status = CASE
+                      WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN 'in_progress'
+                      ELSE lesson_progress.status
+                    END,
+                    total_beats = GREATEST(lesson_progress.total_beats, EXCLUDED.total_beats),
+                    updated_at = CASE
+                      WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN EXCLUDED.updated_at
+                      ELSE lesson_progress.updated_at
+                    END,
+                    last_worked_at = CASE
+                      WHEN NOT $5::boolean AND (
+                        lesson_progress.status = 'not_started'
+                        OR (
+                          lesson_progress.status = 'in_progress'
+                          AND lesson_progress.last_worked_at IS NULL
+                          AND NOT (lesson_progress.worked_by_exam ? 'ccar-f')
+                        )
+                      )
+                      THEN EXCLUDED.last_worked_at
+                      ELSE lesson_progress.last_worked_at
+                    END
+             RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                       completed_beats_json, completed_at, updated_at,
+                       last_quiz_correct_count, last_quiz_total_count,
+                       last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [params.learnerId, params.lessonId, safeTotalBeats, now, skipWorkBump]
+          )
+        : await client.query<RawLessonProgressRow>(
+            `INSERT INTO lesson_progress (
+               learner_id, lesson_id, status, current_beat_index, total_beats,
+               completed_beats_json, updated_at, last_worked_at, worked_by_exam
+             )
+             VALUES (
+               $1, $2,
+               CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
+               0, $3, '[]', $4,
+               NULL,
+               CASE
+                 WHEN $5::boolean THEN '{}'::jsonb
+                 ELSE jsonb_build_object($6::text, to_jsonb($7::text))
+               END
+             )
+             ON CONFLICT (learner_id, lesson_id) DO UPDATE
+                SET status = CASE
+                      WHEN lesson_progress.status = 'not_started' AND NOT $5::boolean THEN 'in_progress'
+                      ELSE lesson_progress.status
+                    END,
+                    total_beats = GREATEST(lesson_progress.total_beats, EXCLUDED.total_beats),
+                    worked_by_exam = CASE
+                      WHEN NOT $5::boolean AND (
+                        lesson_progress.status = 'not_started'
+                        OR (
+                          lesson_progress.status = 'in_progress'
+                          AND NOT (lesson_progress.worked_by_exam ? $6::text)
+                        )
+                      )
+                      THEN lesson_progress.worked_by_exam || EXCLUDED.worked_by_exam
+                      ELSE lesson_progress.worked_by_exam
+                    END
+             RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                       completed_beats_json, completed_at, updated_at,
+                       last_quiz_correct_count, last_quiz_total_count,
+                       last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [
+              params.learnerId,
+              params.lessonId,
+              safeTotalBeats,
+              now,
+              skipWorkBump,
+              examCode,
+              now.toISOString(),
+            ]
+          );
 
     return {
       session,
@@ -1127,9 +1209,15 @@ export async function refreshTutorSessionPreloadCitations(params: {
 export async function listTutorSessionMessages(sessionId: string): Promise<StoredMessageRow[]> {
   const now = getServerClock().now();
   const res = await dbQuery<RawMessageRow>(
-    `SELECT id, session_id, turn_id, seq, role, message_text,
-            message_status, hidden_for_attempt_id, created_at
+    `SELECT m.id, m.session_id, m.turn_id, m.seq, m.role, m.message_text,
+            m.message_status, m.hidden_for_attempt_id, m.created_at,
+            CASE
+              WHEN m.turn_id IS NULL THEN NULL
+              ELSE COALESCE(NULLIF(BTRIM(t.exam_id), ''), 'ccar-f')
+            END AS turn_exam_id
        FROM messages m
+       LEFT JOIN turns t
+         ON t.id = m.turn_id
       WHERE m.session_id = $1
         AND (
           m.hidden_for_attempt_id IS NULL
@@ -1164,13 +1252,14 @@ export function buildMessageStatusMaps(messages: ReadonlyArray<StoredMessageRow>
   return { messageSeqs, messageStatuses };
 }
 
-export async function getLessonProgress(
+export async function getLessonProgressRecord(
   learnerId: string,
   lessonId: string
-): Promise<LessonProgressDTO | null> {
+): Promise<LessonProgressRecord | null> {
   const res = await dbQuery<RawLessonProgressRow>(
     `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
             completed_beats_json, completed_at, updated_at,
+            last_worked_at, worked_by_exam,
             last_quiz_correct_count, last_quiz_total_count,
             last_quiz_missed_beats_json, quiz_retake_in_progress
        FROM lesson_progress
@@ -1178,7 +1267,21 @@ export async function getLessonProgress(
       LIMIT 1`,
     [learnerId, lessonId]
   );
-  return res.rows.length > 0 ? mapLessonProgressRow(res.rows[0]) : null;
+  if (res.rows.length === 0) return null;
+  const row = res.rows[0];
+  return {
+    progress: mapLessonProgressRow(row),
+    lastWorkedAt: toIso(row.last_worked_at),
+    workedByExam: parseWorkedByExam(row.worked_by_exam),
+  };
+}
+
+export async function getLessonProgress(
+  learnerId: string,
+  lessonId: string
+): Promise<LessonProgressDTO | null> {
+  const record = await getLessonProgressRecord(learnerId, lessonId);
+  return record ? record.progress : null;
 }
 
 export type MigrateUnfinishedLessonSessionResult =
@@ -1212,6 +1315,8 @@ export async function migrateUnfinishedLessonSession(params: {
   targetContentReleaseId: string;
   targetCorpusNamespace: string;
   newTotalBeats: number;
+  examCode?: ExamCode;
+  skipWorkBump?: boolean;
   resolveBeatIndex: (currentBeatIndex: number) => number;
   resolveCompletedBeats?: (completedBeats: number[]) => number[];
   markPreloadPending?: boolean;
@@ -1229,6 +1334,8 @@ export async function migrateUnfinishedLessonSession(params: {
   ) => Promise<void>;
 }): Promise<MigrateUnfinishedLessonSessionResult> {
   const safeTotalBeats = Math.max(1, params.newTotalBeats);
+  const examCode: ExamCode = params.examCode ?? 'ccar-f';
+  const skipWorkBump = Boolean(params.skipWorkBump);
 
   return withLearnerSerializationLock(params.learnerId, async (client) => {
     const now = await resolveAuthoritativeTxNow(client);
@@ -1255,6 +1362,7 @@ export async function migrateUnfinishedLessonSession(params: {
     const progRes = await client.query<RawLessonProgressRow>(
       `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
               completed_beats_json, completed_at, updated_at,
+              last_worked_at, worked_by_exam,
               last_quiz_correct_count, last_quiz_total_count,
               last_quiz_missed_beats_json, quiz_retake_in_progress
          FROM lesson_progress
@@ -1320,7 +1428,9 @@ export async function migrateUnfinishedLessonSession(params: {
     const nextStatus: LessonProgressStatus =
       lockedProgress && lockedProgress.status !== 'not_started'
         ? lockedProgress.status
-        : 'in_progress';
+        : skipWorkBump
+          ? 'not_started'
+          : 'in_progress';
 
     const updatedSessRes = await client.query<RawTutorSessionRow>(
       `UPDATE tutor_sessions
@@ -1346,32 +1456,97 @@ export async function migrateUnfinishedLessonSession(params: {
     );
     let updatedSession = mapTutorSessionRow(updatedSessRes.rows[0]);
 
-    const updatedProgRes = await client.query<RawLessonProgressRow>(
-      `INSERT INTO lesson_progress (
-         learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, updated_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (learner_id, lesson_id) DO UPDATE
-          SET status = EXCLUDED.status,
-              current_beat_index = EXCLUDED.current_beat_index,
-              total_beats = EXCLUDED.total_beats,
-              completed_beats_json = EXCLUDED.completed_beats_json,
-              updated_at = EXCLUDED.updated_at
-       RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at,
-                 last_quiz_correct_count, last_quiz_total_count,
-                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
-      [
-        params.learnerId,
-        lessonId,
-        nextStatus,
-        migratedBeatIndex,
-        safeTotalBeats,
-        JSON.stringify(filteredCompletedBeats),
-        now,
-      ]
-    );
+    const updatedProgRes =
+      examCode === 'ccar-f'
+        ? await client.query<RawLessonProgressRow>(
+            `INSERT INTO lesson_progress (
+               learner_id, lesson_id, status, current_beat_index, total_beats,
+               completed_beats_json, updated_at, last_worked_at, worked_by_exam
+             )
+             VALUES (
+               $1, $2, $3, $4, $5, $6, $7,
+               CASE WHEN $8::boolean THEN NULL ELSE $7::timestamptz END,
+               '{}'::jsonb
+             )
+             ON CONFLICT (learner_id, lesson_id) DO UPDATE
+                SET status = EXCLUDED.status,
+                    current_beat_index = EXCLUDED.current_beat_index,
+                    total_beats = EXCLUDED.total_beats,
+                    completed_beats_json = EXCLUDED.completed_beats_json,
+                    updated_at = EXCLUDED.updated_at,
+                    last_worked_at = CASE
+                      WHEN NOT $8::boolean AND (
+                        lesson_progress.status = 'not_started'
+                        OR (
+                          lesson_progress.status = 'in_progress'
+                          AND lesson_progress.last_worked_at IS NULL
+                          AND NOT (lesson_progress.worked_by_exam ? 'ccar-f')
+                        )
+                      )
+                      THEN EXCLUDED.last_worked_at
+                      ELSE lesson_progress.last_worked_at
+                    END
+             RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                       completed_beats_json, completed_at, updated_at,
+                       last_quiz_correct_count, last_quiz_total_count,
+                       last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [
+              params.learnerId,
+              lessonId,
+              nextStatus,
+              migratedBeatIndex,
+              safeTotalBeats,
+              JSON.stringify(filteredCompletedBeats),
+              now,
+              skipWorkBump,
+            ]
+          )
+        : await client.query<RawLessonProgressRow>(
+            `INSERT INTO lesson_progress (
+               learner_id, lesson_id, status, current_beat_index, total_beats,
+               completed_beats_json, updated_at, last_worked_at, worked_by_exam
+             )
+             VALUES (
+               $1, $2, $3, $4, $5, $6, $7,
+               NULL,
+               CASE
+                 WHEN $8::boolean THEN '{}'::jsonb
+                 ELSE jsonb_build_object($9::text, to_jsonb($10::text))
+               END
+             )
+             ON CONFLICT (learner_id, lesson_id) DO UPDATE
+                SET status = EXCLUDED.status,
+                    current_beat_index = EXCLUDED.current_beat_index,
+                    total_beats = EXCLUDED.total_beats,
+                    completed_beats_json = EXCLUDED.completed_beats_json,
+                    worked_by_exam = CASE
+                      WHEN NOT $8::boolean AND (
+                        lesson_progress.status = 'not_started'
+                        OR (
+                          lesson_progress.status = 'in_progress'
+                          AND NOT (lesson_progress.worked_by_exam ? $9::text)
+                        )
+                      )
+                      THEN lesson_progress.worked_by_exam || EXCLUDED.worked_by_exam
+                      ELSE lesson_progress.worked_by_exam
+                    END
+             RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                       completed_beats_json, completed_at, updated_at,
+                       last_quiz_correct_count, last_quiz_total_count,
+                       last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [
+              params.learnerId,
+              lessonId,
+              nextStatus,
+              migratedBeatIndex,
+              safeTotalBeats,
+              JSON.stringify(filteredCompletedBeats),
+              now,
+              skipWorkBump,
+              examCode,
+              now.toISOString(),
+            ]
+          );
     const updatedProgress = mapLessonProgressRow(updatedProgRes.rows[0]);
 
     if (params.onMigratedInTx) {
@@ -1476,6 +1651,7 @@ export async function applyLessonProgressMutation(params: {
   learnerId: string;
   beats: TeachingBeatDTO[];
   mutation: LessonProgressAction;
+  examCode?: ExamCode;
   quizCount?: number;
   quizSurfaceIds?: ReadonlyArray<string>;
   quizQuestions?: ReadonlyArray<Pick<LessonQuizQuestionMetaDTO, 'surfaceId' | 'coversBeatIndex'>>;
@@ -1502,6 +1678,7 @@ export async function applyLessonProgressMutation(params: {
   const quizSurfaceIds = params.quizSurfaceIds ?? [];
   const quizCount = Math.max(0, params.quizCount ?? quizSurfaceIds.length);
   const hasQuiz = quizCount > 0;
+  const examCode: ExamCode = params.examCode ?? 'ccar-f';
 
   return withTransaction(async (client) => {
     const sessRes = await client.query<RawTutorSessionRow>(
@@ -1553,26 +1730,53 @@ export async function applyLessonProgressMutation(params: {
 
     const skipWorkBump =
       params.mutation.action === 'go_to_beat' && Boolean(params.fromQuestions);
+    const nowIso = now.toISOString();
 
-    const progRes = await client.query<RawLessonProgressRow>(
-      `INSERT INTO lesson_progress (
-         learner_id, lesson_id, status, current_beat_index, total_beats,
-         completed_beats_json, updated_at, last_worked_at
-       )
-       VALUES (
-         $1, $2,
-         CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
-         0, $3, '[]', $4,
-         CASE WHEN $5::boolean THEN NULL ELSE $4::timestamptz END
-       )
-       ON CONFLICT (learner_id, lesson_id) DO UPDATE
-          SET total_beats = EXCLUDED.total_beats
-       RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at,
-                 last_quiz_correct_count, last_quiz_total_count,
-                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
-      [params.learnerId, lessonId, totalBeats, now, skipWorkBump]
-    );
+    const progRes =
+      examCode === 'ccar-f'
+        ? await client.query<RawLessonProgressRow>(
+            `INSERT INTO lesson_progress (
+               learner_id, lesson_id, status, current_beat_index, total_beats,
+               completed_beats_json, updated_at, last_worked_at, worked_by_exam
+             )
+             VALUES (
+               $1, $2,
+               CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
+               0, $3, '[]', $4,
+               CASE WHEN $5::boolean THEN NULL ELSE $4::timestamptz END,
+               '{}'::jsonb
+             )
+             ON CONFLICT (learner_id, lesson_id) DO UPDATE
+                SET total_beats = EXCLUDED.total_beats
+             RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                       completed_beats_json, completed_at, updated_at,
+                       last_quiz_correct_count, last_quiz_total_count,
+                       last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [params.learnerId, lessonId, totalBeats, now, skipWorkBump]
+          )
+        : await client.query<RawLessonProgressRow>(
+            `INSERT INTO lesson_progress (
+               learner_id, lesson_id, status, current_beat_index, total_beats,
+               completed_beats_json, updated_at, last_worked_at, worked_by_exam
+             )
+             VALUES (
+               $1, $2,
+               CASE WHEN $5::boolean THEN 'not_started' ELSE 'in_progress' END,
+               0, $3, '[]', $4,
+               NULL,
+               CASE
+                 WHEN $5::boolean THEN '{}'::jsonb
+                 ELSE jsonb_build_object($6::text, to_jsonb($7::text))
+               END
+             )
+             ON CONFLICT (learner_id, lesson_id) DO UPDATE
+                SET total_beats = EXCLUDED.total_beats
+             RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                       completed_beats_json, completed_at, updated_at,
+                       last_quiz_correct_count, last_quiz_total_count,
+                       last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [params.learnerId, lessonId, totalBeats, now, skipWorkBump, examCode, nowIso]
+          );
 
     const current = mapLessonProgressRow(progRes.rows[0]);
     const previousBeatIndex = current.currentBeatIndex;
@@ -1748,40 +1952,79 @@ export async function applyLessonProgressMutation(params: {
 
     const sortedCompleted = [...completedSet].sort((a, b) => a - b);
 
-    const updatedProgRes = await client.query<RawLessonProgressRow>(
-      `UPDATE lesson_progress
-          SET status = $3,
-              current_beat_index = $4,
-              total_beats = $5,
-              completed_beats_json = $6,
-              completed_at = $7,
-              updated_at = CASE WHEN $13::boolean THEN updated_at ELSE $8 END,
-              last_worked_at = CASE WHEN $13::boolean THEN last_worked_at ELSE $8 END,
-              last_quiz_correct_count = $9,
-              last_quiz_total_count = $10,
-              last_quiz_missed_beats_json = $11,
-              quiz_retake_in_progress = $12
-        WHERE learner_id = $1 AND lesson_id = $2
-        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                  completed_beats_json, completed_at, updated_at,
-                  last_quiz_correct_count, last_quiz_total_count,
-                  last_quiz_missed_beats_json, quiz_retake_in_progress`,
-      [
-        params.learnerId,
-        lessonId,
-        nextStatus,
-        nextBeatIndex,
-        totalBeats,
-        JSON.stringify(sortedCompleted),
-        completedAt,
-        now,
-        nextLastQuizCorrectCount,
-        nextLastQuizTotalCount,
-        JSON.stringify(nextLastQuizMissedBeats),
-        nextQuizRetakeInProgress,
-        skipWorkBump,
-      ]
-    );
+    const updatedProgRes =
+      examCode === 'ccar-f'
+        ? await client.query<RawLessonProgressRow>(
+            `UPDATE lesson_progress
+                SET status = $3,
+                    current_beat_index = $4,
+                    total_beats = $5,
+                    completed_beats_json = $6,
+                    completed_at = $7,
+                    updated_at = CASE WHEN $13::boolean THEN updated_at ELSE $8 END,
+                    last_worked_at = CASE WHEN $13::boolean THEN last_worked_at ELSE $8 END,
+                    last_quiz_correct_count = $9,
+                    last_quiz_total_count = $10,
+                    last_quiz_missed_beats_json = $11,
+                    quiz_retake_in_progress = $12
+              WHERE learner_id = $1 AND lesson_id = $2
+              RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                        completed_beats_json, completed_at, updated_at,
+                        last_quiz_correct_count, last_quiz_total_count,
+                        last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [
+              params.learnerId,
+              lessonId,
+              nextStatus,
+              nextBeatIndex,
+              totalBeats,
+              JSON.stringify(sortedCompleted),
+              completedAt,
+              now,
+              nextLastQuizCorrectCount,
+              nextLastQuizTotalCount,
+              JSON.stringify(nextLastQuizMissedBeats),
+              nextQuizRetakeInProgress,
+              skipWorkBump,
+            ]
+          )
+        : await client.query<RawLessonProgressRow>(
+            `UPDATE lesson_progress
+                SET status = $3,
+                    current_beat_index = $4,
+                    total_beats = $5,
+                    completed_beats_json = $6,
+                    completed_at = $7,
+                    worked_by_exam = CASE
+                      WHEN $12::boolean THEN worked_by_exam
+                      ELSE worked_by_exam || jsonb_build_object($13::text, to_jsonb($14::text))
+                    END,
+                    last_quiz_correct_count = $8,
+                    last_quiz_total_count = $9,
+                    last_quiz_missed_beats_json = $10,
+                    quiz_retake_in_progress = $11
+              WHERE learner_id = $1 AND lesson_id = $2
+              RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
+                        completed_beats_json, completed_at, updated_at,
+                        last_quiz_correct_count, last_quiz_total_count,
+                        last_quiz_missed_beats_json, quiz_retake_in_progress`,
+            [
+              params.learnerId,
+              lessonId,
+              nextStatus,
+              nextBeatIndex,
+              totalBeats,
+              JSON.stringify(sortedCompleted),
+              completedAt,
+              nextLastQuizCorrectCount,
+              nextLastQuizTotalCount,
+              JSON.stringify(nextLastQuizMissedBeats),
+              nextQuizRetakeInProgress,
+              skipWorkBump,
+              examCode,
+              nowIso,
+            ]
+          );
 
     if (mutation.action === 'complete_lesson' && !params.skipRecall) {
       await recordLessonFinishedInTx(client, {
@@ -1852,7 +2095,7 @@ const TURN_SELECT_COLUMNS = `id, session_id, learner_id, logical_turn_id, genera
                 cached_tokens, resolved_namespace, submission_id, show_another_way,
                 user_message_json, partial_assistant_text, anchor_seq, has_visible_output,
                 estimated_input_tokens, estimated_completion_tokens, hidden_for_attempt_id,
-                beat_index, beat_id, lesson_view,
+                beat_index, beat_id, lesson_view, exam_id,
                 created_at, updated_at`;
 
 const PRE_EXECUTION_FAILURE_REASONS = [
@@ -1877,6 +2120,7 @@ export async function admitTutorTurn(params: {
   learnerId: string;
   logicalTurnId: string;
   resolvedNamespace: string;
+  examId?: ExamCode | string | null;
   submissionId?: string | null;
   showAnotherWay?: boolean;
   userMessageJson?: string | null;
@@ -1915,6 +2159,7 @@ export async function admitTutorTurn(params: {
         beat_index?: number | null;
         beat_id?: string | null;
         lesson_view?: string | null;
+        exam_id?: string | null;
       } | null;
       max_gen: string | number | null;
       next_anchor_seq: string | number | null;
@@ -2038,7 +2283,7 @@ export async function admitTutorTurn(params: {
           LIMIT 1
        ),
        prior_incomplete AS (
-         SELECT show_another_way, anchor_seq, user_message_json, beat_index, beat_id, lesson_view
+         SELECT show_another_way, anchor_seq, user_message_json, beat_index, beat_id, lesson_view, exam_id
            FROM turns
           WHERE session_id = $2
             AND logical_turn_id = $4
@@ -2147,6 +2392,12 @@ export async function admitTutorTurn(params: {
           : null;
     const effectiveBeatId = params.beatId ?? prior?.beat_id ?? null;
     const effectiveLessonView = params.lessonView ?? prior?.lesson_view ?? null;
+    const effectiveExamId: ExamCode =
+      typeof params.examId === 'string' && params.examId.trim().length > 0
+        ? normalizeExamCode(params.examId)
+        : prior?.exam_id
+          ? normalizeStoredTurnExamId(prior.exam_id)
+          : 'ccar-f';
     const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     const insertRes = await client.query<RawTurnRow>(
@@ -2154,9 +2405,9 @@ export async function admitTutorTurn(params: {
          id, session_id, learner_id, logical_turn_id, generation, status,
          lease_expires_at, resolved_namespace, submission_id, show_another_way,
          user_message_json, anchor_seq, beat_index, beat_id, lesson_view,
-         created_at, updated_at
+         exam_id, created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
        RETURNING ${TURN_SELECT_COLUMNS}`,
       [
         turnId,
@@ -2173,6 +2424,7 @@ export async function admitTutorTurn(params: {
         effectiveBeatIndex,
         effectiveBeatId,
         effectiveLessonView,
+        effectiveExamId,
         now,
       ]
     );

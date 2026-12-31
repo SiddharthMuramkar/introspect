@@ -608,7 +608,7 @@ describe('Duplicate, malformed and per-form teaching-step checks in the full val
     const form = loaded.topicTests[0];
     const inForm = form.items.filter((i) => i.status === 'active').length;
     const inMock = loaded.mockExams
-      .flatMap((m) => m.scenarios.flatMap((s) => s.items))
+      .flatMap((m) => (m.scenarios ?? []).flatMap((s) => s.items))
       .filter((i) => i.status === 'active').length;
 
     expect(stepFindings(runDraftPrQaOnLoadedRelease(loaded))).toEqual({
@@ -802,9 +802,10 @@ describe('Canonical hash fidelity & Postgres round-trip for teaching_steps (migr
           for (const item of tt.items) reconstructedItems.set(item.item_id, item);
         }
         for (const mock of persisted.loaded.mockExams) {
-          for (const scen of mock.scenarios) {
+          for (const scen of mock.scenarios ?? []) {
             for (const item of scen.items) reconstructedItems.set(item.item_id, item);
           }
+          for (const item of mock.items ?? []) reconstructedItems.set(item.item_id, item);
         }
 
         expect(reconstructedItems.size).toBe(yamlLoaded.itemHashes.size);

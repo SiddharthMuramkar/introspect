@@ -1,0 +1,315 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import type { SelectedStepSources } from '@/lib/content/step-sources';
+import { computeChunkSha256 } from '@/lib/lesson/citations';
+
+/**
+ * Shared multi-exam course-list registry for Vitest, Playwright, widget-height,
+ * and content-sweep checks (#210).
+ *
+ * - Pins Architect Foundations (`ccar-f`) to exact 38 Lessons, 152 Steps, and 114 recall twins.
+ * - Registers test-only `demo-f` (`tests/fixtures/demo-f`, outside `content/`) ONLY when the
+ *   non-production test-adapter gate (`NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`,
+ *   always off in `NODE_ENV === 'production'` or `VERCEL_ENV` `'production'`/`'preview'`) is on.
+ * - Filters suites cleanly via `EXAM_CODE` (or explicit `--exam <code>` CLI option).
+ */
+
+export const SWEEP_REPO_ROOT = path.resolve(__dirname, '..', '..');
+
+export interface CourseSweepEntry {
+  readonly examCode: ExamCode;
+  readonly aliases: readonly string[];
+  readonly label: string;
+  /** Repo-relative POSIX folder containing syllabus.yaml and release-manifest.yaml. */
+  readonly contentDirRel: string;
+  readonly manifestRelPath: string;
+  readonly syllabusRelPath: string;
+  readonly lessonsDirRel: string;
+  readonly assetsDirRel: string;
+  readonly expectedLessonCount: number;
+  readonly expectedStepCount: number;
+  readonly expectedTwinCount: number;
+  readonly expectsRealPrivateFiles: boolean;
+  readonly isHidden: boolean;
+  readonly isTestOnly: boolean;
+  readonly e2eReleasePrefix: string;
+  readonly e2eNamespacePrefix: string;
+}
+
+export const CCAR_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
+  examCode: 'ccar-f',
+  aliases: ['CCA-F', 'CCAR-F', 'ccar-f-v1.2'],
+  label: 'Architect – Foundations',
+  contentDirRel: 'content',
+  manifestRelPath: 'content/release-manifest.yaml',
+  syllabusRelPath: 'content/syllabus.yaml',
+  lessonsDirRel: 'content/lessons',
+  assetsDirRel: 'content/assets',
+  expectedLessonCount: 38,
+  expectedStepCount: 152,
+  expectedTwinCount: 114,
+  expectsRealPrivateFiles: true,
+  isHidden: false,
+  isTestOnly: false,
+  e2eReleasePrefix: 'rel-e2e-ccar-f',
+  e2eNamespacePrefix: 'ns-e2e-ccar-f',
+} as const;
+
+export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
+  examCode: 'demo-f',
+  aliases: ['DEMO-F'],
+  label: 'Demo – Foundations',
+  contentDirRel: 'tests/fixtures/demo-f',
+  manifestRelPath: 'tests/fixtures/demo-f/release-manifest.yaml',
+  syllabusRelPath: 'tests/fixtures/demo-f/syllabus.yaml',
+  lessonsDirRel: 'tests/fixtures/demo-f/lessons',
+  assetsDirRel: 'tests/fixtures/demo-f/assets',
+  expectedLessonCount: 1,
+  expectedStepCount: 4,
+  expectedTwinCount: 3,
+  expectsRealPrivateFiles: false,
+  isHidden: true,
+  isTestOnly: true,
+  e2eReleasePrefix: 'rel-e2e-demo-f',
+  e2eNamespacePrefix: 'ns-e2e-demo-f',
+} as const;
+
+const ALL_SWEEP_COURSE_ENTRIES: readonly CourseSweepEntry[] = [
+  CCAR_F_COURSE_SWEEP_ENTRY,
+  DEMO_F_COURSE_SWEEP_ENTRY,
+] as const;
+
+/**
+ * Returns true iff the non-production test-adapter gate is active:
+ * `NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`, and strictly false whenever
+ * `NODE_ENV === 'production'` or `VERCEL_ENV` is `'production'` or `'preview'`.
+ */
+export function isCourseRegistryTestAdapterEnabled(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  if (
+    env.NODE_ENV === 'production' ||
+    env.VERCEL_ENV === 'production' ||
+    env.VERCEL_ENV === 'preview'
+  ) {
+    return false;
+  }
+  return env.NODE_ENV === 'test' || env.INTROSPECT_TEST_ADAPTERS === '1';
+}
+
+/**
+ * Lists all courses registered in the shared sweep registry for the active environment.
+ */
+export function listRegisteredSweepCourses(options?: {
+  env?: NodeJS.ProcessEnv;
+  excludeTestOnly?: boolean;
+}): readonly CourseSweepEntry[] {
+  const env = options?.env ?? process.env;
+  const includeTestOnly = !options?.excludeTestOnly && isCourseRegistryTestAdapterEnabled(env);
+  return includeTestOnly ? ALL_SWEEP_COURSE_ENTRIES : [CCAR_F_COURSE_SWEEP_ENTRY];
+}
+
+function matchRegisteredEntry(
+  rawExamCode: string,
+  registered: readonly CourseSweepEntry[]
+): CourseSweepEntry | null {
+  const normalized = rawExamCode.trim().toLowerCase();
+  if (!normalized) return null;
+  for (const entry of registered) {
+    if (entry.examCode.toLowerCase() === normalized) return entry;
+    if (entry.aliases.some((alias) => alias.toLowerCase() === normalized)) return entry;
+  }
+  return null;
+}
+
+/**
+ * Resolves the active course list for a Vitest, Playwright, or CLI sweep, applying an explicit
+ * `examCode` option or the `EXAM_CODE` environment variable.
+ *
+ * Fails closed (throws) when `examCode` / `EXAM_CODE` names an unknown course or a test-only
+ * course (`demo-f`) while the test-adapter gate is disabled.
+ */
+export function resolveSweepCourses(options?: {
+  examCode?: string | null;
+  env?: NodeJS.ProcessEnv;
+  excludeTestOnly?: boolean;
+}): readonly CourseSweepEntry[] {
+  const env = options?.env ?? process.env;
+  const registered = listRegisteredSweepCourses({ env });
+  const rawFilter =
+    options?.examCode !== undefined ? (options.examCode ?? '').trim() : (env.EXAM_CODE ?? '').trim();
+
+  if (!rawFilter) {
+    return options?.excludeTestOnly
+      ? registered.filter((entry) => !entry.isTestOnly)
+      : registered;
+  }
+
+  const matched = matchRegisteredEntry(rawFilter, registered);
+  if (!matched) {
+    const known = registered.map((c) => c.examCode).join(', ');
+    throw new Error(
+      `Unknown or unregistered sweep exam code "${rawFilter}" (available in this environment: ${known})`
+    );
+  }
+
+  if (options?.excludeTestOnly && matched.isTestOnly) {
+    return [];
+  }
+  return [matched];
+}
+
+export function getSweepCourseByCode(
+  examCode: string,
+  options?: { env?: NodeJS.ProcessEnv }
+): CourseSweepEntry {
+  const matches = resolveSweepCourses({ examCode, env: options?.env });
+  return matches[0];
+}
+
+export interface ResolvedCourseSweepPaths {
+  readonly contentDir: string;
+  readonly manifestPath: string;
+  readonly syllabusPath: string;
+  readonly lessonsDir: string;
+  readonly assetsDir: string;
+}
+
+export function resolveCourseSweepPaths(
+  entry: CourseSweepEntry,
+  repoRoot: string = SWEEP_REPO_ROOT
+): ResolvedCourseSweepPaths {
+  return {
+    contentDir: path.resolve(repoRoot, entry.contentDirRel),
+    manifestPath: path.resolve(repoRoot, entry.manifestRelPath),
+    syllabusPath: path.resolve(repoRoot, entry.syllabusRelPath),
+    lessonsDir: path.resolve(repoRoot, entry.lessonsDirRel),
+    assetsDir: path.resolve(repoRoot, entry.assetsDirRel),
+  };
+}
+
+export interface CourseManifestFileList {
+  readonly versionLabel: string;
+  readonly syllabus: string;
+  readonly lessons: readonly string[];
+  readonly widgetAssets: readonly string[];
+}
+
+export function readCourseManifestFileList(
+  entry: CourseSweepEntry,
+  repoRoot: string = SWEEP_REPO_ROOT
+): CourseManifestFileList {
+  const { manifestPath } = resolveCourseSweepPaths(entry, repoRoot);
+  const parsed = parseYaml(fs.readFileSync(manifestPath, 'utf8')) as {
+    version_label?: unknown;
+    syllabus?: unknown;
+    lessons?: unknown;
+    widget_assets?: unknown;
+  };
+  return {
+    versionLabel: typeof parsed?.version_label === 'string' ? parsed.version_label : entry.examCode,
+    syllabus: typeof parsed?.syllabus === 'string' ? parsed.syllabus : 'syllabus.yaml',
+    lessons: Array.isArray(parsed?.lessons) ? parsed.lessons.map(String) : [],
+    widgetAssets: Array.isArray(parsed?.widget_assets) ? parsed.widget_assets.map(String) : [],
+  };
+}
+
+export function walkCourseYamlFiles(dirAbs: string): string[] {
+  if (!fs.existsSync(dirAbs)) return [];
+  const results: string[] = [];
+  const walk = (cur: string): void => {
+    for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+      const full = path.join(cur, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && /\.(?:ya?ml)$/i.test(entry.name)) {
+        results.push(full);
+      }
+    }
+  };
+  walk(dirAbs);
+  return results.sort();
+}
+
+/**
+ * Builds deterministic synthetic `SelectedStepSources[]` (1 official docs passage +
+ * 1 exam-guide passage per Step) so non-`ccar-f` test fixtures (e.g. `demo-f`) satisfy
+ * Gate 3 (`checkStepSources`) when published and activated in Vitest/Playwright runs
+ * without hitting live Pinecone.
+ */
+export function buildFixtureStepSourcesForLessons(
+  examCode: ExamCode,
+  lessons: ReadonlyArray<{
+    lesson: {
+      lesson_id: string;
+      teaching_beats: ReadonlyArray<{ beat_id: string }>;
+    };
+  }>
+): SelectedStepSources[] {
+  const guideDocSlug =
+    examCode === 'demo-f' ? 'exam-guide/demo-f-v1.0' : `exam-guide/${examCode}-v1.0`;
+  const docsDocSlug = 'platform/streaming';
+  const docsUrl = 'https://platform.claude.com/docs/en/build-with-claude/streaming';
+  const guideUrl = 'https://platform.claude.com/docs/en/build-with-claude/overview';
+  const docsText = `Official ${examCode} reference documentation for Messages API request structure and streaming events.`;
+  const guideText = `Official ${examCode} exam guide scope summary for Messages API requests and streamed responses.`;
+  const docsSha = computeChunkSha256(docsText);
+  const guideSha = computeChunkSha256(guideText);
+
+  const out: SelectedStepSources[] = [];
+  for (const bundle of lessons) {
+    for (const beat of bundle.lesson.teaching_beats) {
+      out.push({
+        lessonId: bundle.lesson.lesson_id,
+        beatId: beat.beat_id,
+        sources: [
+          {
+            rank: 1,
+            origin: 'docs',
+            sectionKey: `${docsDocSlug}#overview`,
+            docSlug: docsDocSlug,
+            docTitle: 'Streaming Messages',
+            headingPath: 'Build with Claude > Streaming',
+            citationUrl: docsUrl,
+            scopeStatus: 'in_scope',
+            corpusVersion: '2026-12-27',
+            closestChunkId: `${docsDocSlug}#overview#000`,
+            parts: [
+              {
+                chunkId: `${docsDocSlug}#overview#000`,
+                chunkIndex: 0,
+                contentSha256: docsSha,
+                citationUrl: docsUrl,
+                text: docsText,
+              },
+            ],
+          },
+          {
+            rank: 2,
+            origin: 'exam_guide',
+            sectionKey: `${guideDocSlug}#overview`,
+            docSlug: guideDocSlug,
+            docTitle: `${examCode.toUpperCase()} Exam Guide`,
+            headingPath: 'Exam Guide > Overview',
+            citationUrl: guideUrl,
+            scopeStatus: 'in_scope',
+            corpusVersion: '2026-12-27',
+            closestChunkId: `${guideDocSlug}#overview#000`,
+            parts: [
+              {
+                chunkId: `${guideDocSlug}#overview#000`,
+                chunkIndex: 0,
+                contentSha256: guideSha,
+                citationUrl: guideUrl,
+                text: guideText,
+              },
+            ],
+          },
+        ],
+      });
+    }
+  }
+  return out;
+}
