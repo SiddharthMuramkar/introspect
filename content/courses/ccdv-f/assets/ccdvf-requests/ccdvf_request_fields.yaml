@@ -1,0 +1,63 @@
+asset_id: ccdvf_request_fields
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Quick check: A Bike Shop's First Request"
+check_id: chk_ccdvf_request_fields
+check_kind: spot_the_bug
+covers_beat_id: beat_1_request_fields
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/messages-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded spot-the-bug check. The request has `model` and `messages`, but no `max_tokens`, which
+  is required. `system` is optional, the key is in the right header, and plain text in `content`
+  is allowed. No official page prints the exact error text for a missing field, so don't quote
+  one. Before they answer, let the Learner compare the code with the list of fields. Don't name
+  the field.
+prompt_markdown: >-
+  A bike shop wants Claude to answer its first customer question. This Laravel code sends the
+  request. The API answers with status 400 and the error type `invalid_request_error`, so
+  something in the request is wrong. The shop's log didn't save the rest of the error. Which
+  change fixes the request?
+code_language: php
+code_snippet: |
+  $reply = Http::withHeaders([
+      'Authorization' => 'Bearer ' . config('services.claude.key'),
+      'anthropic-version' => '2026-10-21', // the API version, always sent
+  ])->post('https://api.anthropic.com/v1/messages', [
+      'model' => 'claude-haiku-5-5',
+      'messages' => [
+          ['role' => 'user', 'content' => 'Do you repair e-bikes?'],
+      ],
+  ]);
+options:
+  - option_id: opt_h4w8c2nq
+    label: "Move the API key out of the header and into the JSON, next to `model`"
+  - option_id: opt_m7t3x9bd
+    label: "Add the `max_tokens` field, which says how much Claude may write"
+  - option_id: opt_r2k6v5jz
+    label: "Add the `system` field, which says how Claude should behave"
+  - option_id: opt_y9p4g7fs
+    label: "Change `content` from plain text into a list with one text block"
+server_only:
+  correct_option_ids:
+    - opt_m7t3x9bd
+  per_option_rationales:
+    opt_h4w8c2nq: "The key is in the right place: the `Authorization` header. A wrong key would give status 401, not 400."
+    opt_m7t3x9bd: "Every request needs `model`, `max_tokens` and `messages`. This one has no `max_tokens`, so the API refuses it before Claude reads the question."
+    opt_r2k6v5jz: "`system` is optional. Without it, Claude still answers, only without your standing instructions."
+    opt_y9p4g7fs: "Plain text is fine. The API treats it like a list with one text block, so this change fixes nothing."
+  explanation_summary: >
+    A request needs three fields: `model`, `max_tokens` and `messages`. The API doesn't choose a
+    limit for you, so `max_tokens` is needed for a short answer too. `system` is optional.
+    The API key stays in the header.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/messages-create"
+      scope_constraint: standard

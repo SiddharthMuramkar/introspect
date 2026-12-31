@@ -1,0 +1,47 @@
+asset_id: ccdvf_request_quiz_1
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Quiz 1: A Photo of a Worn Shoe"
+check_id: chk_ccdvf_request_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_image_block
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/vision"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/messages-create"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner check two facts: can Anthropic reach the web address, and may the photo be
+  copied into the request?
+prompt_markdown: >-
+  A shoe repair shop saves each customer's photo at a public web address. Claude must look at the
+  photo and describe the damage. The shop doesn't want to copy photos into its requests. The
+  request has no tools. Which block goes into the message?
+options:
+  - option_id: opt_n3k8w5tc
+    label: "An `image` block with the photo as `base64` data and a `media_type`"
+  - option_id: opt_z7q2f9mx
+    label: "A `text` block with the web address and the words \"Look at this photo\""
+  - option_id: opt_g4r6b2vh
+    label: "An `image` block with a `url` source that holds the web address"
+  - option_id: opt_d8t5j3ys
+    label: "An `image` block with the photo as `base64` data and no other field"
+server_only:
+  correct_option_ids:
+    - opt_g4r6b2vh
+  per_option_rationales:
+    opt_n3k8w5tc: "Claude could see the photo. But `base64` copies the whole photo into the request, which the shop doesn't want."
+    opt_z7q2f9mx: "Claude gets the address as plain text. This request has no tool that could open it, so Claude has no picture to look at."
+    opt_g4r6b2vh: "The photo stays where it is. The address is public, so a `url` source is enough for Claude to get the picture."
+    opt_d8t5j3ys: "This copies the photo into the request too. And a `base64` source needs a `media_type`, so the API answers with status 400."
+  explanation_summary: >-
+    A picture goes in an `image` block, and its `source` says where the picture is. For a public web
+    address, use `url`: the request stays small. An address in a `text` block is only text.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/vision"
+      scope_constraint: standard

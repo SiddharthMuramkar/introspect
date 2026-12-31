@@ -1,0 +1,54 @@
+asset_id: ccdvf_request_quiz_3_twin
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Twin 3: Seats on a Boat Trip"
+check_id: chk_ccdvf_request_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_read_reply_blocks
+twin_of_asset_id: ccdvf_request_quiz_3
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this tool is the firm's own function, so Claude waits for a result from the
+  code.
+prompt_markdown: >-
+  A tour firm's assistant has one tool, `check_seats`. It is a PHP function in the firm's own app.
+  A customer asks for four seats on Saturday. The reply holds one `tool_use` block for
+  `check_seats`, and its stop reason is `tool_use`. What should your code do next, after it adds
+  the reply to `messages`?
+options:
+  - option_id: opt_g9t2w6rk
+    label: "Run `check_seats` in your code, and send the result in a `tool_result` block"
+  - option_id: opt_x5n8b3fv
+    label: "Send the request again at once, with the same tools and no new message"
+  - option_id: opt_d3q7j4mc
+    label: "Send the request again with a higher `max_tokens`, so that Claude can finish"
+  - option_id: opt_k6z9h2ys
+    label: "Show the text to the customer, with a note that the answer was cut off"
+server_only:
+  correct_option_ids:
+    - opt_g9t2w6rk
+  per_option_rationales:
+    opt_g9t2w6rk: "The tool is your own function, so only your code can run it. Claude waits for the result and then answers the customer."
+    opt_x5n8b3fv: "That works after `pause_turn`, when the tool runs at Anthropic. Here the API refuses the request, because the `tool_use` block has no `tool_result`."
+    opt_d3q7j4mc: "Claude didn't stop at `max_tokens`. It stopped because it needs the number of free seats from your code."
+    opt_k6z9h2ys: "Nothing was cut off. Claude can answer as soon as it knows how many seats are free."
+  explanation_summary: >-
+    One fact decides: who runs the tool. Your code runs `check_seats`, so the stop reason is
+    `tool_use` and Claude waits for your `tool_result`. After `pause_turn`, the tool runs at
+    Anthropic, and you only send the reply back.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard
