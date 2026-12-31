@@ -98,7 +98,7 @@ lab:
       why: "The rules are reused each time. But nothing in the chat is saved, so Claude reads the contract and all old messages at the normal price."
     - when: { chat_mark: moving, rules_mark: true }
       line: "2 of 3 right."
-      why: "One mark is enough after a short turn. After the long search, Claude didn't find its saved work, so the contract and the start of the chat were saved a second time."
+      why: "One mark is enough when a message adds just a few blocks. After the long search, Claude didn't find its saved work, so the contract and the start of the chat were saved a second time."
     - when: { chat_mark: moving, rules_mark: false }
       line: "2 of 3 right."
       why: "After the long search, Claude didn't find its saved work. The rules have no mark of their own now, so even the rules were saved a second time."

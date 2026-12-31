@@ -82,7 +82,7 @@ teaching_beats:
         - `cache_read_input_tokens`: reused. This **cache read** costs a tenth of the normal price or less.
         - `input_tokens`: the rest, at the normal price.
       try_it: "Compare the numbers of the two requests below. Pick what happened in the second one. Then click **Check answer**."
-      opener: "The app sent two questions, one minute apart. Which of the three numbers changed the most, and what does that tell you?"
+      opener: "The app sent two questions, one minute apart. Which numbers changed between the two replies, and what does that tell you?"
       starters:
         - "What does cache_control look like in a full request?"
         - "Why does saving cost more than normal input?"
@@ -157,13 +157,13 @@ teaching_beats:
     learner:
       title: "Move the mark as the chat grows"
       explain: |
-        In a chat, every request sends the whole conversation again, with the new message at the end. All that comes before the new message can be reused.
+        In a chat, every request sends the whole conversation again, with the new message at the end. Everything before the new message can be reused.
 
         So the mark moves to the newest message each time. This is a **rolling breakpoint**. You can move it yourself. Or you add one `cache_control` field at the top level of the request, next to `model`. This is **automatic caching**: the API puts the mark on the last block for you.
 
         A request can have at most four marks. The automatic one counts too.
 
-        Some values change with every message, such as a place in a queue. Put them in the newest message, after the mark, not in the system prompt.
+        Some values change with every message, such as a place in a queue. Put them at the end of the newest message, after the mark, not in the system prompt.
       try_it: "Make a guess and click **Run**. Read what each message reuses. Then change the marks until all three messages go right."
       opener: "The customer writes a second, a third and a fourth message. What should Claude reuse each time?"
       starters:
@@ -174,11 +174,14 @@ teaching_beats:
   - beat_id: beat_4_why_nothing_is_read
     title: "Why the cache is written but never read, or not used at all"
     target_concept: >
-      Three causes keep `cache_read_input_tokens` at 0, and none gives an error. A value before the
-      breakpoint changes, such as the time of day at the top of the system prompt: then each request
-      writes again. The tool list changes: tools come first, so the whole cache is lost. The text
-      up to the breakpoint is below the model's minimum length (512 tokens on Claude Opus 5.6): then
-      nothing is written either. A longer lifetime can't help text that never matches.
+      Three causes keep `cache_read_input_tokens` at 0, and the reply doesn't warn you. A value
+      before the breakpoint changes, such as the time of day at the top of the system prompt: then
+      each request writes again. The tool list changes: tools come first, so the whole cache is
+      lost. The text up to the breakpoint is below the model's minimum length (512 tokens on Claude
+      Opus 5.6): then nothing is written either. A longer lifetime can't help text that never
+      matches. One case does give an error: on models with preserved thinking, such as Claude Opus
+      5.6, a chat that sends thinking blocks back after its tools or system prompt changed can get
+      a 400 error.
     exam_traps:
       - "Buying a one-hour lifetime for text that is different in each request"
       - "Expecting an error when the marked text is too short"
@@ -206,7 +209,7 @@ teaching_beats:
       opener: "The pool's code sends almost the same request each time. Which parts are really the same, and which are new?"
       starters:
         - "How do I compare two requests to find the difference?"
-        - "Where can I put the date if Claude needs it?"
+        - "How can I tell if my text is long enough?"
         - "How do I add a tool during a chat?"
 
 checked_facts:
