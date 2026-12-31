@@ -856,11 +856,21 @@ export function MockExamResultsView({
     }
     return map;
   }, [results.taskStatementBreakdown]);
+  const totalQuestionsPerMock =
+    typeof mockMeta.questionsPerMock === 'number' && mockMeta.questionsPerMock > 0
+      ? mockMeta.questionsPerMock
+      : 70;
   const passMarkNote =
-    unscoredQuestions === 10
-      ? "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here. In the real exam ten of the 70 don't count. Here all of them do."
+    unscoredQuestions > 0
+      ? `This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here. In the real exam ${numberToWord(unscoredQuestions)} of the ${totalQuestionsPerMock} don't count. Here all of them do.`
       : "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here.";
-  const areaBreakdownSubline = `Percent correct across all ${numberToWord(mockMeta.domainBreakdown.length)} exam areas.`;
+  const examAreaCount =
+    typeof mockMeta.examDomainCount === 'number' && mockMeta.examDomainCount > 0
+      ? mockMeta.examDomainCount
+      : isAf
+        ? 5
+        : mockMeta.domainBreakdown.length;
+  const areaBreakdownSubline = `Percent correct across all ${numberToWord(examAreaCount)} exam areas.`;
   const practiceNoFlagsNote = isAf
     ? 'Practice retakes never add or clear review suggestions. Clear open suggestions by scoring at least 80% on that exam objective in a topic test or a first attempt on another mock exam.'
     : 'Practice retakes never add or clear review suggestions. Clear open suggestions by scoring at least 80% on that exam skill in a topic test or a first attempt on another mock exam.';

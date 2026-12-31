@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { ExamCode } from '@/lib/content/exam-registry';
 import { courseHomeHref, courseOverviewHref } from '@/lib/course/exam-urls';
@@ -23,6 +23,16 @@ function isUnmodifiedPrimaryClick(event: MouseEvent<HTMLAnchorElement>): boolean
 
 export function LandingExamList({ exams, isSignedIn }: LandingExamListProps) {
   const [pendingExam, setPendingExam] = useState<ExamCode | null>(null);
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setPendingExam(null);
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
 
   const handleRowClick = async (
     event: MouseEvent<HTMLAnchorElement>,
@@ -57,6 +67,7 @@ export function LandingExamList({ exams, isSignedIn }: LandingExamListProps) {
       // Fall back to the anchor href if the network request fails.
     }
 
+    setPendingExam(null);
     if (typeof window !== 'undefined' && typeof window.location?.assign === 'function') {
       window.location.assign(targetHref);
     }

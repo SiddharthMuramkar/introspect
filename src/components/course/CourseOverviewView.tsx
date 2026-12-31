@@ -201,9 +201,7 @@ function buildLogisticsItems(info: CourseOverviewExamInfo) {
     : `It has ${info.questionsPerMock} questions, ${info.scoredQuestionsPerMock} of them scored, in ${info.timeLimitMinutes} minutes (plan about 135 minutes total seat time).`;
 
   const verifiedLanguagesSentence = formatVerifiedLanguagesSentence(info.verifiedLanguages);
-  const deliveryLanguagesPart = verifiedLanguagesSentence
-    ? ` The exam is available in ${verifiedLanguagesSentence}`
-    : '';
+  const deliveryLanguagesPart = verifiedLanguagesSentence ? ` ${verifiedLanguagesSentence}` : '';
 
   const deliveryDetails = `Anthropic delivers the exam through Pearson VUE via either online proctoring (OnVUE, requiring a private workspace, webcam, microphone, and pre-exam system test) or an authorized in-person test center. ${deliveryFormatSentence} Scores use a 100–1,000 scale with 720 out of 1000 to pass. Passing issues a Credly digital badge valid for 12 months.${deliveryLanguagesPart} It is closed book: no notes, documentation, translation tools, or AI assistants are allowed. If English is your second language, you can request a time extension through Pearson VUE before scheduling (processing takes 3 to 5 business days; extra time cannot be added to an already-scheduled exam).`;
 
@@ -348,7 +346,7 @@ export function CourseOverviewView({
     0
   );
   const skillsAccordionHeading = info.usesExamObjectives
-    ? `All ${totalListedSkills > 0 ? totalListedSkills : CCAR_F_EXAM_FORMAT.totalTaskStatements} exam objectives`
+    ? `All ${CCAR_F_EXAM_FORMAT.totalTaskStatements} exam objectives`
     : `All ${totalListedSkills} exam skills`;
 
   const visibleSkillDomains = domains

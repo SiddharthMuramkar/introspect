@@ -16,9 +16,9 @@ import {
 } from '@/lib/course/exam-urls';
 import {
   formatCrossExamResumeButtonLabel,
-  formatExamObjectiveLabel,
   formatLearnerTitle,
   formatMockExamName,
+  formatTaskStatementPairedLine,
   getExamDomainPlainLine,
 } from '@/lib/course/learner-copy';
 import { numberToWord } from '@/lib/course/number-words';
@@ -441,11 +441,13 @@ export function MockExamsIndexView({
                         {formatLearnerTitle(flag.topicTitle)}
                       </Link>
                       <p className="mt-0.5 text-note text-ink-faint">
-                        {resolvedExam !== 'ccar-f'
-                          ? flag.learnerLabel?.trim()
-                            ? `${flag.taskStatementTitle}: ${flag.learnerLabel.trim()}`
-                            : flag.taskStatementTitle
-                          : `${formatExamObjectiveLabel(flag.taskStatementId)}: ${flag.taskStatementTitle}`}
+                        {formatTaskStatementPairedLine({
+                          examId: resolvedExam,
+                          taskStatementId: flag.taskStatementId,
+                          title: flag.taskStatementTitle,
+                          learnerLabel: flag.learnerLabel,
+                          separator: ': ',
+                        })}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">

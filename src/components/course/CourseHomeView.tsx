@@ -400,19 +400,36 @@ export function CourseHomeView({
     );
   });
 
-  const mockQuestionCount =
+  const contractMockQuestionCount =
     typeof data.course?.questionsPerMock === 'number' &&
     Number.isFinite(data.course.questionsPerMock) &&
     data.course.questionsPerMock > 0
       ? data.course.questionsPerMock
       : 60;
-  const mockMinutes =
+  const contractMockMinutes =
     typeof data.course?.timeLimitMinutes === 'number' &&
     Number.isFinite(data.course.timeLimitMinutes) &&
     data.course.timeLimitMinutes > 0
       ? data.course.timeLimitMinutes
       : 120;
-  const studyLoopSteps = buildStudyLoopSteps(mockQuestionCount);
+  const isSingleCourseAfParity =
+    !hasMultipleOpenCourses && !effectiveShowExamParam && resolvedExamCode === 'ccar-f';
+  const sampleMock = displayMocks[0];
+  const mockQuestionCount =
+    isSingleCourseAfParity &&
+    sampleMock &&
+    Number.isFinite(sampleMock.itemCount) &&
+    sampleMock.itemCount > 0
+      ? sampleMock.itemCount
+      : contractMockQuestionCount;
+  const mockMinutes =
+    isSingleCourseAfParity &&
+    sampleMock &&
+    Number.isFinite(sampleMock.timeLimitSeconds) &&
+    sampleMock.timeLimitSeconds > 0
+      ? Math.round(sampleMock.timeLimitSeconds / 60)
+      : contractMockMinutes;
+  const studyLoopSteps = buildStudyLoopSteps(contractMockQuestionCount);
 
   const showOnboardingSidebar =
     primaryAction.isBrandNewLearner &&

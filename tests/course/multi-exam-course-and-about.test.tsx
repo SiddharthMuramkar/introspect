@@ -336,7 +336,7 @@ describe('#224 — Six-color fixed cycle across 8 Exam Domains (zero new CSS tok
 });
 
 describe('#224 — Course headings, contract counts (#218 reconciled), and Topic study order', () => {
-  it('keeps "How this course works", "Your course", and "60 questions · 120 min" at 1 open Course, switching headings at 2+ open Courses', () => {
+  it('keeps "How this course works", "Your course", and 1-open-Course parity while using contract counts at 2+ open Courses', () => {
     const singleHtml = renderToStaticMarkup(
       React.createElement(CourseHomeView, {
         data: makeCourseHomeFixture(),
@@ -354,11 +354,29 @@ describe('#224 — Course headings, contract counts (#218 reconciled), and Topic
     expect(singleText).toContain(
       "Four full-length practice exams, for when you've done the lessons"
     );
-    expect(singleText).toContain('60 questions · 120 min');
+    // 1-open-Course AF parity preserves sampleMock.itemCount for frozen 4-item look-lock fixtures
+    expect(singleText).toContain('4 questions · 120 min');
     expect(singleText).not.toContain('4 exams · 60 questions');
     expect(singleText).toContain('2 lessons · 1 test');
     expect(singleText).not.toContain('Topic 1 of');
 
+    // Full 60-item AF release at 1 open Course renders 60 questions · 120 min
+    const prodSingleData = makeCourseHomeFixture();
+    prodSingleData.mockExams = prodSingleData.mockExams.map((m) => ({ ...m, itemCount: 60 }));
+    const prodSingleText = stripHtml(
+      renderToStaticMarkup(
+        React.createElement(CourseHomeView, {
+          data: prodSingleData,
+          learnerEmail: 'learner@example.com',
+          examId: 'ccar-f',
+          showExamParam: false,
+          openExams: ONE_OPEN_COURSE,
+        })
+      )
+    );
+    expect(prodSingleText).toContain('60 questions · 120 min');
+
+    // 2+ open Courses always use contract questions (60), never fixture itemCount (4)
     const multiHtml = renderToStaticMarkup(
       React.createElement(CourseHomeView, {
         data: makeCourseHomeFixture(),
@@ -1014,6 +1032,7 @@ describe('#224 — CourseOverviewView table-driven contract wording (AF, 70-Q si
 
     if (tc.expectedLanguageSentence) {
       expect(text).toContain(tc.expectedLanguageSentence);
+      expect(text).not.toContain('The exam is available in The exam is available in');
     } else {
       expect(text).not.toContain('The exam is available in');
     }
@@ -1081,6 +1100,7 @@ describe('#224 — CourseOverviewView table-driven contract wording (AF, 70-Q si
       )
     );
     expect(oneLangText).toContain('The exam is available in English only.');
+    expect(oneLangText).not.toContain('The exam is available in The exam is available in');
 
     const twoLangText = stripHtml(
       renderToStaticMarkup(
@@ -1092,5 +1112,6 @@ describe('#224 — CourseOverviewView table-driven contract wording (AF, 70-Q si
       )
     );
     expect(twoLangText).toContain('The exam is available in English and Japanese only.');
+    expect(twoLangText).not.toContain('The exam is available in The exam is available in');
   });
 });
