@@ -252,6 +252,139 @@ An empty response or a repeated refusal has a fix: check the \`refusal\` first, 
 
 Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
 `,
+  // Topic 9: ccdvf-production (#249)
+  'platform/prompt-caching-overview': `# Prompt caching
+
+## Explicit cache breakpoints
+
+Place \`cache_control\` breakpoints at the end of each part of the prompt that stays the same. The prompt caching lookback window goes back 20 blocks from a breakpoint.
+`,
+  'platform/tool-use-with-prompt-caching': `# Tool use with prompt caching
+
+## Put a breakpoint in the tools array
+
+Put the \`cache_control\` breakpoint on the last tool of the \`tools\` array. Changing the tool definitions invalidates the whole cache.
+`,
+  'platform/optimizing-for-cost-and-intelligence': `# Optimizing for cost and intelligence
+
+## Measure on your own cases
+
+Measure cost and intelligence on your own evaluation cases before you move to another model.
+`,
+  'platform/batch-processing': `# Message Batches API
+
+## Results of a batch
+
+Message Batches expire after 24 hours. Batch results can come back in any order, so match each one by its \`custom_id\`.
+`,
+  'platform/structured-outputs': `# Structured outputs
+
+## Two kinds of structured outputs
+
+Structured outputs with \`output_config.format\` shape the reply. Strict tool use shapes the input of a tool call.
+`,
+  'platform/api-and-data-retention': `# API and data retention
+
+## Features that store data
+
+Some API features store data, such as batches and files, so they are not eligible for zero data retention.
+`,
+  'platform/mid-conversation-system-messages': `# Mid-conversation system messages
+
+## Add an operator instruction later
+
+Add an operator instruction mid-conversation with a message whose role is \`system\`.
+`,
+  'platform/system-prompts-release-notes': `# System prompts
+
+## Updates for the apps
+
+Updates to the system prompts of claude.ai and the mobile apps do not apply to the Claude API.
+`,
+  'claude-code/cloud-environments': `# Configure cloud environments
+
+## What carries over
+
+A cloud session starts from a fresh clone of the repository, so only the committed part of your setup carries over.
+`,
+  'agent-sdk/modifying-system-prompts': `# Modifying system prompts
+
+## The default system prompt
+
+By default the Agent SDK uses a minimal system prompt. Select the \`claude_code\` preset to get the prompt of Claude Code.
+`,
+  'claude-code/headless': `# Run Claude Code programmatically
+
+## Choose an output format
+
+Run \`claude -p\` and choose between the output formats \`text\`, \`json\` and \`stream-json\`.
+`,
+  'claude-code/settings': `# Settings files
+
+## Settings precedence
+
+The settings precedence runs from managed settings to the command line, then local, project and user settings.
+`,
+  'claude-code/memory': `# How Claude remembers your project
+
+## Where instruction files live
+
+\`CLAUDE.md\` files live in the project, in the home folder of the user, and in a managed place for the organization. Claude Code reads \`AGENTS.md\` when a repository has no \`CLAUDE.md\`.
+`,
+  'claude-code/mcp': `# Connect Claude Code to tools via MCP
+
+## Project-scoped servers
+
+Claude Code asks you to approve project-scoped MCP servers from \`.mcp.json\` before it connects them.
+`,
+  'claude-code/github-actions': `# Claude Code GitHub Actions
+
+## Set up the action
+
+Set up Claude Code GitHub Actions with the \`ANTHROPIC_API_KEY\` repository secret.
+`,
+  'claude-code/permissions': `# Configure permissions
+
+## Rules in an untrusted folder
+
+Committed \`permissions.allow\` rules do not apply in a folder that was never trusted. The deny rules still hold there.
+`,
+  'claude-code/best-practices': `# Best practices for Claude Code
+
+## Non-interactive mode
+
+Best practices suggest that you run Claude from a script with non-interactive mode.
+`,
+  'platform/model-ids-and-versions': `# Model IDs and versioning
+
+## What a dateless ID means
+
+A dateless model ID of a current model is a fixed snapshot, not an alias that moves to a newer version.
+`,
+  'platform/model-deprecations': `# Model deprecations
+
+## After the retirement date
+
+When a deprecated model reaches its retirement date, requests to the retired model fail.
+`,
+  'platform/managed-agents-agent-setup': `# Define your agent
+
+## Update an agent
+
+Updating a managed agent creates a new version of its configuration, with its system prompt.
+`,
+  'platform/managed-agents-sessions': `# Start a session
+
+## Pin the agent version
+
+Pin a session to a specific agent version. A bare agent ID gives the latest version.
+`,
+  'claude-code/plugins-dependencies': `# Plugin dependencies
+
+## Constrain a dependency
+
+Constrain a plugin dependency to a version range in the \`dependencies\` of \`plugin.json\`.
+`,
 };
 
 /**
@@ -259,6 +392,7 @@ Claude can decline when your app puts its own instructions inside a \`tool_resul
  * A section too short for its own chunk is missing here, because the live index has no key for it.
  */
 const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
+  'agent-sdk/agent-loop': ['Turns and messages'],
   'platform/handling-stop-reasons': [
     'Quick reference',
     'max\\_tokens',
@@ -337,10 +471,160 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Response headers',
   ],
   'platform/server-side-fallback': ['When to use server-side fallback', 'Considerations'],
-  'claude-code/model-config': ['Automatic model fallback'],
+  'claude-code/model-config': [
+    'Automatic model fallback',
+    'Model aliases',
+    'Setting your model',
+    'Set a default model for new sessions',
+  ],
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
+  ],
+  // Topic 9: ccdvf-production (#249)
+  'platform/prompt-caching-overview': [
+    'How prompt caching works',
+    'Pricing',
+    'Automatic caching',
+    'How automatic caching works in multi-turn conversations',
+    'Combining with block-level caching',
+    'Edge cases',
+    'How automatic prefix checking works',
+    'When to use multiple breakpoints',
+    'Understanding cache breakpoint costs',
+    'Cache limitations',
+    'Prompts below the minimum',
+    'What can be cached',
+    'What invalidates the cache',
+    'Change instructions or tools and keep the cache',
+    'Tracking cache performance',
+    'Best practices for effective caching',
+    'Troubleshooting common issues',
+    '1-hour cache duration',
+    'When to use the 1-hour cache',
+  ],
+  'platform/tool-use-with-prompt-caching': [
+    'cache\\_control on tool definitions',
+    'What invalidates your cache',
+    'Server tool results are cached automatically',
+  ],
+  'platform/optimizing-for-cost-and-intelligence': [
+    'Why caching comes first',
+    'Pick the cache duration',
+    'Turn on caching',
+    'What breaks the cache',
+    'Batch work that can wait',
+    'Compare models on cost per task',
+    'Upgrade the model',
+    'Measure on your own workload',
+  ],
+  'platform/batch-processing': [
+    'How the Message Batches API works',
+    'Batch limitations',
+    'Retrieving batch results',
+    'Best practices for effective batching',
+    'FAQ',
+    'Data handling',
+  ],
+  'platform/structured-outputs': [
+    'When to use structured outputs',
+    'How structured outputs work',
+    'Data handling',
+  ],
+  'platform/api-and-data-retention': [
+    'How Anthropic approaches data retention',
+    'What Legacy ZDR covers',
+    'What Legacy ZDR does not cover',
+    'Model-specific data retention requirements',
+    'Feature eligibility',
+    'Platform features',
+    'Messages API features',
+    'Managed Agents features',
+    'Frequently asked questions',
+  ],
+  'platform/mid-conversation-system-messages': [
+    'When to use a mid-conversation system message',
+    'How it works',
+    'Combining with prompt caching',
+    'Limitations',
+  ],
+  'claude-code/cloud-environments': [
+    'What carries over from your setup',
+    'Add personal preferences without committing to the repo',
+    'Setup scripts',
+    'Limitations in cloud sessions',
+  ],
+  'agent-sdk/modifying-system-prompts': [
+    'How system prompts work',
+    'Decide on a starting point',
+    'CLAUDE.md files for project-level instructions',
+    'Load CLAUDE.md with the SDK',
+    'Custom system prompts',
+    'Change the prompt of an existing session',
+  ],
+  'claude-code/headless': [
+    'Basic usage',
+    'Start faster with bare mode',
+    'Get structured output',
+    'Stream responses',
+    "Fail CI when a plugin or MCP server doesn't load",
+    'Auto-approve tools',
+  ],
+  'claude-code/settings': [
+    'Share settings with your team',
+    'Settings precedence',
+    'Lists merge instead of overriding',
+    'A flag or environment variable sets the same thing',
+    'Settings in cloud sessions',
+  ],
+  'claude-code/memory': [
+    'Choose where to put CLAUDE.md files',
+    'Write effective instructions',
+    'How CLAUDE.md files load',
+    'Deploy organization-wide CLAUDE.md',
+    'AGENTS.md',
+    'When Claude Code reads AGENTS.md',
+    "Claude isn't following my CLAUDE.md",
+  ],
+  'claude-code/mcp': ['Project server approvals and workspace trust', 'Project scope'],
+  'claude-code/github-actions': [
+    'Manual setup',
+    'Interactive and automation modes',
+    'Protect your credentials',
+    'Action parameters',
+    'Pass CLI arguments',
+  ],
+  'claude-code/permissions': [
+    'Manage permissions',
+    'Settings precedence',
+    'Project allow rules and workspace trust',
+    'What runs before you trust a folder',
+  ],
+  'claude-code/best-practices': ['Run Claude from a script'],
+  'platform/model-ids-and-versions': [
+    'The 4.6 generation and later',
+    'Before the 4.6 generation',
+    'Dateless IDs are pinned snapshots',
+    'Model weights versus serving infrastructure',
+  ],
+  'platform/model-deprecations': ['Migrating to replacements', 'Notifications', 'Model status'],
+  'platform/managed-agents-agent-setup': [
+    'Agent configuration fields',
+    'Update an agent',
+    'Update semantics',
+    'List versions',
+  ],
+  'platform/managed-agents-sessions': [
+    'Creating a session',
+    'Override agent configuration for a session',
+  ],
+  'claude-code/plugins-dependencies': [
+    'Declare dependencies',
+    'Declare a dependency with a version constraint',
+    'When a dependency installs automatically',
+    'How a constraint resolves against tags',
+    'Confirm the resolved version',
+    'Combine constraints from several plugins',
   ],
 };
 

@@ -70,6 +70,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   //#stream# 'ccdvf-read-a-stream',
   // Topic 1: ccdvf-requests, position 4
   //#errors# 'ccdvf-handle-api-errors',
+  // Topic 9: ccdvf-production, position 1
+  //#cache# 'ccdvf-place-cache-marks',
+  // Topic 9: ccdvf-production, position 4
+  //#reach# 'ccdvf-what-reaches-claude',
+  // Topic 9: ccdvf-production, position 5
+  //#pin# 'ccdvf-pin-versions',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -84,7 +90,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 2,
+  expectedSharedLessonCount: 4,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,

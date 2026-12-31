@@ -70,5 +70,64 @@ differences: []
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
+  #cache# - id: ccdvf-diff-automatic-caching
+  #cache#   domain_id: ccdvf-d2
+  #cache#   exam_objective: ccdvf-messages-api-mechanics
+  #cache#   situation: "Placing cache marks"
+  #cache#   exam_guide_says: "Prompt caching works through breakpoints."
+  #cache#   today_says: "One top-level cache_control field can also move the mark for you."
+  #cache#   lesson_id: ccdvf-place-cache-marks
+  #cache#   lesson_title: "Place cache marks so that you pay less"
+  #cache#   beat_id: beat_3_rolling_mark
+  #cache#   step_number: 3
+  #cache#   doc_title: "Prompt caching"
+  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  #cache#   doc_slug: platform/prompt-caching-overview
+  #cache#   checked_date: "2026-12-31"
+
+  #reach# - id: ccdvf-diff-mid-chat-system-message
+  #reach#   domain_id: ccdvf-d6
+  #reach#   exam_objective: ccdvf-prompt-revision
+  #reach#   situation: "Adding a rule mid-chat"
+  #reach#   exam_guide_says: "Placement is system or user."
+  #reach#   today_says: 'A later message can carry role: "system" on supported models.'
+  #reach#   lesson_id: ccdvf-what-reaches-claude
+  #reach#   lesson_title: "See what really reaches Claude"
+  #reach#   beat_id: beat_2_rule_weight
+  #reach#   step_number: 2
+  #reach#   doc_title: "Mid-conversation system messages"
+  #reach#   doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
+  #reach#   doc_slug: platform/mid-conversation-system-messages
+  #reach#   checked_date: "2026-12-31"
+
+  #reach# - id: ccdvf-diff-bare-mode-default
+  #reach#   domain_id: ccdvf-d2
+  #reach#   exam_objective: ccdvf-configuration-and-sdlc-integration
+  #reach#   situation: "Running Claude in CI"
+  #reach#   exam_guide_says: "CI integration, without naming flags."
+  #reach#   today_says: "--bare skips CLAUDE.md and hooks. It will become the default for -p."
+  #reach#   lesson_id: ccdvf-what-reaches-claude
+  #reach#   lesson_title: "See what really reaches Claude"
+  #reach#   beat_id: beat_4_change_to_ci
+  #reach#   step_number: 4
+  #reach#   doc_title: "Run Claude Code programmatically"
+  #reach#   doc_url: https://code.claude.com/docs/en/headless
+  #reach#   doc_slug: claude-code/headless
+  #reach#   checked_date: "2026-12-31"
+
+  #pin# - id: ccdvf-diff-dateless-model-id
+  #pin#   domain_id: ccdvf-d2
+  #pin#   exam_objective: ccdvf-configuration-and-sdlc-integration
+  #pin#   situation: "Pinning a model"
+  #pin#   exam_guide_says: "Pin the model version."
+  #pin#   today_says: "From Claude 4.6, a dateless ID is already fixed. Claude 4.5 aliases can still move."
+  #pin#   lesson_id: ccdvf-pin-versions
+  #pin#   lesson_title: "Keep updates from surprising your live app"
+  #pin#   beat_id: beat_1_exact_model
+  #pin#   step_number: 1
+  #pin#   doc_title: "Model IDs and versioning"
+  #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  #pin#   doc_slug: platform/model-ids-and-versions
+  #pin#   checked_date: "2026-12-31"
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

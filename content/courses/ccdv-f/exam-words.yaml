@@ -136,5 +136,112 @@ entries: []
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
+  #reach# - id: ccdvf-word-application-boundary
+  #reach#   word: "application boundary"
+  #reach#   plain_sentence: "What leaves your app and what stays inside."
+  #reach#   lesson_id: ccdvf-what-reaches-claude
+  #reach#   lesson_title: "See what really reaches Claude"
+  #reach#   beat_id: beat_3_send_only_needed
+  #reach#   step_number: 3
+  #reach#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+
+  #cache# - id: ccdvf-word-breakpoint
+  #cache#   word: "breakpoint"
+  #cache#   plain_sentence: "The mark up to which the request is saved for reuse."
+  #cache#   lesson_id: ccdvf-place-cache-marks
+  #cache#   lesson_title: "Place cache marks so that you pay less"
+  #cache#   beat_id: beat_1_read_cache_usage
+  #cache#   step_number: 1
+  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  #cache# - id: ccdvf-word-cache-read-and-cache-write
+  #cache#   word: "cache read and cache write"
+  #cache#   plain_sentence: "Reading saved work is cheap, saving it costs a little extra."
+  #cache#   lesson_id: ccdvf-place-cache-marks
+  #cache#   lesson_title: "Place cache marks so that you pay less"
+  #cache#   beat_id: beat_1_read_cache_usage
+  #cache#   step_number: 1
+  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  #reach# - id: ccdvf-word-ci-integration
+  #reach#   word: "CI integration"
+  #reach#   plain_sentence: "Claude Code runs in your pipeline with nobody there."
+  #reach#   lesson_id: ccdvf-what-reaches-claude
+  #reach#   lesson_title: "See what really reaches Claude"
+  #reach#   beat_id: beat_4_change_to_ci
+  #reach#   step_number: 4
+  #reach#   doc_url: https://code.claude.com/docs/en/github-actions
+
+  #reach# - id: ccdvf-word-headless-and-streaming-modes
+  #reach#   word: "headless and streaming modes"
+  #reach#   plain_sentence: "claude -p, and its output line by line."
+  #reach#   lesson_id: ccdvf-what-reaches-claude
+  #reach#   lesson_title: "See what really reaches Claude"
+  #reach#   beat_id: beat_4_change_to_ci
+  #reach#   step_number: 4
+  #reach#   doc_url: https://code.claude.com/docs/en/headless
+
+  #pin# - id: ccdvf-word-model-version-pinning
+  #pin#   word: "model version pinning"
+  #pin#   plain_sentence: "Your app names one exact model ID."
+  #pin#   lesson_id: ccdvf-pin-versions
+  #pin#   lesson_title: "Keep updates from surprising your live app"
+  #pin#   beat_id: beat_1_exact_model
+  #pin#   step_number: 1
+  #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
+  #pin# - id: ccdvf-word-plugin-dependency
+  #pin#   word: "plugin dependency"
+  #pin#   plain_sentence: "A plugin that needs another plugin."
+  #pin#   lesson_id: ccdvf-pin-versions
+  #pin#   lesson_title: "Keep updates from surprising your live app"
+  #pin#   beat_id: beat_3_pin_plugins
+  #pin#   step_number: 3
+  #pin#   doc_url: https://code.claude.com/docs/en/plugins/dependencies
+
+  #pin# - id: ccdvf-word-prompt-versioning
+  #pin#   word: "prompt versioning"
+  #pin#   plain_sentence: "Each prompt has a number, and the app asks for one of them."
+  #pin#   lesson_id: ccdvf-pin-versions
+  #pin#   lesson_title: "Keep updates from surprising your live app"
+  #pin#   beat_id: beat_2_prompt_version
+  #pin#   step_number: 2
+  #pin#   doc_url: https://platform.claude.com/docs/en/managed-agents/agent-setup
+
+  #pin# - id: ccdvf-word-release-planning
+  #pin#   word: "release planning"
+  #pin#   plain_sentence: "Test first, then move, and keep the way back."
+  #pin#   lesson_id: ccdvf-pin-versions
+  #pin#   lesson_title: "Keep updates from surprising your live app"
+  #pin#   beat_id: beat_4_safe_model_move
+  #pin#   step_number: 4
+  #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  #cache# - id: ccdvf-word-rolling-breakpoint
+  #cache#   word: "rolling breakpoint"
+  #cache#   plain_sentence: "A mark that moves with the newest turn."
+  #cache#   lesson_id: ccdvf-place-cache-marks
+  #cache#   lesson_title: "Place cache marks so that you pay less"
+  #cache#   beat_id: beat_3_rolling_mark
+  #cache#   step_number: 3
+  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  #cache# - id: ccdvf-word-single-and-layered-breakpoints
+  #cache#   word: "single and layered breakpoints"
+  #cache#   plain_sentence: "One mark, or one after each part that changes at its own pace."
+  #cache#   lesson_id: ccdvf-place-cache-marks
+  #cache#   lesson_title: "Place cache marks so that you pay less"
+  #cache#   beat_id: beat_2_marks_by_pace
+  #cache#   step_number: 2
+  #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  #reach# - id: ccdvf-word-system-versus-user-placement
+  #reach#   word: "system-versus-user placement"
+  #reach#   plain_sentence: "A rule in the system prompt or in a user message."
+  #reach#   lesson_id: ccdvf-what-reaches-claude
+  #reach#   lesson_title: "See what really reaches Claude"
+  #reach#   beat_id: beat_2_rule_weight
+  #reach#   step_number: 2
+  #reach#   doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
