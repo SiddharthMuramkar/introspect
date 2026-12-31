@@ -1,0 +1,56 @@
+asset_id: ccdvf_errors_quiz_2
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Quiz 2: A busy evening on the job board"
+check_id: chk_ccdvf_errors_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_match_the_way_out
+task_statement_ids:
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+tutor_notes: >
+  Ask when the API's own fallback setting runs. It runs after a refusal, never after an overload.
+prompt_markdown: >-
+  A job board lets Claude write job ads. The API's own fallback setting is turned on. One evening,
+  a request gets a 529. After four more tries with longer and longer waits, it still gets a 529.
+  What should happen next?
+options:
+  - option_id: opt_r7b3x5m9
+    label: "Keep calling the same model until the API's fallback setting starts"
+  - option_id: opt_g2k8v4c6
+    label: "Correct the messages in the request, then send it again"
+  - option_id: opt_q5w9n3t7
+    label: "Turn on streaming, so that the connection stays active"
+  - option_id: opt_h8d6j2z4
+    label: "Let the site's own code send the request to another model"
+server_only:
+  correct_option_ids:
+    - opt_h8d6j2z4
+  per_option_rationales:
+    opt_r7b3x5m9: >
+      The API's fallback setting runs only after a refusal. After an overload, it never starts,
+      however long you wait.
+    opt_g2k8v4c6: >
+      A 529 says that the API is too busy. It says nothing about a mistake in the request.
+    opt_q5w9n3t7: >
+      That helps when a long answer runs into a timeout. A busy model turns the streamed request
+      away, too.
+    opt_h8d6j2z4: >
+      Waiting was tried, with a limit. Now another model can give the answer, and only your own
+      code can make this move after a 529.
+  explanation_summary: >
+    After an overload, wait a few times and then use another model. Your own code has to do it,
+    because the API's fallback setting runs only after a refusal.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/server-side-fallback"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/model-config"
+      scope_constraint: standard

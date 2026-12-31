@@ -12,7 +12,7 @@ lessons:
   # Position 3: ccdvf-read-a-stream
   - lessons/ccdvf-requests/ccdvf-read-a-stream.yaml
   # Position 4: ccdvf-handle-api-errors
-  #errors# - lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
+  - lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
@@ -48,16 +48,16 @@ widget_assets:
   - assets/ccdvf-requests/ccdvf_stream_quiz_2_twin.yaml
   - assets/ccdvf-requests/ccdvf_stream_quiz_3_twin.yaml
   # ccdvf-handle-api-errors
-  #errors# - assets/ccdvf-requests/ccdvf_errors_first_move.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_wait_lab.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_way_out_lab.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_refusal.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_1.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_2.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_3.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_1_twin.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_2_twin.yaml
-  #errors# - assets/ccdvf-requests/ccdvf_errors_quiz_3_twin.yaml
+  - assets/ccdvf-requests/ccdvf_errors_first_move.yaml
+  - assets/ccdvf-requests/ccdvf_errors_wait_lab.yaml
+  - assets/ccdvf-requests/ccdvf_errors_way_out_lab.yaml
+  - assets/ccdvf-requests/ccdvf_errors_refusal.yaml
+  - assets/ccdvf-requests/ccdvf_errors_quiz_1.yaml
+  - assets/ccdvf-requests/ccdvf_errors_quiz_2.yaml
+  - assets/ccdvf-requests/ccdvf_errors_quiz_3.yaml
+  - assets/ccdvf-requests/ccdvf_errors_quiz_1_twin.yaml
+  - assets/ccdvf-requests/ccdvf_errors_quiz_2_twin.yaml
+  - assets/ccdvf-requests/ccdvf_errors_quiz_3_twin.yaml
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)

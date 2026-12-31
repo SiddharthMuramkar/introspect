@@ -1,0 +1,59 @@
+asset_id: ccdvf_errors_quiz_2_twin
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Twin 2: A failed request at the bike rental"
+check_id: chk_ccdvf_errors_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_match_the_way_out
+twin_of_asset_id: ccdvf_errors_quiz_2
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this is a 400, so the mistake is in the request. Another model
+  gets the same mistake.
+prompt_markdown: >-
+  Claude helps the customers of a bike rental and looks up free bikes with a tool. One request
+  gets a 400 with this message: "tool_use ids were found without tool_result blocks immediately
+  after". After four more tries with longer and longer waits, it still gets the 400. What should
+  happen next?
+options:
+  - option_id: opt_y4m8p2f6
+    label: "Let the site's own code send the request to another model"
+  - option_id: opt_n9r5t7w3
+    label: "Correct the messages in the request, then send it again"
+  - option_id: opt_c3x6k8b2
+    label: "Keep calling the same model until the API's fallback setting starts"
+  - option_id: opt_v7h4q9d5
+    label: "Turn on streaming, so that the connection stays active"
+server_only:
+  correct_option_ids:
+    - opt_n9r5t7w3
+  per_option_rationales:
+    opt_y4m8p2f6: >
+      The other model gets the same broken message list, so the API sends a 400 again.
+    opt_n9r5t7w3: >
+      The message names the mistake: Claude asked for a tool, and the next message doesn't have
+      the result. Put the `tool_result` block there, and the request can work.
+    opt_c3x6k8b2: >
+      The API's fallback setting runs only after a refusal. A 400 comes back to your code every
+      time.
+    opt_v7h4q9d5: >
+      The API rejects this request before Claude writes a word. Streaming doesn't change that.
+  explanation_summary: >
+    A 400 `invalid_request_error` means that the request itself is wrong. Time and other models
+    don't help. Read the message, correct the request and send it again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/troubleshooting-tool-use"
+      scope_constraint: standard

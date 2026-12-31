@@ -18,50 +18,50 @@ differences:
     doc_slug: platform/streaming
     checked_date: "2026-12-31"
 
-  #errors# - id: ccdvf-diff-timeout-type
-  #errors#   domain_id: ccdvf-d2
-  #errors#   exam_objective: ccdvf-integration-resilience
-  #errors#   situation: "Recognizing a timeout"
-  #errors#   exam_guide_says: "Timeout is one error class."
-  #errors#   today_says: "timeout_error can also come with status 500, so check error.type."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_1_read_the_error
-  #errors#   step_number: 1
-  #errors#   doc_title: "Claude API errors"
-  #errors#   doc_url: https://platform.claude.com/docs/en/api/errors
-  #errors#   doc_slug: platform/errors
-  #errors#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-timeout-type
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Recognizing a timeout"
+    exam_guide_says: "Timeout is one error class."
+    today_says: "timeout_error can also come with status 500, so check error.type."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_1_read_the_error
+    step_number: 1
+    doc_title: "Claude API errors"
+    doc_url: https://platform.claude.com/docs/en/api/errors
+    doc_slug: platform/errors
+    checked_date: "2026-12-31"
 
-  #errors# - id: ccdvf-diff-spend-cap-429
-  #errors#   domain_id: ccdvf-d2
-  #errors#   exam_objective: ccdvf-integration-resilience
-  #errors#   situation: "Retrying a 429"
-  #errors#   exam_guide_says: "Rate limits are one error class."
-  #errors#   today_says: "A 429 can also be your monthly spend cap. Retries fail until access resumes."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_2_wait_then_stop
-  #errors#   step_number: 2
-  #errors#   doc_title: "Rate limits"
-  #errors#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
-  #errors#   doc_slug: platform/rate-limits
-  #errors#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-spend-cap-429
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Retrying a 429"
+    exam_guide_says: "Rate limits are one error class."
+    today_says: "A 429 can also be your monthly spend cap. Retries fail until access resumes."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_2_wait_then_stop
+    step_number: 2
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2026-12-31"
 
-  #errors# - id: ccdvf-diff-server-side-fallback
-  #errors#   domain_id: ccdvf-d2
-  #errors#   exam_objective: ccdvf-integration-resilience
-  #errors#   situation: "Falling back after an overload"
-  #errors#   exam_guide_says: "Fallback logic depends on the error class."
-  #errors#   today_says: "The API's own fallback runs only after a refusal. On overload, your code must switch models."
-  #errors#   lesson_id: ccdvf-handle-api-errors
-  #errors#   lesson_title: "Handle an API error without making it worse"
-  #errors#   beat_id: beat_3_match_the_way_out
-  #errors#   step_number: 3
-  #errors#   doc_title: "Server-side fallback"
-  #errors#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
-  #errors#   doc_slug: platform/server-side-fallback
-  #errors#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-server-side-fallback
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Falling back after an overload"
+    exam_guide_says: "Fallback logic depends on the error class."
+    today_says: "The API's own fallback runs only after a refusal. On overload, your code must switch models."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_3_match_the_way_out
+    step_number: 3
+    doc_title: "Server-side fallback"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+    doc_slug: platform/server-side-fallback
+    checked_date: "2026-12-31"
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
