@@ -1,0 +1,60 @@
+asset_id: ccdvf_make_rule_hold_quiz_2_twin
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "Twin 2: The night that ended at the limit"
+check_id: chk_ccdvf_make_rule_hold_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_stop_before_finish
+twin_of_asset_id: ccdvf_make_rule_hold_quiz_2
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Here the hook never ran, because the agent hit maxTurns. So no change inside the hook can help.
+  Ask which code runs in any case after the agent has stopped.
+prompt_markdown: >-
+  A garden center's coding agent has a `Stop` hook whose script runs the tests and says no once if
+  one fails. `maxTurns` is 15. Last night the `subtype` of the result was `error_max_turns`. The
+  hook never ran, so no test ran, and your app put broken code online. How do you prevent this?
+options:
+  - option_id: opt_g3p8w5m4
+    label: "The hook gets `onFailure: \"block\"`, so that the tests also run at the limit"
+  - option_id: opt_s7k2d9h6
+    label: "The script stops checking `stop_hook_active`, so that it can say no more often"
+  - option_id: opt_v5r4n3c9
+    label: "The hook asks a model, which sees that the work isn't finished yet"
+  - option_id: opt_x9b6q7t2
+    label: "Your app runs the tests after the agent, and puts code online only if they pass"
+server_only:
+  correct_option_ids:
+    - opt_x9b6q7t2
+  per_option_rationales:
+    opt_g3p8w5m4: >
+      `Stop` hooks ignore `onFailure`. And the hook didn't break: it never ran.
+    opt_s7k2d9h6: >
+      How often the hook may say no doesn't matter on a night when it isn't asked at all.
+    opt_v5r4n3c9: >
+      A model in the same hook has the same problem: at the turn limit, the hook may not run. And a
+      model can be wrong.
+    opt_x9b6q7t2: >
+      Your app runs after the agent, however the agent stopped. So this check always comes, and it
+      looks at the result of the tests, not only at the fact that they ran.
+  explanation_summary: >
+    A `Stop` hook may not run when the agent hits `maxTurns`. So read the `subtype` of the result,
+    and let your own code check the work before you use it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/hooks#hook-not-firing"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/hooks#events-that-behave-differently"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/agent-loop#handle-the-result"
+      scope_constraint: standard

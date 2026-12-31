@@ -1,0 +1,102 @@
+asset_id: ccdvf_fix_lost_agent_causes_lab
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: what_if_lab
+title: "The guest who doesn't fly"
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+tutor_notes: >
+  The five lines are one run in the order of its rounds. Several lines are broken at the start, and
+  the earliest broken one decides, because later rounds can't pass on a fact that they never got. Ask
+  what the assistant or the helper had in front of it in each round. The helper sees its brief, not
+  the guest's chat, so capitals in round 4 change nothing. Don't name the deciding line before the
+  learner has clicked one.
+lab:
+  form: change_a_fact
+  first_task: "Click the earliest line in the run that explains why the assistant forgot."
+  sentences:
+    - id: last_week
+      text: "Round 1: Last week's 'no flights' note stayed in the old chat and wasn't saved to the guest's file."
+      other: "Round 1: Last week's 'no flights' note was saved to the guest's file and read at startup."
+      decides: true
+      reply: "The note wasn't there when this run started, so the brief couldn't carry it. Repair this line first."
+    - id: helper_brief
+      text: "Round 2: The coordinator started the booking helper without putting 'no flights' in its brief."
+      other: "Round 2: The coordinator put 'no flights' at the top of the booking helper's brief."
+      reply: "The brief does leave the note out. But did the coordinator have the note at all? Look further up."
+    - id: full_chat
+      text: "Round 3: Huge raw flight tables filled the chat and pushed 'no flights' out of sight."
+      other: "Round 3: Old tool output was pruned so 'no flights' stayed visible in the chat."
+      reply: "The chat is too full. But something went wrong before the tables came. Look further up."
+    - id: capitals
+      text: "Round 4: The guest wrote 'no flights' in ordinary lowercase letters."
+      other: "Round 4: The guest wrote 'NO FLIGHTS' in all capitals."
+      reply: "Here the guest has to say it a second time. Why wasn't once enough? Look further up."
+    - id: early_stop
+      text: "Round 5: The loop stopped after checking routes, before calling book_train."
+      reply: "This is the last round. It shows the damage: no train ticket. Look further up for the cause."
+  answers:
+    - id: save_memory
+      text: "Save the fact outside the chat"
+      fits: "The preference wasn't saved from last week's chat."
+    - id: fix_brief
+      text: "Change the subagent's brief"
+      fits: "The preference was loaded, but left out of the helper's brief."
+    - id: clean_chat
+      text: "Clean up the chat"
+      fits: "The preference reached the helper, then got buried in a full chat."
+    - id: fix_loop
+      text: "Change when the loop stops"
+      fits: "The preference stayed visible all along, and the loop stopped before booking the train."
+  results:
+    - when: { last_week: start }
+      best: save_memory
+      why: "Round 1 is the earliest broken line. The note isn't in the guest's file, so each new chat starts without it, whatever the later rounds do."
+    - when: { last_week: other, helper_brief: start }
+      best: fix_brief
+      why: "The coordinator has the note, but Round 2 loses it. The helper doesn't see the coordinator's chat, so the note must be in its brief."
+    - when: { last_week: other, helper_brief: other, full_chat: start }
+      best: clean_chat
+      why: "The helper got the note, but Round 3 buries it under flight tables. Remove old tool output, so that the note stays in sight."
+    - when: { last_week: other, helper_brief: other, full_chat: other }
+      best: fix_loop
+      why: "The note was in sight the whole time. What is left is Round 5: the loop ended one step too early."
+  rounds:
+    - type: switch
+      task: "Repair one line so that B becomes the best answer."
+      target: fix_brief
+      replies:
+        last_week: "The coordinator has the note now. The next broken line is Round 2: the note doesn't reach the helper."
+        helper_brief: "This brief is good now, but the note still isn't in the guest's file. The next chat starts without it, so A stays the best answer."
+        full_chat: "The chat is tidy now, but last week's note was never in it. Round 1 is still broken, so A stays the best answer."
+        capitals: "Capitals don't bring back last week's note. Round 1 is still broken, so A stays the best answer."
+    - type: switch
+      task: "Repair one more line so that C becomes the best answer."
+      target: clean_chat
+      replies:
+        last_week: "Now the note is missing from the guest's file again, so A is the best answer."
+        helper_brief: "The helper starts with the note now. The next broken line is Round 3: flight tables push the note out of sight."
+        full_chat: "The helper's chat is tidy now, but the note never got into it. Round 2 is still broken, so B stays the best answer."
+        capitals: "The helper doesn't see what the guest writes. It sees its brief, and the note isn't there. B stays the best answer."
+    - type: trick
+      task: "The guest now writes 'NO FLIGHTS' in all capitals. Which answer is best now?"
+      switches: capitals
+      reply: "Louder words change nothing. The helper had the note already and lost it in Round 3, under the flight tables. They are still there."
+    - type: switch
+      task: "Repair one more line so that D becomes the best answer."
+      target: fix_loop
+      replies:
+        last_week: "Now the note is missing from the guest's file again, so A is the best answer."
+        helper_brief: "Now the note is missing from the brief again, so B is the best answer."
+        full_chat: "Pruned means cut away: the old tables are gone and the note stays in sight. What is left is Round 5, where the loop stops before the booking."
+        capitals: "Large or small letters, the flight tables still hide the note. C stays the best answer."
+  free_task: "Now switch any line you like to see how the earliest broken round decides the fix."

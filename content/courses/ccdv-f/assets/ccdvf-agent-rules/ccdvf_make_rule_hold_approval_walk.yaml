@@ -1,0 +1,118 @@
+asset_id: ccdvf_make_rule_hold_approval_walk
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: scenario_walkthrough
+title: "A hotel's booking assistant"
+subtitle: "You wrote the loop yourself. Decide when a person has a say."
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/tool-runner"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions in one loop on the Messages API. 1: calls that can't be undone or that move money
+  wait for the manager, and reads run freely, because a person who approves everything stops reading.
+  2: the pause is at the tool_use reply, before the code calls the hotel's system. A hook doesn't
+  exist here, and a prompt line leaves the decision to Claude. 3: each tool_use needs a matching
+  tool_result, also after a no. With is_error true and the reason, Claude can tell the guest the
+  truth. Let the learner choose before you explain a result.
+stages:
+  - stage_id: which_calls_wait
+    beat_id: beat_4_guard_custom_loop
+    title: "Decision 1: Which calls wait?"
+    prompt_markdown: >
+      Claude has four tools: `find_rooms`, `read_booking`, `cancel_booking` and `pay_back`. Eva, the
+      manager at the front desk, can approve calls. Which ones should wait for her?
+    choices:
+      - choice_id: no_call
+        label: "No call. The system prompt tells Claude to be careful with money"
+        consequence_markdown: >
+          At two in the morning, a guest writes that he was promised his money back. Claude believes
+          him and pays back 900 euros. Eva reads about it at breakfast.
+        tradeoff_note: "\"Be careful\" is a request. It doesn't stop a call."
+        risk_level: high
+        next_stage_id: when_code_asks
+      - choice_id: all_calls
+        label: "All four, so that nothing in the hotel happens without her"
+        consequence_markdown: >
+          Eva gets 80 questions before lunch, and most of them are about free rooms. Guests wait. At
+          some point she clicks yes without reading, and a wrong refund goes through too.
+        tradeoff_note: "A person who must approve everything soon approves anything."
+        risk_level: medium
+        next_stage_id: when_code_asks
+      - choice_id: risky_calls
+        label: "Only `cancel_booking` and `pay_back`. The other two run at once"
+        consequence_markdown: >
+          Guests get an answer about free rooms in seconds. Eva gets four questions a day, and she
+          reads each one.
+        tradeoff_note: "Ask a person about calls that move money or can't be undone."
+        risk_level: low
+        next_stage_id: when_code_asks
+
+  - stage_id: when_code_asks
+    beat_id: beat_4_guard_custom_loop
+    title: "Decision 2: When does your code ask Eva?"
+    prompt_markdown: >
+      A guest wants to cancel his booking for tonight. Claude's reply asks for `cancel_booking`, and
+      its stop reason is `tool_use`. When does your code ask Eva?
+    choices:
+      - choice_id: after_tool
+        label: "After the tool, as a `PostToolUse` hook would, so that she sees the result"
+        consequence_markdown: >
+          The hotel's system has already canceled the booking, and another guest has taken the room.
+          Eva says no, but there is nothing left to stop.
+        tradeoff_note: "After the call, a person can only read what happened."
+        risk_level: high
+        next_stage_id: what_goes_back
+      - choice_id: before_tool
+        label: "Now, before your code calls the hotel's system"
+        consequence_markdown: >
+          Nothing has happened yet. Eva opens the booking and takes ten minutes. Your code simply
+          sends the next request later.
+        tradeoff_note: "Claude only asks for a call. Your code runs it, so your code can wait."
+        risk_level: low
+        next_stage_id: what_goes_back
+      - choice_id: prompt_asks
+        label: "Before the reply. The system prompt tells Claude to ask first"
+        consequence_markdown: >
+          Claude can't reach Eva, only the guest. So it asks him, "Shall I cancel?", and of course he
+          says yes. On other days, it calls the tool without a question.
+        tradeoff_note: "A line in the prompt leaves the decision to Claude."
+        risk_level: high
+        next_stage_id: what_goes_back
+
+  - stage_id: what_goes_back
+    beat_id: beat_4_guard_custom_loop
+    title: "Decision 3: Eva says no"
+    prompt_markdown: >
+      Eva refuses: "Free canceling ended yesterday. Tonight costs one night." Your code doesn't call
+      the hotel's system. What does it send to Claude?
+    choices:
+      - choice_id: refusal_reason
+        label: "A `tool_result` for this call, with `is_error: true` and Eva's reason"
+        consequence_markdown: >
+          Claude writes, "I can't cancel tonight for free anymore. It would cost one night. Do you
+          want to keep the booking?" The guest knows where he stands.
+        tradeoff_note: "Say that it didn't happen, and why. Then Claude can explain it."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: drop_turn
+        label: "Nothing for this call. It waits for the guest's next message and sends that"
+        consequence_markdown: >
+          The next request fails with a 400 error, because Claude's `tool_use` has no `tool_result`.
+          The guest sees an error page.
+        tradeoff_note: "Each `tool_use` needs its `tool_result`, also when the tool didn't run."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: empty_success
+        label: "An empty `tool_result` for this call, so that the chat can go on"
+        consequence_markdown: >
+          Without an error, Claude thinks that the call worked. It writes, "Your booking is
+          canceled." The guest stays at home, and the hotel still charges him.
+        tradeoff_note: "An empty result looks like a success."
+        risk_level: high
+        next_stage_id: null
