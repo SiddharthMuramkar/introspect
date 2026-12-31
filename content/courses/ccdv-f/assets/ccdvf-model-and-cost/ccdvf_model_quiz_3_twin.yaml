@@ -1,0 +1,64 @@
+asset_id: ccdvf_model_quiz_3_twin
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Twin 3: The Piano Rental's Chat"
+check_id: chk_ccdvf_model_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_defend_model_choice
+twin_of_asset_id: ccdvf_model_quiz_3
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: code sends the hard questions to staff before they reach Claude, so
+  the hard score is no limit here. The cheapest setting that keeps both limits wins.
+prompt_markdown: >-
+  A piano rental company's chat has two limits: at least 95% of the normal questions right, and the
+  whole reply within 3 seconds. Its code sends every hard question straight to staff, so Claude
+  never sees one. There is no rule about stored data. The table shows the company's test. Which
+  choice can the team defend?
+code_language: markdown
+code_snippet: |
+  | Setting          | Normal | Hard | Slowest | Finished answer |
+  | ---------------- | ------ | ---- | ------- | --------------- |
+  | Haiku, high      | 93%    | 49%  | 1.4 s   | $0.01           |
+  | Sonnet, medium   | 97%    | 66%  | 1.8 s   | $0.02           |
+  | Sonnet, high     | 98%    | 83%  | 3.4 s   | $0.03           |
+  | Opus, low        | 98%    | 87%  | 2.3 s   | $0.04           |
+options:
+  - option_id: opt_b8g2x5vn
+    label: "Haiku at `high`, since it has the cheapest finished answer"
+  - option_id: opt_r4k7t9mz
+    label: "Opus at `low`, since 87% of its hard answers are right"
+  - option_id: opt_w6d3p8qh
+    label: "Sonnet at `high`, since it beats `medium` in both scores"
+  - option_id: opt_n2y9c4sj
+    label: "Sonnet at `medium`, since it costs half as much as Opus"
+server_only:
+  correct_option_ids:
+    - opt_n2y9c4sj
+  per_option_rationales:
+    opt_b8g2x5vn: "93% is under the limit of 95%, so Haiku is out before you compare prices."
+    opt_r4k7t9mz: "Opus keeps both limits too, but its strong point is the hard questions, and Claude never sees those here. The company would pay double for nothing."
+    opt_w6d3p8qh: "The slowest reply takes 3.4 seconds, and the limit is 3. A better score can't repair that."
+    opt_n2y9c4sj: "Sonnet at `medium` and Opus at `low` keep both limits, with 97% and 98%. Sonnet is the cheaper one, so it wins."
+  explanation_summary: "Use the limits that this app really has. The hard questions go to staff, so the hard score doesn't count. Two settings keep both limits, and the cheaper one is Sonnet at medium. If Claude had to answer the hard questions, the choice could change."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard

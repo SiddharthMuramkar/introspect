@@ -1,0 +1,71 @@
+asset_id: ccdvf_model_finished_job_cost
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Quick Check: The Archive's Old Letters"
+check_id: chk_ccdvf_model_finished_job_cost
+check_kind: single_choice
+covers_beat_id: beat_3_cost_per_finished_job
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  One Sonnet try costs $0.01 for input plus $0.01 for output. One Opus try costs twice that.
+  Then multiply by all tries and divide by finished letters: $44 / 800 = $0.055 and $48 / 960 =
+  $0.05. Help with one line at a time and don't give the end result before the learner answers.
+prompt_markdown: >-
+  A city archive has Claude turn scanned letters into database records. Code checks each record,
+  and a failed letter is sent again. The table shows one example day. The prices are the official
+  ones for 1 million tokens. Which model is cheaper per finished letter, and at what price?
+code_language: markdown
+code_snippet: |
+  | One day              | Sonnet | Opus  |
+  | -------------------- | ------ | ----- |
+  | Letters              | 1,000  | 1,000 |
+  | Tries (calls)        | 2,200  | 1,200 |
+  | Input tokens a try   | 5,000  | 5,000 |
+  | Output tokens a try  | 1,000  | 1,000 |
+  | Input price          | $2     | $4    |
+  | Output price         | $10    | $20   |
+  | Finished letters     | 800    | 960   |
+options:
+  - option_id: opt_n6w3f9tz
+    label: "Sonnet, at $0.02 a letter"
+  - option_id: opt_e2v8r5mx
+    label: "Opus, at $0.04 a letter"
+  - option_id: opt_k9b4j7sd
+    label: "Sonnet, at $0.044 a letter"
+  - option_id: opt_t3p6x8gh
+    label: "Opus, at $0.05 a letter"
+server_only:
+  correct_option_ids:
+    - opt_t3p6x8gh
+  per_option_rationales:
+    opt_n6w3f9tz: >
+      $0.02 is the price of one Sonnet try: $0.01 for input and $0.01 for output. But the day has
+      2,200 tries, and only 800 letters are finished.
+    opt_e2v8r5mx: >
+      The model is right, but $0.04 is the price of one Opus try. All 1,200 tries cost $48, and
+      they finish 960 letters.
+    opt_k9b4j7sd: >
+      The day with Sonnet does cost $44. But you divided by all 1,000 letters, and only 800 are
+      finished. $44 ÷ 800 is $0.055, more than with Opus.
+    opt_t3p6x8gh: >
+      Opus: 1,200 tries at $0.04 are $48, and $48 ÷ 960 is $0.05. Sonnet: 2,200 tries at $0.02 are
+      $44, and $44 ÷ 800 is $0.055. Opus has the bigger bill for the day and the cheaper letter.
+  explanation_summary: >
+    Price one try, multiply by all tries, then divide by the finished letters. Message Batches
+    would halve both results, so Opus would stay ahead. If Sonnet failed less often, it would win.
+    Your own test decides this, not the price list.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/pricing"
+      scope_constraint: standard
