@@ -548,12 +548,12 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
     expect(text).toContain('38 lessons, 22 topic tests, and 4 mock exams');
   });
 
-  it('includes /course/overview in sitemap() and explicitly allows it in robots() while disallowing /course and /topics/', () => {
+  it('includes /course/overview in sitemap() and explicitly allows it in robots() while disallowing /course and /topics/', async () => {
     vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('AUTH_SIGN_UP_ENABLED', '');
 
-    const urls = sitemap().map((entry) => entry.url);
+    const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toContain('https://introclaude.online/');
     expect(urls).toContain('https://introclaude.online/course/overview');
 

@@ -15,12 +15,21 @@ import {
   signedOutSignInRedirectHref,
 } from '@/lib/course/exam-urls';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
+import { buildSignedInMultiExamPageMetadata } from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
 import { CourseHomeView } from '@/components/course/CourseHomeView';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Course' };
+
+export async function generateMetadata(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  return buildSignedInMultiExamPageMetadata({
+    baseTitle: 'Course',
+    searchParams: props?.searchParams,
+  });
+}
 
 function readExamQueryParam(
   sp: Record<string, string | string[] | undefined> | undefined

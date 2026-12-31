@@ -23,10 +23,24 @@ import {
 } from '@/lib/course/exam-urls';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { buildAttemptPageMetadata } from '@/lib/course/page-metadata';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
-export const metadata: Metadata = { title: 'Go over your mistakes' };
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(props: {
+  params: Promise<{ attemptId: string }>;
+}): Promise<Metadata> {
+  try {
+    const { attemptId } = await props.params;
+    return await buildAttemptPageMetadata({
+      baseTitle: 'Go over your mistakes',
+      attemptId,
+    });
+  } catch {
+    return { title: 'Go over your mistakes' };
+  }
+}
 
 const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
 

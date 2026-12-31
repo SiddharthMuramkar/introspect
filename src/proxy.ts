@@ -217,6 +217,6 @@ export default async function proxy(request: NextRequest) {
 export const config = {
   // Public metadata files and exact health/cron endpoints need no session middleware.
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|opengraph-image\\.png$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$|api/health(?:/)?$).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|opengraph-image$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$|api/health(?:/)?$).*)',
   ],
 };

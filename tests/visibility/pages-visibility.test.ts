@@ -1336,7 +1336,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         params: Promise.resolve({ lessonId: HIDDEN_OWN_LESSON_ID }),
       });
       expect(previewOwnMeta).toEqual({
-        title: `Title:${HIDDEN_OWN_LESSON_ID}@${REL_DEMOF}`,
+        title: `Title:${HIDDEN_OWN_LESSON_ID}@${REL_DEMOF} · Demo – Foundations`,
       });
 
       const previewSharedMeta = await generateLessonMetadata({
@@ -1344,7 +1344,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         searchParams: Promise.resolve({ exam: 'demo-f' }),
       });
       expect(previewSharedMeta).toEqual({
-        title: `Title:${SHARED_LESSON_ID}@${REL_DEMOF}`,
+        title: `Title:${SHARED_LESSON_ID}@${REL_DEMOF} · Demo – Foundations`,
       });
 
       // Empty-DB fallback: if active_release is completely empty, /lessons/[lessonId] does not 404
@@ -1414,7 +1414,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(previewHtml).toContain(`${HIDDEN_TOPIC_ID}:${REL_DEMOF}`);
       expect(
         await generateTopicMetadata({ params: Promise.resolve({ topicId: HIDDEN_TOPIC_ID }) })
-      ).toEqual({ title: 'Secret Hidden Demo Topic' });
+      ).toEqual({ title: 'Secret Hidden Demo Topic · Demo – Foundations' });
 
       // Existing topic not-found copy stays unchanged
       const nfHtml = renderToStaticMarkup(await TopicNotFoundPage());

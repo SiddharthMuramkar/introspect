@@ -14,6 +14,10 @@ import {
   signInHref,
 } from '@/lib/course/exam-urls';
 import { formatMockExamName } from '@/lib/course/learner-copy';
+import {
+  formatExamPageTitle,
+  resolveExamShortName,
+} from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { getMockExamBriefingForLearner } from '@/lib/mocks/service';
 
@@ -67,18 +71,26 @@ const loadMockBriefing = cache(async (formId: string) => {
 export async function generateMetadata(props: {
   params: Promise<{ formId: string }>;
 }): Promise<Metadata> {
-  const { formId } = await props.params;
-  const { briefing } = await loadMockBriefing(formId);
-  if (!briefing) {
+  try {
+    const { formId } = await props.params;
+    const { briefing, examCode, showExamParam, openCourseOptions } =
+      await loadMockBriefing(formId);
+    if (!briefing) {
+      return { title: 'Mock exam' };
+    }
+    const baseTitle = formatMockExamName({
+      displayOrder: briefing.displayOrder,
+      stableFormId: briefing.stableFormId,
+      formId: briefing.formId,
+      rawTitle: briefing.title,
+    });
+    const shortName = resolveExamShortName(examCode, openCourseOptions);
+    return {
+      title: formatExamPageTitle(baseTitle, shortName, showExamParam ? 2 : 1),
+    };
+  } catch {
     return { title: 'Mock exam' };
   }
-  const title = formatMockExamName({
-    displayOrder: briefing.displayOrder,
-    stableFormId: briefing.stableFormId,
-    formId: briefing.formId,
-    rawTitle: briefing.title,
-  });
-  return { title };
 }
 
 export default async function MockExamBriefingPage(props: {
