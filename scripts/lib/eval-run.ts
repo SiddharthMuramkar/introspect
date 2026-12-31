@@ -10,6 +10,14 @@ import {
   type Tool,
 } from 'ai';
 import { z } from 'zod';
+import {
+  resolvePromptExamMeta,
+  type PromptExamInput,
+} from '../../src/lib/ai/prompt/exam-prompt-meta';
+import type { ExamCode } from '../../src/lib/content/exam-registry';
+import { MAX_TASK_STATEMENT_FILTER_LENGTH } from '../../src/lib/pinecone/client';
+import { PRODUCT_AREAS } from '../../src/lib/pinecone/corpus-manifest';
+import { parseExamOption } from './exam-cli';
 
 /**
  * Shared plumbing for the two manual evaluation scripts (`eval-tutor.ts`, `eval-debrief.ts`):
@@ -190,21 +198,51 @@ export async function collectReply(
 
 /**
  * Stands in for the production `search_docs` tool. The model sees the same name, description and
- * inputs, but a search always answers "use the evidence you have", as production does once its
- * searches are used up. That keeps both runs on the same sources.
+ * inputs for the active Exam, but a search always answers "use the evidence you have", as
+ * production does once its searches are used up. That keeps both runs on the same sources.
  */
-export function buildEvalSearchDocsTool(): Tool {
+export function buildEvalSearchDocsTool(exam?: ExamCode | PromptExamInput | string | null): Tool {
+  const promptInput: PromptExamInput =
+    typeof exam === 'string'
+      ? { examCode: parseExamOption(exam) }
+      : exam ?? { examCode: 'ccar-f' };
+  const meta = resolvePromptExamMeta(promptInput);
+  const examLabel = meta.isCcarF ? 'CCA-F' : `${meta.fullName} (${meta.blueprintLabel})`;
+  const orderedDomains = [...(meta.contract?.examDomains ?? [])].sort(
+    (a, b) => a.displayOrder - b.displayOrder || a.domainId.localeCompare(b.domainId)
+  );
+  const domainSummary =
+    orderedDomains.length > 0
+      ? ` Exam Domains: ${orderedDomains.map((d) => `${d.domainId} (${d.title})`).join(', ')}.`
+      : '';
+  const sampleSkillIds = (meta.contract?.taskStatements ?? [])
+    .slice(0, 3)
+    .map((ts) => ts.taskStatementId);
+  const skillSummary = meta.isCcarF
+    ? sampleSkillIds.length > 0
+      ? ` Filter by taskStatement using unprefixed IDs (e.g. ${sampleSkillIds.map((id) => `"${id}"`).join(', ')}).`
+      : ''
+    : sampleSkillIds.length > 0
+      ? ` Filter by taskStatement using prefixed skill IDs (e.g. ${sampleSkillIds.map((id) => `"${id}"`).join(', ')}).`
+      : ` Filter by taskStatement using prefixed skill IDs (e.g. "${meta.examCode}:1.1").`;
+  const description = `Hybrid search (2-clause dense + BM25 RRF) across the active curated ${examLabel} official documentation corpus.${domainSummary}${skillSummary} Returns passages, each with its [n].`;
+
+  const domainIds = orderedDomains.map((d) => d.domainId);
+  const examDomainSchema =
+    domainIds.length > 0
+      ? z.enum(domainIds as [string, ...string[]]).optional()
+      : meta.isCcarF
+        ? z.enum(['d1', 'd2', 'd3', 'd4', 'd5']).optional()
+        : z.string().trim().min(1).max(64).optional();
+
   const symbol = z.string().min(1).max(80);
   return tool({
-    description:
-      'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Returns verified [n] citations.',
+    description,
     inputSchema: z.object({
       query: z.string().min(2).max(300),
-      examDomain: z.enum(['d1', 'd2', 'd3', 'd4', 'd5']).optional(),
-      taskStatement: z.string().max(12).optional(),
-      productArea: z
-        .enum(['agent-sdk', 'claude-code', 'anthropic-api', 'mcp', 'exam-guide'])
-        .optional(),
+      examDomain: examDomainSchema,
+      taskStatement: z.string().trim().min(1).max(MAX_TASK_STATEMENT_FILTER_LENGTH).optional(),
+      productArea: z.enum(PRODUCT_AREAS).optional(),
       symbols: z.union([z.array(symbol).max(6), symbol]).optional(),
       topK: z.number().int().min(1).max(8).default(5),
     }),
@@ -261,6 +299,8 @@ export async function streamEvalReply(params: {
 /** Everything that must match before replies from two sittings may sit in one run file. */
 export interface EvalRunIdentity {
   evalName: 'tutor' | 'debrief';
+  /** Exam code the run evaluated; omitted in legacy files means `'ccar-f'`. */
+  exam?: ExamCode;
   label: string;
   mode: 'dry-run' | 'live';
   modelId: string;
@@ -281,6 +321,7 @@ export interface EvalRunHeader extends EvalRunIdentity {
 
 const IDENTITY_KEYS = [
   'evalName',
+  'exam',
   'label',
   'mode',
   'modelId',
@@ -342,7 +383,13 @@ export async function openRunFile<T extends { run: EvalRunHeader }>(params: {
     );
   }
   const existing = await readRunFile<T>(filePath, identity.evalName);
-  const changed = IDENTITY_KEYS.filter((key) => existing.run[key] !== identity[key]);
+  const normalizeIdentityValue = (
+    key: (typeof IDENTITY_KEYS)[number],
+    value: EvalRunIdentity[typeof key]
+  ) => (key === 'exam' ? (value ?? 'ccar-f') : value);
+  const changed = IDENTITY_KEYS.filter(
+    (key) => normalizeIdentityValue(key, existing.run[key]) !== normalizeIdentityValue(key, identity[key])
+  );
   if (changed.length > 0) {
     throw new Error(
       `Cannot resume ${filePath}: ${changed.join(', ')} changed since the run started. ` +

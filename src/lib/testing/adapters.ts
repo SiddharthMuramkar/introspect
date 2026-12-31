@@ -176,13 +176,41 @@ export function getPineconeAdapter(): PineconeTestAdapter | null {
 
 export function createInMemoryPineconeAdapter(
   fixtures: RetrievedChunk[],
-  options?: { namespace?: string }
+  options?: {
+    namespace?: string;
+    chunksByNamespace?: Record<string, RetrievedChunk[]>;
+  }
 ): PineconeTestAdapter {
   const defaultNamespace = options?.namespace ?? 'test-corpus-v1';
+  const namespaceMap = options?.chunksByNamespace
+    ? new Map<string, RetrievedChunk[]>(
+        Object.entries(options.chunksByNamespace).map(([ns, list]) => [ns, [...list]])
+      )
+    : null;
+  if (namespaceMap && fixtures.length > 0 && !namespaceMap.has(defaultNamespace)) {
+    namespaceMap.set(defaultNamespace, [...fixtures]);
+  }
+
+  const resolvePool = (
+    requestedNamespace?: string
+  ): { pool: RetrievedChunk[]; resolvedNamespace: string } => {
+    const resolvedNamespace = requestedNamespace ?? defaultNamespace;
+    if (namespaceMap) {
+      return {
+        pool: namespaceMap.get(resolvedNamespace) ?? [],
+        resolvedNamespace,
+      };
+    }
+    return {
+      pool: fixtures,
+      resolvedNamespace,
+    };
+  };
 
   return {
     async fetchCoreLessonSources(refs, fetchOpts) {
-      const matched = selectPreloadChunks(fixtures, refs, {
+      const { pool, resolvedNamespace } = resolvePool(fetchOpts?.namespace);
+      const matched = selectPreloadChunks(pool, refs, {
         maxChunks: fetchOpts?.maxChunks ?? DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
         taskStatementIds: fetchOpts?.taskStatementIds,
       });
@@ -190,14 +218,15 @@ export function createInMemoryPineconeAdapter(
       return {
         chunks: matched,
         pineconeMs: 1,
-        resolvedNamespace: fetchOpts?.namespace ?? defaultNamespace,
+        resolvedNamespace,
       };
     },
 
     async searchDocs(params: SearchDocsParams): Promise<SearchDocsResult> {
+      const { pool: nsPool, resolvedNamespace } = resolvePool(params.namespace);
       const needle = params.query.toLowerCase();
       const terms = needle.split(/\s+/).filter((t) => t.length >= 2);
-      const filtered = fixtures.filter((chunk) => {
+      const filtered = nsPool.filter((chunk) => {
         if (params.examDomain && !chunk.examDomains.includes(params.examDomain)) return false;
         if (params.taskStatement && !chunk.taskStatements.includes(params.taskStatement)) {
           return false;
@@ -220,7 +249,7 @@ export function createInMemoryPineconeAdapter(
           (params.symbols && params.symbols.length > 0)
       );
       const unscopedRetryUsed = hasFilter && filtered.length < 2;
-      const pool = unscopedRetryUsed ? fixtures : filtered;
+      const pool = unscopedRetryUsed ? nsPool : filtered;
 
       const scored = pool
         .map((chunk) => {
@@ -239,7 +268,7 @@ export function createInMemoryPineconeAdapter(
         rerankFallbackReason: null,
         unscopedRetryUsed,
         neighborExpansionCount: 0,
-        resolvedNamespace: params.namespace ?? defaultNamespace,
+        resolvedNamespace,
         mode: params.mode ?? 'rrf2',
       };
     },

@@ -35,6 +35,8 @@ import {
   type QuotaRejectionReason,
 } from '../../src/lib/limits/quotas';
 import { isApprovedCitationUrl } from '../../src/lib/pinecone/corpus-manifest';
+import { getExamRegistryEntry, type ExamCode } from '../../src/lib/content/exam-registry';
+import { parseExamOption } from './exam-cli';
 import { settingsThatFit, tierOfModel } from './tutor-policy';
 
 // ============================================================================
@@ -621,13 +623,14 @@ export interface CitationVerificationResult {
 
 export function verifyGroundedCitations(
   assistantText: string,
-  knownCitations: ReadonlyMap<number, CitationRecord>
+  knownCitations: ReadonlyMap<number, CitationRecord>,
+  examCode: ExamCode = 'ccar-f'
 ): CitationVerificationResult {
   const validIndices = new Set<number>();
   const unapprovedCitationUrls: string[] = [];
 
   for (const [idx, rec] of knownCitations.entries()) {
-    if (rec.citationUrl && isApprovedCitationUrl(rec.citationUrl)) {
+    if (rec.citationUrl && isApprovedCitationUrl(rec.citationUrl, examCode)) {
       validIndices.add(idx);
     } else {
       unapprovedCitationUrls.push(rec.citationUrl || `<empty citationUrl for [${idx}]>`);
@@ -777,6 +780,7 @@ export interface PreviewHttpClientOptions {
   baseUrl: string;
   auth: AuthProvider | null;
   scrubber: SecretScrubber;
+  exam?: string;
   bypassToken?: string;
   defaultTimeoutMs?: number;
   nowMs?: () => number;
@@ -788,6 +792,7 @@ export class PreviewHttpClient {
   public readonly baseUrl: string;
   public readonly origin: string;
   public readonly scrubber: SecretScrubber;
+  public readonly exam: ExamCode;
   private readonly auth: AuthProvider | null;
   private readonly bypassToken?: string;
   private readonly defaultTimeoutMs: number;
@@ -797,6 +802,7 @@ export class PreviewHttpClient {
   constructor(options: PreviewHttpClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.origin = new URL(this.baseUrl).origin;
+    this.exam = parseExamOption(options.exam);
     const isLoopback = isLoopbackPreviewUrl(this.baseUrl);
     this.tutorStartPacer = options.tutorStartPacer ?? (isLoopback ? null : new TutorStartPacer());
     if (!isLoopback && !this.origin.startsWith('https://')) {
@@ -939,39 +945,57 @@ export class PreviewHttpClient {
   }
 
   async getCourseHome() {
-    return this.jsonRequest<Record<string, unknown>>('/api/course/home', {
-      method: 'GET',
-      authenticated: true,
-    });
+    return this.jsonRequest<Record<string, unknown>>(
+      `/api/course/home?exam=${encodeURIComponent(this.exam)}`,
+      {
+        method: 'GET',
+        authenticated: true,
+      }
+    );
   }
 
   async getLessonSession(params?: { sessionId?: string; lessonId?: string }) {
     const qs = new URLSearchParams();
+    qs.set('exam', this.exam);
     if (params?.sessionId) qs.set('sessionId', params.sessionId);
     if (params?.lessonId) qs.set('lessonId', params.lessonId);
-    const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return this.jsonRequest<SessionStateResponse>(`/api/lesson/session${suffix}`, {
+    return this.jsonRequest<SessionStateResponse>(`/api/lesson/session?${qs.toString()}`, {
       method: 'GET',
       authenticated: true,
     });
   }
 
-  async patchSurfaceState(surfaceId: string, body: SurfaceStatePatchRequest) {
+  async patchSurfaceState(
+    surfaceId: string,
+    body: SurfaceStatePatchRequest & { exam?: string },
+    options?: { sessionKind?: 'lesson' | 'debrief' }
+  ) {
+    const payload =
+      options?.sessionKind === 'debrief' || 'exam' in body
+        ? body
+        : { ...body, exam: this.exam };
     return this.jsonRequest<SurfaceStatePatchResponse>(
       `/api/a2ui/surfaces/${encodeURIComponent(surfaceId)}/state`,
       {
         method: 'PATCH',
         authenticated: true,
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
       }
     );
   }
 
-  async callA2uiRpc(body: RpcRequest) {
+  async callA2uiRpc(
+    body: RpcRequest & { exam?: string },
+    options?: { sessionKind?: 'lesson' | 'debrief' }
+  ) {
+    const payload =
+      options?.sessionKind === 'debrief' || 'exam' in body
+        ? body
+        : { ...body, exam: this.exam };
     return this.jsonRequest<RpcResponse>('/api/a2ui/rpc', {
       method: 'POST',
       authenticated: true,
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     });
   }
 
@@ -1077,10 +1101,13 @@ export class PreviewHttpClient {
   }
 
   async getMocks() {
-    return this.jsonRequest<Record<string, unknown>>('/api/mocks', {
-      method: 'GET',
-      authenticated: true,
-    });
+    return this.jsonRequest<Record<string, unknown>>(
+      `/api/mocks?exam=${encodeURIComponent(this.exam)}`,
+      {
+        method: 'GET',
+        authenticated: true,
+      }
+    );
   }
 
   async getMockDetail(formId: string) {
@@ -1096,6 +1123,7 @@ export class PreviewHttpClient {
   async streamTutorTurn(
     body: TutorRequestBody | Record<string, unknown>,
     options?: {
+      sessionKind?: 'lesson' | 'debrief';
       timeoutMs?: number;
       knownCreateSurfaceById?: Map<string, Record<string, unknown>>;
       abortController?: AbortController;
@@ -1105,6 +1133,10 @@ export class PreviewHttpClient {
     let t0 = this.nowMs();
     const timeoutMs = options?.timeoutMs ?? 135_000;
     const knownSurfaces = options?.knownCreateSurfaceById ?? new Map<string, Record<string, unknown>>();
+    const requestPayload =
+      options?.sessionKind === 'debrief' || 'exam' in body
+        ? body
+        : { ...body, exam: this.exam };
 
     let ttftMs: number | null = null;
     let ttfcMs: number | null = null;
@@ -1138,7 +1170,7 @@ export class PreviewHttpClient {
           'content-type': 'application/json',
           accept: 'text/event-stream, application/json',
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(requestPayload),
       });
     } catch (err) {
       const fullTurnMs = Math.round((this.nowMs() - t0) * 10) / 10;
@@ -1699,8 +1731,12 @@ export async function verifyZeroModelAdjusters(
   const details: string[] = [];
   const failures: string[] = [];
 
-  // 1. Check rendered HTML pages (/course and /lessons/[lessonId])
-  for (const pagePath of ['/course', `/lessons/${encodeURIComponent(options.lessonId)}`]) {
+  // 1. Check rendered HTML pages (/course?exam=... and /lessons/[lessonId]?exam=...)
+  const examQuery = `exam=${encodeURIComponent(client.exam)}`;
+  for (const pagePath of [
+    `/course?${examQuery}`,
+    `/lessons/${encodeURIComponent(options.lessonId)}?${examQuery}`,
+  ]) {
     const res = await client.textRequest(pagePath, {
       method: 'GET',
       authenticated: true,
@@ -1730,13 +1766,14 @@ export async function verifyZeroModelAdjusters(
   }
 
   // 3. Spoofed POST /api/tutor probe: must strip/ignore or reject spoofed effort/model and stay on the turn-scoped policy ("none" for Lesson, never "max")
+  const spoofPrompt =
+    client.exam === 'ccar-f'
+      ? 'Pure lookup without opening a widget: briefly explain PreToolUse deterministic enforcement.'
+      : `Pure lookup without opening a widget: briefly explain one core exam concept from ${getExamRegistryEntry(client.exam).shortName}.`;
   const spoofTurn = await client.streamTutorTurn({
     sessionId: options.sessionId,
-    messages: [
-      makeUserUiMessage(
-        'Pure lookup without opening a widget: briefly explain PreToolUse deterministic enforcement.'
-      ),
-    ],
+    exam: client.exam,
+    messages: [makeUserUiMessage(spoofPrompt)],
     reasoningEffort: 'max',
     reasoning_effort: 'low',
     thinking: { type: 'enabled', effort: 'max' },
@@ -2015,19 +2052,25 @@ const PREFERRED_LESSON_ID = 'topic-1-3-lesson-3';
 const PREFERRED_TOPIC_TEST_FORM_ID = 'tt-1-3-end';
 const PREFERRED_MOCK_FORM_ID = 'mock-exam-1';
 
-export function discoverCourseTargets(homeData: Record<string, unknown> | null): {
+export function discoverCourseTargets(
+  homeData: Record<string, unknown> | null,
+  options?: {
+    exam?: string;
+    mocksData?: Record<string, unknown> | null;
+  }
+): {
   lessonId: string;
   topicTestFormId: string;
   mockFormId: string;
 } {
-  let lessonId: string = PREFERRED_LESSON_ID;
-  let topicTestFormId: string = PREFERRED_TOPIC_TEST_FORM_ID;
-  let mockFormId: string = PREFERRED_MOCK_FORM_ID;
-
+  const exam = parseExamOption(options?.exam);
   if (!homeData) {
-    return { lessonId, topicTestFormId, mockFormId };
+    throw new Error(
+      `Cannot discover course targets for exam "${exam}": Course Home payload is missing.`
+    );
   }
 
+  const preferAfTargets = exam === 'ccar-f';
   const domains = Array.isArray(homeData.examDomains)
     ? homeData.examDomains
     : Array.isArray(homeData.domains)
@@ -2048,11 +2091,11 @@ export function discoverCourseTargets(homeData: Record<string, unknown> | null):
         ? (topic.lessons as Array<Record<string, unknown>>)
         : [];
       for (const lesson of lessons) {
-        if (!lesson || typeof lesson.lessonId !== 'string') continue;
+        if (!lesson || typeof lesson.lessonId !== 'string' || !lesson.lessonId.trim()) continue;
         if (firstLessonId === null) {
           firstLessonId = lesson.lessonId;
         }
-        if (lesson.lessonId === PREFERRED_LESSON_ID) {
+        if (preferAfTargets && lesson.lessonId === PREFERRED_LESSON_ID) {
           hasPreferredLesson = true;
         }
       }
@@ -2060,41 +2103,55 @@ export function discoverCourseTargets(homeData: Record<string, unknown> | null):
         ? (topic.topicTests as Array<Record<string, unknown>>)
         : [];
       for (const test of tests) {
-        if (!test || typeof test.formId !== 'string') continue;
+        if (!test || typeof test.formId !== 'string' || !test.formId.trim()) continue;
         if (firstTopicTestFormId === null) {
           firstTopicTestFormId = test.formId;
         }
-        if (test.formId === PREFERRED_TOPIC_TEST_FORM_ID) {
+        if (preferAfTargets && test.formId === PREFERRED_TOPIC_TEST_FORM_ID) {
           hasPreferredTopicTest = true;
         }
       }
     }
   }
 
-  if (hasPreferredLesson) {
-    lessonId = PREFERRED_LESSON_ID;
-  } else if (firstLessonId !== null) {
-    lessonId = firstLessonId;
-  }
+  const lessonId = hasPreferredLesson ? PREFERRED_LESSON_ID : firstLessonId;
+  const topicTestFormId = hasPreferredTopicTest
+    ? PREFERRED_TOPIC_TEST_FORM_ID
+    : firstTopicTestFormId;
 
-  if (hasPreferredTopicTest) {
-    topicTestFormId = PREFERRED_TOPIC_TEST_FORM_ID;
-  } else if (firstTopicTestFormId !== null) {
-    topicTestFormId = firstTopicTestFormId;
-  }
-
-  const mocks = Array.isArray(homeData.mockExams)
+  const homeMocks = Array.isArray(homeData.mockExams)
     ? (homeData.mockExams as Array<Record<string, unknown>>)
     : [];
+  const fallbackMocks = Array.isArray(options?.mocksData?.mockExams)
+    ? (options?.mocksData?.mockExams as Array<Record<string, unknown>>)
+    : Array.isArray(options?.mocksData?.mocks)
+      ? (options?.mocksData?.mocks as Array<Record<string, unknown>>)
+      : [];
+  const mocks = homeMocks.length > 0 ? homeMocks : fallbackMocks;
   const publishedMock =
-    mocks.find((m) => m && m.isPublished !== false && m.formId === PREFERRED_MOCK_FORM_ID) ??
-    mocks.find((m) => m && m.isPublished !== false && typeof m.formId === 'string') ??
-    mocks[0];
-  if (publishedMock && typeof publishedMock.formId === 'string') {
-    mockFormId = publishedMock.formId;
+    (preferAfTargets
+      ? mocks.find((m) => m && m.isPublished !== false && m.formId === PREFERRED_MOCK_FORM_ID)
+      : undefined) ??
+    mocks.find((m) => m && m.isPublished !== false && typeof m.formId === 'string' && m.formId.trim()) ??
+    mocks.find((m) => m && typeof m.formId === 'string' && m.formId.trim());
+  const mockFormId =
+    publishedMock && typeof publishedMock.formId === 'string' ? publishedMock.formId : null;
+
+  const missing: string[] = [];
+  if (!lessonId) missing.push('lessonId');
+  if (!topicTestFormId) missing.push('topicTestFormId');
+  if (!mockFormId) missing.push('mockFormId');
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required course target(s) (${missing.join(', ')}) for exam "${exam}".`
+    );
   }
 
-  return { lessonId, topicTestFormId, mockFormId };
+  return {
+    lessonId: lessonId!,
+    topicTestFormId: topicTestFormId!,
+    mockFormId: mockFormId!,
+  };
 }
 
 export function mergeCitationsIntoMap(

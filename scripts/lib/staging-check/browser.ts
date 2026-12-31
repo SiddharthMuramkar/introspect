@@ -1,10 +1,13 @@
 import type { Browser, Page, Response as PageResponse } from '@playwright/test';
+import type { ExamCode } from '../../../src/lib/content/exam-registry';
+import { parseExamOption } from '../exam-cli';
 import { PreviewHttpClient, type ParsedTutorTurnResult, type SecretScrubber } from '../preview-harness';
 import { readTurnFacts, type ViewDriver } from './runner';
 
 export interface ViewBrowserOptions {
   browser: Browser;
   baseUrl: string;
+  exam?: ExamCode;
   bypassToken?: string;
   scrubber: SecretScrubber;
   signIn: (page: Page) => Promise<void>;
@@ -49,7 +52,8 @@ async function parsePageResponse(
     }
   }
   const { baseUrl, scrubber } = options;
-  return new RecordedClient({ baseUrl, scrubber, auth: null }).streamTutorTurn({});
+  const exam = parseExamOption(options.exam);
+  return new RecordedClient({ baseUrl, exam, scrubber, auth: null }).streamTutorTurn({});
 }
 
 declare global {
@@ -133,12 +137,15 @@ export async function openViewBrowser(options: ViewBrowserOptions): Promise<View
     }
     const page = await context.newPage();
     await options.signIn(page);
+    const exam = parseExamOption(options.exam);
 
     return {
       async runTurn(turn) {
         let press;
         if (turn.kind === 'show_another_way') {
-          await page.goto(`/lessons/${encodeURIComponent(turn.lessonId)}`);
+          await page.goto(
+            `/lessons/${encodeURIComponent(turn.lessonId)}?exam=${encodeURIComponent(exam)}`
+          );
           press = page.getByTestId('show-another-way-button');
         } else {
           await page.goto(`/attempts/${encodeURIComponent(turn.attemptId)}/debrief`);

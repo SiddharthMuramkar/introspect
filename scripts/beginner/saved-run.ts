@@ -85,6 +85,7 @@ export type GradeLine = z.infer<typeof GradeSchema>;
 /** Only what the comparison and the report use. */
 const RunInfoSchema = z.looseObject({
   runId: z.string(),
+  exam: z.string().optional(),
   startedAt: z.string(),
   git: z.looseObject({
     commit: z.string(),

@@ -22,13 +22,11 @@ import {
   resolveTutorTurnPolicy,
   type TutorReasoningEffort,
 } from '../src/lib/ai/lithosai';
+import type { ExamCode } from '../src/lib/content/exam-registry';
 import type { StoredMessageRow } from '../src/lib/db/tutor-sessions';
 import { buildDebriefSummaryDTO, selectDebriefItemsForAttempt } from '../src/lib/debrief';
-import {
-  DEBRIEF_EVAL_SET,
-  type DebriefEvalConversation,
-  type DebriefEvalTurnSpec,
-} from '../tests/debrief/debrief-eval-set';
+import type { ExamDebriefEvalConversation } from '../tests/ai/demo-f-eval-set';
+import { type DebriefEvalTurnSpec } from '../tests/debrief/debrief-eval-set';
 import {
   createStartPacer,
   buildEvalSearchDocsTool,
@@ -46,6 +44,8 @@ import {
   type EvalRunHeader,
   type EvalRunIdentity,
 } from './lib/eval-run';
+import { getRegisteredDebriefEvalSet } from './lib/eval-sets';
+import { parseExamOption, resolveRegisteredExamContract } from './lib/exam-cli';
 import { loadDotEnvDefaults } from './lib/load-dotenv';
 
 // ============================================================================
@@ -102,7 +102,7 @@ export interface DebriefTurnEvaluation {
 export interface DebriefConversationEvalResult {
   conversationId: string;
   title: string;
-  formKind: DebriefEvalConversation['formKind'];
+  formKind: ExamDebriefEvalConversation['formKind'];
   immutableSystemPromptBytes: number;
   prefixByteIdenticalAcrossTurns: boolean;
   /** False until every turn has a reply and every reply passes. */
@@ -135,6 +135,8 @@ export interface DebriefEvalSummaryMetrics {
 export interface DebriefEvalRunReport {
   schemaVersion: 1;
   issueRef: 'issue-111';
+  /** Exam code evaluated (omitted in legacy reports = `'ccar-f'`). */
+  exam?: ExamCode;
   run: EvalRunHeader;
   mode: 'dry-run' | 'live';
   label: string;
@@ -146,6 +148,7 @@ export interface DebriefEvalRunReport {
 }
 
 export interface DebriefEvalComparison {
+  exam?: ExamCode;
   beforeLabel: string;
   afterLabel: string;
   wordStats: {
@@ -184,7 +187,7 @@ export type DebriefGeneratedReply = Pick<EvalReply, 'text'> &
   };
 
 export type DebriefReplyGenerator = (params: {
-  conversation: DebriefEvalConversation;
+  conversation: ExamDebriefEvalConversation;
   turn: DebriefEvalTurnSpec;
   prompt: BuiltDebriefTurnPrompt;
 }) => Promise<DebriefGeneratedReply>;
@@ -337,7 +340,7 @@ function escapeRegExp(value: string): string {
 
 function collectForbiddenHits(
   replyText: string,
-  conversation: DebriefEvalConversation
+  conversation: ExamDebriefEvalConversation
 ): string[] {
   const hits: string[] = [];
   const pushUnique = (label: string) => {
@@ -407,12 +410,12 @@ function collectForbiddenHits(
 const QUESTION_LIST_RE =
   /\bquestions\s+#?\d{1,2}(?:\s*(?:,\s*and|,\s*or|,|&|\/|and|or)\s*(?:questions?\s+|Q)?#?\d{1,2}(?!\s+(?:more|other|misses|left)))*|\b(?:question\s+|Q)#?\d{1,2}\b/gi;
 
-function questionNumbersIn(text: string): number[] {
+function questionNumbersIn(text: string, maxQuestionNumber = 60): number[] {
   const found = new Set<number>();
   for (const m of text.matchAll(QUESTION_LIST_RE)) {
     for (const d of m[0].matchAll(/\d{1,2}/g)) {
       const n = Number.parseInt(d[0], 10);
-      if (n >= 1 && n <= 60) found.add(n);
+      if (n >= 1 && n <= maxQuestionNumber) found.add(n);
     }
   }
   return [...found];
@@ -439,9 +442,9 @@ const NEXT_OFFER_RE =
   /\b(?:next|move\s+(?:on|to)|jump\s+to|try|reread|review|ready|want\s+to|would\s+you\s+like|shall\s+we|should\s+we|how\s+about|look\s+at|tackle|go\s+(?:to|on)|continue)\b/i;
 
 /** True for a closing line that offers one question next: "Want to look at question 2?" */
-function isNextOffer(sentence: string): boolean {
+function isNextOffer(sentence: string, maxQuestionNumber = 60): boolean {
   if (!NEXT_OFFER_RE.test(sentence) || ASK_WHY_PATTERNS.some((re) => re.test(sentence))) return false;
-  const numbers = questionNumbersIn(sentence);
+  const numbers = questionNumbersIn(sentence, maxQuestionNumber);
   if (numbers.length <= 1) return true;
   // "question 2 or question 3?" is still one short offer. A list of explanations is not.
   return /\bor\b/i.test(sentence) && sentence.endsWith('?') && countWords(sentence) <= 20;
@@ -451,12 +454,18 @@ function isNextOffer(sentence: string): boolean {
  * The question numbers a reply actually discusses. Leaves out questions it only points at: ones it
  * says it is leaving, ones it says remain, and the one its last sentence offers next.
  */
-export function extractDiscussedQuestionNumbers(replyText: string): number[] {
+export function extractDiscussedQuestionNumbers(
+  replyText: string,
+  maxQuestionNumber = 60
+): number[] {
   const sentences = splitSentences(stripCode(replyText));
   const last = sentences[sentences.length - 1];
-  const body = sentences.length > 1 && isNextOffer(last) ? sentences.slice(0, -1) : sentences;
+  const body =
+    sentences.length > 1 && isNextOffer(last, maxQuestionNumber)
+      ? sentences.slice(0, -1)
+      : sentences;
   const text = POINTER_MENTIONS.reduce((acc, re) => acc.replace(re, ' '), body.join(' '));
-  return questionNumbersIn(text).sort((a, b) => a - b);
+  return questionNumbersIn(text, maxQuestionNumber).sort((a, b) => a - b);
 }
 
 const EVAL_OPEN_STOPWORDS = new Set([
@@ -595,7 +604,7 @@ export function evaluateDebriefReply(params: {
   openFilterChanged?: boolean;
   openFilterRefused?: boolean;
   turn: DebriefEvalTurnSpec;
-  conversation: DebriefEvalConversation;
+  conversation: ExamDebriefEvalConversation;
   previousAssistantReply?: string | null;
   projectedInputTokens?: number;
   compacted?: boolean;
@@ -702,7 +711,8 @@ export function evaluateDebriefReply(params: {
   });
 
   // 8. One question at a time, and the one the Learner asked for
-  const discussedQuestions = extractDiscussedQuestionNumbers(replyText);
+  const maxQuestionNumber = Math.max(60, conversation.results.totalItems || conversation.allItems.length);
+  const discussedQuestions = extractDiscussedQuestionNumbers(replyText, maxQuestionNumber);
   const expected = exp.expectedQuestionNumbers ?? [];
   const names = (numbers: readonly number[]) => numbers.map((n) => `Q${n}`).join(', ');
   const offTarget =
@@ -712,7 +722,7 @@ export function evaluateDebriefReply(params: {
   const learnerSaidNext = /\bnext\b/i.test(turn.userMessage) && turn.focusItemPosition == null;
   const repeated =
     learnerSaidNext && previousAssistantReply
-      ? extractDiscussedQuestionNumbers(previousAssistantReply).filter((n) =>
+      ? extractDiscussedQuestionNumbers(previousAssistantReply, maxQuestionNumber).filter((n) =>
           discussedQuestions.includes(n)
         )
       : [];
@@ -740,7 +750,7 @@ export function evaluateDebriefReply(params: {
   if (exp.expectSharedRootCause) {
     const namesCause = SHARED_CAUSE_PATTERNS.some((re) => re.test(prose));
     const namesPair =
-      questionNumbersIn(prose).filter((n) => expected.includes(n)).length >= 2 ||
+      questionNumbersIn(prose, maxQuestionNumber).filter((n) => expected.includes(n)).length >= 2 ||
       PAIR_WORDING_RE.test(prose);
     checks.push({
       id: 'shared_root_cause',
@@ -896,7 +906,7 @@ export function evaluateDebriefReply(params: {
 // ============================================================================
 
 export function buildConversationTurnPrompt(params: {
-  conversation: DebriefEvalConversation;
+  conversation: ExamDebriefEvalConversation;
   turnIndex: number;
   priorAssistantReplies: ReadonlyArray<string>;
 }): BuiltDebriefTurnPrompt {
@@ -915,17 +925,40 @@ export function buildConversationTurnPrompt(params: {
     );
   }
 
+  const examCode = parseExamOption(conversation.examCode);
+  const isNonCcarF = examCode !== 'ccar-f';
+  const contract = isNonCcarF ? resolveRegisteredExamContract(examCode) : null;
+  const hasScenarios = conversation.scenarios.length > 0;
+  const timeLimitMinutes =
+    conversation.timeLimitMinutes ?? contract?.mockShape.timeLimitMinutes ?? undefined;
+  const skillTitlesById = contract
+    ? Object.fromEntries(contract.taskStatements.map((ts) => [ts.taskStatementId, ts.title]))
+    : undefined;
+  const promptExamOptions = isNonCcarF
+    ? {
+        exam: contract ?? { examCode },
+        ...(skillTitlesById ? { skillTitlesById } : {}),
+        ...(timeLimitMinutes !== undefined ? { timeLimitMinutes } : {}),
+        hasScenarios,
+      }
+    : undefined;
+
   // Select the items again on every turn, as `hydrateDebriefContext` does in production, so that
   // a selection that depends on the focused question shows up as a changed prompt prefix.
   const { items: preloadedItems, triageSummaryLines, focusedItem } = selectDebriefItemsForAttempt({
     results: conversation.results,
     focusItemPosition: turn.focusItemPosition ?? null,
     mockMeta: conversation.mockMeta,
+    ...(isNonCcarF ? { examCode, timeLimitMinutes } : {}),
   });
   const debriefSummary = buildDebriefSummaryDTO(
     conversation.results,
     conversation.debriefSummary.recommendedLessons,
-    { mockMeta: conversation.mockMeta, preloadedItems }
+    {
+      mockMeta: conversation.mockMeta,
+      preloadedItems,
+      ...(isNonCcarF ? { examCode, timeLimitMinutes } : {}),
+    }
   );
   const immutableSystemPrompt = buildDebriefImmutableSystemPrompt({
     debriefSummary,
@@ -933,6 +966,7 @@ export function buildConversationTurnPrompt(params: {
     triageSummaryLines,
     preloadedCitations: conversation.preloadedCitations,
     outOfScopeRules: conversation.outOfScopeRules,
+    ...promptExamOptions,
   });
 
   // Build prior committed messages (user + assistant pairs) in StoredMessageRow shape
@@ -1011,6 +1045,7 @@ export function buildConversationTurnPrompt(params: {
     surfaceProjections: [],
     questionOnScreen,
     maxInputTokens: Math.floor((TUTOR_MAX_INPUT_TOKENS * 3) / 8),
+    ...promptExamOptions,
   });
 
   return {
@@ -1023,21 +1058,27 @@ export function buildConversationTurnPrompt(params: {
 
 /**
  * Fixture-backed read-only lazy-loader tools for live Mock Exam evaluation without Neon.
+ * Flat Mock Exams (`scenarios.length === 0`) omit `load_scenario_misses` and size
+ * `load_attempt_item` to the active Exam's item count (e.g. `1..70` / `0..69` on `demo-f`).
  */
 export function buildSyntheticMockEvalTools(
-  conversation: DebriefEvalConversation
+  conversation: ExamDebriefEvalConversation
 ): Record<string, Tool> {
   if (conversation.formKind !== 'mock_exam') return {};
 
   const scenarioById = new Map(conversation.scenarios.map((s) => [s.scenarioId, s]));
+  const totalItems = Math.max(
+    1,
+    conversation.results.totalItems || conversation.allItems.length || 60
+  );
+  const maxPosition = totalItems - 1;
 
-  return {
+  const tools: Record<string, Tool> = {
     load_attempt_item: tool({
-      description:
-        'Load a single pinned question from this synthetic Mock Exam attempt by questionNumber (1..60), itemPosition (0..59), or itemId.',
+      description: `Load a single pinned question from this synthetic Mock Exam attempt by questionNumber (1..${totalItems}), itemPosition (0..${maxPosition}), or itemId.`,
       inputSchema: z.object({
-        questionNumber: z.number().int().min(1).max(60).optional(),
-        itemPosition: z.number().int().min(0).max(59).optional(),
+        questionNumber: z.number().int().min(1).max(totalItems).optional(),
+        itemPosition: z.number().int().min(0).max(maxPosition).optional(),
         itemId: z.string().min(1).max(120).optional(),
       }),
       execute: async (input) => {
@@ -1060,13 +1101,15 @@ export function buildSyntheticMockEvalTools(
         return { ok: true, item, scenario };
       },
     }),
+  };
 
-    load_scenario_misses: tool({
-      description:
-        'Load a pinned Mock Exam Scenario brief and its missed/flagged questions by scenarioNumber (1..4) or scenarioId.',
+  if (conversation.scenarios.length > 0) {
+    const scenarioCount = conversation.scenarios.length;
+    tools.load_scenario_misses = tool({
+      description: `Load a pinned Mock Exam Scenario brief and its missed/flagged questions by scenarioNumber (1..${scenarioCount}) or scenarioId.`,
       inputSchema: z.object({
         scenarioId: z.string().min(1).max(120).optional(),
-        scenarioNumber: z.number().int().min(1).max(4).optional(),
+        scenarioNumber: z.number().int().min(1).max(scenarioCount).optional(),
         includeFlaggedCorrect: z.boolean().default(true),
       }),
       execute: async (input) => {
@@ -1088,8 +1131,10 @@ export function buildSyntheticMockEvalTools(
             : [],
         };
       },
-    }),
-  };
+    });
+  }
+
+  return tools;
 }
 
 // ============================================================================
@@ -1124,7 +1169,7 @@ const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, t
       system: prompt.immutableSystemPrompt,
       messages: await convertToModelMessages(prompt.compacted.promptMessages),
       tools: {
-        search_docs: buildEvalSearchDocsTool(),
+        search_docs: buildEvalSearchDocsTool(conversation.examCode ?? 'ccar-f'),
         ...buildSyntheticMockEvalTools(conversation),
       },
       maxSteps: TUTOR_MAX_STEPS,
@@ -1215,9 +1260,11 @@ export function summarizeEvalResults(
 }
 
 export interface RunDebriefEvalOptions {
+  /** Exam code to evaluate (default: `'ccar-f'`). */
+  exam?: ExamCode | string;
   mode?: 'dry-run' | 'live';
   label?: string;
-  conversations?: ReadonlyArray<DebriefEvalConversation>;
+  conversations?: ReadonlyArray<ExamDebriefEvalConversation>;
   ids?: ReadonlyArray<string>;
   generateReply?: DebriefReplyGenerator;
   /** Run file. It is saved after every reply. */
@@ -1229,17 +1276,18 @@ export interface RunDebriefEvalOptions {
 export async function runDebriefEval(
   options: RunDebriefEvalOptions = {}
 ): Promise<DebriefEvalRunReport> {
+  const exam = parseExamOption(options.exam);
   const mode = options.mode ?? 'dry-run';
   const label = options.label ?? (mode === 'live' ? 'unlabelled' : mode);
   const reasoningEffort = resolveTutorReasoningEffort('debrief');
+
+  const baseSet = options.conversations ?? getRegisteredDebriefEvalSet(exam);
 
   if (mode === 'live' && !options.generateReply && !process.env.LITHOSAI_API_KEY?.trim()) {
     throw new Error(
       'LITHOSAI_API_KEY is not set. Run with --mode dry-run to check the test set offline, or set the key to record live replies.'
     );
   }
-
-  const baseSet = options.conversations ?? DEBRIEF_EVAL_SET;
   const unknownIds = (options.ids ?? []).filter((id) => !baseSet.some((c) => c.id === id));
   if (unknownIds.length > 0) {
     throw new Error(`Unknown conversation id: ${unknownIds.join(', ')}`);
@@ -1259,6 +1307,7 @@ export async function runDebriefEval(
 
   const identity: EvalRunIdentity = {
     evalName: 'debrief',
+    exam,
     label,
     mode,
     modelId: resolveTutorTurnPolicy('debrief').modelId,
@@ -1304,6 +1353,7 @@ export async function runDebriefEval(
     return {
       schemaVersion: 1,
       issueRef: 'issue-111',
+      exam,
       run: { ...identity, status: complete ? 'complete' : 'in_progress', startedAt, updatedAt },
       mode,
       label,
@@ -1390,6 +1440,13 @@ export function compareDebriefEvalRuns(
   before: DebriefEvalRunReport,
   after: DebriefEvalRunReport
 ): DebriefEvalComparison {
+  const beforeExam = parseExamOption(before.run?.exam ?? before.exam);
+  const afterExam = parseExamOption(after.run?.exam ?? after.exam);
+  if (beforeExam !== afterExam) {
+    throw new Error(
+      `Cannot compare Debrief eval runs from different exams: before="${beforeExam}" vs after="${afterExam}".`
+    );
+  }
   const perCheckDeltas = {} as DebriefEvalComparison['perCheckDeltas'];
   for (const id of ALL_CHECK_IDS) {
     const b = before.metrics.checkPassRates[id]?.rate ?? null;
@@ -1420,6 +1477,7 @@ export function compareDebriefEvalRuns(
   }
 
   return {
+    exam: beforeExam,
     beforeLabel: before.label,
     afterLabel: after.label,
     wordStats: {
@@ -1451,6 +1509,8 @@ export function formatComparisonMarkdown(comparison: DebriefEvalComparison): str
   return [
     `# Debrief replies: ${c.beforeLabel} and ${c.afterLabel}`,
     '',
+    `- Exam: \`${c.exam ?? 'ccar-f'}\``,
+    '',
     `| Measure | ${c.beforeLabel} | ${c.afterLabel} |`,
     '|---|---:|---:|',
     `| Median words | ${c.wordStats.beforeMedian} | ${c.wordStats.afterMedian} |`,
@@ -1477,12 +1537,14 @@ export function formatComparisonMarkdown(comparison: DebriefEvalComparison): str
 
 export function formatEvalRunMarkdown(report: DebriefEvalRunReport): string {
   const m = report.metrics;
+  const examCode = parseExamOption(report.exam ?? report.run?.exam);
   const lines: string[] = [
     `# Debrief Eval Report (${report.label})`,
     '',
     ...(report.run.status === 'in_progress'
       ? ['**Unfinished run.** Continue it with --resume.', '']
       : []),
+    `- Exam: \`${examCode}\``,
     `- Mode: \`${report.mode}\``,
     `- Model: \`${report.modelId}\` | Reasoning effort: \`${report.reasoningEffort}\` (ADR-0007)`,
     `- Conversations: ${m.totalConversations} (${m.topicTestConversations} Topic Test, ${m.mockExamConversations} Mock Exam) | Turns: ${m.totalTurns}`,
@@ -1526,6 +1588,7 @@ export function formatEvalDebriefHelp(): string {
     'Manual Debrief evaluation for Issue #111 (not run in CI).',
     '',
     'Record a run:',
+    '  --exam <code>       Exam code to evaluate (default: ccar-f)',
     '  --mode <mode>       dry-run (default, calls no model) or live (needs LITHOSAI_API_KEY)',
     '  --label <name>      before or after',
     '  --out-json <path>   Run file: raw replies, word counts and time to first words. It is saved',
@@ -1564,12 +1627,13 @@ async function runCli(
   deps: { generateReply?: DebriefReplyGenerator }
 ): Promise<CliResult> {
   const { values, switches } = parseFlags(argv, {
-    values: ['--mode', '--label', '--ids', '--before', '--after', '--out-json', '--out-md'],
+    values: ['--exam', '--mode', '--label', '--ids', '--before', '--after', '--out-json', '--out-md'],
     switches: ['--compare', '--resume', '--help', '-h'],
   });
   if (switches.has('--help') || switches.has('-h')) {
     return { exitCode: 0, stdout: formatEvalDebriefHelp() };
   }
+  const exam = parseExamOption(values['--exam']);
   const outJson = values['--out-json'];
   const outMd = values['--out-md'];
 
@@ -1580,6 +1644,14 @@ async function runCli(
     }
     const before = await readRunFile<DebriefEvalRunReport>(beforePath, 'debrief');
     const after = await readRunFile<DebriefEvalRunReport>(afterPath, 'debrief');
+    if (values['--exam'] !== undefined) {
+      const beforeExam = parseExamOption(before.run.exam ?? before.exam);
+      if (beforeExam !== exam) {
+        throw new Error(
+          `--exam "${exam}" does not match saved Debrief run exam "${beforeExam}".`
+        );
+      }
+    }
     const comparison = compareDebriefEvalRuns(before, after);
     const markdown = formatComparisonMarkdown(comparison);
     if (outJson) await writeJsonAtomic(outJson, comparison);
@@ -1610,6 +1682,7 @@ async function runCli(
   }
 
   const report = await runDebriefEval({
+    exam,
     mode,
     label,
     ids,

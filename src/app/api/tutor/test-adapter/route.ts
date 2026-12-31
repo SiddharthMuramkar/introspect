@@ -58,6 +58,12 @@ const ChunkSchema = z.object({
   docTitle: z.string().min(1),
   citationUrl: z.string().min(1),
   docVersion: z.string().default('2026-12-23'),
+  examDomains: z.array(z.string().min(1)).optional(),
+  taskStatements: z.array(z.string().min(1)).optional(),
+  sourcePortal: z.string().min(1).optional(),
+  productArea: z.string().min(1).optional(),
+  scopeStatus: z.string().min(1).optional(),
+  symbols: z.array(z.string().min(1)).optional(),
 });
 
 const QuotaOverrideSchema = z
@@ -76,11 +82,36 @@ const ConfigureAdapterSchema = z.object({
   reset: z.boolean().optional(),
   namespace: z.string().default('ns-e2e-v1'),
   chunks: z.array(ChunkSchema).optional(),
+  chunksByNamespace: z.record(z.string().min(1), z.array(ChunkSchema)).optional(),
   replies: z.array(ScriptedReplySchema).optional(),
   fixedNowIso: z.string().datetime().nullable().optional(),
   deterministicShuffle: z.boolean().optional(),
   quotaOverride: QuotaOverrideSchema.nullable().optional(),
 });
+
+type InputChunk = z.infer<typeof ChunkSchema>;
+
+function normalizeTestAdapterChunk(c: InputChunk): RetrievedChunk {
+  return {
+    id: c.id,
+    score: null,
+    chunkText: c.chunkText,
+    headingPath: c.headingPath,
+    sectionKey: c.sectionKey,
+    docSlug: c.docSlug,
+    sourcePortal: c.sourcePortal ?? 'code_docs',
+    examDomains: c.examDomains ?? ['d1'],
+    taskStatements: c.taskStatements ?? ['1.4', '1.5'],
+    productArea: c.productArea ?? 'agent-sdk',
+    scopeStatus: c.scopeStatus ?? 'in_scope',
+    symbols: c.symbols ?? ['PreToolUse', 'PostToolUse'],
+    citationUrl: c.citationUrl,
+    docTitle: c.docTitle,
+    docVersion: c.docVersion,
+    chunkIndex: 0,
+    chunkCount: 1,
+  };
+}
 
 type ScriptedStep = z.infer<typeof ScriptedStepSchema>;
 
@@ -217,8 +248,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const { reset, namespace, chunks, replies, fixedNowIso, deterministicShuffle, quotaOverride } =
-    parsed.data;
+  const {
+    reset,
+    namespace,
+    chunks,
+    chunksByNamespace,
+    replies,
+    fixedNowIso,
+    deterministicShuffle,
+    quotaOverride,
+  } = parsed.data;
   if (reset) {
     resetAllTestAdapters();
     setTutorQuotaConfigOverrideForTests(null);
@@ -236,27 +275,22 @@ export async function POST(request: Request) {
     setTutorQuotaConfigOverrideForTests(quotaOverride);
   }
 
-  if (chunks) {
-    const normalized: RetrievedChunk[] = chunks.map((c) => ({
-      id: c.id,
-      score: null,
-      chunkText: c.chunkText,
-      headingPath: c.headingPath,
-      sectionKey: c.sectionKey,
-      docSlug: c.docSlug,
-      sourcePortal: 'code_docs',
-      examDomains: ['d1'],
-      taskStatements: ['1.4', '1.5'],
-      productArea: 'agent-sdk',
-      scopeStatus: 'in_scope',
-      symbols: ['PreToolUse', 'PostToolUse'],
-      citationUrl: c.citationUrl,
-      docTitle: c.docTitle,
-      docVersion: c.docVersion,
-      chunkIndex: 0,
-      chunkCount: 1,
-    }));
-    setPineconeAdapter(createInMemoryPineconeAdapter(normalized, { namespace }));
+  if (chunks || chunksByNamespace) {
+    const normalized: RetrievedChunk[] = chunks ? chunks.map(normalizeTestAdapterChunk) : [];
+    const normalizedByNamespace = chunksByNamespace
+      ? Object.fromEntries(
+          Object.entries(chunksByNamespace).map(([ns, list]) => [
+            ns,
+            list.map(normalizeTestAdapterChunk),
+          ])
+        )
+      : undefined;
+    setPineconeAdapter(
+      createInMemoryPineconeAdapter(normalized, {
+        namespace,
+        ...(normalizedByNamespace ? { chunksByNamespace: normalizedByNamespace } : {}),
+      })
+    );
   }
 
   if (replies && replies.length > 0) {
