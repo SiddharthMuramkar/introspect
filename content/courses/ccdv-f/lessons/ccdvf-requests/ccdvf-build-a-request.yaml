@@ -199,7 +199,7 @@ teaching_beats:
 
         First, the blocks in `content`. Claude may think before it answers, and its thinking comes in its own `thinking` block. So the number of blocks can change from reply to reply.
 
-        Second, the **stop reason**: the `stop_reason` field says why Claude stopped. You know `tool_use` and `end_turn`. Here are two more:
+        Second, the **stop reason**: the `stop_reason` field says why Claude stopped. You know `tool_use` and `end_turn`. You have also seen the names of these two:
 
         - `pause_turn`: Claude is using a tool that runs at Anthropic, such as web search, and isn't finished yet.
         - `model_context_window_exceeded`: the **context window** is full. It is the room for everything that Claude reads and writes in one request.

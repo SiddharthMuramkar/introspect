@@ -13,11 +13,15 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/server-tools"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
 tutor_notes: >
   Three decisions on three replies. 1: pick blocks by type, because a `thinking` block can come
   first, and by default its text is left out. 2: `pause_turn` during web search means that the
   reply goes back unchanged as an `assistant` message, with the same tools and no `user` message
-  after it. It can pause again, so the code needs a limit on repeats. 3:
+  after it. It can pause again, so the code needs a limit on repeats. If the reply
+  has a `container`, as with code execution, the code sends its ID back too. 3:
   `model_context_window_exceeded` means a cut-off reply. A higher `max_tokens` doesn't make the
   window bigger. Let the Learner choose before you explain a stop reason.
 stages:
@@ -59,14 +63,14 @@ stages:
     beat_id: beat_4_read_reply_blocks
     title: "Decision 2: A search that takes long"
     prompt_markdown: >
-      The next hiker asks, "Is the path over the pass open today?" Claude uses web search, a tool
+      The next hiker asks, "Is the mountain path open today?" Claude uses web search, a tool
       that runs at Anthropic. The reply holds a few search results and the text "I'll check one more
       page." Its stop reason is `pause_turn`. What should your code do?
     choices:
       - choice_id: send_back
         label: "Add the reply to `messages` unchanged, and send the request again with the same tools"
         consequence_markdown: >
-          Claude goes on from where it stopped. The hiker reads, "Yes, the pass is open, but there
+          Claude goes on from where it stopped. The hiker reads, "Yes, the path is open, but there
           is snow near the top." If the next reply says `pause_turn` too, your code does the same
           again, up to a limit that you set.
         tradeoff_note: "Don't add a `user` message after the reply. Claude is still in the middle of its answer."
