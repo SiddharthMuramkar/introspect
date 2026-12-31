@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Pool } from 'pg';
@@ -649,8 +652,9 @@ async function setDemoLiveSince(pool: Pool, liveSince: Date | null): Promise<voi
   );
 }
 
-describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy keys intact)', () => {
+describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (pinned to 0001–0036)', () => {
   let testDb: IsolatedTestDatabase;
+  let pre0037MigrationsDir: string;
   let prevDbUrl: string | undefined;
   let prevDbUnpooled: string | undefined;
   let prevAppOrigin: string | undefined;
@@ -660,13 +664,25 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
     prevDbUnpooled = process.env.DATABASE_URL_UNPOOLED;
     prevAppOrigin = process.env.APP_ORIGIN;
 
+    const migrationsRoot = path.resolve(process.cwd(), 'migrations');
+    pre0037MigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-209-pre-0037-'));
+    const files = (await fs.readdir(migrationsRoot)).filter(
+      (name) => name.endsWith('.sql') && name <= '0036_exam_scoped_daily_recall.sql'
+    );
+    for (const name of files) {
+      await fs.copyFile(path.join(migrationsRoot, name), path.join(pre0037MigrationsDir, name));
+    }
+
     testDb = await createIsolatedTestDatabase('recall_209_pre219');
     process.env.DATABASE_URL = testDb.connectionString;
     process.env.DATABASE_URL_UNPOOLED = testDb.connectionString;
     process.env.APP_ORIGIN = APP_ORIGIN;
 
     await closeDbPools();
-    await runMigrations({ connectionString: testDb.connectionString });
+    await runMigrations({
+      connectionString: testDb.connectionString,
+      migrationsDir: pre0037MigrationsDir,
+    });
 
     const pool = await getDbPool();
     clearImmutableReleaseCachesForTests(pool);
@@ -688,6 +704,7 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
     process.env.DATABASE_URL_UNPOOLED = prevDbUnpooled;
     process.env.APP_ORIGIN = prevAppOrigin;
     await testDb.drop();
+    await fs.rm(pre0037MigrationsDir, { recursive: true, force: true });
   });
 
   it('rolls back cleanly with RecallDailySessionConflictError (0 orphaned rows), returns HTTP 409 from GET /api/recall/session, and renders non-crashing /questions conflict view without naming the other exam', async () => {
@@ -860,7 +877,7 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
   });
 });
 
-describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and Exam B Tutor (post-#219 isolated DB)', () => {
+describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and Exam B Tutor (migrated DB 0001–0037)', () => {
   let testDb: IsolatedTestDatabase;
   let prevDbUrl: string | undefined;
   let prevDbUnpooled: string | undefined;
@@ -881,11 +898,6 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
 
     const pool = await getDbPool();
     clearImmutableReleaseCachesForTests(pool);
-    // Drop the two legacy single-exam keys ONLY on this isolated test DB to exercise simultaneous multi-exam sets
-    await pool.query(
-      `ALTER TABLE recall_daily_sessions DROP CONSTRAINT recall_daily_sessions_learner_id_local_date_key`
-    );
-    await pool.query(`DROP INDEX uq_tutor_sessions_learner_recall_date`);
 
     await seedTwoExams(pool, { demoLive: true });
     setDeterministicShuffleForTests(true);

@@ -8,6 +8,7 @@ import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helper
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
 const MIGRATION_0036 = '0036_exam_scoped_daily_recall.sql';
+const MIGRATION_0037 = '0037_drop_legacy_single_exam_keys.sql';
 const LOCK_NOT_AVAILABLE = '55P03';
 const UNIQUE_VIOLATION = '23505';
 const NOT_NULL_VIOLATION = '23502';
@@ -35,20 +36,25 @@ describe('migration 0036: exam-scoped recall_daily_sessions and recall_learner_s
   let db: IsolatedTestDatabase;
   let priorMigrationsDir: string;
   let targetMigrationsDir: string;
+  let post0037MigrationsDir: string;
   let client: Client;
   let blocker: Client;
 
   beforeAll(async () => {
     priorMigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-pre-0036-'));
     targetMigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-0036-'));
-    const files = (await fs.readdir(MIGRATIONS_DIR)).filter(
-      (name) => name.endsWith('.sql') && name <= MIGRATION_0036
+    post0037MigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-0036-to-0037-'));
+    const allUpTo0037 = (await fs.readdir(MIGRATIONS_DIR)).filter(
+      (name) => name.endsWith('.sql') && name <= MIGRATION_0037
     );
-    for (const name of files) {
+    for (const name of allUpTo0037) {
       const source = path.join(MIGRATIONS_DIR, name);
-      await fs.copyFile(source, path.join(targetMigrationsDir, name));
-      if (name !== MIGRATION_0036) {
-        await fs.copyFile(source, path.join(priorMigrationsDir, name));
+      await fs.copyFile(source, path.join(post0037MigrationsDir, name));
+      if (name <= MIGRATION_0036) {
+        await fs.copyFile(source, path.join(targetMigrationsDir, name));
+        if (name !== MIGRATION_0036) {
+          await fs.copyFile(source, path.join(priorMigrationsDir, name));
+        }
       }
     }
   });
@@ -56,6 +62,7 @@ describe('migration 0036: exam-scoped recall_daily_sessions and recall_learner_s
   afterAll(async () => {
     await fs.rm(priorMigrationsDir, { recursive: true, force: true });
     await fs.rm(targetMigrationsDir, { recursive: true, force: true });
+    await fs.rm(post0037MigrationsDir, { recursive: true, force: true });
   });
 
   beforeEach(async () => {
@@ -253,13 +260,12 @@ describe('migration 0036: exam-scoped recall_daily_sessions and recall_learner_s
       constraint: 'uq_tutor_sessions_learner_recall_date',
     });
 
-    // Drop the two legacy keys on this isolated DB (simulating #219) and verify
-    // two exams on the same local_date succeed while duplicate (learner, exam, date) fails.
-    await client.query(
-      `ALTER TABLE recall_daily_sessions
-         DROP CONSTRAINT recall_daily_sessions_learner_id_local_date_key`
-    );
-    await client.query(`DROP INDEX uq_tutor_sessions_learner_recall_date`);
+    // Once migration 0037 drops the two legacy keys, two exams on the same local_date
+    // succeed while duplicate (learner, exam, date) fails via 0036's exam-scoped index.
+    await runMigrations({
+      connectionString: db.connectionString,
+      migrationsDir: post0037MigrationsDir,
+    });
 
     await client.query(
       `INSERT INTO tutor_sessions (

@@ -1637,16 +1637,6 @@ describe('demo-f mixed-exam integration journey on local Postgres (#214)', () =>
 
     pool = await getDbPool();
 
-    // Temporary test-DB workaround until #219 ships migration 0037:
-    // Drop ONLY the 3 legacy single-exam keys inside this isolated local Postgres test DB so
-    // concurrent Architect Foundations and demo-f Fix Rounds and daily sets run together.
-    await pool.query(`
-      DROP INDEX IF EXISTS fix_rounds_one_open_per_learner_idx;
-      DROP INDEX IF EXISTS uq_tutor_sessions_learner_recall_date;
-      ALTER TABLE recall_daily_sessions
-        DROP CONSTRAINT IF EXISTS recall_daily_sessions_learner_id_local_date_key;
-    `);
-
     clock = createMutableClock('2026-12-30T14:00:00Z');
     setServerClock(clock);
     setDeterministicShuffleForTests(true);

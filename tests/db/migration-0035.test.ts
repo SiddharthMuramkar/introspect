@@ -8,6 +8,7 @@ import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helper
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'migrations');
 const MIGRATION_0035 = '0035_exam_scoped_progress_and_fix_rounds.sql';
+const MIGRATION_0037 = '0037_drop_legacy_single_exam_keys.sql';
 const LOCK_NOT_AVAILABLE = '55P03';
 const UNIQUE_VIOLATION = '23505';
 const NOT_NULL_VIOLATION = '23502';
@@ -34,20 +35,25 @@ describe('migration 0035: exam-scoped fix_rounds, turns, and lesson_progress.wor
   let db: IsolatedTestDatabase;
   let priorMigrationsDir: string;
   let targetMigrationsDir: string;
+  let post0037MigrationsDir: string;
   let client: Client;
   let blocker: Client;
 
   beforeAll(async () => {
     priorMigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-pre-0035-'));
     targetMigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-0035-'));
-    const files = (await fs.readdir(MIGRATIONS_DIR)).filter(
-      (name) => name.endsWith('.sql') && name <= MIGRATION_0035
+    post0037MigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-0035-to-0037-'));
+    const allUpTo0037 = (await fs.readdir(MIGRATIONS_DIR)).filter(
+      (name) => name.endsWith('.sql') && name <= MIGRATION_0037
     );
-    for (const name of files) {
+    for (const name of allUpTo0037) {
       const source = path.join(MIGRATIONS_DIR, name);
-      await fs.copyFile(source, path.join(targetMigrationsDir, name));
-      if (name !== MIGRATION_0035) {
-        await fs.copyFile(source, path.join(priorMigrationsDir, name));
+      await fs.copyFile(source, path.join(post0037MigrationsDir, name));
+      if (name <= MIGRATION_0035) {
+        await fs.copyFile(source, path.join(targetMigrationsDir, name));
+        if (name !== MIGRATION_0035) {
+          await fs.copyFile(source, path.join(priorMigrationsDir, name));
+        }
       }
     }
   });
@@ -55,6 +61,7 @@ describe('migration 0035: exam-scoped fix_rounds, turns, and lesson_progress.wor
   afterAll(async () => {
     await fs.rm(priorMigrationsDir, { recursive: true, force: true });
     await fs.rm(targetMigrationsDir, { recursive: true, force: true });
+    await fs.rm(post0037MigrationsDir, { recursive: true, force: true });
   });
 
   beforeEach(async () => {
@@ -276,9 +283,12 @@ describe('migration 0035: exam-scoped fix_rounds, turns, and lesson_progress.wor
       constraint: 'fix_rounds_one_open_per_learner_idx',
     });
 
-    // Once legacy key drops on an isolated DB (simulating #219), two exams can each hold
-    // an open Fix Round simultaneously, while a second open round for the SAME exam is rejected.
-    await client.query(`DROP INDEX fix_rounds_one_open_per_learner_idx`);
+    // Once migration 0037 drops the legacy key, two exams can each hold an open Fix Round
+    // simultaneously, while a second open round for the SAME exam is rejected by 0035's index.
+    await runMigrations({
+      connectionString: db.connectionString,
+      migrationsDir: post0037MigrationsDir,
+    });
 
     await client.query(
       `INSERT INTO fix_rounds (
