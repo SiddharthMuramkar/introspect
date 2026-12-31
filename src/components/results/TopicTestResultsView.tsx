@@ -23,6 +23,8 @@ import {
   getMasteryTextClass,
   getScoreTextClass,
 } from '@/lib/ui/score-bands';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { attemptCourseBackHref } from '@/lib/course/exam-urls';
 import {
   formatExamObjectiveLabel,
   sanitizeHumanTitle,
@@ -39,6 +41,9 @@ import {
 export interface TopicTestResultsViewProps {
   results: AttemptResultsDTO;
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  isCourseOpen?: boolean;
   /** Optional server-provided Fix Round summary for eligible Topic Tests. */
   fixRoundSummary?: TopicTestFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
@@ -137,6 +142,9 @@ function MasteryDeltaRow({
 export function TopicTestResultsView({
   results,
   learnerEmail,
+  examCode = null,
+  showExamParam = false,
+  isCourseOpen: isCourseOpenProp,
   fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
@@ -196,7 +204,14 @@ export function TopicTestResultsView({
     [visibleItems]
   );
 
-  const isCourseOpen = results.isCourseOpen !== false;
+  const isCourseOpen = isCourseOpenProp ?? results.isCourseOpen !== false;
+  const resolvedExam: ExamCode = examCode ?? (results.examId as ExamCode | undefined) ?? 'ccar-f';
+  const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen);
+  const courseHref = attemptCourseBackHref({
+    exam: resolvedExam,
+    showExamParam: Boolean(showExamParam),
+    isCourseOpen,
+  });
   const hasEligibleFixRound =
     isCourseOpen && Boolean(fixRoundSummary?.eligible && fixRoundSummary.steps.length > 0);
   const fixRoundState = hasEligibleFixRound ? (fixRoundSummary?.round ?? null) : null;
@@ -273,7 +288,7 @@ export function TopicTestResultsView({
     [fixRoundPrimaryTarget, results.attemptId, router]
   );
 
-  const primaryCtaHref = !isCourseOpen ? '/course' : (results.topicUrl ?? results.returnUrl);
+  const primaryCtaHref = !isCourseOpen ? courseHref : (results.topicUrl ?? results.returnUrl);
   const primaryCtaLabel = !isCourseOpen
     ? 'Back to course'
     : results.topicUrl
@@ -320,7 +335,11 @@ export function TopicTestResultsView({
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learnerEmail} />
+      <TopNav
+        learnerEmail={learnerEmail}
+        examCode={resolvedExam}
+        showExamParam={effectiveShowExamParam}
+      />
 
       <main
         id="main-content"
@@ -333,7 +352,7 @@ export function TopicTestResultsView({
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
+              <Link href={courseHref} className="hover:text-ink hover:underline underline-offset-4">
                 Course
               </Link>
             </li>
@@ -541,7 +560,7 @@ export function TopicTestResultsView({
                     </Link>
                   )}
                   <Link
-                    href="/course"
+                    href={courseHref}
                     data-testid="results-course-home-link"
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
@@ -556,7 +575,7 @@ export function TopicTestResultsView({
                   className="flex flex-wrap items-center gap-x-5"
                 >
                   <Link
-                    href="/course"
+                    href={courseHref}
                     data-testid="results-primary-cta"
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >

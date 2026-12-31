@@ -3,7 +3,10 @@ import {
   formatFixProgressLabel,
   getActiveFixRoundForLearner,
 } from '@/lib/assessments/fix-rounds';
-import { loadTeachingStepResolver } from '@/lib/assessments/grading';
+import {
+  loadSharedLessonIdsForExam,
+  loadTeachingStepResolver,
+} from '@/lib/assessments/grading';
 import { selectMostMissedTeachingStep } from '@/lib/assessments/teaching-steps';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -63,6 +66,18 @@ import {
   resolveExamCodeFromOutline,
   resolveExamContractForCourse,
 } from './exam-meta';
+import {
+  attemptDebriefHref,
+  attemptHref,
+  attemptResultsHref,
+  courseHomeHref,
+  lessonHref,
+  mockBriefingHref,
+  mocksIndexHref,
+  shouldShowExamParam,
+  topicHref,
+  topicTestBriefingHref,
+} from './exam-urls';
 import {
   compareTopicTestsForDisplay,
   formatActiveAttemptPlainTitle,
@@ -384,6 +399,8 @@ export interface ResolvePrimaryActionInput {
   examCode?: ExamCode;
   openExamCount?: number;
   requestedOpenExam?: boolean;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   topicStudyOrder?: readonly string[] | null;
   contractDomainCount?: number;
   fallbackMockQuestionCount?: number;
@@ -409,9 +426,18 @@ const NON_CCARF_DEFAULT_MOCK_DESCRIPTION =
 
 function resolveLessonQuizReviewMeta(
   lessonId: string,
-  row: RawLearnerLessonProgressRow | undefined
+  row: RawLearnerLessonProgressRow | undefined,
+  linkOptions?: {
+    exam?: ExamCode;
+    showExamParam?: boolean;
+    isSharedLesson?: boolean;
+  }
 ): { quizNeedsReview: boolean; href: string } {
-  const baseHref = `/lessons/${encodeURIComponent(lessonId)}`;
+  const baseHref = lessonHref(lessonId, {
+    exam: linkOptions?.exam,
+    showExamParam: linkOptions?.showExamParam,
+    isSharedLesson: linkOptions?.isSharedLesson,
+  });
   if (!row || row.status !== 'completed') {
     return { quizNeedsReview: false, href: baseHref };
   }
@@ -438,7 +464,14 @@ function resolveLessonQuizReviewMeta(
     }
   }
   const href =
-    missedBeats.length > 0 ? `${baseHref}?step=${missedBeats[0] + 1}` : baseHref;
+    missedBeats.length > 0
+      ? lessonHref(lessonId, {
+          exam: linkOptions?.exam,
+          showExamParam: linkOptions?.showExamParam,
+          isSharedLesson: linkOptions?.isSharedLesson,
+          stepNumber: missedBeats[0] + 1,
+        })
+      : baseHref;
   return { quizNeedsReview: true, href };
 }
 
@@ -461,7 +494,13 @@ async function summarizeSubmittedTopicTests(
   }>,
   activeReleaseId: string | null | undefined,
   outline: CourseOutlineDTO | null,
-  topicStudyOrder?: readonly string[] | null
+  topicStudyOrder?: readonly string[] | null,
+  stepLinkOptions?: {
+    exam?: ExamCode;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): Promise<{
   completedTopicTestFormIds: Set<string>;
   latestTopicTestAccuracyByFormId: Map<string, number | null>;
@@ -520,7 +559,8 @@ async function summarizeSubmittedTopicTests(
       db,
       below80Attempts,
       activeReleaseId,
-      buildLessonOrderByIdFromOutline(outline, topicStudyOrder)
+      buildLessonOrderByIdFromOutline(outline, topicStudyOrder),
+      stepLinkOptions
     );
     for (const att of below80Attempts) {
       const step = stepByAttemptId.get(att.attemptId) ?? null;
@@ -962,7 +1002,8 @@ function pickWeakestExamDomainForPolish(
 function buildPostMocksPolishAction(
   examDomains: readonly CourseHomeExamDomainDTO[],
   mockExams: readonly CourseHomeMockExamDTO[],
-  topicStudyOrder?: readonly string[] | null
+  topicStudyOrder?: readonly string[] | null,
+  options?: { examCode?: ExamCode; showExamParam?: boolean }
 ): CourseHomePrimaryActionDTO {
   const weakest = pickWeakestExamDomainForPolish(examDomains, mockExams);
   const rankMap = buildTopicStudyRankMap(topicStudyOrder);
@@ -1035,7 +1076,10 @@ function buildPostMocksPolishAction(
       headline: weakestDomainTitle,
       description: 'Your lowest score so far',
       ctaLabel: 'Open mock exams',
-      ctaHref: '/mocks',
+      ctaHref: mocksIndexHref({
+        exam: options?.examCode ?? 'ccar-f',
+        showExamParam: Boolean(options?.showExamParam),
+      }),
       lessonId: null,
       topicId: null,
       attemptId: null,
@@ -1051,7 +1095,12 @@ function buildPostMocksPolishAction(
     headline: practiceTargetTitle ?? 'Mock exams',
     description: 'Your lowest score so far',
     ctaLabel: 'Open mock exams',
-    ctaHref: practiceTarget ? practiceTarget.href : '/mocks',
+    ctaHref: practiceTarget
+      ? practiceTarget.href
+      : mocksIndexHref({
+          exam: options?.examCode ?? 'ccar-f',
+          showExamParam: Boolean(options?.showExamParam),
+        }),
     lessonId: null,
     topicId: null,
     attemptId: null,
@@ -1118,7 +1167,12 @@ function applyActiveFixRound(
 function buildContinueLessonPrimaryAction(
   entry: InProgressLessonRecencyEntry,
   examDomains: readonly CourseHomeExamDomainDTO[],
-  topicStudyOrder?: readonly string[] | null
+  topicStudyOrder?: readonly string[] | null,
+  linkOptions?: {
+    examCode?: ExamCode;
+    showExamParam?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): CourseHomePrimaryActionDTO {
   const orderedLessons = collectOrderedCourseLessons(examDomains, topicStudyOrder);
   const totalLessons = orderedLessons.length;
@@ -1157,7 +1211,13 @@ function buildContinueLessonPrimaryAction(
     headline: lessonTitle,
     description,
     ctaLabel: 'Continue lesson',
-    ctaHref: `/lessons/${encodeURIComponent(entry.lessonId)}`,
+    ctaHref: matched
+      ? matched.lesson.href
+      : lessonHref(entry.lessonId, {
+          exam: linkOptions?.examCode ?? 'ccar-f',
+          showExamParam: Boolean(linkOptions?.showExamParam),
+          isSharedLesson: Boolean(linkOptions?.sharedLessonIds?.has(entry.lessonId)),
+        }),
     lessonId: entry.lessonId,
     topicId: resolvedTopicId,
     attemptId: null,
@@ -1264,13 +1324,22 @@ export function resolveCourseHomePrimaryAction(
         })[0] ?? null
     : null;
 
+  const showExamParam =
+    input.showExamParam ?? shouldShowExamParam(input.openExamCount ?? 1);
+  const continueLinkOptions = {
+    examCode: input.examCode ?? 'ccar-f',
+    showExamParam,
+    sharedLessonIds: input.sharedLessonIds,
+  };
+
   // 2. Round of fixes (#165)
   if (input.activeFixRound) {
     const underlying = workedToday
       ? buildContinueLessonPrimaryAction(
           workedToday,
           input.examDomains,
-          input.topicStudyOrder
+          input.topicStudyOrder,
+          continueLinkOptions
         )
       : fallbackPrimaryAction;
     return applyActiveFixRound(underlying, input.activeFixRound);
@@ -1281,7 +1350,8 @@ export function resolveCourseHomePrimaryAction(
     return buildContinueLessonPrimaryAction(
       workedToday,
       input.examDomains,
-      input.topicStudyOrder
+      input.topicStudyOrder,
+      continueLinkOptions
     );
   }
 
@@ -1311,6 +1381,8 @@ function resolveFallbackCourseHomePrimaryAction(
   } = input;
 
   const effectiveExamCode: ExamCode = rawExamCode ?? 'ccar-f';
+  const showExamParam =
+    input.showExamParam ?? shouldShowExamParam(input.openExamCount ?? 1);
   const fallbackContract = resolveExamContractForCourse(effectiveExamCode);
 
   const orderedMocks = [...mockExams].sort((a, b) => a.displayOrder - b.displayOrder);
@@ -1356,7 +1428,7 @@ function resolveFallbackCourseHomePrimaryAction(
       headline: formattedTitle,
       description,
       ctaLabel: isMock ? 'Resume mock exam' : 'Resume topic test',
-      ctaHref: `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
+      ctaHref: attemptHref(activeAttempt.attemptId),
       lessonId: null,
       topicId: resolvedTopicId,
       attemptId: activeAttempt.attemptId,
@@ -1371,7 +1443,12 @@ function resolveFallbackCourseHomePrimaryAction(
     return buildContinueLessonPrimaryAction(
       inProgressLessonsByRecency[0],
       examDomains,
-      topicStudyOrder
+      topicStudyOrder,
+      {
+        examCode: effectiveExamCode,
+        showExamParam,
+        sharedLessonIds: input.sharedLessonIds,
+      }
     );
   }
 
@@ -1707,7 +1784,10 @@ function resolveFallbackCourseHomePrimaryAction(
     }
 
     // Priority 7: Weakest Topic after all published Mock Exams
-    return buildPostMocksPolishAction(examDomains, publishedMocks, topicStudyOrder);
+    return buildPostMocksPolishAction(examDomains, publishedMocks, topicStudyOrder, {
+      examCode: effectiveExamCode,
+      showExamParam,
+    });
   };
 
   // Mastering every Exam Domain skips any Lessons left.
@@ -1736,7 +1816,7 @@ function resolveFallbackCourseHomePrimaryAction(
         headline: 'Your course',
         description: 'Lessons will appear here once published',
         ctaLabel: 'Open course',
-        ctaHref: '/course',
+        ctaHref: courseHomeHref({ exam: effectiveExamCode, showExamParam }),
         lessonId: null,
         topicId: null,
         attemptId: null,
@@ -1809,7 +1889,10 @@ function resolveFallbackCourseHomePrimaryAction(
 
   // If all active Lessons are completed AND all published Mock Exams have first attempts, run Priority 7
   if (allMocksCompleted) {
-    return buildPostMocksPolishAction(examDomains, publishedMocks, topicStudyOrder);
+    return buildPostMocksPolishAction(examDomains, publishedMocks, topicStudyOrder, {
+      examCode: effectiveExamCode,
+      showExamParam,
+    });
   }
 
   // All active Lessons completed while at least one Topic Test remains untaken
@@ -1905,7 +1988,7 @@ function resolveFallbackCourseHomePrimaryAction(
     headline: 'Your course',
     description: 'Open the course to see what is available',
     ctaLabel: 'Open course',
-    ctaHref: '/course',
+    ctaHref: courseHomeHref({ exam: effectiveExamCode, showExamParam }),
     lessonId: null,
     topicId: null,
     attemptId: null,
@@ -1947,7 +2030,13 @@ async function loadMostMissedStepByAttemptId(
   db: DbQueryable,
   attempts: ReadonlyArray<{ attemptId: string; pinnedContentReleaseId: string }>,
   activeContentReleaseId: string | null | undefined,
-  lessonOrderById?: ReadonlyMap<string, number>
+  lessonOrderById?: ReadonlyMap<string, number>,
+  stepLinkOptions?: {
+    exam?: ExamCode;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): Promise<Map<string, ResultsTeachingStepDTO | null>> {
   const result = new Map<string, ResultsTeachingStepDTO | null>();
   if (attempts.length === 0) return result;
@@ -2012,6 +2101,16 @@ async function loadMostMissedStepByAttemptId(
       pinnedReleaseId,
       targetReleaseId: activeContentReleaseId ?? pinnedReleaseId,
       rawRefs,
+      ...(stepLinkOptions?.exam !== undefined ? { exam: stepLinkOptions.exam } : {}),
+      ...(stepLinkOptions?.showExamParam !== undefined
+        ? { showExamParam: stepLinkOptions.showExamParam }
+        : {}),
+      ...(stepLinkOptions?.isCourseOpen !== undefined
+        ? { isCourseOpen: stepLinkOptions.isCourseOpen }
+        : {}),
+      ...(stepLinkOptions?.sharedLessonIds !== undefined
+        ? { sharedLessonIds: stepLinkOptions.sharedLessonIds }
+        : {}),
     });
     resolverByRelease.set(pinnedReleaseId, resolver);
   }
@@ -2191,7 +2290,12 @@ export function buildMergedExamDomains(
   latestTopicTestAccuracyByFormId: ReadonlyMap<string, number | null>,
   mostMissedStepByFormId: ReadonlyMap<string, ResultsTeachingStepDTO | null>,
   openedReviewStepFormIds: ReadonlySet<string> = new Set<string>(),
-  options?: { examCode?: ExamCode; contract?: ExamContract | null }
+  options?: {
+    examCode?: ExamCode;
+    contract?: ExamContract | null;
+    showExamParam?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): CourseHomeExamDomainDTO[] {
   const effectiveExamCode: ExamCode =
     options?.examCode ?? resolveExamCodeFromOutline(outline) ?? 'ccar-f';
@@ -2219,7 +2323,11 @@ export function buildMergedExamDomains(
       const lessons: CourseHomeTopicLessonSummaryDTO[] = topic.lessons.map((lesson) => {
         const row = progressByLessonId.get(lesson.lessonId);
         const status: LessonCompletionStatus = row?.status ?? 'not_started';
-        const reviewMeta = resolveLessonQuizReviewMeta(lesson.lessonId, row);
+        const reviewMeta = resolveLessonQuizReviewMeta(lesson.lessonId, row, {
+          exam: effectiveExamCode,
+          showExamParam: options?.showExamParam,
+          isSharedLesson: Boolean(options?.sharedLessonIds?.has(lesson.lessonId)),
+        });
         return {
           lessonId: lesson.lessonId,
           title: sanitizeHumanTitle(lesson.title, 'Lesson', {
@@ -2267,7 +2375,7 @@ export function buildMergedExamDomains(
           afterLessonId: tt.afterLessonId ?? null,
           displayOrder: tt.displayOrder,
           itemCount: tt.itemCount,
-          href: `/topics/${encodeURIComponent(topic.topicId)}/tests/${encodeURIComponent(tt.formId)}`,
+          href: topicTestBriefingHref(topic.topicId, tt.formId),
           unlocked: true,
           completed: isCompleted,
           latestAccuracyPct,
@@ -2298,7 +2406,7 @@ export function buildMergedExamDomains(
         topicTestCount: topicTests.length,
         hasSplitTopicTests:
           topicTests.length > 1 || topicTests.some((t) => t.formRole === 'mid_topic'),
-        href: `/topics/${encodeURIComponent(topic.topicId)}`,
+        href: topicHref(topic.topicId),
         unlocked: true,
         mastery: toMasterySummary(masterySnapshot?.topicsById[topic.topicId], fallbackRequired),
         openReviewFlags: flagsByTopicId.get(topic.topicId) ?? [],
@@ -2473,7 +2581,7 @@ export function buildMockExamSummaries(
               ? trimmedDescription
               : NON_CCARF_DEFAULT_MOCK_DESCRIPTION,
           isPublished: true,
-          href: `/mocks/${encodeURIComponent(m.formId)}`,
+          href: mockBriefingHref(m.formId),
           unlocked: true,
           firstAttemptScore:
             mockResultsByForm.firstAttemptByStableFormId.get(m.stableFormId) ??
@@ -2526,7 +2634,7 @@ export function buildMockExamSummaries(
       description:
         plannedMatch?.description ??
         (base.description?.trim() || NON_CCARF_DEFAULT_MOCK_DESCRIPTION),
-      href: `/mocks/${encodeURIComponent(base.formId)}`,
+      href: mockBriefingHref(base.formId),
       unlocked: true,
       firstAttemptScore:
         mockResultsByForm.firstAttemptByStableFormId.get(base.stableFormId) ?? null,
@@ -2664,7 +2772,7 @@ export async function getCourseHomeForLearner(
         ? await loadOpenExams(options.viewer, db)
         : undefined;
   const includeExamParam =
-    options?.includeExamParam ?? ((resolvedOpenExams?.length ?? 0) > 1);
+    options?.includeExamParam ?? shouldShowExamParam(resolvedOpenExams?.length ?? 0);
 
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
@@ -2832,6 +2940,11 @@ export async function getCourseHomeForLearner(
       ? options.topicStudyOrder
       : (releaseMeta?.topicStudyOrder ?? null);
 
+  const sharedLessonIds =
+    includeExamParam && resolvedOpenExams && resolvedOpenExams.length >= 2
+      ? await loadSharedLessonIdsForExam(db, effectiveExamCode, resolvedOpenExams)
+      : new Set<string>();
+
   // Run AFTER computeLearnerMastery completes so any legacy pre-0007 submitted Topic Tests
   // are backfilled into attempt_outcomes before reading ao.accuracy_pct (matching
   // getTopicDetailForLearner).
@@ -2849,7 +2962,13 @@ export async function getCourseHomeForLearner(
       submittedFormsRes?.rows ?? [],
       releaseId ?? outline?.contentReleaseId,
       outline,
-      topicStudyOrder
+      topicStudyOrder,
+      {
+        exam: effectiveExamCode,
+        showExamParam: includeExamParam,
+        isCourseOpen: true,
+        sharedLessonIds,
+      }
     );
     completedTopicTestFormIds = summary.completedTopicTestFormIds;
     latestTopicTestAccuracyByFormId = summary.latestTopicTestAccuracyByFormId;
@@ -2875,7 +2994,12 @@ export async function getCourseHomeForLearner(
     latestTopicTestAccuracyByFormId,
     mostMissedStepByFormId,
     openedReviewStepFormIds,
-    { examCode: effectiveExamCode, contract }
+    {
+      examCode: effectiveExamCode,
+      contract,
+      showExamParam: includeExamParam,
+      sharedLessonIds,
+    }
   );
   const mockExams = buildMockExamSummaries(
     outline,
@@ -2983,6 +3107,8 @@ export async function getCourseHomeForLearner(
     hasAnyMockResults: mockResultsSummary.hasAnyMockResult,
     practicedScenarioArchetypes: mockResultsSummary.practicedScenarioArchetypes,
     examCode: effectiveExamCode,
+    showExamParam: includeExamParam,
+    sharedLessonIds,
     ...(resolvedOpenExams !== undefined ? { openExamCount: resolvedOpenExams.length } : {}),
     ...(options?.requestedOpenExam !== undefined
       ? { requestedOpenExam: options.requestedOpenExam }
@@ -3019,7 +3145,7 @@ export async function getCourseHomeForLearner(
             formKind: liveActiveAttempt.formKind,
             topicId: resolvedActiveAttemptTopicId,
             title: formattedActiveAttemptTitle ?? liveActiveAttempt.title,
-            resumeUrl: `/attempts/${encodeURIComponent(liveActiveAttempt.attemptId)}`,
+            resumeUrl: attemptHref(liveActiveAttempt.attemptId),
             startedAt: now.toISOString(),
             expiresAt: liveActiveAttempt.expiresAt ?? null,
             remainingSeconds: liveActiveAttempt.remainingSeconds ?? null,
@@ -3097,6 +3223,8 @@ export interface ResolveTopicDetailPrimaryActionInput {
   >[];
   mastery: Pick<MasterySummaryDTO, 'band'>;
   activeAttempt?: ActiveAssessmentAttemptSummary | null;
+  examCode?: ExamCode;
+  showExamParam?: boolean;
 }
 
 /**
@@ -3132,7 +3260,7 @@ export function resolveTopicDetailPrimaryAction(
           : 'Resume topic test',
       ctaHref:
         activeAttempt.resumeUrl ||
-        `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
+        attemptHref(activeAttempt.attemptId),
       description:
         activeAttempt.formKind === 'mock_exam'
           ? 'Finish your mock exam to return to this topic.'
@@ -3241,7 +3369,10 @@ export function resolveTopicDetailPrimaryAction(
   return {
     kind: 'back_to_course',
     ctaLabel: 'Back to the course',
-    ctaHref: '/course',
+    ctaHref: courseHomeHref({
+      exam: input.examCode ?? 'ccar-f',
+      showExamParam: Boolean(input.showExamParam),
+    }),
     description: 'You have finished this topic.',
     lessonId: null,
     formId: null,
@@ -3259,7 +3390,13 @@ export async function getTopicDetailForLearner(
   db: DbQueryable,
   learnerId: string,
   topicId: string,
-  options?: { releaseId?: string; examCode?: ExamCode }
+  options?: {
+    releaseId?: string;
+    examCode?: ExamCode;
+    openExams?: readonly SharedLessonExamSlice[];
+    showExamParam?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): Promise<TopicDetailDTO | null> {
   const cleanTopicId = topicId.trim();
   if (!cleanTopicId) return null;
@@ -3536,6 +3673,15 @@ export async function getTopicDetailForLearner(
     ? await Promise.all([queryPastAttempts(), querySubmittedTopicTestForms()])
     : [await queryPastAttempts(), await querySubmittedTopicTestForms()];
 
+  const showExamParam =
+    options?.showExamParam ?? shouldShowExamParam(options?.openExams?.length ?? 0);
+  const sharedLessonIds =
+    options?.sharedLessonIds !== undefined
+      ? (options.sharedLessonIds ?? new Set<string>())
+      : showExamParam && options?.openExams && options.openExams.length >= 2
+        ? await loadSharedLessonIdsForExam(db, effectiveExamCode, options.openExams)
+        : new Set<string>();
+
   const {
     completedTopicTestFormIds,
     latestTopicTestAccuracyByFormId,
@@ -3545,7 +3691,13 @@ export async function getTopicDetailForLearner(
     submittedTopicTestFormsRes.rows,
     outline.contentReleaseId,
     outline,
-    topicStudyOrder
+    topicStudyOrder,
+    {
+      exam: effectiveExamCode,
+      showExamParam,
+      isCourseOpen: true,
+      sharedLessonIds,
+    }
   );
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
@@ -3556,7 +3708,11 @@ export async function getTopicDetailForLearner(
   const lessons: TopicDetailLessonDTO[] = matchedTopic.lessons.map((lesson) => {
     const prog = progressByLessonId.get(lesson.lessonId);
     const status: LessonCompletionStatus = prog?.status ?? 'not_started';
-    const reviewMeta = resolveLessonQuizReviewMeta(lesson.lessonId, prog);
+    const reviewMeta = resolveLessonQuizReviewMeta(lesson.lessonId, prog, {
+      exam: effectiveExamCode,
+      showExamParam,
+      isSharedLesson: sharedLessonIds.has(lesson.lessonId),
+    });
     return {
       lessonId: lesson.lessonId,
       title: formatLearnerTitle(lesson.title, lesson.learnerTitle),
@@ -3621,7 +3777,7 @@ export async function getTopicDetailForLearner(
       description: row.description,
       timingPolicy: 'untimed',
       assistancePolicy: 'unassisted',
-      href: `/topics/${encodeURIComponent(matchedTopic.topicId)}/tests/${encodeURIComponent(row.form_id)}`,
+      href: topicTestBriefingHref(matchedTopic.topicId, row.form_id),
       unlocked: true,
       completed,
       latestAccuracyPct,
@@ -3676,6 +3832,8 @@ export async function getTopicDetailForLearner(
     topicTests,
     mastery: topicMastery,
     activeAttempt,
+    examCode: effectiveExamCode,
+    showExamParam,
   });
 
   const pastAttempts: TopicDetailPastAttemptDTO[] = pastAttemptsRes.rows.map((row) => ({
@@ -3696,9 +3854,9 @@ export async function getTopicDetailForLearner(
     unansweredCount: Number(row.unanswered_count),
     accuracyPct: Number(row.accuracy_pct),
     elapsedSeconds: Number(row.elapsed_seconds),
-    resultsUrl: `/attempts/${encodeURIComponent(row.attempt_id)}/results`,
+    resultsUrl: attemptResultsHref(row.attempt_id),
     hasDebriefSession: Boolean(row.debrief_session_id),
-    debriefUrl: `/attempts/${encodeURIComponent(row.attempt_id)}/debrief`,
+    debriefUrl: attemptDebriefHref(row.attempt_id),
   }));
 
   const contractDomain = contract?.examDomains.find(

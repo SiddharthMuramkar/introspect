@@ -4,6 +4,7 @@ import {
   hasExamContract,
 } from '@/lib/content/exam-contracts';
 import {
+  examOfId,
   getExamRegistryEntry,
   listRegisteredExams,
   normalizeExamCode,
@@ -34,6 +35,12 @@ import {
   safeNormalizeExamCode,
 } from '@/lib/course/exam-meta';
 import {
+  attemptDebriefHref,
+  attemptReturnHref,
+  shouldShowExamParam,
+  topicHref,
+} from '@/lib/course/exam-urls';
+import {
   formatAssessmentName,
   formatLearnerTitle,
   normalizeAttemptMasteryDelta,
@@ -41,6 +48,8 @@ import {
 import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
+import { loadSharedLessonIdsForExam } from '@/lib/lesson/shared-lessons';
+export { loadSharedLessonIdsForExam } from '@/lib/lesson/shared-lessons';
 import {
   computeLearnerMasteryWithContext,
   loadReleaseMasteryContext,
@@ -214,12 +223,52 @@ export async function loadReleaseLessonTeachingCatalog(
   return catalog;
 }
 
+export interface AttemptExamLinkContext {
+  readonly showExamParam: boolean;
+  readonly sharedLessonIds: ReadonlySet<string>;
+}
+
+const MAX_ATTEMPT_LINK_CONTEXT_CACHE = 512;
+const attemptExamLinkContextCache = new Map<string, AttemptExamLinkContext>();
+
+function makeAttemptLinkContextKey(learnerId: string, attemptId: string): string {
+  return `${learnerId}::${attemptId}`;
+}
+
+export function rememberAttemptExamLinkContext(
+  learnerId: string,
+  attemptId: string,
+  ctx: AttemptExamLinkContext
+): void {
+  const key = makeAttemptLinkContextKey(learnerId, attemptId);
+  if (attemptExamLinkContextCache.has(key)) {
+    attemptExamLinkContextCache.delete(key);
+  }
+  attemptExamLinkContextCache.set(key, ctx);
+  while (attemptExamLinkContextCache.size > MAX_ATTEMPT_LINK_CONTEXT_CACHE) {
+    const oldest = attemptExamLinkContextCache.keys().next().value;
+    if (oldest === undefined) break;
+    attemptExamLinkContextCache.delete(oldest);
+  }
+}
+
+export function getRememberedAttemptExamLinkContext(
+  learnerId: string,
+  attemptId: string
+): AttemptExamLinkContext | null {
+  return attemptExamLinkContextCache.get(makeAttemptLinkContextKey(learnerId, attemptId)) ?? null;
+}
+
 async function loadTeachingStepResolverWithOrder(
   db: DbQueryable,
   params: {
     pinnedReleaseId: string;
     targetReleaseId: string | null | undefined;
     rawRefs: readonly unknown[];
+    exam?: ExamCode | null;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
   }
 ): Promise<{
   resolve: (rawRefs: unknown) => ResultsTeachingStepDTO[];
@@ -262,6 +311,10 @@ async function loadTeachingStepResolverWithOrder(
         // tests/assessments/teaching-step-links.test.ts). Fix-round builders enrich from
         // the cached loadReleaseLessonTeachingCatalog directly.
         includeDomainWeight: false,
+        exam: params.exam,
+        showExamParam: params.showExamParam,
+        isCourseOpen: params.isCourseOpen,
+        sharedLessonIds: params.sharedLessonIds,
       }),
     lessonOrderById: Object.keys(lessonOrderById).length > 0 ? lessonOrderById : undefined,
   };
@@ -279,6 +332,10 @@ export async function loadTeachingStepResolver(
     pinnedReleaseId: string;
     targetReleaseId: string | null | undefined;
     rawRefs: readonly unknown[];
+    exam?: ExamCode | null;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
   }
 ): Promise<(rawRefs: unknown) => ResultsTeachingStepDTO[]> {
   const { resolve } = await loadTeachingStepResolverWithOrder(db, params);
@@ -306,14 +363,24 @@ function toIso(value: Date | string | null | undefined): string | null {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-function buildReturnUrl(topicId: string | null, formId: string, formKind: AssessmentFormKind): string {
-  if (formKind === 'topic_test' && topicId) {
-    return `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(formId)}`;
+function buildReturnUrl(
+  topicId: string | null,
+  formId: string,
+  formKind: AssessmentFormKind,
+  options?: {
+    exam?: ExamCode;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
   }
-  if (formKind === 'mock_exam') {
-    return `/mocks/${encodeURIComponent(formId)}`;
-  }
-  return '/course';
+): string {
+  return attemptReturnHref({
+    formKind,
+    formId,
+    topicId,
+    exam: options?.exam ?? 'ccar-f',
+    showExamParam: Boolean(options?.showExamParam),
+    isCourseOpen: options?.isCourseOpen,
+  });
 }
 
 function formatAnchorLabel(anchor: string): string {
@@ -1413,6 +1480,7 @@ export interface AttemptResultsVisibilityOptions {
   readonly isCourseOpen: boolean;
   readonly openLessonIds: ReadonlySet<string> | null;
   readonly includeExamParam: boolean;
+  readonly sharedLessonIds: ReadonlySet<string>;
 }
 
 /**
@@ -1436,17 +1504,32 @@ export async function resolveAttemptResultsVisibilityOptions(
   );
   const activeReleaseId = sameExamActive?.releaseId ?? resolution.exam.releaseId;
   const openCourses = await openExams(viewer, db, options);
-  const includeExamParam = openCourses.length > 1;
+  const includeExamParam = shouldShowExamParam(openCourses.length);
+  const viewerLearnerId = resolution.attempt.learnerId;
 
   if (resolution.isCourseOpen) {
+    const sharedLessonIds = includeExamParam
+      ? await loadSharedLessonIdsForExam(db, resolution.exam.examCode, openCourses)
+      : new Set<string>();
+    rememberAttemptExamLinkContext(viewerLearnerId, attemptId, {
+      showExamParam: includeExamParam,
+      sharedLessonIds,
+    });
     return {
       resolution,
       activeReleaseId,
       isCourseOpen: true,
       openLessonIds: null,
       includeExamParam,
+      sharedLessonIds,
     };
   }
+
+  const emptyShared = new Set<string>();
+  rememberAttemptExamLinkContext(viewerLearnerId, attemptId, {
+    showExamParam: false,
+    sharedLessonIds: emptyShared,
+  });
 
   if (openCourses.length === 0) {
     return {
@@ -1455,6 +1538,7 @@ export async function resolveAttemptResultsVisibilityOptions(
       isCourseOpen: false,
       openLessonIds: new Set<string>(),
       includeExamParam,
+      sharedLessonIds: emptyShared,
     };
   }
 
@@ -1472,6 +1556,7 @@ export async function resolveAttemptResultsVisibilityOptions(
     isCourseOpen: false,
     openLessonIds: new Set(lessonsRes.rows.map((r) => r.lesson_id)),
     includeExamParam,
+    sharedLessonIds: emptyShared,
   };
 }
 
@@ -1479,6 +1564,8 @@ export interface GetAttemptResultsOptions {
   activeReleaseId?: string | null;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
 }
 
 /**
@@ -1969,20 +2056,33 @@ export async function getAttemptResultsForLearner(
   }
 
   // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
-  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
-  const { resolve: resolveTeachingSteps, lessonOrderById } =
-    await loadTeachingStepResolverWithOrder(db, {
-      pinnedReleaseId: attempt.pinned_content_release_id,
-      targetReleaseId,
-      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
-    });
-
   const isCourseOpen = options?.isCourseOpen !== false;
   const openLessonIds = options?.openLessonIds ?? null;
   const attemptExamCode: ExamCode = safeNormalizeExamCode(attempt.exam_id) ?? 'ccar-f';
   const attemptExamShortName =
     resolveExamContractForCourse(attemptExamCode, attempt.exam_guide_version)?.shortName ??
     getExamRegistryEntry(attemptExamCode).shortName;
+  const rememberedLinkCtx = getRememberedAttemptExamLinkContext(learnerId, attempt.id);
+  const showExamParam =
+    options?.showExamParam !== undefined
+      ? options.showExamParam
+      : (rememberedLinkCtx?.showExamParam ?? false);
+  const sharedLessonIds =
+    options?.sharedLessonIds !== undefined
+      ? options.sharedLessonIds
+      : (rememberedLinkCtx?.sharedLessonIds ?? null);
+
+  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
+  const { resolve: resolveTeachingSteps, lessonOrderById } =
+    await loadTeachingStepResolverWithOrder(db, {
+      pinnedReleaseId: attempt.pinned_content_release_id,
+      targetReleaseId,
+      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
+      exam: attemptExamCode,
+      showExamParam,
+      isCourseOpen,
+      sharedLessonIds,
+    });
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -2038,11 +2138,12 @@ export async function getAttemptResultsForLearner(
   const missedCount = Math.max(0, totalItems - correctCount);
   const flaggedCount = items.filter((i) => i.flagged).length;
 
-  const returnUrl = isCourseOpen
-    ? buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind)
-    : '/course';
-  const topicUrl =
-    isCourseOpen && attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
+  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind, {
+    exam: attemptExamCode,
+    showExamParam,
+    isCourseOpen,
+  });
+  const topicUrl = isCourseOpen && attempt.topic_id ? topicHref(attempt.topic_id) : null;
 
   const isPractice = Boolean(attempt.is_practice);
   const rawMasteryDelta: AttemptMasteryDeltaDTO =
@@ -2117,7 +2218,7 @@ export async function getAttemptResultsForLearner(
     deterministicCostLabel: 'Instant score',
     returnUrl,
     topicUrl,
-    debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,
+    debriefUrl: attemptDebriefHref(attempt.id),
     ...(options?.isCourseOpen !== undefined ? { isCourseOpen: options.isCourseOpen } : {}),
     ...(lessonOrderById ? { lessonOrderById } : {}),
     topicBreakdown: Array.isArray(outcome.topic_breakdown_json)

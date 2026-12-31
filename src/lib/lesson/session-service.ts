@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { AuthenticatedLearner } from '@/lib/auth/session';
 import { getActiveFixRoundForLearner } from '@/lib/assessments/fix-rounds';
+import { loadSharedLessonIdsForExam } from '@/lib/assessments/grading';
 import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
@@ -61,6 +62,12 @@ import type {
   TeachingBeatDTO,
   TurnSummaryDTO,
 } from '@/lib/contracts';
+import {
+  courseHomeHref,
+  lessonHref,
+  shouldShowExamParam,
+  topicTestBriefingHref,
+} from '@/lib/course/exam-urls';
 import { getActiveAssessmentAttempt } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -442,6 +449,54 @@ interface AppliedSharedLessonOverlay {
   projection?: SharedLessonProjectionContext;
 }
 
+async function rewriteLessonNextStepHref(params: {
+  pool: DbQueryable;
+  nextStep: LessonNextStepDTO | null;
+  topicId: string;
+  addressExamId: ExamCode;
+  openExams?: readonly ExamContext[];
+}): Promise<LessonNextStepDTO | null> {
+  const { nextStep } = params;
+  if (!nextStep) return null;
+  const showExamParam = shouldShowExamParam(params.openExams?.length ?? 0);
+  if (nextStep.kind === 'course_home') {
+    return {
+      ...nextStep,
+      href: courseHomeHref({ exam: params.addressExamId, showExamParam }),
+    };
+  }
+  if (nextStep.kind === 'topic_test' && nextStep.formId) {
+    return {
+      ...nextStep,
+      href: topicTestBriefingHref(params.topicId, nextStep.formId),
+    };
+  }
+  if (nextStep.kind === 'next_lesson' && nextStep.lessonId) {
+    let isSharedLesson = false;
+    if (showExamParam && params.openExams && params.openExams.length >= 2) {
+      if (examOfId(nextStep.lessonId) !== params.addressExamId) {
+        isSharedLesson = true;
+      } else {
+        const sharedIds = await loadSharedLessonIdsForExam(
+          params.pool,
+          params.addressExamId,
+          params.openExams
+        );
+        isSharedLesson = sharedIds.has(nextStep.lessonId);
+      }
+    }
+    return {
+      ...nextStep,
+      href: lessonHref(nextStep.lessonId, {
+        exam: params.addressExamId,
+        showExamParam,
+        isSharedLesson,
+      }),
+    };
+  }
+  return nextStep;
+}
+
 async function applySharedLessonAddressOverlay(params: {
   pool: DbQueryable;
   contentLesson: PublicLessonDTO;
@@ -482,14 +537,25 @@ async function applySharedLessonAddressOverlay(params: {
   );
 
   if (!isCopy) {
+    const resolvedAddressExamId = addressExam?.examCode ?? homeExamId;
+    const rewrittenNextStep = await rewriteLessonNextStepHref({
+      pool: params.pool,
+      nextStep: contentLesson.nextStep ?? null,
+      topicId: contentLesson.topicId,
+      addressExamId: resolvedAddressExamId,
+      openExams,
+    });
     return {
       isCopy: false,
-      lesson: contentLesson,
+      lesson:
+        rewrittenNextStep === (contentLesson.nextStep ?? null)
+          ? contentLesson
+          : { ...contentLesson, nextStep: rewrittenNextStep },
       beats: parseTeachingBeats(contentLesson.blueprint),
-      nextStep: contentLesson.nextStep ?? null,
+      nextStep: rewrittenNextStep,
       outOfScopeRules: params.contentOutOfScopeRules,
       homeExamId,
-      addressExamId: addressExam?.examCode ?? homeExamId,
+      addressExamId: resolvedAddressExamId,
       homeTaskStatementIds,
       homeTaskStatementToDomain,
     };
@@ -574,11 +640,22 @@ async function applySharedLessonAddressOverlay(params: {
     homeContract: openExams?.find((e) => e.examCode === homeExamId)?.contract,
   });
 
+  const rewrittenNextStep = await rewriteLessonNextStepHref({
+    pool: params.pool,
+    nextStep: effectiveLesson.nextStep ?? null,
+    topicId: effectiveLesson.topicId,
+    addressExamId,
+    openExams,
+  });
+
   return {
     isCopy: true,
-    lesson: effectiveLesson,
+    lesson:
+      rewrittenNextStep === (effectiveLesson.nextStep ?? null)
+        ? effectiveLesson
+        : { ...effectiveLesson, nextStep: rewrittenNextStep },
     beats: appliedBeats,
-    nextStep: effectiveLesson.nextStep ?? null,
+    nextStep: rewrittenNextStep,
     outOfScopeRules: effectiveOutOfScopeRules,
     homeExamId,
     addressExamId,
@@ -1209,7 +1286,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
       pool,
       learnerId,
       params.addressExam?.examCode ?? examOfId(lessonId),
-      { includeExamParam: (params.openExams?.length ?? 0) > 1 }
+      { includeExamParam: shouldShowExamParam(params.openExams?.length ?? 0) }
     ),
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
@@ -2345,7 +2422,7 @@ async function loadLessonSession(
           pool,
           params.learnerId,
           params.addressExam?.examCode ?? examOfId(lesson.lessonId),
-          { includeExamParam: (params.openExams?.length ?? 0) > 1 }
+          { includeExamParam: shouldShowExamParam(params.openExams?.length ?? 0) }
         ),
   ]);
   const existingProgress = existingProgressRecord?.progress ?? null;

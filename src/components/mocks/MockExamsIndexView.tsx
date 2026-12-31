@@ -7,6 +7,13 @@ import {
 } from '@/components/assessments/assessment-presentation';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  attemptHref,
+  attemptResultsHref,
+  firstMockOrCourseHref,
+  topicHref,
+} from '@/lib/course/exam-urls';
 import {
   formatExamObjectiveLabel,
   formatLearnerTitle,
@@ -26,10 +33,19 @@ import { getScoreBarClass, getScoreTextClass } from '@/lib/ui/score-bands';
 export interface MockExamsIndexViewProps {
   data: MockExamIndexDTO;
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
 }
 
-export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewProps) {
+export function MockExamsIndexView({
+  data,
+  learnerEmail,
+  examCode = null,
+  showExamParam = false,
+}: MockExamsIndexViewProps) {
   const { mocks, activeAttempt, openReviewFlags } = data;
+  const resolvedExam: ExamCode = examCode ?? 'ccar-f';
+  const effectiveShowExamParam = Boolean(showExamParam);
 
   const scenarioAnalysis = analyzeMockExamScenarios({
     mocks: mocks.map((m) => ({
@@ -67,18 +83,29 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           activeAttempt.formKind === 'mock_exam'
             ? 'Resume mock exam'
             : 'Resume topic test',
-        href:
-          activeAttempt.resumeUrl ||
-          `/attempts/${encodeURIComponent(activeAttempt.attemptId)}`,
+        href: activeAttempt.resumeUrl || attemptHref(activeAttempt.attemptId),
       }
-    : {
-        label: `Open ${nextMockTitle.toLowerCase()}`,
-        href: nextUntakenMock ? nextUntakenMock.href : '/mocks/mock-exam-1',
-      };
+    : nextUntakenMock
+      ? {
+          label: `Open ${nextMockTitle.toLowerCase()}`,
+          href: nextUntakenMock.href,
+        }
+      : {
+          label: 'Back to course',
+          href: firstMockOrCourseHref({
+            exam: resolvedExam,
+            showExamParam: effectiveShowExamParam,
+            firstMockFormId: null,
+          }),
+        };
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learnerEmail} />
+      <TopNav
+        learnerEmail={learnerEmail}
+        examCode={resolvedExam}
+        showExamParam={effectiveShowExamParam}
+      />
 
       <main
         id="main-content"
@@ -140,8 +167,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                 scenarioAnalysis.scenariosByFormId.get(mock.formId) ?? []
               );
               const resumeHref = rowActiveAttempt
-                ? rowActiveAttempt.resumeUrl ||
-                  `/attempts/${encodeURIComponent(rowActiveAttempt.attemptId)}`
+                ? rowActiveAttempt.resumeUrl || attemptHref(rowActiveAttempt.attemptId)
                 : mock.href;
 
               if (isSingleLinkRow) {
@@ -363,7 +389,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                   >
                     <div className="min-w-0">
                       <Link
-                        href={flag.topicHref || `/topics/${encodeURIComponent(flag.topicId)}`}
+                        href={flag.topicHref || topicHref(flag.topicId)}
                         className={`${assessmentQuietAction} text-ink`}
                       >
                         {formatLearnerTitle(flag.topicTitle)}
@@ -379,7 +405,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       </span>
                       {flag.sourceAttemptId && (
                         <Link
-                          href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
+                          href={attemptResultsHref(flag.sourceAttemptId)}
                           className={`${assessmentQuietAction} text-note`}
                         >
                           Results

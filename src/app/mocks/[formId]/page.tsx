@@ -5,7 +5,13 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { MockExamBriefingView } from '@/components/mocks/MockExamBriefingView';
 import { getCurrentLearner } from '@/lib/auth/session';
-import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  mockBriefingHref,
+  shouldShowExamParam,
+  signInHref,
+} from '@/lib/course/exam-urls';
 import { formatMockExamName } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { getMockExamBriefingForLearner } from '@/lib/mocks/service';
@@ -15,20 +21,38 @@ export const dynamic = 'force-dynamic';
 const loadMockBriefing = cache(async (formId: string) => {
   const learner = await getCurrentLearner();
   if (!learner) {
-    return { learner: null, briefing: null };
+    return { learner: null, briefing: null, examCode: null as ExamCode | null, showExamParam: false };
   }
   const pool = await getDbPool();
-  const briefing = await withExamVisibilityCache(async () => {
-    const examCtx = await requireExam(learner, { id: formId }, pool);
+  const loaded = await withExamVisibilityCache(async () => {
+    const [examCtx, openCourses] = await Promise.all([
+      requireExam(learner, { id: formId }, pool),
+      openExams(learner, pool),
+    ]);
     if (!examCtx) {
       return null;
     }
-    return getMockExamBriefingForLearner(pool, learner.learnerId, formId, {
+    const showExamParam = shouldShowExamParam(openCourses.length);
+    const briefing = await getMockExamBriefingForLearner(pool, learner.learnerId, formId, {
       releaseId: examCtx.releaseId,
       examCode: examCtx.examCode,
+      showExamParam,
     });
+    if (!briefing) {
+      return null;
+    }
+    return {
+      briefing,
+      examCode: examCtx.examCode,
+      showExamParam,
+    };
   });
-  return { learner, briefing };
+  return {
+    learner,
+    briefing: loaded?.briefing ?? null,
+    examCode: loaded?.examCode ?? null,
+    showExamParam: loaded?.showExamParam ?? false,
+  };
 });
 
 export async function generateMetadata(props: {
@@ -52,11 +76,10 @@ export default async function MockExamBriefingPage(props: {
   params: Promise<{ formId: string }>;
 }) {
   const { formId } = await props.params;
-  const { learner, briefing } = await loadMockBriefing(formId);
+  const { learner, briefing, examCode, showExamParam } = await loadMockBriefing(formId);
 
   if (!learner) {
-    const returnTo = `/mocks/${encodeURIComponent(formId)}`;
-    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    redirect(signInHref(mockBriefingHref(formId)));
   }
 
   if (!briefing) {
@@ -65,8 +88,16 @@ export default async function MockExamBriefingPage(props: {
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learner.email} />
-      <MockExamBriefingView initialBriefing={briefing} />
+      <TopNav
+        learnerEmail={learner.email}
+        examCode={examCode}
+        showExamParam={showExamParam}
+      />
+      <MockExamBriefingView
+        initialBriefing={briefing}
+        examCode={examCode}
+        showExamParam={showExamParam}
+      />
       <SiteFooter />
     </div>
   );

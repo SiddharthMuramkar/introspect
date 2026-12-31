@@ -6,7 +6,10 @@ import {
   listProductionSurfaces,
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
-import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
+import {
+  getAttemptResultsForLearner,
+  getRememberedAttemptExamLinkContext,
+} from '@/lib/assessments/grading';
 import { deduplicateMissedTeachingSteps } from '@/lib/assessments/teaching-steps';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -43,6 +46,10 @@ import {
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import {
+  attemptResultsHref,
+  lessonHref,
+} from '@/lib/course/exam-urls';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
@@ -219,7 +226,11 @@ async function loadRecommendedLessonsForAttempt(
   mockMeta: MockResultMetadataDTO | null = null,
   prefetchedReleaseLessons?: RawReleaseLessonRow[],
   openLessonIds?: ReadonlySet<string> | null,
-  examCode: ExamCode = 'ccar-f'
+  examCode: ExamCode = 'ccar-f',
+  linkOptions?: {
+    showExamParam?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): Promise<DebriefRecommendedLessonDTO[]> {
   const topCluster =
     results.formKind === 'mock_exam'
@@ -300,6 +311,13 @@ async function loadRecommendedLessonsForAttempt(
     (topCluster?.taskStatements ?? []).map((ts) => ts.topicId).filter(Boolean)
   );
   const topicRowById = new Map(results.topicBreakdown.map((t) => [t.topicId, t]));
+  const remembered =
+    linkOptions?.showExamParam === undefined &&
+    linkOptions?.sharedLessonIds === undefined
+      ? getRememberedAttemptExamLinkContext(results.learnerId, results.attemptId)
+      : null;
+  const showExamParam = linkOptions?.showExamParam ?? remembered?.showExamParam ?? false;
+  const sharedLessonIds = linkOptions?.sharedLessonIds ?? remembered?.sharedLessonIds ?? null;
 
   return orderedRows.map((row) => {
     const weakTs = weakTsByTopic.get(row.topic_id) ?? [];
@@ -335,7 +353,12 @@ async function loadRecommendedLessonsForAttempt(
       lessonId: row.lesson_id,
       topicId: row.topic_id,
       title: formatLearnerTitle(row.title, row.learner_title),
-      href: `/lessons/${encodeURIComponent(row.lesson_id)}`,
+      href: lessonHref(row.lesson_id, {
+        exam: examCode,
+        showExamParam,
+        isSharedLesson: Boolean(sharedLessonIds?.has(row.lesson_id)),
+        isCourseOpen,
+      }),
       isLab: Boolean(row.is_lab),
       reason,
     };
@@ -438,7 +461,7 @@ export function buildDebriefSummaryDTO(
     itemChips,
     recommendedLessons,
     recommendedSteps,
-    resultsUrl: `/attempts/${encodeURIComponent(results.attemptId)}/results`,
+    resultsUrl: attemptResultsHref(results.attemptId),
     topicUrl: results.topicUrl,
     ungradedDrillsNote: isMockExam
       ? MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE
@@ -622,6 +645,8 @@ export async function startOrResumeDebriefSession(params: {
   activeReleasePair?: ActiveReleasePairDTO | null;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
 }): Promise<StartOrResumeDebriefResult> {
   const pool = await getDbPool();
 
@@ -641,11 +666,15 @@ export async function startOrResumeDebriefSession(params: {
       pool,
       params.activeReleaseId !== undefined ||
         params.isCourseOpen !== undefined ||
-        params.openLessonIds !== undefined
+        params.openLessonIds !== undefined ||
+        params.showExamParam !== undefined ||
+        params.sharedLessonIds !== undefined
         ? {
             activeReleaseId: params.activeReleaseId,
             isCourseOpen: params.isCourseOpen,
             openLessonIds: params.openLessonIds,
+            showExamParam: params.showExamParam,
+            sharedLessonIds: params.sharedLessonIds,
           }
         : undefined
     );
@@ -699,6 +728,8 @@ export async function startOrResumeDebriefSession(params: {
     examCode: params.examCode,
     activeReleasePairOverride: params.activeReleasePair,
     openLessonIds: params.openLessonIds,
+    showExamParam: params.showExamParam,
+    sharedLessonIds: params.sharedLessonIds,
   });
 }
 
@@ -727,6 +758,8 @@ export async function loadDebriefSessionById(params: {
   examCode?: ExamCode;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   forTutorTurn?: boolean;
   /** The message of this turn. Null on a retry, when it is saved already. */
   learnerText?: string | null;
@@ -764,6 +797,8 @@ export async function loadDebriefSessionById(params: {
     activeReleaseId: resolvedActivePair?.contentReleaseId ?? null,
     ...(params.isCourseOpen !== undefined ? { isCourseOpen: params.isCourseOpen } : {}),
     ...(params.openLessonIds !== undefined ? { openLessonIds: params.openLessonIds } : {}),
+    ...(params.showExamParam !== undefined ? { showExamParam: params.showExamParam } : {}),
+    ...(params.sharedLessonIds !== undefined ? { sharedLessonIds: params.sharedLessonIds } : {}),
   };
 
   // Warm path: session is already preloaded, so fan out attempt results + session state
@@ -814,6 +849,8 @@ export async function loadDebriefSessionById(params: {
       learnerText: params.learnerText,
       examCode: params.examCode,
       openLessonIds: params.openLessonIds,
+      showExamParam: params.showExamParam,
+      sharedLessonIds: params.sharedLessonIds,
       activeReleasePairOverride: resolvedActivePair,
       prefetched: {
         messages,
@@ -853,6 +890,8 @@ export async function loadDebriefSessionById(params: {
     learnerText: params.learnerText,
     examCode: params.examCode,
     openLessonIds: params.openLessonIds,
+    showExamParam: params.showExamParam,
+    sharedLessonIds: params.sharedLessonIds,
     activeReleasePairOverride: resolvedActivePair,
   });
 }
@@ -914,6 +953,8 @@ async function hydrateDebriefContext(params: {
   deferPreload?: boolean;
   examCode?: ExamCode;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   activeReleasePairOverride?: ActiveReleasePairDTO | null;
   prefetched?: PrefetchedDebriefSessionData;
 }): Promise<{ ok: true; context: LoadedDebriefSessionContext }> {
@@ -1059,7 +1100,11 @@ async function hydrateDebriefContext(params: {
     mockMeta,
     canReuseReleaseLessons ? prefetched.releaseLessons : undefined,
     params.openLessonIds,
-    effectiveExamCode
+    effectiveExamCode,
+    {
+      showExamParam: params.showExamParam,
+      sharedLessonIds: params.sharedLessonIds,
+    }
   );
 
   const debriefSummary = buildDebriefSummaryDTO(enrichedResults, recommendedLessons, {

@@ -1,6 +1,7 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import { resolveExamContractForCourse } from '@/lib/course/exam-meta';
+import { topicHref } from '@/lib/course/exam-urls';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -272,7 +273,7 @@ export function computeTopRecurringGapCluster(
     domainId: ts.domainId,
     domainCode: ts.domainCode,
     topicId: ts.topicId,
-    topicHref: isCourseOpen && ts.topicId ? `/topics/${encodeURIComponent(ts.topicId)}` : null,
+    topicHref: isCourseOpen && ts.topicId ? topicHref(ts.topicId) : null,
     correct: ts.correct,
     total: ts.total,
     missed: ts.missed,
@@ -533,7 +534,7 @@ export function buildDebriefMockSummary(params: {
     ...(ev.learnerLabel ? { learnerLabel: ev.learnerLabel } : {}),
     topicId: ev.topicId,
     topicTitle: ev.topicTitle,
-    topicHref: isCourseOpen ? `/topics/${encodeURIComponent(ev.topicId)}` : null,
+    topicHref: isCourseOpen ? topicHref(ev.topicId) : null,
     domainId: ev.domainId,
     correct: ev.correct,
     total: ev.total,

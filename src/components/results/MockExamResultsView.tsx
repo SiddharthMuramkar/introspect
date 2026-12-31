@@ -26,6 +26,12 @@ import {
   getScoreBandLabel,
   getScoreTextClass,
 } from '@/lib/ui/score-bands';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  attemptCourseBackHref,
+  attemptMocksBackHref,
+  topicHref,
+} from '@/lib/course/exam-urls';
 import {
   formatExamDomainWeight,
   formatExamObjectiveLabel,
@@ -41,6 +47,9 @@ export interface MockExamResultsViewProps {
   results: AttemptResultsDTO;
   mockMeta: MockResultMetadataDTO;
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  isCourseOpen?: boolean;
   /** Optional server-provided Fix Round summary for first-attempt weak-objective review. */
   fixRoundSummary?: MockFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
@@ -477,6 +486,9 @@ export function MockExamResultsView({
   results,
   mockMeta,
   learnerEmail,
+  examCode = null,
+  showExamParam = false,
+  isCourseOpen: isCourseOpenProp,
   fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
@@ -708,6 +720,20 @@ export function MockExamResultsView({
     });
   }, [displayedItems, isLargeList, expandOverrides, bulkExpandMode]);
 
+  const isCourseOpen = isCourseOpenProp ?? results.isCourseOpen !== false;
+  const resolvedExam: ExamCode = examCode ?? (results.examId as ExamCode | undefined) ?? 'ccar-f';
+  const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen);
+  const courseHref = attemptCourseBackHref({
+    exam: resolvedExam,
+    showExamParam: Boolean(showExamParam),
+    isCourseOpen,
+  });
+  const mocksHref = attemptMocksBackHref({
+    exam: resolvedExam,
+    showExamParam: Boolean(showExamParam),
+    isCourseOpen,
+  });
+
   const debriefCtaLabel = hasExistingDebrief
     ? 'Continue going over mistakes'
     : 'Go over your mistakes';
@@ -719,12 +745,11 @@ export function MockExamResultsView({
         label: debriefCtaLabel,
       }
     : {
-        href: '/course',
+        href: courseHref,
         testId: 'results-course-home-link',
         label: 'Back to course',
       };
 
-  const isCourseOpen = results.isCourseOpen !== false;
   const isCompletedFixRound =
     mockMeta.isFirstAttempt && fixRoundSummary?.round?.status === 'completed';
   const showFixRoundPanel = Boolean(
@@ -735,7 +760,7 @@ export function MockExamResultsView({
   const completedFixRoundAction =
     isCourseOpen && fixRoundSummary
       ? fixRoundSummary.suggestedNextAction
-      : { kind: 'course' as const, label: 'Back to course', href: '/course' };
+      : { kind: 'course' as const, label: 'Back to course', href: courseHref };
 
   const isExpiredAutoSubmit =
     mockMeta.autoSubmittedOnExpiry || results.status === 'expired';
@@ -758,7 +783,11 @@ export function MockExamResultsView({
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learnerEmail} />
+      <TopNav
+        learnerEmail={learnerEmail}
+        examCode={resolvedExam}
+        showExamParam={effectiveShowExamParam}
+      />
 
       <main
         id="main-content"
@@ -773,13 +802,13 @@ export function MockExamResultsView({
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
+              <Link href={courseHref} className="hover:text-ink hover:underline underline-offset-4">
                 Course
               </Link>
             </li>
             <li aria-hidden="true">/</li>
             <li>
-              <Link href="/mocks" className="hover:text-ink hover:underline underline-offset-4">
+              <Link href={mocksHref} className="hover:text-ink hover:underline underline-offset-4">
                 Mock exams
               </Link>
             </li>
@@ -948,7 +977,7 @@ export function MockExamResultsView({
                   </Link>
                 ) : (
                   <Link
-                    href="/course"
+                    href={courseHref}
                     data-testid="results-course-home-link"
                     className="btn-secondary max-w-full shrink text-center"
                   >
@@ -971,7 +1000,7 @@ export function MockExamResultsView({
               {prioritizeDebrief ? (
                 isCourseOpen ? (
                   <Link
-                    href="/course"
+                    href={courseHref}
                     data-testid="results-course-home-link"
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
@@ -988,7 +1017,7 @@ export function MockExamResultsView({
                 </Link>
               ) : null}
               <Link
-                href="/mocks"
+                href={mocksHref}
                 data-testid="results-all-mocks-link"
                 className="btn-quiet min-h-11 lg:min-h-10"
               >
@@ -1204,7 +1233,7 @@ export function MockExamResultsView({
                               </span>
                               {isCourseOpen && (
                                 <Link
-                                  href={`/topics/${encodeURIComponent(ev.topicId)}`}
+                                  href={topicHref(ev.topicId)}
                                   className="btn-quiet min-h-11 lg:min-h-10"
                                 >
                                   Study topic
@@ -1253,7 +1282,7 @@ export function MockExamResultsView({
                             </span>
                             {isCourseOpen && (
                               <Link
-                                href={`/topics/${encodeURIComponent(ev.topicId)}`}
+                                href={topicHref(ev.topicId)}
                                 className="btn-quiet min-h-11 lg:min-h-10"
                               >
                                 Study topic

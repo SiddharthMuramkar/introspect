@@ -62,6 +62,8 @@ import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import { TutorMobileSheet } from '@/components/lesson/TutorMobileSheet';
 import { useTutorUsage } from '@/components/lesson/useTutorUsage';
 import type { ActiveAssessmentAttemptSummary, AssessmentGateStatusDTO } from '@/lib/assessments/types';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { questionsHref, signInHref } from '@/lib/course/exam-urls';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import { normalizeRecallExamId } from '@/lib/recall/links';
 import type {
@@ -83,6 +85,7 @@ export interface RecallQuestionsWorkspaceProps {
   initialCitations: CitationRecord[];
   learnerEmail: string | null;
   examId?: string;
+  showExamParam?: boolean;
   courseHref?: string;
 }
 
@@ -109,9 +112,15 @@ export function RecallQuestionsWorkspace({
   initialCitations,
   learnerEmail,
   examId,
+  showExamParam = false,
   courseHref = '/course',
 }: RecallQuestionsWorkspaceProps) {
   const resolvedExamId = normalizeRecallExamId(examId ?? initialSession.examId);
+  const resolvedExamCode = resolvedExamId as ExamCode;
+  const effectiveShowExamParam = Boolean(showExamParam);
+  const recallSignInHref = signInHref(
+    questionsHref({ exam: resolvedExamCode, showExamParam: effectiveShowExamParam })
+  );
   const [sessionId] = useState(initialSession.sessionId);
   const [questions, setQuestions] = useState<RecallQuestionMetaDTO[]>(initialSession.questions);
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>(initialSession.surfaces);
@@ -781,7 +790,7 @@ export function RecallQuestionsWorkspace({
       hideInlineSources: true,
       hideHeader: true,
       isLessonQuiz: true,
-      signInHref: '/sign-in?returnTo=%2Fquestions',
+      signInHref: recallSignInHref,
     }),
     [
       handleSubmitConceptCheck,
@@ -789,6 +798,7 @@ export function RecallQuestionsWorkspace({
       tutorBusy,
       citations,
       handleOpenCitation,
+      recallSignInHref,
     ]
   );
 
@@ -813,7 +823,7 @@ export function RecallQuestionsWorkspace({
 
   const errorBanner = navSignedOut ? (
     <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
-      <SignedOutInlineMessage signInHref="/sign-in?returnTo=%2Fquestions" />
+      <SignedOutInlineMessage signInHref={recallSignInHref} />
     </p>
   ) : navError ? (
     <p role="alert" data-testid="step-navigation-error" className="w-full py-1 text-center text-note text-bad">
@@ -1063,7 +1073,7 @@ export function RecallQuestionsWorkspace({
               className="panel border-l-2 border-l-bad p-4 text-ui text-ink"
             >
               {turnSignedOut ? (
-                <SignedOutInlineMessage signInHref="/sign-in?returnTo=%2Fquestions" />
+                <SignedOutInlineMessage signInHref={recallSignInHref} />
               ) : (
                 turnError
               )}
@@ -1146,7 +1156,11 @@ export function RecallQuestionsWorkspace({
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
       <div className="lesson-page flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
         <div className="shrink-0" inert={sheetCoversContent}>
-          <TopNav learnerEmail={learnerEmail} />
+          <TopNav
+            learnerEmail={learnerEmail}
+            examCode={resolvedExamCode}
+            showExamParam={effectiveShowExamParam}
+          />
         </div>
 
         {degradationNotice && (isDesktop || !tutorSheetOpen) && (
@@ -1204,6 +1218,7 @@ export function RecallQuestionsWorkspace({
                     <div className="min-w-0 [&_[data-testid=lesson-quiz-score]]:text-title">
                       <LessonEndScreen
                         mode="recall"
+                        courseHref={courseHref}
                         recallMetaByQuestionIndex={recallMetaByQuestionIndex}
                         quizQuestions={quizQuestions}
                         surfaces={surfaces}

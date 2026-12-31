@@ -1,28 +1,40 @@
 'use client';
 
 import { useEffect } from 'react';
+import type { ExamCode } from '@/lib/content/exam-registry';
 
-export const OVERVIEW_LOOKUP_STORAGE_KEY = 'introspect:overview-lookup:v1';
+export const OVERVIEW_LOOKUP_LEGACY_STORAGE_KEY = 'introspect:overview-lookup:v1';
+
+export function getOverviewLookupStorageKey(examCode?: ExamCode | null): string {
+  const normalized = examCode?.trim() || 'ccar-f';
+  return `${OVERVIEW_LOOKUP_LEGACY_STORAGE_KEY}:${normalized}`;
+}
+
+export const OVERVIEW_LOOKUP_STORAGE_KEY = getOverviewLookupStorageKey('ccar-f');
 
 export interface OverviewLookupState {
   section: 'words' | 'differences';
   diffId?: string;
   scrollY: number;
+  examId?: ExamCode;
 }
 
 export function saveOverviewLookupState(
   state: OverviewLookupState,
-  storage?: Pick<Storage, 'setItem'> | null
+  storage?: Pick<Storage, 'setItem'> | null,
+  examCode?: ExamCode | null
 ): void {
   const target = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
   if (!target) return;
+  const effectiveExam = (examCode ?? state.examId ?? 'ccar-f') as ExamCode;
   try {
     target.setItem(
-      OVERVIEW_LOOKUP_STORAGE_KEY,
+      getOverviewLookupStorageKey(effectiveExam),
       JSON.stringify({
         section: state.section,
         ...(state.diffId ? { diffId: state.diffId } : {}),
         scrollY: Number.isFinite(state.scrollY) ? Math.max(0, Math.round(state.scrollY)) : 0,
+        examId: effectiveExam,
       })
     );
   } catch {
@@ -30,19 +42,18 @@ export function saveOverviewLookupState(
   }
 }
 
-export function consumeOverviewLookupState(
-  storage?: Pick<Storage, 'getItem' | 'removeItem'> | null
+function parseOverviewLookupPayload(
+  raw: string,
+  expectedExam: ExamCode
 ): OverviewLookupState | null {
-  const target = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
-  if (!target) return null;
   try {
-    const raw = target.getItem(OVERVIEW_LOOKUP_STORAGE_KEY);
-    if (!raw) return null;
-    target.removeItem(OVERVIEW_LOOKUP_STORAGE_KEY);
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return null;
     const obj = parsed as Record<string, unknown>;
     if (obj.section !== 'words' && obj.section !== 'differences') return null;
+    if (typeof obj.examId === 'string' && obj.examId.trim() !== expectedExam) {
+      return null;
+    }
     const scrollY =
       typeof obj.scrollY === 'number' && Number.isFinite(obj.scrollY)
         ? Math.max(0, obj.scrollY)
@@ -61,6 +72,34 @@ export function consumeOverviewLookupState(
   }
 }
 
+export function consumeOverviewLookupState(
+  storage?: Pick<Storage, 'getItem' | 'removeItem'> | null,
+  examCode?: ExamCode | null
+): OverviewLookupState | null {
+  const target = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
+  if (!target) return null;
+  const effectiveExam = (examCode ?? 'ccar-f') as ExamCode;
+  const scopedKey = getOverviewLookupStorageKey(effectiveExam);
+  try {
+    const scopedRaw = target.getItem(scopedKey);
+    if (scopedRaw) {
+      target.removeItem(scopedKey);
+      return parseOverviewLookupPayload(scopedRaw, effectiveExam);
+    }
+
+    if (effectiveExam === 'ccar-f') {
+      const legacyRaw = target.getItem(OVERVIEW_LOOKUP_LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        target.removeItem(OVERVIEW_LOOKUP_LEGACY_STORAGE_KEY);
+        return parseOverviewLookupPayload(legacyRaw, 'ccar-f');
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function findDetailsByTestId(testId: string): HTMLDetailsElement | null {
   const candidates = document.querySelectorAll<HTMLDetailsElement>('details[data-testid]');
   for (const el of candidates) {
@@ -71,15 +110,23 @@ function findDetailsByTestId(testId: string): HTMLDetailsElement | null {
   return null;
 }
 
+export interface OverviewLookupRestorationProps {
+  examCode?: ExamCode | null;
+}
+
 /**
  * Records which lookup row ("Exam words" or "Where the exam guide and today's docs differ"),
  * optional difference entry, and scroll position were active when a Learner clicks a Step link,
  * and restores that open row + entry + scroll position when returning via browser Back.
+ * Scoped per exam code in sessionStorage so multiple open Exams never collide (#220).
  */
-export function OverviewLookupRestoration() {
+export function OverviewLookupRestoration({
+  examCode = 'ccar-f',
+}: OverviewLookupRestorationProps) {
   useEffect(() => {
+    const effectiveExam = (examCode ?? 'ccar-f') as ExamCode;
     const restoreIfNeeded = () => {
-      const saved = consumeOverviewLookupState();
+      const saved = consumeOverviewLookupState(undefined, effectiveExam);
       if (!saved) return;
 
       const sectionEl = findDetailsByTestId(`overview-section-${saved.section}`);
@@ -113,11 +160,15 @@ export function OverviewLookupRestoration() {
       const section = anchor.getAttribute('data-overview-lookup-link');
       if (section !== 'words' && section !== 'differences') return;
       const diffId = anchor.getAttribute('data-lookup-diff-id') ?? undefined;
-      saveOverviewLookupState({
-        section,
-        ...(diffId ? { diffId } : {}),
-        scrollY: window.scrollY,
-      });
+      saveOverviewLookupState(
+        {
+          section,
+          ...(diffId ? { diffId } : {}),
+          scrollY: window.scrollY,
+        },
+        undefined,
+        effectiveExam
+      );
     };
 
     restoreIfNeeded();
@@ -127,7 +178,7 @@ export function OverviewLookupRestoration() {
       document.removeEventListener('click', handleClick, true);
       window.removeEventListener('pageshow', restoreIfNeeded);
     };
-  }, []);
+  }, [examCode]);
 
   return null;
 }
