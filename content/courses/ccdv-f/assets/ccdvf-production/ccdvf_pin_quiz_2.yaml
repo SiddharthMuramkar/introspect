@@ -1,0 +1,55 @@
+asset_id: ccdvf_pin_quiz_2
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Quiz 2: The Chess School's New Prompt"
+check_id: chk_ccdvf_pin_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_prompt_version
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+tutor_notes: >
+  The request names only the agent ID, so a new chat starts with the latest version, tested or not.
+  Ask the learner to look for a number in the request before they choose.
+prompt_markdown: >-
+  A chess school has a homework helper on Managed Agents. The request for each new chat has the
+  line below. Version 5 of the agent passed all saved cases. On Monday, a colleague saves a new
+  system prompt that she wants to test later. This makes version 6. Which version answers a pupil
+  who starts a chat on Tuesday?
+code_language: json
+code_snippet: |
+  "agent": "agent_chess_helper"
+options:
+  - option_id: opt_f3t7x9kb
+    label: "Version 5, because the code of the app is still the same"
+  - option_id: opt_m8c2v6rq
+    label: "Version 6, because the request names no number"
+  - option_id: opt_y4p9h5wn
+    label: "Version 5, because version 6 is untested"
+  - option_id: opt_q6d3z8jg
+    label: "None. The API returns an error, because it can't choose between two versions"
+server_only:
+  correct_option_ids:
+    - opt_m8c2v6rq
+  per_option_rationales:
+    opt_f3t7x9kb: "The code is the same, but it asks only for the agent. Since Monday, the latest version of this agent is 6."
+    opt_m8c2v6rq: "An agent ID alone means the latest version. So the untested prompt went live when the colleague saved it."
+    opt_y4p9h5wn: "Managed Agents doesn't know your saved cases. It can't wait for a test that only your team runs."
+    opt_q6d3z8jg: "The number is optional. Without it, the API takes the latest version and returns no error."
+  explanation_summary: >
+    With only the agent ID, each saved change goes live at once. To keep version 5 for pupils, send
+    an object with `type`, `id` and `version: 5`. Then test version 6, and change the number when it
+    passes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-sessions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-agent-setup"
+      scope_constraint: standard

@@ -1201,6 +1201,139 @@ const GOLDEN_QUERIES = [
     ['platform/glossary'],
     'non-determinism',
   ],
+  // Topic 9: ccdvf-production (#249)
+  [
+    'ccdvf_t9_prompt_caching_breakpoints',
+    'Where do I place cache_control breakpoints for prompt caching, and how far back does the lookback window go?',
+    ['platform/prompt-caching-overview'],
+    'cache_control',
+  ],
+  [
+    'ccdvf_t9_cache_tool_definitions',
+    'Where does the cache_control breakpoint go in a tools array, and what does changing the tool definitions invalidate?',
+    ['platform/tool-use-with-prompt-caching'],
+    'tools',
+  ],
+  [
+    'ccdvf_t9_compare_models_on_cases',
+    'How do I measure cost and intelligence on my own evaluation cases before I move to another model?',
+    ['platform/optimizing-for-cost-and-intelligence'],
+    'evaluation',
+  ],
+  [
+    'ccdvf_t9_message_batches_window',
+    'When do Message Batches expire, and in what order do the batch results come back by custom_id?',
+    ['platform/batch-processing'],
+    'custom_id',
+  ],
+  [
+    'ccdvf_t9_structured_outputs_format',
+    'How do structured outputs with output_config.format differ from strict tool use?',
+    ['platform/structured-outputs'],
+    'output_config.format',
+  ],
+  [
+    'ccdvf_t9_data_retention_features',
+    'Which API features are not eligible for zero data retention because they store data?',
+    ['platform/api-and-data-retention'],
+    'retention',
+  ],
+  [
+    'ccdvf_t9_mid_conversation_system',
+    'How do I add an operator instruction mid-conversation with a role system message?',
+    ['platform/mid-conversation-system-messages'],
+    'system',
+  ],
+  [
+    'ccdvf_t9_app_system_prompt_updates',
+    'Do the system prompt updates for claude.ai and the mobile apps apply to the Claude API?',
+    ['platform/system-prompts-release-notes'],
+    'API',
+  ],
+  [
+    'ccdvf_t9_cloud_session_setup',
+    'What carries over from my setup to a cloud session that starts from a fresh clone of the repository?',
+    ['claude-code/cloud-environments'],
+    'clone',
+  ],
+  [
+    'ccdvf_t9_sdk_default_system_prompt',
+    'Which system prompt does the Agent SDK use by default, and how do I select the claude_code preset?',
+    ['agent-sdk/modifying-system-prompts'],
+    'claude_code',
+  ],
+  [
+    'ccdvf_t9_headless_output_formats',
+    'How do I run claude -p and choose between the text, json and stream-json output formats?',
+    ['claude-code/headless'],
+    'stream-json',
+  ],
+  [
+    'ccdvf_t9_settings_precedence',
+    'What is the settings precedence between managed, command line, local, project and user settings?',
+    ['claude-code/settings'],
+    'precedence',
+  ],
+  [
+    'ccdvf_t9_claude_md_locations',
+    'Where do CLAUDE.md files live for the project, the user and the organization, and does Claude Code read AGENTS.md?',
+    ['claude-code/memory'],
+    'CLAUDE.md',
+  ],
+  [
+    'ccdvf_t9_project_mcp_servers',
+    'How does Claude Code approve project-scoped MCP servers from .mcp.json?',
+    ['claude-code/mcp'],
+    '.mcp.json',
+  ],
+  [
+    'ccdvf_t9_github_actions_secret',
+    'How do I set up Claude Code GitHub Actions with the ANTHROPIC_API_KEY repository secret?',
+    ['claude-code/github-actions'],
+    'ANTHROPIC_API_KEY',
+  ],
+  [
+    'ccdvf_t9_allow_rules_untrusted_folder',
+    'Do committed permissions.allow rules apply in a folder that was never trusted, and do deny rules still hold?',
+    ['claude-code/permissions'],
+    'permissions.allow',
+  ],
+  [
+    'ccdvf_t9_run_claude_from_script',
+    'How do best practices suggest that I run Claude from a script with non-interactive mode?',
+    ['claude-code/best-practices'],
+    'script',
+  ],
+  [
+    'ccdvf_t9_model_id_snapshot',
+    'Is a dateless model ID a fixed snapshot or an alias that moves to a newer version?',
+    ['platform/model-ids-and-versions'],
+    'snapshot',
+  ],
+  [
+    'ccdvf_t9_retired_model_requests',
+    'What happens to requests when a deprecated model reaches its retirement date?',
+    ['platform/model-deprecations'],
+    'retire',
+  ],
+  [
+    'ccdvf_t9_agent_config_versions',
+    'Does updating a managed agent create a new version of its system prompt configuration?',
+    ['platform/managed-agents-agent-setup'],
+    'version',
+  ],
+  [
+    'ccdvf_t9_session_pins_agent_version',
+    'How do I pin a session to a specific agent version instead of the latest?',
+    ['platform/managed-agents-sessions'],
+    'version',
+  ],
+  [
+    'ccdvf_t9_plugin_dependency_range',
+    'How do I constrain a plugin dependency to a version range in plugin.json?',
+    ['claude-code/plugins-dependencies'],
+    'dependencies',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -1327,7 +1460,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 134 pages and 177 golden queries', () => {
+  it('seeds the server-only corpus manifest with 144 pages and 199 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -1659,6 +1792,31 @@ describe('Developer Foundations contract (#232)', () => {
       ],
       ['platform/model-deprecations', 'https://platform.claude.com/docs/en/about-claude/model-deprecations'],
       ['platform/api-migration-2026-10-21', 'https://platform.claude.com/docs/en/api/migration-2026-10-21'],
+      [
+        'platform/tool-use-with-prompt-caching',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching',
+      ],
+      ['platform/batch-processing', 'https://platform.claude.com/docs/en/build-with-claude/batch-processing'],
+      [
+        'platform/mid-conversation-system-messages',
+        'https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages',
+      ],
+      [
+        'platform/system-prompts-release-notes',
+        'https://platform.claude.com/docs/en/release-notes/system-prompts/overview',
+      ],
+      ['claude-code/headless', 'https://code.claude.com/docs/en/headless'],
+      ['claude-code/github-actions', 'https://code.claude.com/docs/en/github-actions'],
+      [
+        'platform/model-ids-and-versions',
+        'https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions',
+      ],
+      [
+        'platform/managed-agents-agent-setup',
+        'https://platform.claude.com/docs/en/managed-agents/agent-setup',
+      ],
+      ['platform/managed-agents-sessions', 'https://platform.claude.com/docs/en/managed-agents/sessions'],
+      ['claude-code/plugins-dependencies', 'https://code.claude.com/docs/en/plugins/dependencies'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -1766,6 +1924,8 @@ describe('Developer Foundations public Course folder (#232)', () => {
       ['topic-1-3-lesson-1', 1],
       ['topic-1-3-lesson-2', 2],
       ['topic-1-4-lesson-2', 4],
+      ['topic-4-3-lesson-1', 2],
+      ['topic-3-4-lesson-1', 3],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;

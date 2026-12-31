@@ -1,0 +1,61 @@
+asset_id: ccdvf_pin_quiz_3
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Quiz 3: The Scooter Rental's New Model"
+check_id: chk_ccdvf_pin_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_safe_model_move
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  The total goes up, but the small accident group falls from 95% to 60%. The weights are 120, 60
+  and 20 cases, so the total is 89% before and 92% after. Ask the learner to read the table line by
+  line.
+prompt_markdown: >-
+  A scooter rental wants to move its help app to a newer model. The team applied the migration
+  guide and checked `max_tokens`. Then it ran 200 saved cases on both models, five times each. The
+  table shows how many replies were right. The old model retires in ten months. What should the
+  team do next?
+code_language: text
+code_snippet: |
+  | Group (cases)       | Old model | New model |
+  | ------------------- | --------- | --------- |
+  | Prices (120)        | 88%       | 96%       |
+  | Opening times (60)  | 90%       | 95%       |
+  | After a crash (20)  | 95%       | 60%       |
+  | All 200             | 89%       | 92%       |
+options:
+  - option_id: opt_n9f5t3kw
+    label: "Move the live app to the new model, and keep the old model ID ready"
+  - option_id: opt_c4x8m6rb
+    label: "Stay on the old model for good, because the new one makes mistakes too"
+  - option_id: opt_j7h2q5zd
+    label: "Keep the old model live, and work on the crash cases until they pass"
+  - option_id: opt_p3v9y6ga
+    label: "Run the same test again, because a single run of each case can be luck"
+server_only:
+  correct_option_ids:
+    - opt_j7h2q5zd
+  per_option_rationales:
+    opt_n9f5t3kw: "The total is higher, but it hides the crash cases. They fell from 95% to 60%, and a wrong reply after a crash can hurt somebody."
+    opt_c4x8m6rb: "The old model makes mistakes too, and it retires in ten months. After that, requests to it fail. So the team needs a new model that passes."
+    opt_j7h2q5zd: "The groups show what the total hides: the crash cases got much worse. There are ten months left, so the team can change the prompt and test again."
+    opt_p3v9y6ga: "Each case already ran five times. A fall from 95% to 60% is much too big for luck, so another run won't change the answer."
+  explanation_summary: >
+    Read each group before the total. A small group hardly changes the average, even when it gets
+    much worse. Keep the old model live, fix the weak group, and run all cases again. Move when no
+    group is worse.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard

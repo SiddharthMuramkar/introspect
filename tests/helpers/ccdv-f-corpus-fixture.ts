@@ -288,6 +288,10 @@ Remote Control works from your phone only while the local \`claude\` process kee
 ## What a cloud session has
 
 A cloud session carries over the CLAUDE.md in the repository, not your personal CLAUDE.md or the rest of your own setup.
+
+## What carries over
+
+A cloud session starts from a fresh clone of the repository, so only the committed part of your setup carries over.
 `,
   'claude-code/desktop': `# Desktop
 
@@ -380,6 +384,10 @@ A path-specific rule in \`.claude/rules/\` loads when Claude works on a file tha
 ## CLAUDE.md vs auto memory
 
 You write \`CLAUDE.md\` files. Claude writes auto memory itself. Both carry knowledge across Claude Code sessions.
+
+## Where instruction files live
+
+\`CLAUDE.md\` files live in the project, in the home folder of the user, and in a managed place for the organization. Claude Code reads \`AGENTS.md\` when a repository has no \`CLAUDE.md\`.
 `,
   'claude-code/best-practices': `# Best practices
 
@@ -392,6 +400,10 @@ An effective CLAUDE.md should include commands Claude cannot guess, and leave ou
 After two failed corrections of the same mistake in Claude Code, run \`/clear\` and write a better prompt.
 
 After two failed corrections, run \`/clear\` and write a better prompt.
+
+## Non-interactive mode
+
+Best practices suggest that you run Claude from a script with non-interactive mode.
 `,
   'claude-code/context-window': `# Context window
 
@@ -408,12 +420,20 @@ The project-root CLAUDE.md and rules without paths survive compaction in Claude 
 ## Which file wins
 
 When settings files differ, the managed file wins, then local, then project, then user settings.
+
+## Settings precedence
+
+The settings precedence runs from managed settings to the command line, then local, project and user settings.
 `,
   'claude-code/permissions': `# Permissions
 
 ## Rule order
 
 Claude Code checks deny permission rules first, then ask, then allow.
+
+## Rules in an untrusted folder
+
+Committed \`permissions.allow\` rules do not apply in a folder that was never trusted. The deny rules still hold there.
 `,
   'claude-code/hooks': `# Hooks
 
@@ -581,6 +601,10 @@ Environment variable expansion fills \`\${VAR}\` in the entry of an MCP server i
 MCP tool search in Claude Code keeps tool definitions out of the context window until Claude needs them.
 
 MCP tool search keeps tool definitions out of context until Claude needs them.
+
+## Project-scoped servers
+
+Claude Code asks you to approve project-scoped MCP servers from \`.mcp.json\` before it connects them.
 `,
   'agent-sdk/mcp': `# Mcp
 
@@ -617,6 +641,10 @@ In the MCP architecture, the data layer holds the messages, and the transport la
 Use structured outputs when the reply itself needs a fixed JSON shape, and strict tool use when the tool inputs need one.
 
 JSON outputs with \`output_config.format\` and strict tool use work in the same request. Check the type of each block.
+
+## Two kinds of structured outputs
+
+Structured outputs with \`output_config.format\` shape the reply. Strict tool use shapes the input of a tool call.
 `,
   'platform/structured-outputs-schema-rules': `# Structured outputs schema rules
 
@@ -727,6 +755,10 @@ Turn citations on for every document in a request, or for none. They do not work
 ## How prompt caching works
 
 Prompt caching reuses the longest matching prefix of a request, up to the block with a \`cache_control\` breakpoint. A cache entry lasts 5 minutes by default.
+
+## Explicit cache breakpoints
+
+Place \`cache_control\` breakpoints at the end of each part of the prompt that stays the same. The prompt caching lookback window goes back 20 blocks from a breakpoint.
 `,
   'platform/search-results': `# Search results
 
@@ -870,6 +902,10 @@ A \`SessionStore\` adapter gets a mirror of the local transcripts, so another ho
 ## Feature eligibility
 
 Some API features need data retention, so they are not eligible for zero data retention.
+
+## Features that store data
+
+Some API features store data, such as batches and files, so they are not eligible for zero data retention.
 `,
   'platform/managed-agents-overview': `# Managed Agents overview
 
@@ -953,6 +989,10 @@ When you omit \`settingSources\`, \`query()\` loads the user, project and local 
 ## How system prompts work
 
 When you do not set \`systemPrompt\`, the Agent SDK uses a minimal system prompt, unlike \`claude -p\`.
+
+## The default system prompt
+
+By default the Agent SDK uses a minimal system prompt. Select the \`claude_code\` preset to get the prompt of Claude Code.
 `,
   'platform/memory-tool': `# Memory tool
 
@@ -1040,18 +1080,86 @@ Before prompt engineering, have success criteria, a way to test against them, an
 ## Measure on your own workload
 
 Pull real tasks from production logs and write outcome checks. Baseline the model tiers, run the winner in shadow on a traffic slice, then keep the suite running.
+
+## Measure on your own cases
+
+Measure cost and intelligence on your own evaluation cases before you move to another model.
 `,
   'platform/model-deprecations': `# Model deprecations
 
 ## Migrating to replacements
 
 Test your app with the replacement model well before the retirement date. Requests to a retired model fail.
+
+## After the retirement date
+
+When a deprecated model reaches its retirement date, requests to the retired model fail.
 `,
   'platform/api-migration-2026-10-21': `# Migrating to API version 2026-10-21
 
 ## Sampling parameters are removed
 
 In API version \`2026-10-21\`, a request that sends \`temperature\`, \`top_p\` or \`top_k\` returns a 400 error. No other setting replaces them.
+`,
+  'platform/tool-use-with-prompt-caching': `# Tool use with prompt caching
+
+## Put a breakpoint in the tools array
+
+Put the \`cache_control\` breakpoint on the last tool of the \`tools\` array. Changing the tool definitions invalidates the whole cache.
+`,
+  'platform/batch-processing': `# Message Batches API
+
+## Results of a batch
+
+Message Batches expire after 24 hours. Batch results can come back in any order, so match each one by its \`custom_id\`.
+`,
+  'platform/mid-conversation-system-messages': `# Mid-conversation system messages
+
+## Add an operator instruction later
+
+Add an operator instruction mid-conversation with a message whose role is \`system\`.
+`,
+  'platform/system-prompts-release-notes': `# System prompts
+
+## Updates for the apps
+
+Updates to the system prompts of claude.ai and the mobile apps do not apply to the Claude API.
+`,
+  'claude-code/headless': `# Run Claude Code programmatically
+
+## Choose an output format
+
+Run \`claude -p\` and choose between the output formats \`text\`, \`json\` and \`stream-json\`.
+`,
+  'claude-code/github-actions': `# Claude Code GitHub Actions
+
+## Set up the action
+
+Set up Claude Code GitHub Actions with the \`ANTHROPIC_API_KEY\` repository secret.
+`,
+  'platform/model-ids-and-versions': `# Model IDs and versioning
+
+## What a dateless ID means
+
+A dateless model ID of a current model is a fixed snapshot, not an alias that moves to a newer version.
+`,
+  'platform/managed-agents-agent-setup': `# Define your agent
+
+## Update an agent
+
+Updating a managed agent creates a new version of its configuration, with its system prompt.
+`,
+  'platform/managed-agents-sessions': `# Start a session
+
+## Pin the agent version
+
+Pin a session to a specific agent version. A bare agent ID gives the latest version.
+`,
+  'claude-code/plugins-dependencies': `# Plugin dependencies
+
+## Constrain a dependency
+
+Constrain a plugin dependency to a version range in the \`dependencies\` of \`plugin.json\`.
 `,
 };
 
@@ -1148,7 +1256,12 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Response headers',
   ],
   'platform/server-side-fallback': ['When to use server-side fallback', 'Considerations'],
-  'claude-code/model-config': ['Automatic model fallback'],
+  'claude-code/model-config': [
+    'Automatic model fallback',
+    'Model aliases',
+    'Setting your model',
+    'Set a default model for new sessions',
+  ],
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
@@ -1200,6 +1313,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'What carries over from your setup',
     'Add personal preferences without committing to the repo',
     'Limitations in cloud sessions',
+    'Setup scripts',
   ],
   'claude-code/desktop': [
     'Choose a permission mode',
@@ -1313,6 +1427,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Auto memory',
     'How it works',
     'Instructions seem lost after `/compact`',
+    'Deploy organization-wide CLAUDE.md',
+    'AGENTS.md',
+    'When Claude Code reads AGENTS.md',
   ],
   'claude-code/best-practices': [
     'Keep CLAUDE.md short',
@@ -1339,6 +1456,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Compare the scope of each settings file',
     'Share settings with your team',
     'Settings precedence',
+    'Lists merge instead of overriding',
+    'A flag or environment variable sets the same thing',
+    'Settings in cloud sessions',
   ],
   'claude-code/permissions': [
     'Manage permissions',
@@ -1346,6 +1466,8 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Wildcard patterns',
     'Precedence among rules, hooks, and mods',
     'Settings precedence',
+    'Project allow rules and workspace trust',
+    'What runs before you trust a folder',
   ],
   'claude-code/hooks': [
     'Exit code output',
@@ -1577,6 +1699,8 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Feature compatibility',
     'Basic usage',
     'Streaming structured outputs',
+    'When to use structured outputs',
+    'Data handling',
   ],
   'platform/structured-outputs-schema-rules': [
     'Supported features',
@@ -1642,6 +1766,17 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Tracking cache performance',
     'Best practices for effective caching',
     '1-hour cache duration',
+    'How prompt caching works',
+    'Automatic caching',
+    'How automatic caching works in multi-turn conversations',
+    'Combining with block-level caching',
+    'Edge cases',
+    'How automatic prefix checking works',
+    'When to use multiple breakpoints',
+    'Prompts below the minimum',
+    'Change instructions or tools and keep the cache',
+    'Troubleshooting common issues',
+    'When to use the 1-hour cache',
   ],
   'platform/search-results': [
     'How it works',
@@ -1755,6 +1890,11 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Model-specific data retention requirements',
     'Messages API features',
     'Managed Agents features',
+    'What Legacy ZDR covers',
+    'What Legacy ZDR does not cover',
+    'Feature eligibility',
+    'Platform features',
+    'Frequently asked questions',
   ],
   'platform/managed-agents-overview': [
     'Core concepts',
@@ -1840,6 +1980,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'CLAUDE.md files for project-level instructions',
     'Custom system prompts',
     'Compare the four approaches',
+    'How system prompts work',
+    'Load CLAUDE.md with the SDK',
+    'Change the prompt of an existing session',
   ],
   'platform/memory-tool': [
     'How it works',
@@ -1939,13 +2082,79 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Upgrade the model',
     'Tune effort',
     'Re-run failures at higher effort',
+    'Why caching comes first',
+    'Pick the cache duration',
+    'Turn on caching',
+    'What breaks the cache',
+    'Batch work that can wait',
+    'Measure on your own workload',
   ],
   'platform/model-deprecations': [
     'Notifications',
     'Auditing model usage',
     'Deprecation downsides and mitigations',
+    'Migrating to replacements',
+    'Model status',
   ],
   'platform/api-migration-2026-10-21': ['Upgrade steps', 'Messages API'],
+  'platform/tool-use-with-prompt-caching': [
+    'cache\\_control on tool definitions',
+    'What invalidates your cache',
+    'Server tool results are cached automatically',
+  ],
+  'platform/batch-processing': [
+    'How the Message Batches API works',
+    'Batch limitations',
+    'Retrieving batch results',
+    'Best practices for effective batching',
+    'FAQ',
+    'Data handling',
+  ],
+  'platform/mid-conversation-system-messages': [
+    'When to use a mid-conversation system message',
+    'How it works',
+    'Combining with prompt caching',
+    'Limitations',
+  ],
+  'claude-code/headless': [
+    'Basic usage',
+    'Start faster with bare mode',
+    'Get structured output',
+    'Stream responses',
+    "Fail CI when a plugin or MCP server doesn't load",
+    'Auto-approve tools',
+  ],
+  'claude-code/github-actions': [
+    'Manual setup',
+    'Interactive and automation modes',
+    'Protect your credentials',
+    'Action parameters',
+    'Pass CLI arguments',
+  ],
+  'platform/model-ids-and-versions': [
+    'The 4.6 generation and later',
+    'Before the 4.6 generation',
+    'Dateless IDs are pinned snapshots',
+    'Model weights versus serving infrastructure',
+  ],
+  'platform/managed-agents-agent-setup': [
+    'Agent configuration fields',
+    'Update an agent',
+    'Update semantics',
+    'List versions',
+  ],
+  'platform/managed-agents-sessions': [
+    'Creating a session',
+    'Override agent configuration for a session',
+  ],
+  'claude-code/plugins-dependencies': [
+    'Declare dependencies',
+    'Declare a dependency with a version constraint',
+    'When a dependency installs automatically',
+    'How a constraint resolves against tags',
+    'Confirm the resolved version',
+    'Combine constraints from several plugins',
+  ],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */

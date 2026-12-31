@@ -1,0 +1,54 @@
+asset_id: ccdvf_cache_quiz_2_twin
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Twin 2: A Break Between Two Messages"
+check_id: chk_ccdvf_cache_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_rolling_mark
+twin_of_asset_id: ccdvf_cache_quiz_2
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding facts: just three new blocks per message, and 20 minutes between two messages. So
+  the distance is fine, and the lifetime isn't.
+prompt_markdown: >-
+  A language school has a chat teacher built on Claude. The code sets two marks: one after the
+  system prompt, and one on the student's newest message. Each message adds two or three blocks to
+  the chat. Students do an exercise and write again after about 20 minutes. Then the next reply
+  shows that Claude reused nothing, not even the system prompt. Which change fixes this?
+options:
+  - option_id: opt_p2w7g4nc
+    label: "Set a third mark on the student's message before the newest one"
+  - option_id: opt_b8j5r9dx
+    label: "Set a mark on each new block, so that each one is saved by itself"
+  - option_id: opt_v3z6h2qf
+    label: "Move the mark from the system prompt to the newest message"
+  - option_id: opt_k7t4c8ym
+    label: "Give both marks a lifetime of one hour instead of five minutes"
+server_only:
+  correct_option_ids:
+    - opt_k7t4c8ym
+  per_option_rationales:
+    opt_p2w7g4nc: "The last saved point is just three blocks back, so distance isn't the problem. After 20 minutes, there is no saved point left to find."
+    opt_b8j5r9dx: "A request can have at most four marks, and the saved text would still be gone after five minutes."
+    opt_v3z6h2qf: "The newest message already has a mark. After 20 minutes, the saved text of both marks is gone."
+    opt_k7t4c8ym: "Saved text lasts five minutes by default. With one hour, it's still there after 20 minutes. Saving then costs 2 times the normal price, but the long chat is reused."
+  explanation_summary: >-
+    One fact decides: the time between two messages. By default, saved text lasts five minutes,
+    and each use starts the time again. A break of 20 minutes is too long for that, but not for
+    one hour. The chat grows by three blocks at most, so Claude would find the last saved point
+    easily.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#1-hour-cache-duration"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-prompt-caching-works"
+      scope_constraint: standard

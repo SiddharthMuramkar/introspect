@@ -1,0 +1,50 @@
+asset_id: ccdvf_cache_quiz_1_twin
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Twin 1: One Question per Museum Visitor"
+check_id: chk_ccdvf_cache_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_marks_by_pace
+twin_of_asset_id: ccdvf_cache_quiz_1
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: each visitor asks one question, so the visitor's travel plan never comes
+  again. Saving it would cost 1.25 times the normal price for nothing.
+prompt_markdown: >-
+  A museum's website answers visitors with Claude. Each request has three parts in this order: the
+  museum's rules with the tools (8,000 tokens), the visitor's travel plan (5,000 tokens) and the
+  visitor's question. A request comes in every few seconds. Each visitor has a different plan,
+  asks one single question and then leaves. Where should the marks go to keep the bill small?
+options:
+  - option_id: opt_d8v3k6xt
+    label: "One mark, after the travel plan"
+  - option_id: opt_r5z9b2hm
+    label: "Two marks: one after the museum's rules and one after the travel plan"
+  - option_id: opt_w7q4j8cn
+    label: "One mark, after the museum's rules"
+  - option_id: opt_n3t6y9fg
+    label: "Two marks: one after the travel plan and one after the question"
+server_only:
+  correct_option_ids:
+    - opt_w7q4j8cn
+  per_option_rationales:
+    opt_d8v3k6xt: "The rules are saved together with one visitor's plan. The next visitor has another plan, so nothing is ever reused, and each request pays extra for saving."
+    opt_r5z9b2hm: "The first mark is right. The second one saves a plan that nobody sends again. Saving costs 1.25 times the normal price, so this only makes the bill bigger."
+    opt_w7q4j8cn: "Every visitor reuses the rules. The plan and the question come once, so reading them at the normal price is the cheapest way."
+    opt_n3t6y9fg: "Both marks sit after text that comes once. Nothing is ever reused, not even the rules, and each request pays extra for saving."
+  explanation_summary: >-
+    One fact decides: each visitor asks one question. A mark pays off only if the same text comes
+    again. Here, just the rules come again, so they get the only mark. If visitors asked several
+    questions in a row, a second mark after the plan would pay off.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#understanding-cache-breakpoint-costs"
+      scope_constraint: standard
