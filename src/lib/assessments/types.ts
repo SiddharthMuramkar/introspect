@@ -96,6 +96,7 @@ export interface AttemptOptionDTO {
 
 export interface AttemptResponseStateDTO {
   selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
   flagged: boolean;
   sequenceRev: number;
   updatedAt: string | null;
@@ -109,6 +110,7 @@ export interface AttemptItemDTO {
   itemRevisionId: string;
   slotId: string | null;
   scenarioId: string | null;
+  pickCount?: 2 | 3 | null;
   stemMarkdown: string;
   options: AttemptOptionDTO[];
   response: AttemptResponseStateDTO;
@@ -153,6 +155,7 @@ export interface SaveResponseResultDTO {
   stale: boolean;
   itemPosition: number;
   selectedOptionId: string | null;
+  selectedOptionIds: string[] | null;
   flagged: boolean;
   sequenceRev: number;
   savedAt: string;
@@ -264,10 +267,15 @@ export interface ResultsItemDTO {
   domainId: string;
   topicId: string | null;
   primaryTaskStatementId: string;
+  pickCount?: 2 | 3 | null;
   selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
   selectedDisplayLetter: DisplayLetter | null;
+  selectedDisplayLetters?: DisplayLetter[];
   correctOptionId: string;
+  correctOptionIds?: string[] | null;
   correctDisplayLetter: DisplayLetter;
+  correctDisplayLetters?: DisplayLetter[];
   isCorrect: boolean;
   isUnanswered: boolean;
   flagged: boolean;

@@ -1,3 +1,4 @@
+import { sortDisplayLetters } from '@/lib/assessments/multi-response';
 import { PRODUCT_NAME } from '@/lib/brand';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import type {
@@ -107,10 +108,37 @@ export function formatPinnedDebriefItemBlock(
         options
       );
 
+  const pickCount =
+    typeof item.pickCount === 'number' && item.pickCount > 1 ? item.pickCount : null;
+  let pickAndAnswerLine: string;
+  if (pickCount !== null) {
+    const selectedLetters = sortDisplayLetters(
+      Array.isArray(item.selectedDisplayLetters) && item.selectedDisplayLetters.length > 0
+        ? item.selectedDisplayLetters
+        : item.options.filter((opt) => opt.isSelected).map((opt) => opt.displayLetter)
+    );
+    const correctLetters = sortDisplayLetters(
+      Array.isArray(item.correctDisplayLetters) && item.correctDisplayLetters.length > 0
+        ? item.correctDisplayLetters
+        : item.options.filter((opt) => opt.isCorrect).map((opt) => opt.displayLetter)
+    );
+    const learnerPickText =
+      selectedLetters.length === 0
+        ? 'Unanswered'
+        : selectedLetters.length < pickCount
+          ? `${selectedLetters.join(', ')} (${selectedLetters.length} of ${pickCount} picked, incomplete)`
+          : selectedLetters.join(', ');
+    const correctAnswerText =
+      correctLetters.length > 0 ? correctLetters.join(', ') : item.correctDisplayLetter;
+    pickAndAnswerLine = `Required picks: ${pickCount} | Learner picks: ${learnerPickText} | Correct answers: ${correctAnswerText}`;
+  } else {
+    pickAndAnswerLine = `Learner pick: ${item.selectedDisplayLetter ?? 'Unanswered (left blank)'} | Correct answer: ${item.correctDisplayLetter}`;
+  }
+
   return [
     `### Question ${item.questionNumber} (${skillHeading}${scenarioSuffix}) — ${statusTag}`,
     `Stem: ${item.stemMarkdown}`,
-    `Learner pick: ${item.selectedDisplayLetter ?? 'Unanswered (left blank)'} | Correct answer: ${item.correctDisplayLetter}`,
+    pickAndAnswerLine,
     `Options & Pinned Rationales:\n${optionsLines}`,
     `Pinned Explanation Summary: ${item.explanationSummary}`,
     ...sourceAndStepLines(item),

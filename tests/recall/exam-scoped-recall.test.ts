@@ -1502,7 +1502,8 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
       viewer,
       requestedOpenExam: true,
     });
-    expect(singleCourseRequested.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+    // #220: with 1 open Course, emit bare /questions even on explicit ?exam= requests.
+    expect(singleCourseRequested.primaryAction.ctaHref).toBe('/questions');
 
     // Open ccar-f session, answer Q1, then corrupt stored stepHref in items_json to simulate a pre-migration row
     const ccarfSess = await getOrCreateDailyRecallSession({
@@ -2500,8 +2501,8 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
     expect(frHomeTwoOpenDemo.primaryAction.kind).not.toBe('fix_round');
     expect(frHomeTwoOpenDemo.primaryAction.fixRoundId ?? null).toBeNull();
 
-    // Hide demo-f (1 open course): bare /api/course/home emits bare /questions & bare Fix Round hrefs,
-    // explicit ?exam=ccar-f preserves ?exam=ccar-f, and closed ?exam=demo-f returns 404.
+    // Hide demo-f (1 open course): both bare and explicit ?exam=ccar-f emit bare /questions & bare Fix Round hrefs (#220),
+    // and closed ?exam=demo-f returns 404.
     try {
       await setDemoLiveSince(pool, null);
 
@@ -2515,7 +2516,7 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
         await courseHomeGet(makeAuthedRequest('/api/course/home?exam=ccar-f', ctaToken))
       ).json()) as { primaryAction: { kind: string; ctaHref: string } };
       expect(oneOpenExplicit.primaryAction.kind).toBe('recall_questions');
-      expect(oneOpenExplicit.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+      expect(oneOpenExplicit.primaryAction.ctaHref).toBe('/questions');
 
       const oneOpenClosed = await courseHomeGet(
         makeAuthedRequest('/api/course/home?exam=demo-f', ctaToken)

@@ -27,6 +27,7 @@ import {
   LESSON_NAVIGATION_CONTROLS_CLASS,
 } from './lesson-chrome-styles';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
+import { signInHref, signUpHref } from '@/lib/course/exam-urls';
 import {
   getScoreRailClass,
   getScoreTagClass,
@@ -625,7 +626,7 @@ export function LessonEndScreen({
 
   const effectiveNextStep: LessonNextStepDTO = nextStep ?? {
     kind: 'course_home',
-    href: '/course',
+    href: courseHref ?? '/course',
     label: 'Back to course',
     title: 'Course',
   };
@@ -752,7 +753,7 @@ export function LessonEndScreen({
                 {isGuest ? (
                   <>
                     <Link
-                      href={`/sign-up?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
+                      href={signUpHref(effectiveNextStep.href)}
                       data-testid="lesson-end-next-cta"
                       className="btn-primary btn-lg max-w-full gap-2 text-center wrap-anywhere"
                     >
@@ -791,7 +792,7 @@ export function LessonEndScreen({
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                 {isGuest && (
                   <Link
-                    href={`/sign-in?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
+                    href={signInHref(effectiveNextStep.href)}
                     data-testid="lesson-end-signin-link"
                     className="btn-quiet"
                   >

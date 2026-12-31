@@ -37,6 +37,14 @@ import {
   type DebriefSessionApiResponse,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  attemptCourseBackHref,
+  attemptDebriefHref,
+  attemptMocksBackHref,
+  attemptResultsHref,
+  signInHref,
+} from '@/lib/course/exam-urls';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { citedSources } from '@/lib/lesson/cited-sources';
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
@@ -207,6 +215,9 @@ function buildFocusedPrompt(item: DebriefPreloadedItemDTO): string {
 export interface DebriefWorkspaceProps {
   attemptId: string;
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  isCourseOpen?: boolean;
   initialFocusItemPosition?: number | null;
   stillWorkingDelayMs?: number;
 }
@@ -214,9 +225,29 @@ export interface DebriefWorkspaceProps {
 export function DebriefWorkspace({
   attemptId,
   learnerEmail,
+  examCode = null,
+  showExamParam = false,
+  isCourseOpen = true,
   initialFocusItemPosition = null,
   stillWorkingDelayMs = 10_000,
 }: DebriefWorkspaceProps) {
+  const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen && examCode);
+  const courseHref = examCode
+    ? attemptCourseBackHref({
+        exam: examCode,
+        showExamParam: Boolean(showExamParam),
+        isCourseOpen,
+      })
+    : '/course';
+  const mocksHref = examCode
+    ? attemptMocksBackHref({
+        exam: examCode,
+        showExamParam: Boolean(showExamParam),
+        isCourseOpen,
+      })
+    : '/mocks';
+  const resultsHref = attemptResultsHref(attemptId);
+  const debriefSignInHref = signInHref(attemptDebriefHref(attemptId));
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string>('');
@@ -668,7 +699,7 @@ export function DebriefWorkspace({
           ...(signal ? { signal } : {}),
         });
         if (res.status === 401) {
-          window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`;
+          window.location.href = debriefSignInHref;
           return null;
         }
         if (!res.ok) return null;
@@ -680,7 +711,7 @@ export function DebriefWorkspace({
         return null;
       }
     },
-    [attemptId, hydrateFromDebriefResponse]
+    [debriefSignInHref, hydrateFromDebriefResponse]
   );
 
   const openOrResumeDebrief = useCallback(
@@ -715,7 +746,7 @@ export function DebriefWorkspace({
         });
 
         if (res.status === 401) {
-          window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`;
+          window.location.href = debriefSignInHref;
           return;
         }
 
@@ -777,6 +808,7 @@ export function DebriefWorkspace({
     },
     [
       attemptId,
+      debriefSignInHref,
       initialFocusItemPosition,
       hydrateFromDebriefResponse,
       refreshExistingDebrief,
@@ -2466,7 +2498,7 @@ export function DebriefWorkspace({
       onResetScenarioWalkthrough: handleResetScenario,
       onRefreshSurfaceState: handleRefreshSurfaceState,
       onClearSurfaceDraft: clearDraft,
-      signInHref: `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`,
+      signInHref: debriefSignInHref,
       onAskTutorAboutElement: handleAskTutorAboutElement,
       onTriggerCheckpoint: handleTriggerCheckpoint,
       isTutorStreaming: isStreaming,
@@ -2475,7 +2507,7 @@ export function DebriefWorkspace({
       dirtyDraftOverlay,
     }),
     [
-      attemptId,
+      debriefSignInHref,
       handleDraftChange,
       handleRunSimulation,
       handleStepSimulation,
@@ -2676,7 +2708,7 @@ export function DebriefWorkspace({
             <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
-                  <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
+                  <Link href={courseHref} className="hover:text-ink hover:underline underline-offset-4">
                     Course
                   </Link>
                 </li>
@@ -2685,7 +2717,7 @@ export function DebriefWorkspace({
                     <li aria-hidden="true">/</li>
                     <li>
                       <Link
-                        href="/mocks"
+                        href={mocksHref}
                         className="hover:text-ink hover:underline underline-offset-4"
                       >
                         Mock exams
@@ -2710,7 +2742,7 @@ export function DebriefWorkspace({
                 <li aria-hidden="true">/</li>
                 <li>
                   <Link
-                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    href={resultsHref}
                     data-testid="debrief-back-to-results"
                     className="hover:text-ink hover:underline underline-offset-4"
                   >
@@ -3361,7 +3393,11 @@ export function DebriefWorkspace({
         className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink"
       >
         <div className="shrink-0">
-          <TopNav learnerEmail={learnerEmail} />
+          <TopNav
+            learnerEmail={learnerEmail}
+            examCode={examCode}
+            showExamParam={effectiveShowExamParam}
+          />
         </div>
 
         {/* Calm Cross-Tab Assessment Lock Banner */}
@@ -3455,7 +3491,7 @@ export function DebriefWorkspace({
                     Try again
                   </button>
                   <Link
-                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    href={resultsHref}
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Back to results
@@ -3477,7 +3513,7 @@ export function DebriefWorkspace({
                     Resume active attempt
                   </Link>
                   <Link
-                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    href={resultsHref}
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Back to results

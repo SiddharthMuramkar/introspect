@@ -6,6 +6,7 @@ import { VisitorHeader } from '@/components/chrome/VisitorHeader';
 import { OverviewLookupRestoration } from '@/components/course/OverviewLookupRestoration';
 import { GUEST_LESSON_ID } from '@/lib/auth/guest';
 import { PRODUCT_NAME } from '@/lib/brand';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import type { ExamWordDTO, GuideDifferenceDTO } from '@/lib/content/projections';
 import {
   ANTHROPIC_CERTIFICATION_LINKS,
@@ -18,6 +19,11 @@ import {
   type CanonicalExamDomainBlueprint,
 } from '@/lib/course/blueprint';
 import { getDomainTheme } from '@/lib/course/domain-theme';
+import {
+  courseHomeHref,
+  lessonHref,
+  topicHref,
+} from '@/lib/course/exam-urls';
 import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 
 export interface CourseOverviewObjective {
@@ -53,6 +59,10 @@ export interface CourseOverviewViewProps {
   courseCounts?: CourseOverviewCounts;
   examWords?: readonly ExamWordDTO[];
   guideDifferences?: readonly GuideDifferenceDTO[];
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  guestLessonId?: string;
+  sharedLessonIds?: readonly string[];
 }
 
 export function formatGuideDifferencesCheckedDate(isoDate: string): string {
@@ -82,8 +92,24 @@ export function getOldestGuideDifferenceCheckedDate(
   return formatGuideDifferencesCheckedDate(oldestIso);
 }
 
-function buildLookupLessonHref(lessonId: string, beatId: string): string {
-  return `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}&from=lookup`;
+function buildLookupLessonHref(
+  lessonId: string,
+  beatId: string,
+  options: {
+    exam: ExamCode;
+    showExamParam: boolean;
+    isSharedLesson: boolean;
+    isVisitorFirstLesson: boolean;
+  }
+): string {
+  return lessonHref(lessonId, {
+    exam: options.exam,
+    showExamParam: options.showExamParam,
+    isSharedLesson: options.isSharedLesson,
+    isVisitorFirstLesson: options.isVisitorFirstLesson,
+    beatId,
+    from: 'lookup',
+  });
 }
 
 const EXAM_QA = [
@@ -130,8 +156,16 @@ export function CourseOverviewView({
   courseCounts,
   examWords = [],
   guideDifferences = [],
+  examCode = null,
+  showExamParam = false,
+  guestLessonId = GUEST_LESSON_ID,
+  sharedLessonIds = [],
 }: CourseOverviewViewProps) {
   const isSignedIn = isAuthenticated ?? Boolean(learnerEmail);
+  const resolvedExam: ExamCode = examCode ?? 'ccar-f';
+  const effectiveShowExamParam = Boolean(showExamParam);
+  const effectiveGuestLessonId = guestLessonId || GUEST_LESSON_ID;
+  const sharedLessonIdSet = new Set(sharedLessonIds);
   const oldestDifferenceDateLabel = getOldestGuideDifferenceCheckedDate(guideDifferences);
   const differencesByDomain = new Map<string, GuideDifferenceDTO[]>();
   for (const diff of guideDifferences) {
@@ -147,8 +181,18 @@ export function CourseOverviewView({
     }))
     .filter((group) => group.entries.length > 0);
   const cta: CourseOverviewPrimaryAction = isSignedIn
-    ? primaryAction ?? { href: '/course', ctaLabel: 'Go to course' }
-    : { href: `/lessons/${GUEST_LESSON_ID}`, ctaLabel: 'Try the first lesson' };
+    ? primaryAction ?? {
+        href: courseHomeHref({ exam: resolvedExam, showExamParam: effectiveShowExamParam }),
+        ctaLabel: 'Go to course',
+      }
+    : {
+        href: lessonHref(effectiveGuestLessonId, {
+          exam: resolvedExam,
+          showExamParam: effectiveShowExamParam,
+          isVisitorFirstLesson: true,
+        }),
+        ctaLabel: 'Try the first lesson',
+      };
   const nextStepHeadline = isSignedIn ? primaryAction?.headline?.trim() || null : null;
 
   const lessonCount =
@@ -171,9 +215,17 @@ export function CourseOverviewView({
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       {isSignedIn ? (
-        <TopNav learnerEmail={learnerEmail} />
+        <TopNav
+          learnerEmail={learnerEmail}
+          examCode={resolvedExam}
+          showExamParam={effectiveShowExamParam}
+        />
       ) : (
-        <VisitorHeader currentPath="/course/overview" />
+        <VisitorHeader
+          currentPath="/course/overview"
+          openExam={resolvedExam}
+          showExamParam={effectiveShowExamParam}
+        />
       )}
 
       <main id="main-content" tabIndex={-1} className="page flex-1 py-5 sm:py-8 focus:outline-none">
@@ -264,7 +316,7 @@ export function CourseOverviewView({
                       (t) => ({
                         topicId: t.topicId,
                         title: t.title,
-                        href: `/topics/${t.topicId}`,
+                        href: topicHref(t.topicId),
                       })
                     );
                   return (
@@ -299,7 +351,7 @@ export function CourseOverviewView({
                             <li key={topic.topicId}>
                               {isSignedIn ? (
                                 <Link
-                                  href={topic.href ?? `/topics/${encodeURIComponent(topic.topicId)}`}
+                                  href={topic.href ?? topicHref(topic.topicId)}
                                   className={INLINE_LINK_CLASS}
                                 >
                                   {topic.title}
@@ -525,7 +577,7 @@ export function CourseOverviewView({
             >
               <ul className="divide-y divide-line">
                 {examWords.map((entry) => {
-                  const canLink = isSignedIn || entry.lessonId === GUEST_LESSON_ID;
+                  const canLink = isSignedIn || entry.lessonId === effectiveGuestLessonId;
                   const stepLabel = `Explained in ${entry.lessonTitle}, Step ${entry.stepNumber}`;
                   return (
                     <li key={entry.wordId} className="py-3 first:pt-0 last:pb-0">
@@ -534,7 +586,13 @@ export function CourseOverviewView({
                         <span className="text-note text-ink-muted">
                           {canLink ? (
                             <Link
-                              href={buildLookupLessonHref(entry.lessonId, entry.beatId)}
+                              href={buildLookupLessonHref(entry.lessonId, entry.beatId, {
+                                exam: resolvedExam,
+                                showExamParam: effectiveShowExamParam,
+                                isSharedLesson: sharedLessonIdSet.has(entry.lessonId),
+                                isVisitorFirstLesson:
+                                  !isSignedIn && entry.lessonId === effectiveGuestLessonId,
+                              })}
                               data-overview-lookup-link="words"
                               className={INLINE_LINK_CLASS}
                             >
@@ -591,7 +649,7 @@ export function CourseOverviewView({
                         </h3>
                         <div className="mt-2 divide-y divide-line border-y border-line">
                           {entries.map((diff) => {
-                            const canLink = isSignedIn || diff.lessonId === GUEST_LESSON_ID;
+                            const canLink = isSignedIn || diff.lessonId === effectiveGuestLessonId;
                             const learnLabel = `Learn it in ${diff.lessonTitle}, Step ${diff.stepNumber}`;
                             return (
                               <details
@@ -618,7 +676,14 @@ export function CourseOverviewView({
                                   <p className="flex flex-wrap items-center gap-x-3 text-note tabular-nums">
                                     {canLink ? (
                                       <Link
-                                        href={buildLookupLessonHref(diff.lessonId, diff.beatId)}
+                                        href={buildLookupLessonHref(diff.lessonId, diff.beatId, {
+                                          exam: resolvedExam,
+                                          showExamParam: effectiveShowExamParam,
+                                          isSharedLesson: sharedLessonIdSet.has(diff.lessonId),
+                                          isVisitorFirstLesson:
+                                            !isSignedIn &&
+                                            diff.lessonId === effectiveGuestLessonId,
+                                        })}
                                         data-overview-lookup-link="differences"
                                         data-lookup-diff-id={diff.diffId}
                                         className={INLINE_LINK_CLASS}
@@ -651,7 +716,7 @@ export function CourseOverviewView({
           </details>
         </section>
       </main>
-      <OverviewLookupRestoration />
+      <OverviewLookupRestoration examCode={resolvedExam} />
       <SiteFooter />
     </div>
   );

@@ -24,6 +24,12 @@ import {
   resolveExamContractForCourse,
 } from '@/lib/course/exam-meta';
 import {
+  attemptResultsHref,
+  courseHomeHref,
+  mockBriefingHref,
+  topicHref,
+} from '@/lib/course/exam-urls';
+import {
   formatActiveAttemptPlainTitle,
   formatLearnerTitle,
   formatMockExamName,
@@ -203,7 +209,7 @@ export async function getLearnerMockResultsByForm(
         }
       }
     }
-    const resultsUrl = `/attempts/${encodeURIComponent(row.attempt_id)}/results`;
+    const resultsUrl = attemptResultsHref(row.attempt_id);
     const recordedAt = toIso(row.recorded_at);
 
     if (row.attempt_kind === 'first_attempt') {
@@ -259,6 +265,7 @@ export function buildMockReadinessGaps(params: {
   openReviewFlags: readonly OpenReviewFlagDTO[];
   examCode?: ExamCode;
   contract?: ExamContract | null;
+  showExamParam?: boolean;
 }): { allDomainsMastered: boolean; readinessGaps: MockReadinessGapDTO[] } {
   const { outline, masterySnapshot, openReviewFlags } = params;
   const effectiveExamCode: ExamCode =
@@ -399,7 +406,12 @@ export function buildMockReadinessGaps(params: {
       id: expected.domainId,
       label: liveDomain?.title ?? expected.title,
       detail: `${domainMastery.bandLabel}${accuracyText} · ${reason}`,
-      href: targetTopic ? `/topics/${encodeURIComponent(targetTopic.topicId)}` : '/course',
+      href: targetTopic
+        ? topicHref(targetTopic.topicId)
+        : courseHomeHref({
+            exam: effectiveExamCode,
+            showExamParam: Boolean(params.showExamParam),
+          }),
       domainId: expected.domainId,
       topicId: targetTopic?.topicId ?? null,
       taskStatementId: null,
@@ -493,7 +505,7 @@ async function queryActiveTutorTurn(
 export async function getMockExamsIndexForLearner(
   db: DbQueryable,
   learnerId: string,
-  options?: { releaseId?: string; examCode?: ExamCode }
+  options?: { releaseId?: string; examCode?: ExamCode; showExamParam?: boolean }
 ): Promise<MockExamIndexDTO> {
   // Always finalize overdue timed attempts FIRST so index reflects completed scores & flags
   await ensureOverdueAttemptsFinalized(learnerId, db);
@@ -571,6 +583,7 @@ export async function getMockExamsIndexForLearner(
     openReviewFlags,
     examCode,
     contract,
+    showExamParam: options?.showExamParam,
   });
 
   const formattedActiveAttempt = formatActiveAttemptForMocks(activeAttempt, outline);
@@ -631,7 +644,7 @@ export async function getMockExamsIndexForLearner(
           planned.formId,
           planned.stableFormId,
         ]),
-        href: `/mocks/${encodeURIComponent(formId)}`,
+        href: mockBriefingHref(formId),
         unlocked: true,
         firstAttempt,
         practiceCount,
@@ -702,7 +715,7 @@ export async function getMockExamsIndexForLearner(
           live.formId,
           live.stableFormId,
         ]),
-        href: `/mocks/${encodeURIComponent(live.formId)}`,
+        href: mockBriefingHref(live.formId),
         unlocked: true,
         firstAttempt,
         practiceCount,
@@ -739,7 +752,7 @@ export async function getMockExamBriefingForLearner(
   db: DbQueryable,
   learnerId: string,
   formId: string,
-  options?: { releaseId?: string; examCode?: ExamCode }
+  options?: { releaseId?: string; examCode?: ExamCode; showExamParam?: boolean }
 ): Promise<MockExamBriefingDTO | null> {
   const cleanFormId = formId.trim();
   if (!cleanFormId) return null;
@@ -944,7 +957,20 @@ export async function getMockExamBriefingForLearner(
          a.started_at,
          a.submitted_at,
          (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
-         (SELECT count(*)::text FROM responses r WHERE r.attempt_id = a.id AND r.selected_option_id IS NOT NULL) AS answered_count,
+         (SELECT count(*)::text
+            FROM responses r
+            JOIN attempt_items ai
+              ON ai.attempt_id = r.attempt_id
+             AND ai.item_position = r.item_position
+            LEFT JOIN items i
+              ON i.content_release_id = a.pinned_content_release_id
+             AND i.item_id = ai.item_id
+           WHERE r.attempt_id = a.id
+             AND (
+               (i.pick_count IS NULL AND r.selected_option_id IS NOT NULL)
+               OR (i.pick_count IS NOT NULL AND COALESCE(cardinality(r.selected_option_ids), 0) = i.pick_count)
+             )
+         ) AS answered_count,
          ao.correct_count,
          ao.accuracy_pct::text AS accuracy_pct,
          ao.elapsed_seconds,
@@ -999,6 +1025,7 @@ export async function getMockExamBriefingForLearner(
     openReviewFlags,
     examCode,
     contract,
+    showExamParam: options?.showExamParam,
   });
 
   const showReadinessWarning =
@@ -1016,7 +1043,7 @@ export async function getMockExamBriefingForLearner(
     correctCount: row.correct_count !== null ? Number(row.correct_count) : null,
     accuracyPct: row.accuracy_pct !== null ? Number(row.accuracy_pct) : null,
     elapsedSeconds: row.elapsed_seconds !== null ? Number(row.elapsed_seconds) : null,
-    resultsUrl: `/attempts/${encodeURIComponent(row.id)}/results`,
+    resultsUrl: attemptResultsHref(row.id),
     attemptKind: row.attempt_kind ?? 'practice',
     autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry ?? row.status === 'expired'),
   }));

@@ -5,17 +5,30 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, User } from 'lucide-react';
 import { signOutAndPurgeDrafts } from '@/lib/auth/client-storage';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  courseHomeHref,
+  courseOverviewHref,
+  mocksIndexHref,
+} from '@/lib/course/exam-urls';
 import { Logo } from './Logo';
 
 export interface TopNavProps {
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
 }
 
 const LINKS = [
-  { href: '/course', label: 'Course', sections: ['/topics', '/lessons', '/questions'], onPhone: true },
-  { href: '/mocks', label: 'Mock exams', sections: ['/mocks'], onPhone: true },
-  { href: '/course/overview', label: 'About the exam', sections: [], onPhone: false },
-];
+  {
+    basePath: '/course',
+    label: 'Course',
+    sections: ['/topics', '/lessons', '/questions'],
+    onPhone: true,
+  },
+  { basePath: '/mocks', label: 'Mock exams', sections: ['/mocks'], onPhone: true },
+  { basePath: '/course/overview', label: 'About the exam', sections: [], onPhone: false },
+] as const;
 
 function safeHidePopover(el: HTMLDivElement | null) {
   try {
@@ -25,7 +38,11 @@ function safeHidePopover(el: HTMLDivElement | null) {
   }
 }
 
-export function TopNav({ learnerEmail }: TopNavProps) {
+export function TopNav({
+  learnerEmail,
+  examCode = null,
+  showExamParam = false,
+}: TopNavProps) {
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
@@ -33,6 +50,19 @@ export function TopNav({ learnerEmail }: TopNavProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const rawMenuId = useId();
   const menuId = `account-menu-${rawMenuId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const effectiveExam = showExamParam && examCode ? examCode : null;
+  const hrefByBasePath: Record<(typeof LINKS)[number]['basePath'], string> = {
+    '/course': effectiveExam
+      ? courseHomeHref({ exam: effectiveExam, showExamParam: true })
+      : '/course',
+    '/mocks': effectiveExam
+      ? mocksIndexHref({ exam: effectiveExam, showExamParam: true })
+      : '/mocks',
+    '/course/overview': effectiveExam
+      ? courseOverviewHref({ exam: effectiveExam, showExamParam: true })
+      : '/course/overview',
+  };
 
   useEffect(() => {
     const el = menuRef.current;
@@ -73,13 +103,13 @@ export function TopNav({ learnerEmail }: TopNavProps) {
         <Logo />
 
         <nav aria-label="Primary" className="flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-6">
-          {LINKS.map(({ href, label, sections, onPhone }) => {
+          {LINKS.map(({ basePath, label, sections, onPhone }) => {
             const active =
-              pathname === href || sections.some((section) => pathname.startsWith(section));
+              pathname === basePath || sections.some((section) => pathname.startsWith(section));
             return (
               <Link
-                key={href}
-                href={href}
+                key={basePath}
+                href={hrefByBasePath[basePath]}
                 aria-current={active ? 'page' : undefined}
                 className={`site-nav-link ${
                   onPhone ? 'inline-flex' : 'hidden sm:inline-flex'
@@ -120,7 +150,7 @@ export function TopNav({ learnerEmail }: TopNavProps) {
             </p>
           )}
           <Link
-            href="/course/overview"
+            href={hrefByBasePath['/course/overview']}
             aria-current={isOverviewActive ? 'page' : undefined}
             onClick={() => safeHidePopover(menuRef.current)}
             className="lesson-menu-item sm:hidden"

@@ -29,6 +29,8 @@ import type {
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
 import { formatMockExamName } from '@/lib/course/learner-copy';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { mocksIndexHref } from '@/lib/course/exam-urls';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import {
   computeBriefingRemainingSeconds,
@@ -40,6 +42,8 @@ import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface MockExamBriefingViewProps {
   initialBriefing: MockExamBriefingDTO;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
 }
 
 function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
@@ -75,7 +79,14 @@ function resolveServerOffsetMs(serverNow: string | undefined): number | null {
   return parsed - Date.now();
 }
 
-export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewProps) {
+export function MockExamBriefingView({
+  initialBriefing,
+  examCode = null,
+  showExamParam = false,
+}: MockExamBriefingViewProps) {
+  const mocksHref = examCode
+    ? mocksIndexHref({ exam: examCode, showExamParam: Boolean(showExamParam) })
+    : '/mocks';
   const router = useRouter();
   const [briefing, setBriefing] = useState<MockExamBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
@@ -600,7 +611,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-baseline gap-x-2">
           <li>
-            <Link href="/mocks" className={assessmentQuietAction}>
+            <Link href={mocksHref} className={assessmentQuietAction}>
               Mock exams
             </Link>
           </li>
@@ -910,7 +921,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               >
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
-              <Link href="/mocks" className={assessmentQuietAction}>
+              <Link href={mocksHref} className={assessmentQuietAction}>
                 Back to mock exams
               </Link>
             </div>
@@ -933,7 +944,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                   ? 'Start Practice retake'
                   : `Start ${plainTitle}`}
             </button>
-            <Link href="/mocks" className={assessmentQuietAction}>
+            <Link href={mocksHref} className={assessmentQuietAction}>
               Back to mock exams
             </Link>
           </div>

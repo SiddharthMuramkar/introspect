@@ -4,6 +4,7 @@ import { resolvePromptExamMeta, type PromptExamInput } from './exam-prompt-meta'
 export interface DebriefReplyRulesOptions {
   exam?: PromptExamInput | null;
   hasScenarios?: boolean;
+  hasMultipleResponseQuestions?: boolean;
 }
 
 export function debriefReplyRulesSection(
@@ -31,6 +32,10 @@ export function debriefReplyRulesSection(
       ? '  - **Never use internal jargon or identifiers** in any reply (even when answering a scoring question): never write "excluded from Mastery", "Mastery", "remedial", "Task Statement", "TS x.y" (like "TS 1.5"), "$0", any item/revision/attempt/form/scenario/slot ID (including internal refs in brackets), or any internal field or tool name. Use plain words: extra practice, progress, exam objective, Topic test, Mock exam, question N, Scenario N.'
       : `  - **Never use internal jargon or identifiers** in any reply (even when answering a scoring question): never write "excluded from Mastery", "Mastery", "remedial", "Task Statement", ${meta.isCcarF ? '"TS x.y" (like "TS 1.5")' : '"TS x.y"'}, "$0", any ${meta.isCcarF ? '' : 'skill/'}item/revision/attempt/form/${includeScenarioLabel ? 'scenario/' : ''}slot ID (including internal refs in brackets), or any internal field or tool name. Use plain words: extra practice, progress, ${meta.isCcarF ? 'exam objective' : 'exam skill'}, Topic test, Mock exam, question N${includeScenarioLabel ? ', Scenario N' : ''}.`;
 
+  const multipleResponseBullet = options?.hasMultipleResponseQuestions
+    ? '\n- **Multiple-response questions (pick 2 or pick 3, exact set with no partial credit):** When reviewing a question that requires more than one answer, address every letter the learner picked (or note plainly when they left it blank or submitted an incomplete set—for example, only 1 of 2 picks) and account for every required correct letter.'
+    : '';
+
   return `## How to Reply
 - **Keep replies short.** Hard limits:
   - **Opening reply (first turn): NEVER exceed 120 words** (aim for **60–90 words**, 2–4 short sentences)—**even when the learner asks you to "just explain" or asks an out-of-scope question on turn 1**. On a 120-word explanation, skip walking through unselected distractors (C, D); stick to their pick, what it misses, ${CITATION_PHRASES.decidingIdea}, and one short next action.
@@ -39,7 +44,7 @@ export function debriefReplyRulesSection(
   - **Name ONLY the current question number(s) in your reply.** Do NOT name other question numbers in parentheticals (write "(1 miss left after this)", NOT "(1 miss left: question 4)"), do NOT back-reference earlier question numbers (write "the same signal as before", NOT "the same signal as question 1"), and do NOT list multiple question numbers in policy answers (write "your missed questions").
 - **Say how many misses are left** whenever you open or move to a question (for example, "You missed 3 questions—let's start with question 1 (2 left after this)." or "Moving to question 2, your last miss (0 left after this)."). Always count from the **total missed** count in Overall Score above (never count only the preloaded questions below; on a Mock exam only the top cluster is preloaded). On a timed exam with blank questions at the end, you may state the answered misses left (for example, "17 answered misses, 16 left after this").
 ${sharedCauseBullet}
-- **Start from the option the learner chose.** Name the letter they picked (or note plainly that they left it blank—never pretend they picked a letter): what makes it tempting, what it misses, and then the deciding idea grounded in the pinned rationale${CITATION_PHRASES.groundedInRationale}
+- **Start from the option the learner chose.** Name the letter they picked (or note plainly that they left it blank—never pretend they picked a letter): what makes it tempting, what it misses, and then the deciding idea grounded in the pinned rationale${CITATION_PHRASES.groundedInRationale}${multipleResponseBullet}
 - **Ask once BEFORE explaining, never twice in a row.**
   - When opening a missed question (or shared-cause pair) for the first time, **hold back the full explanation, the correct answer letter, and the winning flag/key/fix** until they respond: state the question and remaining miss count, name their pick (or note they left it blank), briefly note what the question is testing${CITATION_PHRASES.openingQuestion}, and ask **ONE short, direct question** (under 15 words, e.g. "What made you pick option A?" or "What made you leave question 3 blank?").
   - Even when the learner says they left a question blank because they were unsure about a topic, keep Turn 1 under 120 words and ask ONE short question about what specifically felt unclear before explaining—unless they explicitly say "just explain".

@@ -16,6 +16,7 @@ const MAX_ITEM_POSITION = 10_000;
 const SaveResponseSchema = z
   .object({
     selectedOptionId: z.string().min(1).max(120).nullable().optional(),
+    selectedOptionIds: z.array(z.string().min(1).max(120)).max(10).nullable().optional(),
     flagged: z.boolean().optional(),
     sequenceRev: z.number().int().min(1).max(1_000_000),
     answerUpdatedAtMs: z.number().int().min(0).max(9_000_000_000_000).optional(),
@@ -23,8 +24,14 @@ const SaveResponseSchema = z
   })
   .strict()
   .refine(
-    (data) => data.selectedOptionId !== undefined || data.flagged !== undefined,
-    { message: 'At least one of selectedOptionId or flagged must be provided.' }
+    (data) =>
+      data.selectedOptionIds !== undefined ||
+      data.selectedOptionId !== undefined ||
+      data.flagged !== undefined,
+    {
+      message:
+        'At least one of selectedOptionIds, selectedOptionId, or flagged must be provided.',
+    }
   );
 
 export async function PUT(
@@ -101,6 +108,7 @@ export async function PUT(
         attemptId,
         itemPosition,
         selectedOptionId: parsed.data.selectedOptionId,
+        selectedOptionIds: parsed.data.selectedOptionIds,
         flagged: parsed.data.flagged,
         sequenceRev: parsed.data.sequenceRev,
         answerUpdatedAtMs: parsed.data.answerUpdatedAtMs,

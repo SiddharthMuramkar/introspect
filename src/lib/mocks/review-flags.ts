@@ -6,6 +6,7 @@ import {
   resolveExamContractForCourse,
   safeNormalizeExamCode,
 } from '@/lib/course/exam-meta';
+import { topicHref } from '@/lib/course/exam-urls';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
@@ -989,7 +990,7 @@ export async function getOpenReviewFlagsForLearner(
       sourceAttemptId: row.source_attempt_id,
       sourceStableFormId: row.source_stable_form_id,
       raisedAt: toIso(row.raised_at),
-      topicHref: `/topics/${encodeURIComponent(row.topic_id)}`,
+      topicHref: topicHref(row.topic_id),
     };
   });
 

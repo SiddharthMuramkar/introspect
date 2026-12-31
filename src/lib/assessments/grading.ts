@@ -4,6 +4,7 @@ import {
   hasExamContract,
 } from '@/lib/content/exam-contracts';
 import {
+  examOfId,
   getExamRegistryEntry,
   listRegisteredExams,
   normalizeExamCode,
@@ -34,6 +35,12 @@ import {
   safeNormalizeExamCode,
 } from '@/lib/course/exam-meta';
 import {
+  attemptDebriefHref,
+  attemptReturnHref,
+  shouldShowExamParam,
+  topicHref,
+} from '@/lib/course/exam-urls';
+import {
   formatAssessmentName,
   formatLearnerTitle,
   normalizeAttemptMasteryDelta,
@@ -41,6 +48,8 @@ import {
 import { lockLearnerRow } from '@/lib/db/learner-lock';
 import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
+import { loadSharedLessonIdsForExam } from '@/lib/lesson/shared-lessons';
+export { loadSharedLessonIdsForExam } from '@/lib/lesson/shared-lessons';
 import {
   computeLearnerMasteryWithContext,
   loadReleaseMasteryContext,
@@ -55,6 +64,11 @@ import {
 } from '@/lib/pinecone/corpus-manifest';
 import type { ClientCalendarContext } from '@/lib/recall/calendar';
 import { recordAssessmentMissesInTx } from '@/lib/recall/service';
+import {
+  deriveOutcomeItemMultiResponseFields,
+  normalizeOptionIdArray,
+  normalizePickCount,
+} from './multi-response';
 import {
   buildLessonTeachingCatalogEntry,
   extractRawTeachingStepRefs,
@@ -214,12 +228,52 @@ export async function loadReleaseLessonTeachingCatalog(
   return catalog;
 }
 
+export interface AttemptExamLinkContext {
+  readonly showExamParam: boolean;
+  readonly sharedLessonIds: ReadonlySet<string>;
+}
+
+const MAX_ATTEMPT_LINK_CONTEXT_CACHE = 512;
+const attemptExamLinkContextCache = new Map<string, AttemptExamLinkContext>();
+
+function makeAttemptLinkContextKey(learnerId: string, attemptId: string): string {
+  return `${learnerId}::${attemptId}`;
+}
+
+export function rememberAttemptExamLinkContext(
+  learnerId: string,
+  attemptId: string,
+  ctx: AttemptExamLinkContext
+): void {
+  const key = makeAttemptLinkContextKey(learnerId, attemptId);
+  if (attemptExamLinkContextCache.has(key)) {
+    attemptExamLinkContextCache.delete(key);
+  }
+  attemptExamLinkContextCache.set(key, ctx);
+  while (attemptExamLinkContextCache.size > MAX_ATTEMPT_LINK_CONTEXT_CACHE) {
+    const oldest = attemptExamLinkContextCache.keys().next().value;
+    if (oldest === undefined) break;
+    attemptExamLinkContextCache.delete(oldest);
+  }
+}
+
+export function getRememberedAttemptExamLinkContext(
+  learnerId: string,
+  attemptId: string
+): AttemptExamLinkContext | null {
+  return attemptExamLinkContextCache.get(makeAttemptLinkContextKey(learnerId, attemptId)) ?? null;
+}
+
 async function loadTeachingStepResolverWithOrder(
   db: DbQueryable,
   params: {
     pinnedReleaseId: string;
     targetReleaseId: string | null | undefined;
     rawRefs: readonly unknown[];
+    exam?: ExamCode | null;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
   }
 ): Promise<{
   resolve: (rawRefs: unknown) => ResultsTeachingStepDTO[];
@@ -262,6 +316,10 @@ async function loadTeachingStepResolverWithOrder(
         // tests/assessments/teaching-step-links.test.ts). Fix-round builders enrich from
         // the cached loadReleaseLessonTeachingCatalog directly.
         includeDomainWeight: false,
+        exam: params.exam,
+        showExamParam: params.showExamParam,
+        isCourseOpen: params.isCourseOpen,
+        sharedLessonIds: params.sharedLessonIds,
       }),
     lessonOrderById: Object.keys(lessonOrderById).length > 0 ? lessonOrderById : undefined,
   };
@@ -279,6 +337,10 @@ export async function loadTeachingStepResolver(
     pinnedReleaseId: string;
     targetReleaseId: string | null | undefined;
     rawRefs: readonly unknown[];
+    exam?: ExamCode | null;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
   }
 ): Promise<(rawRefs: unknown) => ResultsTeachingStepDTO[]> {
   const { resolve } = await loadTeachingStepResolverWithOrder(db, params);
@@ -306,14 +368,24 @@ function toIso(value: Date | string | null | undefined): string | null {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-function buildReturnUrl(topicId: string | null, formId: string, formKind: AssessmentFormKind): string {
-  if (formKind === 'topic_test' && topicId) {
-    return `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(formId)}`;
+function buildReturnUrl(
+  topicId: string | null,
+  formId: string,
+  formKind: AssessmentFormKind,
+  options?: {
+    exam?: ExamCode;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
   }
-  if (formKind === 'mock_exam') {
-    return `/mocks/${encodeURIComponent(formId)}`;
-  }
-  return '/course';
+): string {
+  return attemptReturnHref({
+    formKind,
+    formId,
+    topicId,
+    exam: options?.exam ?? 'ccar-f',
+    showExamParam: Boolean(options?.showExamParam),
+    isCourseOpen: options?.isCourseOpen,
+  });
 }
 
 function formatAnchorLabel(anchor: string): string {
@@ -520,6 +592,7 @@ interface RawAttemptItemForGrading {
   item_id: string;
   item_revision_id: string;
   slot_id: string | null;
+  pick_count: number | null;
   primary_task_statement_id: string;
   task_statement_title: string;
   task_statement_learner_label: string | null;
@@ -528,10 +601,12 @@ interface RawAttemptItemForGrading {
   task_statement_display_order: number;
   stem_markdown: string;
   correct_option_id: string;
+  correct_option_ids: string[] | null;
   per_option_rationales_json: Record<string, string>;
   explanation_summary: string;
   grading_source_refs_json: unknown;
   selected_option_id: string | null;
+  selected_option_ids: string[] | null;
   flagged: boolean | null;
 }
 
@@ -637,6 +712,7 @@ export async function gradeAttemptInTx(
        ai.item_id,
        ai.item_revision_id,
        COALESCE(ai.slot_id, i.slot_id) AS slot_id,
+       i.pick_count,
        i.primary_task_statement_id,
        ts.title AS task_statement_title,
        NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS task_statement_learner_label,
@@ -645,10 +721,12 @@ export async function gradeAttemptInTx(
        ts.display_order AS task_statement_display_order,
        i.stem_markdown,
        ik.correct_option_id,
+       ik.correct_option_ids,
        ik.per_option_rationales_json,
        ik.explanation_summary,
        ik.grading_source_refs_json,
        r.selected_option_id,
+       r.selected_option_ids,
        r.flagged
      FROM attempt_items ai
      JOIN items i
@@ -757,7 +835,7 @@ export async function gradeAttemptInTx(
     }
   }
 
-  // 4. Grade every item deterministically (blanks = false) & freeze pinned payloads
+  // 4. Grade every item deterministically (exact-set for multi-response, blanks/incomplete = false & unanswered) & freeze pinned payloads
   interface GradedRow {
     itemPosition: number;
     itemId: string;
@@ -771,10 +849,13 @@ export async function gradeAttemptInTx(
     taskStatementLearnerLabel: string | null;
     taskStatementDisplayOrder: number;
     selectedOptionId: string | null;
+    selectedOptionIds: string[] | null;
     selectedDisplayLetter: DisplayLetter | null;
     correctOptionId: string;
+    correctOptionIds: string[] | null;
     correctDisplayLetter: DisplayLetter;
     isCorrect: boolean;
+    isUnanswered: boolean;
     flagged: boolean;
     pinnedStemMarkdown: string;
     pinnedOptions: ResultsOptionDTO[];
@@ -787,19 +868,51 @@ export async function gradeAttemptInTx(
   for (const row of itemsRes.rows) {
     const pos = Number(row.item_position);
     const posOptions = optionsByPosition.get(pos) ?? [];
-    const selectedOptionId = row.selected_option_id ?? null;
+    const optionById = new Map(posOptions.map((o) => [o.option_id, o]));
+    const pickCount = normalizePickCount(row.pick_count);
+    const rawCorrectOptionIds = normalizeOptionIdArray(row.correct_option_ids);
+    const rawSelectedOptionIds = normalizeOptionIdArray(row.selected_option_ids);
 
-    const correctOption = posOptions.find((o) => o.option_id === row.correct_option_id);
+    // Array column first with single-column fallback.
+    const effectiveCorrectIds = rawCorrectOptionIds ?? [row.correct_option_id];
+    const effectiveSelectedIds =
+      rawSelectedOptionIds ?? (row.selected_option_id ? [row.selected_option_id] : []);
+
+    const requiredPickCount = pickCount ?? 1;
+    if (pickCount !== null) {
+      if (
+        !rawCorrectOptionIds ||
+        rawCorrectOptionIds.length !== pickCount ||
+        new Set(rawCorrectOptionIds).size !== pickCount ||
+        rawCorrectOptionIds[0] !== row.correct_option_id ||
+        !rawCorrectOptionIds.every((id) => optionById.has(id))
+      ) {
+        throw new GradingIntegrityError('OPTION_KEY_MISMATCH');
+      }
+    } else if (!optionById.has(row.correct_option_id)) {
+      throw new GradingIntegrityError('OPTION_KEY_MISMATCH');
+    }
+
+    const correctOptionId = effectiveCorrectIds[0];
+    const correctOption = optionById.get(correctOptionId);
     if (!correctOption) {
       throw new GradingIntegrityError('OPTION_KEY_MISMATCH');
     }
 
-    const selectedOption = selectedOptionId
-      ? posOptions.find((o) => o.option_id === selectedOptionId) ?? null
-      : null;
+    const selectedOptionId = effectiveSelectedIds[0] ?? null;
+    const selectedOption = selectedOptionId ? optionById.get(selectedOptionId) ?? null : null;
 
-    // Blanks are strictly graded incorrect!
-    const isCorrect = selectedOptionId !== null && selectedOptionId === row.correct_option_id;
+    const correctSet = new Set(effectiveCorrectIds);
+    const selectedSet = new Set(effectiveSelectedIds);
+
+    // Incomplete picks (< pick_count, including 0 picks) are both unanswered and incorrect.
+    // Exact-set equality required with ZERO partial credit.
+    const isUnanswered = effectiveSelectedIds.length < requiredPickCount;
+    const isCorrect =
+      !isUnanswered &&
+      selectedSet.size === correctSet.size &&
+      effectiveCorrectIds.every((id) => selectedSet.has(id));
+
     const rationalesMap =
       row.per_option_rationales_json && typeof row.per_option_rationales_json === 'object'
         ? row.per_option_rationales_json
@@ -810,8 +923,8 @@ export async function gradeAttemptInTx(
       optionId: o.option_id,
       textMarkdown: o.text_markdown,
       rationale: typeof rationalesMap[o.option_id] === 'string' ? rationalesMap[o.option_id] : '',
-      isCorrect: o.option_id === row.correct_option_id,
-      isSelected: selectedOptionId !== null && o.option_id === selectedOptionId,
+      isCorrect: correctSet.has(o.option_id),
+      isSelected: selectedSet.has(o.option_id),
     }));
 
     const resolvedTopicId =
@@ -821,6 +934,10 @@ export async function gradeAttemptInTx(
       row.grading_source_refs_json,
       { examCode: attemptExamCode }
     );
+
+    const correctOptionIdsToFreeze = pickCount !== null ? effectiveCorrectIds : null;
+    const selectedOptionIdsToFreeze =
+      pickCount !== null && effectiveSelectedIds.length > 0 ? effectiveSelectedIds : null;
 
     gradedRows.push({
       itemPosition: pos,
@@ -835,10 +952,13 @@ export async function gradeAttemptInTx(
       taskStatementLearnerLabel: row.task_statement_learner_label?.trim() || null,
       taskStatementDisplayOrder: Number(row.task_statement_display_order),
       selectedOptionId,
+      selectedOptionIds: selectedOptionIdsToFreeze,
       selectedDisplayLetter: selectedOption?.display_letter ?? null,
-      correctOptionId: row.correct_option_id,
+      correctOptionId,
+      correctOptionIds: correctOptionIdsToFreeze,
       correctDisplayLetter: correctOption.display_letter,
       isCorrect,
+      isUnanswered,
       flagged: Boolean(row.flagged),
       pinnedStemMarkdown: row.stem_markdown,
       pinnedOptions,
@@ -850,7 +970,7 @@ export async function gradeAttemptInTx(
   // 5. Compute overall score, elapsed seconds, and per-Topic / per-Task-Statement breakdowns
   const totalItems = gradedRows.length;
   const correctCount = gradedRows.filter((r) => r.isCorrect).length;
-  const unansweredCount = gradedRows.filter((r) => r.selectedOptionId === null).length;
+  const unansweredCount = gradedRows.filter((r) => r.isUnanswered).length;
   const accuracyPct = roundAccuracyPct(correctCount, totalItems);
   const elapsedSeconds = Math.max(
     0,
@@ -1047,8 +1167,10 @@ export async function gradeAttemptInTx(
          topic_id,
          primary_task_statement_id,
          selected_option_id,
+         selected_option_ids,
          selected_display_letter,
          correct_option_id,
+         correct_option_ids,
          correct_display_letter,
          is_correct,
          flagged,
@@ -1070,8 +1192,26 @@ export async function gradeAttemptInTx(
          v.topic_id,
          v.primary_task_statement_id,
          v.selected_option_id,
+         CASE
+           WHEN v.selected_option_ids_json IS NULL OR jsonb_typeof(v.selected_option_ids_json) <> 'array'
+             THEN NULL
+           ELSE ARRAY(
+             SELECT elem
+               FROM jsonb_array_elements_text(v.selected_option_ids_json) WITH ORDINALITY AS t(elem, ord)
+              ORDER BY ord
+           )
+         END,
          v.selected_display_letter,
          v.correct_option_id,
+         CASE
+           WHEN v.correct_option_ids_json IS NULL OR jsonb_typeof(v.correct_option_ids_json) <> 'array'
+             THEN NULL
+           ELSE ARRAY(
+             SELECT elem
+               FROM jsonb_array_elements_text(v.correct_option_ids_json) WITH ORDINALITY AS t(elem, ord)
+              ORDER BY ord
+           )
+         END,
          v.correct_display_letter,
          v.is_correct,
          v.flagged,
@@ -1089,15 +1229,17 @@ export async function gradeAttemptInTx(
          $10::text[],
          $11::text[],
          $12::text[],
-         $13::text[],
+         $13::jsonb[],
          $14::text[],
          $15::text[],
-         $16::boolean[],
-         $17::boolean[],
-         $18::text[],
-         $19::jsonb[],
+         $16::jsonb[],
+         $17::text[],
+         $18::boolean[],
+         $19::boolean[],
          $20::text[],
-         $21::jsonb[]
+         $21::jsonb[],
+         $22::text[],
+         $23::jsonb[]
        ) AS v(
          item_position,
          item_id,
@@ -1107,8 +1249,10 @@ export async function gradeAttemptInTx(
          topic_id,
          primary_task_statement_id,
          selected_option_id,
+         selected_option_ids_json,
          selected_display_letter,
          correct_option_id,
+         correct_option_ids_json,
          correct_display_letter,
          is_correct,
          flagged,
@@ -1130,8 +1274,10 @@ export async function gradeAttemptInTx(
         gradedRows.map((r) => r.topicId),
         gradedRows.map((r) => r.primaryTaskStatementId),
         gradedRows.map((r) => r.selectedOptionId),
+        gradedRows.map((r) => (r.selectedOptionIds ? JSON.stringify(r.selectedOptionIds) : null)),
         gradedRows.map((r) => r.selectedDisplayLetter),
         gradedRows.map((r) => r.correctOptionId),
+        gradedRows.map((r) => (r.correctOptionIds ? JSON.stringify(r.correctOptionIds) : null)),
         gradedRows.map((r) => r.correctDisplayLetter),
         gradedRows.map((r) => r.isCorrect),
         gradedRows.map((r) => r.flagged),
@@ -1413,6 +1559,7 @@ export interface AttemptResultsVisibilityOptions {
   readonly isCourseOpen: boolean;
   readonly openLessonIds: ReadonlySet<string> | null;
   readonly includeExamParam: boolean;
+  readonly sharedLessonIds: ReadonlySet<string>;
 }
 
 /**
@@ -1436,17 +1583,32 @@ export async function resolveAttemptResultsVisibilityOptions(
   );
   const activeReleaseId = sameExamActive?.releaseId ?? resolution.exam.releaseId;
   const openCourses = await openExams(viewer, db, options);
-  const includeExamParam = openCourses.length > 1;
+  const includeExamParam = shouldShowExamParam(openCourses.length);
+  const viewerLearnerId = resolution.attempt.learnerId;
 
   if (resolution.isCourseOpen) {
+    const sharedLessonIds = includeExamParam
+      ? await loadSharedLessonIdsForExam(db, resolution.exam.examCode, openCourses)
+      : new Set<string>();
+    rememberAttemptExamLinkContext(viewerLearnerId, attemptId, {
+      showExamParam: includeExamParam,
+      sharedLessonIds,
+    });
     return {
       resolution,
       activeReleaseId,
       isCourseOpen: true,
       openLessonIds: null,
       includeExamParam,
+      sharedLessonIds,
     };
   }
+
+  const emptyShared = new Set<string>();
+  rememberAttemptExamLinkContext(viewerLearnerId, attemptId, {
+    showExamParam: false,
+    sharedLessonIds: emptyShared,
+  });
 
   if (openCourses.length === 0) {
     return {
@@ -1455,6 +1617,7 @@ export async function resolveAttemptResultsVisibilityOptions(
       isCourseOpen: false,
       openLessonIds: new Set<string>(),
       includeExamParam,
+      sharedLessonIds: emptyShared,
     };
   }
 
@@ -1472,6 +1635,7 @@ export async function resolveAttemptResultsVisibilityOptions(
     isCourseOpen: false,
     openLessonIds: new Set(lessonsRes.rows.map((r) => r.lesson_id)),
     includeExamParam,
+    sharedLessonIds: emptyShared,
   };
 }
 
@@ -1479,6 +1643,8 @@ export interface GetAttemptResultsOptions {
   activeReleaseId?: string | null;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
 }
 
 /**
@@ -1561,9 +1727,12 @@ export async function getAttemptResultsForLearner(
       domain_id: string;
       topic_id: string | null;
       primary_task_statement_id: string;
+      pick_count: number | null;
       selected_option_id: string | null;
+      selected_option_ids: string[] | null;
       selected_display_letter: DisplayLetter | null;
       correct_option_id: string;
+      correct_option_ids: string[] | null;
       correct_display_letter: DisplayLetter;
       is_correct: boolean;
       flagged: boolean;
@@ -1591,9 +1760,12 @@ export async function getAttemptResultsForLearner(
              aoi.domain_id,
              aoi.topic_id,
              aoi.primary_task_statement_id,
+             i.pick_count,
              aoi.selected_option_id,
+             aoi.selected_option_ids,
              aoi.selected_display_letter,
              aoi.correct_option_id,
+             aoi.correct_option_ids,
              aoi.correct_display_letter,
              aoi.is_correct,
              aoi.flagged,
@@ -1646,9 +1818,12 @@ export async function getAttemptResultsForLearner(
              aoi.domain_id,
              aoi.topic_id,
              aoi.primary_task_statement_id,
+             i.pick_count,
              aoi.selected_option_id,
+             aoi.selected_option_ids,
              aoi.selected_display_letter,
              aoi.correct_option_id,
+             aoi.correct_option_ids,
              aoi.correct_display_letter,
              aoi.is_correct,
              aoi.flagged,
@@ -1690,9 +1865,12 @@ export async function getAttemptResultsForLearner(
            aoi.domain_id,
            aoi.topic_id,
            aoi.primary_task_statement_id,
+           i.pick_count,
            aoi.selected_option_id,
+           aoi.selected_option_ids,
            aoi.selected_display_letter,
            aoi.correct_option_id,
+           aoi.correct_option_ids,
            aoi.correct_display_letter,
            aoi.is_correct,
            aoi.flagged,
@@ -1749,9 +1927,12 @@ export async function getAttemptResultsForLearner(
            aoi.domain_id,
            aoi.topic_id,
            aoi.primary_task_statement_id,
+           i.pick_count,
            aoi.selected_option_id,
+           aoi.selected_option_ids,
            aoi.selected_display_letter,
            aoi.correct_option_id,
+           aoi.correct_option_ids,
            aoi.correct_display_letter,
            aoi.is_correct,
            aoi.flagged,
@@ -1849,12 +2030,9 @@ export async function getAttemptResultsForLearner(
        LEFT JOIN courses c
          ON c.content_release_id = ed.content_release_id
         AND c.course_id = ed.course_id
-       LEFT JOIN LATERAL (
-         SELECT exam_guide_version
-           FROM courses
-          WHERE content_release_id = a.pinned_content_release_id
-          LIMIT 1
-       ) c_rel ON TRUE
+       LEFT JOIN courses c_rel
+         ON c_rel.content_release_id = a.pinned_content_release_id
+        AND c.course_id IS NULL
        LEFT JOIN LATERAL (
          SELECT
            ranked.test_number,
@@ -1969,20 +2147,33 @@ export async function getAttemptResultsForLearner(
   }
 
   // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
-  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
-  const { resolve: resolveTeachingSteps, lessonOrderById } =
-    await loadTeachingStepResolverWithOrder(db, {
-      pinnedReleaseId: attempt.pinned_content_release_id,
-      targetReleaseId,
-      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
-    });
-
   const isCourseOpen = options?.isCourseOpen !== false;
   const openLessonIds = options?.openLessonIds ?? null;
   const attemptExamCode: ExamCode = safeNormalizeExamCode(attempt.exam_id) ?? 'ccar-f';
   const attemptExamShortName =
     resolveExamContractForCourse(attemptExamCode, attempt.exam_guide_version)?.shortName ??
     getExamRegistryEntry(attemptExamCode).shortName;
+  const rememberedLinkCtx = getRememberedAttemptExamLinkContext(learnerId, attempt.id);
+  const showExamParam =
+    options?.showExamParam !== undefined
+      ? options.showExamParam
+      : (rememberedLinkCtx?.showExamParam ?? false);
+  const sharedLessonIds =
+    options?.sharedLessonIds !== undefined
+      ? options.sharedLessonIds
+      : (rememberedLinkCtx?.sharedLessonIds ?? null);
+
+  const targetReleaseId = itemsRes.rows[0]?.target_release_id;
+  const { resolve: resolveTeachingSteps, lessonOrderById } =
+    await loadTeachingStepResolverWithOrder(db, {
+      pinnedReleaseId: attempt.pinned_content_release_id,
+      targetReleaseId,
+      rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
+      exam: attemptExamCode,
+      showExamParam,
+      isCourseOpen,
+      sharedLessonIds,
+    });
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -2006,6 +2197,17 @@ export async function getAttemptResultsForLearner(
       : openLessonIds
         ? rawResolvedSteps.filter((step) => openLessonIds.has(step.lessonId))
         : [];
+    const pinnedOptions = Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [];
+    const multi = deriveOutcomeItemMultiResponseFields({
+      rawPickCount: row.pick_count,
+      rawSelectedOptionId: row.selected_option_id,
+      rawSelectedOptionIds: row.selected_option_ids,
+      rawSelectedDisplayLetter: row.selected_display_letter,
+      rawCorrectOptionId: row.correct_option_id,
+      rawCorrectOptionIds: row.correct_option_ids,
+      rawCorrectDisplayLetter: row.correct_display_letter,
+      pinnedOptions,
+    });
 
     return {
       itemPosition: Number(row.item_position),
@@ -2015,15 +2217,20 @@ export async function getAttemptResultsForLearner(
       domainId: row.domain_id,
       topicId: row.topic_id,
       primaryTaskStatementId: row.primary_task_statement_id,
+      pickCount: multi.pickCount,
       selectedOptionId: row.selected_option_id,
+      selectedOptionIds: multi.selectedOptionIds,
       selectedDisplayLetter: row.selected_display_letter,
+      selectedDisplayLetters: multi.selectedDisplayLetters,
       correctOptionId: row.correct_option_id,
+      correctOptionIds: multi.correctOptionIds,
       correctDisplayLetter: row.correct_display_letter,
+      correctDisplayLetters: multi.correctDisplayLetters,
       isCorrect: Boolean(row.is_correct),
-      isUnanswered: row.selected_option_id === null,
+      isUnanswered: multi.isUnanswered,
       flagged: Boolean(row.flagged),
       stemMarkdown: row.pinned_stem_markdown,
-      options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
+      options: pinnedOptions,
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
       teachingSteps,
@@ -2038,11 +2245,12 @@ export async function getAttemptResultsForLearner(
   const missedCount = Math.max(0, totalItems - correctCount);
   const flaggedCount = items.filter((i) => i.flagged).length;
 
-  const returnUrl = isCourseOpen
-    ? buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind)
-    : '/course';
-  const topicUrl =
-    isCourseOpen && attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
+  const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind, {
+    exam: attemptExamCode,
+    showExamParam,
+    isCourseOpen,
+  });
+  const topicUrl = isCourseOpen && attempt.topic_id ? topicHref(attempt.topic_id) : null;
 
   const isPractice = Boolean(attempt.is_practice);
   const rawMasteryDelta: AttemptMasteryDeltaDTO =
@@ -2117,7 +2325,7 @@ export async function getAttemptResultsForLearner(
     deterministicCostLabel: 'Instant score',
     returnUrl,
     topicUrl,
-    debriefUrl: `/attempts/${encodeURIComponent(attempt.id)}/debrief`,
+    debriefUrl: attemptDebriefHref(attempt.id),
     ...(options?.isCourseOpen !== undefined ? { isCourseOpen: options.isCourseOpen } : {}),
     ...(lessonOrderById ? { lessonOrderById } : {}),
     topicBreakdown: Array.isArray(outcome.topic_breakdown_json)
