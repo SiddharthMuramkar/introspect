@@ -1,0 +1,52 @@
+asset_id: ccdvf_cost_quiz_3
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "Quiz 3: One rule book, every 20 minutes"
+check_id: chk_ccdvf_cost_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_work_out_saving
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  With 20 minutes between requests, a five-minute cache always expires first, so each request pays
+  1.25 times the input price. A one-hour cache is read by every later request. The five-minute cache
+  is the tempting wrong answer, because its write is cheaper. Ask what the second request pays.
+prompt_markdown: >
+  A language school's app checks homework with Claude. Each request starts with the same
+  30,000-token rule book. A request comes in about every 20 minutes, day and night, and the student
+  waits for the answer. Which choice makes the rule book cheapest?
+options:
+  - option_id: opt_c6y2r8
+    label: "A five-minute cache, because its write costs less than the write of a one-hour cache."
+  - option_id: opt_z3k7f5
+    label: "A one-hour cache, because each request comes in time to read what is stored."
+  - option_id: opt_h9q4x6
+    label: "No cache, because a write costs more than normal input and the requests are rare."
+  - option_id: opt_m5w8d2
+    label: "A batch without a cache, because it halves the price of the rule book each time."
+server_only:
+  correct_option_ids:
+    - opt_z3k7f5
+  per_option_rationales:
+    opt_c6y2r8: "Its write is cheaper, but the cache expires after five minutes. So each request pays for a new write: 1.25 times the input price, and never a cheap read."
+    opt_z3k7f5: "One write costs 2 times the input price. After that, each request pays a tenth of the input price or less, and each read starts the hour again."
+    opt_h9q4x6: "Three requests per hour are enough. A one-hour cache saves money after two reads, and here the reads never stop."
+    opt_m5w8d2: "The student can't wait up to 24 hours. And half the input price is still at least five times as much as a cache read."
+  explanation_summary: >
+    Compare the time between two requests with the life of the cache. Here it's 20 minutes: too long
+    for five minutes, but well inside one hour. Then the higher write price is paid once and the low
+    read price every time.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard

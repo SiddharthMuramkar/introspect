@@ -1,0 +1,44 @@
+asset_id: ccdvf_cost_quiz_2
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "Quiz 2: A limit that must hold"
+check_id: chk_ccdvf_cost_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_long_run_budget
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/task-budgets"
+    scope_constraint: standard
+tutor_notes: >
+  "May never" asks for a hard stop. The task budget is the tempting wrong answer: Claude sees it,
+  but it's advice. Ask which of the four choices still holds when Claude does something unexpected.
+prompt_markdown: >
+  A shipping company runs an agent through the Messages API, in a loop in its own PHP code. Last
+  month, one run went in circles all night and cost $310. Now the owner sets a rule: a run may
+  never cost more than $5. Which change makes sure of that?
+options:
+  - option_id: opt_s5j9c3
+    label: "Set a task budget that is worth less than $5, so that Claude sees how much is left."
+  - option_id: opt_f2x7p4
+    label: "Set a low `max_tokens` in each request, so that one long reply can't cost too much."
+  - option_id: opt_a8n4z6
+    label: "Write the $5 limit into the system prompt, so that Claude ends the run before it."
+  - option_id: opt_u3k6d8
+    label: "Add up the cost in the loop, and send no request that could take the run past $5."
+server_only:
+  correct_option_ids:
+    - opt_u3k6d8
+  per_option_rationales:
+    opt_s5j9c3: "Claude sees a task budget and tries to finish in time, but it's only advice. A run can go past it, so it can't promise that the rule holds."
+    opt_f2x7p4: "This limits each reply, not the number of requests. A run in circles can send hundreds of requests with short replies."
+    opt_a8n4z6: "Claude can miss an instruction, and it doesn't see the bill. An instruction can't promise a limit."
+    opt_u3k6d8: "Your code decides if the next request goes out. It knows the size of that request and its `max_tokens`, so it can work out the highest cost and stop in time."
+  explanation_summary: >
+    A rule that must always hold belongs in your code. A task budget is useful too, because it
+    helps Claude finish in time, but it's advice and not a hard stop.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/task-budgets#task-budgets-are-advisory-not-enforced"
+      scope_constraint: standard

@@ -1,0 +1,50 @@
+asset_id: ccdvf_model_quiz_1_twin
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Twin 1: The Beekeepers' Help Page"
+check_id: chk_ccdvf_model_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_rule_out_limits
+twin_of_asset_id: ccdvf_model_quiz_1
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: here 30 days of storage breaks no rule, so Opus 5.6 stays on the
+  list. The limit that rules models out is the 95% score.
+prompt_markdown: >-
+  A beekeeping club wants Claude to answer questions on its help page. At least 95% of the answers
+  in the club's test must be right. Opus 5.6 reaches 96%, Sonnet 5.6 91% and Haiku 5.5 84%. All
+  three are fast and cheap enough. The club has no rule about stored data, and Anthropic's normal
+  30 days are fine. Which model should the club choose?
+options:
+  - option_id: opt_m2x7c9tk
+    label: "Opus 5.6, since its 30 days of storage break none of the club's rules"
+  - option_id: opt_w8f4q6ns
+    label: "Sonnet 5.6, since Opus 5.6 keeps the questions for 30 days"
+  - option_id: opt_g5r3v8yb
+    label: "Haiku 5.5, since all three are fast enough and it has the lowest price"
+  - option_id: opt_z7j9d4hp
+    label: "Sonnet 5.6, since tokens at half the price make up for the four missing points"
+server_only:
+  correct_option_ids:
+    - opt_m2x7c9tk
+  per_option_rationales:
+    opt_m2x7c9tk: "Opus 5.6 is the only model that reaches 95%. It needs 30 days of storage, and here no rule forbids that, so no limit removes it."
+    opt_w8f4q6ns: "The 30 days would matter if the club had a rule against storage. It has none. With 91%, Sonnet 5.6 misses the limit that does exist."
+    opt_g5r3v8yb: "A low price helps only after a model has passed every limit. Haiku 5.5 is 11 points under the 95% limit."
+    opt_z7j9d4hp: "The 95% is a limit, so a lower price can't make up for it. Compare prices among the models that pass."
+  explanation_summary: "Ask which limits this app really has. Storage is no problem here, and the 95% score is the binding constraint. Only Opus 5.6 passes it. With a no-storage rule and no exception, Opus 5.6 would be out."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard

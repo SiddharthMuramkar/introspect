@@ -1,0 +1,50 @@
+asset_id: ccdvf_cost_bill_lines_check
+lesson_id: ccdvf-find-the-cost
+widget_kind: concept_check
+title: "One day of a shop chat"
+check_id: chk_ccdvf_cost_bill_lines
+check_kind: single_choice
+covers_beat_id: beat_1_read_bill_lines
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+tutor_notes: >
+  The token counts are example data. The prices are the list prices of Claude Sonnet 5.6 for one
+  million tokens. Costs: cache reads 20 x $0.10 = $2.00, uncached input 4 x $2.00 = $8.00, cache
+  writes 1 x $2.50 = $2.50, output 0.3 x $10.00 = $3.00. The largest count (cache reads) and the
+  highest price (output) are both traps. Before the learner answers, ask them to multiply one
+  line, and don't name the winning line.
+prompt_markdown: >
+  A shoe shop answers customers in a chat that runs on Claude Sonnet 5.6. These are the tokens of
+  one day (example numbers). Which line costs the most money? Use the prices above.
+options:
+  - option_id: opt_w7k2r9
+    label: "20,000,000 tokens read from the cache"
+  - option_id: opt_h4n8v3
+    label: "4,000,000 tokens of uncached input"
+  - option_id: opt_z6m3q5
+    label: "1,000,000 tokens written to the cache"
+  - option_id: opt_c9t5x2
+    label: "300,000 tokens of output"
+server_only:
+  correct_option_ids:
+    - opt_h4n8v3
+  per_option_rationales:
+    opt_w7k2r9: "This line has the most tokens, but it has the lowest price: 20 times $0.10 is $2.00. It's the cheapest line of the day."
+    opt_h4n8v3: "4 times $2.00 is $8.00. That's more than the other three lines together."
+    opt_z6m3q5: "1 times $2.50 is $2.50. A write costs a little more than normal input, but there are few of them."
+    opt_c9t5x2: "Output has the highest price, but there isn't much of it: 0.3 times $10.00 is $3.00."
+  explanation_summary: >
+    The day costs $15.50, and uncached input is $8.00 of it. So the shop should first ask why so
+    much text is still read at the full price. Neither the most tokens nor the highest price
+    shows the biggest line. You have to multiply.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/pricing#model-pricing"
+      scope_constraint: standard

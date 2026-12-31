@@ -5,6 +5,7 @@ import { parse as parseYaml } from 'yaml';
 import {
   getExamContract,
   hasExamContract,
+  type RegisteredExamContract,
 } from '@/lib/content/exam-contracts';
 import { normalizeExamCode } from '@/lib/content/exam-registry';
 import {
@@ -32,7 +33,7 @@ import { TOKENS_AS_COST_RE } from './price-tokens';
  *   8. `Task Statement` / `Task Statements`
  *   9. `tokens` used as a cost / billing / metering metric
  *      (strict by default for app UI & learner-facing libs; API-economics rule in Lesson,
- *      widget-asset, and syllabus YAML — #202)
+ *      widget-asset, and syllabus YAML — #202; no rule there for an exam that teaches API bills — #250)
  *  10. `archetype` (case-insensitive)
  *  11. `Ex N Lab` / `Ex N Concept Check` / `Concept Check`
  *  12. `A2UI` and internal widget class names (`ConfigInspector`, `ScenarioWalkthrough`)
@@ -167,15 +168,21 @@ export interface BannedViolation {
   text: string;
 }
 
-export type TokenCopyPolicy = 'strict' | 'api-economics';
+export type TokenCopyPolicy = 'strict' | 'api-economics' | 'api-billing';
 
 export interface CheckLearnerStringOptions {
   /**
    * Defaults to `'strict'` (app UI, learner-facing UI libraries, and Tutor chrome).
    * Pass `'api-economics'` only for Lesson, widget-asset, and syllabus YAML (#202).
+   * `'api-billing'` is the same surface of an exam whose contract sets `teachesApiBilling` (#250):
+   * it allows bill and price wording, and decimal prices such as `$0.80`, but never a bare `$0`.
    */
   tokenPolicy?: TokenCopyPolicy;
 }
+
+const ZERO_DOLLARS_RE = /(?<!\w)\$0(?![\d,])/;
+/** A complete zero amount: `$0`, `$0.` or `$0.00`, but not `$0.80` or `$0.05`. */
+const COMPLETE_ZERO_DOLLARS_RE = /(?<!\w)\$0(?!,?\d|\.\d*[1-9])/;
 
 export function checkLearnerStringForBannedTerms(
   entry: Pick<ExtractedString, 'text' | 'followedByInterpolation' | 'interpolationHint'>,
@@ -185,7 +192,8 @@ export function checkLearnerStringForBannedTerms(
   const tokenPolicy = options?.tokenPolicy ?? 'strict';
   const rules: string[] = [];
 
-  if (/(?<!\w)\$0(?![\d,])/.test(text)) {
+  const zeroDollars = tokenPolicy === 'api-billing' ? COMPLETE_ZERO_DOLLARS_RE : ZERO_DOLLARS_RE;
+  if (zeroDollars.test(text)) {
     rules.push('$0');
   }
 
@@ -245,11 +253,12 @@ export function checkLearnerStringForBannedTerms(
       rules.push('tokens-as-cost');
     }
   } else if (
-    TOKENS_AS_COST_RE.test(text) ||
-    /\btokens?\s+(?:cost|used|per\s+turn|budget)\b/i.test(text) ||
-    /\b(?:cost|budget|completion)\s+tokens?\b/i.test(text) ||
-    /\btoken\s+(?:cost|budget|limit|usage)\b/i.test(text) ||
-    /\([+-]?\d[\d,]*\s+tokens?\)/i.test(text)
+    tokenPolicy === 'strict' &&
+    (TOKENS_AS_COST_RE.test(text) ||
+      /\btokens?\s+(?:cost|used|per\s+turn|budget)\b/i.test(text) ||
+      /\b(?:cost|budget|completion)\s+tokens?\b/i.test(text) ||
+      /\btoken\s+(?:cost|budget|limit|usage)\b/i.test(text) ||
+      /\([+-]?\d[\d,]*\s+tokens?\)/i.test(text))
   ) {
     rules.push('tokens-as-cost');
   }
@@ -821,11 +830,15 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
  *   - #202's API-economics token rule: Claude API token-economics terms are allowed while
  *     app running-cost/billing/quota phrasing (`$0`, `$0 tokens`, `0 tokens`, `tokens billed`,
  *     `tokens spent`, `token burn`, `token quota`) and all internal jargon remain strictly banned.
+ *     Pass the course's `tokenPolicy` from `resolveCourseCopyRules` to apply its contract (#250).
  */
 export function scanLessonYamlForBannedTerms(
   file: string,
   rawYaml: string,
-  options?: { examWordPatterns?: readonly ExamWordPatternSpec[] }
+  options?: {
+    examWordPatterns?: readonly ExamWordPatternSpec[];
+    tokenPolicy?: TokenCopyPolicy;
+  }
 ): { stringsScanned: number; violations: BannedViolation[] } {
   const parsed = parseYaml(rawYaml) as
     | {
@@ -883,7 +896,7 @@ export function scanLessonYamlForBannedTerms(
   //    API-economics token rule so Lessons can teach Claude API token sizing and cost.
   for (const slice of slices) {
     for (const rule of checkLearnerStringForBannedTerms(slice.entry, {
-      tokenPolicy: 'api-economics',
+      tokenPolicy: options?.tokenPolicy ?? 'api-economics',
     })) {
       if (isExamWordRule(rule)) continue;
       violations.push({ file, line: 1, rule, text: slice.text });
@@ -933,10 +946,23 @@ export function extractLearnerStringsFromSyllabusYaml(
   return out;
 }
 
-function resolveExamWordPatternsForCourse(
+/** The copy rules that a course's exam contract sets for its Lessons, widgets and syllabus. */
+export interface CourseCopyRules {
+  examWordPatterns: readonly ExamWordPatternSpec[];
+  tokenPolicy: TokenCopyPolicy;
+}
+
+function copyRulesOf(contract: RegisteredExamContract): CourseCopyRules {
+  return {
+    examWordPatterns: contract.examWordPatterns,
+    tokenPolicy: contract.teachesApiBilling ? 'api-billing' : 'api-economics',
+  };
+}
+
+export function resolveCourseCopyRules(
   course: CourseSweepEntry,
-  repoRoot: string
-): readonly ExamWordPatternSpec[] {
+  repoRoot: string = REPO_ROOT
+): CourseCopyRules {
   const syllabusAbs = path.join(repoRoot, course.syllabusRelPath);
   let examCode = course.examCode;
   let guideVersion = '';
@@ -956,14 +982,17 @@ function resolveExamWordPatternsForCourse(
     }
   }
   if (guideVersion && hasExamContract(examCode, guideVersion)) {
-    return getExamContract(examCode, guideVersion).examWordPatterns;
+    return copyRulesOf(getExamContract(examCode, guideVersion));
   }
   const fallbackVersion =
     examCode === 'ccar-f' ? '1.2' : examCode === 'ccdv-f' ? '1.1' : examCode === 'demo-f' ? '1.0' : '';
   if (fallbackVersion && hasExamContract(examCode, fallbackVersion)) {
-    return getExamContract(examCode, fallbackVersion).examWordPatterns;
+    return copyRulesOf(getExamContract(examCode, fallbackVersion));
   }
-  return examCode === 'ccar-f' ? EXAM_WORD_PATTERNS : [];
+  return {
+    examWordPatterns: examCode === 'ccar-f' ? EXAM_WORD_PATTERNS : [],
+    tokenPolicy: 'api-economics',
+  };
 }
 
 export function scanAllLearnerVisibleStrings(options?: {
@@ -984,20 +1013,22 @@ export function scanAllLearnerVisibleStrings(options?: {
 
   const assetFileSet = new Set<string>();
   const lessonFileSet = new Set<string>();
-  const lessonExamWordPatternsByFile = new Map<string, readonly ExamWordPatternSpec[]>();
+  const copyRulesByFile = new Map<string, CourseCopyRules>();
   const syllabusRelSet = new Set<string>();
   for (const course of courses) {
-    const courseExamWordPatterns = resolveExamWordPatternsForCourse(course, repoRoot);
+    const copyRules = resolveCourseCopyRules(course, repoRoot);
     for (const rel of collectYamlFiles(course.assetsDirRel, repoRoot)) {
       assetFileSet.add(rel);
+      copyRulesByFile.set(rel, copyRules);
     }
     for (const rel of collectYamlFiles(course.lessonsDirRel, repoRoot)) {
       lessonFileSet.add(rel);
-      lessonExamWordPatternsByFile.set(rel, courseExamWordPatterns);
+      copyRulesByFile.set(rel, copyRules);
     }
     const syllabusAbs = path.join(repoRoot, course.syllabusRelPath);
     if (fs.existsSync(syllabusAbs)) {
       syllabusRelSet.add(course.syllabusRelPath);
+      copyRulesByFile.set(course.syllabusRelPath, copyRules);
     }
   }
   const assetFiles = Array.from(assetFileSet).sort();
@@ -1039,7 +1070,7 @@ export function scanAllLearnerVisibleStrings(options?: {
     stringsScanned += extracted.length;
     for (const item of extracted) {
       for (const rule of checkLearnerStringForBannedTerms(item, {
-        tokenPolicy: 'api-economics',
+        tokenPolicy: copyRulesByFile.get(rel)?.tokenPolicy ?? 'api-economics',
       })) {
         violations.push({ file: item.file, line: item.line, rule, text: item.text });
       }
@@ -1048,9 +1079,7 @@ export function scanAllLearnerVisibleStrings(options?: {
 
   for (const rel of lessonFiles) {
     const raw = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
-    const lessonScan = scanLessonYamlForBannedTerms(rel, raw, {
-      examWordPatterns: lessonExamWordPatternsByFile.get(rel),
-    });
+    const lessonScan = scanLessonYamlForBannedTerms(rel, raw, copyRulesByFile.get(rel));
     stringsScanned += lessonScan.stringsScanned;
     violations.push(...lessonScan.violations);
   }
@@ -1062,7 +1091,7 @@ export function scanAllLearnerVisibleStrings(options?: {
     stringsScanned += extracted.length;
     for (const item of extracted) {
       for (const rule of checkLearnerStringForBannedTerms(item, {
-        tokenPolicy: 'api-economics',
+        tokenPolicy: copyRulesByFile.get(syllabusRel)?.tokenPolicy ?? 'api-economics',
       })) {
         violations.push({ file: item.file, line: item.line, rule, text: item.text });
       }

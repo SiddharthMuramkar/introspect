@@ -1,0 +1,58 @@
+asset_id: ccdvf_effort_quiz_1_twin
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Twin 1: Customs papers that stop halfway"
+check_id: chk_ccdvf_effort_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_3_room_for_thinking
+twin_of_asset_id: ccdvf_effort_quiz_1
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >-
+  The reply stops for the same reason as in the garden shop question. What differs is
+  whether the job needs the thinking. Point to the test at the lower level only after the
+  learner has answered.
+prompt_markdown: >-
+  An import company asks Claude to compare 40 pages of customs papers and list every
+  conflict. The request sends `effort: "high"` and `max_tokens: 6000`. Replies hold a long
+  thinking block and the first two lines of the list, then stop with `stop_reason:
+  "max_tokens"`. The team tried `medium`: the list was complete, but it missed conflicts
+  that matter. What is the best change?
+options:
+  - option_id: opt_d3r8x5vk
+    label: "Go back to `medium`, since it gave a complete list"
+  - option_id: opt_s7g2n4qw
+    label: "Stay at `high`, and raise `max_tokens` well above 6,000"
+  - option_id: opt_b9y6h3tm
+    label: "Stay at `high`, and ask Claude to write the list in fewer words"
+  - option_id: opt_x4c5p8jf
+    label: "Stay at `high`, and leave the thinking out of the reply, so that it no longer counts"
+server_only:
+  correct_option_ids:
+    - opt_s7g2n4qw
+  per_option_rationales:
+    opt_d3r8x5vk: "The list was complete but wrong: it missed conflicts that matter. This job needs the thinking."
+    opt_s7g2n4qw: "The test at `medium` shows that this job needs the thinking. So keep the effort and make room for the list that comes after it."
+    opt_b9y6h3tm: "Thinking fills almost the whole limit. A list with fewer words still has to fit into the little room that is left."
+    opt_x4c5p8jf: "Leaving the thinking out only hides its text. It still counts toward `max_tokens`, and you still pay for it."
+  explanation_summary: "The same `stop_reason` can need the opposite fix. When a lower effort gives worse results, the job needs the thinking, so raise `max_tokens`. When the job is easy, lower the effort."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-configuration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard

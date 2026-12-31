@@ -1,0 +1,65 @@
+asset_id: ccdvf_model_tier_start
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Quick Check: Four Jobs of a Shoe Shop"
+check_id: chk_ccdvf_model_tier_start
+check_kind: single_choice
+covers_beat_id: beat_1_model_tier_roles
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/models-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The four jobs match the four rows of the official model selection matrix. Ask what decides
+  job 1: how hard one email is, or how many there are and how easily staff can check them.
+  Don't name a model before the learner answers.
+prompt_markdown: >-
+  An online shoe shop has four jobs for Claude. Which model should it try first for job 1?
+code_language: text
+code_snippet: |
+  Job 1  Put 40,000 short customer emails a day into 6 groups.
+         Staff check a sample of them every day.
+  Job 2  Fix a small bug. The ticket says exactly what is wrong.
+  Job 3  Move the whole order system to a new framework.
+  Job 4  Read 300 market reports for hours, then write one study.
+options:
+  - option_id: opt_h4t9w2kd
+    label: "Opus, because Anthropic suggests it as the start for most work"
+  - option_id: opt_q7m3z8vb
+    label: "Haiku, because each email is simple and there are so many"
+  - option_id: opt_c5x2n6rj
+    label: "Sonnet, because the job is clearly described"
+  - option_id: opt_y8d4k3pw
+    label: "Fable, because one email in the wrong group can lose a buyer"
+server_only:
+  correct_option_ids:
+    - opt_q7m3z8vb
+  per_option_rationales:
+    opt_h4t9w2kd: >
+      That advice is good for most work, and it fits job 3: complex coding. Job 1 is simple and
+      comes 40,000 times a day, so speed and price matter more here.
+    opt_q7m3z8vb: >
+      Simple work in large numbers is what Haiku is for. The daily sample shows if Haiku is good
+      enough. If it isn't, the shop can move up.
+    opt_c5x2n6rj: >
+      Sonnet can do this, but each token costs 20 times more than with Haiku. It fits job 2: a
+      small fix that is clearly described. For job 1, test the cheaper model first.
+    opt_y8d4k3pw: >
+      A stronger model makes mistakes too, so staff still need to check a sample. Fable costs 80
+      times more per token than Haiku. It fits job 4, the long and hard one.
+  explanation_summary: >
+    Haiku fits simple work in large numbers, Sonnet fits clearly described work, Opus fits
+    complex work, and Fable fits the hardest work. This is only the first try. The shop's own
+    test decides if the model stays.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/models-overview"
+      scope_constraint: standard
