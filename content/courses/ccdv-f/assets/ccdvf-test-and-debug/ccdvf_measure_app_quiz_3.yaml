@@ -1,0 +1,51 @@
+asset_id: ccdvf_measure_app_quiz_3
+lesson_id: ccdvf-measure-your-app
+widget_kind: concept_check
+title: "Quiz 3: A Judge With a Good Score"
+check_id: chk_ccdvf_measure_app_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_check_the_judge
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  Nobody has compared this judge with people. Let the Learner ask how the company knows that a
+  Pass from the judge is really a good reply.
+prompt_markdown: >-
+  A phone company lets Claude judge its chat replies. The judge has a clear list of questions and
+  may answer "unknown". It passes 94% of the replies. No person has marked any of them. Next week,
+  the company wants to use this score to decide about a release. What should it do first?
+options:
+  - option_id: opt_b3x7f5qt
+    label: "Let the judge mark each reply three times, and keep the mark that it gives most often"
+  - option_id: opt_k8n2w6vj
+    label: "Let team leads check the replies that the judge failed, and correct these marks"
+  - option_id: opt_p4h9r7dc
+    label: "Choose a stronger model as the judge, and let it mark all the replies again"
+  - option_id: opt_z6m5g2ys
+    label: "Let team leads mark a sample of replies, and compare their marks with the judge's"
+server_only:
+  correct_option_ids:
+    - opt_z6m5g2ys
+  per_option_rationales:
+    opt_b3x7f5qt: "This makes the marks steadier. But a judge can be wrong in the same way three times, and nobody would see it."
+    opt_k8n2w6vj: "This finds good replies that the judge failed by mistake. But 94% of the replies passed, and nobody looks for bad ones among them."
+    opt_p4h9r7dc: "A stronger model may judge better. But the company still wouldn't know if its marks are right."
+    opt_z6m5g2ys: "People set the standard. If the judge agrees with them on the sample, its 94% means something. If not, improve the judge before you use its score."
+  explanation_summary: >-
+    A judge's score is worth nothing until you know that the judge is right. Let people mark a
+    sample, and compare. If the marks agree, the judge is calibrated and can mark the rest. A clear
+    list of questions helps, but it's no proof.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

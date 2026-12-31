@@ -1,0 +1,264 @@
+lesson_id: ccdvf-read-a-trace
+topic_id: ccdvf-test-and-debug
+title: "Failure modes, integration faults and non-determinism in a trace"
+learner_title: "Read a trace: your code or Claude?"
+slug: ccdvf-read-a-trace
+display_order: 2
+is_lab: false
+learning_goal: >
+  Name a failure from its trace, find out if it began in your own code or in Claude's answer, and
+  pick the fix that fits a refusal, a missing action or an answer that changes from run to run.
+summary: >
+  Covers the six failure modes of the exam guide, the order of checks from stop_reason to Claude's
+  text, the three causes of a reply that does nothing, and sampling: why temperature is no fix, what
+  a schema fixes, and what clear rules with examples fix.
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/increase-consistency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-migration-2026-10-21"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_read_trace_failure_name_check
+  - ccdvf_read_trace_parcel_lab
+  - ccdvf_read_trace_no_action_walk
+  - ccdvf_read_trace_label_fix_check
+
+quiz_asset_ids:
+  - ccdvf_read_trace_quiz_1
+  - ccdvf_read_trace_quiz_2
+  - ccdvf_read_trace_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_name_the_failure
+    title: "Six failure modes, side by side"
+    target_concept: >
+      The exam guide names six failure modes: hallucination, refusal, under-acting, context loss,
+      format drift and inconsistent output. The official docs describe the same problems, often in
+      other words: they don't say "under-acting" or "format drift", and they speak of context rot and
+      compaction. A trace is the full record of a run (the docs also call it a transcript).
+    exam_traps:
+      - "Calling every wrong or missing answer a hallucination"
+      - "Calling it under-acting when Claude asks for a fact that your code took away"
+      - "Mixing up a refusal (Claude won't) and under-acting (Claude sounds willing and does nothing)"
+    check_goal: >
+      Learner reads a short trace and names the failure that caused a missing booking. Don't point to
+      the turn where the address gets lost before they answer.
+    asset_ids:
+      - ccdvf_read_trace_failure_name_check
+    pinned_source_refs:
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/handling-stop-reasons#maxtokens"
+      - "platform/handle-tool-calls#handling-results-from-client-tools"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined"
+    learner:
+      title: "Put a name to the failure"
+      explain: |
+        An answer is bad. Before you change anything, open the trace, the full record of the run, and give the failure a name. The exam uses six names. The docs describe the same problems, often in other words.
+
+        - **Hallucination**: Claude states something that nobody gave it.
+        - **Refusal**: Claude declines to answer.
+        - **Under-acting**: Claude talks about the job and doesn't do it.
+        - **Context loss**: Claude no longer has a fact that it had before.
+        - **Format drift**: the shape of the answer changes, for example from JSON to a sentence.
+        - **Inconsistent output**: the same kind of input gets different answers.
+
+        The right name tells you where to look next.
+      try_it: "Read the trace from the top. Ask what Claude can still see at each turn. Pick the name that fits and click **Check answer**."
+      opener: "Go through the garden shop's trace turn by turn. What can Claude read when it writes its last line?"
+      starters:
+        - "What is the difference between a refusal and under-acting?"
+        - "Can one trace show two failures?"
+        - "How do I save traces from my own app?"
+
+  - beat_id: beat_2_your_code_first
+    title: "Check the integration layer before Claude"
+    target_concept: >
+      Many faults that look like Claude's begin in the integration layer, your code between the user
+      and Claude. Check in this order: the stop reason, a failed tool without `is_error: true`, a
+      result that isn't in the next request, and only then Claude's text. When more than one check
+      fails, fix the first one, and then go on with the next.
+    exam_traps:
+      - "Changing the prompt before looking at the stop reason and the tool results"
+      - "Reading an empty tool result as proof that nothing exists"
+      - "Blaming Claude because the wrong answer sounds very sure"
+    check_goal: >
+      Learner finds the fact that decides where the fault began, then moves the fault to each of the
+      other three places. Don't name the deciding fact or the fact to switch.
+    asset_ids:
+      - ccdvf_read_trace_parcel_lab
+    pinned_source_refs:
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/handling-stop-reasons#maxtokens"
+      - "platform/handle-tool-calls#handling-results-from-client-tools"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    learner:
+      title: "Look at your own code first"
+      explain: |
+        A customer sees only the last reply, so Claude gets the blame. But many faults begin in your code between the user and Claude. This code is the **integration layer**. Read the trace, or the part that you have (a *trace excerpt*), in this order:
+
+        1. **Why did Claude stop?** `max_tokens` means that the answer was cut off.
+        2. **Did a tool fail?** Then its `tool_result` needs `is_error: true`. Without it, a failure can look like "nothing found".
+        3. **Did the result reach Claude?** Look for it in the `messages` list of the next request.
+        4. **What did Claude write?** Look at this last.
+
+        Start with the first check that fails. Then go on with the next.
+      try_it: "Click the sentence that decides. Then follow each task and switch one fact at a time. Read why the best answer moves or stays."
+      opener: "Take the four checks one at a time for parcel 408. Which one fails first?"
+      starters:
+        - "What should an error message to Claude say?"
+        - "Why does the order of the checks matter?"
+        - "What do I do when the fault really is Claude's?"
+
+  - beat_id: beat_3_talk_without_action
+    title: "Refusal, tentative wording or a missing tool"
+    target_concept: >
+      A reply that does nothing has three common causes. A safety refusal has HTTP status 200 and the
+      stop reason `refusal`: discard the text, then reword or remove the declined turn, or go on with
+      another model. Tentative wording such as "can you suggest" gets a suggestion, so ask for the
+      action. A tool that isn't in the `tools` list can't be called, and a vague description can have
+      the same effect. A polite decline in normal text ends like any other answer, with `end_turn`.
+    exam_traps:
+      - "Waiting for an HTTP error, although a safety refusal has status 200"
+      - "Adding messages to a chat that still holds the declined turn, on the same model"
+      - "Repeating the instruction louder when the tool isn't in the request"
+    check_goal: >
+      Learner makes three decisions about three replies that did nothing and sees what each one leads
+      to. Don't name a cause before they choose.
+    asset_ids:
+      - ccdvf_read_trace_no_action_walk
+    pinned_source_refs:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined"
+    learner:
+      title: "When Claude talks but doesn't act"
+      explain: |
+        Sometimes no tool fails, but the customer still gets nothing. Look at three parts of the trace:
+
+        - **The stop reason.** When a safety check stops an answer, the status is still 200, and the stop reason is `refusal`. The reply holds no text, or only a part. This is a safety refusal. Claude can also say no in normal text: "Sorry, I can't help with that." That reply ends with `end_turn`, like any other answer.
+        - **Your words.** Claude follows them closely. What exactly did you ask for?
+        - **The `tools` list of the request.** Claude can't call a tool that isn't in it.
+
+        Below, a shop's chat gives three replies, and nothing happens after any of them.
+      try_it: "Make the three decisions below. Each time, pick what to change and click **Choose**. Then read what happens next."
+      opener: "Three replies, and nothing happened after any of them. What do the stop reason, the words and the tools list tell you each time?"
+      starters:
+        - "Why would a safety check stop a harmless question?"
+        - "How do I write a good tool description?"
+        - "Should I retry when Claude only talks?"
+
+  - beat_id: beat_4_changing_answers
+    title: "Sampling, non-determinism and what makes answers steadier"
+    target_concept: >
+      Claude picks each next token with some chance (sampling), so the same request can give different
+      answers (non-determinism). A schema fixes the shape. Clear rules and borderline examples make a
+      choice steadier. Prefilling isn't supported on Claude 4.6 and later models. `temperature: 0` never
+      promised identical answers, and API version 2026-10-21 rejects `temperature`, `top_p` and
+      `top_k` with a 400 error, even at their default values. Older models on API version 2023-06-01
+      still accept them.
+    exam_traps:
+      - "Setting temperature to 0 and expecting the same answer each time"
+      - "Using a stricter schema when the choice changes and not the shape"
+      - "Telling Claude to be consistent without saying which answer is right"
+    check_goal: >
+      Learner picks the change that makes a label steadier when a schema is already in place. Don't
+      say what the API does with `temperature` before they answer.
+    asset_ids:
+      - ccdvf_read_trace_label_fix_check
+    pinned_source_refs:
+      - "platform/api-migration-2026-10-21#sampling-parameters-are-removed"
+      - "platform/glossary#temperature"
+      - "platform/increase-consistency#specify-the-output-format-you-want"
+      - "platform/increase-consistency#constrain-with-examples"
+    learner:
+      title: "When the answer changes from run to run"
+      explain: |
+        Claude writes one token after the other, and it picks each next token with some chance. This is called **sampling**. So the same request can give different answers (the exam says *non-determinism*).
+
+        Compare a few runs. What changes?
+
+        - **The shape**: once JSON, once a sentence. Send a schema. Older code writes the first words of Claude's reply itself, which is called a *prefill*. Claude 4.6 and later models don't support that.
+        - **The choice**: the shape is right, but the same ticket gets another label.
+
+        Older code also sends `temperature`. This number says how much chance there is: a low number means less.
+      try_it: "Read the ticket. Ask what changes between the two days, and why. Pick a fix and click **Check answer**."
+      opener: "Which label would you give this ticket yourself? What would help you give the same one tomorrow?"
+      starters:
+        - "How many times should I run a test case?"
+        - "Why does Claude use chance at all?"
+        - "What can I use instead of a prefill?"
+
+checked_facts:
+  - id: check_integration_before_model
+    wrong_belief: "A wrong reply in chat usually means Claude hallucinated."
+    fact: "Check `stop_reason`, the tool results and their `is_error` marks, and the exact messages sent in the next request before blaming Claude's wording."
+    sources:
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/handling-stop-reasons#maxtokens"
+      - "platform/handle-tool-calls#handling-results-from-client-tools"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#handling-errors-with-is-error"
+    steps:
+      - beat_1_name_the_failure
+      - beat_2_your_code_first
+  - id: refusal_is_http_200
+    wrong_belief: "A safety refusal comes back as an HTTP 4xx error and can be retried with the same history."
+    fact: "A safety refusal returns HTTP 200 with `stop_reason` set to `refusal` and empty or partial content; discard it, then remove or reword the declined turn, or retry on another model and keep the chat there, because a chat that still holds the declined turn keeps getting refusals from the same model."
+    sources:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting#every-later-turn-of-the-conversation-is-declined"
+    steps:
+      - beat_1_name_the_failure
+      - beat_3_talk_without_action
+  - id: temperature_zero_removed_and_not_identical
+    wrong_belief: "Setting temperature to 0 makes Claude return the exact same reply every time."
+    fact: "Even with `temperature` set to 0, identical requests could give different answers, and API version `2026-10-21` rejects `temperature`, `top_p` and `top_k` with HTTP 400; use schemas for shape and clear rules with examples for consistency."
+    sources:
+      - "platform/api-migration-2026-10-21#sampling-parameters-are-removed"
+      - "platform/glossary#temperature"
+      - "platform/increase-consistency#specify-the-output-format-you-want"
+      - "platform/increase-consistency#constrain-with-examples"
+    official_url: "https://platform.claude.com/docs/en/api/migration-2026-10-21#sampling-parameters"
+    steps:
+      - beat_4_changing_answers

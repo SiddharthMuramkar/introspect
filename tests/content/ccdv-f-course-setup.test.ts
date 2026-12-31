@@ -1104,6 +1104,103 @@ const GOLDEN_QUERIES = [
     ['claude-code/skills'],
     'context: fork',
   ],
+  // Topic 8: ccdvf-test-and-debug (#248)
+  [
+    'ccdvf_t8_q01_success_criteria',
+    'What makes good success criteria measurable, and why check them on a held-out test set?',
+    ['platform/develop-tests'],
+    'held-out',
+  ],
+  [
+    'ccdvf_t8_q02_calibrated_judge',
+    'How is an LLM-as-judge calibrated against human experts, and when may it return Unknown?',
+    ['anthropic-research/demystifying-evals-for-ai-agents'],
+    'calibrated',
+  ],
+  [
+    'ccdvf_t8_q03_recall_and_noise',
+    'What do recall for known bugs and noise on healthy pull requests say about a review?',
+    ['claude-code/eval-builder'],
+    'recall',
+  ],
+  [
+    'ccdvf_t8_q04_eval_size',
+    'How many questions does an eval need to detect a small difference between two models?',
+    ['anthropic-research/statistical-approach-to-model-evals'],
+    'power analysis',
+  ],
+  [
+    'ccdvf_t8_q05_forbidden_tool_call',
+    'How does a tool_used grader assert that a forbidden tool was never called?',
+    ['claude-code/plugin-evals'],
+    'tool_used',
+  ],
+  [
+    'ccdvf_t8_q06_output_consistency',
+    'How do I increase output consistency when the output format changes between replies?',
+    ['platform/increase-consistency'],
+    'consistency',
+  ],
+  [
+    'ccdvf_t8_q07_before_prompting',
+    'What do I need before prompt engineering, and is every failing eval solved by a new prompt?',
+    ['platform/prompt-engineering-overview'],
+    'first draft prompt',
+  ],
+  [
+    'ccdvf_t8_q08_own_workload',
+    'How do I baseline model tiers on tasks from production logs and run the winner in shadow?',
+    ['platform/optimizing-for-cost-and-intelligence'],
+    'shadow',
+  ],
+  [
+    'ccdvf_t8_q09_model_retirement',
+    'When should I test a replacement model before the retirement date of a deprecated model?',
+    ['platform/model-deprecations'],
+    'retirement date',
+  ],
+  [
+    'ccdvf_t8_q10_sampling_parameters',
+    'What happens when a request sends temperature, top_p or top_k in API version 2026-10-21?',
+    ['platform/api-migration-2026-10-21'],
+    'top_k',
+  ],
+  [
+    'ccdvf_t8_q11_single_judge_call',
+    'Did a single LLM call with one rubric or several judges match human judgements best?',
+    ['anthropic-research/multi-agent-research-system'],
+    'judgements',
+  ],
+  [
+    'ccdvf_t8_q12_context_rot',
+    'Why do accuracy and recall degrade as the token count in the context window grows?',
+    ['platform/context-windows'],
+    'context rot',
+  ],
+  [
+    'ccdvf_t8_q13_suggest_or_act',
+    'Why does Claude only suggest some changes when I want it to act and change the function?',
+    ['platform/claude-prompting-best-practices'],
+    'suggest',
+  ],
+  [
+    'ccdvf_t8_q14_debug_session',
+    'How do I debug a session with unexpected agent behavior and review its tool failures?',
+    ['platform/managed-agents-session-observability'],
+    'tool failures',
+  ],
+  [
+    'ccdvf_t8_q15_agent_traces',
+    'Which span do agent traces hold for each model request and tool call?',
+    ['agent-sdk/observability'],
+    'span',
+  ],
+  [
+    'ccdvf_t8_q16_temperature_zero',
+    'Do identical inputs give identical outputs across API calls with temperature set to 0?',
+    ['platform/glossary'],
+    'non-determinism',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -1230,7 +1327,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 124 pages and 161 golden queries', () => {
+  it('seeds the server-only corpus manifest with 134 pages and 177 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -1536,6 +1633,32 @@ describe('Developer Foundations contract (#232)', () => {
       ['platform/managed-agents-memory', 'https://platform.claude.com/docs/en/managed-agents/memory'],
       ['agent-sdk/user-input', 'https://code.claude.com/docs/en/agent-sdk/user-input'],
       ['agent-sdk/permissions', 'https://code.claude.com/docs/en/agent-sdk/permissions'],
+      // Topic 8: ccdvf-test-and-debug (#248)
+      ['platform/develop-tests', 'https://platform.claude.com/docs/en/test-and-evaluate/develop-tests'],
+      [
+        'anthropic-research/demystifying-evals-for-ai-agents',
+        'https://www.anthropic.com/research/demystifying-evals-for-ai-agents',
+      ],
+      ['claude-code/eval-builder', 'https://code.claude.com/docs/en/eval-builder'],
+      [
+        'anthropic-research/statistical-approach-to-model-evals',
+        'https://www.anthropic.com/research/statistical-approach-to-model-evals',
+      ],
+      ['claude-code/plugin-evals', 'https://code.claude.com/docs/en/plugin-evals'],
+      [
+        'platform/increase-consistency',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency',
+      ],
+      [
+        'platform/prompt-engineering-overview',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview',
+      ],
+      [
+        'platform/optimizing-for-cost-and-intelligence',
+        'https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence',
+      ],
+      ['platform/model-deprecations', 'https://platform.claude.com/docs/en/about-claude/model-deprecations'],
+      ['platform/api-migration-2026-10-21', 'https://platform.claude.com/docs/en/api/migration-2026-10-21'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(

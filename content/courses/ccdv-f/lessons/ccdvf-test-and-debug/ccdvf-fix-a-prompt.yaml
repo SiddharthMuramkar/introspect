@@ -1,0 +1,257 @@
+lesson_id: ccdvf-fix-a-prompt
+topic_id: ccdvf-test-and-debug
+title: "Shared causes, one change at a time and regression evaluations"
+learner_title: "Fix a prompt and prove that it worked"
+slug: ccdvf-fix-a-prompt
+display_order: 3
+is_lab: false
+learning_goal: >
+  Group failed cases by cause before touching the prompt, fix one cause at a time with a clear
+  rule or with examples, and run every saved case several times to prove that the change worked
+  and broke nothing.
+summary: >
+  Covers causes that new wording can't fix, clear rules with their reason, zero-, single- and
+  multi-shot prompts, regression evaluations with repeated runs, held-out cases before a release,
+  and testing a newer model before the old one is retired.
+task_statement_ids:
+  - ccdvf-prompt-revision
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_fix_prompt_shared_cause_check
+  - ccdvf_fix_prompt_one_change_walk
+  - ccdvf_fix_prompt_rerun_lab
+  - ccdvf_fix_prompt_release_check
+
+quiz_asset_ids:
+  - ccdvf_fix_prompt_quiz_1
+  - ccdvf_fix_prompt_quiz_2
+  - ccdvf_fix_prompt_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_is_it_the_prompt
+    title: "Group the failed cases before you edit"
+    target_concept: >
+      Read the failed cases and group them by cause before you change the prompt. A failure can come
+      from a wrong expected answer, from a rule, fact or tool that Claude never got, or from the
+      limits of the model. Better wording repairs none of these. The docs say that not every failing
+      eval is best solved by prompt engineering.
+    exam_traps:
+      - "Adding one more sentence to the prompt for each failed case"
+      - "Trusting the expected answer without checking it, although the rule has changed since"
+      - "Rewording a rule when a fact or a tool is missing"
+    check_goal: >
+      Learner compares five failed cases with the rule in the prompt and names the cause that most of
+      them share. Don't point to the age of the golden set before they answer.
+    asset_ids:
+      - ccdvf_fix_prompt_shared_cause_check
+    pinned_source_refs:
+      - "platform/prompt-engineering-overview#before-prompt-engineering"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+      - "platform/optimizing-for-cost-and-intelligence#start-here"
+    learner:
+      title: "Check if it is the prompt at all"
+      explain: |
+        Some of your saved cases fail. It's tempting to add a sentence to the prompt for each one. First, read the failed cases and group them: which ones fail for the same reason? Then ask what kind of reason it is.
+
+        - **The case is wrong.** The app was right, and the expected answer isn't.
+        - **Something is missing.** Claude never got the rule, the fact or the tool that it needs.
+        - **The model is the limit.** For example, it's too slow for a live chat.
+        - **The wording is unclear.** Claude can read your rule in two ways.
+
+        Better wording helps only with the last one. The others need a corrected case, the missing part or another model.
+      try_it: "Compare each failed case with the rule in the prompt. Then pick the cause that most of them share, and click **Check answer**."
+      opener: "Take the five failed cases one at a time. If you worked at this hotel, what would you answer each guest?"
+      starters:
+        - "What if each failed case has its own cause?"
+        - "How do I find the cause when I have 50 failed cases?"
+        - "Can Claude group the failed cases for me?"
+
+  - beat_id: beat_2_change_one_thing
+    title: "Clear rules with a reason, then zero-, single- or multi-shot"
+    target_concept: >
+      Fix one cause at a time. Start with a clear rule and its reason (instruction clarity, zero-shot).
+      If Claude reads the rule too narrowly, add one example with its reason (single-shot). For close
+      calls that go wrong in both directions, show examples from both sides (multi-shot; the docs say
+      few-shot or multishot and recommend 3 to 5). Strong words don't say where the line is.
+    exam_traps:
+      - "Writing ALWAYS or CRITICAL instead of saying what the rule means"
+      - "Changing the rule, the labels and the examples in one step"
+      - "Adding one example for a close call, which moves all similar cases to one side"
+    check_goal: >
+      Learner makes three decisions about one prompt, one cause at a time, and sees what each change
+      does. Don't say which change fits before they choose.
+    asset_ids:
+      - ccdvf_fix_prompt_one_change_walk
+    pinned_source_refs:
+      - "platform/prompt-engineering-overview#before-prompt-engineering"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+      - "platform/optimizing-for-cost-and-intelligence#start-here"
+      - "platform/claude-prompting-best-practices#be-clear-and-direct"
+      - "platform/claude-prompting-best-practices#add-context-to-improve-performance"
+      - "platform/claude-prompting-best-practices#use-examples-effectively"
+      - "platform/claude-prompting-best-practices#tool-usage"
+    learner:
+      title: "Change one thing"
+      explain: |
+        This time, the wording really is the problem. Change one thing at a time. If you change three things at once, you can't tell which one helped.
+
+        Begin with the rule. A good rule leaves no room for guessing (the exam says *instruction clarity*). Say what Claude should do, and why. With the reason, Claude can also decide cases that your rule doesn't name.
+
+        If the rule isn't enough for *close calls* (cases that are hard to decide), you can add examples. The exam has a name for each amount:
+
+        - **zero-shot**: no example
+        - **single-shot**: one example
+        - **multi-shot**: several examples
+
+        The docs call the last one *few-shot* or *multishot*. They recommend 3 to 5 examples.
+      try_it: "Make the three decisions below. Each time, read what goes wrong, pick one change and click **Choose**. Then read what it does."
+      opener: "Before each decision, ask one question: what does Claude not know yet?"
+      starters:
+        - "Where in the prompt do I put examples?"
+        - "What makes a good example?"
+        - "How long can a prompt get before it hurts?"
+
+  - beat_id: beat_3_run_every_case
+    title: "Regression evaluations: every saved case, several runs"
+    target_concept: >
+      A fix for one case can break another, and one good run can be luck. After each change, run all
+      saved cases several times (a regression evaluation). The exam guide says "regression
+      evaluations". The platform page on tests never uses the word, but Anthropic's article on agent
+      evals defines it.
+    exam_traps:
+      - "Running only the cases that failed before"
+      - "Taking one good run as proof, although answers change from run to run"
+      - "Keeping a change because it repaired the case that started it"
+    check_goal: >
+      Learner finds the change and the test run that repair the 3 failing cases, show that the other 17
+      still pass, and show that the close call holds in 5 runs. Don't name the winning change.
+    asset_ids:
+      - ccdvf_fix_prompt_rerun_lab
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "platform/model-deprecations#migrating-to-replacements"
+      - "platform/model-deprecations#notifications"
+    learner:
+      title: "Run every case again"
+      explain: |
+        You changed the prompt, and the failed case passes. Are you done? Two things can still be wrong. Your change can break a case that worked before. Or the case passed by luck, because the same request can give different answers.
+
+        So after each change, run all saved cases again. This is a **regression evaluation**. The platform docs on testing don't use this name, but Anthropic's article on testing agents does.
+
+        A travel site lets Claude send each complaint to the `refund` or the `service` team. 3 of its 20 saved cases fail. The travelers want money back but don't write "refund". One of the three is a close call, so it passes in some runs and fails in others.
+      try_it: "Pick your guess and click **Run**. Read all three checks. Then change one setting at a time, until each check passes."
+      opener: "Imagine that the three failed cases pass now. What would you still want to know before you trust this prompt?"
+      starters:
+        - "How many times should I run each case?"
+        - "Is it expensive to run all cases again and again?"
+        - "Can these cases run automatically, like unit tests?"
+
+  - beat_id: beat_4_keep_it_fixed
+    title: "Regressions, held-out cases and model upgrades"
+    target_concept: >
+      Each new failure becomes a saved case. Before a release, run all saved cases and then the
+      held-out cases that nobody used while changing the prompt. Hold the release if a case that
+      worked before fails now (a regression). Do the same before a switch to another model, well
+      before the old one is retired.
+    exam_traps:
+      - "Releasing because the total score went up, although an old case fails now"
+      - "Deleting an old case that is still right, or repeating it until it passes"
+      - "Testing the newer model after the old one is retired, when requests to it already fail"
+    check_goal: >
+      Learner decides what to do with a prompt that repairs a rare complaint and breaks a daily one in
+      2 of 5 runs. Don't say that the release should wait before they answer.
+    asset_ids:
+      - ccdvf_fix_prompt_release_check
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "platform/model-deprecations#migrating-to-replacements"
+      - "platform/model-deprecations#notifications"
+    learner:
+      title: "Keep it fixed"
+      explain: |
+        Something that worked before and fails now is a **regression**. It can come with your next change, months later. So keep testing:
+
+        - **After a failure in real use**, save it as a new case.
+        - **Before a release**, run all saved cases. Then run the *held-out* cases, the ones that nobody used while changing the prompt.
+        - **Before you switch to another model**, do the same, because it can read your prompt differently. Don't wait too long. Anthropic retires old models, and then requests to them fail. For public models, you get at least 60 days' notice.
+
+        The travel site from Step 3 has changed its prompt again, and the release is planned for today.
+      try_it: "Read what the new wording repairs and what it breaks. Pick what the team should do, and click **Check answer**."
+      opener: "Imagine that you are on this team today. What would you want to know about the old case before you decide?"
+      starters:
+        - "When may I delete an old case?"
+        - "How do I find out when my model is retired?"
+        - "What if a change helps many cases and hurts one?"
+
+checked_facts:
+  - id: cluster_before_editing
+    wrong_belief: "Every failed evaluation case means a prompt needs another line of wording."
+    fact: "Group failures first, because some come from wrong expected labels, missing rules or tools, or model limits that wording edits cannot fix."
+    sources:
+      - "platform/prompt-engineering-overview#before-prompt-engineering"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+      - "platform/optimizing-for-cost-and-intelligence#start-here"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview#when-to-prompt-engineer"
+    steps:
+      - beat_1_is_it_the_prompt
+      - beat_2_change_one_thing
+  - id: examples_and_reasons_beat_emphatic_words
+    wrong_belief: "Adding louder words like ALWAYS or NEVER solves borderline mistakes."
+    fact: "Write clear positive rules with the reason behind them so Claude generalizes, and add one or several contrasting examples when rules alone leave close calls; the docs recommend 3 to 5 examples, and for some models they advise normal wording in place of words such as CRITICAL and MUST."
+    sources:
+      - "platform/claude-prompting-best-practices#be-clear-and-direct"
+      - "platform/claude-prompting-best-practices#add-context-to-improve-performance"
+      - "platform/claude-prompting-best-practices#use-examples-effectively"
+      - "platform/claude-prompting-best-practices#tool-usage"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#use-examples-effectively"
+    steps:
+      - beat_2_change_one_thing
+  - id: rerun_all_cases_and_held_out_set
+    wrong_belief: "Re-running only the failing cases once proves a revision is ready to ship."
+    fact: "Run all saved cases several times each to catch regressions and flakiness, check a held-out set nobody tuned on, and test upgrades well before model retirement dates."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "platform/model-deprecations#migrating-to-replacements"
+      - "platform/model-deprecations#notifications"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_3_run_every_case
+      - beat_4_keep_it_fixed
