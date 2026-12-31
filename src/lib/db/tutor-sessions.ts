@@ -2181,6 +2181,8 @@ export async function admitTutorTurn(params: {
            a.form_id,
            a.form_kind,
            a.topic_id,
+           cr.exam_id,
+           COALESCE(c.exam_guide_version, c_rel.exam_guide_version) AS exam_guide_version,
            af.title,
            af.stable_form_id,
            af.display_order,
@@ -2192,6 +2194,8 @@ export async function admitTutorTurn(params: {
            a.started_at,
            a.expires_at
            FROM attempts a
+           LEFT JOIN content_releases cr
+             ON cr.id = a.pinned_content_release_id
            LEFT JOIN assessment_forms af
              ON af.content_release_id = a.pinned_content_release_id
             AND af.form_id = a.form_id
@@ -2204,6 +2208,12 @@ export async function admitTutorTurn(params: {
            LEFT JOIN courses c
              ON c.content_release_id = ed.content_release_id
             AND c.course_id = ed.course_id
+           LEFT JOIN LATERAL (
+             SELECT exam_guide_version
+               FROM courses
+              WHERE content_release_id = a.pinned_content_release_id
+              LIMIT 1
+           ) c_rel ON TRUE
            LEFT JOIN LATERAL (
              SELECT
                ranked.test_number,

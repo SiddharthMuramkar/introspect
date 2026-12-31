@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import {
   createGuestLearnerWithIpLimit,
   getGuestTutorUsage,
-  isGuestAllowedLessonId,
   resolveGuestLearner,
+  resolveGuestLessonEligibility,
 } from '@/lib/auth/guest';
 import { hasBearerAuth, verifySameOrigin } from '@/lib/auth/security';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
@@ -80,72 +80,96 @@ async function handleLessonSession(
       }
     }
 
-    let learner = await resolveAuthenticatedLearner(request);
-    let newlyMintedGuestCookie: string | null = null;
-    const pool = await getDbPool();
+    return await withExamVisibilityCache(async () => {
+      let learner = await resolveAuthenticatedLearner(request);
+      let newlyMintedGuestCookie: string | null = null;
+      const pool = await getDbPool();
+      let precheckedGuestEligibility: Extract<
+        Awaited<ReturnType<typeof resolveGuestLessonEligibility>>,
+        { eligible: true }
+      > | null = null;
 
-    if (!learner) {
-      if (hasAnyBearerAuthHeader(request)) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
-
-      if (requestedSessionId) {
-        learner = await resolveGuestLearner(request, pool);
-        if (!learner) {
+      if (!learner) {
+        if (hasAnyBearerAuthHeader(request)) {
           return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
-      } else if (isGuestAllowedLessonId(requestedLessonId)) {
-        learner = await resolveGuestLearner(request, pool);
-        if (!learner) {
-          if (!options.allowGuestMint) {
+
+        if (requestedSessionId) {
+          learner = await resolveGuestLearner(request, pool);
+          if (!learner) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
           }
-          const created = await createGuestLearnerWithIpLimit({ request, pool });
-          if (!created.ok) {
-            return NextResponse.json(
-              {
-                error:
-                  'Too many guest sessions were started from this network today. Create a free account or sign in to continue.',
-                code: 'GUEST_IP_LIMIT_REACHED',
-                retryAfterSeconds: created.retryAfterSeconds,
-              },
-              {
-                status: 429,
-                headers: {
-                  'Retry-After': String(created.retryAfterSeconds),
-                  'Cache-Control': 'no-store',
+        } else {
+          if (!requestedLessonId) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+          }
+          // Validate visitor-live first-Lesson eligibility BEFORE any guest DB insert,
+          // IP bucket increment, or cookie mint (#220).
+          const eligibility = await resolveGuestLessonEligibility({
+            lessonId: requestedLessonId,
+            requestedExam,
+            db: pool,
+            options: { request },
+          });
+          if (!eligibility.eligible) {
+            if (eligibility.reason === 'NO_ACTIVE_RELEASE') {
+              return NextResponse.json(
+                { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
+                { status: 503 }
+              );
+            }
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+          }
+          precheckedGuestEligibility = eligibility;
+
+          learner = await resolveGuestLearner(request, pool);
+          if (!learner) {
+            if (!options.allowGuestMint) {
+              return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+            }
+            const created = await createGuestLearnerWithIpLimit({ request, pool });
+            if (!created.ok) {
+              return NextResponse.json(
+                {
+                  error:
+                    'Too many guest sessions were started from this network today. Create a free account or sign in to continue.',
+                  code: 'GUEST_IP_LIMIT_REACHED',
+                  retryAfterSeconds: created.retryAfterSeconds,
                 },
-              }
-            );
+                {
+                  status: 429,
+                  headers: {
+                    'Retry-After': String(created.retryAfterSeconds),
+                    'Cache-Control': 'no-store',
+                  },
+                }
+              );
+            }
+            learner = created.learner;
+            newlyMintedGuestCookie = created.setCookieHeader;
           }
-          learner = created.learner;
-          newlyMintedGuestCookie = created.setCookieHeader;
         }
-      } else {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
-    }
 
-    const withGuestCookie = (res: NextResponse) => {
-      if (newlyMintedGuestCookie) {
-        res.headers.append('Set-Cookie', newlyMintedGuestCookie);
-        res.headers.set('Cache-Control', 'no-store');
-      }
-      return res;
-    };
+      const withGuestCookie = (res: NextResponse) => {
+        if (newlyMintedGuestCookie) {
+          res.headers.append('Set-Cookie', newlyMintedGuestCookie);
+          res.headers.set('Cache-Control', 'no-store');
+        }
+        return res;
+      };
 
-    const { learnerId, isGuest } = learner;
-    const loadUsage = async () =>
-      isGuest
-        ? {
-            guest: await getGuestTutorUsage(learnerId, {
-              pool,
-              limit: resolveTutorQuotaConfig().guestMaxMessages,
-            }),
-          }
-        : { tutor: await getLearnerTutorUsage(learnerId, { pool }) };
+      const { learnerId, isGuest } = learner;
+      const loadUsage = async () =>
+        isGuest
+          ? {
+              guest: await getGuestTutorUsage(learnerId, {
+                pool,
+                limit: resolveTutorQuotaConfig().guestMaxMessages,
+              }),
+            }
+          : { tutor: await getLearnerTutorUsage(learnerId, { pool }) };
 
-    return await withExamVisibilityCache(async () => {
       // 1. Direct lookup by sessionId
       if (requestedSessionId) {
         const prodSession = await getTutorSessionForLearner(
@@ -155,22 +179,32 @@ async function handleLessonSession(
         if (!prodSession || prodSession.sessionKind !== 'lesson' || !prodSession.lessonId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
-        if (
-          learner.isGuest &&
-          !isGuestAllowedLessonId(prodSession.lessonId)
-        ) {
-          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-        }
 
-        const [availableOpenExams, examCtx] = await Promise.all([
-          openExams(learner, pool, { request }),
-          requireExam(
-            learner,
-            { lessonId: prodSession.lessonId, exam: requestedExam },
-            pool,
-            { request }
-          ),
-        ]);
+        let availableOpenExams: Awaited<ReturnType<typeof openExams>>;
+        let examCtx: Awaited<ReturnType<typeof requireExam>>;
+        if (learner.isGuest) {
+          const eligibility = await resolveGuestLessonEligibility({
+            lessonId: prodSession.lessonId,
+            requestedExam,
+            db: pool,
+            options: { request },
+          });
+          if (!eligibility.eligible) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+          availableOpenExams = [...eligibility.openExams];
+          examCtx = eligibility.exam;
+        } else {
+          [availableOpenExams, examCtx] = await Promise.all([
+            openExams(learner, pool, { request }),
+            requireExam(
+              learner,
+              { lessonId: prodSession.lessonId, exam: requestedExam },
+              pool,
+              { request }
+            ),
+          ]);
+        }
         if (!examCtx) {
           return NextResponse.json(
             { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
@@ -215,34 +249,57 @@ async function handleLessonSession(
       }
 
       const targetLessonId = requestedLessonId;
-      if (learner.isGuest && !isGuestAllowedLessonId(targetLessonId)) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
 
       // 3. Open published release holding lessonId -> production Lesson session flow
-      const availableOpenExams = await openExams(learner, pool, { request });
-      if (availableOpenExams.length === 0) {
-        return withGuestCookie(
-          NextResponse.json(
-            { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
-            { status: 503 }
-          )
-        );
-      }
+      let availableOpenExams: Awaited<ReturnType<typeof openExams>>;
+      let examCtx: Awaited<ReturnType<typeof requireExam>>;
+      if (learner.isGuest) {
+        const eligibility =
+          precheckedGuestEligibility ??
+          (await resolveGuestLessonEligibility({
+            lessonId: targetLessonId,
+            requestedExam,
+            db: pool,
+            options: { request },
+          }));
+        if (!eligibility.eligible) {
+          if (eligibility.reason === 'NO_ACTIVE_RELEASE') {
+            return withGuestCookie(
+              NextResponse.json(
+                { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
+                { status: 503 }
+              )
+            );
+          }
+          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        availableOpenExams = [...eligibility.openExams];
+        examCtx = eligibility.exam;
+      } else {
+        availableOpenExams = await openExams(learner, pool, { request });
+        if (availableOpenExams.length === 0) {
+          return withGuestCookie(
+            NextResponse.json(
+              { error: 'No active published content release.', code: 'NO_ACTIVE_RELEASE' },
+              { status: 503 }
+            )
+          );
+        }
 
-      const examCtx = await requireExam(
-        learner,
-        { lessonId: targetLessonId, exam: requestedExam },
-        pool,
-        { request }
-      );
-      if (!examCtx) {
-        return withGuestCookie(
-          NextResponse.json(
-            { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
-            { status: 404 }
-          )
+        examCtx = await requireExam(
+          learner,
+          { lessonId: targetLessonId, exam: requestedExam },
+          pool,
+          { request }
         );
+        if (!examCtx) {
+          return withGuestCookie(
+            NextResponse.json(
+              { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },
+              { status: 404 }
+            )
+          );
+        }
       }
 
       const activePair = await getReleasePairMetadata(

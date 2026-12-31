@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { signInHref as buildSignInHref } from '@/lib/course/exam-urls';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { IDLE_AUTH_STATE, type AuthFormState } from '@/lib/auth/form-state';
 import {
@@ -366,7 +367,7 @@ export function VerifyEmailForm({
   } = useAuthFormFeedback(state);
 
   const isExpired = activeServerState.code === 'verification_expired';
-  const signInHref = `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+  const signInHref = buildSignInHref(returnTo);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);

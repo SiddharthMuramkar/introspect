@@ -1,14 +1,22 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { CallbackError, handleAuth } from '@workos-inc/authkit-nextjs';
 import { isRefusedNewLearner } from '@/lib/auth/admission';
+import {
+  applyInitialChosenExamOnSignIn,
+  readChosenExamCookie,
+} from '@/lib/auth/chosen-exam';
 import type { AuthErrorCode } from '@/lib/auth/form-state';
 import {
   buildClearedGuestCookieHeader,
   readGuestCookiePayload,
   transferGuestProgressToLearner,
 } from '@/lib/auth/guest';
+import {
+  buildClearedOAuthReturnToCookieHeader,
+  readOAuthReturnToCookie,
+} from '@/lib/auth/oauth-return-to';
 import { pendingVerificationCookie } from '@/lib/auth/pending-verification';
-import { DEFAULT_RETURN_TO } from '@/lib/auth/request-context';
+import { authReturnTo, DEFAULT_RETURN_TO } from '@/lib/auth/request-context';
 import {
   buildClearedCookieHeader,
   getTrustedAppOrigin,
@@ -16,6 +24,7 @@ import {
 } from '@/lib/auth/security';
 import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { recordWorkOsOutage, respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
+import { signInHref, verifyEmailHref } from '@/lib/course/exam-urls';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import {
   buildNeonOutagePayload,
@@ -35,30 +44,61 @@ export async function GET(request: NextRequest) {
   const startedAt = performance.now();
 
   const origin = getTrustedAppOrigin(request);
-  const safeReturnTo = sanitizeReturnTo(
-    request.nextUrl.searchParams.get('returnTo'),
-    DEFAULT_RETURN_TO
-  );
+  const isSecure = origin.startsWith('https://');
+  const queryReturnToRaw = request.nextUrl.searchParams.get('returnTo');
+  const oauthReturnTo = await readOAuthReturnToCookie(request).catch(() => null);
+  const legacyQueryReturnTo =
+    isTestAdaptersEnabled() && queryReturnToRaw
+      ? authReturnTo(queryReturnToRaw)
+      : null;
+  const fallbackReturnTo = oauthReturnTo ?? legacyQueryReturnTo ?? DEFAULT_RETURN_TO;
+
+  const appendClearedOAuthCookie = <T extends Response>(res: T): T => {
+    res.headers.append(
+      'Set-Cookie',
+      buildClearedOAuthReturnToCookieHeader({ secure: isSecure })
+    );
+    return res;
+  };
 
   // Test-only deterministic callback seam (never active in production)
   if (isTestAdaptersEnabled() && request.nextUrl.searchParams.has('test_code')) {
-    return NextResponse.redirect(`${origin}${safeReturnTo}`, { status: 302 });
+    const safeTestReturnTo = sanitizeReturnTo(
+      oauthReturnTo ?? queryReturnToRaw,
+      DEFAULT_RETURN_TO
+    );
+    const res = NextResponse.redirect(`${origin}${safeTestReturnTo}`, { status: 302 });
+    res.headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate, max-age=0');
+    res.headers.set('Vary', 'Cookie');
+    return appendClearedOAuthCookie(res);
   }
 
   const toSignIn = (code: AuthErrorCode) =>
-    NextResponse.redirect(`${origin}/sign-in?error=${code}`, { status: 302 });
+    NextResponse.redirect(`${origin}${signInHref(null, { error: code })}`, { status: 302 });
 
-  const guestCookie = await readGuestCookiePayload(request).catch(() => null);
+  const [guestCookie, cookieExam] = await Promise.all([
+    readGuestCookiePayload(request).catch(() => null),
+    readChosenExamCookie(request).catch(() => null),
+  ]);
   let refused = false;
   let transferredGuest = false;
   const handler = handleAuth({
-    returnPathname: safeReturnTo,
+    returnPathname: fallbackReturnTo,
     baseURL: origin,
-    onSuccess: async ({ user }) => {
+    onSuccess: async ({ user, state }) => {
       // AuthKit has already set the session here; throwing makes it expire that cookie.
       try {
         if (await isRefusedNewLearner(user, { checkAge: true })) throw new SignUpClosed();
         const learner = await upsertLearnerByWorkOsUserId(user.id, user.email ?? null);
+        const resolvedReturnTo = authReturnTo(
+          state ?? oauthReturnTo ?? legacyQueryReturnTo
+        );
+        await applyInitialChosenExamOnSignIn({
+          learner,
+          cookieExam,
+          returnTo: resolvedReturnTo,
+          options: { request },
+        });
         if (guestCookie) {
           const transfer = await transferGuestProgressToLearner({
             guestLearnerId: guestCookie.guestLearnerId,
@@ -95,12 +135,17 @@ export async function GET(request: NextRequest) {
         rawData?: { email?: unknown };
       };
       if (code === 'email_verification_required' && typeof token === 'string') {
-        const response = NextResponse.redirect(`${origin}/verify-email`, { status: 302 });
+        const errorReturnTo = authReturnTo(
+          (await readOAuthReturnToCookie(callbackRequest).catch(() => null)) ??
+            oauthReturnTo ??
+            queryReturnToRaw
+        );
+        const response = NextResponse.redirect(`${origin}${verifyEmailHref()}`, { status: 302 });
         const cookie = pendingVerificationCookie(
           {
             token,
             email: typeof rawData?.email === 'string' ? rawData.email : '',
-            returnTo: safeReturnTo,
+            returnTo: errorReturnTo,
             google: true,
           },
           origin
@@ -147,15 +192,18 @@ export async function GET(request: NextRequest) {
     response.headers.append(
       'Set-Cookie',
       buildClearedCookieHeader(process.env.WORKOS_COOKIE_NAME || 'wos-session', {
-        secure: origin.startsWith('https://'),
+        secure: isSecure,
       })
     );
   } else if (transferredGuest) {
     response.headers.append(
       'Set-Cookie',
-      buildClearedGuestCookieHeader({ secure: origin.startsWith('https://') })
+      buildClearedGuestCookieHeader({ secure: isSecure })
     );
   }
+
+  // Always clear the one-shot OAuth returnTo cookie on every callback response.
+  appendClearedOAuthCookie(response);
 
   // Defense-in-depth: ensure any Location redirect stays on the trusted app origin
   const clampRedirect = () => {

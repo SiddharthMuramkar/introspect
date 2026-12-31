@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
+  applyInitialChosenExamOnSignIn,
+  readChosenExamCookie,
+} from '@/lib/auth/chosen-exam';
+import {
   buildClearedGuestCookieHeader,
   readGuestCookiePayload,
   transferGuestProgressToLearner,
 } from '@/lib/auth/guest';
+import { authReturnTo } from '@/lib/auth/request-context';
 import { getTrustedAppOrigin, verifySameOrigin } from '@/lib/auth/security';
 import { stopTransferredGuestTurns } from '@/lib/auth/stop-transferred-turns';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
@@ -21,6 +26,7 @@ const TestSessionSchema = z.object({
   workosUserId: z.string().min(1).max(128),
   email: z.string().email().nullable().optional(),
   sessionId: z.string().min(1).max(128).optional(),
+  returnTo: z.string().max(1024).optional(),
 });
 
 /**
@@ -56,9 +62,19 @@ export async function POST(request: Request) {
     );
   }
 
-  const { workosUserId, email = null, sessionId } = parsed.data;
+  const { workosUserId, email = null, sessionId, returnTo } = parsed.data;
+  const safeReturnTo = returnTo !== undefined ? authReturnTo(returnTo) : null;
   const learner = await upsertLearnerByWorkOsUserId(workosUserId, email);
-  const guestCookie = await readGuestCookiePayload(request).catch(() => null);
+  const [guestCookie, cookieExam] = await Promise.all([
+    readGuestCookiePayload(request).catch(() => null),
+    readChosenExamCookie(request).catch(() => null),
+  ]);
+  await applyInitialChosenExamOnSignIn({
+    learner,
+    cookieExam,
+    returnTo: safeReturnTo,
+    options: { request },
+  });
   let transferOutcome: string | null = null;
   if (guestCookie) {
     const transfer = await transferGuestProgressToLearner({

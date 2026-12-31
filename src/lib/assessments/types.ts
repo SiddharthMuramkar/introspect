@@ -1,3 +1,4 @@
+import type { ExamCode } from '@/lib/content/exam-registry';
 import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 
@@ -15,6 +16,8 @@ export interface ActiveAssessmentAttemptSummary {
   stableFormId?: string | null;
   formKind: AssessmentFormKind;
   topicId: string | null;
+  examId?: ExamCode;
+  examShortName?: string;
   title: string;
   resumeUrl: string;
   startedAt: string;
@@ -29,6 +32,8 @@ export interface AssessmentLockErrorPayload {
   formId: string;
   formKind: AssessmentFormKind;
   topicId: string | null;
+  examId?: ExamCode;
+  examShortName?: string;
   title: string;
   resumeUrl: string;
 }
@@ -303,6 +308,8 @@ export interface AttemptResultsDTO {
   formKind: AssessmentFormKind;
   topicId: string | null;
   topicTitle: string | null;
+  examId?: ExamCode;
+  examShortName?: string;
   title: string;
   pinnedContentReleaseId: string;
   status: 'submitted' | 'expired';

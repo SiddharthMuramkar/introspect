@@ -195,6 +195,29 @@ describe('src/proxy.ts matcher, nonce CSP, Cache-Control/Vary, and X-Robots-Tag'
     expect(guestVary).toContain('authorization');
   });
 
+  it('sets private no-store Cache-Control and Vary: Cookie, Authorization on / and /course/overview when introspect-exam cookie is present (#220)', async () => {
+    vi.stubEnv('WORKOS_CLIENT_ID', '');
+    vi.stubEnv('WORKOS_API_KEY', '');
+    vi.stubEnv('WORKOS_COOKIE_PASSWORD', '');
+    vi.stubEnv('APP_ORIGIN', '');
+
+    // Bare visitor request without introspect-exam does not force private no-store
+    const bareHomeRes = await proxy(new NextRequest('https://app.example/'));
+    expect(bareHomeRes.headers.get('cache-control')).toBeNull();
+
+    for (const pathname of ['/', '/course/overview']) {
+      const res = await proxy(
+        new NextRequest(`https://app.example${pathname}`, {
+          headers: { cookie: 'introspect-exam=demo-f' },
+        })
+      );
+      expect(res.headers.get('cache-control'), pathname).toBe('private, no-store, max-age=0');
+      const vary = (res.headers.get('vary') ?? '').toLowerCase();
+      expect(vary, pathname).toContain('cookie');
+      expect(vary, pathname).toContain('authorization');
+    }
+  });
+
   it('emits X-Robots-Tag: noindex, nofollow on non-prod VERCEL_ENV and omits it in production (via real AuthKit path with CSP forwarding)', async () => {
     vi.resetModules();
     vi.stubEnv('WORKOS_CLIENT_ID', 'client_robots_proxy_fixture');

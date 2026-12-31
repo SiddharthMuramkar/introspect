@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { googleSignInHref } from '@/lib/course/exam-urls';
 
 export const AUTH_LINK_CLASS =
   'inline-flex min-h-11 items-center text-accent underline decoration-line-strong underline-offset-4 transition-colors hover:text-accent-hover hover:decoration-current sm:pointer-fine:min-h-10';
@@ -51,7 +52,7 @@ export function GoogleButton({ returnTo }: { returnTo: string }) {
         <span aria-hidden="true" className="h-px flex-1 bg-line" />
       </div>
       <a
-        href={`/sign-in/google?returnTo=${encodeURIComponent(returnTo)}`}
+        href={googleSignInHref(returnTo)}
         className="btn-secondary min-h-11 w-full gap-2.5"
       >
         <GoogleMark />
