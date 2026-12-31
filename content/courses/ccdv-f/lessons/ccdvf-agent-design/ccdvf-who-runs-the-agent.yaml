@@ -127,12 +127,12 @@ teaching_beats:
       explain: |
         You can divide the work in four ways:
 
-        - **Messages API loop**: you write the loop, and it runs on your server.
+        - **Messages API loop**: you write the loop, so you control each request. It runs on your server.
         - **Agent SDK**: Anthropic's library is the loop, but it runs on your server, too.
         - **Managed Agents** with Anthropic's sandbox.
         - **Managed Agents** with your own sandbox.
 
-        The first two are a **self-hosted harness**. You control each round, and you look after the servers and their safety.
+        The first two are a **self-hosted harness**. You look after the servers and their safety.
 
         With Managed Agents, Anthropic looks after the loop, even when a job takes hours. The exam calls this a **managed, sandboxed agent runtime**.
 
@@ -236,7 +236,7 @@ checked_facts:
       - beat_4_keep_the_chat
   - id: own_sandbox_keeps_only_tools_home
     wrong_belief: "With Managed Agents and a self-hosted sandbox, the whole conversation stays on your own servers."
-    fact: "With Anthropic-hosted Managed Agents, a self-hosted sandbox moves only the tools and their files to your infrastructure, so bash and file tools can reach your internal services, while the tool results and the conversation history still go to Anthropic, which keeps them until you delete the session."
+    fact: "With Anthropic-hosted Managed Agents, a self-hosted sandbox moves only the sandbox's tools (such as bash and file tools) and their files to your infrastructure, so they can reach your internal services, while web search and web fetch still run at Anthropic, and all tool results and the conversation history still go to Anthropic, which keeps them until you delete the session."
     sources:
       - "platform/managed-agents-choosing-an-environment#what-a-self-hosted-sandbox-doesnt-change"
       - "platform/managed-agents-choosing-an-environment#when-to-choose-a-self-hosted-sandbox"

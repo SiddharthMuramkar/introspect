@@ -26,7 +26,7 @@ prompt_markdown: >-
   At 8 p.m., the web app of a gym starts an agent. It has to check 3,000 membership forms by the
   morning, and it already has all the files that it needs. At 10 p.m., the only server of the gym is
   switched off for the night. Which setup still finishes the job? For each of the others, ask
-  yourself which part stops first.
+  yourself which parts stop.
 options:
   - option_id: opt_m4t8k2w6
     label: "Messages API with a loop of your own: Claude runs at Anthropic, so it goes on alone"

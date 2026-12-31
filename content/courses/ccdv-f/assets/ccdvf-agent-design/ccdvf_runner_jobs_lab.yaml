@@ -50,7 +50,7 @@ lab:
         - { id: managed_own, label: "Managed Agents (your sandbox)" }
     - type: options
       id: run_history
-      label: "Job whose history may not be stored at Anthropic"
+      label: "Job whose history must not be stored at Anthropic"
       joined: true
       start: managed_own
       options:
@@ -96,7 +96,7 @@ lab:
           right: true
           text: "Your sandbox is in your network, so the scripts reach the database. Your team runs the sandbox. Anthropic gets the results and the history."
     - id: no_external_history
-      title: "The history may not be stored at Anthropic"
+      title: "The history must not be stored at Anthropic"
       outcomes:
         - when: { run_history: own_loop }
           right: true
