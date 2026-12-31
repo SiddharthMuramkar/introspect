@@ -1,0 +1,57 @@
+asset_id: ccdvf_effort_quiz_1
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Quiz 1: A garden shop's silent chat"
+check_id: chk_ccdvf_effort_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_3_room_for_thinking
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask which of the two parts, thinking or answer, used up the limit, and whether these
+  questions needed that part. Two changes would bring an answer back; the last sentence of
+  the question decides between them. Don't name the fix first.
+prompt_markdown: >-
+  A garden shop answers simple questions in a chat, such as "Do you sell tulip bulbs?" The
+  request sends `effort: "high"` and `max_tokens: 800`. Some customers get an empty message:
+  the reply holds a thinking block, no text, and `stop_reason: "max_tokens"`. The shop wants
+  every customer to get an answer, and doesn't want to pay for work that these questions
+  don't need. What is the best change?
+options:
+  - option_id: opt_t5n8k2wr
+    label: "Raise `max_tokens` to 4,000, so that the thinking and the answer both have enough room"
+  - option_id: opt_c9x3m7pq
+    label: "Send a lower effort level with these questions, and leave `max_tokens` as it is"
+  - option_id: opt_j4v6d8hz
+    label: "Ask for one short sentence in the prompt"
+  - option_id: opt_r2b7y5gs
+    label: "Send the empty reply back and ask Claude to go on from the point where it stopped"
+server_only:
+  correct_option_ids:
+    - opt_c9x3m7pq
+  per_option_rationales:
+    opt_t5n8k2wr: "Customers would get an answer, but the shop would go on paying for long thinking about tulip bulbs. Raise the limit when a question needs the thinking."
+    opt_c9x3m7pq: "Thinking used all 800 tokens on questions that hardly need any. With less effort, Claude thinks little or not at all, and a short answer fits easily."
+    opt_j4v6d8hz: "The answer isn't what fills the limit. Claude never got as far as the answer, so making it shorter frees no room."
+    opt_r2b7y5gs: "There is no answer text to go on from. Claude may think at length again, and the shop pays for a second request."
+  explanation_summary: "Thinking comes first and counts toward `max_tokens`. When it uses the whole limit, ask if the question needed it. If it didn't, lower the effort. If it did, raise `max_tokens`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-configuration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard

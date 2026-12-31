@@ -1,0 +1,247 @@
+lesson_id: ccdvf-effort-and-limits
+topic_id: ccdvf-model-and-cost
+title: "Give Claude enough room to think"
+learner_title: "Give Claude enough room to think"
+slug: ccdvf-effort-and-limits
+display_order: 1
+is_lab: false
+learning_goal: >
+  Choose the thinking setting, the effort level and the max_tokens limit for a request, and
+  match a complaint about an app's answers to the one setting, schema or piece of code that
+  fixes it.
+summary: >
+  Claude spends tokens on thinking first and on the answer second. Effort steers how many it
+  spends, and max_tokens cuts it off. Covers adaptive thinking and the older budget_tokens
+  field, the five effort levels, thinking and answer sharing one max_tokens limit, and which
+  fault each model option can and can't fix.
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+  - ccdvf-messages-api-mechanics
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-adaptive"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-comparing-effort-levels"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_effort_adaptive_bug
+  - ccdvf_effort_level_lab
+  - ccdvf_effort_max_tokens_lab
+  - ccdvf_effort_symptom_walk
+
+quiz_asset_ids:
+  - ccdvf_effort_quiz_1
+  - ccdvf_effort_quiz_2
+  - ccdvf_effort_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_adaptive_thinking
+    title: "Adaptive thinking and the older fixed limit"
+    target_concept: >
+      Thinking is text Claude writes for itself before the answer. With adaptive thinking
+      (thinking.type "adaptive") Claude decides for each request whether it thinks first. The
+      newest models, such as Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2, do this when the
+      request has no thinking field. Opus 4.8, 4.7 and 4.6 and Sonnet 4.6 wait until the request
+      asks for it. A fixed limit (thinking.type "enabled" with budget_tokens) returns status 400
+      from Claude 4.7 on, with Claude Mythos Preview as the exception. A reply without a thinking
+      block is normal on an easy question. The newest models leave the thinking text out of the
+      reply by default, and it is still billed as output.
+    exam_traps:
+      - "Sending a fixed budget_tokens to a newer model, which returns status 400"
+      - "Treating a reply without a thinking block as an error, when an easy question may need no thinking"
+      - "Believing that hidden thinking isn't billed"
+    check_goal: >
+      Learner reads a request copied from an old blog post and finds the part that a newer model
+      refuses, without being told which line it is.
+    asset_ids:
+      - ccdvf_effort_adaptive_bug
+    pinned_source_refs:
+      - "platform/thinking-configuration#thinking-types-by-model"
+      - "platform/thinking-troubleshooting#some-responses-have-no-thinking-block"
+    learner:
+      title: "Let Claude think when it helps"
+      explain: |
+        Before it answers, Claude can write notes for itself: it makes a plan, tries an idea, checks a result. These notes are called **thinking**.
+
+        With **adaptive thinking**, Claude decides for each request if it thinks first. A hard question may get a lot of thinking, and an easy one may get none. The newest models, such as Opus 5.6, work this way by themselves. Some older ones, such as Opus 4.8, wait until your request asks for it:
+
+        `thinking: { type: "adaptive" }`
+
+        You may also meet `budget_tokens`, an older field that sets a fixed limit on thinking tokens and that `thinking: { type: "adaptive" }` replaces on newer models.
+      try_it: "A developer copied this request from an old blog post, and the API refuses it. Find the part that causes the error."
+      opener: "Read the request from top to bottom, then look at the status it got back. What does each line ask Claude to do?"
+      starters:
+        - "Where do I see the thinking in the reply?"
+        - "Does Claude think about every question?"
+        - "Do I pay for thinking that I can't see?"
+
+  - beat_id: beat_2_effort_levels
+    title: "The five effort levels"
+    target_concept: >
+      The effort level, sent as output_config.effort, steers how much work Claude puts in: how
+      much it thinks, how much it writes and how often it calls tools. The five levels are low,
+      medium, high, xhigh and max. Effort is a signal, not a hard limit, so the same level can use
+      a different number of tokens from one run to the next. The default is medium on Opus 5.6,
+      Opus 5.5, Sonnet 5.6 and Haiku 5.5, and high on every other model that supports effort.
+      Effort barely changes how long the reply is; the prompt does that. No level is best for
+      every job, so compare two or three levels on your own work.
+    exam_traps:
+      - "Treating an effort level as a fixed number of tokens"
+      - "Using the highest level for every request, although a simple job gains nothing from it"
+      - "Lowering effort to get a shorter reply instead of asking for the length in the prompt"
+    check_goal: >
+      Learner sets a level for an easy job and for a hard job with tools, and sees one level fail
+      by doing too little and another by paying for thinking that changes nothing. Don't name the
+      winning levels before the learner has run the lab.
+    asset_ids:
+      - ccdvf_effort_level_lab
+    pinned_source_refs:
+      - "platform/effort#how-effort-works"
+      - "platform/effort#default-effort-level"
+    learner:
+      title: "Turn the effort up and down"
+      explain: |
+        An **effort level** is the setting for how much work Claude puts in. There are five, from least to most: `low`, `medium`, `high`, `xhigh` and `max`.
+
+        `output_config: { effort: "medium" }`
+
+        The level changes how much Claude thinks, how much it writes and how often it uses a tool. More effort can give a better result, but it takes longer and uses more tokens.
+
+        Effort is a signal, not a hard limit. Claude still decides, so the same level can use more tokens in one run than in the next. If you don't send a level, the model uses its default: `medium` on Opus 5.6, for example.
+      try_it: "Two jobs, two effort levels. Pick a guess, run it, then change the levels until both jobs go well."
+      opener: "Look at the two jobs first. How much work does each one really need? Pick a guess and run it."
+      starters:
+        - "Which level should I try first?"
+        - "Why not use `max` for everything?"
+        - "Does more effort make the answer longer?"
+
+  - beat_id: beat_3_room_for_thinking
+    title: "Thinking and answer share max_tokens"
+    target_concept: >
+      Thinking comes first and the answer second, and both count toward max_tokens, which is a
+      hard limit. When the limit is reached, the reply ends with stop_reason "max_tokens", and
+      the answer can be cut off or missing. Raise max_tokens if the question needed the thinking,
+      or lower the effort if it didn't. Thinking is billed as output tokens even when the reply
+      doesn't show it. A high limit isn't billed by itself: only the tokens Claude writes are. A
+      reply that ends with end_turn is finished, but it can still be wrong.
+    exam_traps:
+      - "Setting max_tokens to the length of the answer and forgetting the thinking"
+      - "Raising max_tokens for an easy question that needed no thinking"
+      - "Reading stop_reason end_turn as proof that the answer is right"
+    check_goal: >
+      Learner sets one effort level for each question and one shared max_tokens until both pages
+      are complete and right. Don't name the settings before the learner has run the lab.
+    asset_ids:
+      - ccdvf_effort_max_tokens_lab
+    pinned_source_refs:
+      - "platform/thinking-configuration#output-limit"
+      - "platform/thinking-troubleshooting#the-response-stops-before-the-answer-is-done"
+    learner:
+      title: "Leave room for thinking"
+      explain: |
+        **Tokens** are the pieces of text you pay for, thinking included. Claude writes its thinking first and the answer second. You pay for both as output, the text Claude writes, even when the reply doesn't show the thinking.
+
+        `max_tokens` is one limit for both together. Say you send `max_tokens: 2000` and Claude uses 1,900 tokens to think. Only 100 are left for the answer.
+
+        Unlike effort, this limit is hard. When Claude reaches it, the text stops, sometimes before the answer has even begun, and `stop_reason` is `max_tokens`. When Claude finishes by itself, `stop_reason` is `end_turn`.
+      try_it: "A tax office gets two empty pages. Pick a guess, run it, then change the settings until both pages are good."
+      opener: "Both questions share one `max_tokens`. What do you think Claude writes first, and how much room does that leave? Pick a guess and run it."
+      starters:
+        - "How do I see how many tokens went on thinking?"
+        - "Does a higher `max_tokens` cost more?"
+        - "Can an answer with `end_turn` still be wrong?"
+
+  - beat_id: beat_4_symptom_to_setting
+    title: "From complaint to fix"
+    target_concept: >
+      Model options are the settings that change how Claude answers. Name the fault first, then
+      pick the fix: a finished but shallow answer needs more effort, a cut-off answer needs more
+      room, a changing format needs a JSON schema through structured outputs, and anything that
+      must never vary belongs in your own code. In a tool loop, send Claude's whole message back
+      with the tool result, thinking blocks unchanged. If some of those blocks are edited, moved
+      or missing, the API returns status 400. If all of them are missing, Claude loses that
+      reasoning even when there's no error.
+    exam_traps:
+      - "Raising max_tokens for a shallow answer that had already finished"
+      - "Raising effort to stop the format from changing"
+      - "Sending back only the tool_use block and leaving out the thinking blocks"
+      - "Relying on a model option for a result that must be the same every time"
+    check_goal: >
+      Learner hears three complaints about one app and picks one change for each, using the
+      settings and the stop_reason shown. Don't say which fix belongs to which complaint first.
+    asset_ids:
+      - ccdvf_effort_symptom_walk
+    pinned_source_refs:
+      - "platform/thinking-configuration#output-limit"
+      - "platform/thinking-troubleshooting#the-response-stops-before-the-answer-is-done"
+    learner:
+      title: "Match the setting to the symptom"
+      explain: |
+        The settings that change how Claude answers are called **model options**. Each one repairs a different fault, so find the fault before you change anything.
+
+        - **Shallow:** the answer is finished but misses things. Claude needs more effort.
+        - **Cut off:** the answer stops early. It needs more room: raise `max_tokens`, or lower the effort if the question is easy.
+        - **Changing format:** the fields or their names change. Give Claude a JSON schema.
+        - **Must never vary:** no model option can promise that. Do it in your own code.
+
+        One more thing to know when you use tools: Claude's thinking blocks are part of its message, just like its `tool_use` block.
+      try_it: "Three people complain about the same app. Choose one change for each complaint and see what happens."
+      opener: "Start with the first complaint. Did Claude stop too early, or did it finish and still miss something? Look at `stop_reason`."
+      starters:
+        - "How do I know if an answer is shallow or cut off?"
+        - "Why can't more effort fix the format?"
+        - "What happens if I change a thinking block?"
+
+checked_facts:
+  - id: fixed_thinking_budget_refused
+    wrong_belief: "To control how much a new model thinks, set a fixed `budget_tokens`, and a reply without a thinking block means that the setting failed."
+    fact: "From Claude 4.7 on, a request with `thinking.type: \"enabled\"` and `budget_tokens` returns status 400 (Claude Mythos Preview still accepts it); send `thinking: { type: \"adaptive\" }` and steer it with effort, and expect no thinking block when Claude decides that a question doesn't need one."
+    sources:
+      - "platform/thinking-configuration#thinking-types-by-model"
+      - "platform/thinking-troubleshooting#some-responses-have-no-thinking-block"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#thinking-types-by-model"
+    steps:
+      - beat_1_adaptive_thinking
+  - id: effort_is_a_signal
+    wrong_belief: "Each effort level is a fixed number of thinking tokens, and every model starts at `high`."
+    fact: "Effort is a signal and not a strict limit: it steers thinking, text and tool calls, and the same level can use a different number of tokens in each run; the default is `medium` on Opus 5.6, Opus 5.5, Sonnet 5.6 and Haiku 5.5, and `high` on every other model that supports effort."
+    sources:
+      - "platform/effort#how-effort-works"
+      - "platform/effort#default-effort-level"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/effort#default-effort-level"
+    steps:
+      - beat_2_effort_levels
+  - id: thinking_shares_max_tokens
+    wrong_belief: "`max_tokens` limits only the answer the reader sees, and thinking that the reply doesn't show is free."
+    fact: "Thinking and answer count toward the same `max_tokens`, so a reply can stop with `stop_reason: \"max_tokens\"` before the answer is done; raise `max_tokens` if the request needed the thinking, or lower effort if it didn't, and expect to pay for the thinking as output tokens even when its text isn't returned."
+    sources:
+      - "platform/thinking-configuration#output-limit"
+      - "platform/thinking-troubleshooting#the-response-stops-before-the-answer-is-done"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#output-limit"
+    steps:
+      - beat_3_room_for_thinking
+      - beat_4_symptom_to_setting

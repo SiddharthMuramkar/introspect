@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -137,14 +137,14 @@ entries: []
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
-  #effort# - id: ccdvf-adaptive-thinking
-  #effort#   word: "adaptive thinking"
-  #effort#   plain_sentence: "Claude decides for each request if it thinks first."
-  #effort#   lesson_id: ccdvf-effort-and-limits
-  #effort#   lesson_title: "Give Claude enough room to think"
-  #effort#   beat_id: beat_1_adaptive_thinking
-  #effort#   step_number: 1
-  #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+  - id: ccdvf-adaptive-thinking
+    word: "adaptive thinking"
+    plain_sentence: "Claude decides for each request if it thinks first."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_1_adaptive_thinking
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
 
   #cost# - id: ccdvf-batch-processing
   #cost#   word: "batch processing"
@@ -182,14 +182,14 @@ entries: []
   #model#   step_number: 3
   #model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
-  #effort# - id: ccdvf-effort-level
-  #effort#   word: "effort level"
-  #effort#   plain_sentence: "The setting for how much work Claude puts in."
-  #effort#   lesson_id: ccdvf-effort-and-limits
-  #effort#   lesson_title: "Give Claude enough room to think"
-  #effort#   beat_id: beat_2_effort_levels
-  #effort#   step_number: 2
-  #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+  - id: ccdvf-effort-level
+    word: "effort level"
+    plain_sentence: "The setting for how much work Claude puts in."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_2_effort_levels
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
 
   #model# - id: ccdvf-justify-the-selection
   #model#   word: "justify the selection"
@@ -209,14 +209,14 @@ entries: []
   #model#   step_number: 2
   #model#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
 
-  #effort# - id: ccdvf-model-options
-  #effort#   word: "model options"
-  #effort#   plain_sentence: "The settings that change how Claude answers."
-  #effort#   lesson_id: ccdvf-effort-and-limits
-  #effort#   lesson_title: "Give Claude enough room to think"
-  #effort#   beat_id: beat_4_symptom_to_setting
-  #effort#   step_number: 4
-  #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+  - id: ccdvf-model-options
+    word: "model options"
+    plain_sentence: "The settings that change how Claude answers."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_4_symptom_to_setting
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
 
   #model# - id: ccdvf-model-tier
   #model#   word: "model tier"
@@ -245,13 +245,13 @@ entries: []
   #cost#   step_number: 3
   #cost#   doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
 
-  #effort# - id: ccdvf-tokens
-  #effort#   word: "tokens"
-  #effort#   plain_sentence: "The pieces of text you pay for, thinking included."
-  #effort#   lesson_id: ccdvf-effort-and-limits
-  #effort#   lesson_title: "Give Claude enough room to think"
-  #effort#   beat_id: beat_3_room_for_thinking
-  #effort#   step_number: 3
-  #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking
+  - id: ccdvf-tokens
+    word: "tokens"
+    plain_sentence: "The pieces of text you pay for, thinking included."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_3_room_for_thinking
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking
 
   # Topic 11: ccdvf-security (Keeping an app safe)

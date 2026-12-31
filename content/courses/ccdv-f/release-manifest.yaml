@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -23,13 +23,13 @@ lessons: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Position 1: ccdvf-effort-and-limits
-  #effort# - lessons/ccdvf-model-and-cost/ccdvf-effort-and-limits.yaml
+  - lessons/ccdvf-model-and-cost/ccdvf-effort-and-limits.yaml
   # Position 2: ccdvf-choose-a-model
   #model# - lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
   # Position 3: ccdvf-find-the-cost
   #cost# - lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -74,16 +74,16 @@ widget_assets: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # ccdvf-effort-and-limits
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_adaptive_bug.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_level_lab.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_max_tokens_lab.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_symptom_walk.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_1.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_1_twin.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2_twin.yaml
-  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_adaptive_bug.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_level_lab.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_max_tokens_lab.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_symptom_walk.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_1.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_1_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2_twin.yaml
+  - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3_twin.yaml
   # ccdvf-choose-a-model
   #model# - assets/ccdvf-model-and-cost/ccdvf_model_tier_start.yaml
   #model# - assets/ccdvf-model-and-cost/ccdvf_model_limits_walk.yaml
