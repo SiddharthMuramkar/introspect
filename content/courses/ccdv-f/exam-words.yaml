@@ -146,7 +146,7 @@ entries:
 
   - id: ccdvf-word-calibrated
     word: "calibrated"
-    plain_sentence: "The judge's marks were compared with people's marks."
+    plain_sentence: "The judge's marks were compared with people's marks, and they agree."
     lesson_id: ccdvf-measure-your-app
     lesson_title: "Measure if your app's answers are good"
     beat_id: beat_4_check_the_judge

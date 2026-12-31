@@ -23,8 +23,8 @@ tutor_notes: >
 prompt_markdown: >-
   A toy shop's assistant can pay money back with the tool `create_refund`. The shop keeps its
   refunds in a database table. Yesterday a customer got this example reply: "Your refund is on its
-  way." But no refund was saved, and nobody noticed. The assistant has 3,000 chats a day, and it
-  can solve the same problem in different ways. Which check should run on each refund chat?
+  way." But no refund was saved, and nobody noticed. The assistant has 900 refund chats a day, and
+  it can solve the same problem in different ways. Which check should run on each of these chats?
 options:
   - option_id: opt_t6r2w9kc
     label: "Code looks for the words \"refund\" and \"on its way\" in the reply"
@@ -39,8 +39,8 @@ server_only:
     - opt_b8m4x7qh
   per_option_rationales:
     opt_t6r2w9kc: "Yesterday's reply has exactly these words, so it passes this check. Words show what the assistant said, not what it did."
-    opt_b8m4x7qh: "This looks at what the assistant did: the tool call, and the row that it should leave behind. Yesterday's chat fails, and code can check 3,000 chats a day."
-    opt_z3n9f5vd: "A person would notice the missing refund. But nobody can read 3,000 chats a day. Let people look at a sample."
+    opt_b8m4x7qh: "This looks at what the assistant did: the tool call, and the row that it should leave behind. Yesterday's chat fails, and code can check 900 chats a day."
+    opt_z3n9f5vd: "A person would notice the missing refund. But nobody can read 900 chats a day. Let people look at a sample."
     opt_j5c7k2pg: "This fails good chats that took another way, and it doesn't look into the table. Check an order only when a rule needs one, such as an identity check before a payout."
   explanation_summary: >
     The reply said one thing, and the database said another. So check what the app did: did the tool
