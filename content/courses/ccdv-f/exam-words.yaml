@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -135,32 +135,32 @@ entries: []
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
-  #measure# - id: ccdvf-word-behavioral-check
-  #measure#   word: "behavioral check"
-  #measure#   plain_sentence: "A check of what the app did, not of what it said."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_3_who_marks
-  #measure#   step_number: 3
-  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvf-word-behavioral-check
+    word: "behavioral check"
+    plain_sentence: "A check of what the app did, not of what it said."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_3_who_marks
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #measure# - id: ccdvf-word-calibrated
-  #measure#   word: "calibrated"
-  #measure#   plain_sentence: "The judge's marks were compared with people's marks."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_4_check_the_judge
-  #measure#   step_number: 4
-  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvf-word-calibrated
+    word: "calibrated"
+    plain_sentence: "The judge's marks were compared with people's marks."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_4_check_the_judge
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #measure# - id: ccdvf-word-defensible-metric
-  #measure#   word: "defensible metric"
-  #measure#   plain_sentence: "A number that rare cases or one average can't fool."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_1_wish_to_number
-  #measure#   step_number: 1
-  #measure#   doc_url: https://code.claude.com/docs/en/eval-builder
+  - id: ccdvf-word-defensible-metric
+    word: "defensible metric"
+    plain_sentence: "A number that rare cases or one average can't fool."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/eval-builder
 
   #trace# - id: ccdvf-word-format-drift
   #trace#   word: "format drift"
@@ -171,14 +171,14 @@ entries: []
   #trace#   step_number: 1
   #trace#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
 
-  #measure# - id: ccdvf-word-golden-set
-  #measure#   word: "golden set"
-  #measure#   plain_sentence: "Real cases with right answers that people agreed on."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_2_golden_set
-  #measure#   step_number: 2
-  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvf-word-golden-set
+    word: "golden set"
+    plain_sentence: "Real cases with right answers that people agreed on."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_2_golden_set
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   #trace# - id: ccdvf-word-hallucination
   #trace#   word: "hallucination"
@@ -216,14 +216,14 @@ entries: []
   #trace#   step_number: 2
   #trace#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
 
-  #measure# - id: ccdvf-word-llm-as-judge
-  #measure#   word: "LLM-as-judge"
-  #measure#   plain_sentence: "Claude marks answers by a clear list of questions."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_4_check_the_judge
-  #measure#   step_number: 4
-  #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvf-word-llm-as-judge
+    word: "LLM-as-judge"
+    plain_sentence: "Claude marks answers by a clear list of questions."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_4_check_the_judge
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   #trace# - id: ccdvf-word-non-determinism
   #trace#   word: "non-determinism"
@@ -261,14 +261,14 @@ entries: []
   #trace#   step_number: 4
   #trace#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary
 
-  #measure# - id: ccdvf-word-success-criteria
-  #measure#   word: "success criteria"
-  #measure#   plain_sentence: "What is counted, on which cases, and the number to reach."
-  #measure#   lesson_id: ccdvf-measure-your-app
-  #measure#   lesson_title: "Measure if your app's answers are good"
-  #measure#   beat_id: beat_1_wish_to_number
-  #measure#   step_number: 1
-  #measure#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  - id: ccdvf-word-success-criteria
+    word: "success criteria"
+    plain_sentence: "What is counted, on which cases, and the number to reach."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
   #trace# - id: ccdvf-word-under-acting
   #trace#   word: "under-acting"

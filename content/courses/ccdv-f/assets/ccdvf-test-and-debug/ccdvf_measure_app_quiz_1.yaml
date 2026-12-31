@@ -1,0 +1,52 @@
+asset_id: ccdvf_measure_app_quiz_1
+lesson_id: ccdvf-measure-your-app
+widget_kind: concept_check
+title: "Quiz 1: Fake Reviews in a Music Shop"
+check_id: chk_ccdvf_measure_app_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_wish_to_number
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  Fake reviews are rare: 50 of 10,000. Let the Learner ask of each number what a version that
+  flags nothing would score, and then a version that flags everything.
+prompt_markdown: >-
+  A music shop's website gets 10,000 reviews a week, and about 50 of them are fake. Its app should
+  flag the fake ones, and then a person reads each flagged review. Last week, a new version sorted
+  99.5% of all reviews right. The team wants to release it. Which two numbers show if this version
+  really works?
+options:
+  - option_id: opt_g7k3w8nd
+    label: "The share of all reviews that it sorted right, and the same share for the month before"
+  - option_id: opt_r4v9c2tx
+    label: "The share of the fakes that it flagged, and its time for each review"
+  - option_id: opt_m5q8j6hb
+    label: "The share of the fakes that it flagged, and the share of its flags that were right"
+  - option_id: opt_y2f7p9zs
+    label: "The share of all reviews that it sorted right, and the share of honest ones that it left alone"
+server_only:
+  correct_option_ids:
+    - opt_m5q8j6hb
+  per_option_rationales:
+    opt_g7k3w8nd: "Without any flag, 9,950 of 10,000 reviews are already sorted right. That's 99.5% too, last week and in each week of the month before."
+    opt_r4v9c2tx: "Finding the fakes is half of the answer. A version that flags every review finds all of them too, and quickly. Then a person must read 10,000 reviews a week."
+    opt_m5q8j6hb: "The first number stops a version that finds too little. The second one stops a version that flags too much. A version needs both to be useful."
+    opt_y2f7p9zs: "A version that flags nothing gets 99.5% for the first number and 100% for the second. It doesn't find one fake review."
+  explanation_summary: >-
+    Fake reviews are rare, so a version that does nothing gets 99.5% too. Look at two numbers: how
+    many fakes it found, and how many of its flags were right. A broken version can reach one of
+    them, but not both.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

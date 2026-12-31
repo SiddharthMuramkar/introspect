@@ -1,0 +1,53 @@
+asset_id: ccdvf_measure_app_quiz_2_twin
+lesson_id: ccdvf-measure-your-app
+widget_kind: concept_check
+title: "Twin 2: The Museum's Visitor Chat"
+check_id: chk_ccdvf_measure_app_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_golden_set
+twin_of_asset_id: ccdvf_measure_app_quiz_2
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the work goes on for two months, so the cases that are kept back must stay
+  closed today.
+prompt_markdown: >-
+  A museum has 60 cases with agreed answers for its visitor chat. 40 of them are for daily work.
+  The other 20 are kept back for the last check before the release, in two months. Today the team
+  changed one line of the prompt, and it wants to see if the line helped. Many more changes will
+  follow. Which cases should it run today?
+options:
+  - option_id: opt_d5p8k2wn
+    label: "The 20 cases that were kept back, because nobody has worked on them yet"
+  - option_id: opt_v9g3t6cx
+    label: "All 60 cases, because more cases give a steadier score"
+  - option_id: opt_j7r4b8hm
+    label: "40 new cases that Claude writes today, so that the prompt can't fit them"
+  - option_id: opt_s3y6q9zf
+    label: "The 40 cases for daily work, the same ones as before the change"
+server_only:
+  correct_option_ids:
+    - opt_s3y6q9zf
+  per_option_rationales:
+    opt_d5p8k2wn: "They would give an honest score today. But if the team uses them after each change, the prompt slowly fits them too. Then nothing is left for the last check."
+    opt_v9g3t6cx: "This opens the 20 cases two months too early. After many more changes, they can't tell the team anything about new messages."
+    opt_j7r4b8hm: "The old score came from other cases. If the number changes, nobody knows if the new line or the new cases did it."
+    opt_s3y6q9zf: "Same cases, one changed line: a different score now says something about the line. The other 20 cases stay closed for the last check."
+  explanation_summary: >-
+    One fact decides: the work isn't finished. While the prompt still changes, run the same working
+    cases before and after each change. The cases that are kept back stay closed until the last
+    check, or they lose their value.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
