@@ -729,7 +729,10 @@ function getTestOrigin(page: Page): string {
   if (url.startsWith('http://') || url.startsWith('https://')) {
     return new URL(url).origin;
   }
-  return `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3252}`;
+  return (
+    process.env.PLAYWRIGHT_BASE_URL ||
+    `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`
+  );
 }
 
 function buildTestAdapterChunks(examCode: 'ccar-f' | 'demo-f') {
@@ -999,7 +1002,9 @@ test.describe('Issue #228 Part 2 — Two-Exam E2E Journeys 5–7 (ccar-f + demo-
 
     // Warm Next.js dev-mode route compilation for assessment APIs so the browser's
     // 10s TEST_REQUEST_TIMEOUT_MS never trips on a cold dynamic-route compile.
-    const origin = `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3252}`;
+    const origin =
+      process.env.PLAYWRIGHT_BASE_URL ||
+      `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`;
     await Promise.all([
       fetch(`${origin}/api/assessments/tt-1-1-end/briefing`).catch(() => {}),
       fetch(`${origin}/api/assessments/tt-1-1-end/start`, {
@@ -2641,6 +2646,11 @@ test.describe('Issue #228 Part 2 — Two-Exam E2E Journeys 5–7 (ccar-f + demo-
       await expect(page.getByTestId('results-item-pick-summary-0')).toHaveText(
         `Your answers: ${run2CorrectSorted[0]} and ${run2CorrectSorted[1]} · Correct answers: ${run2CorrectSorted[0]} and ${run2CorrectSorted[1]}`
       );
+      // Correct Topic Test items start collapsed in TopicTestReviewItem; expand to inspect options & Debrief CTA
+      const run2ItemDetails = page.getByTestId('results-item-0').locator('details').first();
+      if (!(await run2ItemDetails.evaluate((el) => (el as HTMLDetailsElement).open))) {
+        await run2ItemDetails.locator('summary').click();
+      }
       await expect(page.getByTestId(`results-option-0-${run2CorrectSorted[0]}`)).toHaveAttribute(
         'data-is-selected',
         'true'

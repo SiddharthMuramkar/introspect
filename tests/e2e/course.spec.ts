@@ -367,9 +367,10 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await expect(page.getByTestId('overview-exam-qa')).toContainText('120 minutes');
     await expect(page.getByTestId('overview-exam-qa')).toContainText('720 out of 1000');
 
+    // 5 closed <details> when synthetic seed omits exam_words & guide_differences (#224)
     const overviewDetails = page.locator('main details');
-    await expect(overviewDetails).toHaveCount(7);
-    for (let i = 0; i < 7; i += 1) {
+    await expect(overviewDetails).toHaveCount(5);
+    for (let i = 0; i < 5; i += 1) {
       await expect(overviewDetails.nth(i)).toHaveJSProperty('open', false);
     }
 

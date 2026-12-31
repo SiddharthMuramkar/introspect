@@ -316,9 +316,9 @@ export function CourseOverviewView({
 
   const examGuideVersion =
     info.guideVersion.trim().replace(/^[vV]/, '') || info.guideVersion.trim();
-  const subtitleText = info.prerequisiteShortName
-    ? `The official ${info.fullName} (${info.referenceCode} v${examGuideVersion}) certification exam. Assumes ${info.prerequisiteShortName}. You can switch courses anytime in your account menu.`
-    : `The official ${info.fullName} (${info.referenceCode} v${examGuideVersion}) certification exam.`;
+  const prerequisiteSuffix = info.prerequisiteShortName
+    ? ` Assumes ${info.prerequisiteShortName}. You can switch courses anytime in your account menu.`
+    : null;
 
   const examQa = [
     {
@@ -402,7 +402,8 @@ export function CourseOverviewView({
             About the exam
           </h1>
           <p className="mt-2 max-w-[62ch] text-ui sm:text-lead text-ink-muted">
-            {subtitleText}
+            The official {info.fullName} ({info.referenceCode} v{examGuideVersion}) certification
+            exam.{prerequisiteSuffix}
           </p>
 
           <dl
