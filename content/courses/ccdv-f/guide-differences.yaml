@@ -115,19 +115,19 @@ differences:
     doc_slug: claude-code/headless
     checked_date: "2026-12-31"
 
-  #pin# - id: ccdvf-diff-dateless-model-id
-  #pin#   domain_id: ccdvf-d2
-  #pin#   exam_objective: ccdvf-configuration-and-sdlc-integration
-  #pin#   situation: "Pinning a model"
-  #pin#   exam_guide_says: "Pin the model version."
-  #pin#   today_says: "From Claude 4.6, a dateless ID is already fixed. Claude 4.5 aliases can still move."
-  #pin#   lesson_id: ccdvf-pin-versions
-  #pin#   lesson_title: "Keep updates from surprising your live app"
-  #pin#   beat_id: beat_1_exact_model
-  #pin#   step_number: 1
-  #pin#   doc_title: "Model IDs and versioning"
-  #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
-  #pin#   doc_slug: platform/model-ids-and-versions
-  #pin#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-dateless-model-id
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-configuration-and-sdlc-integration
+    situation: "Pinning a model"
+    exam_guide_says: "Pin the model version."
+    today_says: "From Claude 4.6, a dateless ID is already fixed. Claude 4.5 aliases can still move."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_1_exact_model
+    step_number: 1
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2026-12-31"
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

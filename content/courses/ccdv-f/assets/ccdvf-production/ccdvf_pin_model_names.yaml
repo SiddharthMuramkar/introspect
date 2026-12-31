@@ -1,0 +1,76 @@
+asset_id: ccdvf_pin_model_names
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Quick Check: Three Places, Three Model Names"
+check_id: chk_ccdvf_pin_model_names
+check_kind: single_choice
+covers_beat_id: beat_1_exact_model
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions solve this: which name wins, and can that name move? `--model` beats
+  `ANTHROPIC_MODEL`, and both beat the settings files. `/model` inside a session beats all of
+  them, but nobody types it here. The aliases move when Claude Code is updated, not at the moment
+  a model comes out. Don't name the place before the learner answers.
+prompt_markdown: >-
+  A new Opus and a new Sonnet come out. Then Claude Code is updated on the colleague's laptop and
+  in the CI job. Nobody changes the lines below. Where does Claude move to a newer model?
+code_language: text
+code_snippet: |
+  Live app
+    PHP code:       model: 'claude-opus-5-5'
+
+  Colleague's Claude Code
+    settings file:  "model": "opus"
+    terminal:       ANTHROPIC_MODEL=claude-opus-5-5
+
+  CI job
+    settings file:  "model": "claude-sonnet-5-5"
+    command:        claude -p --model sonnet "Review this change"
+options:
+  - option_id: opt_w6t2m9qa
+    label: "In the live app, because its ID has no date"
+  - option_id: opt_e4k8v3xn
+    label: "In the colleague's Claude Code, because its settings file says `opus`"
+  - option_id: opt_p7c5h2zd
+    label: "In the CI job, because its command says `sonnet`"
+  - option_id: opt_j3y9b6rf
+    label: "Nowhere, because each of the three places has an exact model ID in it"
+server_only:
+  correct_option_ids:
+    - opt_p7c5h2zd
+  per_option_rationales:
+    opt_w6t2m9qa: >
+      From Claude 4.6 on, an ID without a date is already exact. A newer Opus gets its own ID, so
+      the live app stays on Opus 5.5.
+    opt_e4k8v3xn: >
+      The variable `ANTHROPIC_MODEL` beats the settings file, and it names an exact ID. So the
+      colleague stays on Opus 5.5. Without the variable, `opus` would count, and Claude would move.
+    opt_p7c5h2zd: >
+      The flag `--model` beats the settings file, so the job uses the alias `sonnet`. After the
+      update, this name points to the new Sonnet. With `--model claude-sonnet-5-5`, the job would
+      stay.
+    opt_j3y9b6rf: >
+      An exact ID helps only where it wins. In the CI job, `--model sonnet` beats the exact ID in
+      the settings file.
+  explanation_summary: >
+    First find the name that wins: `--model` beats `ANTHROPIC_MODEL`, and both beat the settings
+    files. Then ask if this name can move. An alias can move after an update. An exact ID can't,
+    but one day its model retires.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/model-config"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

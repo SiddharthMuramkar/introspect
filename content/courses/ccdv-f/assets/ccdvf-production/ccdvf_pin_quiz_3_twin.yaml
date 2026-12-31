@@ -1,0 +1,58 @@
+asset_id: ccdvf_pin_quiz_3_twin
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Twin 3: The Puppet Theater's New Model"
+check_id: chk_ccdvf_pin_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_safe_model_move
+twin_of_asset_id: ccdvf_pin_quiz_3
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: here every group got better, the small one too. The lost property
+  group has the lowest number, but it is still better than before, so it doesn't stop the move.
+prompt_markdown: >-
+  A puppet theater wants to move its help app to a newer model. The team applied the migration guide
+  and checked `max_tokens`. Then it ran 200 saved cases on both models, five times each. The table
+  shows how many replies were right. The old model retires in two months. What should the team do
+  next?
+code_language: text
+code_snippet: |
+  | Group (cases)       | Old model | New model |
+  | ------------------- | --------- | --------- |
+  | Show times (120)    | 88%       | 96%       |
+  | Prices (60)         | 90%       | 95%       |
+  | Lost property (20)  | 75%       | 90%       |
+  | All 200             | 87%       | 95%       |
+options:
+  - option_id: opt_g6w3r8tc
+    label: "Keep the old model live, and work on the lost property cases until they reach 95%"
+  - option_id: opt_z2k7d5xn
+    label: "Move the live app to the new model, and keep the old model ID ready"
+  - option_id: opt_t9m4b6hq
+    label: "Move the live app to the new model, and delete the old model ID everywhere"
+  - option_id: opt_v5y8f2pj
+    label: "Run the same test again, because one run can be luck"
+server_only:
+  correct_option_ids:
+    - opt_z2k7d5xn
+  per_option_rationales:
+    opt_g6w3r8tc: "This group has the lowest number, but it went up from 75% to 90%. Waiting would keep customers on the weaker model."
+    opt_z2k7d5xn: "The requests work, every group got better, and each case ran five times. The old ID stays ready, so the team can go back if live replies go wrong."
+    opt_t9m4b6hq: "Saved cases can miss a problem. For two more months the old model works, so keep the way back."
+    opt_v5y8f2pj: "Each case already ran five times, and all groups moved in the same direction. The same test again would tell the team nothing new."
+  explanation_summary: "Compare each group with its own old number. Here all three got better, so the test is passed. If one group had become much worse, the team would keep the old model live and fix that group first, even with a better total."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard

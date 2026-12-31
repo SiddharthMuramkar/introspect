@@ -181,41 +181,41 @@ entries:
     step_number: 4
     doc_url: https://code.claude.com/docs/en/headless
 
-  #pin# - id: ccdvf-word-model-version-pinning
-  #pin#   word: "model version pinning"
-  #pin#   plain_sentence: "Your app names one exact model ID."
-  #pin#   lesson_id: ccdvf-pin-versions
-  #pin#   lesson_title: "Keep updates from surprising your live app"
-  #pin#   beat_id: beat_1_exact_model
-  #pin#   step_number: 1
-  #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  - id: ccdvf-word-model-version-pinning
+    word: "model version pinning"
+    plain_sentence: "Your app names one exact model ID."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_1_exact_model
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
 
-  #pin# - id: ccdvf-word-plugin-dependency
-  #pin#   word: "plugin dependency"
-  #pin#   plain_sentence: "A plugin that needs another plugin."
-  #pin#   lesson_id: ccdvf-pin-versions
-  #pin#   lesson_title: "Keep updates from surprising your live app"
-  #pin#   beat_id: beat_3_pin_plugins
-  #pin#   step_number: 3
-  #pin#   doc_url: https://code.claude.com/docs/en/plugins/dependencies
+  - id: ccdvf-word-plugin-dependency
+    word: "plugin dependency"
+    plain_sentence: "A plugin that needs another plugin."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_3_pin_plugins
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugins/dependencies
 
-  #pin# - id: ccdvf-word-prompt-versioning
-  #pin#   word: "prompt versioning"
-  #pin#   plain_sentence: "Each prompt has a number, and the app asks for one of them."
-  #pin#   lesson_id: ccdvf-pin-versions
-  #pin#   lesson_title: "Keep updates from surprising your live app"
-  #pin#   beat_id: beat_2_prompt_version
-  #pin#   step_number: 2
-  #pin#   doc_url: https://platform.claude.com/docs/en/managed-agents/agent-setup
+  - id: ccdvf-word-prompt-versioning
+    word: "prompt versioning"
+    plain_sentence: "Each prompt has a number, and the app asks for one of them."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_2_prompt_version
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/agent-setup
 
-  #pin# - id: ccdvf-word-release-planning
-  #pin#   word: "release planning"
-  #pin#   plain_sentence: "Test first, then move, and keep the way back."
-  #pin#   lesson_id: ccdvf-pin-versions
-  #pin#   lesson_title: "Keep updates from surprising your live app"
-  #pin#   beat_id: beat_4_safe_model_move
-  #pin#   step_number: 4
-  #pin#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+  - id: ccdvf-word-release-planning
+    word: "release planning"
+    plain_sentence: "Test first, then move, and keep the way back."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_4_safe_model_move
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   - id: ccdvf-word-rolling-breakpoint
     word: "rolling breakpoint"

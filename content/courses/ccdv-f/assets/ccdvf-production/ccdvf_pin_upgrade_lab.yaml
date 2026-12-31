@@ -1,0 +1,135 @@
+asset_id: ccdvf_pin_upgrade_lab
+lesson_id: ccdvf-pin-versions
+widget_kind: what_if_lab
+title: "Test a new model for the ticket shop"
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  All results are made-up examples. The shop has 200 saved cases: 190 everyday questions and 10
+  refund cases. Old model: 171 and 9 right, so 90% in total. New model: 185 and 4 right, so 94.5%
+  in total. One everyday case passes 3 of 5 runs, so with five runs the numbers are 923 of 950 and
+  20 of 50, and 94.3% in total. A row is OK when the request works or when the test shows how that
+  group did. All four OK doesn't mean that the shop can move: the refund cases still need a fix.
+  Sonnet 5.6 answers HTTP 400 when a request sets `temperature` to 0.2. Before the learner finds the
+  settings, don't name them: ask which row fails and which control could change that row.
+lab:
+  form: guess_and_run
+  goal: "A ticket shop moves its help app from Sonnet 4.6 to Sonnet 5.6. Set up a test that runs and shows every problem before customers see it. A row is OK when the test runs and shows the truth about that row, even if the truth is bad. (Example numbers.)"
+  controls:
+    - type: options
+      id: change
+      label: "What do you change in the code?"
+      start: id_only
+      options:
+        - { id: id_only, label: "Change only the model ID" }
+        - { id: id_and_migration, label: "Change the ID and apply the migration guide edits" }
+    - type: options
+      id: compare
+      label: "How do you compare the old and the new model?"
+      start: overall
+      options:
+        - { id: overall, label: "One overall average" }
+        - { id: by_group, label: "Compare group by group" }
+    - type: ticks
+      id: runs
+      label: "How often does each case run?"
+      ticks:
+        - { id: repeat_5, label: "Run each case five times", start: false }
+  guess:
+    label: "How many of the four rows will be OK?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: one_or_none, label: "One or none" }
+  rows:
+    - id: requests_work
+      title: "Do requests still work?"
+      detail: "Each request also sets `temperature` to 0.2. This setting controls how much replies vary."
+      outcomes:
+        - when: { change: id_only }
+          right: false
+          text: "No. The API answers HTTP 400, because the new model refuses `temperature`."
+        - when: { change: id_and_migration }
+          right: true
+          text: "Yes. The guide says to remove `temperature`, and the app no longer sends it."
+    - id: everyday
+      title: "Everyday questions"
+      detail: "190 of the 200 saved cases. The old model gets 171 of them right."
+      outcomes:
+        - when: { change: id_only }
+          right: false
+          text: "No replies, so there is nothing to compare."
+        - when: { change: id_and_migration, compare: overall, repeat_5: false }
+          right: true
+          text: "The average goes up from 90% to 94.5%, and these cases really are better."
+        - when: { change: id_and_migration, compare: overall, repeat_5: true }
+          right: true
+          text: "The average goes up from 90% to 94.3%, and these cases really are better."
+        - when: { change: id_and_migration, compare: by_group, repeat_5: false }
+          right: true
+          text: "Better: 185 of 190 are right."
+        - when: { change: id_and_migration, compare: by_group, repeat_5: true }
+          right: true
+          text: "Better: 923 of 950 runs are right. The old model had 855."
+    - id: refunds
+      title: "The few refund cases"
+      detail: "10 of the 200 saved cases. The old model gets 9 of them right."
+      outcomes:
+        - when: { change: id_only }
+          right: false
+          text: "No replies, so there is nothing to compare."
+        - when: { change: id_and_migration, compare: overall, repeat_5: false }
+          right: false
+          text: "You miss it: only 4 of 10 are right now, and the average of 94.5% hides that."
+        - when: { change: id_and_migration, compare: overall, repeat_5: true }
+          right: false
+          text: "You miss it: only 20 of 50 runs are right now, and the average of 94.3% hides that."
+        - when: { change: id_and_migration, compare: by_group, repeat_5: false }
+          right: true
+          text: "You see it: only 4 of 10 are right now."
+        - when: { change: id_and_migration, compare: by_group, repeat_5: true }
+          right: true
+          text: "You see it: only 20 of 50 runs are right now. The old model had 45."
+    - id: flaky
+      title: "A case that passes only sometimes"
+      detail: "One everyday question: a concert that moved to another day. The old model always gets it right."
+      outcomes:
+        - when: { change: id_only }
+          right: false
+          text: "No replies, so there is nothing to compare."
+        - when: { change: id_and_migration, repeat_5: false }
+          right: false
+          text: "You miss it: the case passed its only run, so it looks fine."
+        - when: { change: id_and_migration, repeat_5: true }
+          right: true
+          text: "You see it: the case passed only 3 of its 5 runs."
+  results:
+    - when: { change: id_only, compare: overall, repeat_5: false }
+      line: "None of the 4 rows is OK."
+      why: "The model ID is new, but the rest of the request is still written for the old model. One old setting stops every request."
+    - when: { change: id_only, compare: by_group, repeat_5: false }
+      line: "None of the 4 rows is OK."
+      why: "Groups can't help yet. Every request fails, so no group has a single reply."
+    - when: { change: id_only, repeat_5: true }
+      line: "None of the 4 rows is OK."
+      why: "1,000 requests, and 1,000 errors. More runs can't help while every request fails."
+    - when: { change: id_and_migration, compare: overall, repeat_5: false }
+      line: "2 of 4 rows are OK."
+      why: "The average went up, so the new model looks ready. But the test missed two problems, and customers would find them."
+    - when: { change: id_and_migration, compare: by_group, repeat_5: false }
+      line: "3 of 4 rows are OK."
+      why: "Now you see that the refund cases got worse. One problem is still hidden, because a single run can be luck."
+    - when: { change: id_and_migration, compare: overall, repeat_5: true }
+      line: "3 of 4 rows are OK."
+      why: "Now you see the case that passes by luck. But the refund cases are only 10 of 200, too few to pull the average down."
+    - when: { change: id_and_migration, compare: by_group, repeat_5: true }
+      line: "All 4 rows are OK."
+      why: "Your test found both problems before a customer did."
+      note: "The live app stays on the old model for now. Fix the refund cases and the unsure case, check `max_tokens`, and test again. Then move, and keep the old ID ready."
