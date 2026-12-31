@@ -23,7 +23,7 @@ tutor_notes: >
   cache pays.
 prompt_markdown: >
   A bank's help desk sends the same 20,000-token handbook with every question to Claude Sonnet 5.6.
-  By day, 50 questions come in per hour, never more than five minutes apart. At night, there is one
+  By day, 50 questions come in per hour, never more than four minutes apart. At night, there is one
   question per hour. One million tokens cost $2.00 as normal input, $2.50 as a five-minute write and
   $0.10 as a read. When does a five-minute cache save money?
 options:
@@ -32,7 +32,7 @@ options:
   - option_id: opt_r5x2n9
     label: "By day only: one write serves the 49 questions after it."
   - option_id: opt_q8c4w7
-    label: "At night only: one write per hour costs less than 50."
+    label: "At night only: one write costs less than 50 writes."
   - option_id: opt_t6h9b4
     label: "Neither by day nor at night: a write costs more than normal input."
 server_only:

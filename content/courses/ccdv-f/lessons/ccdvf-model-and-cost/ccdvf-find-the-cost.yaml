@@ -116,7 +116,7 @@ teaching_beats:
         - **A cache** lets Claude read repeated text at the low cache price.
         - **A batch** halves the price of every token, but the results can take up to 24 hours. The exam says *batch processing*.
         - **Shorter answers** cut the output. You ask for them in the prompt.
-        - **A smaller model** has lower prices on every line.
+        - **A smaller model** has lower prices.
 
         A cache and a batch don't change what Claude answers. A smaller model can make more mistakes, and so can a lower effort level. A shorter answer is fine if nobody misses the rest.
 
