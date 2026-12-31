@@ -197,13 +197,11 @@ teaching_beats:
     asset_ids:
       - ccdvf_damage_layers_lab
     pinned_source_refs:
-      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
-      - "platform/managed-agents-secure-deployment#approve-risky-actions"
       - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
-      - "platform/managed-agents-secure-deployment-risks#why-this-matters"
-      - "agent-sdk/secure-deployment#security-boundaries"
-      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
-      - "platform/mitigate-jailbreaks#continuous-monitoring"
+      - "platform/managed-agents-secure-deployment#limit-the-network"
+      - "platform/web-fetch-tool#url-validation"
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+      - "platform/errors#prefill-not-supported"
     learner:
       title: "Stack the limits, and keep the work going"
       explain: |
