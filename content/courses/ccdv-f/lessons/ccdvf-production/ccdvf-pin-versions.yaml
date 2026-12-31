@@ -83,7 +83,6 @@ teaching_beats:
       - "platform/model-ids-and-versions#before-the-46-generation"
       - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
       - "claude-code/model-config#model-aliases"
-      - "claude-code/model-config#setting-your-model"
     learner:
       title: "Name the exact model"
       explain: |
