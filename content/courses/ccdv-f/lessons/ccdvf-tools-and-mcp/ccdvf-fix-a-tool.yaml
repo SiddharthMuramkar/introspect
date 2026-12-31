@@ -1,0 +1,225 @@
+lesson_id: ccdvf-fix-a-tool
+topic_id: ccdvf-tools-and-mcp
+title: "Fix a tool that Claude uses badly"
+learner_title: "Fix a tool that Claude uses badly"
+slug: ccdvf-fix-a-tool
+display_order: 3
+is_lab: false
+learning_goal: >
+  Repair a tool that Claude picks but uses badly: write input descriptions that stop wrong and
+  invented values, shape the reply for the next call, choose a tool_choice setting that the
+  model accepts, and run calls one by one, side by side or from one script.
+summary: >
+  Claude knows a tool only from what you write. The description tells it what to send, and the
+  reply tells it what it can do next.
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/writing-tools-for-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/programmatic-tool-calling"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_fix_tool_s1_permit_lab
+  - ccdvf_fix_tool_s2_bike_reply
+  - ccdvf_fix_tool_s3_tool_choice
+  - ccdvf_fix_tool_s4_shop_jobs
+
+quiz_asset_ids:
+  - ccdvf_fix_tool_quiz_1
+  - ccdvf_fix_tool_quiz_2
+  - ccdvf_fix_tool_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_wrong_value
+    title: "Fix wrong and invented tool inputs in the description"
+    target_concept: >
+      When Claude picks the right tool but sends a wrong value, repair the text it reads: say what
+      the value looks like with an example, what it is not, and what to do when it is missing.
+      `strict: true` with a `pattern` holds the shape of a value, not its truth, so Claude can
+      still invent one that fits. A lookup by name can return another person's record. The tool
+      still checks each value and answers a bad one with `is_error: true` and the expected format.
+    exam_traps:
+      - "Trusting `strict: true` and `pattern` to stop an invented value"
+      - "Adding a lookup by name when the ID is missing, which can return the wrong person's record"
+      - "Returning an empty result for a badly formed value, so Claude reports that nothing exists"
+    check_goal: >
+      Learner finds which sentence or error message helps each of three drivers. Never say which
+      boxes to tick before the learner has run the settings.
+    asset_ids:
+      - ccdvf_fix_tool_s1_permit_lab
+    pinned_source_refs:
+      - "platform/tool-use-overview#when-claude-uses-tools"
+      - "platform/define-tools#best-practices-for-tool-definitions"
+    learner:
+      title: "Stop Claude from sending the wrong value"
+      explain: |
+        A city's parking chat has a tool, `check_permit`. Claude picks it at the right moment but often sends a wrong value. First read your **tool description**: the text from which Claude learns when and how to call your tool. Today it says only "Looks up a PRM permit."
+
+        Good text says what a value looks like, what it is not, and what to do when it's missing.
+
+        `strict: true` with a `pattern` can't replace that text. It only fixes the shape, so Claude may invent a number that fits. A second tool that searches by name is risky too: two drivers can share a name.
+
+        Your tool should still check each value and say what is wrong.
+      try_it: "Make a guess and click Run. Then tick one box at a time, run again and see which driver it helps."
+      opener: "Three drivers write to the parking chat. What does Claude know about permit numbers before you add anything?"
+      starters:
+        - "Why can't a pattern stop an invented number?"
+        - "Where do I write the text for one input?"
+        - "What should the tool say when a value is wrong?"
+
+  - beat_id: beat_2_shape_the_reply
+    title: "Shape the tool reply for the next call"
+    target_concept: >
+      Everything a tool returns enters the context window. Return a few fields that Claude can
+      read, plus the ID that the next call needs, and drop internal codes and full histories. If
+      a long list is cut, say how many rows exist and how to narrow the search. A search tool with
+      filters beats a tool that lists everything.
+    exam_traps:
+      - "Returning every column because Claude might need it"
+      - "Dropping all IDs to save space, although the next call asks for one"
+      - "Cutting a long list without telling Claude that rows are missing"
+    check_goal: >
+      Learner finds the smallest reply that still lets Claude open the right booking. Never name
+      the fields or the list setting before the learner has sent a request.
+    asset_ids:
+      - ccdvf_fix_tool_s2_bike_reply
+    learner:
+      title: "Send back only what the next step needs"
+      explain: |
+        All that a tool returns goes into Claude's **context window**: the limited space for everything Claude reads at once. A long reply fills it, and important facts get lost in the noise.
+
+        **Response shaping** means sending back only what the next step needs. Ask two questions about each field. Does it help Claude understand the row? Does the next call ask for it?
+
+        Long lists need the same care. Claude sees only what you return, so it can't know about rows that you left out. For big tables, offer a search with filters, not a tool that lists everything.
+
+        Below, a bike rental's assistant finds a customer's booking and then has to open it.
+      try_it: "Look at the size line and click Send to Claude. Then change one setting at a time and send again."
+      opener: "The assistant has to open one booking. Which facts does it need from the first tool to do that?"
+      starters:
+        - "When should a tool return an ID?"
+        - "How do I decide where to cut a long list?"
+        - "Why not return every field, just in case?"
+
+  - beat_id: beat_3_tool_choice
+    title: "Get a tool call when the API refuses to force one"
+    target_concept: >
+      `tool_choice` leaves the choice to Claude (`auto`), requires some tool (`any`), forces a
+      named tool (`tool`) or forbids tools (`none`). The newest Fable, Mythos, Opus and Sonnet
+      models refuse `any` and `tool` with a 400 error. There, keep `auto`, say in the instructions
+      when to call the tool, and check in code that the call arrived. Related limits: strict mode
+      refuses `minimum`, `maximum` and `multipleOf` with a 400, a strict call is safe to run only
+      when `stop_reason` is `tool_use`, and with tool search at least one tool must stay loaded.
+    exam_traps:
+      - "Swapping `any` for a named `tool` after the 400 error, although both force a call"
+      - "Trusting `auto` without checking in code that the call arrived"
+      - "Expecting `strict: true` to make Claude call a tool"
+    check_goal: >
+      Learner picks the change that gets the tool called after a move to a newest model. Never
+      name the right option before the learner has answered.
+    asset_ids:
+      - ccdvf_fix_tool_s3_tool_choice
+    pinned_source_refs:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+    learner:
+      title: "Make Claude use a tool when it has to"
+      explain: |
+        Sometimes a call must happen, for example to save each complaint. A request has a setting for this, **`tool_choice`**. It says if Claude may, must or must not call a tool:
+
+        - `auto`: Claude decides. This is the default when you send tools.
+        - `any`: Claude must call one of your tools.
+        - `tool`: Claude must call the tool that you name.
+        - `none`: Claude can't call a tool.
+
+        So `any` and `tool` force a call. The newest Opus and Sonnet models (and Fable and Mythos) don't allow that: the API answers both with HTTP 400. `auto` works on every model, but Claude may answer without a call.
+      try_it: "Read what broke at the gym. Pick the change that you would ship and click Check answer."
+      opener: "The gym's requests worked until the team changed the model. What does the 400 error tell you about its setting?"
+      starters:
+        - "What is the difference between any and tool?"
+        - "How does my code see that Claude called a tool?"
+        - "Does a strict tool have its own limits?"
+
+  - beat_id: beat_4_parallel_calls
+    title: "Choose between one by one, side by side and one script"
+    target_concept: >
+      Independent reads can run side by side in one round. Calls that need the answer of an
+      earlier call, or that change the same record, run one by one. A long sweep of similar calls
+      fits one script (programmatic tool calling): the raw replies stay out of the context window
+      and only the script's output reaches Claude. A tool with `strict: true` can't be called
+      from a script.
+    exam_traps:
+      - "Running changes to one record side by side, so each one works with old data"
+      - "Believing that parallel calls keep raw results out of the context window"
+      - "Setting `strict: true` on a tool that a script has to call"
+    check_goal: >
+      Learner matches three shop jobs to one of three ways to run calls. Never name the best way
+      for a job before the learner has chosen.
+    asset_ids:
+      - ccdvf_fix_tool_s4_shop_jobs
+    pinned_source_refs:
+      - "platform/parallel-tool-use#troubleshooting"
+      - "platform/programmatic-tool-calling#why-programmatic-tool-calling-works"
+      - "platform/programmatic-tool-calling#container-expiration-during-tool-call"
+    learner:
+      title: "Run twenty lookups in one go"
+      explain: |
+        Your app needs twenty lookups. There are three ways to run them.
+
+        - **One by one:** Claude asks for a call, reads the result and asks for the next.
+        - **Side by side:** Claude asks for **parallel tool calls**, which means several calls in one round. Your code sends all results back in one message.
+        - **From one script:** Claude writes a script that calls your tool again and again. The docs call this *programmatic tool calling*. Your code still runs each call, but the results go to the script. Claude reads only what the script prints.
+
+        For the third way, a tool must allow calls from a script, and it can't use `strict: true`.
+      try_it: "Choose a way to run each of the three shop jobs. After each choice, compare rounds, text and result."
+      opener: "A lamp shop has three jobs for Claude. What would you want to know about a job before you choose how its calls run?"
+      starters:
+        - "Who runs the calls that a script makes?"
+        - "How do I return the results of parallel calls?"
+        - "What happens if one of several parallel calls fails?"
+
+checked_facts:
+  - id: strict_does_not_stop_invented_values
+    wrong_belief: "With `strict: true` and a `pattern`, Claude can't send a wrong value."
+    fact: "`strict: true` makes tool inputs follow the schema, but if the user leaves out a required value, Claude may still guess one that fits the schema, so the description has to say that it should ask."
+    sources:
+      - "platform/tool-use-overview#when-claude-uses-tools"
+      - "platform/define-tools#best-practices-for-tool-definitions"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview#when-claude-uses-tools"
+    steps:
+      - beat_1_wrong_value
+  - id: newest_models_refuse_forced_calls
+    wrong_belief: "Setting `tool_choice` to `any` or to a named tool works on every model."
+    fact: "The newest Fable, Mythos, Opus and Sonnet models return a 400 error for both `any` and `tool`, so keep `auto`, ask for the tool in your instructions and check the reply for a `tool_use` block, because Claude might still answer without calling it."
+    sources:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use"
+    steps:
+      - beat_3_tool_choice
+  - id: only_a_script_keeps_results_out
+    wrong_belief: "Parallel tool calls and calls from a script both keep the raw results out of Claude's context window."
+    fact: "The results of parallel tool calls all go back to Claude in one message, while with programmatic tool calling only the script's final output enters the context window, and tools with `strict: true` don't support it."
+    sources:
+      - "platform/parallel-tool-use#troubleshooting"
+      - "platform/programmatic-tool-calling#why-programmatic-tool-calling-works"
+      - "platform/programmatic-tool-calling#container-expiration-during-tool-call"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling"
+    steps:
+      - beat_4_parallel_calls

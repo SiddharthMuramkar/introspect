@@ -1,0 +1,156 @@
+asset_id: ccdvf_fix_tool_s2_bike_reply
+lesson_id: ccdvf-fix-a-tool
+widget_kind: request_lab
+title: "Find a bike booking and open it"
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/writing-tools-for-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >
+  A bike rental's assistant searches bookings for the last name Meyer (140 rows, 5 years, all
+  stores) and must then call `open_booking` for Jana Meyer's bike on Friday. Her row is not among
+  the first 10. Without names, Claude can't tell whose row is whose. Without the booking ID, it
+  invents one, uses a warehouse code or stops. A cut without a word looks like a full list. With
+  the total and a filter tip, Claude searches again by date and finds the row. The rental history
+  is what fills the size line. Two official pages differ on IDs: "Define tools" recommends stable
+  identifiers such as slugs or UUIDs, and "Writing tools for agents" prefers readable names to
+  UUIDs. Both keep an ID that a later call needs. Sizes are made up. Do not name the winning fields
+  or list setting before the learner has sent a request.
+lab:
+  form: size
+  goal: "Get Jana Meyer's booking opened, with the smallest reply that still works."
+  limit_tokens: 200000
+  controls:
+    - type: ticks
+      id: fields
+      label: "Fields in each row that `find_bookings` returns"
+      ticks:
+        - { id: readable_name, label: "Customer's name and bike model", start: false }
+        - { id: booking_id, label: "Booking ID", start: false }
+        - { id: internal_codes, label: "Warehouse codes and UUIDs", start: true }
+        - { id: full_history, label: "All rentals of the last 5 years", start: true }
+    - type: options
+      id: long_list
+      label: "If 140 rows match"
+      start: send_all
+      options:
+        - { id: send_all, label: "Send every matching row" }
+        - { id: cut_silently, label: "Send the first 10 rows" }
+        - { id: cut_with_hint, label: "Send the first 10 rows, the total and how to filter" }
+  parts:
+    - id: customer_message
+      name: "Customer's message"
+      pieces:
+        - { text: '{ "role": "user", "content": "Jana Meyer here. Open my booking for Friday." }', tokens: 100 }
+    - id: first_search
+      name: "Claude's request"
+      pieces:
+        - { text: '{ "type": "tool_use", "name": "find_bookings", "input": { "name": "Meyer" } }', tokens: 100 }
+    - id: reply_all_rows
+      name: "Your tool's reply: 140 rows"
+      when: { long_list: send_all }
+      pieces:
+        - { text: '{"type":"tool_result","content":"date', tokens: 1400 }
+        - { text: ", name, bike", tokens: 2800, when: { readable_name: true } }
+        - { text: ", booking ID", tokens: 1400, when: { booking_id: true } }
+        - { text: ", codes", tokens: 8400, when: { internal_codes: true } }
+        - { text: ", history", tokens: 112000, when: { full_history: true } }
+        - { text: '"}', tokens: 0 }
+    - id: reply_ten_rows
+      name: "Your tool's reply: 10 rows"
+      when: { long_list: [cut_silently, cut_with_hint] }
+      pieces:
+        - { text: '{"type":"tool_result","content":"date', tokens: 100 }
+        - { text: ", name, bike", tokens: 200, when: { readable_name: true } }
+        - { text: ", booking ID", tokens: 100, when: { booking_id: true } }
+        - { text: ", codes", tokens: 600, when: { internal_codes: true } }
+        - { text: ", history", tokens: 8000, when: { full_history: true } }
+        - { text: '"}', tokens: 0 }
+    - id: filter_hint
+      name: "Last line of the reply"
+      when: { long_list: cut_with_hint }
+      pieces:
+        - { text: '"10 of 140 bookings shown. Add a date or a store to see fewer."', tokens: 100 }
+  results:
+    - id: no_name_no_id
+      when: { readable_name: false, booking_id: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "name": "open_booking", "input": { "booking_id": "BK-1001" } }]
+        }
+      why: "No booking has the ID `BK-1001`. The reply had no booking IDs, so Claude made one up."
+    - id: id_without_name
+      when: { readable_name: false, booking_id: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "name": "open_booking", "input": { "booking_id": "B-7302" } }]
+        }
+      why: "This ID is real, but it belongs to Tom Meyer. No row said whose booking it was, so Claude took the first one for a Friday."
+    - id: cut_hides_row
+      when: { readable_name: true, long_list: cut_silently }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "I can't find a booking for you on Friday, Jana." }]
+        }
+      why: "Jana's booking was row 58. Nothing in the reply said that rows were missing, so Claude took 10 rows for the full list."
+    - id: code_taken_for_id
+      when: { readable_name: true, booking_id: false, internal_codes: true, long_list: send_all }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "name": "open_booking", "input": { "booking_id": "WH-88-C" } }]
+        }
+      why: "Claude found Jana's row, but `WH-88-C` is a warehouse code. It was the only thing in the row that looked like an ID."
+    - id: stops_without_id
+      when:
+        - { readable_name: true, booking_id: false, internal_codes: false, long_list: send_all }
+        - { readable_name: true, booking_id: false, long_list: cut_with_hint }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "I see no booking IDs in the list, so I can't open your booking. Do you know the ID?" }]
+        }
+      why: "Claude can read the list, but `open_booking` asks for an ID that no row has. The work stops, and the customer has to help."
+    - id: all_rows_lean
+      when: { readable_name: true, booking_id: true, internal_codes: false, full_history: false, long_list: send_all }
+      code: &open_right_booking |
+        {
+          "role": "assistant",
+          "content": [{ "type": "tool_use", "name": "open_booking", "input": { "booking_id": "B-7314" } }]
+        }
+      why: "The right booking, and each field helped. But Claude read 140 rows to use one, and next year there will be more."
+    - id: all_rows_heavy
+      when:
+        - { readable_name: true, booking_id: true, internal_codes: true, long_list: send_all }
+        - { readable_name: true, booking_id: true, internal_codes: false, full_history: true, long_list: send_all }
+      code: *open_right_booking
+      why: "The right booking this time. But the reply carries fields that this task never uses, 140 times over, and that space is gone for the rest of the chat."
+    - id: hint_lean
+      when: { readable_name: true, booking_id: true, internal_codes: false, full_history: false, long_list: cut_with_hint }
+      adds_parts:
+        - { id: second_search_lean, name: "Claude's second request", code: &second_search '{"type":"tool_use","name":"find_bookings","input":{"name":"Meyer","date":"Fri"}}', tokens: 100 }
+        - { id: second_reply_lean, name: "Your tool's reply: 1 row", code: &second_reply '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314"}', tokens: 100 }
+      code: *open_right_booking
+      why: "The right booking with the smallest reply. The last line told Claude that rows were missing and how to search again, and each field had a use."
+    - id: hint_with_codes
+      when: { readable_name: true, booking_id: true, internal_codes: true, full_history: false, long_list: cut_with_hint }
+      adds_parts:
+        - { id: second_search_codes, name: "Claude's second request", code: *second_search, tokens: 100 }
+        - { id: second_reply_codes, name: "Your tool's reply: 1 row", code: '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314, WH-88-C…"}', tokens: 200 }
+      code: *open_right_booking
+      why: "The right booking. The warehouse codes and UUIDs still come back in each row, and neither Claude nor `open_booking` has a use for them."
+    - id: hint_with_history
+      when: { readable_name: true, booking_id: true, full_history: true, long_list: cut_with_hint }
+      adds_parts:
+        - { id: second_search_history, name: "Claude's second request", code: *second_search, tokens: 100 }
+        - { id: second_reply_history, name: "Your tool's reply: 1 row", code: '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314, 5 years…"}', tokens: 900 }
+      code: *open_right_booking
+      why: "The right booking. But five years of rentals still come back in each row, and opening one booking needs none of them."

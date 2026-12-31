@@ -1,0 +1,127 @@
+asset_id: ccdvf_fix_tool_s4_shop_jobs
+lesson_id: ccdvf-fix-a-tool
+widget_kind: scenario_walkthrough
+title: "Three jobs at a lamp shop"
+subtitle: "Pick how the calls run"
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/programmatic-tool-calling"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: six reads that don't depend on each other fit in one round. Decision 2: each amount
+  depends on the total before it, so the calls run one by one, and `strict: true` rules out a
+  script. Decision 3: 200 long replies would fill the context window, and only the sum is needed, so
+  a script reads them and prints one line. A round is one request to the Messages API that ends in
+  tool calls. The counts are for this example. Do not name the best way before the learner chooses.
+stages:
+  - stage_id: stage_1_six_stores
+    beat_id: beat_4_parallel_calls
+    title: "Job 1: Which stores have the lamp?"
+    prompt_markdown: >
+      A customer asks which of the shop's six stores have the Luna lamp. The tool `check_stock` looks
+      in one store and returns one line. How should the six calls run?
+    context_note: "No check needs the answer of another one."
+    choices:
+      - choice_id: choice_stores_one_by_one
+        label: "One by one, one call per round"
+        summary: "Claude waits for each store."
+        consequence_markdown: >
+          6 rounds. 6 short lines enter the chat. The result is right, but the customer waits for
+          six rounds, and each round sends the whole chat again.
+        tradeoff_note: "Safe, and slow for no reason: the order of the stores doesn't matter."
+        risk_level: medium
+        next_stage_id: stage_2_one_order
+      - choice_id: choice_stores_side_by_side
+        label: "Side by side in one round"
+        summary: "Claude asks for six calls at once."
+        consequence_markdown: >
+          1 round instead of 6. 6 short lines enter the chat. The result is right. Your code can run
+          the six checks at the same time and sends all six results back in one message.
+        tradeoff_note: "It works because no call needs the result of another one."
+        risk_level: low
+        next_stage_id: stage_2_one_order
+      - choice_id: choice_stores_script
+        label: "From one script"
+        summary: "A script asks the six stores."
+        consequence_markdown: >
+          1 round. The script and what it prints enter the chat. The result is right. But you add a
+          place to run the script and extra setup, to keep six short lines out of the chat.
+        tradeoff_note: "A big machine for a small job. It pays off with many calls or long replies."
+        risk_level: medium
+        next_stage_id: stage_2_one_order
+  - stage_id: stage_2_one_order
+    beat_id: beat_4_parallel_calls
+    title: "Job 2: Three changes to one order"
+    prompt_markdown: >
+      Claude must change an order in three steps: remove a lamp, take 10% off the new total, then
+      take a 5% voucher off what is left. The tool `change_order` takes an amount in euros and
+      returns the new total. How should the three calls run?
+    context_note: "Shipping can change too, so only the tool knows the new total. It uses `strict: true`, and that has to stay."
+    choices:
+      - choice_id: choice_order_one_by_one
+        label: "One by one, one call per round"
+        summary: "Claude reads each new total."
+        consequence_markdown: >
+          3 rounds. 3 short lines enter the chat. The result is right, because Claude works out each
+          amount from the total that the last call returned.
+        tradeoff_note: "More rounds, and here they are needed."
+        risk_level: low
+        next_stage_id: stage_3_whole_catalog
+      - choice_id: choice_order_side_by_side
+        label: "Side by side in one round"
+        summary: "Claude writes all three calls first."
+        consequence_markdown: >
+          1 round. 3 short lines enter the chat. The result is wrong. Claude had to write all three
+          amounts before it saw a new total, so both discounts come from an old one.
+        tradeoff_note: "Fast, but the calls depend on each other and change the same order."
+        risk_level: high
+        next_stage_id: stage_3_whole_catalog
+      - choice_id: choice_order_script
+        label: "From one script"
+        summary: "A script makes the three changes."
+        consequence_markdown: >
+          No result. A script can make calls in order, but a tool with `strict: true` can't be called
+          from a script. You can use one or the other for a tool, not both.
+        tradeoff_note: "You would have to give up strict inputs on a tool that changes prices."
+        risk_level: high
+        next_stage_id: stage_3_whole_catalog
+  - stage_id: stage_3_whole_catalog
+    beat_id: beat_4_parallel_calls
+    title: "Job 3: What does the whole catalog cost?"
+    prompt_markdown: >
+      The owner wants one number: the price of all 200 lamps together. The tool `get_lamp` takes one
+      lamp and returns 30 lines, with the price in one of them. How should the 200 calls run?
+    context_note: "`get_lamp` allows calls from a script and doesn't use `strict: true`."
+    choices:
+      - choice_id: choice_catalog_one_by_one
+        label: "One by one, one call per round"
+        summary: "Claude reads lamp after lamp."
+        consequence_markdown: >
+          200 rounds. 6,000 lines enter the chat. The result may be wrong: Claude has to find and add
+          200 prices in a very long chat.
+        tradeoff_note: "The slowest way, and nothing in this job needs the order."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_catalog_side_by_side
+        label: "Side by side in as few rounds as possible"
+        summary: "Claude asks for many lamps at once."
+        consequence_markdown: >
+          A few rounds. 6,000 lines enter the chat. The result may be wrong: it's faster, but Claude
+          still reads each line and has to add 200 prices.
+        tradeoff_note: "Fewer rounds don't mean less text. Each result still goes to Claude."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_catalog_script
+        label: "From one script"
+        summary: "A script reads the 200 replies."
+        consequence_markdown: >
+          1 round. The script and 1 line with the total enter the chat. The result is right, because
+          code picks out the prices and adds them. The 6,000 lines stay out of the chat.
+        tradeoff_note: "Extra setup that pays off with 200 long replies and one short answer."
+        risk_level: low
+        next_stage_id: null

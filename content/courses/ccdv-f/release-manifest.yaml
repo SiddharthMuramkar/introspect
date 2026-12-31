@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -16,7 +16,7 @@ lessons: []
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Position 3: ccdvf-fix-a-tool
-  #fixtool# - lessons/ccdvf-tools-and-mcp/ccdvf-fix-a-tool.yaml
+  - lessons/ccdvf-tools-and-mcp/ccdvf-fix-a-tool.yaml
   # Position 5: ccdvf-run-an-mcp-server
   #server# - lessons/ccdvf-tools-and-mcp/ccdvf-run-an-mcp-server.yaml
   # Position 6: ccdvf-tool-skill-or-server
@@ -29,7 +29,7 @@ lessons: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -67,16 +67,16 @@ widget_assets: []
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # ccdvf-fix-a-tool
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s1_permit_lab.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s2_bike_reply.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s3_tool_choice.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s4_shop_jobs.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_1.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_2.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_3.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_1_twin.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_2_twin.yaml
-  #fixtool# - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_3_twin.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s1_permit_lab.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s2_bike_reply.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s3_tool_choice.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_s4_shop_jobs.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_1.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_2.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_3.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_1_twin.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_2_twin.yaml
+  - assets/ccdvf-tools-and-mcp/ccdvf_fix_tool_quiz_3_twin.yaml
   # ccdvf-run-an-mcp-server
   #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_s1_who_starts.yaml
   #server# - assets/ccdvf-tools-and-mcp/ccdvf_mcp_s2_stdout_bug.yaml
