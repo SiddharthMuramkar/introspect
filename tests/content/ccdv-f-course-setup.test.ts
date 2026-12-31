@@ -406,6 +406,15 @@ describe('Developer Foundations contract (#232)', () => {
         }).limitCount
       ).toBe(cap);
     }
+    for (const kind of ['lesson_set', 'bank_total'] as const) {
+      expect(
+        computeGuessingCapForSet({
+          kind,
+          questions: questions(98),
+          guessingCap: contract.guessingCap,
+        })
+      ).toMatchObject({ limitKind: 'rate', limitRate: 0.3 });
+    }
   });
 
   it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
