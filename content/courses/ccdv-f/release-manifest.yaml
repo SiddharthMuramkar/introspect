@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -18,7 +18,7 @@ lessons: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Position 2: ccdvf-answer-from-documents
-  #docs# - lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
+  - lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
   # Position 4: ccdvf-clean-up-a-long-chat
   #cleanup# - lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
   # Topic 6: ccdvf-agent-design (Planning an agent)
@@ -27,7 +27,7 @@ lessons: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -67,16 +67,16 @@ widget_assets: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # ccdvf-answer-from-documents
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_only_these_lab.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_citations_bug.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_passages_walkthrough.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_send_search_lookup_lab.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_1.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_2.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_3.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_1_twin.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_2_twin.yaml
-  #docs# - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_3_twin.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_only_these_lab.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_citations_bug.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_passages_walkthrough.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_send_search_lookup_lab.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_1.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_2.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_3.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_1_twin.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_2_twin.yaml
+  - assets/ccdvf-documents-and-long-chats/ccdvf_docs_quiz_3_twin.yaml
   # ccdvf-clean-up-a-long-chat
   #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_token_table.yaml
   #cleanup# - assets/ccdvf-documents-and-long-chats/ccdvf_cleanup_clear_lab.yaml
