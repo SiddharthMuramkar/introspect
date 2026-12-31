@@ -711,17 +711,20 @@ export type TransferGuestProgressResult =
   | { outcome: 'kept_existing_account_progress'; stoppedTurnIds: string[] };
 
 async function resolveTransferEligibleLessonIds(pool: Pool): Promise<string[]> {
-  const cache = createExamVisibilityCache();
-  const eligible = await listVisitorEligibleGuestLessonIds(pool, { cache });
+  const eligible = await listVisitorEligibleGuestLessonIds(pool, {
+    cache: createExamVisibilityCache(),
+  });
   if (eligible.length > 0) {
     return eligible;
   }
-  // Legacy unit-test compatibility: if `active_release` has zero rows at all
-  // (e.g. direct table fixtures in lifecycle/lock tests), fall back to `GUEST_LESSON_ID`.
-  const anyActiveRes = await pool.query<{ one: number }>(
-    `SELECT 1 AS one FROM active_release LIMIT 1`
+  // Legacy unit-test compatibility: if no Courses (even hidden ones) are active in
+  // the DB (e.g. direct table fixtures in lifecycle/lock tests), fall back to `GUEST_LESSON_ID`.
+  const allOpenIncludingHidden = await openExams(
+    { id: '__guest_transfer_check__', isGuest: false, canOpenHiddenCourses: true },
+    pool,
+    { cache: createExamVisibilityCache() }
   );
-  if (anyActiveRes.rows.length === 0) {
+  if (allOpenIncludingHidden.length === 0) {
     return [GUEST_LESSON_ID];
   }
   return [];
