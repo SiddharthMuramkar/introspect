@@ -252,6 +252,127 @@ An empty response or a repeated refusal has a fix: check the \`refusal\` first, 
 
 Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
 `,
+  // Topic 10: ccdvf-model-and-cost (#250)
+  'platform/thinking-configuration': `# Thinking configuration
+
+## Thinking types by model
+
+The thinking type \`enabled\` with \`budget_tokens\` returns a 400 error on the newest models, and so does \`disabled\` on many models.
+`,
+  'platform/thinking-troubleshooting': `# Thinking troubleshooting
+
+## The response stops before the answer is done
+
+When thinking uses all of \`max_tokens\`, the response stops before the answer is done. Raise the limit or lower the effort.
+`,
+  'platform/effort': `# Effort
+
+## Effort levels
+
+The effort levels go from \`low\` through \`medium\`, \`high\` and \`xhigh\` to \`max\`. Effort is a signal, not a strict token budget.
+`,
+  'platform/thinking': `# Thinking
+
+## Continue the conversation
+
+A thinking block comes before the answer. Return the thinking block unchanged with the tool result.
+`,
+  'platform/thinking-comparing-effort-levels': `# Comparing effort levels
+
+## Loop over the levels
+
+Loop over the effort levels with the same question and compare \`thinking_tokens\` in each run.
+`,
+  'platform/thinking-adaptive': `# Adaptive thinking
+
+## What adaptive thinking does
+
+With adaptive thinking, Claude can skip the thinking block on an easy request and think longer on a hard one.
+`,
+  'platform/thinking-context-and-caching': `# Thinking context and caching
+
+## Context window
+
+Thinking from the current request counts toward \`max_tokens\` and the context window, and is billed as output.
+`,
+  'platform/choosing-a-model': `# Choosing the right model
+
+## Model selection matrix
+
+Start efficiency-first with Claude Haiku, or start capability-first with Claude Opus, then test your choice of model.
+`,
+  'platform/models-overview': `# Models overview
+
+## Latest models
+
+The table of the latest models compares comparative latency, price, context window and retirement date.
+`,
+  'platform/reduce-latency': `# Reduce latency
+
+## How to measure latency
+
+Baseline latency is the time for the whole answer. Time to first token (TTFT) is the wait until the first token.
+`,
+  'platform/pricing': `# Pricing
+
+## Model pricing
+
+Prices per MTok differ for base input, cache writes, cache hits and output tokens. The batch discount is half.
+`,
+  'platform/usage-cost-analytics-api': `# Usage and cost analytics API
+
+## Cost endpoint
+
+Group a usage and cost report by \`model\`, \`cost_type\` and \`token_type\` to see which line costs most.
+`,
+  'platform/task-budgets': `# Task budgets
+
+## Task budgets are advisory, not enforced
+
+A task budget is an advisory hint across the full agentic loop, not a hard cap.
+`,
+  'platform/managed-agents-budgets': `# Session budgets
+
+## When a session reaches its budget
+
+A Managed Agents session budget is a hard dollar cap. The session stops with \`budget_reached\`.
+`,
+  'platform/glossary': `# Glossary
+
+## Tokens
+
+The glossary defines tokens as the small pieces of text a model reads and writes. It also defines temperature and latency.
+`,
+  'platform/prompt-caching-overview': `# Prompt caching
+
+## 1-hour cache duration
+
+The 1-hour cache duration pays off when requests come more than 5 minutes apart. The 5-minute cache costs less to write.
+`,
+  'platform/api-and-data-retention': `# API and data retention
+
+## Model-specific data retention requirements
+
+Covered Models require 30-day data retention, so they do not run under zero data retention.
+`,
+  'platform/api-migration-2026-10-21': `# Migrate to API version 2026-10-21
+
+## Sampling parameters are removed
+
+In API version 2026-10-21, a request with \`temperature\`, \`top_p\` or \`top_k\` returns a 400 error.
+`,
+  'platform/develop-tests': `# Define success criteria and build evaluations
+
+## Define your success criteria
+
+Define measurable success criteria first, then build an evaluation from your own cases before you choose a model.
+`,
+  'platform/optimizing-for-cost-and-intelligence': `# Optimizing for cost and intelligence
+
+## Compare models on cost per task
+
+Compare models on cost per task, not per token. The failed runs are part of the cost per task.
+`,
 };
 
 /**
@@ -341,6 +462,109 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
+  ],
+  // Topic 10: ccdvf-model-and-cost (#250)
+  'platform/thinking-configuration': [
+    'Request field',
+    'Display values',
+    'Thinking and effort',
+    'Output limit',
+    'Sampling parameters',
+  ],
+  'platform/thinking-troubleshooting': [
+    'The `thinking` field is empty',
+    'Some responses have no thinking block',
+    'Thinking blocks were modified',
+    'Adaptive thinking not supported',
+  ],
+  'platform/effort': [
+    'Set the effort level',
+    'How effort works',
+    'Default effort level',
+    'Recommended effort levels',
+    'Effort with tool use',
+    'Effort with thinking',
+    'Best practices',
+  ],
+  'platform/thinking': [
+    'When to adjust thinking',
+    'What thinking does',
+    'Tune how much Claude thinks',
+    'Considerations',
+  ],
+  'platform/thinking-comparing-effort-levels': ['Result', 'What you’ll notice'],
+  'platform/thinking-adaptive': [
+    'When to adjust adaptive thinking',
+    'Use adaptive thinking',
+    'Set how readily Claude thinks',
+    'Steer thinking from the prompt',
+    'Best practices',
+    'Considerations',
+  ],
+  'platform/thinking-context-and-caching': ['Blocks kept by model', 'Prompt caching'],
+  'platform/choosing-a-model': [
+    'Establish key criteria',
+    'Option 1: Start efficiency-first',
+    'Option 2: Start capability-first',
+    'Decide whether to upgrade or change models',
+    'Combine models',
+  ],
+  'platform/models-overview': ['All models', 'Prompt and output performance'],
+  'platform/reduce-latency': [
+    '1. Choose the right model',
+    '2. Optimize prompt and output length',
+    '3. Stream responses',
+  ],
+  'platform/pricing': [
+    'Prompt caching',
+    'Fast mode pricing',
+    'Batch processing',
+    'Long context pricing',
+    'Cost optimization strategies',
+  ],
+  'platform/usage-cost-analytics-api': ['Quick start', 'How results are shaped', 'Usage endpoint'],
+  'platform/task-budgets': [
+    'When to use task budgets',
+    'Setting a task budget',
+    'How the budget countdown works',
+    'Measure your current usage',
+    'Interaction with other parameters',
+  ],
+  'platform/managed-agents-budgets': [
+    'Set a budget at session creation',
+    'How list cost is measured',
+    'Resume a session at its budget',
+    'Monitor spend',
+  ],
+  'platform/glossary': ['Context window', 'Latency', 'Temperature', 'TTFT (time to first token)'],
+  'platform/prompt-caching-overview': [
+    'How prompt caching works',
+    'Pricing',
+    'Prompts below the minimum',
+    'What invalidates the cache',
+    'Tracking cache performance',
+    'When to use the 1-hour cache',
+  ],
+  'platform/api-and-data-retention': [
+    'How Anthropic approaches data retention',
+    'Feature eligibility',
+  ],
+  'platform/develop-tests': [
+    'Common success criteria',
+    'Eval design principles',
+    'Grade your evaluations',
+  ],
+  'platform/optimizing-for-cost-and-intelligence': [
+    'Start here',
+    'Why caching comes first',
+    'Pick the cache duration',
+    'What breaks the cache',
+    'Batch work that can wait',
+    'Tune effort',
+    'Re-run failures at higher effort',
+    'Set budgets and output caps',
+    'Combine models',
+    'Measure on your own workload',
   ],
 };
 

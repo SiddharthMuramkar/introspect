@@ -22,6 +22,12 @@ lessons: []
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  # Position 1: ccdvf-effort-and-limits
+  #effort# - lessons/ccdvf-model-and-cost/ccdvf-effort-and-limits.yaml
+  # Position 2: ccdvf-choose-a-model
+  #model# - lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
+  # Position 3: ccdvf-find-the-cost
+  #cost# - lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
 widget_assets: []
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
@@ -67,6 +73,39 @@ widget_assets: []
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  # ccdvf-effort-and-limits
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_adaptive_bug.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_level_lab.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_max_tokens_lab.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_symptom_walk.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_1.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_1_twin.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_2_twin.yaml
+  #effort# - assets/ccdvf-model-and-cost/ccdvf_effort_quiz_3_twin.yaml
+  # ccdvf-choose-a-model
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_tier_start.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_limits_walk.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_finished_job_cost.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_defend_choice_lab.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_1.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_1_twin.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_2_twin.yaml
+  #model# - assets/ccdvf-model-and-cost/ccdvf_model_quiz_3_twin.yaml
+  # ccdvf-find-the-cost
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_bill_lines_check.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_fix_driver_lab.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_task_budget_lab.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_cache_saving_check.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_1.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_1_twin.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2_twin.yaml
+  #cost# - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3_twin.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
 shared_lessons: shared-lessons.yaml
 topic_tests: []

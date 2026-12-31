@@ -71,4 +71,49 @@ differences: []
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  #effort# - id: ccdvf-diff-fixed-thinking-budget
+  #effort#   domain_id: ccdvf-d5
+  #effort#   exam_objective: ccdvf-generation-mechanics-and-model-options
+  #effort#   situation: "Limiting thinking"
+  #effort#   exam_guide_says: "Model options include adaptive thinking."
+  #effort#   today_says: "From Claude 4.7, a fixed budget_tokens returns 400. Send adaptive thinking and steer it with effort."
+  #effort#   lesson_id: ccdvf-effort-and-limits
+  #effort#   lesson_title: "Give Claude enough room to think"
+  #effort#   beat_id: beat_1_adaptive_thinking
+  #effort#   step_number: 1
+  #effort#   doc_title: "Thinking configuration"
+  #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+  #effort#   doc_slug: platform/thinking-configuration
+  #effort#   checked_date: "2026-12-31"
+
+  #effort# - id: ccdvf-diff-effort-default
+  #effort#   domain_id: ccdvf-d5
+  #effort#   exam_objective: ccdvf-generation-mechanics-and-model-options
+  #effort#   situation: "Setting the effort"
+  #effort#   exam_guide_says: "Model options include effort levels."
+  #effort#   today_says: "Effort is a signal, not a limit. The default is medium on Opus 5.6, Sonnet 5.6 and Haiku 5.5, high on Fable 5.2."
+  #effort#   lesson_id: ccdvf-effort-and-limits
+  #effort#   lesson_title: "Give Claude enough room to think"
+  #effort#   beat_id: beat_2_effort_levels
+  #effort#   step_number: 2
+  #effort#   doc_title: "Effort"
+  #effort#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+  #effort#   doc_slug: platform/effort
+  #effort#   checked_date: "2026-12-31"
+
+  #cost# - id: ccdvf-diff-advisory-task-budget
+  #cost#   domain_id: ccdvf-d5
+  #cost#   exam_objective: ccdvf-cost-diagnosis-and-optimization
+  #cost#   situation: "Capping a long run"
+  #cost#   exam_guide_says: "Token budgets can cut cost."
+  #cost#   today_says: "A task budget (beta) only advises Claude. max_tokens cuts one reply. A Managed Agents session can have a dollar cap (beta)."
+  #cost#   lesson_id: ccdvf-find-the-cost
+  #cost#   lesson_title: "Find what makes the bill big, then fix that"
+  #cost#   beat_id: beat_3_long_run_budget
+  #cost#   step_number: 3
+  #cost#   doc_title: "Task budgets"
+  #cost#   doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+  #cost#   doc_slug: platform/task-budgets
+  #cost#   checked_date: "2026-12-31"
+
   # Topic 11: ccdvf-security (Keeping an app safe)

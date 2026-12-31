@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { getExamContract } from '@/lib/content/exam-contracts';
 import { LAB_CHANGED_ELSEWHERE_MESSAGE } from '@/lib/labs/shared/form';
 import {
   LEARNER_FACING_LIB_FILES,
@@ -11,11 +12,34 @@ import {
   extractLearnerStringsFromAssetYaml,
   extractLearnerStringsFromSyllabusYaml,
   extractUiStringsFromSource,
+  resolveCourseCopyRules,
   scanAllLearnerVisibleStrings,
   scanLessonYamlForBannedTerms,
 } from '../helpers/learner-copy-scanner';
-import { resolveSweepCourses } from '../helpers/course-registry';
+import {
+  CCAR_F_COURSE_SWEEP_ENTRY,
+  CCDV_F_COURSE_SWEEP_ENTRY,
+  DEMO_F_COURSE_SWEEP_ENTRY,
+  resolveSweepCourses,
+} from '../helpers/course-registry';
 import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
+
+function withTempRepo(
+  files: Record<string, string>,
+  fn: (repoRoot: string) => void
+): void {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-copy-scan-202-'));
+  try {
+    for (const [relPath, content] of Object.entries(files)) {
+      const absPath = path.join(tmpDir, relPath);
+      fs.mkdirSync(path.dirname(absPath), { recursive: true });
+      fs.writeFileSync(absPath, content, 'utf8');
+    }
+    fn(tmpDir);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
 
 /**
  * Ticket #64 AC 1 — App-wide learner-visible banned-string scanner.
@@ -425,23 +449,6 @@ describe('Ticket #202 — Split token-concept copy check (strict UI vs API-econo
     { text: 'Inspect the DAG layout.', expectedRule: 'DAG' },
   ];
 
-  function withTempRepo(
-    files: Record<string, string>,
-    fn: (repoRoot: string) => void
-  ): void {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-copy-scan-202-'));
-    try {
-      for (const [relPath, content] of Object.entries(files)) {
-        const absPath = path.join(tmpDir, relPath);
-        fs.mkdirSync(path.dirname(absPath), { recursive: true });
-        fs.writeFileSync(absPath, content, 'utf8');
-      }
-      fn(tmpDir);
-    } finally {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    }
-  }
-
   it('aligns TOKENS_AS_COST_RE with the API-economics rule (accepts API sizing/cost phrasing, rejects billing/quota/burn/$0/0 tokens)', () => {
     for (const allowed of [
       ...API_ECONOMICS_ALLOWED_PHRASES,
@@ -768,5 +775,138 @@ export function formatTutorCap(limit: number) {
     expect(
       extractedFormat.flatMap((entry) => checkLearnerStringForBannedTerms(entry))
     ).toContain('tokens-as-cost');
+  });
+});
+
+describe('Ticket #250 — bill and price copy on an exam that teaches API billing', () => {
+  const BILLING_PHRASES = [
+    'Claude Haiku 5.5 costs $0.10 for a million tokens of input.',
+    'The saving is $0.80 a day.',
+    'A cache read adds $0.05.',
+    'Thinking tokens billed as output are 80% of this bill.',
+    'Count the tokens spent on tries that failed.',
+    'The cache read line shows 0 tokens.',
+    'Find the token burn of the long run.',
+  ] as const;
+
+  /** A complete zero stays banned on every exam. */
+  const BARE_ZERO_PHRASES = [
+    'Step simulation ($0)',
+    'Back to $0 Results',
+    'This run costs $0.',
+    'Preview: $0.00',
+    'Step simulation ($0 tokens)',
+  ] as const;
+
+  const lessonYaml = (text: string) => `
+learner_title: "Read the bill"
+teaching_beats:
+  - beat_id: beat_1
+    learner:
+      title: "Read the bill"
+      explain: ${JSON.stringify(text)}
+`;
+  const assetYaml = (text: string) => `
+asset_id: billing_copy_check
+widget_kind: concept_check
+prompt: ${JSON.stringify(text)}
+`;
+  const syllabusYaml = (text: string) => `
+exam_domains:
+  - domain_id: d1
+    title: ${JSON.stringify(text)}
+topics: []
+`;
+
+  const EXAMS = [CCAR_F_COURSE_SWEEP_ENTRY, CCDV_F_COURSE_SWEEP_ENTRY, DEMO_F_COURSE_SWEEP_ENTRY];
+
+  it('takes the rule from the exam contract', () => {
+    expect(getExamContract('ccdv-f', '1.1').teachesApiBilling).toBe(true);
+    expect(getExamContract('ccar-f', '1.2').teachesApiBilling).toBeUndefined();
+    expect(getExamContract('demo-f', '1.0').teachesApiBilling).toBeUndefined();
+    expect(EXAMS.map((course) => resolveCourseCopyRules(course).tokenPolicy)).toEqual([
+      'api-economics',
+      'api-billing',
+      'api-economics',
+    ]);
+  });
+
+  it('tells a complete $0 from a decimal price', () => {
+    const rulesOf = (text: string) =>
+      checkLearnerStringForBannedTerms(
+        { text, followedByInterpolation: false },
+        { tokenPolicy: 'api-billing' }
+      );
+    for (const price of ['$0.80', '$0.05', '$0.125', '$0.10', 'from $0.50 to $2.50.']) {
+      expect(rulesOf(price), price).toEqual([]);
+    }
+    for (const zero of ['$0', '$0.', '$0, then', '$0.0', '$0.00', '($0)', '$0 or $0.80']) {
+      expect(rulesOf(zero), zero).toEqual(['$0']);
+    }
+  });
+
+  it.each(EXAMS)('scans a $examCode Lesson, widget and syllabus by its own contract', (course) => {
+    const billingAllowed = course.examCode === 'ccdv-f';
+    const scan = (text: string) => {
+      const byFile: Record<string, string[]> = {};
+      const files = {
+        [`${course.lessonsDirRel}/billing.yaml`]: lessonYaml(text),
+        [`${course.assetsDirRel}/billing.yaml`]: assetYaml(text),
+        [course.syllabusRelPath]: syllabusYaml(text),
+      };
+      withTempRepo(files, (repoRoot) => {
+        const result = scanAllLearnerVisibleStrings({ repoRoot, examCode: course.examCode });
+        expect(result.filesScanned).toBe(3);
+        for (const file of Object.keys(files)) {
+          byFile[file] = result.violations.filter((v) => v.file === file).map((v) => v.rule);
+        }
+      });
+      return Object.values(byFile);
+    };
+
+    for (const text of BILLING_PHRASES) {
+      for (const rules of scan(text)) {
+        if (billingAllowed) expect(rules, text).toEqual([]);
+        else expect(rules, text).toHaveLength(1);
+      }
+    }
+    for (const text of BARE_ZERO_PHRASES) {
+      for (const rules of scan(text)) expect(rules, text).toContain('$0');
+    }
+    for (const text of ['Failed to load A2UI surface', 'Covers Task Statement 1.1', 'Widget v1.0.0']) {
+      for (const rules of scan(text)) expect(rules, text).toHaveLength(1);
+    }
+  });
+
+  it('keeps each exam to its own rule when one run scans them all', () => {
+    const text = 'Thinking tokens billed as output add $0.80.';
+    withTempRepo(
+      Object.fromEntries(
+        EXAMS.flatMap((course) => [
+          [`${course.lessonsDirRel}/billing.yaml`, lessonYaml(text)],
+          [`${course.assetsDirRel}/billing.yaml`, assetYaml(text)],
+        ])
+      ),
+      (repoRoot) => {
+        const { violations } = scanAllLearnerVisibleStrings({ repoRoot, examCode: null });
+        const rulesUnder = (dir: string) =>
+          violations.filter((v) => v.file.startsWith(`${dir}/`)).map((v) => v.rule);
+        for (const course of EXAMS) {
+          const expected = course.examCode === 'ccdv-f' ? [] : ['$0', 'tokens-as-cost'];
+          expect(rulesUnder(course.lessonsDirRel), course.examCode).toEqual(expected);
+          expect(rulesUnder(course.assetsDirRel), course.examCode).toEqual(expected);
+        }
+      }
+    );
+  });
+
+  it('keeps the app interface strict on every exam', () => {
+    for (const text of [...BILLING_PHRASES.slice(0, 4), ...BARE_ZERO_PHRASES]) {
+      const [entry] = extractUiStringsFromSource(
+        'src/components/Bill.tsx',
+        `export const Bill = () => <p>{${JSON.stringify(text)}}</p>;`
+      );
+      expect(checkLearnerStringForBannedTerms(entry), text).not.toEqual([]);
+    }
   });
 });

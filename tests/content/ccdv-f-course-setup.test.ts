@@ -300,6 +300,126 @@ const GOLDEN_QUERIES = [
     ['platform/troubleshooting-tool-use'],
     'tool_result',
   ],
+  [
+    'ccdvf_t10_q01_thinking_types_by_model',
+    'Which models return a 400 error for thinking type enabled with budget_tokens or for disabled?',
+    ['platform/thinking-configuration'],
+    '400',
+  ],
+  [
+    'ccdvf_t10_q02_empty_answer_after_thinking',
+    'Why does the response stop before the answer is done when thinking uses all of max_tokens?',
+    ['platform/thinking-troubleshooting'],
+    'max_tokens',
+  ],
+  [
+    'ccdvf_t10_q03_effort_levels_default',
+    'Which effort levels exist from low to max, and is effort a strict token budget or a signal?',
+    ['platform/effort'],
+    'xhigh',
+  ],
+  [
+    'ccdvf_t10_q04_thinking_block_before_answer',
+    'What is a thinking block, and how do I return it unchanged with a tool result?',
+    ['platform/thinking'],
+    'thinking',
+  ],
+  [
+    'ccdvf_t10_q05_compare_effort_runs',
+    'How do thinking_tokens change when I loop over the effort levels with the same question?',
+    ['platform/thinking-comparing-effort-levels'],
+    'thinking_tokens',
+  ],
+  [
+    'ccdvf_t10_q06_adaptive_skips_easy',
+    'When does adaptive thinking skip the thinking block on an easy request?',
+    ['platform/thinking-adaptive'],
+    'adaptive',
+  ],
+  [
+    'ccdvf_t10_q07_thinking_billed_as_output',
+    'Does thinking from the current request count toward max_tokens and the context window, and is it billed as output?',
+    ['platform/thinking-context-and-caching'],
+    'output',
+  ],
+  [
+    'ccdvf_t10_q08_model_selection_matrix',
+    'Which model should I start with, efficiency-first or capability-first?',
+    ['platform/choosing-a-model'],
+    'Haiku',
+  ],
+  [
+    'ccdvf_t10_q09_models_comparative_latency',
+    'How do the latest models compare on comparative latency, price, context window, and retirement date?',
+    ['platform/models-overview'],
+    'latency',
+  ],
+  [
+    'ccdvf_t10_q10_time_to_first_token',
+    'What is the difference between baseline latency and time to first token (TTFT)?',
+    ['platform/reduce-latency', 'platform/glossary'],
+    'TTFT',
+  ],
+  [
+    'ccdvf_t10_q11_price_per_token_type',
+    'What are the prices per MTok for base input, cache writes, cache hits, and output tokens, and the batch discount?',
+    ['platform/pricing'],
+    'cache',
+  ],
+  [
+    'ccdvf_t10_q12_cost_by_token_type',
+    'How do I group a usage and cost report by model, cost type, and token type?',
+    ['platform/usage-cost-analytics-api'],
+    'token_type',
+  ],
+  [
+    'ccdvf_t10_q13_task_budget_advisory',
+    'Is a task budget a hard cap or an advisory hint across the full agentic loop?',
+    ['platform/task-budgets'],
+    'advisory',
+  ],
+  [
+    'ccdvf_t10_q14_session_dollar_cap',
+    'How does a Managed Agents session budget stop at a hard dollar cap with budget_reached?',
+    ['platform/managed-agents-budgets'],
+    'budget_reached',
+  ],
+  [
+    'ccdvf_t10_q15_glossary_tokens',
+    'How does the glossary define tokens, temperature, and latency?',
+    ['platform/glossary'],
+    'tokens',
+  ],
+  [
+    'ccdvf_t10_q16_cache_ttl_choice',
+    'When does the 1-hour cache duration pay off compared with the 5-minute cache?',
+    ['platform/prompt-caching-overview', 'platform/pricing'],
+    '1-hour',
+  ],
+  [
+    'ccdvf_t10_q17_covered_models_retention',
+    'Which Covered Models require 30-day data retention instead of zero data retention?',
+    ['platform/api-and-data-retention'],
+    '30-day',
+  ],
+  [
+    'ccdvf_t10_q18_api_version_sampling',
+    'What happens to temperature, top_p, and top_k in API version 2026-10-21?',
+    ['platform/api-migration-2026-10-21', 'platform/thinking-configuration'],
+    'temperature',
+  ],
+  [
+    'ccdvf_t10_q19_measure_own_test_set',
+    'How do I define measurable success criteria and build an evaluation before I choose a model?',
+    ['platform/develop-tests'],
+    'success criteria',
+  ],
+  [
+    'ccdvf_t10_q20_cost_per_task',
+    'How do I compare models on cost per task, with failed runs included?',
+    ['platform/optimizing-for-cost-and-intelligence'],
+    'cost per task',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -408,7 +528,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+  it('seeds the server-only corpus manifest with 44 pages and 47 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -466,6 +586,71 @@ describe('Developer Foundations contract (#232)', () => {
       [
         'platform/troubleshooting-tool-use',
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
+      ],
+      [
+        'platform/thinking-configuration',
+        'https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration',
+      ],
+      [
+        'platform/thinking-troubleshooting',
+        'https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting',
+      ],
+      ['platform/effort', 'https://platform.claude.com/docs/en/build-with-claude/effort'],
+      ['platform/thinking', 'https://platform.claude.com/docs/en/build-with-claude/thinking'],
+      [
+        'platform/thinking-comparing-effort-levels',
+        'https://platform.claude.com/docs/en/build-with-claude/thinking/examples/comparing-effort-levels',
+      ],
+      [
+        'platform/thinking-adaptive',
+        'https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive',
+      ],
+      [
+        'platform/thinking-context-and-caching',
+        'https://platform.claude.com/docs/en/build-with-claude/thinking/reference/context-and-caching',
+      ],
+      [
+        'platform/choosing-a-model',
+        'https://platform.claude.com/docs/en/about-claude/models/choosing-a-model',
+      ],
+      ['platform/models-overview', 'https://platform.claude.com/docs/en/models/overview'],
+      [
+        'platform/reduce-latency',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency',
+      ],
+      ['platform/pricing', 'https://platform.claude.com/docs/en/about-claude/pricing'],
+      [
+        'platform/usage-cost-analytics-api',
+        'https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api',
+      ],
+      [
+        'platform/task-budgets',
+        'https://platform.claude.com/docs/en/build-with-claude/task-budgets',
+      ],
+      [
+        'platform/managed-agents-budgets',
+        'https://platform.claude.com/docs/en/managed-agents/budgets',
+      ],
+      ['platform/glossary', 'https://platform.claude.com/docs/en/about-claude/glossary'],
+      [
+        'platform/prompt-caching-overview',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-caching',
+      ],
+      [
+        'platform/api-and-data-retention',
+        'https://platform.claude.com/docs/en/manage-claude/api-and-data-retention',
+      ],
+      [
+        'platform/api-migration-2026-10-21',
+        'https://platform.claude.com/docs/en/api/migration-2026-10-21',
+      ],
+      [
+        'platform/develop-tests',
+        'https://platform.claude.com/docs/en/test-and-evaluate/develop-tests',
+      ],
+      [
+        'platform/optimizing-for-cost-and-intelligence',
+        'https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence',
       ],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
