@@ -348,10 +348,15 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
 const padding = (heading: string) => `Made-up text for the section "${heading}". `.repeat(12);
 
 function buildDocMarkdown(docSlug: string): string {
-  const sections = (CITABLE_HEADINGS[docSlug] ?? []).map(
-    (heading) => `## ${heading}\n\n${padding(heading)}\n`
-  );
-  return [`${CORE_DOC_MARKDOWN[docSlug]}\n${padding(docSlug)}\n`, ...sections].join('\n');
+  // Two sections with one heading would get two different section keys, so a cited heading that the
+  // page already has (its title too) isn't added again. Every section gets its own padding.
+  const sections = CORE_DOC_MARKDOWN[docSlug].trimEnd().split(/\n(?=## )/);
+  const headingOf = (section: string) => section.split('\n', 1)[0].replace(/^#+ /, '');
+  const present = new Set(sections.map((section) => headingOf(section).toLowerCase()));
+  for (const heading of CITABLE_HEADINGS[docSlug] ?? []) {
+    if (!present.has(heading.toLowerCase())) sections.push(`## ${heading}`);
+  }
+  return sections.map((section) => `${section}\n\n${padding(headingOf(section))}\n`).join('\n');
 }
 
 /**
