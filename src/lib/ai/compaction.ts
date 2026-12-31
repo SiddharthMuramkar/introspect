@@ -1029,11 +1029,22 @@ export function buildDebriefImmutableSystemPrompt(params: {
   hasScenarios?: boolean;
 }): string {
   const { debriefSummary, preloadedItems } = params;
+  const hasMultipleResponseQuestions =
+    debriefSummary.itemChips.some(
+      (chip) => typeof chip.pickCount === 'number' && chip.pickCount > 1
+    ) ||
+    preloadedItems.some(
+      (item) => typeof item.pickCount === 'number' && item.pickCount > 1
+    );
   const debriefPromptOptions = {
     ...(params.exam !== undefined ? { exam: params.exam } : {}),
     ...(params.skillTitlesById !== undefined ? { skillTitlesById: params.skillTitlesById } : {}),
     ...(params.timeLimitMinutes !== undefined ? { timeLimitMinutes: params.timeLimitMinutes } : {}),
     ...(params.hasScenarios !== undefined ? { hasScenarios: params.hasScenarios } : {}),
+  };
+  const debriefReplyRulesOptions = {
+    ...debriefPromptOptions,
+    ...(hasMultipleResponseQuestions ? { hasMultipleResponseQuestions: true } : {}),
   };
   const sourcesOptions =
     params.exam !== undefined || params.sources
@@ -1050,7 +1061,7 @@ ${mockExamSummaryBlock(debriefSummary, debriefPromptOptions)}
 
 ${trustBoundarySection()}
 
-${debriefReplyRulesSection(debriefSummary.formKind === 'mock_exam', debriefPromptOptions)}
+${debriefReplyRulesSection(debriefSummary.formKind === 'mock_exam', debriefReplyRulesOptions)}
 
 ${examObjectiveBreakdownSection(debriefSummary, debriefPromptOptions)}
 
