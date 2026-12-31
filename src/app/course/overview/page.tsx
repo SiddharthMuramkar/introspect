@@ -22,6 +22,7 @@ import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import {
   CourseOverviewView,
   type CourseOverviewObjective,
@@ -65,6 +66,7 @@ export default async function CourseOverviewPage(props?: {
     showExamParam,
     guestLessonId,
     sharedLessonIds,
+    openCourseOptions,
   } = await withExamVisibilityCache(async () => {
     let examCtx: ExamContext | null = null;
     let openExamList: ExamContext[] | undefined;
@@ -143,6 +145,7 @@ export default async function CourseOverviewPage(props?: {
       showExamParam: includeExamParam,
       guestLessonId: resolvedGuestLessonId,
       sharedLessonIds: [...loadedSharedLessonIds],
+      openCourseOptions: toTopNavExamOptions(openExamList),
     };
   });
 
@@ -173,6 +176,7 @@ export default async function CourseOverviewPage(props?: {
       learnerEmail={learner?.email ?? null}
       examCode={resolvedExamCode}
       showExamParam={showExamParam}
+      openExams={openCourseOptions}
       guestLessonId={guestLessonId}
       sharedLessonIds={sharedLessonIds}
       primaryAction={

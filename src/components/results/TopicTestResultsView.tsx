@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { ResultsBreakdownScore } from './ResultsBreakdownScore';
 import {
@@ -44,6 +44,7 @@ export interface TopicTestResultsViewProps {
   examCode?: ExamCode | null;
   showExamParam?: boolean;
   isCourseOpen?: boolean;
+  openExams?: readonly TopNavExamOption[];
   /** Optional server-provided Fix Round summary for eligible Topic Tests. */
   fixRoundSummary?: TopicTestFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
@@ -145,6 +146,7 @@ export function TopicTestResultsView({
   examCode = null,
   showExamParam = false,
   isCourseOpen: isCourseOpenProp,
+  openExams,
   fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
@@ -339,6 +341,7 @@ export function TopicTestResultsView({
         learnerEmail={learnerEmail}
         examCode={resolvedExam}
         showExamParam={effectiveShowExamParam}
+        openExams={openExams}
       />
 
       <main

@@ -2625,7 +2625,7 @@ export async function loadPersistedReleaseForGates(
            ) t
        ), '[]'::json) AS task_statements,
        COALESCE((
-         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC)
+         SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.topic_id ASC)
            FROM (
              SELECT topic_id, domain_id, title, summary, display_order
                FROM topics

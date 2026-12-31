@@ -32,6 +32,10 @@ import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { isNeonOutageError } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import {
+  toTopNavExamOptions,
+  type TopNavExamOption,
+} from '@/components/chrome/top-nav-exam-options';
 import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
 
 export const dynamic = 'force-dynamic';
@@ -215,6 +219,7 @@ export default async function LessonPage(props: {
   let isSharedLesson = false;
   let isVisitorFirstLesson = false;
   let lessonExists = true;
+  let openCourseOptions: TopNavExamOption[] = [];
 
   if (!learner) {
     if (!isStaticGuestLessonCandidate(lessonId)) {
@@ -271,6 +276,7 @@ export default async function LessonPage(props: {
           openExams(learner, pool),
           openExamsForLesson(learner, lessonId, pool),
         ]);
+        openCourseOptions = toTopNavExamOptions(openCourses);
         const resolved = resolveSharedLessonExam({
           viewer: learner,
           lessonOpenCourses: lessonMeta.openCourses,
@@ -322,6 +328,7 @@ export default async function LessonPage(props: {
       initialFromLookup={initialFromLookup}
       initialExam={resolvedExam}
       showExamParam={showExamParam}
+      openExams={openCourseOptions}
       isSharedLesson={isSharedLesson}
       isVisitorFirstLesson={isVisitorFirstLesson}
     />

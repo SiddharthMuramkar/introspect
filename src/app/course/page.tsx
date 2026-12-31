@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import {
   resolvePageExam,
   validateRegisteredExamParam,
@@ -53,32 +54,34 @@ export default async function CourseHomePage(props?: {
   const pool = await getDbPool();
   const cookieStore = await cookies();
   const calendarCtx = readCalendarContextFromCookies(cookieStore);
-  const { data, resolvedExamCode, showExamParam } = await withExamVisibilityCache(
-    async () => {
-      const openExamList = await openExams(learner, pool);
-      const resolved = resolvePageExam({
-        viewer: learner,
-        openCourses: openExamList,
-        queryExam: requestedExam,
-      });
-      const examCtx = resolved?.exam ?? null;
-      const includeExamParam =
-        resolved?.showExamParam ?? shouldShowExamParam(openExamList.length);
-      const homeData = await getCourseHomeForLearner(pool, learner.learnerId, {
-        calendarCtx,
-        ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
-        openExams: openExamList,
-        viewer: learner,
-        requestedOpenExam: resolved?.source === 'query',
-        includeExamParam,
-      });
-      return {
-        data: homeData,
-        resolvedExamCode: examCtx?.examCode ?? 'ccar-f',
-        showExamParam: includeExamParam,
-      };
-    }
-  );
+  const { data, resolvedExamCode, showExamParam, openCourseOptions } =
+    await withExamVisibilityCache(
+      async () => {
+        const openExamList = await openExams(learner, pool);
+        const resolved = resolvePageExam({
+          viewer: learner,
+          openCourses: openExamList,
+          queryExam: requestedExam,
+        });
+        const examCtx = resolved?.exam ?? null;
+        const includeExamParam =
+          resolved?.showExamParam ?? shouldShowExamParam(openExamList.length);
+        const homeData = await getCourseHomeForLearner(pool, learner.learnerId, {
+          calendarCtx,
+          ...(examCtx ? { releaseId: examCtx.releaseId, examCode: examCtx.examCode } : {}),
+          openExams: openExamList,
+          viewer: learner,
+          requestedOpenExam: resolved?.source === 'query',
+          includeExamParam,
+        });
+        return {
+          data: homeData,
+          resolvedExamCode: examCtx?.examCode ?? 'ccar-f',
+          showExamParam: includeExamParam,
+          openCourseOptions: toTopNavExamOptions(openExamList),
+        };
+      }
+    );
 
   const renderId = crypto.randomUUID();
   return (
@@ -89,6 +92,7 @@ export default async function CourseHomePage(props?: {
         learnerEmail={learner.email}
         examId={resolvedExamCode}
         showExamParam={showExamParam}
+        openExams={openCourseOptions}
       />
     </>
   );

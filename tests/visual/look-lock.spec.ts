@@ -26,6 +26,7 @@ import {
   resolveVisualDbUrl,
   runRegisteredFrozenSamples,
   seedLookLockCourse,
+  seedLookLockDemoFCourse,
   signInVisualLearner,
 } from './helpers';
 import { captureFrozenLabs } from './frozen-labs';
@@ -251,7 +252,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 132 canonical screenshots and runtime design geometry', async ({
+  test(`captures all ${LOOK_LOCK_SCREENSHOT_NAMES.length} canonical screenshots and runtime design geometry`, async ({
     page,
     browser,
   }, testInfo) => {
@@ -2680,7 +2681,74 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 132 canonical screenshots exist for this viewport
+    // =========================================================================
+    // Phase 2 (#223): Two-course Home & #account-menu switcher using frozen demo-f
+    // =========================================================================
+    await configureVisualAdapters(page, { reset: true, fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    const phase2Pool = new Pool({ connectionString: dbUrl });
+    try {
+      await seedLookLockDemoFCourse(dbUrl);
+
+      // 1. Unauthenticated visitor on `/` with no `introspect-exam` cookie
+      await page.context().clearCookies();
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Get ready for your Claude certification exam'
+      );
+      await expect(page.locator('#domains-heading')).toHaveText('Pick your exam');
+      await expect(page.getByTestId('home-exam-link-ccar-f')).toContainText(
+        'Claude Certified Architect – Foundations'
+      );
+      await expect(page.getByTestId('home-exam-link-demo-f')).toContainText(
+        'Claude Certified Demo – Foundations'
+      );
+      await expect(page.getByRole('link', { name: 'Pick your exam' })).toHaveAttribute(
+        'href',
+        '#domains-heading'
+      );
+      await captureFullPage(page, captureDir, viewportId, 'landing-two-courses');
+
+      // 2. Signed in as Phase 1's `visual_new_${viewportId}` learner account
+      await signInVisualLearner(page, {
+        workosUserId: `visual_new_${viewportId}`,
+        email: 'visual-learner@example.com',
+      });
+      await phase2Pool.query(
+        `UPDATE learners
+            SET chosen_exam_id = NULL
+          WHERE workos_user_id = $1`,
+        [`visual_new_${viewportId}`]
+      );
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Get ready for your Claude certification exam'
+      );
+      await expect(
+        page.getByText("You're on Architect – Foundations. Pick another one to switch.")
+      ).toBeVisible();
+      await captureFullPage(page, captureDir, viewportId, 'landing-signed-in-two-courses');
+
+      // 3. Same signed-in account on `/` with `#account-menu` open
+      await page.getByRole('button', { name: 'Account menu' }).click();
+      const accountMenu = page.getByTestId('account-menu');
+      await expect(accountMenu).toBeVisible();
+      const examGroup = accountMenu.getByRole('group', { name: 'Your exam' });
+      await expect(examGroup).toBeVisible();
+      await expect(
+        examGroup.getByRole('button', { name: 'Architect – Foundations' })
+      ).toHaveAttribute('aria-current', 'true');
+      await expect(
+        examGroup.getByRole('button', { name: 'Demo – Foundations' })
+      ).not.toHaveAttribute('aria-current', 'true');
+      await captureViewportPage(page, captureDir, viewportId, 'account-menu-two-courses');
+    } finally {
+      await phase2Pool.query(`DELETE FROM active_release WHERE singleton_id = 90`).catch(() => {});
+      await phase2Pool.end();
+    }
+
+    // Verify every canonical screenshot in LOOK_LOCK_SCREENSHOT_NAMES exists for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

@@ -1,14 +1,19 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  LOOK_LOCK_BASELINES_REL_DIR,
   LOOK_LOCK_SCREENSHOT_NAMES,
   LOOK_LOCK_VIEWPORTS,
   assertLinuxX64ForScreenshots,
 } from '@/lib/look-lock/manifest';
 
+const REPO_ROOT = process.cwd();
+
 describe('Look-lock manifest and Linux x64 host guard', () => {
-  it('defines all 132 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
-    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(132);
-    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(132);
+  it('defines unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990) with committed baseline PNGs', () => {
+    expect(LOOK_LOCK_SCREENSHOT_NAMES.length).toBeGreaterThan(0);
+    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(LOOK_LOCK_SCREENSHOT_NAMES.length);
     for (const name of [
       'lesson-quiz-done',
       'course-test-failed',
@@ -79,6 +84,9 @@ describe('Look-lock manifest and Linux x64 host guard', () => {
       'about-exam-words',
       'about-exam-differences',
       'test-results-difference',
+      'landing-two-courses',
+      'landing-signed-in-two-courses',
+      'account-menu-two-courses',
     ]) {
       expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain(name);
     }
@@ -86,6 +94,15 @@ describe('Look-lock manifest and Linux x64 host guard', () => {
       { id: '1512x850', width: 1512, height: 850 },
       { id: '1728x990', width: 1728, height: 990 },
     ]);
+
+    for (const vp of LOOK_LOCK_VIEWPORTS) {
+      const vpDir = path.join(REPO_ROOT, LOOK_LOCK_BASELINES_REL_DIR, vp.id);
+      for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
+        const pngPath = path.join(vpDir, `${name}.png`);
+        expect(fs.existsSync(pngPath), `Missing baseline ${vp.id}/${name}.png`).toBe(true);
+        expect(fs.statSync(pngPath).size, `Empty baseline ${vp.id}/${name}.png`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('refuses direct macOS and non-linux-x64 screenshot runs while allowing linux/x64', () => {

@@ -832,8 +832,12 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (pinned t
     expect(html).toContain('Back to course');
     expect(html).toContain('href="/course?exam=demo-f"');
     expect(html).toContain(learner.email!);
-    expect(html.toLowerCase()).not.toContain('architect');
-    expect(html.toLowerCase()).not.toContain('ccar-f');
+    // Conflict body (<main>) never names the other exam; #account-menu carries the #223 open-exam switcher.
+    const mainMatch = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+    expect(mainMatch).not.toBeNull();
+    expect(mainMatch![0].toLowerCase()).not.toContain('architect');
+    expect(mainMatch![0].toLowerCase()).not.toContain('ccar-f');
+    expect(html).toContain('aria-label="Your exam"');
 
     // 4. Also verify rollback when hitting recall_daily_sessions_learner_id_local_date_key specifically
     //    (after dropping ONLY uq_tutor_sessions_learner_recall_date on this isolated pre-#219 test DB):

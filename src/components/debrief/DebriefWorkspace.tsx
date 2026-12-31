@@ -93,7 +93,7 @@ import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
@@ -218,6 +218,7 @@ export interface DebriefWorkspaceProps {
   examCode?: ExamCode | null;
   showExamParam?: boolean;
   isCourseOpen?: boolean;
+  openExams?: readonly TopNavExamOption[];
   initialFocusItemPosition?: number | null;
   stillWorkingDelayMs?: number;
 }
@@ -228,6 +229,7 @@ export function DebriefWorkspace({
   examCode = null,
   showExamParam = false,
   isCourseOpen = true,
+  openExams,
   initialFocusItemPosition = null,
   stillWorkingDelayMs = 10_000,
 }: DebriefWorkspaceProps) {
@@ -3397,6 +3399,7 @@ export function DebriefWorkspace({
             learnerEmail={learnerEmail}
             examCode={examCode}
             showExamParam={effectiveShowExamParam}
+            openExams={openExams}
           />
         </div>
 
