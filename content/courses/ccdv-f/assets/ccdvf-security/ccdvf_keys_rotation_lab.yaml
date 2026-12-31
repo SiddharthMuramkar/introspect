@@ -68,7 +68,7 @@ lab:
       outcomes:
         - when: { leaked_first: disable_old }
           right: true
-          text: "The copy outside stops working. Your site waits for a new key. You can still check who used the old key, and then you delete it."
+          text: "The copy outside stops working. Your site waits for a new key. Check that no other program of yours needs the old key, and then delete it."
         - when: { leaked_first: delete_old }
           right: true
           text: "The copy outside stops working, and nobody can turn it on again. Your site waits for a new key."

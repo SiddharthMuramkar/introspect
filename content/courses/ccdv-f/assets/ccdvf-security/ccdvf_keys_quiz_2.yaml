@@ -52,8 +52,8 @@ server_only:
       is about all of them.
   explanation_summary: >-
     Ask what the program does. If it calls Claude, it needs a Developer API key scoped to its
-    workspace. If it manages the organization or reads its usage, an Admin API key fits, and no
-    app gets that key.
+    workspace. If it manages the organization or reads its usage, an Admin API key fits. An app
+    that calls Claude never needs that key.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/admin-api-keys"

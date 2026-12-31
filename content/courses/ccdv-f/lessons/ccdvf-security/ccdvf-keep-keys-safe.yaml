@@ -136,7 +136,7 @@ teaching_beats:
     learner:
       title: "Give each place its own key"
       explain: |
-        Your company's account is called an **organization**. You manage it on a website, the **Claude Console**. There you can split it into **workspaces**. Each one has its own keys, files, Message Batches and Skills, and its own limits for spending and for requests.
+        Your company's account is called an **organization**. You manage it on a website, the **Claude Console**. There you can split it into **workspaces**. Each one has its own keys, files, Message Batches and Skills, and you can set limits for its spending and its requests.
 
         There are two kinds of key:
 

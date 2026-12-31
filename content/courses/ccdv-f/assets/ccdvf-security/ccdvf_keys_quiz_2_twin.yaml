@@ -20,13 +20,13 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   This program also makes a monthly report, but it gets its text from Claude. Ask which API it
-  calls. Then use the last sentence of the question to decide between a new key and the chat's
-  key.
+  calls. Then use the museum's wish for two spend limits to decide between a new key and the
+  chat's key.
 prompt_markdown: >-
   A museum has a program for its monthly report. It sends the visitors' comments to Claude and
   gets a one-page summary back. A developer gave it a new Admin API key, and the API refuses
-  each request. The museum also has a web chat with a key of its own. The two programs must not
-  use up each other's limits. What should the developer do?
+  each request. The museum also has a web chat with a key of its own, and wants to set a separate
+  spend limit for each of the two programs. What should the developer do?
 options:
   - option_id: opt_h2t6x9gk
     label: "Keep the Admin API key, and ask an admin to give it the right to send messages to Claude"
@@ -44,13 +44,13 @@ server_only:
       There is no such right to give. An Admin API key manages the organization and can't call
       Claude.
     opt_w8c3j5pn: >-
-      The summary would work, but both programs would spend from the same limits. That is what
-      the museum doesn't want.
+      The summary would work, but a spend limit belongs to a workspace, so both programs would
+      share one. The museum wants two.
     opt_b7r9d4mz: >-
       A second Admin API key has the same problem as the first one: it can't call Claude.
     opt_v4y5s8qf: >-
-      The program calls Claude, so it needs a Developer API key. In its own workspace it also
-      has its own limits, so it can't stop the web chat.
+      The program calls Claude, so it needs a Developer API key. And a spend limit belongs to a
+      workspace, so with two workspaces the museum can set two limits.
   explanation_summary: >-
     The word "report" doesn't decide which key you need. This program calls Claude, so it needs
     a key scoped to a workspace. A program that reads the organization's usage is a job for an
