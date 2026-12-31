@@ -1,3 +1,4 @@
+import { parseExamOption } from '../lib/exam-cli';
 import { addUsage, GRADER_EFFORT, NO_USAGE } from './grader';
 import type { Agreement } from './regrade';
 import type { RunItem } from './run-files';
@@ -176,7 +177,9 @@ export function renderReport(params: {
   const usage = [...run.grades.values()].reduce((sum, grade) => addUsage(sum, grade.usage), NO_USAGE);
   const tokens = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
   const cost = info.tutorCostMicrousd === null ? null : info.tutorCostMicrousd / 1e6;
+  const exam = parseExamOption(info.exam);
   add(
+    `- Exam: \`${exam}\`.`,
     `- Started ${info.startedAt}, commit ${info.git.commit.slice(0, 7)}${info.git.dirty ? ' with uncommitted changes' : ''}. ` +
       `Machine load ${load(info.machineLoad.start)} at the start and ${load(info.machineLoad.end)} at the end.`,
     info.control

@@ -11,6 +11,12 @@ import { fetchCoreLessonSources, searchDocs, type RetrievedChunk } from '@/lib/p
 import { setPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, DEFAULT_LOCAL_TEST_POSTGRES_URL } from '../../tests/helpers/pg-test-db';
 import { sha256, writeJsonAtomic } from '../lib/eval-run';
+import {
+  UnregisteredEvalSetError,
+  parseExamOption,
+  resolveActiveReleaseRowForExam,
+  resolveScriptPublicDirForExam,
+} from '../lib/exam-cli';
 import { APP_ORIGIN, askTutor, openVisit, type OpenVisit } from './ask';
 import { cases, widgetQuestions } from './cases';
 import { guardOutgoing } from './outgoing-guard';
@@ -28,6 +34,8 @@ export const LEARNERS_AT_ONCE = 1;
 const LESSONS_OPENED_AT_ONCE = 4;
 
 export interface CollectOptions {
+  /** Exam code (defaults to `'ccar-f'`). Non-`ccar-f` fails loudly until registered. */
+  exam?: string;
   /** Run folder. Defaults to a new folder outside the repository. */
   out?: string;
   namespace: string;
@@ -96,6 +104,14 @@ function requireLocalPostgres() {
 }
 
 export async function collect(options: CollectOptions, index: PineconeTestAdapter): Promise<{ out: string; run: RunInfo; sources: SourcesFile }> {
+  const exam = parseExamOption(options.exam);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'beginner',
+      'Only "ccar-f" currently has a registered beginner evaluation set.'
+    );
+  }
   requireLocalPostgres();
   const learnersAtOnce = options.learnersAtOnce ?? LEARNERS_AT_ONCE;
   if (!Number.isInteger(learnersAtOnce) || learnersAtOnce < 1) throw new Error('--learners must be a whole number of at least 1.');
@@ -116,7 +132,7 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
 
   const hasWidgets = options.widgetQuestionsOnly || (!options.sourcesOnly && (options.includeWidgetQuestions ?? true));
   const run: RunInfo = {
-    runId: path.basename(out), startedAt, finishedAt: null, git,
+    runId: path.basename(out), exam, startedAt, finishedAt: null, git,
     questionsSha256: sha256(cases), namespace: options.namespace, learnersAtOnce,
     machineLoad: { start: loadavg(), end: null },
     tutorCostMicrousd: null, attemptsAtFullReservation: null,
@@ -134,15 +150,17 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     setPineconeAdapter(adapter);
     await runMigrations({ connectionString: db.connectionString });
     const releaseId = 'beginner-test';
+    const contentDir = resolveScriptPublicDirForExam(exam, options.contentDir);
     await publishRelease({
-      dir: options.contentDir ?? 'content', privateDir: options.privateDir, releaseId, namespace: options.namespace,
+      dir: contentDir, privateDir: options.privateDir, exam, releaseId, namespace: options.namespace,
       databaseUrl: db.connectionString, releaseProfile: 'fixture_slice', requireApprovals: false,
       withStepSources: options.withStepSources ?? true,
     });
     // `activateRelease` insists on approvals, which edited Lessons do not have yet. This database is this run's own.
+    const activeRow = resolveActiveReleaseRowForExam(exam);
     await dbQuery(
-      `INSERT INTO active_release (singleton_id, content_release_id, pinecone_namespace) VALUES (1, $1, $2)`,
-      [releaseId, options.namespace]
+      `INSERT INTO active_release (singleton_id, exam_id, content_release_id, pinecone_namespace, live_since) VALUES ($1, $2, $3, $4, NOW())`,
+      [activeRow.singletonId, activeRow.examId, releaseId, options.namespace]
     );
     await dbQuery(`UPDATE content_releases SET status = 'published' WHERE id = $1`, [releaseId]);
 
@@ -152,7 +170,7 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     const pool = await getDbPool();
     let saving = Promise.resolve();
     await inParallel(visits, LESSONS_OPENED_AT_ONCE, async (visit, position) => {
-      opened[position] = await openVisit(visit);
+      opened[position] = await openVisit(visit, { exam });
       if (visit.items[0].part !== 'question') return;
       const right = cases.questions.find(q => q.id === visit.items[0].caseId)!.passages;
       const beatId = opened[position].session.beats?.[visit.step - 1]?.beatId;
@@ -197,7 +215,7 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
 
     // Loading code and opening connections would slow the first replies, so one unsaved round goes first.
     await inParallel(visits.slice(0, learnersAtOnce), learnersAtOnce, async visit => {
-      await askTutor(await openVisit(visit), visit.items[0], passageText);
+      await askTutor(await openVisit(visit, { exam }), visit.items[0], passageText);
     });
     await inParallel(opened, learnersAtOnce, async visit => {
       for (const item of visit.items) {
@@ -222,6 +240,14 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
 
 /** A run against the live, shared document index and the real Tutor model. Returns the run folder. */
 export async function collectLive(options: CollectOptions): Promise<string> {
+  const exam = parseExamOption(options.exam);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'beginner',
+      'Only "ccar-f" currently has a registered beginner evaluation set.'
+    );
+  }
   requireLocalPostgres();
   const indexHost = process.env.PINECONE_INDEX_HOST;
   if (!process.env.PINECONE_API_KEY || !indexHost) throw new Error('Set PINECONE_API_KEY and PINECONE_INDEX_HOST for read access.');

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadEnvKeys } from './lib/env-file';
+import { parseExamOption } from './lib/exam-cli';
 import { SecretScrubber, createPasswordAuthProvider, isLoopbackPreviewUrl } from './lib/preview-harness';
 import { openViewBrowser, signInWithPassword } from './lib/staging-check/browser';
 import { MIN_LEARNERS, buildPlan, planHash } from './lib/staging-check/plan';
@@ -26,8 +27,9 @@ const HELP = `Usage: pnpm exec tsx scripts/staging-ultra-check.ts <plan|run|repo
 
 Measures Staging with TUTOR_ULTRA_ENABLED off and on (docs/staging.md, section 7).
 
-  plan                                  Show how many messages each Learner sends. Sends nothing
+  plan [--exam <code>]                  Show how many messages each Learner sends. Sends nothing
   run --ultra <off|on> --learners <1-7> --out <run.jsonl>
+      --exam <code>                     Exam code to target (default: ccar-f)
       --env-file <path>                 Holds WORKOS_CLIENT_ID and WORKOS_API_KEY. Repeat it for a
                                         second file with VERCEL_PROTECTION_BYPASS
       --learners-file <path>            Default ${DEFAULT_LEARNERS_FILE}
@@ -54,6 +56,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       'base-url': { type: 'string', default: STAGING_ORIGIN },
+      exam: { type: 'string' },
       ultra: { type: 'string' },
       learners: { type: 'string', default: '' },
       out: { type: 'string' },
@@ -70,9 +73,11 @@ async function main(): Promise<void> {
     return;
   }
 
+  const exam = parseExamOption(values.exam);
+
   if (command === 'plan') {
-    const plan = buildPlan(MIN_LEARNERS);
-    console.log(`Plan ${planHash(plan)}: ${plan.flat().length} messages`);
+    const plan = buildPlan(MIN_LEARNERS, { exam });
+    console.log(`Exam ${exam} — Plan ${planHash(plan)}: ${plan.flat().length} messages`);
     plan.forEach((turns, i) => {
       const count = (kind: string) => turns.filter((t) => t.kind === kind).length;
       console.log(
@@ -82,11 +87,22 @@ async function main(): Promise<void> {
     return;
   }
   if (command === 'report' && files.length === 1) {
-    console.log(formatReport(reportOf(files[0])));
+    const report = reportOf(files[0]);
+    if (values.exam && report.exam !== exam) {
+      throw new Error(`Run file is for exam "${report.exam}", not "${exam}".`);
+    }
+    console.log(formatReport(report));
     return;
   }
   if (command === 'compare' && files.length === 2) {
-    const comparison = compareReports(reportOf(files[0]), reportOf(files[1]));
+    const left = reportOf(files[0]);
+    const right = reportOf(files[1]);
+    if (values.exam && (left.exam !== exam || right.exam !== exam)) {
+      throw new Error(
+        `Run files are for exams "${left.exam}" / "${right.exam}", not "${exam}".`
+      );
+    }
+    const comparison = compareReports(left, right);
     console.log(formatComparison(comparison));
     if (!comparison.passed) process.exitCode = 1;
     return;
@@ -121,6 +137,7 @@ async function main(): Promise<void> {
   try {
     const report = await runStagingCheck({
       baseUrl,
+      exam,
       setting: values.ultra as UltraSetting,
       learners: learners.map((l) => ({
         number: l.number,
@@ -140,6 +157,7 @@ async function main(): Promise<void> {
         return openViewBrowser({
           browser,
           baseUrl,
+          exam,
           bypassToken: env.VERCEL_PROTECTION_BYPASS,
           scrubber,
           signIn: (page) => signInWithPassword(page, email, password),

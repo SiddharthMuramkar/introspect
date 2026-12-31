@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LoadedContentRelease, LoadedLessonBundle } from '../src/lib/content/loader';
+import type { ExamCode } from '../src/lib/content/exam-registry';
 import type { WidgetAssetDocument } from '../src/lib/content/schemas';
 import { promisesUnopenedView, stripRawToolMarkupAndWidgetJson } from '../src/lib/ai/view-prose-guard';
 import { WIDGET_MAX_DEFAULT_HEIGHT_PX } from '../src/lib/widget-heights/check';
@@ -13,6 +14,7 @@ import {
   writeFileAtomic,
   writeJsonAtomic,
 } from './lib/eval-run';
+import { parseExamOption, resolveScriptPublicDirForExam } from './lib/exam-cli';
 import { loadDotEnvDefaults } from './lib/load-dotenv';
 
 /**
@@ -39,6 +41,7 @@ export const MEDIAN_VIEW_VISIBLE_TARGET_MS = 5_000;
 export const P95_VIEW_VISIBLE_TARGET_MS = 8_000;
 
 export interface EvalAnotherWayCliOptions {
+  exam: ExamCode;
   mode: EvalAnotherWayMode;
   seed: number;
   list: boolean;
@@ -78,6 +81,7 @@ export interface PlannedWrongFirstTryCase extends PlannedStepPress {
 }
 
 export interface EvalAnotherWayPlan {
+  exam?: ExamCode;
   seed: number;
   mode: EvalAnotherWayMode;
   presses38: PlannedStepPress[];
@@ -149,6 +153,7 @@ export interface LatencySummary {
 export interface EvalAnotherWayReport {
   schemaVersion: 1;
   issueRef: 'issue-167';
+  exam?: ExamCode;
   generatedAt: string;
   mode: EvalAnotherWayMode;
   seed: number;
@@ -178,6 +183,7 @@ export function formatEvalAnotherWayHelp(): string {
     'Post-merge manual live evaluation runner for Ticket #167 (NEVER run in CI).',
     '',
     'Options:',
+    '  --exam <code>         Exam code to evaluate (default: ccar-f)',
     '  --mode <name>         38-presses | wrong-first-try | three-presses | all (default: 38-presses)',
     '  --seed <int>          Deterministic seed for Step selection (default: 167)',
     '  --list                Print the deterministic selection plan and exit (no network/DB/LLM)',
@@ -188,7 +194,7 @@ export function formatEvalAnotherWayHelp(): string {
     '  --resume              Keep completed cases already in <base>.json and continue',
     '  --screenshots <dir>   Capture Playwright PNG screenshots & measure DOM opening height',
     '  --limit <N>           Run only the first N cases in each selected mode',
-    '  --content-dir <dir>   Public content directory (default: content)',
+    '  --content-dir <dir>   Public content directory (default: resolved from Exam registry)',
     '  --starts-per-minute <N>  Pace live turns (default: 5)',
     '  -h, --help            Show this help message',
   ].join('\n');
@@ -200,6 +206,7 @@ export function parseEvalAnotherWayArgs(argv: readonly string[]): ParsedEvalAnot
   }
   const parsed = parseFlags(argv, {
     values: [
+      '--exam',
       '--mode',
       '--seed',
       '--base-url',
@@ -212,6 +219,8 @@ export function parseEvalAnotherWayArgs(argv: readonly string[]): ParsedEvalAnot
     ],
     switches: ['--list', '--json', '--resume'],
   });
+
+  const exam = parseExamOption(parsed.values['--exam']);
 
   const rawMode = parsed.values['--mode'] ?? '38-presses';
   if (!EVAL_ANOTHER_WAY_MODES.includes(rawMode as EvalAnotherWayMode)) {
@@ -240,9 +249,14 @@ export function parseEvalAnotherWayArgs(argv: readonly string[]): ParsedEvalAnot
     throw new Error(`--starts-per-minute must be positive, received "${rawSpm}".`);
   }
 
+  const contentDir =
+    parsed.values['--content-dir'] ??
+    (exam === 'ccar-f' ? 'content' : resolveScriptPublicDirForExam(exam));
+
   return {
     help: false,
     options: {
+      exam,
       mode: rawMode as EvalAnotherWayMode,
       seed,
       list: parsed.switches.has('--list'),
@@ -253,7 +267,7 @@ export function parseEvalAnotherWayArgs(argv: readonly string[]): ParsedEvalAnot
       resume: parsed.switches.has('--resume'),
       screenshotsDir: parsed.values['--screenshots'],
       limit,
-      contentDir: parsed.values['--content-dir'] ?? 'content',
+      contentDir,
       startsPerMinute,
     },
   };
@@ -270,13 +284,33 @@ function createPrng(seed: number): () => number {
   };
 }
 
-function domainOfLesson(bundle: LoadedLessonBundle): string {
-  const m = bundle.lesson.lesson_id.match(/^topic-(\d+)-/);
-  return m ? `domain-${m[1]}` : 'domain-0';
+function buildDomainByTopicId(release: LoadedContentRelease): Map<string, string> {
+  return new Map(release.syllabus.topics.map((topic) => [topic.topic_id, topic.domain_id]));
 }
 
-function buildStepPlan(bundle: LoadedLessonBundle, beatIndex: number): PlannedStepPress {
-  const beat = bundle.lesson.teaching_beats[beatIndex];
+function domainOfLesson(
+  bundle: LoadedLessonBundle,
+  domainByTopicId: ReadonlyMap<string, string>,
+  exam: ExamCode
+): string {
+  const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+  const domainId = domainByTopicId.get(effectiveLesson.topic_id);
+  if (!domainId) {
+    throw new Error(
+      `Lesson "${effectiveLesson.lesson_id}" topic "${effectiveLesson.topic_id}" has no Exam Domain in syllabus for exam "${exam}".`
+    );
+  }
+  return domainId;
+}
+
+function buildStepPlan(
+  bundle: LoadedLessonBundle,
+  beatIndex: number,
+  domainByTopicId: ReadonlyMap<string, string>,
+  exam: ExamCode
+): PlannedStepPress {
+  const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+  const beat = effectiveLesson.teaching_beats[beatIndex];
   const assetById = new Map<string, WidgetAssetDocument>(
     bundle.assets.map((loaded) => [loaded.asset.asset_id, loaded.asset])
   );
@@ -284,8 +318,8 @@ function buildStepPlan(bundle: LoadedLessonBundle, beatIndex: number): PlannedSt
     .map((id) => assetById.get(id))
     .filter((a): a is WidgetAssetDocument => Boolean(a));
   return {
-    lessonId: bundle.lesson.lesson_id,
-    domainId: domainOfLesson(bundle),
+    lessonId: effectiveLesson.lesson_id,
+    domainId: domainOfLesson(bundle, domainByTopicId, exam),
     beatId: beat.beat_id,
     beatIndex,
     stepTitle: beat.learner?.title?.trim() || beat.title,
@@ -343,11 +377,16 @@ function pickStratifiedByDomain<T extends { domainId: string; lessonId: string }
 
 export function buildEvalAnotherWayPlan(
   release: LoadedContentRelease,
-  options: { mode: EvalAnotherWayMode; seed: number; limit?: number }
+  options: { mode: EvalAnotherWayMode; seed: number; limit?: number; exam?: string }
 ): EvalAnotherWayPlan {
+  const exam = parseExamOption(options.exam ?? release.syllabus.exam_code);
+  const domainByTopicId = buildDomainByTopicId(release);
   const sortedLessons = [...release.lessons].sort((a, b) =>
     a.lesson.lesson_id.localeCompare(b.lesson.lesson_id)
   );
+  if (sortedLessons.length === 0) {
+    throw new Error(`No Lessons found in release for exam "${exam}".`);
+  }
   const rand38 = createPrng(options.seed);
   const randWrong = createPrng(options.seed ^ 0x51a7c3);
   const randThree = createPrng(options.seed ^ 0x9e3779b9);
@@ -360,8 +399,12 @@ export function buildEvalAnotherWayPlan(
   let presses38: PlannedStepPress[] = [];
   if (want38) {
     presses38 = sortedLessons.map((bundle) => {
-      const idx = Math.floor(rand38() * bundle.lesson.teaching_beats.length);
-      return buildStepPlan(bundle, idx);
+      const effective = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+      if (effective.teaching_beats.length === 0) {
+        throw new Error(`Lesson "${effective.lesson_id}" has zero teaching_beats for exam "${exam}".`);
+      }
+      const idx = Math.floor(rand38() * effective.teaching_beats.length);
+      return buildStepPlan(bundle, idx, domainByTopicId, exam);
     });
     if (options.limit) presses38 = presses38.slice(0, options.limit);
     for (const item of presses38) {
@@ -373,10 +416,11 @@ export function buildEvalAnotherWayPlan(
   if (wantWrong) {
     const candidates: PlannedWrongFirstTryCase[] = [];
     for (const bundle of sortedLessons) {
+      const effective = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
       const assetById = new Map<string, WidgetAssetDocument>(
         bundle.assets.map((loaded) => [loaded.asset.asset_id, loaded.asset])
       );
-      bundle.lesson.teaching_beats.forEach((beat, beatIndex) => {
+      effective.teaching_beats.forEach((beat, beatIndex) => {
         for (const aid of beat.asset_ids) {
           const asset = assetById.get(aid);
           if (!asset || asset.widget_kind !== 'concept_check') continue;
@@ -386,7 +430,7 @@ export function buildEvalAnotherWayPlan(
           if (wrongOptions.length === 0 || rightOptions.length === 0) continue;
           const wrongPick = wrongOptions[Math.floor(randWrong() * wrongOptions.length)];
           candidates.push({
-            ...buildStepPlan(bundle, beatIndex),
+            ...buildStepPlan(bundle, beatIndex, domainByTopicId, exam),
             assetId: asset.asset_id,
             checkId: asset.check_id,
             prompt: asset.prompt_markdown.trim(),
@@ -397,13 +441,21 @@ export function buildEvalAnotherWayPlan(
         }
       });
     }
+    if (candidates.length === 0) {
+      throw new Error(
+        `No Quick-check (concept_check) Steps with both right and wrong options found for exam "${exam}".`
+      );
+    }
+    const availableWrongLessons = new Set(candidates.map((c) => c.lessonId)).size;
+    const wrongTarget = Math.min(10, availableWrongLessons);
     const preferredCandidates =
       options.mode === 'all'
         ? candidates.filter((c) => !usedStepKeys.has(`${c.lessonId}::${c.beatId}`))
         : candidates;
+    const preferredLessonCount = new Set(preferredCandidates.map((c) => c.lessonId)).size;
     wrongFirstTry10 = pickStratifiedByDomain(
-      preferredCandidates.length >= 10 ? preferredCandidates : candidates,
-      10,
+      preferredLessonCount >= wrongTarget ? preferredCandidates : candidates,
+      wrongTarget,
       randWrong
     );
     if (options.limit) wrongFirstTry10 = wrongFirstTry10.slice(0, options.limit);
@@ -415,22 +467,28 @@ export function buildEvalAnotherWayPlan(
   let threePresses12: PlannedStepPress[] = [];
   if (wantThree) {
     const allStepCandidates = sortedLessons.map((bundle) => {
-      const availableIndices = bundle.lesson.teaching_beats
-        .map((beat, idx) => ({ idx, key: `${bundle.lesson.lesson_id}::${beat.beat_id}` }))
+      const effective = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+      if (effective.teaching_beats.length === 0) {
+        throw new Error(`Lesson "${effective.lesson_id}" has zero teaching_beats for exam "${exam}".`);
+      }
+      const availableIndices = effective.teaching_beats
+        .map((beat, idx) => ({ idx, key: `${effective.lesson_id}::${beat.beat_id}` }))
         .filter((entry) => options.mode !== 'all' || !usedStepKeys.has(entry.key))
         .map((entry) => entry.idx);
       const pool =
         availableIndices.length > 0
           ? availableIndices
-          : bundle.lesson.teaching_beats.map((_, idx) => idx);
+          : effective.teaching_beats.map((_, idx) => idx);
       const idx = pool[Math.floor(randThree() * pool.length)];
-      return buildStepPlan(bundle, idx);
+      return buildStepPlan(bundle, idx, domainByTopicId, exam);
     });
-    threePresses12 = pickStratifiedByDomain(allStepCandidates, 12, randThree);
+    const threeTarget = Math.min(12, allStepCandidates.length);
+    threePresses12 = pickStratifiedByDomain(allStepCandidates, threeTarget, randThree);
     if (options.limit) threePresses12 = threePresses12.slice(0, options.limit);
   }
 
   return {
+    exam,
     seed: options.seed,
     mode: options.mode,
     presses38,
@@ -609,6 +667,7 @@ export function formatEvalAnotherWayMarkdown(report: EvalAnotherWayReport): stri
   const lines: string[] = [
     `# Ticket #167 Live Evaluation (${report.mode})`,
     '',
+    `- Exam: \`${report.exam ?? 'ccar-f'}\``,
     `- Generated: ${report.generatedAt}`,
     `- Seed: ${report.seed}`,
     `- Target app: ${report.baseUrl}`,
@@ -691,10 +750,12 @@ export function formatEvalAnotherWayMarkdown(report: EvalAnotherWayReport): stri
 async function streamLiveTutorPress(params: {
   baseUrl: string;
   cookie: string;
+  exam?: ExamCode;
   sessionId: string;
   beatId: string;
   beatIndex: number;
   logicalTurnId: string;
+  fetchImpl?: typeof fetch;
 }): Promise<{
   rawSse: string;
   viewOpened: boolean;
@@ -707,13 +768,15 @@ async function streamLiveTutorPress(params: {
   totalMs: number;
   error?: string;
 }> {
+  const doFetch = params.fetchImpl ?? fetch;
+  const exam = parseExamOption(params.exam);
   let startedAt = performance.now();
   let res: Response | null = null;
   let lastErrorBody = '';
   for (let attempt = 0; attempt < 3; attempt += 1) {
     startedAt = performance.now();
     const logicalTurnId = attempt === 0 ? params.logicalTurnId : `${params.logicalTurnId}_r${attempt}`;
-    res = await fetch(`${params.baseUrl}/api/tutor`, {
+    res = await doFetch(`${params.baseUrl}/api/tutor`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -722,6 +785,7 @@ async function streamLiveTutorPress(params: {
       },
       body: JSON.stringify({
         sessionId: params.sessionId,
+        exam,
         logicalTurnId,
         showAnotherWay: true,
         beatId: params.beatId,
@@ -832,6 +896,7 @@ async function streamLiveTutorPress(params: {
 export async function openStepSession(params: {
   baseUrl: string;
   cookie: string;
+  exam?: string;
   lessonId: string;
   beatIndex: number;
   fetchImpl?: typeof fetch;
@@ -840,8 +905,9 @@ export async function openStepSession(params: {
   surfaces: Array<{ surfaceId: string; widgetKind: string; assetId?: string }>;
 }> {
   const doFetch = params.fetchImpl ?? fetch;
+  const exam = parseExamOption(params.exam);
   const sessRes = await doFetch(
-    `${params.baseUrl}/api/lesson/session?lessonId=${encodeURIComponent(params.lessonId)}`,
+    `${params.baseUrl}/api/lesson/session?exam=${encodeURIComponent(exam)}&lessonId=${encodeURIComponent(params.lessonId)}`,
     { headers: { Cookie: params.cookie } }
   );
   if (!sessRes.ok) {
@@ -868,6 +934,7 @@ export async function openStepSession(params: {
     },
     body: JSON.stringify({
       sessionId: sess.sessionId,
+      exam,
       action: 'go_to_beat',
       beatIndex: params.beatIndex,
     }),
@@ -876,7 +943,7 @@ export async function openStepSession(params: {
     throw new Error(`POST /api/lesson/progress failed (${navRes.status}) for ${params.lessonId}`);
   }
   const freshRes = await doFetch(
-    `${params.baseUrl}/api/lesson/session?sessionId=${encodeURIComponent(sess.sessionId)}`,
+    `${params.baseUrl}/api/lesson/session?exam=${encodeURIComponent(exam)}&sessionId=${encodeURIComponent(sess.sessionId)}`,
     { headers: { Cookie: params.cookie } }
   );
   if (!freshRes.ok) return sess;
@@ -889,12 +956,14 @@ export async function openStepSession(params: {
 async function captureViewScreenshot(params: {
   baseUrl: string;
   cookie: string;
+  exam?: ExamCode;
   lessonId: string;
   beatId: string;
   surfaceId: string;
   screenshotsDir: string;
 }): Promise<{ screenshotPath: string | null; measuredHeightPx: number | null }> {
   const { chromium } = await import('@playwright/test');
+  const exam = parseExamOption(params.exam);
   await fs.mkdir(params.screenshotsDir, { recursive: true });
   const browser = await chromium.launch();
   try {
@@ -920,9 +989,12 @@ async function captureViewScreenshot(params: {
       );
     }
     const page = await context.newPage();
-    await page.goto(`${params.baseUrl}/lessons/${encodeURIComponent(params.lessonId)}`, {
-      waitUntil: 'networkidle',
-    });
+    await page.goto(
+      `${params.baseUrl}/lessons/${encodeURIComponent(params.lessonId)}?exam=${encodeURIComponent(exam)}`,
+      {
+        waitUntil: 'networkidle',
+      }
+    );
     const surfaceLocator = page.getByTestId(`lesson-surface-${params.surfaceId}`).first();
     const fallbackLocator = page.getByTestId('extra-widgets-region').first();
     let target = surfaceLocator;
@@ -952,11 +1024,12 @@ async function captureViewScreenshot(params: {
   }
 }
 
-async function runLiveEvaluation(
+export async function runLiveEvaluation(
   plan: EvalAnotherWayPlan,
-  options: EvalAnotherWayCliOptions
+  options: EvalAnotherWayCliOptions,
+  deps?: { fetchImpl?: typeof fetch; skipCiGuard?: boolean }
 ): Promise<EvalAnotherWayReport> {
-  assertNotInCi();
+  if (!deps?.skipCiGuard) assertNotInCi();
   if (!options.out) {
     throw new Error('--out is required for live runs so results are saved after every case.');
   }
@@ -964,6 +1037,8 @@ async function runLiveEvaluation(
     throw new Error('--cookie is required for live runs (pass your local session Cookie header).');
   }
 
+  const exam = parseExamOption(options.exam);
+  const doFetch = deps?.fetchImpl ?? fetch;
   const jsonPath = `${options.out}.json`;
   const mdPath = `${options.out}.md`;
   const waitForStart = createStartPacer(options.startsPerMinute);
@@ -971,6 +1046,7 @@ async function runLiveEvaluation(
   let report: EvalAnotherWayReport = {
     schemaVersion: 1,
     issueRef: 'issue-167',
+    exam,
     generatedAt: new Date().toISOString(),
     mode: options.mode,
     seed: options.seed,
@@ -982,11 +1058,23 @@ async function runLiveEvaluation(
   };
 
   if (options.resume) {
+    let existingRaw: string | null = null;
     try {
-      const existing = JSON.parse(await fs.readFile(jsonPath, 'utf8')) as EvalAnotherWayReport;
-      report = { ...report, ...existing };
-    } catch {
-      // Fresh run if no existing file
+      existingRaw = await fs.readFile(jsonPath, 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        throw err;
+      }
+    }
+    if (existingRaw !== null) {
+      const existing = JSON.parse(existingRaw) as EvalAnotherWayReport;
+      const existingExam = parseExamOption(existing.exam);
+      if (existingExam !== exam) {
+        throw new Error(
+          `Cannot resume ${jsonPath}: saved report is for exam "${existingExam}", not "${exam}".`
+        );
+      }
+      report = { ...report, ...existing, exam };
     }
   }
 
@@ -1010,16 +1098,20 @@ async function runLiveEvaluation(
     const sess = await openStepSession({
       baseUrl: options.baseUrl,
       cookie: options.cookie,
+      exam,
       lessonId: item.lessonId,
       beatIndex: item.beatIndex,
+      fetchImpl: doFetch,
     });
     const press = await streamLiveTutorPress({
       baseUrl: options.baseUrl,
       cookie: options.cookie,
+      exam,
       sessionId: sess.sessionId,
       beatId: item.beatId,
       beatIndex: item.beatIndex,
       logicalTurnId: `eval167_38_${options.seed}_${idx}_${Date.now()}`,
+      fetchImpl: doFetch,
     });
     let screenshotPath: string | null = null;
     let measuredHeightPx: number | null = null;
@@ -1027,6 +1119,7 @@ async function runLiveEvaluation(
       const shot = await captureViewScreenshot({
         baseUrl: options.baseUrl,
         cookie: options.cookie,
+        exam,
         lessonId: item.lessonId,
         beatId: item.beatId,
         surfaceId: press.surfaceId,
@@ -1081,12 +1174,14 @@ async function runLiveEvaluation(
     const sess = await openStepSession({
       baseUrl: options.baseUrl,
       cookie: options.cookie,
+      exam,
       lessonId: item.lessonId,
       beatIndex: item.beatIndex,
+      fetchImpl: doFetch,
     });
     const surfaceId =
       sess.surfaces.find((s) => s.assetId === item.assetId)?.surfaceId ?? `inline_${item.assetId}`;
-    const rpcRes = await fetch(`${options.baseUrl}/api/a2ui/rpc`, {
+    const rpcRes = await doFetch(`${options.baseUrl}/api/a2ui/rpc`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1095,6 +1190,7 @@ async function runLiveEvaluation(
       },
       body: JSON.stringify({
         sessionId: sess.sessionId,
+        exam,
         surfaceId,
         submissionId: `eval167_wrong_${options.seed}_${idx}_${Date.now()}`,
         fn: 'checkConceptAnswer',
@@ -1120,10 +1216,12 @@ async function runLiveEvaluation(
       : await streamLiveTutorPress({
           baseUrl: options.baseUrl,
           cookie: options.cookie,
+          exam,
           sessionId: sess.sessionId,
           beatId: item.beatId,
           beatIndex: item.beatIndex,
           logicalTurnId: `eval167_wft_${options.seed}_${idx}_${Date.now()}`,
+          fetchImpl: doFetch,
         });
     const checks = evaluateLivePressChecks({
       viewOpened: press.viewOpened,
@@ -1168,8 +1266,10 @@ async function runLiveEvaluation(
     const sess = await openStepSession({
       baseUrl: options.baseUrl,
       cookie: options.cookie,
+      exam,
       lessonId: item.lessonId,
       beatIndex: item.beatIndex,
+      fetchImpl: doFetch,
     });
     const presses: LivePressResult[] = [];
     for (let p = 1; p <= 3; p += 1) {
@@ -1177,10 +1277,12 @@ async function runLiveEvaluation(
       const press = await streamLiveTutorPress({
         baseUrl: options.baseUrl,
         cookie: options.cookie,
+        exam,
         sessionId: sess.sessionId,
         beatId: item.beatId,
         beatIndex: item.beatIndex,
         logicalTurnId: `eval167_3x_${options.seed}_${idx}_p${p}_${Date.now()}`,
+        fetchImpl: doFetch,
       });
       presses.push({
         lessonId: item.lessonId,
@@ -1243,6 +1345,7 @@ async function main(): Promise<void> {
     requireApprovals: false,
   });
   const plan = buildEvalAnotherWayPlan(release, {
+    exam: parsed.options.exam,
     mode: parsed.options.mode,
     seed: parsed.options.seed,
     limit: parsed.options.limit,
@@ -1253,7 +1356,7 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(plan, null, 2));
       return;
     }
-    console.log(`Seed ${plan.seed} (${plan.mode})`);
+    console.log(`Exam ${plan.exam ?? parsed.options.exam} — Seed ${plan.seed} (${plan.mode})`);
     if (plan.presses38.length > 0) {
       console.log(`\n38-presses (${plan.presses38.length}):`);
       for (const item of plan.presses38) {

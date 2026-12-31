@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseExamOption } from '../exam-cli';
 import {
   PreviewHttpClient,
   TutorStartPacer,
@@ -61,6 +62,8 @@ export interface ViewDriver {
 
 export interface StagingCheckOptions {
   baseUrl: string;
+  exam?: string;
+  contentDir?: string;
   /** The state of TUTOR_ULTRA_ENABLED that the deployment should have. */
   setting: UltraSetting;
   learners: CheckLearner[];
@@ -211,7 +214,10 @@ function topicTestIds(home: Record<string, unknown> | null): string[] {
 
 export async function runStagingCheck(options: StagingCheckOptions): Promise<StagingCheckReport> {
   const { setting, runFile, log } = options;
-  const plan = options.plan ?? buildPlan(options.learners.length);
+  const exam = parseExamOption(options.exam);
+  const plan =
+    options.plan ??
+    buildPlan(options.learners.length, { exam, contentDir: options.contentDir });
   const numbers = options.learners.map((l) => l.number);
   const hash = planHash(plan);
   const createPacer =
@@ -225,6 +231,7 @@ export async function runStagingCheck(options: StagingCheckOptions): Promise<Sta
     fs.mkdirSync(path.dirname(runFile), { recursive: true, mode: 0o700 });
     append({
       type: 'run',
+      exam,
       setting,
       baseUrl: options.baseUrl,
       planHash: hash,
@@ -235,6 +242,10 @@ export async function runStagingCheck(options: StagingCheckOptions): Promise<Sta
     throw new Error(`${runFile} exists. Use --resume to finish that run, or give another --out.`);
   }
   const earlier = readRunFile(runFile);
+  const earlierExam = parseExamOption(earlier.header.exam);
+  if (earlierExam !== exam) {
+    throw new Error(`This run file belongs to exam "${earlierExam}", not "${exam}".`);
+  }
   if (earlier.header.learners.join() !== numbers.join()) {
     throw new Error('This run file belongs to other Learners.');
   }
@@ -256,6 +267,7 @@ export async function runStagingCheck(options: StagingCheckOptions): Promise<Sta
     const pacer = createPacer();
     const client = new PreviewHttpClient({
       baseUrl: options.baseUrl,
+      exam,
       auth: learner.auth,
       scrubber: options.scrubber,
       bypassToken: options.bypassToken,
@@ -374,11 +386,12 @@ async function runTurn(
   };
   // 409: an earlier turn still holds the lock, for example after a cut connection. Nothing started,
   // so asking again hides nothing. The lock expires after 150 seconds.
+  const sessionKind = turn.kind === 'lesson_chat' ? 'lesson' : 'debrief';
   const giveUpAt = Date.now() + 160_000;
-  let result = await client.streamTutorTurn(body);
+  let result = await client.streamTutorTurn(body, { sessionKind });
   while (result.httpStatus === 409 && Date.now() < giveUpAt) {
     await sleepMs(5_000);
-    result = await client.streamTutorTurn(body);
+    result = await client.streamTutorTurn(body, { sessionKind });
   }
   return { ...readTurnFacts(result), viewOnScreenMs: null };
 }
