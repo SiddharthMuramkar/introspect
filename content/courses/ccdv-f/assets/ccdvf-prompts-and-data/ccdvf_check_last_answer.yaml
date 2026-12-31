@@ -44,7 +44,7 @@ server_only:
     opt_k25dvqp5: "The rule says what to avoid, not what the summary should look like. And nothing checks the result, so a chatty or long summary is still saved."
     opt_a5tgt6r3: "The two work together in one request. Without the tool, the agent can't look up the booking, and the summary has no facts to hold."
     opt_37jyhvsq: "The tool still looks up the booking, and the format shapes the last answer. The `type` tells you if a block is a tool call or the summary. Your code holds the 60-word limit."
-    opt_scchra5f: "This is a prefill. Claude 4.6 and later answer it with a `400` error, so the team gets no summary at all."
+    opt_scchra5f: "This is a prefill. Claude 4.6 and later answer it with a `400` error, so there is no summary at all. On an older model, nothing counts the words."
   explanation_summary: >
     One request can hold a strict tool and a format for the last answer. Say what the text
     should look like, check each block's `type`, and count words in your own code.

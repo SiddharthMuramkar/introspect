@@ -129,7 +129,7 @@ lab:
       why: "The job gets to the end, and the question does no harm. But JSON that parses can still hold text for a number, or no date at all."
     - when: { extract_json: true, catch_parse_error: true, check_fields_types: true, no_booking: save_empty }
       line: "4 of 5 are handled safely."
-      why: "The four bookings are safe. But a guest who only asked a question now has an empty booking in the database."
+      why: "The four bookings are safe. But when a reply holds no booking, your code writes an empty one, and no check looks at it."
     - when: { extract_json: true, catch_parse_error: true, check_fields_types: true, no_booking: skip_and_ask }
       line: "All 5 are handled safely."
       why: "Each safeguard stops a different problem: words around the JSON, no JSON at all, and JSON with bad or missing values. What is missing stays missing."

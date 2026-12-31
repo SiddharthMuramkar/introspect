@@ -79,8 +79,8 @@ teaching_beats:
       version number up to 5.5, Haiku 5.5 and Fable 5.2 included), an enum value can come back
       with other capital letters and no error, so code compares without looking at upper and
       lower case. Later models match enum values exactly. Most SDK helpers, the PHP one
-      included, take the limits that the API refuses out of the schema and check them in the
-      app instead.
+      included, take number limits and text lengths out of the schema and check them in the app
+      instead.
     exam_traps:
       - "Putting minimum and maximum in a strict schema, which returns a 400 error"
       - "Trusting maxLength, which the API accepts and doesn't enforce"
@@ -101,7 +101,7 @@ teaching_beats:
 
         But a schema that you write by hand can't hold every rule:
 
-        - **Number limits** (`minimum`, `maximum`), `oneOf` (one of several shapes) and `minItems` above 1 (a longer list) return a `400` error. Turn a few whole numbers into an `enum`. Check a wide range in your code.
+        - **Number limits** (`minimum`, `maximum`), `oneOf` (one of several shapes) and `minItems` above 1 (at least two items) return a `400` error. Turn a few whole numbers into an `enum`. Check a wide range in your code.
         - **Text length** (`minLength`, `maxLength`) is accepted, but not enforced. Your code has to count.
         - **Choices** (`enum`) work. But Claude 5.5 and earlier can send `"Cat Condo"` for `"Cat condo"` without an error. Compare them without looking at upper and lower case.
       try_it: "Read the notes on the finished form. Then open the broken one, repair it, and press Check my work."
@@ -223,6 +223,7 @@ teaching_beats:
     asset_ids:
       - ccdvf_check_last_answer
     pinned_source_refs:
+      - "platform/structured-outputs#considerations"
       - "platform/structured-outputs#feature-compatibility"
       - "platform/structured-outputs#when-to-use-structured-outputs"
       - "platform/working-with-messages#prefilling-claudes-response"
@@ -267,6 +268,7 @@ checked_facts:
     wrong_belief: "A request with a strict tool can't also set `output_config.format`, so you have to start Claude's last answer with `{` to get JSON."
     fact: "One Messages API request can hold both strict tools (`strict: true`) and `output_config.format` for the final answer, so check each content block's `type` before you read it, count words in your own code, and don't prefill the reply, because Claude 4.6 and later return a `400` error for a prefill and no model allows one together with JSON outputs."
     sources:
+      - "platform/structured-outputs#considerations"
       - "platform/structured-outputs#feature-compatibility"
       - "platform/structured-outputs#when-to-use-structured-outputs"
       - "platform/working-with-messages#prefilling-claudes-response"
