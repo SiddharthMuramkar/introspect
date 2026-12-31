@@ -252,6 +252,133 @@ An empty response or a repeated refusal has a fix: check the \`refusal\` first, 
 
 Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
 `,
+  // Topic 7: ccdvf-agent-rules (#243)
+  'platform/tool-runner': `# Tool runner
+
+## Overview
+
+Use the beta tool runner to run the loop for you. Write the manual loop instead for human-in-the-loop approval, custom logging or conditional execution.
+`,
+  'agent-sdk/claude-code-features': `# Claude Code features
+
+## Control filesystem settings with settingSources
+
+When you omit \`settingSources\`, \`query()\` loads the user, project and local settings, hooks included. An empty array loads none of them.
+`,
+  'agent-sdk/modifying-system-prompts': `# System prompts in the SDK
+
+## How system prompts work
+
+When you do not set \`systemPrompt\`, the Agent SDK uses a minimal system prompt, unlike \`claude -p\`.
+`,
+  'platform/memory-tool': `# Memory tool
+
+## Overview
+
+The memory tool lets Claude store files in a memory directory, \`/memories\`, and read them back in later conversations. Your app runs each file operation.
+`,
+  'anthropic-research/effective-harnesses-for-long-running-agents': `# Long-running agents
+
+## Feature list
+
+A long-running agent can declare victory on the project too early. A feature list file shows it what is still missing.
+`,
+  'platform/managed-agents-session-observability': `# Inspect sessions
+
+## Debugging tips
+
+Review the tool results in the session viewer, because tool failures often explain unexpected agent behavior.
+`,
+  'platform/managed-agents-memory': `# Agent memory
+
+## Overview
+
+Each Managed Agents session starts with a fresh context. A memory store carries facts to the next session, and each user can get one memory store.
+`,
+  'agent-sdk/user-input': `# Approvals
+
+## Respond to tool requests
+
+Your \`canUseTool\` callback answers a tool approval request with allow, or with deny and a message that Claude reads.
+`,
+  'claude-code/hooks': `# Hooks reference
+
+## Stop input
+
+The \`stop_hook_active\` field tells a Stop hook that Claude is already continuing because of a stop hook. An 8-consecutive-continuation cap ends the turn.
+`,
+  'agent-sdk/permissions': `# SDK permissions
+
+## Allow and deny rules
+
+\`allowed_tools\` approves the tools in its list and does not limit which tools exist. Deny rules still count in \`bypassPermissions\` mode.
+`,
+  'agent-sdk/subagents': `# Subagents
+
+## What subagents inherit
+
+An Agent SDK subagent starts with its own prompt. It does not see the full conversation history of its parent, so put every fact it needs in the brief.
+`,
+  'claude-code/hooks-guide': `# Hooks guide
+
+## Stop hook hits the block cap
+
+A Stop hook that keeps Claude working is overridden after it blocks eight times in a row with no tool call. To fix it, exit early when \`stop_hook_active\` is true.
+`,
+  'agent-sdk/hooks': `# SDK hooks
+
+## Block the action when a callback fails
+
+When a \`PreToolUse\` callback throws or returns nothing and \`onFailure\` is not set, the tool call goes ahead. Set \`onFailure\` to \`"block"\` to refuse it.
+`,
+  'anthropic-articles/effective-context-engineering': `# Context engineering
+
+## Structured note-taking
+
+Structured note-taking means that the agent writes notes outside the context window and reads them later. It works next to compaction and sub-agent architectures.
+`,
+  'anthropic-research/multi-agent-research-system': `# A research system
+
+## Production reliability and engineering challenges
+
+Full production tracing showed why research agents were not finding obvious information.
+`,
+  'claude-code/memory': `# Memory in Claude Code
+
+## CLAUDE.md vs auto memory
+
+You write \`CLAUDE.md\` files. Claude writes auto memory itself. Both carry knowledge across Claude Code sessions.
+`,
+  'agent-sdk/sessions': `# SDK sessions
+
+## Fork to explore alternatives
+
+Resume a session by ID to continue it. Fork it to explore alternatives and keep the original unchanged.
+`,
+  'claude-code/best-practices': `# Best practices
+
+## Steer the session
+
+After two failed corrections, run \`/clear\` and write a better prompt.
+`,
+  'claude-code/common-workflows': `# Everyday workflows
+
+## Resume previous conversations
+
+To resume previous conversations, continue the latest one or choose one from a list.
+`,
+  'claude-code/sub-agents': `# Custom subagents
+
+## Frontmatter reference
+
+A custom subagent file needs the frontmatter fields \`name\` and \`description\`. Save it in \`.claude/agents/\`.
+`,
+  'claude-code/skills': `# Skills
+
+## Run skills in a subagent
+
+With \`context: fork\`, a skill runs in a subagent that starts without the conversation.
+`,
 };
 
 /**
@@ -270,6 +397,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Implement retry logic for pause\\_turn',
     'Stop reasons versus errors',
     'Streaming considerations',
+    'end\\_turn',
+    'Handling tool use workflows',
+    'Ensuring complete responses',
   ],
   'platform/handle-tool-calls': ['Handling errors with is\\_error'],
   'platform/how-tool-use-works': [
@@ -342,6 +472,163 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
   ],
+  // Topic 7: ccdvf-agent-rules (#243)
+  'agent-sdk/agent-loop': [
+    'The loop at a glance',
+    'Turns and messages',
+    'Tool permissions',
+    'Turns and budget',
+    'What consumes context',
+    'Automatic compaction',
+    'Keep context efficient',
+    'Sessions and continuity',
+    'Handle the result',
+    'Hooks',
+  ],
+  'agent-sdk/overview': ['Compare the Agent SDK to other Claude tools', 'Capabilities'],
+  'anthropic-research/building-effective-agents': [
+    'When (and when not) to use agents',
+    'Building block: The augmented LLM',
+    'Agents',
+    'Combining and customizing these patterns',
+  ],
+  'platform/tool-runner': [
+    'Basic usage',
+    'Iterating over the tool runner',
+    'Taking over message history',
+    'Intercepting tool errors',
+  ],
+  'agent-sdk/claude-code-features': [
+    'Use Claude Code features in the SDK',
+    'What settingSources does not control',
+    'CLAUDE.md load locations',
+    'Hooks',
+    'When to use which hook type',
+  ],
+  'agent-sdk/modifying-system-prompts': [
+    'Decide on a starting point',
+    'CLAUDE.md files for project-level instructions',
+    'Custom system prompts',
+    'Compare the four approaches',
+  ],
+  'platform/memory-tool': [
+    'How it works',
+    'Prompting guidance',
+    'Memory expiration',
+    'Using with compaction',
+    'How the pattern works',
+    'Key principle',
+  ],
+  'anthropic-research/effective-harnesses-for-long-running-agents': [
+    'The long-running agent problem',
+    'Incremental progress',
+    'Testing',
+    'Getting up to speed',
+    'Agent failure modes and solutions',
+  ],
+  'platform/managed-agents-session-observability': ['Inspect a session in the Console'],
+  'platform/managed-agents-memory': [
+    'Attach a memory store to a session',
+    'How the agent accesses memory',
+    'Update a memory',
+    'Delete a memory',
+    'Best practices for memory management',
+  ],
+  'agent-sdk/user-input': [
+    'Handle approvals and user input',
+    'Detect when Claude needs input',
+    'Handle tool approval requests',
+    'Handle clarifying questions',
+  ],
+  'claude-code/hooks': [
+    'Common input fields',
+    'Exit code 2',
+    'Other exit codes',
+    'Block the action when a hook fails',
+    'Exit code 2 behavior per event',
+    'JSON output',
+    'PreToolUse decision control',
+    'PostToolUse',
+    'PostToolUse decision control',
+    'Stop',
+    'Stop decision control',
+    'Prompt-based hooks',
+    'Agent-based hooks',
+  ],
+  'agent-sdk/permissions': [
+    'How permissions are evaluated',
+    'Available modes',
+    'Accept edits mode (`acceptEdits`)',
+    "Don't ask mode (`dontAsk`)",
+    'Bypass permissions mode (`bypassPermissions`)',
+  ],
+  'agent-sdk/subagents': [
+    'Programmatic definition (recommended)',
+    'AgentDefinition configuration',
+    'Subagent reports',
+    'Forked subagents',
+    'Tool restrictions',
+  ],
+  'claude-code/hooks-guide': [
+    'How hooks work',
+    'Hook input',
+    'Hook output',
+    'Configure hook location',
+    'Prompt-based hooks',
+    'Agent-based hooks',
+    'Limitations',
+    'Hook not firing',
+  ],
+  'agent-sdk/hooks': [
+    'How hooks work',
+    'Available hooks',
+    'Configure hooks',
+    'Matchers',
+    'Inputs',
+    'Outputs',
+    'Events that behave differently',
+    'Hook not firing',
+    'Hook timeout',
+    'Session hooks not available in Python',
+  ],
+  'anthropic-articles/effective-context-engineering': [
+    'Why context engineering is important to building capable agents',
+    'The anatomy of effective context',
+    'Context engineering for long-horizon tasks',
+    'Compaction',
+    'Sub-agent architectures',
+  ],
+  'anthropic-research/multi-agent-research-system': [
+    'Architecture overview for Research',
+    'Prompt engineering and evaluations for research agents',
+    'Effective evaluation of agents',
+  ],
+  'claude-code/memory': [
+    'Write effective instructions',
+    'How CLAUDE.md files load',
+    'Auto memory',
+    'How it works',
+    "Claude isn't following my CLAUDE.md",
+    'Instructions seem lost after `/compact`',
+  ],
+  'agent-sdk/sessions': [
+    'Work with sessions',
+    'Choose an approach',
+    'Continue, resume, and fork',
+    'Capture the session ID',
+    'Resume by ID',
+  ],
+  'claude-code/best-practices': [
+    'Deterministic and non-deterministic instructions',
+    'Give Claude a check to run',
+    'Enforce the check with a Stop hook',
+    'Enforce steps with hooks',
+  ],
+  'claude-code/common-workflows': [
+    'Run parallel sessions with worktrees',
+    'Delegate research to subagents',
+  ],
+  'claude-code/sub-agents': ['Enable persistent memory'],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */
