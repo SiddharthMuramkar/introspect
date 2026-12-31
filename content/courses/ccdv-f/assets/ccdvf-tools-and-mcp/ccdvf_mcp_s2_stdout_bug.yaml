@@ -25,15 +25,11 @@ tutor_notes: >-
 prompt_markdown: >-
   The garden center's first server runs over `stdio`. It connects, and the client lists
   `search_stock`. Then the first call breaks: the client reports a line that isn't valid JSON.
-  Which line of the code above causes this?
+  Which line of the code above causes this? (The imports are left out.)
 code_language: typescript
 code_snippet: |
-  import { McpServer } from "@modelcontextprotocol/server";
-  import { serveStdio } from "@modelcontextprotocol/server/stdio";
-  import * as z from "zod/v4";
-  import { countInStock } from "./stock.js";
-
-  function buildServer() {
+  console.error("Garden server is starting");
+  serveStdio(() => {
     const server = new McpServer({ name: "garden", version: "1.0.0" });
     server.registerTool("search_stock", {
       description: "Count how many plants of one kind are in stock now.",
@@ -44,24 +40,21 @@ code_snippet: |
       return { content: [{ type: "text", text: `${count} in stock` }] };
     });
     return server;
-  }
-
-  serveStdio(buildServer);
-  console.error("Garden server is ready");
+  });
 options:
   - option_id: opt_9etf446c
-    label: "The `inputSchema` line, because it describes the input with `zod` and not with plain JSON Schema"
+    label: "The `inputSchema` line, because it describes the input with `z.object` and not with plain JSON Schema"
   - option_id: opt_jhhvys4k
     label: "The `return` line, because `content` carries a short text instead of a JSON object"
   - option_id: opt_2v493wj2
     label: "The `console.log` line, because it writes a plain sentence between the MCP messages"
   - option_id: opt_4brsm5np
-    label: "The `console.error` line, because it writes a text while the client is already connected"
+    label: "The `console.error` line, because it writes a text that isn't an MCP message"
 server_only:
   correct_option_ids:
     - opt_2v493wj2
   per_option_rationales:
-    opt_9etf446c: "The SDK turns the `zod` object into JSON Schema before it sends the tool list. The client already listed the tool, so this part works."
+    opt_9etf446c: "`z.object` comes from the library Zod. The SDK turns it into JSON Schema before it sends the tool list. The client already listed the tool, so this part works."
     opt_jhhvys4k: "A `content` list with a `text` block is the normal reply of a tool. The SDK packs it into a valid JSON message."
     opt_2v493wj2: "`console.log` writes to `stdout`, like `echo` in PHP. The client expects only MCP messages there, so it tries to read \"Looking for tomato\" as JSON. The line runs on each call, which is why listing the tool still worked."
     opt_4brsm5np: "`console.error` writes to `stderr`, which is the right place for logs. The client doesn't read messages from there."

@@ -32,8 +32,9 @@ stages:
       - choice_id: stock_resource
         label: "A resource with the stock list, which the app adds to every chat"
         consequence_markdown: >-
-          The app sends `resources/list` and `resources/read` when the chat starts. Claude gets the
-          whole list, even if nobody asks about stock. An hour later, the numbers are an hour old.
+          An app with its own MCP client sends `resources/list` and `resources/read` when the chat
+          starts. Claude gets the whole list, even if nobody asks about stock. An hour later, the
+          numbers are an hour old.
         tradeoff_note: "The app decides when to read. Claude can't look again by itself."
         risk_level: medium
         next_stage_id: stage_weekly_report
@@ -49,9 +50,9 @@ stages:
       - choice_id: stock_prompt
         label: "A prompt \"Check the stock\" that customers pick from a menu"
         consequence_markdown: >-
-          `prompts/list` fills the menu. When a customer picks the entry, `prompts/get` returns a
-          ready-made message. That message doesn't look anything up. A customer who just types a
-          question gets no stock at all.
+          An app with its own MCP client fills the menu with `prompts/list`. When a customer picks
+          the entry, `prompts/get` returns a ready-made message. That message doesn't look anything
+          up. A customer who just types a question gets no stock at all.
         tradeoff_note: "A person has to start it, and this job should start by itself."
         risk_level: high
         next_stage_id: stage_weekly_report
