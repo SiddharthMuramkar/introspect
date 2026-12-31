@@ -1,0 +1,82 @@
+asset_id: ccdvf_mcp_s2_stdout_bug
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "A server that breaks on its first call"
+check_id: chk_ccdvf_mcp_s2_stdout_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_2_find_the_fault
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/stdio"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/build-server"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/inspector"
+    scope_constraint: standard
+tutor_notes: >-
+  The fault is the `console.log` inside the handler: it writes a plain line to stdout, between
+  the MCP messages. Before the learner answers, don't name the line and don't say where
+  `console.log` writes. A good hint: ask which lines run only when the tool is called.
+  Afterwards, show how the MCP Inspector tests a server without Claude.
+prompt_markdown: >-
+  The garden center's first server runs over `stdio`. It connects, and the client lists
+  `search_stock`. Then the first call breaks: the client reports a line that isn't valid JSON.
+  Which line of the code above causes this?
+code_language: typescript
+code_snippet: |
+  import { McpServer } from "@modelcontextprotocol/server";
+  import { serveStdio } from "@modelcontextprotocol/server/stdio";
+  import * as z from "zod/v4";
+  import { countInStock } from "./stock.js";
+
+  function buildServer() {
+    const server = new McpServer({ name: "garden", version: "1.0.0" });
+    server.registerTool("search_stock", {
+      description: "Count how many plants of one kind are in stock now.",
+      inputSchema: z.object({ plant: z.string() }),
+    }, async ({ plant }) => {
+      console.log(`Looking for ${plant}`);
+      const count = await countInStock(plant);
+      return { content: [{ type: "text", text: `${count} in stock` }] };
+    });
+    return server;
+  }
+
+  serveStdio(buildServer);
+  console.error("Garden server is ready");
+options:
+  - option_id: opt_9etf446c
+    label: "The `inputSchema` line, because it describes the input with `zod` and not with plain JSON Schema"
+  - option_id: opt_jhhvys4k
+    label: "The `return` line, because `content` carries a short text instead of a JSON object"
+  - option_id: opt_2v493wj2
+    label: "The `console.log` line, because it writes a plain sentence between the MCP messages"
+  - option_id: opt_4brsm5np
+    label: "The `console.error` line, because it writes a text while the client is already connected"
+server_only:
+  correct_option_ids:
+    - opt_2v493wj2
+  per_option_rationales:
+    opt_9etf446c: "The SDK turns the `zod` object into JSON Schema before it sends the tool list. The client already listed the tool, so this part works."
+    opt_jhhvys4k: "A `content` list with a `text` block is the normal reply of a tool. The SDK packs it into a valid JSON message."
+    opt_2v493wj2: "`console.log` writes to `stdout`, like `echo` in PHP. The client expects only MCP messages there, so it tries to read \"Looking for tomato\" as JSON. The line runs on each call, which is why listing the tool still worked."
+    opt_4brsm5np: "`console.error` writes to `stderr`, which is the right place for logs. The client doesn't read messages from there."
+  explanation_summary: >-
+    Over `stdio`, only MCP messages may go to `stdout`. Write logs with `console.error`, which
+    goes to `stderr`. To test a server without Claude, run `npx @modelcontextprotocol/inspector
+    node server.js`. The MCP Inspector lists and calls your tools itself, so you see whether the
+    fault is in the server.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/stdio"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/build-server"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/inspector"
+      scope_constraint: standard

@@ -1,0 +1,50 @@
+asset_id: ccdvf_mcp_quiz_1
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "Quiz 1: Ticket rules that never arrive"
+check_id: chk_ccdvf_mcp_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_who_starts_it
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/server-concepts"
+    scope_constraint: standard
+tutor_notes: >-
+  The MCP connector brings only tools. The railway won't change its server, so the travel site
+  needs its own MCP client for the resource.
+prompt_markdown: >-
+  A travel site sends Messages API requests and reaches a railway's public server through the
+  MCP connector. Claude can call the tool `find_trains`, but it never sees the resource
+  `rail://ticket-rules`. The railway won't change its server. How do the rules get to Claude?
+options:
+  - option_id: opt_qze8r5xn
+    label: "Offer the rules through a new tool on the railway's server"
+  - option_id: opt_rzwmq96k
+    label: "Read the resource with your own MCP client and put its text into the request"
+  - option_id: opt_xmd5gcxr
+    label: "Add a second `mcp_toolset` that names the resource"
+  - option_id: opt_jcpqryj9
+    label: "Write in the system prompt that Claude should open `rail://ticket-rules` before it answers"
+server_only:
+  correct_option_ids:
+    - opt_rzwmq96k
+  per_option_rationales:
+    opt_qze8r5xn: "This would work if the server were yours. The railway won't change it."
+    opt_rzwmq96k: "The MCP connector brings only tools. Your own client can send `resources/read`, and your code adds the text to the request."
+    opt_xmd5gcxr: "An `mcp_toolset` brings the tools of one server. It can't bring a resource."
+    opt_jcpqryj9: "Claude can't open the address. Nothing in this request can send `resources/read` to the server."
+  explanation_summary: >-
+    The MCP connector brings only tools. For resources and prompts, or for a server that isn't
+    public, your app needs its own MCP client.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mcp-connector"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/server-concepts"
+      scope_constraint: standard

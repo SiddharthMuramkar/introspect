@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -130,14 +130,14 @@ entries: []
   #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
-  #server# - id: ccdvf-word-authentication
-  #server#   word: "authentication"
-  #server#   plain_sentence: "The server checks who is calling."
-  #server#   lesson_id: ccdvf-run-an-mcp-server
-  #server#   lesson_title: "Build a small MCP server and put it online"
-  #server#   beat_id: beat_4_check_the_caller
-  #server#   step_number: 4
-  #server#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
+  - id: ccdvf-word-authentication
+    word: "authentication"
+    plain_sentence: "The server checks who is calling."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_4_check_the_caller
+    step_number: 4
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
 
   #choose# - id: ccdvf-word-built-in-tool
   #choose#   word: "built-in tool"
@@ -166,14 +166,14 @@ entries: []
   #choose#   step_number: 1
   #choose#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
 
-  #server# - id: ccdvf-word-mcp-connector
-  #server#   word: "MCP connector"
-  #server#   plain_sentence: "The part of the Messages API that reaches a public server for you."
-  #server#   lesson_id: ccdvf-run-an-mcp-server
-  #server#   lesson_title: "Build a small MCP server and put it online"
-  #server#   beat_id: beat_1_who_starts_it
-  #server#   step_number: 1
-  #server#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+  - id: ccdvf-word-mcp-connector
+    word: "MCP connector"
+    plain_sentence: "The part of the Messages API that reaches a public server for you."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
 
   #fixtool# - id: ccdvf-word-parallel-tool-calls
   #fixtool#   word: "parallel tool calls"
@@ -184,14 +184,14 @@ entries: []
   #fixtool#   step_number: 4
   #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
 
-  #server# - id: ccdvf-word-resources-tools-and-prompts
-  #server#   word: "resources, tools and prompts"
-  #server#   plain_sentence: "The three things a server can offer."
-  #server#   lesson_id: ccdvf-run-an-mcp-server
-  #server#   lesson_title: "Build a small MCP server and put it online"
-  #server#   beat_id: beat_1_who_starts_it
-  #server#   step_number: 1
-  #server#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts
+  - id: ccdvf-word-resources-tools-and-prompts
+    word: "resources, tools and prompts"
+    plain_sentence: "The three things a server can offer."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts
 
   #fixtool# - id: ccdvf-word-response-shaping
   #fixtool#   word: "response shaping"
@@ -229,14 +229,14 @@ entries: []
   #fixtool#   step_number: 3
   #fixtool#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
-  #server# - id: ccdvf-word-transport
-  #server#   word: "transport"
-  #server#   plain_sentence: "How messages travel: stdio on one computer, or HTTP."
-  #server#   lesson_id: ccdvf-run-an-mcp-server
-  #server#   lesson_title: "Build a small MCP server and put it online"
-  #server#   beat_id: beat_3_host_the_server
-  #server#   step_number: 3
-  #server#   doc_url: https://modelcontextprotocol.io/docs/learn/architecture
+  - id: ccdvf-word-transport
+    word: "transport"
+    plain_sentence: "How messages travel: stdio on one computer, or HTTP."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_3_host_the_server
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/learn/architecture
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
