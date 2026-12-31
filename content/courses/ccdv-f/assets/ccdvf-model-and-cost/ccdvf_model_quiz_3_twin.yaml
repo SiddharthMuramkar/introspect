@@ -25,7 +25,7 @@ prompt_markdown: >-
   A piano rental company's chat has two limits: at least 95% of the normal questions right, and the
   whole reply within 3 seconds. Its code sends every hard question straight to staff, so Claude
   never sees one. There is no rule about stored data. The table shows the company's test. Which
-  choice can the team defend?
+  setting should the company choose?
 code_language: markdown
 code_snippet: |
   | Setting          | Normal | Hard | Slowest | Finished answer |

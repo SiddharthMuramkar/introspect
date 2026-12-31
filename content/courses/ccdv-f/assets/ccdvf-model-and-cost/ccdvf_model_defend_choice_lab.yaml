@@ -54,8 +54,8 @@ lab:
     label: "How many of the four limits will hold?"
     options:
       - { id: all_four, label: "All four" }
-      - { id: two_or_three, label: "Two or three" }
-      - { id: one_or_none, label: "One or none" }
+      - { id: three, label: "Three" }
+      - { id: two_or_fewer, label: "Two or fewer" }
   rows:
     - id: score
       title: "Right answers in the test"

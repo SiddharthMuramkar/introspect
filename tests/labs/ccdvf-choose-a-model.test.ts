@@ -32,7 +32,7 @@ const openLab = () => createLabPlayer(readLab()) as unknown as Player;
 
 function run(model: string, effort: string) {
   const player = openLab();
-  player.act({ type: 'run' }, { settings: { model, effort }, guess: 'two_or_three' });
+  player.act({ type: 'run' }, { settings: { model, effort }, guess: 'three' });
   return { run: player.screen.run!, completed: player.completed };
 }
 

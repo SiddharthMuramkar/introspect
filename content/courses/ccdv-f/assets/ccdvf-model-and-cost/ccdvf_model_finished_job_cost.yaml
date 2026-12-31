@@ -20,8 +20,9 @@ tutor_notes: >
   $0.05. Help with one line at a time and don't give the end result before the learner answers.
 prompt_markdown: >-
   A city archive has Claude turn scanned letters into database records. Code checks each record,
-  and a failed letter is sent again. The table shows one example day. The prices are the official
-  ones for 1 million tokens. Which model is cheaper per finished letter, and at what price?
+  and a failed letter is sent again, a few times at most. The table shows one example day. The
+  prices are the official ones for 1 million tokens. Which model is cheaper per finished letter,
+  and at what price?
 code_language: markdown
 code_snippet: |
   | One day              | Sonnet | Opus  |

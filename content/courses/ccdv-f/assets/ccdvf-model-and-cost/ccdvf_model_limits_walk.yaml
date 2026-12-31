@@ -44,7 +44,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_no_storage
       - choice_id: whole_reply_only
-        label: "Keep only Haiku, the one model that finishes its whole reply in time"
+        label: "Keep only Haiku, although Opus and Fable gave better answers"
         consequence_markdown: >
           The whole reply is there after 0.9 seconds. Next, the clinic tests if Haiku's answers
           are good enough. It can also try Sonnet with less effort, which may bring it under 2
@@ -69,8 +69,7 @@ stages:
       The clinic's second app works at night. It reads the day's chats and writes one report for
       the morning. Nobody waits, so all four models are back on the list, and Opus wrote the best
       reports. But the clinic promises owners that no other company stores their chats. It has a
-      zero data retention agreement, and it doesn't qualify to use Opus 5.6 or Fable 5.2 under it.
-      What should the clinic do?
+      zero data retention agreement, with no exception for any model. What should the clinic do?
     context_note: "Every model finishes the report long before the morning."
     choices:
       - choice_id: prompt_rule
