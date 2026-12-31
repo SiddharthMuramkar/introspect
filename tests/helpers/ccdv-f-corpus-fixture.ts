@@ -376,6 +376,10 @@ Project scope turns a plugin on for the repository, and each collaborator must s
 ## Rules with paths
 
 A path-specific rule in \`.claude/rules/\` loads when Claude works on a file that its \`paths\` match.
+
+## CLAUDE.md vs auto memory
+
+You write \`CLAUDE.md\` files. Claude writes auto memory itself. Both carry knowledge across Claude Code sessions.
 `,
   'claude-code/best-practices': `# Best practices
 
@@ -386,6 +390,8 @@ An effective CLAUDE.md should include commands Claude cannot guess, and leave ou
 ## Steer the session
 
 After two failed corrections of the same mistake in Claude Code, run \`/clear\` and write a better prompt.
+
+After two failed corrections, run \`/clear\` and write a better prompt.
 `,
   'claude-code/context-window': `# Context window
 
@@ -414,12 +420,20 @@ Claude Code checks deny permission rules first, then ask, then allow.
 ## What exit codes do
 
 Exit code 2 in a PreToolUse hook stops the tool call. In a PostToolUse hook the tool already ran.
+
+## Stop input
+
+The \`stop_hook_active\` field tells a Stop hook that Claude is already continuing because of a stop hook. An 8-consecutive-continuation cap ends the turn.
 `,
   'claude-code/hooks-guide': `# Hooks guide
 
 ## Format code after an edit
 
 A PostToolUse hook can auto-format code after Claude edits a file.
+
+## Stop hook hits the block cap
+
+A Stop hook that keeps Claude working is overridden after it blocks eight times in a row with no tool call. To fix it, exit early when \`stop_hook_active\` is true.
 `,
   'claude-code/skills': `# Skills
 
@@ -434,6 +448,8 @@ With \`disable-model-invocation: true\`, only you invoke a skill in Claude Code,
 ## Run skills in a subagent
 
 A skill with \`context: fork\` runs in a subagent of its own.
+
+With \`context: fork\`, a skill runs in a subagent that starts without the conversation.
 `,
   'claude-code/sub-agents': `# Subagents
 
@@ -446,6 +462,10 @@ When its file omits the \`tools\` field, a custom subagent inherits the tools av
 Use the main conversation instead of a Claude Code subagent when the phases of a task share a lot of context.
 
 Keep planning, implementation and testing in the main conversation when they share context.
+
+## Frontmatter reference
+
+A custom subagent file needs the frontmatter fields \`name\` and \`description\`. Save it in \`.claude/agents/\`.
 `,
   // Topic 3: ccdvf-tools-and-mcp (#239)
   'platform/programmatic-tool-calling': `# Programmatic tool calling
@@ -767,12 +787,18 @@ Context rot means that recall gets weaker as the context grows. Effective contex
 ## Sub-agent architectures
 
 In sub-agent architectures, each helper returns a condensed summary to the lead agent.
+
+## Structured note-taking
+
+Structured note-taking means that the agent writes notes outside the context window and reads them later. It works next to compaction and sub-agent architectures.
 `,
   'agent-sdk/subagents': `# Subagents in the SDK
 
 ## What subagents inherit
 
 In the Agent SDK, subagents inherit some settings from the parent. They do not see its conversation.
+
+An Agent SDK subagent starts with its own prompt. It does not see the full conversation history of its parent, so put every fact it needs in the brief.
 
 ## Forked subagents
 
@@ -783,6 +809,10 @@ A forked subagent in the SDK starts with the parent conversation. Any other suba
 ## Get a quick codebase overview
 
 Use common workflows in Claude Code to understand a new codebase. Start with a broad question.
+
+## Resume previous conversations
+
+To resume previous conversations, continue the latest one or choose one from a list.
 `,
   'platform/compaction': `# Compaction overview
 
@@ -862,18 +892,85 @@ For an agent that you host, keep credentials outside its security boundary. A pr
 ## Benefits of a multi-agent system
 
 Wide research tasks are a good fit for a multi-agent system. Tasks with many dependencies between agents are not.
+
+## Production reliability and engineering challenges
+
+Full production tracing showed why research agents were not finding obvious information.
 `,
   'agent-sdk/hooks': `# Hooks in the SDK
 
 ## Available hooks
 
 The \`PostToolUse\` hook runs after a tool call, so your code can log its result.
+
+## Block the action when a callback fails
+
+When a \`PreToolUse\` callback throws or returns nothing and \`onFailure\` is not set, the tool call goes ahead. Set \`onFailure\` to \`"block"\` to refuse it.
 `,
   'agent-sdk/sessions': `# Work with sessions
 
 ## Resume across hosts
 
 An SDK session file is local to one machine. To resume it across hosts, share the file or use a store.
+
+## Fork to explore alternatives
+
+Resume a session by ID to continue it. Fork it to explore alternatives and keep the original unchanged.
+`,
+  // Topic 7: ccdvf-agent-rules (#243)
+  'platform/tool-runner': `# Tool runner
+
+## Overview
+
+Use the beta tool runner to run the loop for you. Write the manual loop instead for human-in-the-loop approval, custom logging or conditional execution.
+`,
+  'agent-sdk/claude-code-features': `# Claude Code features
+
+## Control filesystem settings with settingSources
+
+When you omit \`settingSources\`, \`query()\` loads the user, project and local settings, hooks included. An empty array loads none of them.
+`,
+  'agent-sdk/modifying-system-prompts': `# System prompts in the SDK
+
+## How system prompts work
+
+When you do not set \`systemPrompt\`, the Agent SDK uses a minimal system prompt, unlike \`claude -p\`.
+`,
+  'platform/memory-tool': `# Memory tool
+
+## Overview
+
+The memory tool lets Claude store files in a memory directory, \`/memories\`, and read them back in later conversations. Your app runs each file operation.
+`,
+  'anthropic-research/effective-harnesses-for-long-running-agents': `# Long-running agents
+
+## Feature list
+
+A long-running agent can declare victory on the project too early. A feature list file shows it what is still missing.
+`,
+  'platform/managed-agents-session-observability': `# Inspect sessions
+
+## Debugging tips
+
+Review the tool results in the session viewer, because tool failures often explain unexpected agent behavior.
+`,
+  'platform/managed-agents-memory': `# Agent memory
+
+## Overview
+
+Each Managed Agents session starts with a fresh context. A memory store carries facts to the next session, and each user can get one memory store.
+`,
+  'agent-sdk/user-input': `# Approvals
+
+## Respond to tool requests
+
+Your \`canUseTool\` callback answers a tool approval request with allow, or with deny and a message that Claude reads.
+`,
+  'agent-sdk/permissions': `# SDK permissions
+
+## Allow and deny rules
+
+\`allowed_tools\` approves the tools in its list and does not limit which tools exist. Deny rules still count in \`bypassPermissions\` mode.
 `,
 };
 
@@ -896,6 +993,8 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'end\\_turn',
     'tool\\_use',
     'schema\\_enforcement\\_failed',
+    'Handling tool use workflows',
+    'Ensuring complete responses',
   ],
   'platform/handle-tool-calls': ['Handling errors with is\\_error'],
   'platform/how-tool-use-works': [
@@ -1126,6 +1225,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'User-level rules',
     "Claude isn't following my CLAUDE.md",
     'My CLAUDE.md is too large',
+    'Auto memory',
+    'How it works',
+    'Instructions seem lost after `/compact`',
   ],
   'claude-code/best-practices': [
     'Keep CLAUDE.md short',
@@ -1137,6 +1239,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Know what subagents cost',
     'Keep cost and context down',
     'What you can stop doing',
+    'Deterministic and non-deterministic instructions',
+    'Give Claude a check to run',
+    'Enforce the check with a Stop hook',
   ],
   'claude-code/context-window': [
     'Explore the context window',
@@ -1166,6 +1271,12 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'PreToolUse decision control',
     'PostToolUse',
     'PostToolUse decision control',
+    'Common input fields',
+    'JSON output',
+    'Stop',
+    'Stop decision control',
+    'Prompt-based hooks',
+    'Agent-based hooks',
   ],
   'claude-code/hooks-guide': [
     'What you can automate',
@@ -1173,6 +1284,13 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Block edits to protected files',
     'Configure hook location',
     'Hooks and permission modes',
+    'How hooks work',
+    'Hook input',
+    'Hook output',
+    'Prompt-based hooks',
+    'Agent-based hooks',
+    'Limitations',
+    'Hook not firing',
   ],
   'claude-code/skills': [
     'Resolve skills that share a name',
@@ -1201,6 +1319,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Restrict which subagents can be spawned',
     'Run parallel research',
     'Fork the current conversation',
+    'Enable persistent memory',
   ],
   // Topic 3: ccdvf-tools-and-mcp (#239)
   'platform/programmatic-tool-calling': [
@@ -1490,10 +1609,24 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Compaction',
     'Structured note-taking',
     'Sub-agent architectures',
+    'Why context engineering is important to building capable agents',
+    'The anatomy of effective context',
   ],
   'platform/compaction': ['On-demand compaction options'],
   // Topic 6: ccdvf-agent-design (#242)
-  'agent-sdk/agent-loop': ['The context window', 'Tool permissions'],
+  'agent-sdk/agent-loop': [
+    'The context window',
+    'Tool permissions',
+    'The loop at a glance',
+    'Turns and messages',
+    'Turns and budget',
+    'What consumes context',
+    'Automatic compaction',
+    'Keep context efficient',
+    'Sessions and continuity',
+    'Handle the result',
+    'Hooks',
+  ],
   'agent-sdk/overview': ['Compare the Agent SDK to other Claude tools', 'Capabilities'],
   'anthropic-research/building-effective-agents': [
     'What are agents?',
@@ -1502,6 +1635,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Workflow: Prompt chaining',
     'Workflow: Orchestrator-workers',
     'Agents',
+    'Combining and customizing these patterns',
   ],
   'claude-code/workflows': ['How a workflow runs', 'Behavior and limits'],
   'agent-sdk/observability': ['Control sensitive data in exports'],
@@ -1556,16 +1690,95 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Benefits of using subagents',
     'What subagents inherit',
     'Scale up with dynamic workflows',
+    'Programmatic definition (recommended)',
+    'AgentDefinition configuration',
+    'Subagent reports',
+    'Forked subagents',
+    'Tool restrictions',
   ],
   'anthropic-research/multi-agent-research-system': [
     'Architecture overview for Research',
     'Prompt engineering and evaluations for research agents',
+    'Effective evaluation of agents',
   ],
-  'agent-sdk/hooks': ['How hooks work', 'Outputs'],
+  'agent-sdk/hooks': [
+    'How hooks work',
+    'Outputs',
+    'Available hooks',
+    'Configure hooks',
+    'Matchers',
+    'Inputs',
+    'Events that behave differently',
+    'Hook not firing',
+    'Hook timeout',
+    'Session hooks not available in Python',
+  ],
   'agent-sdk/sessions': [
     'Choose an approach',
     'Continue, resume, and fork',
     'Fork to explore alternatives',
+    'Work with sessions',
+    'Capture the session ID',
+    'Resume by ID',
+  ],
+  'platform/tool-runner': [
+    'Basic usage',
+    'Iterating over the tool runner',
+    'Taking over message history',
+    'Intercepting tool errors',
+  ],
+  'agent-sdk/claude-code-features': [
+    'Use Claude Code features in the SDK',
+    'What settingSources does not control',
+    'CLAUDE.md load locations',
+    'Hooks',
+    'When to use which hook type',
+  ],
+  'agent-sdk/modifying-system-prompts': [
+    'Decide on a starting point',
+    'CLAUDE.md files for project-level instructions',
+    'Custom system prompts',
+    'Compare the four approaches',
+  ],
+  'platform/memory-tool': [
+    'How it works',
+    'Prompting guidance',
+    'Memory expiration',
+    'Using with compaction',
+    'How the pattern works',
+    'Key principle',
+  ],
+  'anthropic-research/effective-harnesses-for-long-running-agents': [
+    'The long-running agent problem',
+    'Incremental progress',
+    'Testing',
+    'Getting up to speed',
+    'Agent failure modes and solutions',
+  ],
+  'platform/managed-agents-session-observability': ['Inspect a session in the Console'],
+  'platform/managed-agents-memory': [
+    'Attach a memory store to a session',
+    'How the agent accesses memory',
+    'Update a memory',
+    'Delete a memory',
+    'Best practices for memory management',
+  ],
+  'agent-sdk/user-input': [
+    'Handle approvals and user input',
+    'Detect when Claude needs input',
+    'Handle tool approval requests',
+    'Handle clarifying questions',
+  ],
+  'agent-sdk/permissions': [
+    'How permissions are evaluated',
+    'Available modes',
+    'Accept edits mode (`acceptEdits`)',
+    "Don't ask mode (`dontAsk`)",
+    'Bypass permissions mode (`bypassPermissions`)',
+  ],
+  'claude-code/common-workflows': [
+    'Run parallel sessions with worktrees',
+    'Delegate research to subagents',
   ],
 };
 

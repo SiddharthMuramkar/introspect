@@ -978,6 +978,132 @@ const GOLDEN_QUERIES = [
     ['claude-code/skills'],
     'context: fork',
   ],
+  [
+    'ccdvf_t7_q01_tool_runner_or_manual_loop',
+    'When should I write the manual loop instead of using the tool runner, for example for human-in-the-loop approval?',
+    ['platform/tool-runner'],
+    'manual loop',
+  ],
+  [
+    'ccdvf_t7_q02_setting_sources_default',
+    'Which settings, hooks included, does query() load when I omit settingSources, and what does an empty array do?',
+    ['agent-sdk/claude-code-features'],
+    'settingSources',
+  ],
+  [
+    'ccdvf_t7_q03_default_system_prompt',
+    'Which system prompt does the Agent SDK use when I do not set systemPrompt?',
+    ['agent-sdk/modifying-system-prompts'],
+    'minimal',
+  ],
+  [
+    'ccdvf_t7_q04_memory_tool_directory',
+    'How does the memory tool store files in a memory directory and read them back in later conversations?',
+    ['platform/memory-tool'],
+    '/memories',
+  ],
+  [
+    'ccdvf_t7_q05_declares_victory_early',
+    'Why does a long-running agent declare victory on the project too early, and how does a feature list help?',
+    ['anthropic-research/effective-harnesses-for-long-running-agents'],
+    'feature list',
+  ],
+  [
+    'ccdvf_t7_q06_session_viewer_tool_failures',
+    'Where does the session viewer show the tool failures that explain unexpected agent behavior?',
+    ['platform/managed-agents-session-observability'],
+    'tool failures',
+  ],
+  [
+    'ccdvf_t7_q07_memory_store_per_user',
+    'Does a Managed Agents session start with a fresh context, and should each user get one memory store?',
+    ['platform/managed-agents-memory'],
+    'memory store',
+  ],
+  [
+    'ccdvf_t7_q08_can_use_tool_response',
+    'How does a canUseTool callback answer a tool approval request with allow or deny?',
+    ['agent-sdk/user-input'],
+    'canUseTool',
+  ],
+  [
+    'ccdvf_t7_q09_stop_hook_input',
+    'What does the stop_hook_active field tell a Stop hook, and what is the 8-consecutive-continuation cap?',
+    ['claude-code/hooks', 'claude-code/hooks-guide'],
+    'stop_hook_active',
+  ],
+  [
+    'ccdvf_t7_q10_allowed_tools_bypass',
+    'Do deny rules still count in bypassPermissions mode, and does allowed_tools limit which tools exist?',
+    ['agent-sdk/permissions'],
+    'bypassPermissions',
+  ],
+  [
+    'ccdvf_t7_q11_subagent_inherits',
+    'What does an Agent SDK subagent inherit, and does it see the full conversation history of its parent?',
+    ['agent-sdk/subagents'],
+    'subagent',
+  ],
+  [
+    'ccdvf_t7_q12_stop_hook_runs_forever',
+    'How do I fix a Stop hook that keeps Claude working and blocks eight times in a row?',
+    ['claude-code/hooks-guide', 'claude-code/hooks'],
+    'eight times',
+  ],
+  [
+    'ccdvf_t7_q13_callback_fails',
+    'What happens to the tool call when a PreToolUse callback throws or returns nothing and onFailure is not set?',
+    ['agent-sdk/hooks'],
+    'onFailure',
+  ],
+  [
+    'ccdvf_t7_q14_structured_note_taking',
+    'What is structured note-taking, and how does it help next to compaction and sub-agent architectures?',
+    ['anthropic-articles/effective-context-engineering'],
+    'note-taking',
+  ],
+  [
+    'ccdvf_t7_q15_production_tracing',
+    'How did full production tracing show why research agents were not finding obvious information?',
+    ['anthropic-research/multi-agent-research-system'],
+    'tracing',
+  ],
+  [
+    'ccdvf_t7_q16_auto_memory',
+    'What is the difference between CLAUDE.md files and auto memory across Claude Code sessions?',
+    ['claude-code/memory'],
+    'auto memory',
+  ],
+  [
+    'ccdvf_t7_q17_fork_session',
+    'How do I resume a session by ID, or fork it to explore alternatives and keep the original unchanged?',
+    ['agent-sdk/sessions'],
+    'fork',
+  ],
+  [
+    'ccdvf_t7_q18_clear_after_corrections',
+    'Should I run /clear after two failed corrections and write a better prompt?',
+    ['claude-code/best-practices'],
+    '/clear',
+  ],
+  [
+    'ccdvf_t7_q19_resume_previous_conversations',
+    'How do I resume previous conversations or run parallel sessions with worktrees in common workflows?',
+    ['claude-code/common-workflows'],
+    'resume',
+  ],
+  [
+    'ccdvf_t7_q20_custom_subagent_file',
+    'Which frontmatter fields does a custom subagent file need, and where do I save it?',
+    ['claude-code/sub-agents'],
+    'frontmatter',
+  ],
+  [
+    'ccdvf_t7_q21_skill_context_fork',
+    'What does context: fork do when a skill runs in a subagent?',
+    ['claude-code/skills'],
+    'context: fork',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -1104,7 +1230,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 115 pages and 140 golden queries', () => {
+  it('seeds the server-only corpus manifest with 124 pages and 161 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -1392,6 +1518,24 @@ describe('Developer Foundations contract (#232)', () => {
       ],
       ['agent-sdk/hooks', 'https://code.claude.com/docs/en/agent-sdk/hooks'],
       ['agent-sdk/sessions', 'https://code.claude.com/docs/en/agent-sdk/sessions'],
+      ['platform/tool-runner', 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner'],
+      ['agent-sdk/claude-code-features', 'https://code.claude.com/docs/en/agent-sdk/claude-code-features'],
+      [
+        'agent-sdk/modifying-system-prompts',
+        'https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts',
+      ],
+      ['platform/memory-tool', 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool'],
+      [
+        'anthropic-research/effective-harnesses-for-long-running-agents',
+        'https://www.anthropic.com/research/effective-harnesses-for-long-running-agents',
+      ],
+      [
+        'platform/managed-agents-session-observability',
+        'https://platform.claude.com/docs/en/managed-agents/session-observability',
+      ],
+      ['platform/managed-agents-memory', 'https://platform.claude.com/docs/en/managed-agents/memory'],
+      ['agent-sdk/user-input', 'https://code.claude.com/docs/en/agent-sdk/user-input'],
+      ['agent-sdk/permissions', 'https://code.claude.com/docs/en/agent-sdk/permissions'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -1496,6 +1640,9 @@ describe('Developer Foundations public Course folder (#232)', () => {
       ['topic-1-2-lesson-1', 1],
       ['topic-1-4-lesson-1', 2],
       ['topic-1-2-lesson-2', 4],
+      ['topic-1-3-lesson-1', 1],
+      ['topic-1-3-lesson-2', 2],
+      ['topic-1-4-lesson-2', 4],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;

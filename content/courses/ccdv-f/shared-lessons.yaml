@@ -416,6 +416,49 @@ shared_lessons:
       - fact: task_tool_is_now_agent
         this_exam_says: "The tool that starts subagents is `Agent` (`Task` in older code; old `Task(...)` entries in settings and agent definitions still work), and it needs no listing in `allowedTools` because `allowedTools` only approves tools in advance and leaves unlisted tools available."
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  - lesson_id: topic-1-3-lesson-1
+    topic_id: ccdvf-agent-rules
+    display_order: 1
+    skills:
+      - ccdvf-agent-sdk-construction-and-hooks
+      - ccdvf-tool-design-and-response-shaping
+    sentences:
+      # True here too: the v1.1 guide also expects hooks so that actions run deterministically.
+      - step: beat_1_deterministic_vs_probabilistic
+        home_says: "The exam guide says a rule in code—such as a **hook** running at a set moment in the loop—runs every time (the exam says *deterministic*)."
+        stays: true
+      # Tested in ccdvf-tt-agent-rules.
+      - step: beat_3_approval_boundaries
+        id: ea-1-3-1-s3-deny-ask-still-count
+        exam_answer: true
+        home_says: "turns prompts off for the session."
+        this_exam_says: "turns most prompts off for the session; deny and ask rules still count."
+      - fact: hook_guarantee_and_failure
+        this_exam_says: "The exam guide expects hooks to enforce required rules in code instead of leaving them to the model; today's docs add that an Agent SDK hook function that crashes doesn't block the tool call unless `onFailure` is `\"block\"`."
+  - lesson_id: topic-1-3-lesson-2
+    topic_id: ccdvf-agent-rules
+    display_order: 2
+    skills:
+      - ccdvf-agent-sdk-construction-and-hooks
+    sentences:
+      - fact: failed_hook_does_not_block
+        this_exam_says: "The exam guide expects hooks to enforce required rules reliably in code; today's docs add that a `PreToolUse` hook that fails—by crashing or ending with exit code 1 without printing valid JSON—normally lets the call run unless `onFailure` is set to `\"block\"`."
+  - lesson_id: topic-1-4-lesson-2
+    topic_id: ccdvf-agent-rules
+    display_order: 4
+    skills:
+      - ccdvf-agent-pattern-diagnosis
+    sentences:
+      # Tested in ccdvf-tt-agent-rules.
+      - step: beat_1_session_id_persistence
+        id: ea-1-4-2-s1-messages-api-stateless
+        exam_answer: true
+        home_says: "Claude saves each conversation as a **session**: your prompts, its tool calls and the results."
+        this_exam_says: "Claude Code and the Agent SDK save each conversation as a **session**: your prompts, Claude's tool calls and the results."
+      # The v1.1 guide does not use the word "fork".
+      - step: beat_3_fork_session_branching
+        home_says: "The exam guide means the first or the last."
+        leave_out: true
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
