@@ -497,7 +497,8 @@ describe('Developer Foundations contract (#232)', () => {
       [
         { ref_type: 'section_key', ref_value: 'exam-guide/ccdv-f-v1.1#page=6' },
         { ref_type: 'doc_slug', ref_value: 'platform/handle-tool-calls' },
-        { ref_type: 'section_key', ref_value: 'claude-code/hooks#outputs' },
+        // The other exam's guide can never become a page of this Course.
+        { ref_type: 'section_key', ref_value: 'exam-guide/ccar-f-v1.2#page=7' },
       ],
       { examCode: 'ccdv-f' }
     );
@@ -507,6 +508,15 @@ describe('Developer Foundations contract (#232)', () => {
     ]);
   });
 });
+
+/** Mentions of the exam that stay, or that `shared-lessons.yaml` writes, because the v1.1 guide says it too. */
+const TRUE_FOR_BOTH_EXAMS = [
+  '(the exam says *deterministic*: same result every time)',
+  '(the exam says *deterministic*)',
+  '(the exam says *least privilege*)',
+  'The exam guide says a rule in code',
+  'The exam guide expects hooks to enforce required rules',
+];
 
 describe('Developer Foundations public Course folder (#232)', () => {
   it('agrees with the contract, keeps guide order on screen and study order apart', () => {
@@ -557,7 +567,7 @@ describe('Developer Foundations public Course folder (#232)', () => {
     }
   });
 
-  it('adapts the Shared Lessons 1.1.1 and 1.1.2 and leaves no unlisted mention of the exam (#233)', async () => {
+  it('adapts every Shared Lesson and leaves no unlisted mention of the exam (#233)', async () => {
     const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
     const shared = loaded.lessons.filter((l) => l.sharedCopy);
     expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
@@ -575,7 +585,7 @@ describe('Developer Foundations public Course folder (#232)', () => {
           ...b.learner.starters,
         ]),
         ...(checked_facts ?? []).flatMap((f) => [f.wrong_belief, f.fact]),
-      ].map((text) => text.replace('(the exam says *deterministic*)', ''));
+      ].map((text) => TRUE_FOR_BOTH_EXAMS.reduce((rest, said) => rest.replace(said, ''), text));
       expect(texts.filter((text) => /\bexam\b/i.test(text)), lesson.lesson_id).toEqual([]);
     }
   });
