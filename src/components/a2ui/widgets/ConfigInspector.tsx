@@ -52,7 +52,9 @@ import {
   TutorNote,
   useDataModelSlice,
   useWidgetCallbacks,
+  WIDGET_SHELL_CLASS,
   WidgetError,
+  WidgetNotesField,
 } from './shared';
 
 const FORMAT_BADGES: Record<string, string> = {
@@ -337,7 +339,7 @@ export function FinishedExamplePanel({
           aria-label={`${finishedExample.filePath} finished example code`}
           data-testid="config-finished-example-code"
           data-code-block="true"
-          className="relative h-72 overflow-auto bg-code-bg font-mono text-note leading-[1.85] tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:h-96"
+          className="relative h-72 overflow-auto bg-code-bg font-mono text-note leading-[1.65] tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:h-96"
         >
           <div
             className="relative flex min-h-full min-w-full w-max flex-col py-3"
@@ -368,7 +370,7 @@ export function FinishedExamplePanel({
                     data-selected={isSelected ? 'true' : undefined}
                     onClick={() => handleActivateLine(lineNum)}
                     onKeyDown={(e) => handleLineKeyDown(e, lineNum)}
-                    className="flex min-h-11 w-full cursor-pointer items-stretch bg-code-bg p-0 text-left sm:pointer-fine:min-h-10 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    className="flex min-h-11 w-full cursor-pointer items-stretch bg-code-bg p-0 text-left sm:pointer-fine:min-h-10 font-mono text-note leading-[1.65] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                   >
                     <span
                       aria-hidden="true"
@@ -376,7 +378,7 @@ export function FinishedExamplePanel({
                       className="sticky left-0 z-10 inline-flex w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface font-sans sm:w-11"
                     >
                       <span
-                        className={`inline-flex w-full items-center justify-end pr-1.5 font-semibold text-porcelain sm:pr-2 ${
+                        className={`inline-flex w-full items-center justify-end pr-1.5 font-semibold text-ink sm:pr-2 ${
                           isSelected ? 'bg-selection outline outline-accent -outline-offset-1 forced-colors:outline-[Highlight]' : ''
                         }`}
                       >
@@ -384,7 +386,7 @@ export function FinishedExamplePanel({
                       </span>
                     </span>
                     <span
-                      className={`flex flex-1 items-center px-2 whitespace-pre text-ink sm:px-3 ${
+                      className={`flex flex-1 items-center px-2 whitespace-pre text-code-ink sm:px-3 ${
                         isSelected ? 'bg-selection' : 'hover:bg-raised'
                       }`}
                     >
@@ -409,7 +411,7 @@ export function FinishedExamplePanel({
                   >
                     {lineNum}
                   </span>
-                  <span className="inline-block flex-1 px-2 whitespace-pre text-ink sm:px-3">
+                  <span className="inline-block flex-1 px-2 whitespace-pre text-code-ink sm:px-3">
                     {highlighted}
                   </span>
                 </div>
@@ -931,14 +933,15 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         ? lastValidation.passed
         : null;
 
-  // Diagnostics & highlighted lines (only this Step's problems belong in diagnostics & counts)
+  // Diagnostics & highlighted lines (only this Step's problems belong in diagnostics & counts), sorted errors-first
   const diagnostics = useMemo<NormalizedDiagnostic[]>(() => {
     if (isValidationForDifferentBeat || !Array.isArray(cfgState?.diagnostics)) return [];
     const fallbackId = activeTab?.id ?? 'file';
     const fallbackPath = activeTab?.filePath ?? fallbackId;
     return cfgState.diagnostics
       .map((item) => normalizeDiagnosticItem(item, fallbackId, fallbackPath))
-      .filter((d): d is NormalizedDiagnostic => d !== null);
+      .filter((d): d is NormalizedDiagnostic => d !== null)
+      .sort((a, b) => SEVERITY_PRIORITY[b.severity] - SEVERITY_PRIORITY[a.severity]);
   }, [isValidationForDifferentBeat, cfgState?.diagnostics, activeTab?.id, activeTab?.filePath]);
 
   const otherStepDiagnostics = useMemo<NormalizedDiagnostic[]>(() => {
@@ -1688,7 +1691,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       role="region"
       aria-label={hideHeader ? 'Configuration files' : undefined}
       aria-labelledby={!hideHeader ? headingId : undefined}
-      className="min-w-0 space-y-4"
+      className={`${WIDGET_SHELL_CLASS} min-w-0 space-y-3.5`}
       data-testid="config-inspector-widget"
       data-surface-id={surfaceId}
     >
@@ -1796,8 +1799,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     <>
                       <span
                         aria-hidden="true"
-                        className="shrink-0 text-note font-semibold text-bad tabular-nums"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-bad-soft px-1.5 py-0.5 text-note font-semibold leading-none text-bad tabular-nums"
                       >
+                        <AlertCircle className="size-3 shrink-0" />
                         {tabErrors}
                       </span>
                       <span className="sr-only">
@@ -1809,8 +1813,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     <>
                       <span
                         aria-hidden="true"
-                        className="shrink-0 text-note font-semibold text-warn tabular-nums"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn-soft px-1.5 py-0.5 text-note font-semibold leading-none text-warn tabular-nums"
                       >
+                        <AlertTriangle className="size-3 shrink-0" />
                         {tabWarnings}
                       </span>
                       <span className="sr-only">
@@ -1953,7 +1958,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   ref={gutterRef}
                   aria-hidden="true"
                   data-testid="config-editor-gutter"
-                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-sans text-body leading-[1.42] text-ink-muted tabular-nums sm:w-11 lg:text-note lg:leading-[1.85]"
+                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-sans text-body leading-[1.42] text-ink-muted tabular-nums sm:w-11 lg:text-note lg:leading-[1.65]"
                 >
                   {activeLines.map((_, idx) => {
                     const lineNum = idx + 1;
@@ -1962,14 +1967,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     const isHighlighted = Boolean(sev) || isFocused;
                     const sevClass =
                       sev === 'error'
-                        ? 'bg-[color-mix(in_oklab,var(--color-bad)_15%,var(--color-surface))] text-bad font-semibold'
+                        ? 'border-l-2 border-l-bad bg-[color-mix(in_oklab,var(--color-bad)_14%,var(--color-surface))] text-bad font-semibold'
                         : sev === 'warning'
-                          ? 'bg-[color-mix(in_oklab,var(--color-warn)_15%,var(--color-surface))] text-warn font-semibold'
+                          ? 'border-l-2 border-l-warn bg-[color-mix(in_oklab,var(--color-warn)_14%,var(--color-surface))] text-warn font-semibold'
                           : sev === 'info'
-                            ? 'bg-raised text-ink-muted font-semibold'
+                            ? 'border-l-2 border-l-line-strong bg-raised text-ink-muted font-semibold'
                             : isFocused
-                              ? 'bg-selection text-accent font-semibold'
-                              : '';
+                              ? 'border-l-2 border-l-accent bg-selection text-accent font-semibold'
+                              : 'border-l-2 border-l-transparent';
                     return (
                       <div
                         key={lineNum}
@@ -1992,7 +1997,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     aria-hidden="true"
                     data-testid="config-editor-backdrop"
                     style={{ tabSize: 2 }}
-                    className="pointer-events-none absolute inset-0 m-0 h-full overflow-hidden bg-transparent py-3 font-mono text-body leading-[1.42] whitespace-pre text-ink forced-colors:hidden lg:text-note lg:leading-[1.85]"
+                    className="pointer-events-none absolute inset-0 m-0 h-full overflow-hidden bg-transparent py-3 font-mono text-body leading-[1.42] tracking-normal whitespace-pre text-code-ink forced-colors:hidden lg:text-note lg:leading-[1.65]"
                   >
                     <div className="min-w-full w-max">
                       {activeLines.map((line, idx) => {
@@ -2034,7 +2039,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     onChange={(e) => handleEditorChange(e.target.value)}
                     onScroll={handleEditorScroll}
                     style={{ tabSize: 2 }}
-                    className="relative z-10 block h-full w-full resize-none overflow-auto border-0 bg-transparent px-2 py-3 font-mono text-body leading-[1.42] whitespace-pre text-transparent caret-ink selection:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent forced-colors:bg-[Field] forced-colors:text-[FieldText] sm:px-3 lg:text-note lg:leading-[1.85]"
+                    className="relative z-10 block h-full w-full resize-none overflow-auto border-0 bg-transparent px-2 py-3 font-mono text-body leading-[1.42] tracking-normal whitespace-pre text-transparent caret-ink selection:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent forced-colors:bg-[Field] forced-colors:text-[FieldText] sm:px-3 lg:text-note lg:leading-[1.65]"
                   />
                 </div>
               </div>
@@ -2106,7 +2111,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         <section
           aria-label="Configuration validation results"
           data-testid="config-inspector-diagnostics"
-          className="divide-y divide-line border-y border-line bg-surface"
+          className="divide-y divide-line border-t border-line"
         >
           <div
             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2.5"
@@ -2317,7 +2322,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               role="region"
               aria-label={`${activeStructuredDiff.filePath} reference diff`}
               data-code-block="true"
-              className="max-h-72 overflow-auto bg-code-bg py-2 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              className="max-h-72 overflow-auto bg-code-bg py-2 font-mono text-note leading-[1.65] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <div className="min-w-full w-max">
                 {activeStructuredDiff.hunks.map((hunk, i) => (
@@ -2352,7 +2357,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               role="region"
               aria-label={`${activeTab?.filePath ?? 'File'} reference diff`}
               data-code-block="true"
-              className="max-h-64 overflow-auto bg-code-bg py-2 font-mono text-note leading-[1.85] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              className="max-h-64 overflow-auto bg-code-bg py-2 font-mono text-note leading-[1.65] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             >
               <div className="min-w-full w-max">
                 {parsedDiff.rawText.split('\n').map((line, i) => {
@@ -2379,22 +2384,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         </section>
       )}
 
-      {/* Learner Notes */}
-      <div className="min-w-0">
-        <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium text-ink">
-          Notes
-        </label>
-        <textarea
-          id={`${surfaceId}-notes`}
-          data-testid="config-inspector-notes"
-          rows={2}
-          maxLength={2000}
-          value={notes}
-          onChange={(e) => handleNotesChange(e.target.value)}
-          placeholder="Notes on what to fix or remember…"
-          className="field mt-2 block min-h-16 w-full resize-y"
-        />
-      </div>
+      {/* Learner Notes (collapsed when empty to protect widget height budget) */}
+      <WidgetNotesField
+        id={`${surfaceId}-notes`}
+        testId="config-inspector-notes"
+        value={notes}
+        onChange={handleNotesChange}
+        placeholder="Notes on what to fix or remember…"
+      />
 
       <Sources indices={cfgState?.citations} />
     </div>

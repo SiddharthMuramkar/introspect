@@ -1,4 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#0d0f12" stroke="#272d38"/>
-  <path fill="#eef0f4" d="M16 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM10.5 13.5H18v9.5h4v4H10v-4h4v-5.5h-3.5Z"/>
+  <style>
+    .bg { fill: #0071E3; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0068D6; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="7"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M24.5 13.75V20.25Q24.5 24.5 20.25 24.5H11.75Q7.5 24.5 7.5 20.25V11.75Q7.5 7.5 11.75 7.5H18.25"/>
+  <rect x="12.75" y="12.75" width="6.5" height="6.5" rx="2" fill="#FFFFFF"/>
 </svg>

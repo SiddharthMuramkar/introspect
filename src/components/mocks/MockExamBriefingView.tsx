@@ -947,7 +947,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <div className="mt-7">
               <details
                 data-testid="mock-readiness-warning"
-                className="group border-y border-line"
+                className="group rounded-2xl border border-line bg-surface px-5 py-1.5 sm:px-6"
               >
                 <summary
                   data-testid="mock-readiness-summary"
@@ -1013,12 +1013,12 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             Abandoned attempts are not listed.
           </p>
 
-          <ul className="mt-4 divide-y divide-line border-t border-line">
+          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface px-5 sm:px-6">
             {briefing.pastAttempts.map((item) => (
               <li
                 key={item.attemptId}
                 data-testid={`mock-history-attempt-${item.attemptId}`}
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3.5"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">

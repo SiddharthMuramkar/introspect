@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
+import { ScoreMeter } from '@/components/assessments/ScoreMeter';
 import {
   assessmentDisclosureChevron,
   assessmentDisclosureSummary,
@@ -21,7 +22,7 @@ import {
   formatMockIndexReassuranceNote,
 } from '@/lib/mocks/scenarios';
 import type { MockExamIndexDTO } from '@/lib/mocks/types';
-import { getScoreBarClass, getScoreTextClass } from '@/lib/ui/score-bands';
+import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface MockExamsIndexViewProps {
   data: MockExamIndexDTO;
@@ -117,7 +118,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
         </section>
 
         <section aria-label="Mock exams list" className="mt-6 max-w-3xl">
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
             {mocks.map((mock) => {
               const plainTitle = formatMockExamName({
                 displayOrder: mock.displayOrder,
@@ -154,11 +155,21 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                     <Link
                       href={mock.href}
                       aria-label={`Open ${plainTitle.toLowerCase()}`}
-                      className="group block cursor-pointer py-3 hover:bg-surface focus-visible:bg-surface focus-visible:outline-offset-[-2px]"
+                      className="group block cursor-pointer px-5 py-4 transition-colors hover:bg-raised-hover focus-visible:bg-raised-hover focus-visible:outline-offset-[-2px] sm:px-6"
                     >
-                      <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
-                        <span className="text-body font-semibold text-ink tabular-nums group-hover:text-accent group-hover:underline group-focus-visible:underline underline-offset-4">
-                          {plainTitle}
+                      <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-body font-semibold text-ink tabular-nums group-hover:text-accent group-hover:underline group-focus-visible:underline underline-offset-4">
+                            {plainTitle}
+                          </span>
+                          {isNext && (
+                            <span
+                              data-testid={`mock-index-up-next-${mock.formId}`}
+                              className="inline-flex items-center rounded-full bg-selection px-2.5 py-0.5 text-note font-medium text-accent"
+                            >
+                              Up next
+                            </span>
+                          )}
                         </span>
                         <span
                           data-testid={`mock-index-open-${mock.formId}`}
@@ -184,7 +195,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                 <li
                   key={mock.formId}
                   data-testid={`mock-index-card-${mock.formId}`}
-                  className="py-3"
+                  className="px-5 py-4 sm:px-6"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -296,7 +307,6 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                       >
                         {mock.firstAttempt.domainBreakdown.map((d) => {
                           const plainLine = getExamDomainPlainLine(d.domainId);
-                          const pctWidth = Math.max(0, Math.min(100, d.accuracyPct));
                           return (
                             <li key={d.domainId} className="min-w-0">
                               <div className="flex items-baseline justify-between gap-3 tabular-nums">
@@ -314,17 +324,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
                               {plainLine && (
                                 <p className="mt-0.5 text-note text-ink-faint">{plainLine}</p>
                               )}
-                              <div
-                                aria-hidden="true"
-                                className="mt-1.5 h-1 w-full overflow-hidden bg-raised"
-                              >
-                                <div
-                                  className={`h-full ${getScoreBarClass(
-                                    d.accuracyPct
-                                  )}`}
-                                  style={{ width: `${pctWidth}%` }}
-                                />
-                              </div>
+                              <ScoreMeter accuracyPct={d.accuracyPct} className="mt-2 w-full" />
                             </li>
                           );
                         })}
@@ -341,7 +341,7 @@ export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewPro
           <section aria-label="What to review" className="mt-6 max-w-3xl">
             <details
               data-testid="mocks-index-open-flags"
-              className="group border-y border-line"
+              className="group rounded-2xl border border-line bg-surface px-5 py-1.5 sm:px-6"
             >
               <summary className={assessmentDisclosureSummary}>
                 <span className="flex flex-wrap items-baseline gap-x-2.5">

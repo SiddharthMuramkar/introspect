@@ -435,7 +435,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     const header = page.getByRole('banner');
     const question = page.getByTestId('active-question-panel');
     const choice = page.getByTestId('option-A');
-    await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.5)');
     const headerContrast = await header.evaluate((element) => {
       const canvas = document.createElement('canvas');
       canvas.width = 1;
@@ -456,7 +456,8 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       paint(getComputedStyle(element).backgroundColor);
       const background = luminance();
       paint(getComputedStyle(element.querySelectorAll('p')[1]).color);
-      return (luminance() + 0.05) / (background + 0.05);
+      const textLum = luminance();
+      return (Math.max(textLum, background) + 0.05) / (Math.min(textLum, background) + 0.05);
     });
     expect(headerContrast).toBeGreaterThanOrEqual(4.5);
     for (const surface of [question, choice, page.getByTestId('question-navigator')]) {

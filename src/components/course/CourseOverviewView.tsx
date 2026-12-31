@@ -89,20 +89,28 @@ function buildLookupLessonHref(lessonId: string, beatId: string): string {
 const EXAM_QA = [
   {
     question: "What's in it?",
-    answer: '60 multiple-choice questions across four scenarios',
+    stat: '60',
+    detail: 'multiple-choice questions across four scenarios',
+    isNumericStat: true,
   },
   {
     question: 'How long is it?',
-    answer: '120 minutes',
+    stat: '120',
+    detail: 'minutes',
+    isNumericStat: true,
   },
   {
     question: 'What score passes?',
-    answer: '720 out of 1000',
+    stat: '720',
+    detail: 'out of 1000',
+    isNumericStat: true,
   },
   {
     question: 'Who can take it?',
-    answer:
+    stat: 'Partner Network',
+    detail:
       'People who work at a company in the Claude Partner Network, using their work email. Anyone can take this course.',
+    isNumericStat: false,
   },
 ] as const;
 
@@ -114,8 +122,13 @@ const LOGISTICS_ITEMS = [
   CPN_AND_PEARSON_VUE_LOGISTICS.registrationAndRetakes,
 ] as const;
 
+const DISCLOSURE_CARD_CLASS =
+  'group overflow-hidden rounded-xl border border-line bg-surface shadow-card';
+
 const SUMMARY_CLASS =
-  'flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui font-medium text-ink transition-colors hover:bg-raised group-open:bg-surface focus-visible:outline-offset-[-2px] sm:min-h-10 sm:px-3 sm:text-body [&::-webkit-details-marker]:hidden';
+  'flex min-h-11 list-none items-center justify-between gap-4 px-5 py-4 text-ui font-medium text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:text-body [&::-webkit-details-marker]:hidden';
+
+const DISCLOSURE_BODY_CLASS = 'border-t border-line px-5 py-4';
 
 const INLINE_LINK_CLASS =
   'inline-flex min-h-11 min-w-11 items-center py-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-10 sm:min-w-10';
@@ -180,7 +193,6 @@ export function CourseOverviewView({
         <section
           aria-labelledby="course-overview-headline"
           data-testid="course-overview-hero"
-          className="max-w-3xl"
         >
           <h1
             id="course-overview-headline"
@@ -195,12 +207,26 @@ export function CourseOverviewView({
 
           <dl
             data-testid="overview-exam-qa"
-            className="mt-5 grid grid-cols-2 border-y border-line"
+            className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
             {EXAM_QA.map((item) => (
-              <div key={item.question} className="min-w-0 border-line px-2 py-2.5 odd:border-r nth-[-n+2]:border-b sm:px-3 sm:py-3">
+              <div
+                key={item.question}
+                className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card"
+              >
                 <dt className="text-note font-medium text-ink-faint">{item.question}</dt>
-                <dd className="mt-1 break-words text-ui font-medium tabular-nums text-ink">{item.answer}</dd>
+                <dd className="mt-1.5 min-w-0 break-words">
+                  <span
+                    className={`block font-semibold tracking-tight text-ink tabular-nums ${
+                      item.isNumericStat ? 'text-title' : 'text-body leading-snug'
+                    }`}
+                  >
+                    {item.stat}
+                  </span>{' '}
+                  <span className="mt-1 block text-note leading-snug text-ink-muted tabular-nums">
+                    {item.detail}
+                  </span>
+                </dd>
               </div>
             ))}
           </dl>
@@ -227,14 +253,14 @@ export function CourseOverviewView({
         <section
           aria-labelledby="overview-details-heading"
           data-testid="overview-details-list"
-          className="mt-7 max-w-3xl divide-y divide-line border-y border-line"
+          className="mt-7 space-y-2.5"
         >
           <h2 id="overview-details-heading" className="sr-only">
             Exam details
           </h2>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-areas"
           >
             <summary className={SUMMARY_CLASS}>
@@ -245,7 +271,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={DISCLOSURE_BODY_CLASS}
               data-testid="overview-exam-format"
             >
               <p className="text-ui text-ink-muted">
@@ -319,7 +345,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-objectives"
           >
             <summary className={SUMMARY_CLASS}>
@@ -329,13 +355,17 @@ export function CourseOverviewView({
                 className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
-            <div className="space-y-5 border-t border-line px-2 pt-3 pb-4 sm:px-3">
+            <div className={`${DISCLOSURE_BODY_CLASS} space-y-5`}>
               {domains.map((domain, index) => {
                 const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
                 const objectives = domainObjectives?.[domain.domainId] ?? [];
                 return (
                   <div key={domain.domainId}>
-                    <h3 className="flex flex-wrap items-baseline gap-2 text-ui font-semibold text-ink">
+                    <h3 className="flex flex-wrap items-center gap-2 text-ui font-semibold text-ink">
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 shrink-0 rounded-full ${accent.dotBg}`}
+                      />
                       <span className="text-note font-medium text-ink-faint tabular-nums">
                         {accent.number}
                       </span>
@@ -369,7 +399,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-exclusions"
           >
             <summary className={SUMMARY_CLASS}>
@@ -380,19 +410,23 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={DISCLOSURE_BODY_CLASS}
               data-testid="overview-exclusions"
             >
               <p className="text-ui text-ink-muted">
-                These subjects are outside the exam scope. If you ask the Tutor about them during a
+                None of these subjects are on the exam. If you ask the Tutor about them during a
                 lesson, it notes the boundary and points you to the closest exam concept.
               </p>
               <ul className="mt-3 divide-y divide-line border-t border-line">
                 {CCAR_F_SECTION_17_EXCLUSIONS.map((item) => (
                   <li key={item.id} className="py-3 last:pb-0">
-                    <div className="flex flex-wrap items-center justify-between gap-x-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                       <h3 className="text-ui font-medium text-ink">{item.title}</h3>
-                      <span className="text-note text-ink-faint">{item.reference}</span>
+                      {item.category !== 'exam_guide_sec17' && (
+                        <span className="inline-flex items-center rounded-full bg-raised px-2 py-0.5 text-note text-ink-muted">
+                          {item.reference}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-ui text-ink-muted">{item.summary}</p>
                   </li>
@@ -402,7 +436,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-scoring"
           >
             <summary className={SUMMARY_CLASS}>
@@ -413,7 +447,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="space-y-4 border-t border-line px-4 pt-3.5 pb-5 text-ui text-ink-muted sm:px-5"
+              className={`${DISCLOSURE_BODY_CLASS} space-y-4 text-ui text-ink-muted`}
               data-testid="overview-scoring-vs-mastery"
             >
               <p>
@@ -462,7 +496,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-logistics"
           >
             <summary className={SUMMARY_CLASS}>
@@ -473,7 +507,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="space-y-4 border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={`${DISCLOSURE_BODY_CLASS} space-y-4`}
               data-testid="overview-cpn-pearson"
             >
               <dl className="divide-y divide-line">
@@ -509,7 +543,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-words"
           >
             <summary className={SUMMARY_CLASS}>
@@ -520,7 +554,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={DISCLOSURE_BODY_CLASS}
               data-testid="overview-exam-words"
             >
               <ul className="divide-y divide-line">
@@ -557,7 +591,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-differences"
           >
             <summary className={SUMMARY_CLASS}>
@@ -568,7 +602,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={DISCLOSURE_BODY_CLASS}
               data-testid="overview-guide-differences"
             >
               <p className="text-ui text-ink-muted">
@@ -583,13 +617,17 @@ export function CourseOverviewView({
                     const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
                     return (
                       <div key={domain.domainId} data-testid={`guide-diff-domain-${domain.domainId}`}>
-                        <h3 className="flex flex-wrap items-baseline gap-2 text-ui font-semibold text-ink">
+                        <h3 className="flex flex-wrap items-center gap-2 text-ui font-semibold text-ink">
+                          <span
+                            aria-hidden="true"
+                            className={`size-1.5 shrink-0 rounded-full ${accent.dotBg}`}
+                          />
                           <span className="text-note font-medium text-ink-faint tabular-nums">
                             {accent.number}
                           </span>
                           <span>{domain.title}</span>
                         </h3>
-                        <div className="mt-2 divide-y divide-line border-y border-line">
+                        <div className="mt-2.5 overflow-hidden rounded-lg border border-line bg-canvas divide-y divide-line">
                           {entries.map((diff) => {
                             const canLink = isSignedIn || diff.lessonId === GUEST_LESSON_ID;
                             const learnLabel = `Learn it in ${diff.lessonTitle}, Step ${diff.stepNumber}`;
@@ -599,14 +637,14 @@ export function CourseOverviewView({
                                 className="group/diff"
                                 data-testid={`guide-diff-item-${diff.diffId}`}
                               >
-                                <summary className="flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 [&::-webkit-details-marker]:hidden">
+                                <summary className="flex min-h-11 list-none items-center justify-between gap-4 px-4 py-3 text-ui text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 [&::-webkit-details-marker]:hidden">
                                   <span>{diff.situation}</span>
                                   <ChevronDown
                                     aria-hidden="true"
                                     className="size-3.5 shrink-0 text-ink-faint group-open/diff:rotate-180 motion-safe:transition-transform"
                                   />
                                 </summary>
-                                <div className="space-y-2 px-2 pt-1 pb-2 text-ui text-ink-muted">
+                                <div className="space-y-2 border-t border-line bg-surface px-4 py-3 text-ui text-ink-muted">
                                   <p>
                                     <span className="font-medium text-ink">Exam guide:</span>{' '}
                                     {diff.examGuideSays}

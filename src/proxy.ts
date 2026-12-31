@@ -1,10 +1,16 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { authkit, handleAuthkitHeaders } from '@workos-inc/authkit-nextjs';
 import { canonicalUrl } from '@/lib/auth/request-context';
 import { getTrustedAppOrigin, hasBearerAuth } from '@/lib/auth/security';
 import { respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
+import { APPEARANCE_INIT_SCRIPT } from '@/lib/brand';
 import { buildWorkOsOutagePayload } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled, TEST_SESSION_COOKIE_NAME } from '@/lib/testing/adapters';
+
+const APPEARANCE_SCRIPT_SHA256 = createHash('sha256')
+  .update(APPEARANCE_INIT_SCRIPT, 'utf8')
+  .digest('base64');
 
 const AUTH_ROUTES = new Set([
   '/sign-in',
@@ -40,7 +46,7 @@ function buildCspHeader(nonce: string, request: NextRequest): string {
     ?.trim()
     .toLowerCase();
   const isHttps = request.nextUrl.protocol === 'https:' || forwardedProto === 'https';
-  const scriptSrc = `'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`;
+  const scriptSrc = `'self' 'nonce-${nonce}' 'sha256-${APPEARANCE_SCRIPT_SHA256}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`;
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
@@ -215,6 +221,6 @@ export default async function proxy(request: NextRequest) {
 export const config = {
   // Public metadata files and exact health/cron endpoints need no session middleware.
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|opengraph-image\\.png$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$|api/health(?:/)?$).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|opengraph-image(?:\\.png)?$|manifest\\.webmanifest$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$|api/health(?:/)?$).*)',
   ],
 };

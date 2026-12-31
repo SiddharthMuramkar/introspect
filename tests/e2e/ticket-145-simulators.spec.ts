@@ -239,6 +239,7 @@ test.describe('Ticket #145 — Simulators say what really happened (real browser
     await expect(stepCount).toContainText('Steps: 1');
     await expect(sim.getByTestId('sim-terminal-cue')).toBeVisible();
 
+    await sim.getByTestId('learner-notes-toggle').click();
     const notesBox = sim.getByLabel('Notes');
     await notesBox.fill('Shared note from Step 2');
     await notesBox.blur();
@@ -316,6 +317,7 @@ test.describe('Ticket #145 — Simulators say what really happened (real browser
     await expect(sim.getByTestId('simulation-score-badge')).toHaveText('4/4 checks passed');
 
     // Editing Notes does NOT clear PASS
+    await sim.getByTestId('learner-notes-toggle').click();
     const notesBox = sim.getByLabel('Notes');
     await notesBox.fill('Checked exact $500 limit');
     await notesBox.blur();
@@ -369,6 +371,7 @@ test.describe('Ticket #145 — Simulators say what really happened (real browser
     await expect(sim.getByTestId('simulation-step-count')).toContainText('Steps: 2');
     await expect(sim).toContainText("Claude: That's all I need. Here is my answer.");
 
+    await sim.getByTestId('learner-notes-toggle').click();
     await sim.getByLabel('Notes').fill('1.1.2 shared note');
     await sim.getByLabel('Notes').blur();
     await page.waitForTimeout(500);

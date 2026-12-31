@@ -497,10 +497,19 @@ describe('Issue #152 Parts 2 & 3 — Step 4 button, persisted last finished quiz
     expect(html).toContain('href="/lessons/topic-1-1-lesson-1?step=2"');
     expect(html).toContain('data-testid="lesson-review-flag-topic-1-1-lesson-1"');
     expect(html).not.toContain('data-testid="lesson-review-flag-topic-1-1-lesson-2"');
-    // Plain small text matching "In progress" (`font-medium text-warn`), no border/box, directly left of tick
+    // Calm 2-cue amber Review pill without conflicting green Completed tick on the same row
     expect(html).toMatch(
-      /data-testid="lesson-review-flag-topic-1-1-lesson-1"[^>]*class="font-medium text-warn"[^>]*>Review<\/span><span class="inline-flex items-center text-ok">/
+      /data-testid="lesson-review-flag-topic-1-1-lesson-1"[^>]*class="[^"]*\bbg-warn-soft\b[^"]*\btext-warn\b[^"]*"[^>]*>[\s\S]*?Review<\/span>/
     );
+    const reviewRowSlice = html.slice(
+      html.indexOf('data-testid="topic-content-lesson-topic-1-1-lesson-1"'),
+      html.indexOf('data-testid="topic-content-lesson-topic-1-1-lesson-2"')
+    );
+    expect(reviewRowSlice).not.toContain('text-ok');
+    const cleanCompletedSlice = html.slice(
+      html.indexOf('data-testid="topic-content-lesson-topic-1-1-lesson-2"')
+    );
+    expect(cleanCompletedSlice).toContain('text-ok');
   });
 
   describe('DB persistence of last finished quiz result across unfinished retakes', () => {

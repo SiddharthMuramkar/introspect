@@ -174,7 +174,7 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     expect(text).toContain('Show me a real example');
     expect(text).toContain(LANDING_PREVIEW_CAPTION);
 
-    // How it works: exactly 3 steps (not 4), verbatim copy
+    // How it works: exactly 3 steps (not 4), calm titles without trailing periods
     const howSectionMatch = html.match(
       /<section[^>]*aria-labelledby="how-heading"[\s\S]*?<\/section>/
     );
@@ -184,16 +184,16 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     const howText = stripHtml(howSectionMatch![0]);
     expect(howText).toContain('How it works');
     expect(howText).toContain(
-      'Learn. Every lesson is four small steps, each with something to try.'
+      'Learn Every lesson is four small steps, each with something to try.'
     );
     expect(howText).toContain(
-      'Ask. The Tutor sits beside every lesson and points you to the official docs.'
+      'Ask The Tutor sits beside every lesson and points you to the official docs.'
     );
     expect(howText).toContain(
-      "Check. Each lesson ends with a three-question quiz. When you're ready, take a full mock exam."
+      "Check Each lesson ends with a three-question quiz. When you're ready, take a full mock exam."
     );
 
-    // What you'll learn: all 5 Exam Domains with plainLine + official title, ZERO weights / bars / objective numbers
+    // What you'll learn: all 5 Exam Domains with plainLine, official title, and weight % in Inset Grouped card (zero bars / objective numbers)
     const domainsSectionMatch = html.match(
       /<section[^>]*aria-labelledby="domains-heading"[\s\S]*?<\/section>/
     );
@@ -204,15 +204,14 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     for (const domain of CANONICAL_EXAM_DOMAINS) {
       expect(domainsText).toContain(domain.plainLine);
       expect(domainsText).toContain(domain.title);
-      expect(domainsText).not.toContain(`${domain.weightPercent}%`);
+      expect(domainsText).toContain(`${domain.weightPercent}% of the exam`);
       expect(domainsText).not.toContain(domain.taskStatementRange);
     }
-    expect(domainsText).not.toContain('% of the exam');
     expect(domainsText).not.toContain('Exam objectives');
     expect(domainsText).not.toMatch(/\b\d+\s+Topics\b/i);
     expect(domainsHtml).not.toContain('style="width:');
 
-    // The exam: verbatim paragraph + quiet link to About the exam
+    // The exam: 3-stat tabular strip + partner-network paragraph + quiet link to About the exam
     const examSectionMatch = html.match(
       /<section[^>]*aria-labelledby="exam-heading"[\s\S]*?<\/section>/
     );
@@ -220,8 +219,14 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     const examHtml = examSectionMatch![0];
     const examText = stripHtml(examHtml);
     expect(examText).toContain('The exam');
+    expect(examText).toContain('60');
+    expect(examText).toContain('Questions');
+    expect(examText).toContain('120 min');
+    expect(examText).toContain('Time limit');
+    expect(examText).toContain('720 / 1000');
+    expect(examText).toContain('Passing score');
     expect(examText).toContain(
-      'Claude Certified Architect – Foundations (CCAR-F v1.2): 60 questions in 120 minutes, and 720 out of 1000 to pass. For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.'
+      'Claude Certified Architect – Foundations (CCAR-F v1.2). For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.'
     );
     expect(examHtml).toContain('href="/course/overview"');
     expect(examText).toContain('About the exam');

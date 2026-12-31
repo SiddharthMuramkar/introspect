@@ -13,7 +13,7 @@ export function ResultsBreakdownScore({
   const tone = getScoreTextClass(accuracyPct);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note tabular-nums md:shrink-0">
-      <ScoreMeter accuracyPct={accuracyPct} className="w-14 sm:w-16" />
+      <ScoreMeter accuracyPct={accuracyPct} className="w-24 sm:w-28" />
       <span className="min-w-12 text-right text-ink-muted">{correct} / {total}</span>
       <span className={`min-w-12 text-right font-semibold ${tone}`}>
         {formatAccuracyPct(accuracyPct)}

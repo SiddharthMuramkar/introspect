@@ -3,8 +3,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, User } from 'lucide-react';
+import { User } from 'lucide-react';
 import { signOutAndPurgeDrafts } from '@/lib/auth/client-storage';
+import { AppearanceControl } from './AppearanceControl';
 import { Logo } from './Logo';
 
 export interface TopNavProps {
@@ -72,7 +73,7 @@ export function TopNav({ learnerEmail }: TopNavProps) {
       <div className="page gap-x-3 sm:gap-x-8">
         <Logo />
 
-        <nav aria-label="Primary" className="flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-6">
+        <nav aria-label="Primary" className="flex min-w-0 flex-nowrap items-center gap-x-1 sm:gap-x-2">
           {LINKS.map(({ href, label, sections, onPhone }) => {
             const active =
               pathname === href || sections.some((section) => pathname.startsWith(section));
@@ -98,13 +99,11 @@ export function TopNav({ learnerEmail }: TopNavProps) {
           aria-expanded={menuOpen}
           aria-controls={menuId}
           title={trimmedEmail ?? undefined}
-          className="account-trigger btn-secondary ml-auto gap-1.5 px-3 uppercase sm:px-2.5"
+          className="account-trigger ml-auto"
         >
-          {avatarInitial ?? <User aria-hidden="true" className="size-4 text-ink-muted" />}
-          <ChevronDown
-            aria-hidden="true"
-            className="size-3.5 text-ink-muted"
-          />
+          <span className="inline-flex size-8 items-center justify-center rounded-full border border-line bg-raised text-ui font-semibold uppercase text-ink">
+            {avatarInitial ?? <User aria-hidden="true" className="size-4 text-ink-muted" />}
+          </span>
         </button>
 
         <div
@@ -115,10 +114,14 @@ export function TopNav({ learnerEmail }: TopNavProps) {
           className="account-menu"
         >
           {trimmedEmail && (
-            <p className="mb-1 border-b border-line px-3 pt-1.5 pb-2.5 text-note break-words text-ink-muted">
+            <p className="border-b border-line px-3 pt-1.5 pb-2.5 text-note break-words text-ink-muted">
               {trimmedEmail}
             </p>
           )}
+          <div className="mb-1 border-b border-line px-3 py-2.5">
+            <p className="mb-1.5 text-note font-medium text-ink-muted">Appearance</p>
+            <AppearanceControl />
+          </div>
           <Link
             href="/course/overview"
             aria-current={isOverviewActive ? 'page' : undefined}

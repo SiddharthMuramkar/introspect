@@ -344,7 +344,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ok" />
-                  <span>≥ 80% Target</span>
+                  <span>≥ 80% Mastered</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />

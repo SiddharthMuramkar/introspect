@@ -55,16 +55,21 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await expect(overview).toHaveAttribute('aria-current', 'page');
     await expect(header).toHaveCSS('position', 'sticky');
     expect((await header.boundingBox())?.height).toBe(56);
-    await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.5)');
     await expect(page.locator('html')).toHaveCSS('scroll-padding-top', '56px');
 
-    const activeRail = await overview.evaluate((el) => ({
-      color: getComputedStyle(el, '::after').backgroundColor,
-      thickness: Number.parseFloat(getComputedStyle(el, '::after').blockSize),
-    }));
-    expect(activeRail.thickness).toBeGreaterThanOrEqual(2);
+    const activePill = await overview.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        backgroundColor: style.backgroundColor,
+        fontWeight: Number.parseInt(style.fontWeight, 10),
+      };
+    });
+    expect(activePill.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(activePill.backgroundColor).not.toBe('transparent');
+    expect(activePill.fontWeight).toBeGreaterThanOrEqual(600);
 
-    // Scroll a solid light element behind the sticky header to test the maximum glare case.
+    // Scroll a solid light element behind the sticky header to test readability in both Light and Dark modes.
     const scrollTarget = 250;
     await page.evaluate((scrollTarget) => {
       const content = document.createElement('div');
@@ -74,33 +79,44 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       window.scrollTo(0, scrollTarget);
     }, scrollTarget);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(scrollTarget - 5);
-    const screenshot = await page.screenshot({ scale: 'css' });
-    const overLight = await page.evaluate(async ({ png, rail }) => {
-      const image = new Image();
-      image.src = png;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(image, 0, 0);
-      const backdrop = ctx.getImageData(10, 28, 1, 1).data;
-      const overview = document.querySelector('header a[aria-current="page"]')!;
-      function sample(color: string) {
-        ctx.clearRect(0, 0, 1, 1);
-        ctx.fillStyle = color;
-        ctx.fillRect(0, 0, 1, 1);
-        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
-      }
-      return {
-        backdrop: Array.from(backdrop),
-        text: sample(getComputedStyle(overview).color),
-        rail: sample(rail),
-      };
-    }, { png: `data:image/png;base64,${screenshot.toString('base64')}`, rail: activeRail.color });
-    expect(overLight.backdrop[0]).toBeGreaterThan(32);
-    expect(contrastRatio(overLight.text, overLight.backdrop)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(overLight.rail, overLight.backdrop)).toBeGreaterThanOrEqual(3);
+
+    const sampleHeaderOverWhite = async () => {
+      const screenshot = await page.screenshot({ scale: 'css' });
+      return page.evaluate(async (png) => {
+        const image = new Image();
+        image.src = png;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const backdrop = ctx.getImageData(10, 28, 1, 1).data;
+        const activeLink = document.querySelector('header a[aria-current="page"]')!;
+        function sample(color: string) {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        }
+        return {
+          backdrop: Array.from(backdrop),
+          text: sample(getComputedStyle(activeLink).color),
+        };
+      }, `data:image/png;base64,${screenshot.toString('base64')}`);
+    };
+
+    // Light mode: crisp frosted white glass over white content with dark ink >= 4.5:1
+    const lightOverWhite = await sampleHeaderOverWhite();
+    expect(lightOverWhite.backdrop[0]).toBeGreaterThan(200);
+    expect(contrastRatio(lightOverWhite.text, lightOverWhite.backdrop)).toBeGreaterThanOrEqual(4.5);
+
+    // Dark mode: translucent Obsidian glass over white content stays legible >= 4.5:1
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const darkOverWhite = await sampleHeaderOverWhite();
+    expect(darkOverWhite.backdrop[0]).toBeGreaterThan(32);
+    expect(contrastRatio(darkOverWhite.text, darkOverWhite.backdrop)).toBeGreaterThanOrEqual(4.5);
+    await page.emulateMedia({ colorScheme: null });
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setEmulatedMedia', {
@@ -115,14 +131,14 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     await expect(header).toHaveCSS('box-shadow', 'none');
   });
 
-  test('signed-out / renders the landing page with settled dark tokens, WCAG AA contrast, keyboard focus, and zero overflow', async ({
+  test('signed-out / renders the landing page with adaptive Light & Dark tokens, WCAG AA contrast, keyboard focus, and zero overflow', async ({
     page,
   }) => {
     await page.goto('/');
 
-    // Graphite canvas, porcelain primary action, and Hanken Grotesk display type.
-    const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bodyBg).toBe('rgb(13, 15, 18)');
+    // Default Light mode: Apple Paper canvas, System Blue primary action, and Hanken Grotesk display type.
+    const lightBodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(lightBodyBg).toBe('rgb(245, 245, 247)');
 
     const h1 = page.locator('h1');
     await expect(h1).toHaveCount(1);
@@ -143,23 +159,34 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
       page.locator('header').getByRole('link', { name: 'Sign in' })
     ).toHaveAttribute('href', '/sign-in');
 
-    const ctaColors = await primaryButtons.first().evaluate((el) => ({
+    const lightCtaColors = await primaryButtons.first().evaluate((el) => ({
       bg: getComputedStyle(el).backgroundColor,
       fg: getComputedStyle(el).color,
     }));
-    expect(ctaColors.bg).toBe('rgb(241, 240, 236)');
-    expect(ctaColors.fg).toBe('rgb(13, 15, 18)');
+    expect(lightCtaColors.bg).toBe('rgb(0, 113, 227)');
+    expect(lightCtaColors.fg).toBe('rgb(255, 255, 255)');
 
     // CCA-F Course content present, zero prototype model/effort selectors
     await expect(page.getByText(/CCAR-F v1\.2/i).first()).toBeVisible();
     await expect(page.getByText(/Think before answering/i)).toHaveCount(0);
     await expect(page.locator('#diagnostics-variant')).toHaveCount(0);
 
-    // WCAG AA contrast (>= 4.5:1)
+    // WCAG AA contrast (>= 4.5:1) in Light mode
     expect(await measureContrastRatio(page, 'h1')).toBeGreaterThanOrEqual(4.5);
     expect(await measureContrastRatio(page, '.btn-primary')).toBeGreaterThanOrEqual(4.5);
     expect(await measureContrastRatio(page, '.text-ink-muted')).toBeGreaterThanOrEqual(4.5);
     expect(await measureContrastRatio(page, '.text-ink-faint')).toBeGreaterThanOrEqual(4.5);
+
+    // Emulated Dark mode: Obsidian Slate canvas, Dark System Blue CTA, and WCAG AA contrast
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 17, 21)');
+    await expect(primaryButtons.first()).toHaveCSS('background-color', 'rgb(0, 104, 214)');
+    await expect(primaryButtons.first()).toHaveCSS('color', 'rgb(255, 255, 255)');
+    expect(await measureContrastRatio(page, 'h1')).toBeGreaterThanOrEqual(4.5);
+    expect(await measureContrastRatio(page, '.btn-primary')).toBeGreaterThanOrEqual(4.5);
+    expect(await measureContrastRatio(page, '.text-ink-muted')).toBeGreaterThanOrEqual(4.5);
+    expect(await measureContrastRatio(page, '.text-ink-faint')).toBeGreaterThanOrEqual(4.5);
+    await page.emulateMedia({ colorScheme: null });
 
     // Zero horizontal overflow across desktop & 390px mobile
     const overflow = await page.evaluate(
@@ -427,7 +454,7 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     });
     expect(beforeSignOutStatus).toBe(200);
 
-    // Keyboard Escape closes the account popover and returns focus, then reopen and Sign out
+    // Keyboard Escape closes the account popover and returns focus; verify AppearanceControl persistence & Sign out
     const accountBtn = page.getByRole('button', { name: 'Account' });
     const accountMenu = page.getByTestId('account-menu');
     const accountTarget = await accountBtn.boundingBox();
@@ -447,6 +474,43 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     } else {
       await expect(menuOverview).toBeHidden();
     }
+
+    // AppearanceControl (System / Light / Dark) updates color-scheme meta + canvas and persists across reload
+    const appearanceGroup = accountMenu.getByRole('radiogroup', { name: 'Appearance' });
+    const systemRadio = appearanceGroup.getByRole('radio', { name: 'System' });
+    const lightRadio = appearanceGroup.getByRole('radio', { name: 'Light' });
+    const darkRadio = appearanceGroup.getByRole('radio', { name: 'Dark' });
+    await expect(systemRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 245, 247)');
+
+    await darkRadio.click();
+    await expect(darkRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 17, 21)');
+    expect(await page.evaluate(() => window.localStorage.getItem('introclaude-appearance'))).toBe('dark');
+
+    // Reload verifies persisted Dark preference survives SSR + CSP pre-paint script
+    await page.reload();
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 17, 21)');
+
+    // Reopen account menu, navigate radiogroup via keyboard back to Light then System, and verify Escape
+    await accountBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(accountMenu).toBeVisible();
+    await expect(darkRadio).toHaveAttribute('aria-checked', 'true');
+    await darkRadio.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(lightRadio).toBeFocused();
+    await expect(lightRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 245, 247)');
+    await page.keyboard.press('ArrowLeft');
+    await expect(systemRadio).toBeFocused();
+    await expect(systemRadio).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light dark');
+    expect(await page.evaluate(() => window.localStorage.getItem('introclaude-appearance'))).toBeNull();
+
     await page.keyboard.press('Escape');
     await expect(accountMenu).toBeHidden();
     await expect(accountBtn).toBeFocused();

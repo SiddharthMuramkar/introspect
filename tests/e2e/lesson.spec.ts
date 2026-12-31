@@ -661,7 +661,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.keyboard.press('Enter');
     const picker = page.getByRole('navigation', { name: 'Lesson steps' });
     await expect(picker).toBeVisible();
-    await expect(picker).toHaveCSS('backdrop-filter', 'blur(12px)');
+    await expect(picker).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.5)');
     await page.keyboard.press('Tab');
     const firstStep = picker.getByRole('button', { name: /An agent is a loop/ });
     await expect(firstStep).toBeFocused();
@@ -1150,7 +1150,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       ],
     });
     await expect(picker).toHaveCSS('backdrop-filter', 'none');
-    await expect(picker).toHaveCSS('background-color', 'rgb(24, 27, 32)');
+    await expect(picker).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     expect(await pane.evaluate((el) => getComputedStyle(el).scrollbarColor)).not.toBe(defaultScrollbar);
     await media.detach();
 
@@ -1799,6 +1799,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(refreshNotice).toHaveCount(0);
 
     // A draft save names the content the edit was made against
+    await sim.getByTestId('learner-notes-toggle').click();
     const patchSaved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.ok());
     await sim.getByTestId('learner-notes').fill('Gate first');
     expect((await patchSaved).request().postDataJSON().expectedAuthoredContentSha256).toMatch(

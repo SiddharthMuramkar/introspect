@@ -128,12 +128,17 @@ describe('src/proxy.ts matcher, nonce CSP, Cache-Control/Vary, and X-Robots-Tag'
     vi.unstubAllEnvs();
   });
 
-  it('excludes /api/health and exact /favicon.ico while still matching /faviconXico/anything', () => {
+  it('excludes /api/health, public metadata routes, and exact /favicon.ico while still matching /faviconXico/anything', () => {
     const matcherRe = new RegExp(`^${proxyConfig.matcher[0]}$`);
     expect(matcherRe.test('/api/health')).toBe(false);
     expect(matcherRe.test('/api/health/')).toBe(false);
     expect(matcherRe.test('/favicon.ico')).toBe(false);
+    expect(matcherRe.test('/icon.svg')).toBe(false);
+    expect(matcherRe.test('/apple-icon.png')).toBe(false);
+    expect(matcherRe.test('/opengraph-image')).toBe(false);
+    expect(matcherRe.test('/manifest.webmanifest')).toBe(false);
     expect(matcherRe.test('/faviconXico/anything')).toBe(true);
+    expect(matcherRe.test('/opengraph-image/nested')).toBe(true);
     expect(matcherRe.test('/api/lesson/drafts')).toBe(true);
     expect(matcherRe.test('/lessons/topic-1-1-lesson-1')).toBe(true);
   });
@@ -152,6 +157,7 @@ describe('src/proxy.ts matcher, nonce CSP, Cache-Control/Vary, and X-Robots-Tag'
     expect(csp1).toBeTruthy();
     expect(csp2).toBeTruthy();
     expect(csp1).not.toBe(csp2);
+    expect(csp1).toMatch(/'sha256-[A-Za-z0-9+/]+={0,2}'/);
     expect(csp1).toContain("'strict-dynamic'");
     expect(csp1).toContain("frame-ancestors 'none'");
     expect(csp1).toContain("form-action 'self'");

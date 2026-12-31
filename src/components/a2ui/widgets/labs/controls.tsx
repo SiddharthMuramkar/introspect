@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type ReactNode } from 'react';
-import { Check, CheckCircle2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Minus, Plus, XCircle } from 'lucide-react';
 import {
   readNumberEntry,
   type LabControl,
@@ -9,8 +9,9 @@ import {
 } from '@/lib/labs/shared/settings';
 import { InlineText } from '../shared';
 import { LabTag } from './boxes';
+import { plainLabText } from './LabFrame';
 
-/** Option cards, tick boxes and the number field of the lab forms. */
+/** Segmented option controls, tick boxes, fact toggles and stepped number fields of the lab forms. */
 
 /**
  * Returns the first enabled input in `root`, targeting the `:checked` radio when the first
@@ -33,9 +34,13 @@ export function firstFocusableInput(root: HTMLElement | null): HTMLElement | nul
   return first;
 }
 
-/** Separate settings and predictions with a rule and a shared rhythm. */
+/** Apple Inset Grouped container separating lab settings and predictions with hairline dividers. */
 export function ControlsPanel({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-line text-ui">{children}</div>;
+  return (
+    <div className="rounded-xl border border-line bg-surface px-3.5 divide-y divide-line text-ui shadow-[var(--shadow-card)] forced-colors:border-[ButtonBorder]">
+      {children}
+    </div>
+  );
 }
 
 /** A fieldset and its legend, with spacing for lab settings and predictions. */
@@ -70,8 +75,8 @@ export interface OptionCard {
 }
 
 /**
- * Option cards side by side: two or three in one row, four in two rows. "one_row" puts four in one.
- * They are radio buttons, so the arrow keys choose. For cards that act at once see `ActionCards`.
+ * Apple segmented option controls: two or three in one row, four in two rows ("one_row" puts four
+ * in one). Backed by native radio buttons so arrow keys move selection naturally.
  */
 export function OptionCards({
   options,
@@ -89,28 +94,46 @@ export function OptionCards({
   stacked?: boolean;
 }) {
   const name = useId();
+  const centerLabels = !stacked && options.every((option) => option.label.length <= 28);
   return (
-    <div className={`mt-3 grid gap-2 ${cardColumns(options.length, oneRow, stacked)}`}>
-      {options.map((option) => {
-        const checked = option.id === value;
-        return (
-          <label
-            key={option.id}
-            data-testid={`lab-option-${option.id}`}
-            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 sm:pointer-fine:min-h-10"
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.id}
-              checked={checked}
-              disabled={disabled}
-              onChange={() => onChange(option.id)}
-            />
-            <CardLabel text={option.label} muted={disabled && !checked} />
-          </label>
-        );
-      })}
+    <div className="mt-2.5 rounded-xl border border-line bg-raised p-1 forced-colors:border-[ButtonBorder]">
+      <div className="-mt-3">
+        <div className={`mt-3 grid gap-2 ${cardColumns(options.length, oneRow, stacked)}`}>
+          {options.map((option) => {
+            const checked = option.id === value;
+            return (
+              <label
+                key={option.id}
+                data-testid={`lab-option-${option.id}`}
+                className={`group relative flex min-h-11 min-w-0 items-center gap-2 rounded-lg border px-3 py-2 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent sm:pointer-fine:min-h-10 ${
+                  centerLabels ? 'justify-center text-center' : 'justify-start text-left'
+                } ${disabled ? 'cursor-default' : 'cursor-pointer'} ${
+                  checked
+                    ? 'border-line bg-surface text-ink shadow-xs forced-colors:border-[Highlight]'
+                    : disabled
+                      ? 'border-transparent bg-transparent text-ink-faint'
+                      : 'border-transparent bg-transparent text-ink-muted hover:bg-raised-hover hover:text-ink active:bg-raised-pressed'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  value={option.id}
+                  checked={checked}
+                  disabled={disabled}
+                  className="sr-only"
+                  onChange={() => onChange(option.id)}
+                />
+                <CardLabel
+                  text={option.label}
+                  selected={checked}
+                  muted={disabled && !checked}
+                />
+              </label>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -128,14 +151,14 @@ export function TickCards({
   disabled?: boolean;
 }) {
   return (
-    <div className={`mt-3 grid gap-2 ${cardColumns(options.length, false)}`}>
+    <div className={`mt-2.5 grid gap-2 ${cardColumns(options.length, false)}`}>
       {options.map((option) => {
         const checked = values.includes(option.id);
         return (
           <label
             key={option.id}
             data-testid={`lab-option-${option.id}`}
-            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2.5 sm:pointer-fine:min-h-10"
+            className="choice min-h-11 min-w-0 gap-2.5 px-3 py-2 sm:pointer-fine:min-h-10"
           >
             <input
               type="checkbox"
@@ -143,7 +166,7 @@ export function TickCards({
               disabled={disabled}
               onChange={(e) => onToggle(option.id, e.target.checked)}
             />
-            <CardLabel text={option.label} muted={disabled && !checked} />
+            <CardLabel text={option.label} selected={checked} muted={disabled && !checked} />
           </label>
         );
       })}
@@ -151,11 +174,23 @@ export function TickCards({
   );
 }
 
-function CardLabel({ text, muted = false }: { text: string; muted?: boolean }) {
+function CardLabel({
+  text,
+  selected = false,
+  muted = false,
+}: {
+  text: string;
+  selected?: boolean;
+  muted?: boolean;
+}) {
   return (
     <span
-      className={`min-w-0 flex-1 text-ui font-medium break-words ${
-        muted ? 'text-ink-muted' : 'text-ink'
+      className={`min-w-0 flex-1 text-ui break-words ${
+        selected
+          ? 'font-semibold text-ink'
+          : muted
+            ? 'font-medium text-ink-faint'
+            : 'font-medium text-inherit'
       }`}
     >
       <InlineText text={text} />
@@ -204,42 +239,123 @@ export function ActionCards({
   readOnly?: boolean;
 }) {
   const name = useId();
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter') {
+      const target = e.target;
+      if (
+        target instanceof HTMLInputElement &&
+        target.type === 'radio' &&
+        !target.disabled &&
+        !target.checked
+      ) {
+        e.preventDefault();
+        onChoose(target.value, e);
+      }
+      return;
+    }
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    // The browser would choose the next radio button, and that would be an answer.
+    e.preventDefault();
+    const inputs = [
+      ...e.currentTarget.querySelectorAll<HTMLInputElement>('input:not(:disabled)'),
+    ];
+    const at = inputs.findIndex((input) => input === document.activeElement);
+    inputs.at((at + step) % inputs.length)?.focus();
+  };
+
+  // Binary interactive facts -> Apple segmented control tray.
+  if (columns && !readOnly) {
+    return (
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="grid min-w-0 gap-1 rounded-xl border border-line bg-raised p-1 @md:grid-cols-2 forced-colors:border-[ButtonBorder]"
+        onKeyDown={handleKeyDown}
+      >
+        {cards.map((card) => (
+          <label
+            key={card.id}
+            data-testid={`lab-card-${card.id}`}
+            data-result={card.result}
+            className={`relative flex min-h-11 min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-ui transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent sm:pointer-fine:min-h-10 ${
+              card.disabled ? 'cursor-default' : 'cursor-pointer'
+            } ${
+              card.checked
+                ? 'border-line bg-surface font-semibold text-ink shadow-xs forced-colors:border-[Highlight]'
+                : card.disabled
+                  ? 'border-transparent bg-transparent text-ink-faint'
+                  : 'border-transparent bg-transparent font-medium text-ink-muted hover:bg-raised-hover hover:text-ink active:bg-raised-pressed'
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={card.id}
+              checked={card.checked}
+              disabled={card.disabled}
+              className="sr-only"
+              onChange={(e) => onChoose(card.id, e)}
+            />
+            <span className="min-w-0 flex-1 break-words">
+              <InlineText text={card.text} />
+            </span>
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  // Locked binary facts -> calm Apple Inset Grouped read-only row (no disabled-input clutter).
+  if (columns && readOnly) {
+    return (
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="grid min-w-0 overflow-hidden rounded-xl border border-line bg-surface-pane divide-y divide-line @md:grid-cols-2 @md:divide-x @md:divide-y-0 forced-colors:border-[ButtonBorder]"
+        onKeyDown={handleKeyDown}
+      >
+        {cards.map((card) => (
+          <label
+            key={card.id}
+            data-testid={`lab-card-${card.id}`}
+            data-result={card.result}
+            className={`flex min-w-0 cursor-default items-center gap-2 px-3 py-2 text-ui ${
+              card.checked
+                ? 'bg-surface font-medium text-ink'
+                : 'bg-surface-pane text-ink-muted'
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={card.id}
+              checked={card.checked}
+              disabled={card.disabled}
+              className="sr-only"
+              onChange={(e) => onChoose(card.id, e)}
+            />
+            <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+              {card.checked && <Check className="size-4 text-accent" />}
+            </span>
+            <span className="min-w-0 flex-1 break-words">
+              <InlineText text={card.text} />
+            </span>
+          </label>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={columns ? 'grid min-w-0 gap-2.5 @md:grid-cols-2' : 'flex min-w-0 flex-col gap-2.5'}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          const target = e.target;
-          if (
-            target instanceof HTMLInputElement &&
-            target.type === 'radio' &&
-            !target.disabled &&
-            !target.checked
-          ) {
-            e.preventDefault();
-            onChoose(target.value, e);
-          }
-          return;
-        }
-        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-        if (!step) return;
-        // The browser would choose the next radio button, and that would be an answer.
-        e.preventDefault();
-        const inputs = [
-          ...e.currentTarget.querySelectorAll<HTMLInputElement>('input:not(:disabled)'),
-        ];
-        const at = inputs.findIndex((input) => input === document.activeElement);
-        inputs.at((at + step) % inputs.length)?.focus();
-      }}
+      className="flex min-w-0 flex-col gap-2"
+      onKeyDown={handleKeyDown}
     >
       {cards.map((card) => {
-        const layout = readOnly
-          ? card.result
-            ? ''
-            : 'rounded-none border-x-0 border-t-0'
-          : 'min-h-11 sm:pointer-fine:min-h-10';
+        const layout = readOnly ? '' : 'min-h-11 sm:pointer-fine:min-h-10';
         const textTone =
           card.disabled && !card.result && !card.checked ? 'text-ink-muted' : 'text-ink';
         return (
@@ -247,7 +363,7 @@ export function ActionCards({
             key={card.id}
             data-testid={`lab-card-${card.id}`}
             data-result={card.result}
-            className={`choice min-w-0 gap-2.5 px-3 py-2.5 ${layout}`}
+            className={`choice min-w-0 gap-2.5 px-3 py-2 ${layout}`}
           >
             <input
               type="radio"
@@ -264,7 +380,10 @@ export function ActionCards({
               </span>
             )}
             {card.letter && (
-              <span aria-hidden="true" className="w-4 shrink-0 text-center text-note font-semibold text-ink-muted">
+              <span
+                aria-hidden="true"
+                className="w-4 shrink-0 text-center text-note font-semibold text-ink-muted"
+              >
                 {card.letter}
               </span>
             )}
@@ -332,7 +451,7 @@ export function SettingsControls({
             <legend className="text-ui font-medium text-ink">
               <InlineText text={group[0].label} />
             </legend>
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {group.map((control, index) => (
                 <ControlInput
                   key={control.id}
@@ -349,7 +468,7 @@ export function SettingsControls({
       );
     }
     return (
-      <div key={group[0].id} className="space-y-3 py-2.5">
+      <div key={group[0].id} className="space-y-2.5 py-2.5">
         {group.map((control) => (
           <ControlInput
             key={control.id}
@@ -408,9 +527,7 @@ function ControlInput({
           <label
             key={tick.id}
             className={`inline-flex min-h-11 items-center gap-2.5 sm:pointer-fine:min-h-10 ${
-              disabled
-                ? 'cursor-default text-ink-muted'
-                : 'cursor-pointer text-ink'
+              disabled ? 'cursor-default text-ink-muted' : 'cursor-pointer text-ink'
             }`}
           >
             <input
@@ -434,7 +551,7 @@ function ControlInput({
   );
 }
 
-/** A whole number. A wrong entry stays as typed, with the red border and the message below. */
+/** A whole number with flanking - / + stepper buttons. A wrong entry stays as typed with its error. */
 function NumberField({
   control,
   value,
@@ -448,12 +565,38 @@ function NumberField({
 }) {
   const id = useId();
   const [isFocused, setIsFocused] = useState(false);
-  const isWrong = readNumberEntry(control, value) === null;
+  const parsed = readNumberEntry(control, value);
+  const isWrong = parsed === null;
   const isEmptyWhileFocused = isFocused && value.trim() === '';
   const showError = isWrong && !isEmptyWhileFocused;
   const hasLabel = Boolean(control.label && control.label.trim().length > 0);
+  const accessibleLabel = hasLabel ? plainLabText(control.label ?? '').trim() : control.id;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+
+  const trimmed = value.trim();
+  const rawInt = /^-?\d+$/.test(trimmed) ? Number(trimmed) : null;
+  const canDecrement =
+    !disabled && (parsed !== null ? parsed > control.min : rawInt === null || rawInt > control.min);
+  const canIncrement =
+    !disabled && (parsed !== null ? parsed < control.max : rawInt === null || rawInt < control.max);
+
+  const stepBy = (delta: -1 | 1) => {
+    if (disabled) return;
+    let next: number;
+    if (parsed !== null) {
+      next = Math.max(control.min, Math.min(control.max, parsed + delta));
+    } else if (rawInt !== null) {
+      next = delta === -1 ? Math.min(control.max, rawInt - 1) : Math.max(control.min, rawInt + 1);
+      next = Math.max(control.min, Math.min(control.max, next));
+    } else {
+      next =
+        delta === -1
+          ? Math.max(control.min, control.start - 1)
+          : Math.min(control.max, control.start);
+    }
+    onChange(String(next));
+  };
 
   return (
     <div data-testid={`lab-control-${control.id}`}>
@@ -463,21 +606,56 @@ function NumberField({
             <InlineText text={control.label ?? ''} />
           </label>
         )}
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          className="field w-24 tabular-nums"
-          value={value}
-          disabled={disabled}
-          aria-label={!hasLabel ? control.id : undefined}
-          aria-invalid={showError || undefined}
-          aria-describedby={showError ? `${hintId} ${errorId}` : hintId}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          onChange={(e) => onChange(e.target.value)}
-        />
+        <div
+          className={`inline-flex items-stretch overflow-hidden rounded-lg border bg-surface divide-x divide-line transition-colors focus-within:border-accent forced-colors:border-[ButtonBorder] ${
+            showError ? 'border-bad' : 'border-line-strong'
+          }`}
+        >
+          <button
+            type="button"
+            data-testid={`lab-number-dec-${control.id}`}
+            aria-label={`Decrease ${accessibleLabel}`}
+            disabled={!canDecrement}
+            onClick={() => stepBy(-1)}
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center bg-raised text-ink-body transition-colors hover:bg-raised-hover hover:text-ink active:bg-raised-pressed focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-surface-pane disabled:text-ink-faint sm:pointer-fine:h-10 sm:pointer-fine:w-10"
+          >
+            <Minus aria-hidden="true" className="size-4 shrink-0" />
+          </button>
+          <input
+            id={id}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            className="min-h-11 w-16 bg-surface px-2 text-center text-body text-ink tabular-nums outline-none focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-faint sm:pointer-fine:min-h-10"
+            value={value}
+            disabled={disabled}
+            aria-label={!hasLabel ? control.id : undefined}
+            aria-invalid={showError || undefined}
+            aria-describedby={showError ? `${hintId} ${errorId}` : hintId}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (canIncrement) stepBy(1);
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (canDecrement) stepBy(-1);
+              }
+            }}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          <button
+            type="button"
+            data-testid={`lab-number-inc-${control.id}`}
+            aria-label={`Increase ${accessibleLabel}`}
+            disabled={!canIncrement}
+            onClick={() => stepBy(1)}
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center bg-raised text-ink-body transition-colors hover:bg-raised-hover hover:text-ink active:bg-raised-pressed focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:bg-surface-pane disabled:text-ink-faint sm:pointer-fine:h-10 sm:pointer-fine:w-10"
+          >
+            <Plus aria-hidden="true" className="size-4 shrink-0" />
+          </button>
+        </div>
         <span id={hintId} className="text-note text-ink-muted tabular-nums">
           ({control.min}–{control.max})
         </span>
