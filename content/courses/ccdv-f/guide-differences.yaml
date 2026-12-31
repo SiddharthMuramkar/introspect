@@ -63,6 +63,65 @@ differences:
     doc_slug: platform/server-side-fallback
     checked_date: "2026-12-31"
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  - id: ccdvf-diff-mobile-surface
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-operation
+    situation: "Working from your phone"
+    exam_guide_says: "Mobile is one surface."
+    today_says: "The phone runs no code. It steers a cloud session or, through Remote Control, your computer."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_1_choose_surface
+    step_number: 1
+    doc_title: "Claude Code on mobile"
+    doc_url: https://code.claude.com/docs/en/mobile
+    doc_slug: claude-code/mobile
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-claude-md-conflict
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-operation
+    situation: "Two CLAUDE.md files disagree"
+    exam_guide_says: "CLAUDE.md files have a hierarchy and precedence."
+    today_says: "All of them load, so Claude may follow either line. Strict precedence belongs to settings files."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_4_inspect_config
+    step_number: 4
+    doc_title: "How Claude remembers your project"
+    doc_url: https://code.claude.com/docs/en/memory
+    doc_slug: claude-code/memory
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-plugin-role
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-customization-and-extension
+    situation: "Choosing a plugin"
+    exam_guide_says: "A plugin is one of six mechanisms."
+    today_says: "A plugin is the package: it carries skills, hooks, subagents and MCP servers."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_title: "Extend Claude Code"
+    doc_url: https://code.claude.com/docs/en/features-overview
+    doc_slug: claude-code/features-overview
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-rules-in-plugin
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-customization-and-extension
+    situation: "Sharing a rules file"
+    exam_guide_says: "Rules files can be packaged."
+    today_says: "A plugin has no place for rules. Write a skill or hook, or commit .claude/rules/."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_title: "Add components to a plugin"
+    doc_url: https://code.claude.com/docs/en/plugins/components
+    doc_slug: claude-code/plugins-components
+    checked_date: "2026-12-31"
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)

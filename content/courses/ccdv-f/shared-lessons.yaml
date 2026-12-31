@@ -52,6 +52,90 @@ shared_lessons:
         home_says: "There is no fixed plan of what comes next (the exam calls that a *decision tree*)."
         this_exam_says: "There is no fixed plan of what comes next."
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  - lesson_id: topic-3-1-lesson-1
+    topic_id: ccdvf-claude-code
+    display_order: 1
+    skills:
+      - ccdvf-claude-code-operation
+    sentences:
+      # Source: https://code.claude.com/docs/en/quickstart
+      - step: beat_1_memory_scopes
+        home_says: "Every new Claude Code session starts fresh—not empty, because your `CLAUDE.md` files load before you type."
+        this_exam_says: "Claude Code is Anthropic's coding agent: it reads and edits the files of your project and runs commands there. You start it by typing `claude` in your project's folder. Each new conversation with it, a **session**, starts fresh, and by default your `CLAUDE.md` files load before you type."
+      # Tested in ccdvf-tt-claude-code.
+      - step: beat_1_memory_scopes
+        id: ea-3-1-1-s1-managed-claude-md
+        exam_answer: true
+        home_says: "Where you place a file decides who gets it:"
+        this_exam_says: "Where you place a file decides who gets it. A company can deploy a managed `CLAUDE.md` for every repo; these are the three you write yourself:"
+      - step: beat_2_loading_and_specificity
+        home_says: "The exam guide says `/memory` shows what loaded. Today it lists and opens the files,"
+        this_exam_says: "`/memory` lists and opens the files,"
+      - step: beat_2_loading_and_specificity
+        field: target_concept
+        home_says: "the exam guide uses /memory to check which files loaded, while in current Claude Code /memory lists and opens memory files (including ones that don't exist yet) and /context all shows what loaded at launch."
+        this_exam_says: "/memory lists and opens memory files (including ones that don't exist yet) and /context all shows what loaded at launch."
+      - fact: memory_vs_context_all
+        this_exam_says: "/memory lists and opens the files, /context all shows what loaded at the start, and a folder beside your start folder never loads."
+  - lesson_id: topic-3-1-lesson-2
+    topic_id: ccdvf-claude-code
+    display_order: 2
+    skills:
+      - ccdvf-claude-code-customization-and-extension
+    sentences:
+      - step: beat_1_conditional_context
+        home_says: "The exam guide says a rule with `paths` loads when Claude edits a matching file. Today reading is enough, so opening a matching file loads it too."
+        this_exam_says: "A rule with `paths` loads as soon as Claude reads or edits a matching file."
+      - fact: path_rule_loads_on_read
+        this_exam_says: "A rule with paths loads as soon as Claude reads or edits a matching file."
+  - lesson_id: topic-3-1-lesson-3
+    topic_id: ccdvf-claude-code
+    display_order: 3
+    skills:
+      - ccdvf-claude-code-operation
+      - ccdvf-claude-code-customization-and-extension
+    sentences:
+      # Tested later in ccdvf-tt-agent-rules.
+      - step: beat_4_command_hooks_exit_2
+        id: ea-3-1-3-s4-onfailure-block
+        exam_answer: true
+        home_says: "**Other non-zero (`1`)**: non-blocking error; normal checks continue."
+        this_exam_says: "**Other non-zero (`1`)**: by default a non-blocking error; normal checks continue."
+      - fact: failed_hook_lets_the_call_go_on
+        this_exam_says: "By default, a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2 or JSON with hookEventName blocks it."
+  - lesson_id: topic-3-2-lesson-1
+    topic_id: ccdvf-claude-code
+    display_order: 5
+    skills:
+      - ccdvf-claude-code-customization-and-extension
+    # When #244 moves its Architect-only sentence into Step 3, a `leave_out` entry for that sentence belongs here.
+    sentences:
+      - step: beat_1_commands_vs_skills
+        home_says: "The exam guide says `argument-hint` prompts for missing arguments; today it is only an autocomplete hint."
+        this_exam_says: "`argument-hint` is only an autocomplete hint; it doesn't ask for missing arguments."
+      # Tested in ccdvf-tt-claude-code.
+      - step: beat_2_project_vs_personal_scope
+        id: ea-3-2-1-s2-plugins-place
+        exam_answer: true
+        home_says: "A skill or slash command can live in two places:"
+        this_exam_says: "Most skills and slash commands live in one of two places:"
+      - step: beat_4_allowed_tools_and_invocation
+        home_says: "(built-in read-only search subagent, covered in Topic 3.3)"
+        this_exam_says: "(built-in read-only search subagent)"
+      # Tested in ccdvf-tt-claude-code.
+      - step: beat_4_allowed_tools_and_invocation
+        id: ea-3-2-1-s4-allowed-tools
+        exam_answer: true
+        home_says: "The exam guide says `allowed-tools` limits a skill, so expect that answer. Today it only skips the question for the listed tools, and `disallowed-tools` blocks."
+        this_exam_says: "`allowed-tools` doesn't limit a skill: it only skips the question for the listed tools. To block a tool, use `disallowed-tools`."
+      - step: beat_4_allowed_tools_and_invocation
+        field: target_concept
+        home_says: "The exam guide says `allowed-tools` limits a skill, so expect that answer; today it only skips the question for the listed tools"
+        this_exam_says: "`allowed-tools` only skips the question for the listed tools"
+      - fact: team_command_and_argument_hint
+        this_exam_says: "Files in ~/.claude/skills/ stay on your machine, while project files in .claude/skills/ or .claude/commands/ are shared via git; if personal and project skills share a name, the personal one runs; argument-hint is only a menu hint and the command still starts without one."
+      - fact: allowed_tools_exam_vs_today
+        this_exam_says: "allowed-tools does not limit a skill: it only skips the approval question for the listed tools, and disallowed-tools is what blocks tools."
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)

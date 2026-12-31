@@ -300,6 +300,174 @@ const GOLDEN_QUERIES = [
     ['platform/troubleshooting-tool-use'],
     'tool_result',
   ],
+  [
+    'ccdvf_q28_debug_your_config',
+    'Which command shows what loaded into context when Claude Code ignores my configuration?',
+    ['claude-code/debug-your-config'],
+    '/context',
+  ],
+  [
+    'ccdvf_q29_cloud_flag_push_first',
+    'Why must I push my branch before claude --cloud starts a cloud session from my terminal?',
+    ['claude-code/claude-code-on-the-web'],
+    '--cloud',
+  ],
+  [
+    'ccdvf_q30_choose_a_platform',
+    'Which platform should I choose for terminal scripting, visual review, or work away from my computer?',
+    ['claude-code/platforms'],
+    'Desktop',
+  ],
+  [
+    'ccdvf_q31_unattended_permission_mode',
+    'Which permission mode denies every tool call that needs approval in an unattended run?',
+    ['claude-code/permission-modes'],
+    'dontAsk',
+  ],
+  [
+    'ccdvf_q32_remote_control_local_process',
+    'Does Remote Control keep working from my phone after the local claude process stops?',
+    ['claude-code/remote-control'],
+    'Remote Control',
+  ],
+  [
+    'ccdvf_q33_cloud_session_setup',
+    'What carries over from my setup to a cloud session, and what about my personal CLAUDE.md?',
+    ['claude-code/cloud-environments'],
+    'CLAUDE.md',
+  ],
+  [
+    'ccdvf_q34_desktop_interactive_only',
+    'Can the Desktop app use --print and --output-format, or is it interactive only?',
+    ['claude-code/desktop'],
+    'interactive only',
+  ],
+  [
+    'ccdvf_q35_phone_client',
+    'What can I start and monitor in the Claude app on my phone?',
+    ['claude-code/mobile'],
+    'phone',
+  ],
+  [
+    'ccdvf_q36_branch_a_session',
+    'How do I branch a session with --fork-session and leave the original intact?',
+    ['claude-code/sessions'],
+    '--fork-session',
+  ],
+  [
+    'ccdvf_q37_rewind_shell_changes',
+    'Does /rewind undo file changes that a Bash command made?',
+    ['claude-code/checkpointing'],
+    '/rewind',
+  ],
+  [
+    'ccdvf_q38_start_first_session',
+    'How do I start my first Claude Code session in a project folder?',
+    ['claude-code/quickstart'],
+    'claude',
+  ],
+  [
+    'ccdvf_q39_compare_extensions',
+    'When should I use a skill, a subagent, or a hook to extend Claude Code?',
+    ['claude-code/features-overview'],
+    'Hook',
+  ],
+  [
+    'ccdvf_q40_plugin_or_standalone',
+    'Do I need a plugin, or are standalone .claude/ files enough for one project?',
+    ['claude-code/plugins-overview'],
+    'standalone',
+  ],
+  [
+    'ccdvf_q41_plugin_folder_layout',
+    'Which file goes inside the .claude-plugin/ folder when I create a plugin?',
+    ['claude-code/plugins-create'],
+    'plugin.json',
+  ],
+  [
+    'ccdvf_q42_plugin_root_variable',
+    'Which path variable does a plugin hook use for its bundled script?',
+    ['claude-code/plugins-components', 'claude-code/plugins-manifest-reference'],
+    'CLAUDE_PLUGIN_ROOT',
+  ],
+  [
+    'ccdvf_q43_plugin_manifest_fields',
+    'Which plugin manifest field is the only required key in plugin.json?',
+    ['claude-code/plugins-manifest-reference'],
+    'name',
+  ],
+  [
+    'ccdvf_q44_ship_plugin_update',
+    'Why do users keep the old copy when I publish a plugin update without a new version?',
+    ['claude-code/plugins-publish'],
+    'version',
+  ],
+  [
+    'ccdvf_q45_marketplace_file',
+    'What does the marketplace.json file list when I create a marketplace?',
+    ['claude-code/plugins-create-marketplace'],
+    'marketplace.json',
+  ],
+  [
+    'ccdvf_q46_plugin_install_scope',
+    'Does project scope install a plugin for each collaborator, or must they run the install command?',
+    ['claude-code/plugins-install'],
+    'scope',
+  ],
+  [
+    'ccdvf_q47_path_rule_loading',
+    'When does a path-specific rule in .claude/rules/ load?',
+    ['claude-code/memory'],
+    'paths',
+  ],
+  [
+    'ccdvf_q48_effective_claude_md',
+    'What should I include in an effective CLAUDE.md, and what should I leave out?',
+    ['claude-code/best-practices', 'claude-code/memory'],
+    'CLAUDE.md',
+  ],
+  [
+    'ccdvf_q49_context_window_startup',
+    'What fills the context window before I type my first prompt?',
+    ['claude-code/context-window'],
+    'context window',
+  ],
+  [
+    'ccdvf_q50_settings_precedence',
+    'Which settings file wins when managed, local, project, and user settings differ?',
+    ['claude-code/settings'],
+    'settings',
+  ],
+  [
+    'ccdvf_q51_deny_ask_allow',
+    'In what order does Claude Code check deny, ask, and allow permission rules?',
+    ['claude-code/permissions'],
+    'deny',
+  ],
+  [
+    'ccdvf_q52_hook_exit_code',
+    'What does exit code 2 do in a PreToolUse hook compared with a PostToolUse hook?',
+    ['claude-code/hooks'],
+    'PreToolUse',
+  ],
+  [
+    'ccdvf_q53_format_after_edit_hook',
+    'How do I auto-format code after Claude edits a file with a hook?',
+    ['claude-code/hooks-guide', 'claude-code/hooks', 'claude-code/plugins-components'],
+    'PostToolUse',
+  ],
+  [
+    'ccdvf_q54_skill_allowed_tools',
+    'Does allowed-tools limit a skill, or only skip the approval question?',
+    ['claude-code/skills'],
+    'allowed-tools',
+  ],
+  [
+    'ccdvf_q55_subagent_tool_inheritance',
+    'Which tools does a custom subagent inherit when its file omits the tools field?',
+    ['claude-code/sub-agents'],
+    'tools',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -426,7 +594,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+  it('seeds the server-only corpus manifest with 52 pages and 55 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -485,6 +653,40 @@ describe('Developer Foundations contract (#232)', () => {
         'platform/troubleshooting-tool-use',
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
       ],
+      ['claude-code/debug-your-config', 'https://code.claude.com/docs/en/debug-your-config'],
+      ['claude-code/claude-code-on-the-web', 'https://code.claude.com/docs/en/claude-code-on-the-web'],
+      ['claude-code/platforms', 'https://code.claude.com/docs/en/platforms'],
+      ['claude-code/permission-modes', 'https://code.claude.com/docs/en/permission-modes'],
+      ['claude-code/remote-control', 'https://code.claude.com/docs/en/remote-control'],
+      ['claude-code/cloud-environments', 'https://code.claude.com/docs/en/cloud-environments'],
+      ['claude-code/desktop', 'https://code.claude.com/docs/en/desktop'],
+      ['claude-code/mobile', 'https://code.claude.com/docs/en/mobile'],
+      ['claude-code/sessions', 'https://code.claude.com/docs/en/sessions'],
+      ['claude-code/checkpointing', 'https://code.claude.com/docs/en/checkpointing'],
+      ['claude-code/quickstart', 'https://code.claude.com/docs/en/quickstart'],
+      ['claude-code/features-overview', 'https://code.claude.com/docs/en/features-overview'],
+      ['claude-code/plugins-overview', 'https://code.claude.com/docs/en/plugins/overview'],
+      ['claude-code/plugins-create', 'https://code.claude.com/docs/en/plugins/create'],
+      ['claude-code/plugins-components', 'https://code.claude.com/docs/en/plugins/components'],
+      [
+        'claude-code/plugins-manifest-reference',
+        'https://code.claude.com/docs/en/plugins/manifest-reference',
+      ],
+      ['claude-code/plugins-publish', 'https://code.claude.com/docs/en/plugins/publish'],
+      [
+        'claude-code/plugins-create-marketplace',
+        'https://code.claude.com/docs/en/plugins/create-marketplace',
+      ],
+      ['claude-code/plugins-install', 'https://code.claude.com/docs/en/plugins/install'],
+      ['claude-code/memory', 'https://code.claude.com/docs/en/memory'],
+      ['claude-code/best-practices', 'https://code.claude.com/docs/en/best-practices'],
+      ['claude-code/context-window', 'https://code.claude.com/docs/en/context-window'],
+      ['claude-code/settings', 'https://code.claude.com/docs/en/settings'],
+      ['claude-code/permissions', 'https://code.claude.com/docs/en/permissions'],
+      ['claude-code/hooks', 'https://code.claude.com/docs/en/hooks'],
+      ['claude-code/hooks-guide', 'https://code.claude.com/docs/en/hooks-guide'],
+      ['claude-code/skills', 'https://code.claude.com/docs/en/skills'],
+      ['claude-code/sub-agents', 'https://code.claude.com/docs/en/sub-agents'],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -573,6 +775,10 @@ describe('Developer Foundations public Course folder (#232)', () => {
     expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
       ['topic-1-1-lesson-1', 1],
       ['topic-1-1-lesson-2', 5],
+      ['topic-3-1-lesson-1', 1],
+      ['topic-3-1-lesson-2', 2],
+      ['topic-3-1-lesson-3', 3],
+      ['topic-3-2-lesson-1', 5],
     ]);
     for (const { lesson, sharedCopy } of shared) {
       const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;

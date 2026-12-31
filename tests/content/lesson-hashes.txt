@@ -1,3 +1,5 @@
+559c656b8b2523e3a0ce21a8f92b51f9b1d107226bbfe4d4b262c65fab77490c  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
+c8ab41b4ba6072b723b684c70ad48020525dd73db790e19677461880e26f5763  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
 0c6122e9f4ca135c0f9877ad16feb124c16179507f40c96e1250f9fd2b3b8a7a  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-build-a-request.yaml
 3a6c6385fd06a6b3b5c8679ab4e5e96a80dfe8a185a1281ec7a1284a45a1a27e  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
 59d7b12ed0fe8b86685733d10e174ac90898dacfb4903803c079bfa955527485  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-read-a-stream.yaml

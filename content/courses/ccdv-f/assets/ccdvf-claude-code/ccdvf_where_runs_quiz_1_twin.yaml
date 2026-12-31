@@ -1,0 +1,58 @@
+asset_id: ccdvf_where_runs_quiz_1_twin
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Question 1, again: A database in the office"
+check_id: chk_ccdvf_where_runs_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_choose_surface
+twin_of_asset_id: ccdvf_where_runs_quiz_1
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/remote-control"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mobile"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the first question: this computer stays on, and the job needs
+  something that exists only there. Ask what a fresh clone would be missing.
+prompt_markdown: >-
+  Claude should make 20 slow database queries faster. The tests need a large test database, and it runs
+  only on your office computer. That computer stays on all night. You go home at five, and in the
+  evening you want to answer Claude's questions on your phone. How do you start the job?
+options:
+  - option_id: opt_f6b9m5n6
+    label: "As a cloud session, after you push your last commit to GitHub"
+  - option_id: opt_f8z8a7a2
+    label: "In the terminal, as a script with `claude -p`"
+  - option_id: opt_g5x7m2g9
+    label: "In the terminal, and steer it from your phone with Remote Control"
+  - option_id: opt_h5y5j7e5
+    label: "As a cloud session, with the job instruction in the `CLAUDE.md` of the repo"
+server_only:
+  correct_option_ids:
+    - opt_g5x7m2g9
+  per_option_rationales:
+    opt_f6b9m5n6: "The cloud session gets your code, but not the database on your office computer. The tests can't run."
+    opt_f8z8a7a2: "The script reaches the database, but it does one job without a chat. You can't answer questions in it from your phone."
+    opt_g5x7m2g9: "Claude works on the office computer, where the database is. The computer stays on, so you can answer from your phone."
+    opt_h5y5j7e5: "The cloud session reads that instruction, but it works on another computer. The test database isn't there."
+  explanation_summary: >-
+    Remote Control is right when the work needs your own computer and that computer stays on. A
+    cloud session has only what is in the repo on GitHub, so it can't use a database that runs in
+    the office.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/remote-control"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/cloud-environments"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/mobile"
+      scope_constraint: standard
