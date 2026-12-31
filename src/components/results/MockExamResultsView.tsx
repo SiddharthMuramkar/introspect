@@ -3,13 +3,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, Flag, MessageSquare, X } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { ResultsBreakdownScore } from './ResultsBreakdownScore';
 import { readAttemptExpiredUnsavedAnswers } from '@/lib/assessments/offline-buffer';
 import { computeResultsExpiredUnsavedDiff } from '@/lib/assessments/offline-save';
+import {
+  formatDisplayLettersProse,
+  normalizePickCount,
+  normalizeSelectedOptionIds,
+  resolveItemLetters,
+} from '@/lib/assessments/multi-response';
 import { getScenarioShortName } from '@/lib/assessments/scenario-labels';
 import {
   buildItemTeachingStepPlan,
@@ -158,19 +164,49 @@ function MockQuestionReviewCardImpl({
     () => item.sourceRefs.filter((ref) => isAllowedOfficialUrl(ref.url)),
     [item.sourceRefs]
   );
+  const { selectedLetters, correctLetters } = useMemo(
+    () => resolveItemLetters(item),
+    [item]
+  );
+  const explicitPickCount = normalizePickCount(item.pickCount);
+  const effectivePickCount: 2 | 3 | null =
+    explicitPickCount ??
+    (correctLetters.length === 2 || correctLetters.length === 3
+      ? (correctLetters.length as 2 | 3)
+      : null);
+  const isMultiResponse = effectivePickCount !== null;
+  const isMultiComplete =
+    isMultiResponse && selectedLetters.length >= effectivePickCount;
+  const effectiveUnanswered = isMultiResponse
+    ? item.isUnanswered || !isMultiComplete
+    : item.isUnanswered;
+  const selectedLettersSet = useMemo(
+    () => (isMultiResponse ? new Set(selectedLetters) : null),
+    [isMultiResponse, selectedLetters]
+  );
+  const correctLettersSet = useMemo(
+    () => (isMultiResponse ? new Set(correctLetters) : null),
+    [isMultiResponse, correctLetters]
+  );
+  const singleSelectedLetter = selectedLetters[0] ?? item.selectedDisplayLetter ?? null;
+  const singleCorrectLetter = correctLetters[0] ?? item.correctDisplayLetter;
+  const selectedProse = isMultiResponse ? formatDisplayLettersProse(selectedLetters) : '';
+  const correctProse = isMultiResponse
+    ? formatDisplayLettersProse(correctLetters) || item.correctDisplayLetter
+    : singleCorrectLetter;
   const statusLabel = item.isCorrect
     ? 'Correct'
-    : item.isUnanswered
+    : effectiveUnanswered
       ? 'Unanswered'
       : 'Incorrect';
   const statusClass = item.isCorrect
     ? 'text-ok'
-    : item.isUnanswered
+    : effectiveUnanswered
       ? 'text-warn'
       : 'text-bad';
   const pickTextClass = item.isCorrect
     ? 'font-semibold text-ok'
-    : item.isUnanswered
+    : effectiveUnanswered
       ? 'font-semibold text-warn'
       : 'font-semibold text-bad';
   const stemPreview = useMemo(
@@ -184,7 +220,7 @@ function MockQuestionReviewCardImpl({
       data-testid={`results-item-${item.itemPosition}`}
       data-scenario-id={scenarioId ?? ''}
       data-result={
-        item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
+        item.isCorrect ? 'correct' : effectiveUnanswered ? 'unanswered' : 'incorrect'
       }
       className={`[&_.prose-code]:border-0 [&_.prose-code]:bg-raised ${collapsible ? '' : 'py-5'}`}
     >
@@ -242,12 +278,25 @@ function MockQuestionReviewCardImpl({
             data-testid={`results-item-pick-summary-${item.itemPosition}`}
             className="text-note text-ink-muted"
           >
-            Your pick:{' '}
-            <span className={pickTextClass}>
-              {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
-            </span>{' '}
-            · Correct answer:{' '}
-            <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
+            {isMultiResponse ? (
+              <>
+                Your picks:{' '}
+                <span className={pickTextClass}>
+                  {isMultiComplete ? selectedProse : 'Unanswered'}
+                </span>{' '}
+                · Correct answers:{' '}
+                <span className="font-semibold text-ok">{correctProse}</span>
+              </>
+            ) : (
+              <>
+                Your pick:{' '}
+                <span className={pickTextClass}>
+                  {singleSelectedLetter ?? 'Unanswered (graded incorrect)'}
+                </span>{' '}
+                · Correct answer:{' '}
+                <span className="font-semibold text-ok">{singleCorrectLetter}</span>
+              </>
+            )}
           </p>
         </button>
       ) : (
@@ -290,25 +339,44 @@ function MockQuestionReviewCardImpl({
               data-testid={`results-item-pick-summary-${item.itemPosition}`}
               className="mt-4 text-ui text-ink-muted"
             >
-              Your pick:{' '}
-              <span className={pickTextClass}>
-                {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
-              </span>{' '}
-              · Correct answer:{' '}
-              <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
+              {isMultiResponse ? (
+                <>
+                  Your answers:{' '}
+                  <span className={pickTextClass}>
+                    {isMultiComplete ? selectedProse : 'Unanswered (graded incorrect)'}
+                  </span>{' '}
+                  · Correct answers:{' '}
+                  <span className="font-semibold text-ok">{correctProse}</span>
+                </>
+              ) : (
+                <>
+                  Your pick:{' '}
+                  <span className={pickTextClass}>
+                    {singleSelectedLetter ?? 'Unanswered (graded incorrect)'}
+                  </span>{' '}
+                  · Correct answer:{' '}
+                  <span className="font-semibold text-ok">{singleCorrectLetter}</span>
+                </>
+              )}
             </p>
           )}
 
           <ul className="mt-4 divide-y divide-line border-t border-line">
             {item.options.map((opt) => {
-              const railClass = opt.isCorrect
+              const isOptCorrect = isMultiResponse
+                ? opt.isCorrect || Boolean(correctLettersSet?.has(opt.displayLetter))
+                : opt.isCorrect;
+              const isOptSelected = isMultiResponse
+                ? opt.isSelected || Boolean(selectedLettersSet?.has(opt.displayLetter))
+                : opt.isSelected;
+              const railClass = isOptCorrect
                 ? 'border-l-2 border-l-ok'
-                : opt.isSelected
+                : isOptSelected
                   ? 'border-l-2 border-l-bad'
                   : 'border-l-2 border-l-transparent';
-              const letterToneClass = opt.isCorrect
+              const letterToneClass = isOptCorrect
                 ? 'text-ok'
-                : opt.isSelected
+                : isOptSelected
                   ? 'text-bad'
                   : 'text-ink-muted';
 
@@ -316,8 +384,8 @@ function MockQuestionReviewCardImpl({
                 <li
                   key={opt.optionId}
                   data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
-                  data-is-correct={opt.isCorrect ? 'true' : 'false'}
-                  data-is-selected={opt.isSelected ? 'true' : 'false'}
+                  data-is-correct={isOptCorrect ? 'true' : 'false'}
+                  data-is-selected={isOptSelected ? 'true' : 'false'}
                   className={`py-3.5 pl-3.5 ${railClass}`}
                 >
                   <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
@@ -330,16 +398,36 @@ function MockQuestionReviewCardImpl({
                       </div>
                     </div>
 
-                    {(opt.isSelected || opt.isCorrect) && (
+                    {(isOptSelected || isOptCorrect) && (
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
-                        {opt.isSelected && (
-                          <span className={`font-medium ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}>
-                            Your pick
-                          </span>
-                        )}
-                        {opt.isCorrect && (
-                          <span className="font-medium text-ok">Correct answer</span>
-                        )}
+                        {isOptSelected &&
+                          (isMultiResponse ? (
+                            <span
+                              className={`inline-flex items-center gap-1 font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                            >
+                              {isOptCorrect ? (
+                                <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                              ) : (
+                                <X aria-hidden="true" className="size-3.5 shrink-0" />
+                              )}
+                              Your pick
+                            </span>
+                          ) : (
+                            <span
+                              className={`font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                            >
+                              Your pick
+                            </span>
+                          ))}
+                        {isOptCorrect &&
+                          (isMultiResponse ? (
+                            <span className="inline-flex items-center gap-1 font-medium text-ok">
+                              <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                              Correct answer
+                            </span>
+                          ) : (
+                            <span className="font-medium text-ok">Correct answer</span>
+                          ))}
                       </div>
                     )}
                   </div>
@@ -479,6 +567,34 @@ function MockQuestionReviewCardImpl({
 
 const MockQuestionReviewCard = React.memo(MockQuestionReviewCardImpl);
 
+export function computeMockResultsExpiredUnsavedSentence(params: {
+  learnerId: string;
+  attemptId: string;
+  items: readonly Pick<
+    ResultsItemDTO,
+    'itemPosition' | 'selectedOptionId' | 'selectedOptionIds' | 'options'
+  >[];
+}): string | null {
+  const savedUnsaved = readAttemptExpiredUnsavedAnswers(params.learnerId, params.attemptId);
+  const gradedItemsForDiff = params.items.map((item) => {
+    const explicitIds = normalizeSelectedOptionIds(item.selectedOptionIds, null);
+    const optionSelectedIds = item.options
+      .filter((opt) => opt.isSelected)
+      .map((opt) => opt.optionId);
+    const resolvedIds =
+      explicitIds ??
+      (optionSelectedIds.length > 0
+        ? optionSelectedIds
+        : normalizeSelectedOptionIds(null, item.selectedOptionId));
+    return {
+      itemPosition: item.itemPosition,
+      selectedOptionId: item.selectedOptionId,
+      selectedOptionIds: resolvedIds,
+    };
+  });
+  return computeResultsExpiredUnsavedDiff(savedUnsaved, gradedItemsForDiff).sentence;
+}
+
 /**
  * Deterministic $0 Mock Exam Results view.
  * Strictly ZERO A2UI runtime imports, ZERO raw HTML injection, and ZERO Mastery distortion.
@@ -561,9 +677,13 @@ export function MockExamResultsView({
       setExpiredUnsavedSentence(null);
       return;
     }
-    const savedUnsaved = readAttemptExpiredUnsavedAnswers(results.learnerId, results.attemptId);
-    const diff = computeResultsExpiredUnsavedDiff(savedUnsaved, results.items);
-    setExpiredUnsavedSentence(diff.sentence);
+    setExpiredUnsavedSentence(
+      computeMockResultsExpiredUnsavedSentence({
+        learnerId: results.learnerId,
+        attemptId: results.attemptId,
+        items: results.items,
+      })
+    );
   }, [
     mockMeta.autoSubmittedOnExpiry,
     results.attemptId,

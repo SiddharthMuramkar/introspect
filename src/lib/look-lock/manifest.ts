@@ -201,6 +201,10 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'mock-review-flat',
   'mock-results-flat',
   'test-results-eight-areas',
+
+  // Multiple-response Topic Test question & results (#226) (2)
+  'test-question-multi',
+  'test-results-multi',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

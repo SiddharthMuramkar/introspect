@@ -15,7 +15,13 @@ import {
   buildSurfaceProjections,
   extractClientSurfaceState,
 } from '@/lib/a2ui/client-surface-utils';
+import {
+  formatDisplayLettersProse,
+  normalizePickCount,
+  resolveItemLetters,
+} from '@/lib/assessments/multi-response';
 import { formatScenarioHeading } from '@/lib/assessments/scenario-labels';
+import type { DisplayLetter } from '@/lib/assessments/types';
 import {
   formatTaskStatementHeadingLabel,
   isArchitectFoundationsExam,
@@ -30,6 +36,21 @@ import { decideStoredDraft, type StoredSurfaceDraft } from '@/lib/a2ui/draft-syn
 
 export const FLAT_MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE =
   'Based on the questions and explanations from this attempt, plus official sources. Extra practice here never changes your progress or review suggestions.' as const;
+
+function formatMultiResponsePickedPhrase(
+  selectedLetters: readonly DisplayLetter[],
+  pickCount: 2 | 3,
+  zeroText: 'leaving it unanswered' | 'leaving it blank'
+): string {
+  const count = selectedLetters.length;
+  if (count === 0) return zeroText;
+  const prose = formatDisplayLettersProse(selectedLetters);
+  if (count >= pickCount) {
+    return `options ${prose}`;
+  }
+  const noun = count === 1 ? 'option' : 'options';
+  return `picking only ${noun} ${prose} (${count} of ${pickCount})`;
+}
 
 export function buildFocusedPrompt(
   item: DebriefPreloadedItemDTO,
@@ -47,9 +68,23 @@ export function buildFocusedPrompt(
     title: item.primaryTaskStatementTitle ?? options?.fallbackSkillTitle,
   });
   if (!item.isCorrect) {
-    const pickText = item.selectedDisplayLetter
-      ? `option ${item.selectedDisplayLetter}`
-      : 'leaving it unanswered';
+    const { selectedLetters, correctLetters } = resolveItemLetters(item);
+    const explicitPickCount = normalizePickCount(item.pickCount);
+    const effectivePickCount: 2 | 3 | null =
+      explicitPickCount ??
+      (correctLetters.length === 2 || correctLetters.length === 3
+        ? (correctLetters.length as 2 | 3)
+        : null);
+    const pickText =
+      effectivePickCount !== null
+        ? formatMultiResponsePickedPhrase(
+            selectedLetters,
+            effectivePickCount,
+            'leaving it unanswered'
+          )
+        : (selectedLetters[0] ?? item.selectedDisplayLetter)
+          ? `option ${selectedLetters[0] ?? item.selectedDisplayLetter}`
+          : 'leaving it unanswered';
     return `Walk me through Question ${item.questionNumber}${scenarioPart} (${skillLabel}): why did ${pickText} miss the official rule, and can we do some extra practice?`;
   }
   return `Walk me through Question ${item.questionNumber}${scenarioPart} (${skillLabel}) to confirm my reasoning and offer extra practice if useful.`;
@@ -70,9 +105,32 @@ export function buildDebriefItemChipPrompt(
     taskStatementId: chip.primaryTaskStatementId,
     title: chip.primaryTaskStatementTitle ?? options?.fallbackSkillTitle,
   });
-  return !chip.isCorrect
-    ? `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}): explain why ${chip.selectedDisplayLetter ? `option ${chip.selectedDisplayLetter}` : 'leaving it blank'} missed the rule and why option ${chip.correctDisplayLetter} is right.`
-    : `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}) to double-check my reasoning and try extra practice if helpful.`;
+  if (chip.isCorrect) {
+    return `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}) to double-check my reasoning and try extra practice if helpful.`;
+  }
+  const { selectedLetters, correctLetters } = resolveItemLetters(chip);
+  const explicitPickCount = normalizePickCount(chip.pickCount);
+  const effectivePickCount: 2 | 3 | null =
+    explicitPickCount ??
+    (correctLetters.length === 2 || correctLetters.length === 3
+      ? (correctLetters.length as 2 | 3)
+      : null);
+  if (effectivePickCount !== null) {
+    const pickText = formatMultiResponsePickedPhrase(
+      selectedLetters,
+      effectivePickCount,
+      'leaving it blank'
+    );
+    const correctProse = formatDisplayLettersProse(correctLetters) || chip.correctDisplayLetter;
+    const rightClause =
+      correctLetters.length > 1
+        ? `options ${correctProse} are right.`
+        : `option ${correctProse} is right.`;
+    return `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}): explain why ${pickText} missed the rule and why ${rightClause}`;
+  }
+  const singleSelectedLetter = selectedLetters[0] ?? chip.selectedDisplayLetter;
+  const singleCorrectLetter = correctLetters[0] ?? chip.correctDisplayLetter;
+  return `Walk me through Question ${chip.questionNumber}${scenarioPrefix} (${skillLabel}): explain why ${singleSelectedLetter ? `option ${singleSelectedLetter}` : 'leaving it blank'} missed the rule and why option ${singleCorrectLetter} is right.`;
 }
 
 export function isFlatMockDebriefSummary(

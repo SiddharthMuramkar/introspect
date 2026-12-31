@@ -3,11 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { Check, ExternalLink, Flag, MessageSquare, X } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { ResultsBreakdownScore } from './ResultsBreakdownScore';
+import {
+  formatDisplayLettersProse,
+  normalizePickCount,
+  resolveItemLetters,
+} from '@/lib/assessments/multi-response';
 import {
   buildItemTeachingStepPlan,
   selectTopicTestPrimaryStepCta,
@@ -816,23 +821,52 @@ export function TopicTestResultsView({
                 const stepPlan = !item.isCorrect
                   ? itemTeachingStepPlan.get(item.itemPosition)
                   : undefined;
+                const { selectedLetters, correctLetters } = resolveItemLetters(item);
+                const explicitPickCount = normalizePickCount(item.pickCount);
+                const effectivePickCount: 2 | 3 | null =
+                  explicitPickCount ??
+                  (correctLetters.length === 2 || correctLetters.length === 3
+                    ? (correctLetters.length as 2 | 3)
+                    : null);
+                const isMultiResponse = effectivePickCount !== null;
+                const isMultiComplete =
+                  isMultiResponse && selectedLetters.length >= effectivePickCount;
+                const effectiveUnanswered = isMultiResponse
+                  ? item.isUnanswered || !isMultiComplete
+                  : item.isUnanswered;
+                const selectedLettersSet = isMultiResponse ? new Set(selectedLetters) : null;
+                const correctLettersSet = isMultiResponse ? new Set(correctLetters) : null;
+                const singleSelectedLetter =
+                  selectedLetters[0] ?? item.selectedDisplayLetter ?? null;
+                const singleCorrectLetter = correctLetters[0] ?? item.correctDisplayLetter;
+                const selectedProse = isMultiResponse
+                  ? formatDisplayLettersProse(selectedLetters)
+                  : '';
+                const correctProse = isMultiResponse
+                  ? formatDisplayLettersProse(correctLetters) || item.correctDisplayLetter
+                  : singleCorrectLetter;
                 const statusLabel = item.isCorrect
                   ? 'Correct'
-                  : item.isUnanswered
+                  : effectiveUnanswered
                     ? 'Unanswered'
                     : 'Incorrect';
                 const statusClass = item.isCorrect
                   ? 'text-ok'
-                  : item.isUnanswered
+                  : effectiveUnanswered
                     ? 'text-warn'
                     : 'text-bad';
+                const pickTextClass = item.isCorrect
+                  ? 'font-semibold text-ok'
+                  : effectiveUnanswered
+                    ? 'font-semibold text-warn'
+                    : 'font-semibold text-bad';
 
                 return (
                   <li
                     key={item.itemPosition}
                     data-testid={`results-item-${item.itemPosition}`}
                     data-result={
-                      item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
+                      item.isCorrect ? 'correct' : effectiveUnanswered ? 'unanswered' : 'incorrect'
                     }
                     className="py-5 sm:py-6 [&_.prose-code]:border-0 [&_.prose-code]:bg-raised"
                   >
@@ -872,33 +906,44 @@ export function TopicTestResultsView({
                       data-testid={`results-item-pick-summary-${item.itemPosition}`}
                       className="mt-4 text-ui text-ink-muted"
                     >
-                      Your pick:{' '}
-                      <span
-                        className={
-                          item.isCorrect
-                            ? 'font-semibold text-ok'
-                            : item.isUnanswered
-                              ? 'font-semibold text-warn'
-                              : 'font-semibold text-bad'
-                        }
-                      >
-                        {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
-                      </span>{' '}
-                      · Correct answer:{' '}
-                      <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
+                      {isMultiResponse ? (
+                        <>
+                          Your answers:{' '}
+                          <span className={pickTextClass}>
+                            {isMultiComplete ? selectedProse : 'Unanswered (graded incorrect)'}
+                          </span>{' '}
+                          · Correct answers:{' '}
+                          <span className="font-semibold text-ok">{correctProse}</span>
+                        </>
+                      ) : (
+                        <>
+                          Your pick:{' '}
+                          <span className={pickTextClass}>
+                            {singleSelectedLetter ?? 'Unanswered (graded incorrect)'}
+                          </span>{' '}
+                          · Correct answer:{' '}
+                          <span className="font-semibold text-ok">{singleCorrectLetter}</span>
+                        </>
+                      )}
                     </p>
 
                     {/* All Options + Pinned Per-Option Rationales */}
                     <ul className="mt-4 divide-y divide-line border-t border-line">
                       {item.options.map((opt) => {
-                        const railClass = opt.isCorrect
+                        const isOptCorrect = isMultiResponse
+                          ? opt.isCorrect || Boolean(correctLettersSet?.has(opt.displayLetter))
+                          : opt.isCorrect;
+                        const isOptSelected = isMultiResponse
+                          ? opt.isSelected || Boolean(selectedLettersSet?.has(opt.displayLetter))
+                          : opt.isSelected;
+                        const railClass = isOptCorrect
                           ? 'border-l-2 border-l-ok'
-                          : opt.isSelected
+                          : isOptSelected
                             ? 'border-l-2 border-l-bad'
                             : 'border-l-2 border-l-transparent';
-                        const letterToneClass = opt.isCorrect
+                        const letterToneClass = isOptCorrect
                           ? 'text-ok'
-                          : opt.isSelected
+                          : isOptSelected
                             ? 'text-bad'
                             : 'text-ink-muted';
 
@@ -906,8 +951,8 @@ export function TopicTestResultsView({
                           <li
                             key={opt.optionId}
                             data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
-                            data-is-correct={opt.isCorrect ? 'true' : 'false'}
-                            data-is-selected={opt.isSelected ? 'true' : 'false'}
+                            data-is-correct={isOptCorrect ? 'true' : 'false'}
+                            data-is-selected={isOptSelected ? 'true' : 'false'}
                             className={`py-3.5 pl-3.5 ${railClass}`}
                           >
                             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
@@ -920,18 +965,36 @@ export function TopicTestResultsView({
                                 </div>
                               </div>
 
-                              {(opt.isSelected || opt.isCorrect) && (
+                              {(isOptSelected || isOptCorrect) && (
                                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
-                                  {opt.isSelected && (
-                                    <span
-                                      className={`font-medium ${opt.isCorrect ? 'text-ok' : 'text-bad'}`}
-                                    >
-                                      Your pick
-                                    </span>
-                                  )}
-                                  {opt.isCorrect && (
-                                    <span className="font-medium text-ok">Correct answer</span>
-                                  )}
+                                  {isOptSelected &&
+                                    (isMultiResponse ? (
+                                      <span
+                                        className={`inline-flex items-center gap-1 font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                                      >
+                                        {isOptCorrect ? (
+                                          <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                                        ) : (
+                                          <X aria-hidden="true" className="size-3.5 shrink-0" />
+                                        )}
+                                        Your pick
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={`font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                                      >
+                                        Your pick
+                                      </span>
+                                    ))}
+                                  {isOptCorrect &&
+                                    (isMultiResponse ? (
+                                      <span className="inline-flex items-center gap-1 font-medium text-ok">
+                                        <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                                        Correct answer
+                                      </span>
+                                    ) : (
+                                      <span className="font-medium text-ok">Correct answer</span>
+                                    ))}
                                 </div>
                               )}
                             </div>
