@@ -169,8 +169,6 @@ teaching_beats:
     asset_ids:
       - ccdvf_fix_lost_agent_causes_lab
     pinned_source_refs:
-      - "agent-sdk/subagents#what-subagents-inherit"
-      - "agent-sdk/agent-loop#automatic-compaction"
       - "platform/managed-agents-session-observability#debugging-tips"
       - "platform/managed-agents-session-observability#inspect-a-session-in-the-console"
     learner:

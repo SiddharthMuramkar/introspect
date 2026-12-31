@@ -158,10 +158,12 @@ teaching_beats:
     pinned_source_refs:
       - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
       - "agent-sdk/hooks#outputs"
+      - "platform/tool-runner#overview"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Give your guard a clear answer"
       explain: |
-        A **guard** is a `PreToolUse` hook that can stop a call. In the Agent SDK, it's a function in your app. So the rule is code that says no, not a request in the system prompt (the exam says *hook as deterministic enforcement*).
+        A **guard** is a `PreToolUse` hook that can stop a call. In the Agent SDK, it's a function in your app. So the rule is code that says no, not a request in the system prompt.
 
         A guard has two answers:
 
@@ -195,6 +197,8 @@ teaching_beats:
     asset_ids:
       - ccdvf_make_rule_hold_approval_walk
     pinned_source_refs:
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      - "agent-sdk/hooks#outputs"
       - "platform/tool-runner#overview"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
