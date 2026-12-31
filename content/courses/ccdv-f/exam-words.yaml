@@ -1,0 +1,15 @@
+# Add each Topic's exam words under its own comment, in study order.
+course_id: ccdv-f-v1.1
+exam_guide_version: "1.1"
+entries: []
+  # Topic 1: ccdvf-requests (Talking to Claude from your code)
+  # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  # Topic 6: ccdvf-agent-design (Planning an agent)
+  # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  # Topic 9: ccdvf-production (Going live and staying live)
+  # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  # Topic 11: ccdvf-security (Keeping an app safe)

@@ -670,7 +670,7 @@ describe('Client bundle isolation guard for exam-contracts, exam-registry & exam
     expect(JSON.parse(directProbe.trim())).toEqual({
       code: 'ccar-f',
       guideVersion: '1.2',
-      prodCount: 1,
+      prodCount: 2,
       stripped: '1.2',
       visitorHidden: false,
       allFns: true,

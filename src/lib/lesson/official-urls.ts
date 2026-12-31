@@ -373,11 +373,20 @@ export function detectOutOfScopeSubtree(
   return { excluded: false };
 }
 
+/** True for an English Claude Help Center article (`https://support.claude.com/en/articles/...`). */
+export function isHelpCenterArticleUrl(parsed: URL): boolean {
+  return (
+    parsed.hostname.toLowerCase() === 'support.claude.com' &&
+    parsed.pathname.startsWith('/en/articles/')
+  );
+}
+
 /**
  * Part 1 host/path/exact-URL gate:
  * - Official Anthropic & MCP hosts/paths (`code.claude.com`, `platform.claude.com`,
  *   `modelcontextprotocol.io`, `www.anthropic.com/research(/...)`,
- *   `claude.com/resources/articles(/...)`)
+ *   `claude.com/resources/articles(/...)`, and Help Center articles under
+ *   `support.claude.com/en/articles/`, which Part 2 refuses for `ccar-f`)
  * - All five exact Anthropic exam-guide PDF URLs (`#page=[1-9]\d*` only, no query params)
  *   plus test-only `demo-f`'s guide PDF URL strictly under #210's test gate
  * - Exact approved third-party reference pages in `APPROVED_EXTERNAL_SOURCES` (never host wildcards)
@@ -439,7 +448,7 @@ export function isAllowedOfficialHostUrl(
     ) {
       return true;
     }
-    return false;
+    return isHelpCenterArticleUrl(parsed);
   } catch {
     return false;
   }

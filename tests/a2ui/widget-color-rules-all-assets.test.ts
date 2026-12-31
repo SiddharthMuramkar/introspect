@@ -143,7 +143,10 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
     expect(courseSets.length).toBeGreaterThan(0);
     for (const { course, paths, assets } of courseSets) {
       const onDiskCount = countYamlFiles(paths.assetsDir);
-      expect(onDiskCount, `${course.examCode} on-disk asset count`).toBeGreaterThan(0);
+      // A Course with no Lessons yet (ccdv-f before its first Topic) must have no assets either.
+      expect(onDiskCount > 0, `${course.examCode} has on-disk assets`).toBe(
+        course.expectedLessonCount > 0
+      );
       expect(assets, `${course.examCode} loaded asset count`).toHaveLength(onDiskCount);
     }
   });
