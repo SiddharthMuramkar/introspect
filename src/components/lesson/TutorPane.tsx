@@ -74,7 +74,7 @@ export function getTutorPhaseCopy(
 }
 
 export const TUTOR_FOOTER_CLASS =
-  'shrink-0 space-y-1.5 border-t border-line bg-surface-pane px-4 pt-1.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]';
+  'shrink-0 space-y-1 border-t border-line bg-surface-pane px-4 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] lg:space-y-1.5 lg:pt-1.5 lg:pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]';
 
 export interface TutorPaneHeaderProps {
   subtitle: string;

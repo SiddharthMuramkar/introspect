@@ -1267,6 +1267,12 @@
   background-color: var(--color-dialog-scrim);
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .lesson-tutor-sheet:modal::backdrop {
+    background-color: var(--color-glass-opaque);
+  }
+}
+
 @media (forced-colors: active) {
   .lesson-tutor-sheet:modal::backdrop {
     background-color: Canvas;

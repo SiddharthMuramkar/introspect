@@ -680,9 +680,11 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.keyboard.press('Enter');
     const stepMenu = page.getByTestId('step-menu-list');
     await expect(stepMenu).toBeVisible();
-    // Pressing a part of the menu the browser can't focus hands focus to the surrounding
-    // <main>. The menu has to stay open, or Safari drops the click on a step.
-    await stepMenu.click({ position: { x: 2, y: 2 } });
+    // Pressing the menu's top padding hands focus to the surrounding <main>.
+    // Use the middle of the edge to stay within the rounded popover.
+    // The menu has to stay open, or Safari drops the click on a step.
+    const menuPaddingX = await stepMenu.evaluate((menu) => menu.clientWidth / 2);
+    await stepMenu.click({ position: { x: menuPaddingX, y: 2 } });
     await expect(stepMenu).toBeVisible();
     await stepIndicator.focus();
     await expect(stepIndicator).toHaveAttribute('aria-expanded', 'true');
@@ -805,7 +807,8 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(closeTarget!.width).toBeGreaterThanOrEqual(44);
 
       await expect(sheet.getByTestId('tutor-footer')).toHaveCSS('background-color', /^rgb\(/);
-      await expect(sheet.getByRole('textbox', { name: 'Ask about this step' }))
+      // The textarea shares an opaque rounded composer surface with the send button.
+      await expect(sheet.getByRole('textbox', { name: 'Ask about this step' }).locator('..'))
         .toHaveCSS('background-color', /^rgb\(/);
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setEmulatedMedia', {

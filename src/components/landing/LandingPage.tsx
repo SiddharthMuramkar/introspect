@@ -88,7 +88,7 @@ export function LandingPage({ learner }: LandingPageProps) {
         </section>
 
         <section aria-labelledby="how-heading" className="page">
-          <div className="border-t border-line py-4 sm:py-9">
+          <div className="border-t border-line py-4 sm:py-9 lg:py-8">
             <h2 id="how-heading" className="text-title text-balance text-ink">
               How it works
             </h2>
@@ -120,7 +120,7 @@ export function LandingPage({ learner }: LandingPageProps) {
         </section>
 
         <section aria-labelledby="domains-heading" className="page">
-          <div className="grid gap-x-10 gap-y-2.5 border-t border-line py-4 sm:gap-y-4 sm:py-9 lg:grid-cols-[14rem_1fr]">
+          <div className="grid gap-x-10 gap-y-2.5 border-t border-line py-4 sm:gap-y-4 sm:py-9 lg:grid-cols-[14rem_1fr] lg:py-8">
             <div>
               <h2 id="domains-heading" className="text-title text-balance text-ink">
                 What you&apos;ll learn
@@ -165,7 +165,7 @@ export function LandingPage({ learner }: LandingPageProps) {
         </section>
 
         <section aria-labelledby="exam-heading" className="page">
-          <div className="grid gap-x-10 gap-y-2.5 border-t border-line py-4 sm:gap-y-4 sm:py-9 lg:grid-cols-[14rem_1fr]">
+          <div className="grid gap-x-10 gap-y-2.5 border-t border-line py-4 sm:gap-y-4 sm:py-9 lg:grid-cols-[14rem_1fr] lg:py-8">
             <h2 id="exam-heading" className="text-title text-balance text-ink">
               The exam
             </h2>

@@ -113,6 +113,9 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
 
     // Dark mode: translucent Obsidian glass over white content stays legible >= 4.5:1
     await page.emulateMedia({ colorScheme: 'dark' });
+    // The active pill transitions its ink and background when the color scheme changes.
+    await expect(overview).toHaveCSS('color', 'rgb(245, 245, 247)');
+    await expect(overview).toHaveCSS('background-color', 'rgb(37, 41, 52)');
     const darkOverWhite = await sampleHeaderOverWhite();
     expect(darkOverWhite.backdrop[0]).toBeGreaterThan(32);
     expect(contrastRatio(darkOverWhite.text, darkOverWhite.backdrop)).toBeGreaterThanOrEqual(4.5);
@@ -217,6 +220,8 @@ test.describe('Foundation landing page, settled chrome, accessibility & sign-out
     const supportLink = footer.getByRole('link', { name: 'support@introclaude.online' });
     await expect(supportLink).toHaveAttribute('href', 'mailto:support@introclaude.online');
     await expect(supportLink).toBeVisible();
+    // Wait for the link's color transition after restoring the Light color scheme.
+    await expect(supportLink).toHaveCSS('color', 'rgb(0, 98, 196)');
     expect(await measureContrastRatio(page, 'footer a[href^="mailto:"]')).toBeGreaterThanOrEqual(
       4.5
     );
