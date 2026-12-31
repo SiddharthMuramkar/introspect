@@ -1347,3 +1347,120 @@ Rebuilding all 12 Steps across Lessons 1.1.1, 2.2.1, and 5.1.1 surfaced seven pr
 
 7. **Update Tutor grounding alongside the widgets.**
    When a Step switches to a Request Lab or What-if Lab, update the Lesson's `checked_facts`, `pinned_source_refs`, `another_way_simulators`, and each asset's `tutor_notes` (especially what the Tutor must *not* spoil before the learner tries). Keep `check_goal` accurate so authors and reviewers can see what the new widget tests at a glance.
+
+---
+
+## 5. Multiple-Response Questions
+
+Some **Exams** include 4-option (`A`–`D`) **Multiple-Response Questions** in **Topic Tests** and **Mock Exams** where the learner must select **two** or **three** correct options with exact-set grading and zero partial credit. Every object in a graded item is `.strict()`—extra or misspelled keys fail validation immediately.
+
+### 5.1 Required and optional graded-item YAML fields
+
+| Field | Required | Rules |
+|---|---|---|
+| `item_id` | Yes | Unique ID within the form. Non-`ccar-f` **Exams** use `<p>-q-<slug>-<NN>` (two or more zero-padded digits, e.g., `ccdvp-q-batch-01`). |
+| `slot_id` | Topic Tests: Yes; Mock Exams: Optional | Stable active-slot identifier (`<p>-slot-<slug>-<NN>` for non-`ccar-f`). Must be unique among active items in the form. |
+| `primary_task_statement_id` | Yes | Valid **Task Statement** ID listed in `syllabus.yaml` (`<p>-<slug>` for non-`ccar-f`, or `1.1`–`5.6` for `ccar-f`). |
+| `difficulty` | Yes | One of `foundational`, `applied`, `architectural` (legacy aliases `easy`, `medium`, `hard` also parse). |
+| `pick_count` | Multiple-Response only | Integer `2` or `3` (**no default**). Single-answer items **must omit** `pick_count` (never set `null` or `1`) so canonical JSON hashing stays unchanged. |
+| `stem_markdown` | Yes | Question stem (`>= 10` chars). On Multiple-Response Questions, must explicitly state the pick count (see Section 5.3). |
+| `options` | Yes | Exactly `4` options (`A`–`D`), each `{ option_id, text_markdown, distractor_flaw_type? }`. Each `option_id` must be an opaque lowercase token (`/^[a-z][a-z0-9_]{5,31}$/`, core after `opt_` `>= 6` chars, non-sequential, no hinting words such as `opt_a`, `opt_1`, `opt_correct`, or `opt_wrong`). |
+| `answer_key.correct_option_id` | Yes | Must match an `option_id` in `options`. On Multiple-Response Questions, must mirror `answer_key.correct_option_ids[0]` (the first correct option in authored order). |
+| `answer_key.correct_option_ids` | Multiple-Response only | Array of `pick_count` (`2` or `3`) distinct `option_id`s (**no default**; omitted on single-answer items). Must appear together with `pick_count` or neither. |
+| `answer_key.per_option_rationales` | Yes | Map containing one rationale (`>= 8` chars) for **every** one of the four `option_id`s, with no missing or unknown keys. |
+| `answer_key.explanation_summary` | Yes | Concise summary (`>= 10` chars) explaining why the correct set wins. |
+| `answer_key.grading_source_refs` | Yes | Non-empty array (`>= 1`) of `{ ref_type, ref_value, scope_constraint }` (`ref_type` is `doc_slug` with no `#`, or `section_key` containing `#`; `scope_constraint` is `standard` or `conceptual_only`). |
+| `content_version`, `secondary_task_statement_ids`, `source_refs`, `teaching_steps`, `status`, `supersedes`, `section_17_boundary_note` | Optional | `content_version` (integer `>= 1`, default `1`); `secondary_task_statement_ids` (distinct Task Statement IDs, never repeating `primary_task_statement_id`); `source_refs` (same shape as `grading_source_refs`); `teaching_steps` (`1`–`2` `{ lesson_id, beat_id }` entries); `status` (`active` or `retired`, default `active`). |
+
+### 5.2 Ordering, mirroring, and distractor flaw types
+
+- **Both-or-neither rule:** Declare `pick_count` and `answer_key.correct_option_ids` together on every Multiple-Response Question, and omit **both** on every single-answer item (never `null`).
+- **Authored option order:** List `answer_key.correct_option_ids` in the **exact order** those options appear in `options[]` (strictly increasing index).
+- **Mirrored scalar:** Set `answer_key.correct_option_id` equal to `answer_key.correct_option_ids[0]`.
+- **Distractor flaw types:**
+  - Every **correct** option (listed in `answer_key.correct_option_ids`) must set `distractor_flaw_type: null` or omit `distractor_flaw_type`.
+  - Every **wrong** option (not in `answer_key.correct_option_ids`) must set `distractor_flaw_type` to one of the **six canonical tags**:
+    1. `probabilistic_vs_deterministic`
+    2. `over_engineering`
+    3. `invented_or_misnamed_mechanic`
+    4. `wrong_scope_or_precedence`
+    5. `broken_error_or_escalation_handling`
+    6. `context_sla_or_isolation_mismatch`
+
+### 5.3 Stem wording rule
+
+Every Multiple-Response Question's `stem_markdown` must explicitly instruct the learner with **`choose`**, **`select`**, or **`pick`** paired with **`two` / `2`** (for `pick_count: 2`) or **`three` / `3`** (for `pick_count: 3`), matched case-insensitively (for example, `"Choose two."`, `"Select 2 actions."`, or `"Pick three."`).
+
+- Stems that omit the pick count (e.g., `"Which statements apply?"`), contradict `pick_count` (e.g., `"Choose three."` on a `pick_count: 2` item), or give a range (e.g., `"Choose two or three."`) fail schema and QA validation.
+
+### 5.4 Blind-solve and approval fields
+
+- **Independent blind-solve records (`blind_solve_reviews[]`):** Optional `selected_option_ids` (`1`–`3` distinct opaque `option_id`s, no default; omit on single-answer items). On Multiple-Response Questions, `selected_option_ids` is **required**, `selected_option_id` must equal `selected_option_ids[0]`, and Gate 2 checks agreement by **order-independent exact set equality** against `answer_key.correct_option_ids`.
+- **Inline approvals (`approvals[]`):** Optional `blind_solve_selected_option_ids` (`1`–`3` distinct opaque `option_id`s, no default; omit on single-answer items). When set, `blind_solve_selected_option_id` is required and must equal `blind_solve_selected_option_ids[0]`. Publishing persists `blind_solve_selected_option_ids` inside `content_releases.manifest_json.qa_metadata.approval_blind_solve` (omitted when absent) so Gate 2 activation rebuilds verify inline-approved Multiple-Response Questions identically.
+
+### 5.5 Exam contract gate and blind-guessing check
+
+- **Fail-closed contract gate:** Loader, QA, and Gate 2 refuse any item with `pick_count` or `answer_key.correct_option_ids` unless the Exam's server-only contract (`src/lib/content/exam-contracts.ts`) explicitly sets `mockShape.allowsMultipleResponse === true`. Validation **fails closed** when `allowsMultipleResponse` is `false` or when no contract is registered (`ccar-f` keeps `false`; `demo-f` sets `true`; `ccdv-p` enables it in its own content spec).
+- **Luck-adjusted guessing check:** Random luck for a 4-option question is `1 / C(4, k)` (`1/4` for `k = 1`, `1/6` for `k = 2`, `1/4` for `k = 3`). On any **Topic Test** or **Mock Exam** containing a Multiple-Response Question, the blind-guessing cap is `ceil(itemCount * 1.2 * meanLuck)` (where `meanLuck` averages `1 / C(4, k)` across active items); on bank rollups (`all_topic_tests`, `all_mock_exams`), the cap is unrounded `1.2 * meanLuck`. Balance option lengths, joining punctuation, and qualifier words across right and wrong options so no blind heuristic favors the correct set.
+
+### 5.6 Complete valid pick-2 YAML example
+
+The item below passes `TopicTestItemSchema` and all Multiple-Response Question rules (using Developer – Professional `ccdvp-` IDs and opaque `opt_...` option IDs):
+
+<!-- BEGIN:MULTIPLE_RESPONSE_EXAMPLE -->
+```yaml
+item_id: ccdvp-q-batch-01
+content_version: 1
+slot_id: ccdvp-slot-batch-01
+primary_task_statement_id: ccdvp-batch-processing
+secondary_task_statement_ids: []
+difficulty: applied
+pick_count: 2
+stem_markdown: >
+  A warehouse order service submits nightly invoice classification jobs through the Message
+  Batches API and reconciles returned rows into its shipping ledger. Which two practices
+  ensure reliable batch reconciliation without duplicating ledger writes? Choose two.
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+status: active
+options:
+  - option_id: opt_b7n4x2k9
+    text_markdown: >
+      Assume returned JSONL lines mirror submission order, skip row identifiers, and overwrite
+      existing ledger records sequentially.
+    distractor_flaw_type: broken_error_or_escalation_handling
+  - option_id: opt_m3q8v5p2
+    text_markdown: >
+      Assign each batch item a unique `custom_id` tied to the invoice ID so returned results map
+      reliably back to ledger rows.
+    distractor_flaw_type: null
+  - option_id: opt_r9w2f6t4
+    text_markdown: >
+      Inspect each result entry status and handle `errored` or `expired` outcomes explicitly
+      rather than treating them as successes.
+    distractor_flaw_type: null
+  - option_id: opt_h4c7j3z8
+    text_markdown: >
+      Keep an open HTTP stream for twenty-four hours so the server pushes finished batch rows.
+    distractor_flaw_type: invented_or_misnamed_mechanic
+answer_key:
+  correct_option_id: opt_m3q8v5p2
+  correct_option_ids:
+    - opt_m3q8v5p2
+    - opt_r9w2f6t4
+  per_option_rationales:
+    opt_b7n4x2k9: "Batch JSONL outputs are not guaranteed to match submission order, so positional matching corrupts invoice rows."
+    opt_m3q8v5p2: "Using a unique custom_id per invoice lets your reconciler match every returned batch row deterministically."
+    opt_r9w2f6t4: "Checking per-item result status catches errored and expired rows before writing incomplete data to the ledger."
+    opt_h4c7j3z8: "Message Batches are asynchronous polled jobs, not twenty-four-hour HTTP streams."
+  explanation_summary: >
+    Reliable Message Batches reconciliation pairs a unique custom_id on every request with
+    explicit per-result status handling for succeeded, errored, and expired outcomes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard
+```
+<!-- END:MULTIPLE_RESPONSE_EXAMPLE -->

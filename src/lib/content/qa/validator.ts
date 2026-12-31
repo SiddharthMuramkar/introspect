@@ -29,6 +29,7 @@ import {
 import {
   getMockExamItems,
   hasValidAdjudication,
+  validateMultipleResponseItemStructure,
   validateOpaqueOptionId,
   validateWidgetSurfaceKeyLength,
   type MockExamItemDocument,
@@ -167,6 +168,14 @@ function classifyLoaderIssue(issue: string): QaFinding {
   ) {
     return {
       code: 'MOCK_EXAM_SHAPE_MISMATCH',
+      severity: 'blocker',
+      category: 'schema',
+      message: issue,
+    };
+  }
+  if (lower.includes('allowsmultipleresponse')) {
+    return {
+      code: 'MULTIPLE_RESPONSE_NOT_ALLOWED_BY_CONTRACT',
       severity: 'blocker',
       category: 'schema',
       message: issue,
@@ -887,6 +896,63 @@ export function runDraftPrQaOnLoadedRelease(
   // ============================================================================
   // 1. Structural & ID Integrity (defense-in-depth on top of Zod loader)
   // ============================================================================
+  for (const entry of allGradedItems) {
+    const { item } = entry;
+    const isMultipleResponse =
+      item.pick_count !== undefined || item.answer_key.correct_option_ids !== undefined;
+    if (isMultipleResponse && contract?.mockShape.allowsMultipleResponse !== true) {
+      blockers.push({
+        code: 'MULTIPLE_RESPONSE_NOT_ALLOWED_BY_CONTRACT',
+        severity: 'blocker',
+        category: 'schema',
+        targetType: 'item',
+        targetId: item.item_id,
+        message: `Item "${item.item_id}" uses multiple-response fields, but Exam contract (${examCode ?? loaded.syllabus.exam_code}, ${guideVersion}) does not allow multiple-response questions (allowsMultipleResponse=${contract ? String(contract.mockShape.allowsMultipleResponse) : 'unregistered'})`,
+      });
+    }
+
+    for (const mrIssue of validateMultipleResponseItemStructure(item)) {
+      blockers.push({
+        code: 'INVALID_MULTIPLE_RESPONSE_ITEM',
+        severity: 'blocker',
+        category: 'schema',
+        targetType: 'item',
+        targetId: item.item_id,
+        message: `Item "${item.item_id}": ${mrIssue.message}`,
+      });
+    }
+
+    if (isMultipleResponse) {
+      const correctSet = new Set(
+        item.answer_key.correct_option_ids ?? [item.answer_key.correct_option_id]
+      );
+      for (const opt of item.options) {
+        const isCorrect = correctSet.has(opt.option_id);
+        const hasFlaw =
+          opt.distractor_flaw_type !== null && opt.distractor_flaw_type !== undefined;
+        if (isCorrect && hasFlaw) {
+          blockers.push({
+            code: 'INVALID_MULTIPLE_RESPONSE_ITEM',
+            severity: 'blocker',
+            category: 'schema',
+            targetType: 'item',
+            targetId: item.item_id,
+            message: `Item "${item.item_id}": Correct option "${opt.option_id}" must have distractor_flaw_type: null`,
+          });
+        } else if (!isCorrect && !hasFlaw) {
+          blockers.push({
+            code: 'INVALID_MULTIPLE_RESPONSE_ITEM',
+            severity: 'blocker',
+            category: 'schema',
+            targetType: 'item',
+            targetId: item.item_id,
+            message: `Item "${item.item_id}": Wrong option "${opt.option_id}" must declare one of the 6 canonical distractor_flaw_type tags`,
+          });
+        }
+      }
+    }
+  }
+
   for (const entry of activeGradedItems) {
     const { item } = entry;
     for (const opt of item.options) {

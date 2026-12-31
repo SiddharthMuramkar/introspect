@@ -16,6 +16,7 @@ widget_assets:
   - assets/demof_own_quiz_3_twin.yaml
 topic_tests:
   - topic-tests/demof-tt-1.yaml
+  - topic-tests/demof-tt-multi.yaml
 mock_exams:
   - mock-exams/demof-mock-1.yaml
 approvals: approvals.yaml

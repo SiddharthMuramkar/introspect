@@ -208,6 +208,8 @@ export interface EvaluateReleaseGatesOptions {
   persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
   /** Any persisted items missing server-only `item_keys` rows (detected from Postgres on `activate`). */
   missingItemKeys?: ReadonlyArray<string>;
+  /** Any persisted items whose `items.pick_count` disagrees with `item_keys.correct_option_ids`. */
+  multipleResponseMismatches?: ReadonlyArray<{ itemId: string; reason: string }>;
   /** Detected mismatch between stored `content_releases.manifest_hash` and DB-recomputed manifest hash. */
   manifestHashMismatch?: { stored: string; recomputed: string } | null;
   /**
@@ -811,6 +813,16 @@ function evaluateGate1InventoryAndSplits(
   return evaluateGate1FromExamContract(loaded, resolved.contract);
 }
 
+function optionIdSetsEqual(a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean {
+  const setA = new Set(a);
+  const setB = new Set(b);
+  if (setA.size !== setB.size) return false;
+  for (const id of setA) {
+    if (!setB.has(id)) return false;
+  }
+  return true;
+}
+
 function evaluateGate2ApprovalsAndAdjudications(
   loaded: LoadedContentRelease,
   adjudicationFlags: {
@@ -826,6 +838,7 @@ function evaluateGate2ApprovalsAndAdjudications(
   requireScenarioApprovals: boolean,
   gate2Opts?: {
     missingItemKeys?: ReadonlyArray<string>;
+    multipleResponseMismatches?: ReadonlyArray<{ itemId: string; reason: string }>;
     manifestHashMismatch?: { stored: string; recomputed: string } | null;
     legacyPre0016ItemHashCandidates?: ReadonlyMap<string, ReadonlySet<string>>;
     legacyPre0016SupersededWithoutNotesItemIds?: ReadonlySet<string>;
@@ -857,6 +870,17 @@ function evaluateGate2ApprovalsAndAdjudications(
       targetType: 'item',
       targetId: missingItemId,
       message: `Persisted graded item "${missingItemId}" is missing server-only item_keys row`,
+    });
+  }
+
+  for (const mismatch of gate2Opts?.multipleResponseMismatches ?? []) {
+    blockers.push({
+      code: 'GATE2_ITEM_MULTIPLE_RESPONSE_MISMATCH',
+      severity: 'blocker',
+      category: 'structural_integrity',
+      targetType: 'item',
+      targetId: mismatch.itemId,
+      message: `Persisted graded item "${mismatch.itemId}" has inconsistent multiple-response state across items and item_keys: ${mismatch.reason}`,
     });
   }
 
@@ -1121,15 +1145,64 @@ function evaluateGate2ApprovalsAndAdjudications(
   for (const approval of loaded.approvals) {
     if (approval.target_type !== 'item') continue;
     const item = itemById.get(approval.target_id);
-    if (
-      (approval.blind_solve_status === 'agreed' ||
-        approval.blind_solve_status === 'disagreement') &&
-      Boolean(approval.blind_solve_selected_option_id)
-    ) {
+    const isMultiResponse = Boolean(
+      item && (item.pick_count !== undefined || item.answer_key.correct_option_ids !== undefined)
+    );
+    const selectedIds = approval.blind_solve_selected_option_ids;
+    const hasSelectedIds = Array.isArray(selectedIds) && selectedIds.length > 0;
+    const hasSelectedSingle = Boolean(approval.blind_solve_selected_option_id);
+    const hasBlindSolveStatus =
+      approval.blind_solve_status === 'agreed' || approval.blind_solve_status === 'disagreement';
+
+    if (isMultiResponse) {
+      if (hasBlindSolveStatus || hasSelectedSingle || hasSelectedIds) {
+        const distinctIds = hasSelectedIds && new Set(selectedIds).size === selectedIds.length;
+        const mirrorOk =
+          hasSelectedIds &&
+          hasSelectedSingle &&
+          selectedIds[0] === approval.blind_solve_selected_option_id;
+        if (!hasSelectedIds || !distinctIds || !mirrorOk) {
+          blockers.push({
+            code: 'GATE2_INVALID_BLIND_SOLVE_REVIEW',
+            severity: 'blocker',
+            category: 'adjudication',
+            targetType: 'item',
+            targetId: approval.target_id,
+            message: `Multiple-response item "${approval.target_id}" approval blind-solve requires distinct blind_solve_selected_option_ids with blind_solve_selected_option_id equal to element [0]`,
+          });
+        } else {
+          if (hasBlindSolveStatus) {
+            blindSolveReviewedItemIds.add(approval.target_id);
+          }
+          const correctIds = item!.answer_key.correct_option_ids ?? [
+            item!.answer_key.correct_option_id,
+          ];
+          const answerDisagrees = !optionIdSetsEqual(selectedIds, correctIds);
+          if (approval.blind_solve_status === 'disagreement' || answerDisagrees) {
+            blindDisagreementItemIds.add(approval.target_id);
+          }
+        }
+      }
+      continue;
+    }
+
+    if (hasSelectedIds) {
+      blockers.push({
+        code: 'GATE2_INVALID_BLIND_SOLVE_REVIEW',
+        severity: 'blocker',
+        category: 'adjudication',
+        targetType: 'item',
+        targetId: approval.target_id,
+        message: `Single-answer item "${approval.target_id}" approval must omit blind_solve_selected_option_ids`,
+      });
+      continue;
+    }
+
+    if (hasBlindSolveStatus && hasSelectedSingle) {
       blindSolveReviewedItemIds.add(approval.target_id);
     }
     const answerDisagrees =
-      Boolean(approval.blind_solve_selected_option_id) &&
+      hasSelectedSingle &&
       Boolean(item) &&
       approval.blind_solve_selected_option_id !== item!.answer_key.correct_option_id;
     if (approval.blind_solve_status === 'disagreement' || answerDisagrees) {
@@ -1169,15 +1242,57 @@ function evaluateGate2ApprovalsAndAdjudications(
       });
     }
 
-    if (
-      hashMatches &&
-      (review.blind_solve_status === 'agreed' ||
-        review.blind_solve_status === 'disagreement') &&
-      Boolean(review.selected_option_id)
-    ) {
+    const item = itemById.get(review.item_id);
+    const isMultiResponse = Boolean(
+      item && (item.pick_count !== undefined || item.answer_key.correct_option_ids !== undefined)
+    );
+    const selectedIds = review.selected_option_ids;
+    const hasSelectedIds = Array.isArray(selectedIds) && selectedIds.length > 0;
+    const hasBlindSolveStatus =
+      review.blind_solve_status === 'agreed' || review.blind_solve_status === 'disagreement';
+
+    if (isMultiResponse) {
+      const distinctIds = hasSelectedIds && new Set(selectedIds).size === selectedIds.length;
+      const mirrorOk = hasSelectedIds && selectedIds[0] === review.selected_option_id;
+      if (!hasSelectedIds || !distinctIds || !mirrorOk) {
+        blockers.push({
+          code: 'GATE2_INVALID_BLIND_SOLVE_REVIEW',
+          severity: 'blocker',
+          category: 'adjudication',
+          targetType: 'item',
+          targetId: review.item_id,
+          message: `Multiple-response item "${review.item_id}" blind_solve_reviews record requires distinct selected_option_ids with selected_option_id equal to element [0]`,
+        });
+      } else {
+        if (hashMatches && hasBlindSolveStatus) {
+          blindSolveReviewedItemIds.add(review.item_id);
+        }
+        const correctIds = item!.answer_key.correct_option_ids ?? [
+          item!.answer_key.correct_option_id,
+        ];
+        const answerDisagrees = !optionIdSetsEqual(selectedIds, correctIds);
+        if (review.blind_solve_status === 'disagreement' || answerDisagrees) {
+          blindDisagreementItemIds.add(review.item_id);
+        }
+      }
+      continue;
+    }
+
+    if (hasSelectedIds) {
+      blockers.push({
+        code: 'GATE2_INVALID_BLIND_SOLVE_REVIEW',
+        severity: 'blocker',
+        category: 'adjudication',
+        targetType: 'item',
+        targetId: review.item_id,
+        message: `Single-answer item "${review.item_id}" blind_solve_reviews record must omit selected_option_ids`,
+      });
+      continue;
+    }
+
+    if (hashMatches && hasBlindSolveStatus && Boolean(review.selected_option_id)) {
       blindSolveReviewedItemIds.add(review.item_id);
     }
-    const item = itemById.get(review.item_id);
     const answerDisagrees =
       Boolean(item) && review.selected_option_id !== item!.answer_key.correct_option_id;
     if (review.blind_solve_status === 'disagreement' || answerDisagrees) {
@@ -1880,6 +1995,7 @@ export async function evaluateReleaseGates(
       false,
       {
         missingItemKeys: options.missingItemKeys,
+        multipleResponseMismatches: options.multipleResponseMismatches,
         manifestHashMismatch: options.manifestHashMismatch,
         legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
         legacyPre0016SupersededWithoutNotesItemIds:
@@ -1966,6 +2082,7 @@ export async function evaluateReleaseGates(
     releaseProfile === 'full_course',
     {
       missingItemKeys: options.missingItemKeys,
+      multipleResponseMismatches: options.multipleResponseMismatches,
       manifestHashMismatch: options.manifestHashMismatch,
       legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
       legacyPre0016SupersededWithoutNotesItemIds:
@@ -2057,6 +2174,7 @@ export async function evaluateDbOnlyOpenGaps(options: {
   namespace: string;
   persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
   missingItemKeys: ReadonlyArray<string>;
+  multipleResponseMismatches?: ReadonlyArray<{ itemId: string; reason: string }>;
   manifestHashMismatch: { stored: string; recomputed: string } | null;
   legacyPre0016ItemHashCandidates: ReadonlyMap<string, ReadonlySet<string>>;
   legacyPre0016SupersededWithoutNotesItemIds: ReadonlySet<string>;
@@ -2116,6 +2234,7 @@ export async function evaluateDbOnlyOpenGaps(options: {
     true,
     {
       missingItemKeys: options.missingItemKeys,
+      multipleResponseMismatches: options.multipleResponseMismatches,
       manifestHashMismatch: options.manifestHashMismatch,
       legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
       legacyPre0016SupersededWithoutNotesItemIds:
@@ -2224,6 +2343,7 @@ export async function loadPersistedReleaseForGates(
   loaded: LoadedContentRelease;
   syllabusScope: 'full' | 'subset';
   missingItemKeys: string[];
+  multipleResponseMismatches: Array<{ itemId: string; reason: string }>;
   persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
   manifestHashMismatch: { stored: string; recomputed: string } | null;
   legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
@@ -2388,6 +2508,7 @@ export async function loadPersistedReleaseForGates(
       primary_task_statement_id: string;
       secondary_task_statement_ids: string[];
       difficulty: TopicTestItemDocument['difficulty'];
+      pick_count: number | null;
       stem_markdown: string;
       source_refs_json: SourceRefInput[];
       teaching_steps_json: TeachingStepRef[] | null;
@@ -2404,6 +2525,7 @@ export async function loadPersistedReleaseForGates(
     item_keys: Array<{
       item_id: string;
       correct_option_id: string;
+      correct_option_ids: string[] | null;
       per_option_rationales_json: Record<string, string>;
       explanation_summary: string;
       grading_source_refs_json: SourceRefInput[];
@@ -2604,9 +2726,11 @@ export async function loadPersistedReleaseForGates(
                     supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
                     supersedes_confirmed_at, supersedes_notes,
                     primary_task_statement_id, secondary_task_statement_ids,
-                    difficulty, stem_markdown, source_refs_json, teaching_steps_json,
+                    difficulty,
+                    CASE WHEN to_jsonb(i) ? 'pick_count' THEN (to_jsonb(i) ->> 'pick_count')::int ELSE NULL END AS pick_count,
+                    stem_markdown, source_refs_json, teaching_steps_json,
                     status, hash_fidelity_json
-               FROM items
+               FROM items i
               WHERE content_release_id = $1
            ) t
        ), '[]'::json) AS items,
@@ -2621,9 +2745,16 @@ export async function loadPersistedReleaseForGates(
        COALESCE((
          SELECT json_agg(row_to_json(t))
            FROM (
-             SELECT item_id, correct_option_id, per_option_rationales_json,
+             SELECT item_id, correct_option_id,
+                    CASE
+                      WHEN to_jsonb(k) ? 'correct_option_ids'
+                       AND jsonb_typeof(to_jsonb(k) -> 'correct_option_ids') = 'array'
+                      THEN ARRAY(SELECT jsonb_array_elements_text(to_jsonb(k) -> 'correct_option_ids'))
+                      ELSE NULL
+                    END AS correct_option_ids,
+                    per_option_rationales_json,
                     explanation_summary, grading_source_refs_json
-               FROM item_keys
+               FROM item_keys k
               WHERE content_release_id = $1
            ) t
        ), '[]'::json) AS item_keys,
@@ -2713,6 +2844,7 @@ export async function loadPersistedReleaseForGates(
         blind_solver?: string;
         blind_solved_at?: string;
         blind_solve_selected_option_id?: string;
+        blind_solve_selected_option_ids?: string[];
       }
     >;
     section_17_boundary_notes?: {
@@ -2814,6 +2946,7 @@ export async function loadPersistedReleaseForGates(
   const itemRowById = new Map(itemsRows.map((i) => [i.item_id, i]));
   const itemHashes = new Map(itemsRows.map((i) => [i.item_id, i.content_sha256]));
   const missingItemKeys: string[] = [];
+  const multipleResponseMismatches: Array<{ itemId: string; reason: string }> = [];
   const legacyPre0016ItemHashCandidates = new Map<string, Set<string>>();
   const legacyPre0016SupersededWithoutNotesItemIds = new Set<string>();
 
@@ -2827,10 +2960,35 @@ export async function loadPersistedReleaseForGates(
       missingItemKeys.push(itemId);
     }
 
+    const dbPickCount =
+      row.pick_count !== null && row.pick_count !== undefined ? Number(row.pick_count) : null;
+    const dbCorrectOptionIds =
+      keyRow && Array.isArray(keyRow.correct_option_ids) ? keyRow.correct_option_ids : null;
+
+    if (keyRow) {
+      if ((dbPickCount === null) !== (dbCorrectOptionIds === null)) {
+        multipleResponseMismatches.push({
+          itemId,
+          reason: `items.pick_count=${dbPickCount === null ? 'NULL' : String(dbPickCount)} disagrees with item_keys.correct_option_ids=${dbCorrectOptionIds === null ? 'NULL' : `[len=${dbCorrectOptionIds.length}]`}`,
+        });
+      } else if (dbPickCount !== null && dbCorrectOptionIds !== null) {
+        if (
+          (dbPickCount !== 2 && dbPickCount !== 3) ||
+          dbCorrectOptionIds.length !== dbPickCount
+        ) {
+          multipleResponseMismatches.push({
+            itemId,
+            reason: `items.pick_count=${dbPickCount} disagrees with item_keys.correct_option_ids length=${dbCorrectOptionIds.length}`,
+          });
+        }
+      }
+    }
+
     const boundaryNote = qaMeta.section_17_boundary_notes?.items?.[itemId];
     const answerKey = keyRow
       ? {
           correct_option_id: keyRow.correct_option_id,
+          ...(dbCorrectOptionIds !== null ? { correct_option_ids: dbCorrectOptionIds } : {}),
           per_option_rationales: keyRow.per_option_rationales_json,
           explanation_summary: keyRow.explanation_summary,
           grading_source_refs: keyRow.grading_source_refs_json,
@@ -2876,6 +3034,7 @@ export async function loadPersistedReleaseForGates(
         primary_task_statement_id: row.primary_task_statement_id,
         secondary_task_statement_ids: row.secondary_task_statement_ids ?? [],
         difficulty: row.difficulty,
+        ...(dbPickCount !== null ? { pick_count: dbPickCount } : {}),
         stem_markdown: row.stem_markdown,
         source_refs: row.source_refs_json ?? [],
         ...(opts.includeTeachingSteps ? { teaching_steps: rawTeachingSteps } : {}),
@@ -3107,6 +3266,9 @@ export async function loadPersistedReleaseForGates(
       ...(blindMeta?.blind_solve_selected_option_id
         ? { blind_solve_selected_option_id: blindMeta.blind_solve_selected_option_id }
         : {}),
+      ...(Array.isArray(blindMeta?.blind_solve_selected_option_ids)
+        ? { blind_solve_selected_option_ids: blindMeta.blind_solve_selected_option_ids }
+        : {}),
       adjudications: a.adjudications_json ?? [],
     };
   });
@@ -3307,6 +3469,7 @@ export async function loadPersistedReleaseForGates(
     loaded,
     syllabusScope,
     missingItemKeys,
+    multipleResponseMismatches,
     persistedSampleFingerprints,
     manifestHashMismatch,
     legacyPre0016ItemHashCandidates,
