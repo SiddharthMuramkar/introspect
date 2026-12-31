@@ -45,7 +45,7 @@ server_only:
     - opt_v5j9h3z7
   per_option_rationales:
     opt_c6r2w8k4: >
-      That was the problem in the quiz. Here, all the earlier turns go back just as they were.
+      That can cause a 400, too. But here, all the earlier turns go back just as they were.
     opt_g3p7x5m9: >
       Then Claude reads the text again, which takes longer and costs more. It never causes a
       400.

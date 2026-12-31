@@ -15,15 +15,15 @@ source_refs:
     ref_value: "platform/preserved-thinking-prefix-checks"
     scope_constraint: standard
 tutor_notes: >
-  Before the learner answers, ask which row changed and by how much. Don't name the row. The parts
-  of the last request add up to 168,000 tokens, but `input_tokens` shows 2,100, because prompt
-  caching is on and it counts just the text after the last cache mark. Two 400 errors to tell apart
-  later: "prompt is too long" (window full) and a thinking block "bound to a different conversation"
-  (the code changed earlier turns, even in a small request).
+  Before the learner answers, ask which row changed and by how much. Don't name the row. The three
+  parts in the table add up to 168,000 tokens in the last request, but `input_tokens` shows 2,100,
+  because prompt caching is on and it counts just the text after the last cache mark. Two 400 errors
+  to tell apart later: "prompt is too long" (window full) and a thinking block "bound to a different
+  conversation" (the code changed earlier turns, even in a small request).
 prompt_markdown: >-
   An agent looks for broken links on a city's website. It reads one page after another. In round 40,
   it's slow and checks the same page twice. The log says `input_tokens: 2100`, so one developer thinks
-  that the request is small. Another one counts all the parts of three requests, in tokens. What
+  that the request is small. Another one counts the biggest parts of three requests, in tokens. What
   should the team shrink first?
 code_language: markdown
 code_snippet: |
@@ -60,10 +60,11 @@ server_only:
       `max_tokens` is a limit for one reply. A lower limit cuts replies off, but it takes nothing
       out of the chat.
   explanation_summary: >
-    The last request holds 168,000 tokens. `input_tokens` shows 2,100 because the rest came from the
-    cache. Two 400 errors look alike. `prompt is too long`: the window is full, so clear or compact.
-    `bound to a different conversation`: your code changed something before a thinking block, so stop
-    changing old turns.
+    The three parts of the last request add up to 168,000 tokens. `input_tokens` shows 2,100 because
+    it leaves out all the text up to the last cache mark. Two 400 errors look alike. `prompt is too
+    long`: the chat outgrew the window, so clear or compact before it gets that far. `bound to a
+    different conversation`: your code changed something before a thinking block, so stop changing
+    old turns.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/context-windows"

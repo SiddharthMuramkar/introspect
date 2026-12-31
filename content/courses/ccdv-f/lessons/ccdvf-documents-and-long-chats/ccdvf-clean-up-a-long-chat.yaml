@@ -123,7 +123,7 @@ teaching_beats:
     learner:
       title: "Clear old results and keep the talk"
       explain: |
-        Claude has already read the old tool results, but they still go along with every request. The API can clear them. This is **tool-output pruning**. The docs call it *tool result clearing*, a part of *context editing*. You turn it on in the request:
+        Claude has already read the old tool results, but they still go along with every request. The API can clear them. This is **tool-output pruning**. The docs call it *tool result clearing*, a part of *context editing*. It's in beta, so send the beta header `context-management-2025-06-27` and add this:
 
         ```json
         "context_management": {
@@ -131,7 +131,7 @@ teaching_beats:
         }
         ```
 
-        Your program still sends the full chat. Before Claude reads it, the API puts a short placeholder where each old result was. What people and Claude wrote stays word for word. The last three results stay, too, and you can name tools that must never be cleared.
+        Your program still sends the full chat. Before Claude reads it, the API puts a short placeholder where each old result was. What people and Claude wrote stays word for word. The last three results stay, too, and you can protect chosen tools.
 
         One thing gets lost: the cache after the first cleared result. Claude reads that part again.
       try_it: "The box shows the request as Claude gets it. Click **Send to Claude**. Then change the settings until you reach the goal."
@@ -168,7 +168,7 @@ teaching_beats:
 
         A rule that must always hold needs a place outside the summary. In your own code, that's the `system` field. A message with `"role": "system"` in the middle of the chat is summarized like all the others. In Claude Code, some files are loaded again right after `/compact`. Others come back only when Claude works with certain files.
 
-        You can also say what the summary has to keep. In Claude Code, write it after `/compact`. On the API, use `instructions`:
+        You can also say what the summary has to keep. In Claude Code, write it after `/compact`. On the API (also in beta), use `instructions`:
 
         ```json
         "compaction": {
