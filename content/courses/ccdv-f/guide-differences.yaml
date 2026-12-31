@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -87,35 +87,35 @@ differences: []
   #outside#   doc_slug: platform/managed-agents-secure-deployment-risks
   #outside#   checked_date: "2026-12-31"
 
-  #damage# - id: ccdvf-diff-hook-failure
-  #damage#   domain_id: ccdvf-d7
-  #damage#   exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
-  #damage#   situation: "Blocking an action with a hook"
-  #damage#   exam_guide_says: "With hooks, destructive actions cannot execute."
-  #damage#   today_says: "A crashed hook can let the call through unless onFailure is \"block\". Prompt and agent hooks ask a model."
-  #damage#   lesson_id: ccdvf-stop-the-damage
-  #damage#   lesson_title: "Limit what a fooled agent can do"
-  #damage#   beat_id: beat_1_what_still_holds
-  #damage#   step_number: 1
-  #damage#   doc_title: "Hooks reference"
-  #damage#   doc_url: https://code.claude.com/docs/en/hooks
-  #damage#   doc_slug: claude-code/hooks
-  #damage#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-hook-failure
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+    situation: "Blocking an action with a hook"
+    exam_guide_says: "With hooks, destructive actions cannot execute."
+    today_says: "A crashed hook can let the call through unless onFailure is \"block\". Prompt and agent hooks ask a model."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_1_what_still_holds
+    step_number: 1
+    doc_title: "Hooks reference"
+    doc_url: https://code.claude.com/docs/en/hooks
+    doc_slug: claude-code/hooks
+    checked_date: "2026-12-31"
 
-  #damage# - id: ccdvf-diff-bash-sandbox
-  #damage#   domain_id: ccdvf-d7
-  #damage#   exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
-  #damage#   situation: "Running an agent unattended"
-  #damage#   exam_guide_says: "Destructive actions cannot execute."
-  #damage#   today_says: "Claude Code's Bash sandbox is not a security boundary. Use a container or virtual machine."
-  #damage#   lesson_id: ccdvf-stop-the-damage
-  #damage#   lesson_title: "Limit what a fooled agent can do"
-  #damage#   beat_id: beat_2_command_reach
-  #damage#   step_number: 2
-  #damage#   doc_title: "Bash sandboxing overview"
-  #damage#   doc_url: https://code.claude.com/docs/en/sandboxing
-  #damage#   doc_slug: claude-code/sandboxing
-  #damage#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-bash-sandbox
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+    situation: "Running an agent unattended"
+    exam_guide_says: "Destructive actions cannot execute."
+    today_says: "Claude Code's Bash sandbox is not a security boundary. Use a container or virtual machine."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_2_command_reach
+    step_number: 2
+    doc_title: "Bash sandboxing overview"
+    doc_url: https://code.claude.com/docs/en/sandboxing
+    doc_slug: claude-code/sandboxing
+    checked_date: "2026-12-31"
 
   #keys# - id: ccdvf-diff-workspace-key
   #keys#   domain_id: ccdvf-d7

@@ -1,0 +1,96 @@
+asset_id: ccdvf_damage_command_reach
+lesson_id: ccdvf-stop-the-damage
+widget_kind: scenario_walkthrough
+title: "The worst command of the night"
+subtitle: "Make two decisions for a cleanup agent that works while everyone sleeps."
+task_statement_ids:
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/bash-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sandboxing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sandbox-environments"
+    scope_constraint: standard
+tutor_notes: >
+  For each choice, ask what the worst command could still reach. Decision 1 is about the rights
+  of the database account. Decision 2 is about the tools that the Bash sandbox doesn't cover:
+  Edit and Write, hooks and local MCP servers. Don't name the safest choice before the learner
+  has tried one.
+stages:
+  - stage_id: stage_database_account
+    beat_id: beat_2_command_reach
+    title: "Decision 1: The database account"
+    prompt_markdown: >
+      A language school has a website with course pages. Each night, an agent deletes drafts
+      that are older than a year. They are in the table `old_drafts`. Nobody watches it work,
+      and the drafts are written by outside teachers. Which database account does it get?
+    context_note: "Ask of each choice: what is the worst command that this account can run?"
+    choices:
+      - choice_id: admin_with_prompt_rule
+        label: "The website's admin account, and a prompt that says to touch only `old_drafts`"
+        consequence_markdown: >
+          **Worst command:** `DROP DATABASE`. The rule is in the prompt, so Claude decides. A
+          planted sentence in one draft may be enough to change its mind.
+        tradeoff_note: "Quick to set up, because the account is already there."
+        risk_level: high
+        next_stage_id: stage_place_to_run
+      - choice_id: admin_with_blocklist
+        label: "The website's admin account, and a check that refuses commands with `DROP`"
+        consequence_markdown: >
+          **Worst command:** `DELETE FROM students`. It has no `DROP` in it, so the check lets
+          it through, and the account may run it. A blocklist stops what you thought of.
+        tradeoff_note: "Catches one bad command, and misses its neighbors."
+        risk_level: high
+        next_stage_id: stage_place_to_run
+      - choice_id: narrow_account
+        label: "A new account that may read and delete rows in `old_drafts`"
+        consequence_markdown: >
+          **Worst command:** `DELETE FROM old_drafts`. Newer drafts in that table would be gone
+          too. That hurts, but students, courses and payments are safe: the database refuses
+          each other command, whatever its text is.
+        tradeoff_note: "A little more setup, and the damage has a known size."
+        risk_level: low
+        next_stage_id: stage_place_to_run
+
+  - stage_id: stage_place_to_run
+    beat_id: beat_2_command_reach
+    title: "Decision 2: The place to run"
+    prompt_markdown: >
+      The school now lets Claude Code sort old course photos from midnight to six. No person
+      approves the calls, and the file names come from outside. Where does it run?
+    context_note: "Claude Code uses `Bash` here, and also `Edit`, `Write`, a hook and a local MCP server."
+    choices:
+      - choice_id: server_with_bash_sandbox
+        label: "On the web server, with Claude Code's Bash sandbox switched on"
+        consequence_markdown: >
+          **Worst call:** not a shell command at all. `Write` changes the website's settings
+          file, if the permission rules let it. The sandbox limits shell commands. The file
+          tools, the hook and the local MCP server run outside it.
+        tradeoff_note: "Good against accidents while you work beside it. Not enough for a whole night alone."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: server_with_forbidden_commands
+        label: "On the web server, with a rule that forbids `rm` in `Bash`"
+        consequence_markdown: >
+          **Worst command:** `/bin/rm -rf` on the website's folder. A rule for `rm` compares
+          the text of the command, and this text starts in another way. A small script that
+          deletes files gets through as well.
+        tradeoff_note: "Stops the usual spelling, and not the others."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: whole_agent_in_container
+        label: "In a container (a closed box with its own files and network) with a copy of the photos"
+        consequence_markdown: >
+          **Worst command:** it deletes the copied photos, or sends them to a website that the
+          box may reach. All of Claude Code is inside, so the file tools, the hook and the
+          local MCP server have the same limits. The web server isn't in the box.
+        tradeoff_note: "More setup. A virtual machine, a whole computer in software, is stronger still."
+        risk_level: low
+        next_stage_id: null
