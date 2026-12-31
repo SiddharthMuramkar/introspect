@@ -1,0 +1,113 @@
+asset_id: ccdvf_fix_tool_s1_permit_lab
+lesson_id: ccdvf-fix-a-tool
+widget_kind: what_if_lab
+title: "Three drivers ask about a permit"
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  A city's parking chat with one tool, `check_permit`. Its text says only "Looks up a PRM permit."
+  Driver 1 gives six digits without the prefix, driver 2 gives only a name, driver 3 leaves out two
+  digits. Driver 1 needs the format in the description: without it, an error only makes the driver
+  type the number again. Driver 2 needs two sentences together: a name is no permit number, and ask
+  when the number is missing. With only the first one, Claude invents a number that fits the format,
+  so no check stops it. With only the second one, Claude takes the name as good enough and sends it.
+  Driver 3 needs the format and an error from the tool that names the format. The replies are
+  examples: a real model may recover more often, or fail in another way. Do not say which boxes help
+  before the learner has run them.
+lab:
+  form: guess_and_run
+  goal: "All three drivers get the right reply."
+  controls:
+    - type: ticks
+      id: changes
+      label: "What do you add to `check_permit`?"
+      ticks:
+        - { id: format_example, label: "In the text: \"A permit number is `PRM-` plus 6 digits, such as `PRM-482910`.\"", start: false }
+        - { id: not_name, label: "In the text: \"Do not pass the driver's name.\"", start: false }
+        - { id: ask_missing, label: "In the text: \"If the driver gave no permit number, ask for it instead of calling the tool.\"", start: false }
+        - { id: error_format, label: "In the code: answer a bad value with `is_error: true` and \"Expected `PRM-######`\"", start: false }
+  guess:
+    label: "How many drivers will get the right reply?"
+    options:
+      - { id: guess_none, label: "None" }
+      - { id: guess_some, label: "One or two" }
+      - { id: guess_all, label: "All three" }
+  rows:
+    - id: gives_number
+      title: "Example reply to \"Check permit 482910\""
+      outcomes:
+        - when: { format_example: true }
+          right: true
+          text: "Claude sends `PRM-482910`. The driver reads: \"Your permit is valid until June 30.\""
+        - when: { format_example: false, error_format: false }
+          right: false
+          text: "Claude sends `482910` and the tool finds nothing. The driver reads: \"This permit doesn't exist.\""
+        - when: { format_example: false, error_format: true }
+          right: false
+          text: "Claude sends `482910` and gets the error. The driver gave all six digits, but reads: \"Please type your number as `PRM-######`.\""
+    - id: gives_name_only
+      title: "Example reply to \"Check Samira Patel's permit\""
+      outcomes:
+        - when: { not_name: false, ask_missing: false, error_format: false }
+          right: false
+          text: "Claude sends `Samira Patel` and the tool finds nothing. The driver reads: \"Samira Patel has no permit.\""
+        - when: { not_name: false, ask_missing: false, error_format: true }
+          right: false
+          text: "Claude sends `Samira Patel` and gets the error. The driver reads: \"Samira Patel is not a valid permit.\""
+        - when: { not_name: false, ask_missing: true, error_format: false }
+          right: false
+          text: "The name looks good enough, so Claude doesn't ask. Claude sends `Samira Patel`, and the driver reads: \"Samira Patel has no permit.\""
+        - when: { not_name: false, ask_missing: true, error_format: true }
+          right: false
+          text: "The name looks good enough, so Claude doesn't ask. Claude sends `Samira Patel`, gets the error, and the driver reads: \"Samira Patel is not a valid permit.\""
+        - when: { not_name: true, ask_missing: false }
+          right: false
+          text: "Claude invents `PRM-000000` and sends it. The driver reads: \"This permit doesn't exist.\""
+        - when: { not_name: true, ask_missing: true }
+          right: true
+          text: "Claude makes no call yet. The driver reads: \"What is the permit number?\""
+    - id: mistypes_number
+      title: "Example reply to \"Check PRM-4829\""
+      outcomes:
+        - when: { error_format: false }
+          right: false
+          text: "Claude sends `PRM-4829` and the tool finds nothing. The driver reads: \"This permit doesn't exist.\""
+        - when: { format_example: false, error_format: true }
+          right: false
+          text: "The tool returns the error. Claude fills the gap with zeros and sends `PRM-004829`: another driver's permit."
+        - when: { format_example: true, error_format: true }
+          right: true
+          text: "The tool returns the error. The driver reads: \"Two digits are missing. Can you check the number?\""
+  results:
+    - when: { gives_number: false, gives_name_only: false }
+      line: "No driver got the right reply."
+      why: "Claude never sees your code. If the text doesn't say what a permit number looks like, Claude passes on what the driver typed or guesses."
+    - when: { gives_number: true, gives_name_only: false, mistypes_number: false }
+      line: "One of three got the right reply."
+      why: "The example taught Claude to add the prefix. The other two drivers didn't give a full number, and your changes don't cover that yet."
+    - when: { gives_number: false, gives_name_only: true }
+      line: "One of three got the right reply."
+      why: "Two sentences worked together: a name is no permit number, and a missing number is a reason to ask. But a driver who gave a number isn't helped: the text doesn't show the format."
+    - when: { gives_number: true, gives_name_only: true, mistypes_number: false }
+      line: "Two of three got the right reply."
+      why: "The text now covers a full number and a missing one. A half number still gets an empty answer, and Claude reads that as \"no such permit\"."
+    - when: { gives_number: true, gives_name_only: false, mistypes_number: true }
+      line: "Two of three got the right reply."
+      why: "The text and the error now agree on the format. A driver without a number needs more: Claude must know what not to send and what to do instead."
+    - when: { gives_number: true, gives_name_only: true, mistypes_number: true }
+      line: "All three got the right reply."
+      why: "Three sentences prevented bad calls, and the error explained the one that still got through."
+      note: "Claude can still slip, so keep the check in your code too."

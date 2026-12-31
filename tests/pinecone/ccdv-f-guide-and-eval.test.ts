@@ -66,7 +66,7 @@ describe('Developer Foundations v1.1 guide cutter and golden queries (#232)', ()
     }
   });
 
-  it('passes the 55 golden queries offline over all 52 docs in its own namespace', async () => {
+  it('passes the 80 golden queries offline over all 75 docs in its own namespace', async () => {
     const manifest = parseYaml(
       fs.readFileSync(path.resolve('content/courses/ccdv-f/release-manifest.yaml'), 'utf8')
     ) as { pinecone_namespace: string };
@@ -91,7 +91,7 @@ describe('Developer Foundations v1.1 guide cutter and golden queries (#232)', ()
       requiredAnchors: contract.allowedDocSlugs.map((docSlug) => ({ type: 'page', docSlug })),
       ...deps,
     });
-    expect(report.queryCount).toBe(55);
+    expect(report.queryCount).toBe(80);
     expect(report.modes[0].anchorRegressions).toEqual([]);
     for (const q of report.modes[0].perQuery) {
       expect(q.hitAt5, q.id).toBe(true);

@@ -1,0 +1,247 @@
+lesson_id: ccdvf-run-an-mcp-server
+topic_id: ccdvf-tools-and-mcp
+title: "Build a small MCP server and put it online"
+learner_title: "Build a small MCP server and put it online"
+slug: ccdvf-run-an-mcp-server
+display_order: 5
+is_lab: true
+learning_goal: >
+  Decide whether an MCP server should offer a tool, a resource or a prompt, find the fault in a
+  small stdio server, host a server where its callers can reach it without losing their data, and
+  check every caller with a token that was issued for this server.
+summary: >
+  A garden center builds one MCP server for Claude Code and for its web app on the Messages API. The
+  Lesson covers who starts each thing a server offers, the tools-only MCP connector, clean stdout,
+  stdio and Streamable HTTP, calls that stand alone, and OAuth access tokens with 401 and 403.
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+v1_2_flags: []
+
+core_source_refs:
+  - { ref_type: doc_slug, ref_value: "mcp/server-concepts", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/build-server", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/inspector", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/stdio", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/streamable-http", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/spec-server-tools", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/authorization", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "mcp/security-best-practices", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/mcp-connector", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "claude-code/mcp", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "agent-sdk/mcp", scope_constraint: standard }
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_mcp_s1_who_starts
+  - ccdvf_mcp_s2_stdout_bug
+  - ccdvf_mcp_s3_hosting_lab
+  - ccdvf_mcp_s4_auth_lab
+
+quiz_asset_ids:
+  - ccdvf_mcp_quiz_1
+  - ccdvf_mcp_quiz_2
+  - ccdvf_mcp_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_who_starts_it
+    title: "Tools, Resources and Prompts, and What the MCP Connector Brings"
+    target_concept: >
+      Claude decides to call a tool (`tools/list`, `tools/call`), the app decides to add a resource
+      (`resources/list`, `resources/read`), and a person picks a prompt (`prompts/list`,
+      `prompts/get`), which Claude Code shows as a `/` command. The MCP connector of the Messages API
+      is in beta and brings only the tools of a public server. For resources, prompts or local
+      servers, the app needs its own MCP client. The Agent SDK takes outside servers and in-process
+      servers in `mcpServers`.
+    exam_traps:
+      - "Expecting resources or prompts to arrive through the MCP connector of the Messages API"
+      - "Offering a live lookup as a resource, although Claude has to decide when to look"
+      - "Offering a tool for something that a person wants to start from a menu"
+    check_goal: >
+      Learner matches three needs of a garden center to a tool, a prompt and a resource, then finds
+      out from a server log why a resource never reaches the web app. Never say before decision 3
+      that the connector brings only tools.
+    asset_ids:
+      - ccdvf_mcp_s1_who_starts
+    pinned_source_refs:
+      - "platform/mcp-connector#when-claude-uses-mcp-tools"
+      - "platform/mcp-connector#client-side-mcp-helpers"
+    learner:
+      title: "Ask who starts it"
+      explain: |
+        An MCP server can offer **resources, tools and prompts**. They differ in who starts them.
+
+        - **Tool:** a function. Claude decides to call it.
+        - **Resource:** data with an address, such as a file. The app adds it to the chat.
+        - **Prompt:** a ready-made message. A person picks it. In Claude Code, it becomes a `/` command.
+
+        An app needs an MCP client to talk to a server. Claude Code and the Agent SDK have one. In the SDK, you list servers in `mcpServers`, even small ones inside your own code.
+
+        A Messages API request can use the **MCP connector** (beta) instead: Anthropic calls a public server for you. But not everything arrives. Decision 3 shows what is missing.
+      try_it: "Help a garden center plan its first MCP server. Make three decisions, and read what each choice sends to the server."
+      opener: "The garden center needs a stock search, a weekly report and a plant catalog. For each one, who should start it: Claude, the app or a person?"
+      starters:
+        - "Can one server offer a tool and a prompt for the same job?"
+        - "What does a resource address look like?"
+        - "How does a prompt from a server show up in Claude Code?"
+
+  - beat_id: beat_2_find_the_fault
+    title: "The Parts of a Small Server and a Clean Standard Output"
+    target_concept: >
+      A small MCP server describes each tool (name, description, `inputSchema`), runs its function on
+      `tools/call`, returns a `content` list (or `isError: true`), and starts to wait for messages.
+      Over `stdio`, the server must not write anything to `stdout` that isn't an MCP message. Logs go
+      to `stderr`. The MCP Inspector lists and calls the tools of a server without Claude, so it
+      shows whether the server or Claude is at fault.
+    exam_traps:
+      - "Printing a log line with `console.log`, `print` or `echo` in a server that runs over stdio"
+      - "Treating text on `stderr` as an error that breaks the connection"
+      - "Testing a new server only through Claude, so that a server fault looks like a mistake of Claude"
+    check_goal: >
+      Learner finds the line in a short stdio server that writes a log to stdout. Before the answer,
+      never name the line or say where `console.log` writes.
+    asset_ids:
+      - ccdvf_mcp_s2_stdout_bug
+    learner:
+      title: "Find the fault in a small server"
+      explain: |
+        A small MCP server has four jobs:
+
+        1. Describe each tool: a name, a description and an `inputSchema`.
+        2. Run your function when a `tools/call` message arrives.
+        3. Return a `content` list, with `isError: true` if the work failed.
+        4. Start, and wait for messages.
+
+        Over `stdio`, the client starts your server as a program on the same computer. The two talk through standard input and standard output (`stdout`), one JSON message per line. In PHP, `echo` writes to `stdout`. The client reads each line on `stdout` as a message, so nothing else may go there.
+
+        Logs belong on standard error (`stderr`). That is a second output of the same program, and the client doesn't look for messages there.
+      try_it: "Read the code of a small server that breaks on its first call. Pick the line that causes it, then click Check answer."
+      opener: "The server connects and shows its tool, but the first call breaks. Which lines run for the first time during that call?"
+      starters:
+        - "What does a tools/call message look like?"
+        - "Where can I read what a server writes to stderr?"
+        - "Can I write an MCP server in PHP?"
+
+  - beat_id: beat_3_host_the_server
+    title: "Transports, Public Hosting and Calls That Stand Alone"
+    target_concept: >
+      `stdio` joins two programs on one computer. Streamable HTTP gives a server one web address that
+      takes POST requests, and the server must check the `Origin` header. HTTP+SSE is deprecated. The
+      MCP connector calls from Anthropic's side, so it needs a public `https://` address. MCP is
+      stateless: a server that keeps something between two calls returns an ID and takes it back as
+      an ordinary input, with the data in a store that every copy can read. A request names the
+      server in `mcp_servers` and configures its tools in one `mcp_toolset`.
+    exam_traps:
+      - "Connecting the MCP connector to a stdio server or to an address on localhost"
+      - "Keeping a cart in the memory of a server that restarts or runs as several copies"
+      - "Naming a server in `mcp_servers` without an `mcp_toolset` that refers to it"
+    check_goal: >
+      Learner finds a hosting choice and a cart store with which both callers reach the server and
+      the cart is still there on the next call. Before the learner tries it, never name the right
+      pair, and never say that memory is lost on a restart or on another copy.
+    asset_ids:
+      - ccdvf_mcp_s3_hosting_lab
+    pinned_source_refs:
+      - "platform/mcp-connector#when-claude-uses-mcp-tools"
+      - "platform/mcp-connector#client-side-mcp-helpers"
+      - "mcp/spec-server-tools#stateful-tools"
+      - "mcp/security-best-practices#state-handle-hijacking"
+    learner:
+      title: "Put the server where its callers can reach it"
+      explain: |
+        The **transport** is how messages travel:
+
+        - `stdio`: two programs on one computer.
+        - **Streamable HTTP**: one web address that takes POST requests. The server must check the `Origin` header, or an unknown website could call it. The older HTTP+SSE is deprecated.
+
+        With the MCP connector, Anthropic's computers call your server. Your request has two parts:
+
+        ```json
+        "mcp_servers": [{ "type": "url", "name": "shop",
+          "url": "https://…", "authorization_token": "…" }],
+        "tools": [{ "type": "mcp_toolset",
+          "mcp_server_name": "shop",
+          "configs": { "refund": { "enabled": false } } }]
+        ```
+
+        The first says where the server is. The second brings its tools, and `configs` can turn single tools off.
+
+        MCP doesn't link a call to the one before it.
+      try_it: "Claude Code on your laptop and the shop's web app both need the cart server. Pick a prediction, click Run, then change the settings until all three rows go right."
+      opener: "Two apps need the cart server: Claude Code on your laptop, and a web app that uses the MCP connector. From which computer does each call come?"
+      starters:
+        - "What does the Origin check protect me from?"
+        - "How do I bring only two tools of a big server?"
+        - "Does Claude Code need the mcp_servers part too?"
+
+  - beat_id: beat_4_check_the_caller
+    title: "Authentication: Tokens per Person, for One Server"
+    target_concept: >
+      A server with private data uses OAuth: a sign-in service issues an access token per person, and
+      the MCP server checks it on every call. A missing, expired or invalid token gets `401`, and so
+      does a token that was issued for another service. A valid token without the needed right gets
+      `403`. The server never passes the caller's token on to another API, but uses a token of its
+      own there. Claude Code runs the sign-in itself. An app on the Messages API or the Agent SDK gets
+      the token and sends it.
+    exam_traps:
+      - "Accepting any token that the sign-in service signed, without checking which service it is for"
+      - "Passing the caller's token on to a downstream API"
+      - "Answering `401` when a valid token lacks a right, or `403` when the token itself is bad"
+    check_goal: >
+      Learner finds the one unsafe setting at the start, then sees what a shared token and a
+      passed-on token break. Before the first run, never say which setting is unsafe or that the
+      server must check for whom a token was issued.
+    asset_ids:
+      - ccdvf_mcp_s4_auth_lab
+    pinned_source_refs:
+      - "mcp/authorization#the-authorization-flow-step-by-step"
+      - "mcp/security-best-practices#token-passthrough"
+    learner:
+      title: "Check who is calling"
+      explain: |
+        Anyone can call a public address. **Authentication** means that the server checks who is calling.
+
+        For private data, each person signs in. MCP uses the OAuth standard: a sign-in service gives the app an **access token**. It is a pass, not a piece of text as in `max_tokens`. It says who the person is, what they may do and which service it is for.
+
+        Claude Code opens the sign-in page itself. With the Messages API or the Agent SDK, your app gets the token and sends it.
+
+        The server checks the token on every call. It can refuse:
+
+        - `401`: no token, or not a good one.
+        - `403`: a good token, but without the right to do this.
+      try_it: "The garden center's server gets its numbers from a warehouse API. Predict how many of the three cases go right, click Run, then fix what goes wrong."
+      opener: "Each person signs in, and the server has a token of its own for the warehouse. Is that enough to keep strangers out?"
+      starters:
+        - "How does a server find out which rights a token has?"
+        - "Does a server over stdio need a sign-in too?"
+        - "How long should an access token be valid?"
+
+checked_facts:
+  - id: connector_brings_only_tools
+    wrong_belief: "The MCP connector of the Messages API brings everything a server offers, resources and prompts too, and it can also reach a server on my laptop."
+    fact: "The MCP connector, a beta feature of the Messages API, brings only the tools of a public server, so for resources, prompts or a server on your own computer, your app needs its own MCP client."
+    sources:
+      - "platform/mcp-connector#when-claude-uses-mcp-tools"
+      - "platform/mcp-connector#client-side-mcp-helpers"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector"
+    steps:
+      - beat_1_who_starts_it
+      - beat_3_host_the_server
+  - id: mcp_keeps_no_session
+    wrong_belief: "MCP keeps a session for each caller, so my server can keep a cart in memory and find it again on the next call."
+    fact: "Today's MCP has no session in the protocol, so to keep something such as a cart, a tool returns an ID and later calls send it back as an ordinary input, but the ID is only a name, so a server with sign-in still checks the caller on every call."
+    sources:
+      - "mcp/spec-server-tools#stateful-tools"
+      - "mcp/security-best-practices#state-handle-hijacking"
+    official_url: "https://modelcontextprotocol.io/specification/2026-07-28/server/tools#stateful-tools"
+    steps:
+      - beat_3_host_the_server
+  - id: token_for_another_service_gets_401
+    wrong_belief: "A token that our own sign-in service signed is fine for every server we run, and a token for the wrong service gets a 403."
+    fact: "An MCP server must check that a token was issued for this server, so a token for another service gets a `401`, just like a missing, invalid or expired one, while a `403` is for a valid token that lacks a right, and the server must not pass the caller's token on to another API."
+    sources:
+      - "mcp/authorization#the-authorization-flow-step-by-step"
+      - "mcp/security-best-practices#token-passthrough"
+    official_url: "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization"
+    steps:
+      - beat_4_check_the_caller

@@ -1,0 +1,74 @@
+asset_id: ccdvf_choose_quiz_1
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: concept_check
+title: "Quiz 1: A command for the log file"
+check_id: chk_ccdvf_choose_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_built_in_tools
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who wrote the tool and who runs it. Those are two different questions here. The type of
+  the block and the `stop_reason` show who has to act next. Don't name the answer first.
+prompt_markdown: >-
+  A web hosting company builds a helper that reads log files. Its Messages API request lists
+  Anthropic's Bash tool in `tools`. Claude's reply ends with `stop_reason: "tool_use"` and holds
+  the block below. What has to happen next?
+code_language: json
+code_snippet: |
+  {
+    "type": "tool_use",
+    "id": "toolu_01Lg7",
+    "name": "bash",
+    "input": { "command": "tail -n 50 app.log" }
+  }
+options:
+  - option_id: opt_f3w8n5kc
+    label: "The helper sends the conversation again, with this reply added, so that Anthropic can finish the command"
+  - option_id: opt_x9d2m6tv
+    label: "The helper waits, because Anthropic runs the command and the output follows later in the same reply"
+  - option_id: opt_k5r7b3hy
+    label: "The helper runs the command itself, and sends the output back to Claude in a `tool_result`"
+  - option_id: opt_p2z6j8qg
+    label: "The helper sends an `input_schema`, so that Claude knows how to run the command"
+server_only:
+  correct_option_ids:
+    - opt_k5r7b3hy
+  per_option_rationales:
+    opt_f3w8n5kc: >
+      This is how you go on after `pause_turn`, when Anthropic runs the tool. Here Anthropic
+      runs nothing: the block is a `tool_use` that waits for its `tool_result`.
+    opt_x9d2m6tv: >
+      The reply is finished. For web search, the result would already be in it, but Bash
+      doesn't run at Anthropic.
+    opt_k5r7b3hy: >
+      Anthropic wrote the tool, but its execution side is your app. The helper runs the
+      command on a machine that it controls, and Claude reads the output in the next
+      request.
+    opt_p2z6j8qg: >
+      Claude knows the tool already: Anthropic wrote the schema and trained Claude on it.
+      And Claude never runs a command itself, it only asks for one.
+  explanation_summary: >
+    A built-in tool can still be work for your app. Bash and the text editor come from
+    Anthropic, and your app runs them. Web search, web fetch and code execution run at
+    Anthropic.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/tool-reference"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/server-tools"
+      scope_constraint: standard

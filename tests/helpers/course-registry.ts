@@ -74,6 +74,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-where-claude-code-runs',
   // Topic 2: ccdvf-claude-code, position 6
   'ccdvf-share-a-team-setup',
+  // Topic 3: ccdvf-tools-and-mcp, position 3
+  'ccdvf-fix-a-tool',
+  // Topic 3: ccdvf-tools-and-mcp, position 5
+  'ccdvf-run-an-mcp-server',
+  // Topic 3: ccdvf-tools-and-mcp, position 6
+  'ccdvf-tool-skill-or-server',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -88,7 +94,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 6,
+  expectedSharedLessonCount: 9,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,

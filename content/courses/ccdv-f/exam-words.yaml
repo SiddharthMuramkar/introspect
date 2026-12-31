@@ -2,6 +2,15 @@
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
 entries:
+  - id: ccdvf-word-authentication
+    word: "authentication"
+    plain_sentence: "The server checks who is calling."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_4_check_the_caller
+    step_number: 4
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
+
   - id: ccdvf-word-built-in-command
     word: "built-in command"
     plain_sentence: "A command that comes with Claude Code, such as /context."
@@ -10,6 +19,24 @@ entries:
     beat_id: beat_4_inspect_config
     step_number: 4
     doc_url: https://code.claude.com/docs/en/debug-your-config
+
+  - id: ccdvf-word-built-in-tool
+    word: "built-in tool"
+    plain_sentence: "A tool that Anthropic wrote, such as web search or Bash."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+
+  - id: ccdvf-word-custom-tool
+    word: "custom tool"
+    plain_sentence: "A function of your own app that Claude can ask for."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_3_one_app_or_many
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
   - id: ccdvf-word-distribution
     word: "distribution"
@@ -28,6 +55,15 @@ entries:
     beat_id: beat_1_read_the_error
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/api/errors
+
+  - id: ccdvf-word-execution-side
+    word: "execution side"
+    plain_sentence: "Who runs the tool: Anthropic or your own app."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
 
   - id: ccdvf-word-exponential-backoff
     word: "exponential backoff"
@@ -65,6 +101,15 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/build-with-claude/files
 
+  - id: ccdvf-word-mcp-connector
+    word: "MCP connector"
+    plain_sentence: "The part of the Messages API that reaches a public server for you."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+
   - id: ccdvf-word-messages-api
     word: "Messages API"
     plain_sentence: "The address your code sends every request to."
@@ -82,6 +127,15 @@ entries:
     beat_id: beat_3_pack_plugin
     step_number: 3
     doc_url: https://code.claude.com/docs/en/plugins/create
+
+  - id: ccdvf-word-parallel-tool-calls
+    word: "parallel tool calls"
+    plain_sentence: "Several calls in one round."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_4_parallel_calls
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
 
   - id: ccdvf-word-permission-mode
     word: "permission mode"
@@ -110,6 +164,24 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
 
+  - id: ccdvf-word-resources-tools-and-prompts
+    word: "resources, tools and prompts"
+    plain_sentence: "The three things a server can offer."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts
+
+  - id: ccdvf-word-response-shaping
+    word: "response shaping"
+    plain_sentence: "Sending back only what the next step needs."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_2_shape_the_reply
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/writing-tools-for-agents
+
   - id: ccdvf-word-rules-file
     word: "Rules file"
     plain_sentence: "Advice in .claude/rules/ that loads for some files only."
@@ -127,6 +199,15 @@ entries:
     beat_id: beat_2_manage_sessions
     step_number: 2
     doc_url: https://code.claude.com/docs/en/sessions
+
+  - id: ccdvf-word-skill
+    word: "Skill"
+    plain_sentence: "A folder with know-how that Claude opens when it fits."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_2_know_how_or_access
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
 
   - id: ccdvf-word-stop-reason
     word: "stop reason"
@@ -190,6 +271,33 @@ entries:
     beat_id: beat_2_terminal_event
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+
+  - id: ccdvf-word-tool-description
+    word: "tool description"
+    plain_sentence: "The text from which Claude learns when and how to call your tool."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_1_wrong_value
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  - id: ccdvf-word-tool-choice
+    word: "tool_choice"
+    plain_sentence: "The setting that says if Claude may, must or must not call a tool."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_3_tool_choice
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  - id: ccdvf-word-transport
+    word: "transport"
+    plain_sentence: "How messages travel: stdio on one computer, or HTTP."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_3_host_the_server
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/learn/architecture
 
   - id: ccdvf-word-truncation
     word: "truncation"

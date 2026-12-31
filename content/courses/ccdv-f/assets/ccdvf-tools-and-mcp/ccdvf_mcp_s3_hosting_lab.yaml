@@ -1,0 +1,117 @@
+asset_id: ccdvf_mcp_s3_hosting_lab
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: what_if_lab
+title: "Find a home for the cart server"
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/stdio"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/streamable-http"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >-
+  A garden center's MCP server keeps shopping carts for two apps. The goal needs a public https
+  address (one or three copies) and a cart ID with a shared store. Before the learner has found it,
+  don't name that pair, and don't say that a restart or a second copy loses the cart. Ask from which
+  computer each call comes, and what is left in memory after a new release. Keeping carts in memory
+  goes right on the laptop only because one program answers every call there.
+lab:
+  form: guess_and_run
+  goal: "Both apps reach the cart server, and the next call still finds the cart."
+  controls:
+    - type: options
+      id: hosting
+      label: "Where the server runs"
+      start: stdio_laptop
+      options:
+        - id: stdio_laptop
+          label: "On your laptop, started over `stdio`"
+        - id: local_http
+          label: "On your laptop, at `http://localhost`"
+        - id: one_https
+          label: "One copy at a public `https://` address"
+        - id: three_https
+          label: "Three copies behind a load balancer, at one public `https://` address"
+    - type: options
+      id: cart_store
+      label: "Where it keeps the carts"
+      start: in_memory
+      options:
+        - id: in_memory
+          label: "In the server's own memory"
+        - id: caller_id
+          label: "In a shared store, under a cart ID that each call sends back"
+  guess:
+    label: "How many of the three rows will go right?"
+    options:
+      - id: guess_all
+        label: "All three"
+      - id: guess_two
+        label: "Two"
+      - id: guess_few
+        label: "One or none"
+  rows:
+    - id: laptop_claude_code
+      title: "Claude Code on your laptop calls the server"
+      outcomes:
+        - when: { hosting: stdio_laptop }
+          right: true
+          text: "It works. Claude Code starts the server itself."
+        - when: { hosting: local_http }
+          right: true
+          text: "It works. `localhost` is this same laptop."
+        - when: { hosting: [one_https, three_https] }
+          right: true
+          text: "It works. Your laptop can open the public address."
+    - id: messages_api_app
+      title: "The web app calls it through the MCP connector"
+      outcomes:
+        - when: { hosting: stdio_laptop }
+          right: false
+          text: "No connection. Anthropic's computers can't start a program on your laptop."
+        - when: { hosting: local_http }
+          right: false
+          text: "No connection. For Anthropic's computers, `localhost` isn't your laptop."
+        - when: { hosting: [one_https, three_https] }
+          right: true
+          text: "It works. Anthropic's computers can open the public address."
+    - id: cart_persists
+      title: "The next call finds the cart"
+      outcomes:
+        - when: { cart_store: caller_id }
+          right: true
+          text: "Found. The call brings the cart ID, and the server looks it up in the store."
+        - when: { hosting: [stdio_laptop, local_http], cart_store: in_memory }
+          right: true
+          text: "Found. The same program on your laptop answers both calls."
+        - when: { hosting: one_https, cart_store: in_memory }
+          right: false
+          text: "Lost. You put a new release online between the two calls, and the restart emptied the memory."
+        - when: { hosting: three_https, cart_store: in_memory }
+          right: false
+          text: "Lost. The load balancer sent this call to another copy, which never saw the cart."
+  results:
+    - when: { hosting: stdio_laptop }
+      line: "Only your laptop can use this server."
+      why: "`stdio` joins two programs on one computer. The web app's calls come from Anthropic's computers."
+    - when: { hosting: local_http }
+      line: "Only your laptop can use this server."
+      why: "HTTP alone isn't enough. The web app's calls come from Anthropic's computers, so the address must be public."
+    - when: { hosting: one_https, cart_store: in_memory }
+      line: "Both apps reach the server, but a cart gets lost."
+      why: "Memory lasts only until the next restart, and a public server restarts with each release."
+    - when: { hosting: three_https, cart_store: in_memory }
+      line: "Both apps reach the server, but a cart gets lost."
+      why: "Each copy has its own memory, and MCP doesn't tie a caller to one copy."
+    - when: { hosting: [one_https, three_https], cart_store: caller_id }
+      line: "Both apps reach the server, and the cart is still there."
+      why: "One tool returns a cart ID, and later calls send it back as an ordinary input. Any copy can look it up, also after a restart."
+      note: "A cart ID is a name, not a key. The server must still check who is calling. That is Step 4."
