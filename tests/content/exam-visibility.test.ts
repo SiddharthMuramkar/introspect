@@ -21,6 +21,7 @@ import {
   canViewerOpenHiddenCourses,
   createExamVisibilityCache,
   examOfAttempt,
+  listActiveReleasesForDrift,
   normalizeGuideVersion,
   openExams,
   openExamsForLesson,
@@ -29,6 +30,7 @@ import {
   type ExamViewer,
   type VisibilityDbQueryable,
 } from '@/lib/content/exam-visibility';
+import { UnknownExamCodeError } from '@/lib/content/exam-registry';
 import {
   upsertLearnerByWorkOsUserId,
   upsertLearnerForSession,
@@ -1259,6 +1261,120 @@ describe('Server exam visibility core & session learner flags (#206, 206-visibil
         ([sql]) => typeof sql === 'string' && /\bFROM\s+active_release\b/i.test(sql)
       );
       expect(activeReleaseQueries).toHaveLength(1);
+    });
+  });
+
+  describe('listActiveReleasesForDrift(db, options?) (#222)', () => {
+    it('returns live releases when liveOnly=true (default), all active releases when liveOnly=false, queries only active_release, and filters/normalizes examCode', async () => {
+      // Seed minimal releases WITHOUT courses rows to prove drift lookup never depends on courses/contracts.
+      await seedRelease(pool, {
+        releaseId: 'rel_drift_ccar',
+        namespace: 'ns_drift_ccar',
+        examId: 'ccar-f',
+        guideVersion: null,
+      });
+      await seedRelease(pool, {
+        releaseId: 'rel_drift_ccdv',
+        namespace: 'ns_drift_ccdv',
+        examId: 'ccdv-f',
+        guideVersion: null,
+      });
+      await seedRelease(pool, {
+        releaseId: 'rel_drift_demo',
+        namespace: 'ns_drift_demo',
+        examId: 'demo-f',
+        guideVersion: null,
+      });
+
+      const liveSince = new Date('2026-12-30T10:00:00Z');
+      // Insert out of singleton_id order to verify ORDER BY singleton_id ASC.
+      await setActiveRelease(pool, {
+        rowNumber: 90,
+        examId: 'demo-f',
+        releaseId: 'rel_drift_demo',
+        namespace: 'ns_drift_demo',
+        liveSince: null, // Hidden Course
+      });
+      await setActiveRelease(pool, {
+        rowNumber: 2,
+        examId: 'ccdv-f',
+        releaseId: 'rel_drift_ccdv',
+        namespace: 'ns_drift_ccdv',
+        liveSince, // Live Course
+      });
+      await setActiveRelease(pool, {
+        rowNumber: 1,
+        examId: 'ccar-f',
+        releaseId: 'rel_drift_ccar',
+        namespace: 'ns_drift_ccar',
+        liveSince: null, // ccar-f is ALWAYS live even when live_since is null
+      });
+
+      const counted = createCountingQueryable(pool);
+
+      // Default (liveOnly = true): ccar-f + live ccdv-f only; hidden demo-f skipped!
+      const liveDefault = await listActiveReleasesForDrift(counted.db);
+      expect(liveDefault).toEqual([
+        {
+          examCode: 'ccar-f',
+          rowNumber: 1,
+          releaseId: 'rel_drift_ccar',
+          namespace: 'ns_drift_ccar',
+          visibility: 'live',
+          liveSince: null,
+        },
+        {
+          examCode: 'ccdv-f',
+          rowNumber: 2,
+          releaseId: 'rel_drift_ccdv',
+          namespace: 'ns_drift_ccdv',
+          visibility: 'live',
+          liveSince: liveSince.toISOString(),
+        },
+      ]);
+      // Must query ONLY active_release (never courses).
+      expect(counted.sqlLog).toHaveLength(1);
+      expect(counted.sqlLog[0]).toMatch(/\bFROM\s+active_release\b/i);
+      expect(counted.sqlLog[0]).not.toMatch(/\bcourses\b/i);
+
+      // liveOnly = false (boolean shorthand and options object): includes hidden demo-f in row order.
+      const allBool = await listActiveReleasesForDrift(pool, false);
+      const allObj = await listActiveReleasesForDrift(pool, { liveOnly: false });
+      expect(allBool).toEqual(allObj);
+      expect(allObj.map((r) => ({ exam: r.examCode, vis: r.visibility }))).toEqual([
+        { exam: 'ccar-f', vis: 'live' },
+        { exam: 'ccdv-f', vis: 'live' },
+        { exam: 'demo-f', vis: 'hidden' },
+      ]);
+
+      // examCode filter normalizes aliases and honors liveOnly.
+      expect(
+        (await listActiveReleasesForDrift(pool, { liveOnly: true, examCode: 'CCA-F' })).map(
+          (r) => r.examCode
+        )
+      ).toEqual(['ccar-f']);
+      expect(
+        await listActiveReleasesForDrift(pool, { liveOnly: true, examCode: 'DEMO-F' })
+      ).toEqual([]);
+      expect(
+        (await listActiveReleasesForDrift(pool, { liveOnly: false, examCode: 'DEMO-F' })).map(
+          (r) => r.releaseId
+        )
+      ).toEqual(['rel_drift_demo']);
+
+      // Unknown exam code rejects loudly.
+      await expect(
+        listActiveReleasesForDrift(pool, { liveOnly: true, examCode: 'not-an-exam' })
+      ).rejects.toThrow(UnknownExamCodeError);
+
+      // Outside NODE_ENV === 'test', demo-f rows are skipped and demo-f filter throws.
+      setNodeEnv('production');
+      expect(
+        (await listActiveReleasesForDrift(pool, { liveOnly: false })).map((r) => r.examCode)
+      ).toEqual(['ccar-f', 'ccdv-f']);
+      await expect(
+        listActiveReleasesForDrift(pool, { liveOnly: false, examCode: 'demo-f' })
+      ).rejects.toThrow(UnknownExamCodeError);
     });
   });
 });

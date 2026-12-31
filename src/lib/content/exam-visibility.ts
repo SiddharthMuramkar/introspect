@@ -73,6 +73,27 @@ export interface ActiveExamRelease {
   readonly namespace: string;
 }
 
+export interface DriftActiveRelease {
+  readonly examCode: ExamCode;
+  readonly rowNumber: number;
+  readonly releaseId: string;
+  readonly namespace: string;
+  readonly visibility: ExamVisibility;
+  readonly liveSince: string | null;
+}
+
+export interface ListActiveReleasesForDriftOptions {
+  /**
+   * When `true` (default; used by `--public-safe-only` and `--create-issue`), returns
+   * only live releases (`ccar-f` plus rows with `live_since IS NOT NULL`, matching
+   * `openExams(null)`), skipping Hidden Courses (`live_since IS NULL`).
+   * When `false` (private dry-runs), returns all active releases including Hidden Courses.
+   */
+  readonly liveOnly?: boolean;
+  /** Optional Exam code or alias filter (throws `UnknownExamCodeError` if unknown). */
+  readonly examCode?: string;
+}
+
 export interface AttemptOwnershipSummary {
   readonly id: string;
   readonly learnerId: string;
@@ -750,4 +771,73 @@ export async function isReleaseActiveForExam(
       row.contentReleaseId === trimmedReleaseId &&
       (normalizedCode === null || row.examId === normalizedCode)
   );
+}
+
+interface RawDriftActiveReleaseDbRow {
+  singleton_id: number | string;
+  exam_id: string;
+  content_release_id: string;
+  pinecone_namespace: string;
+  live_since: Date | string | null;
+}
+
+/**
+ * Drift-monitor helper (#222) reading `active_release` through #206's sole
+ * visibility module so `src/lib/pinecone/drift.ts` never queries `active_release`
+ * directly. Queries only `active_release` (never requiring `courses` privileges or
+ * a registered Exam contract for newly seeded Exams).
+ *
+ * - `liveOnly: true` (default) matches `openExams(null)`: returns `ccar-f` plus any
+ *   row with `live_since IS NOT NULL`, skipping Hidden Courses (`live_since IS NULL`).
+ * - `liveOnly: false` returns all active releases including Hidden Courses.
+ * - Ordered by `singleton_id ASC`.
+ */
+export async function listActiveReleasesForDrift(
+  db: VisibilityDbQueryable,
+  options?: boolean | ListActiveReleasesForDriftOptions
+): Promise<DriftActiveRelease[]> {
+  const liveOnly =
+    typeof options === 'boolean' ? options : (options?.liveOnly ?? true);
+  const rawExamCode =
+    typeof options === 'object' && options !== null ? options.examCode : undefined;
+  const normalizedFilter =
+    rawExamCode !== undefined ? normalizeExamCode(rawExamCode) : null;
+
+  const res = await db.query<RawDriftActiveReleaseDbRow>(
+    `SELECT
+       singleton_id,
+       exam_id,
+       content_release_id,
+       pinecone_namespace,
+       live_since
+     FROM active_release
+     ORDER BY singleton_id ASC`
+  );
+
+  const results: DriftActiveRelease[] = [];
+  for (const row of res.rows) {
+    const examCode = tryNormalizeExamCode(row.exam_id);
+    if (examCode === null) {
+      continue;
+    }
+    if (normalizedFilter !== null && examCode !== normalizedFilter) {
+      continue;
+    }
+    const visibility: ExamVisibility =
+      examCode === 'ccar-f' || (row.live_since !== null && row.live_since !== undefined)
+        ? 'live'
+        : 'hidden';
+    if (liveOnly && visibility !== 'live') {
+      continue;
+    }
+    results.push({
+      examCode,
+      rowNumber: Number(row.singleton_id),
+      releaseId: row.content_release_id,
+      namespace: row.pinecone_namespace,
+      visibility,
+      liveSince: toNullableIso(row.live_since ?? null),
+    });
+  }
+  return results;
 }

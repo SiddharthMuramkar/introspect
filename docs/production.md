@@ -45,6 +45,7 @@ Before relying on password reset, set the password reset URL in WorkOS Productio
 | Vercel Production runtime | `APP_ORIGIN`, `DATABASE_URL`, `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `LITHOSAI_API_KEY`, `CRON_SECRET` |
 | Vercel Production runtime, when configured | `PINECONE_MONTHLY_RU_BUDGET`, `TELEMETRY_PSEUDONYM_SALT`, `GUEST_IP_HASH_SALT`, `AUTH_SIGN_UP_ENABLED` (`true` to keep sign-up open), `TUTOR_ULTRA_ENABLED` (see below) |
 | Protected GitHub `production` publisher | `DATABASE_URL_UNPOOLED`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `CONTENT_DEPLOY_KEY` |
+| Main-only GitHub `drift-monitor` environment | `DRIFT_DATABASE_URL` (must point to Production's read-only release database; currently points to Staging until the release agent repoints it and verifies it via `workflow_dispatch` in [#230](https://github.com/SiddharthMuramkar/introspect/issues/230)) |
 | Protected live verification runner | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, `PREVIEW_SECONDARY_PASSWORD`, `PREVIEW_TERTIARY_EMAIL`, `PREVIEW_TERTIARY_PASSWORD`, `VERCEL_PROTECTION_BYPASS` if needed |
 
 `TUTOR_ULTRA_ENABLED` decides whether "Show me another way", going over mistakes and extra practice run on LithosAI Ultra ([ADR-0009](adr/0009-tutor-tier-and-effort-by-turn-kind.md)). Only the exact value `1` turns it on. Leave it unset until the check on Staging in [#157](https://github.com/SiddharthMuramkar/introspect/issues/157) has passed. To switch, change this one variable in Vercel and redeploy the current deployment. Prices and limits don't depend on it.
@@ -57,35 +58,58 @@ Set `APP_ORIGIN` to the exact Production origin without a trailing slash. The li
 
 Use a trusted checkout of the candidate and an exact-revision checkout of the private bank. Use a new versioned namespace in the Production index and preserve the earlier verified namespace. Validate the real 12 sample fingerprints and exact-revision approvals before deploying to learners. Keep private checkout contents and detailed QA diagnostics in the protected lane.
 
-Run the following from the repository root with Production values already injected. The non-secret variables `PRIVATE_CONTENT_DIR`, `FINGERPRINTS_FILE`, `CONTENT_RELEASE_ID`, `CONTENT_NAMESPACE`, `RELEASE_ACTOR`, and `RELEASE_EVIDENCE_DIR` identify the approved local paths and release. The fingerprint file must resolve within the private checkout. Ensure `pdftotext` (from `poppler-utils`, e.g. `apt-get install poppler-utils` on Debian/Ubuntu or `brew install poppler` on macOS) is installed on `PATH` before running `scripts/corpus-ingest.ts`, which invokes `pdftotext -layout` to extract text from the official Exam Guide v1.2 PDF.
+Run the following from the repository root with Production values already injected. The non-secret variables `EXAM_CODE` (default `ccar-f`; one of `ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`), `PRIVATE_CONTENT_DIR`, `FINGERPRINTS_FILE`, `CONTENT_RELEASE_ID`, `CONTENT_NAMESPACE`, `RELEASE_ACTOR`, and `RELEASE_EVIDENCE_DIR` identify the target Exam, approved local paths, and release. The fingerprint file must resolve within the private checkout. Ensure `pdftotext` (from `poppler-utils`, e.g. `apt-get install poppler-utils` on Debian/Ubuntu or `brew install poppler` on macOS) is installed on `PATH` before running `scripts/corpus-ingest.ts`, which invokes `pdftotext -layout` to extract text from the official Exam Guide PDF.
 
 ```bash
 pnpm db:migrate
 pnpm db:migrate
-pnpm content:cli validate --public-dir content --private-dir "$PRIVATE_CONTENT_DIR" \
+pnpm content:cli validate --exam "$EXAM_CODE" --public-dir content --private-dir "$PRIVATE_CONTENT_DIR" \
   --fingerprints-file "$FINGERPRINTS_FILE" --release-mode --safe-aggregate-only
-pnpm exec tsx scripts/corpus-ingest.ts --manifest full --namespace "$CONTENT_NAMESPACE"
-pnpm content:cli publish --public-dir content --private-dir "$PRIVATE_CONTENT_DIR" \
+pnpm exec tsx scripts/corpus-ingest.ts --exam "$EXAM_CODE" --manifest full --namespace "$CONTENT_NAMESPACE"
+pnpm exec tsx scripts/eval-retrieval.ts --exam "$EXAM_CODE" --namespace "$CONTENT_NAMESPACE"
+pnpm content:cli publish --exam "$EXAM_CODE" --public-dir content --private-dir "$PRIVATE_CONTENT_DIR" \
   --fingerprints-file "$FINGERPRINTS_FILE" --release-id "$CONTENT_RELEASE_ID" \
   --namespace "$CONTENT_NAMESPACE" --actor "$RELEASE_ACTOR" --safe-aggregate-only
-pnpm content:cli activate --private-dir "$PRIVATE_CONTENT_DIR" \
+pnpm content:cli activate --exam "$EXAM_CODE" --private-dir "$PRIVATE_CONTENT_DIR" \
   --fingerprints-file "$FINGERPRINTS_FILE" --release-id "$CONTENT_RELEASE_ID" \
   --namespace "$CONTENT_NAMESPACE" --actor "$RELEASE_ACTOR" --safe-aggregate-only
 pnpm content:cli status
 ```
 
-Rerun publish on the same release ID and namespace and verify idempotence. Record public-safe counts, approval and fingerprint gate status, candidate anchor resolution, Recall@5, MRR@5 and latency from the release gates. Verify the active Neon pointer contains the exact release ID and Pinecone namespace together.
+For non-Architect Exams (`ccdv-f`, `ccar-p`, `ccdv-p`), omit `--public-dir` to default to `content/courses/$EXAM_CODE`, and pass `--release-profile hidden_course` on `publish` / `activate` while rehearsing a Hidden Course (`active_release.live_since IS NULL`).
+
+### Multi-exam CLI subcommands and Hidden Course controls
+
+| Subcommand | Purpose and key flags |
+| --- | --- |
+| `status` | `pnpm content:cli status` — read-only DB check (`--database-url` only; zero disk or Pinecone reads) showing every Exam's `active_release` row (`live` vs `hidden`), release history, and data-driven `rollbackSafeDeployFloor` |
+| `publish` | `pnpm content:cli publish --exam <code> --release-id <id> --namespace <ns> --private-dir <dir> --fingerprints-file <file> [--release-profile full_course\|hidden_course] --actor <actor> --safe-aggregate-only` |
+| `activate` | `pnpm content:cli activate --exam <code> --release-id <id> --namespace <ns> --private-dir <dir> --fingerprints-file <file> [--release-profile full_course\|hidden_course] --actor <actor> --reason "<text>" --safe-aggregate-only` |
+| `open-course` | `pnpm content:cli open-course --exam <code> --private-dir <dir> --fingerprints-file <file> --actor <actor> --reason "<text>" --safe-aggregate-only` — runs full `full_course` Gates 0–3 on a hidden non-Architect Exam and sets `active_release.live_since = now()` |
+| `hide-course` | `pnpm content:cli hide-course --exam <code> --actor <actor> --reason "<text>"` — clears `active_release.live_since` back to `NULL` for a live non-Architect Exam while preserving its `active_release` row, attempts, and all Learner rows |
+| `rollback` | `pnpm content:cli rollback --exam <code> --to-release-id <id> --namespace <ns> --actor <actor> --reason "<text>"` — atomically switches that Exam's `active_release` to a prior registered pair (`--exam` is required once 2+ rows exist in `active_release`; rolling back a live Exam enforces the pre-open floor) |
+| `preview-access` | `pnpm content:cli preview-access --email <dedicated-account-email> --on\|--off` — toggles `learners.can_open_hidden_courses` for a single signed-in, non-guest Learner account |
+
+> **Second-account rule for `preview-access`:** Enable hidden-course preview access (`preview-access --on`) **only on a dedicated second account**, never on an active Architect Foundations study account. Shared Lessons share completion across Courses, so finishing a Shared Lesson while previewing a Hidden Course marks it finished in Architect Foundations too. Turn preview access off (`preview-access --off`) once rehearsal finishes.
+
+Rerun publish on the same release ID and namespace and verify idempotence. Record public-safe counts, approval and fingerprint gate status, candidate anchor resolution, Recall@5, MRR@5 and latency from the release gates. Verify the active Neon pointer contains the exact `(exam_id, content_release_id, pinecone_namespace)` tuple together.
 
 Run the function ceiling probe on the same Production target and project using an isolated, protected, temporary deployment with `vercel deploy --prod --skip-domain`. Leave route-level `maxDuration` unset. Check 140 seconds returns HTTP 200 and 170 seconds returns a platform timeout at approximately 150 seconds. Run the requests concurrently, record only status, duration and target, then remove the temporary deployment. Confirm the release deployment has no probe route.
 
-With signup still closed, exercise the Production main deployment at its exact origin. Record the Vercel deployment ID and Git SHA, and read `active_release` before and after each gate. Run the live acceptance harness with real adapters and both controlled learners.
+With signup still closed, exercise the Production main deployment at its exact origin. Record the Vercel deployment ID and Git SHA, and read `active_release` before and after each gate. Run the live acceptance harness with real adapters and both controlled learners (pass `--exam <code>`, defaulting to `ccar-f`; non-AF Exams require a registered acceptance catalog and fail fast if absent).
 
 ```bash
-pnpm exec tsx scripts/verify-preview-acceptance.ts --base-url "$APP_ORIGIN" \
+pnpm exec tsx scripts/verify-preview-acceptance.ts --exam "$EXAM_CODE" --base-url "$APP_ORIGIN" \
   --lesson-id topic-1-3-lesson-3 --topic-test-form-id tt-1-3-end --mock-form-id mock-exam-1 \
   --out-json "$RELEASE_EVIDENCE_DIR/production-acceptance.json" \
   --out-md "$RELEASE_EVIDENCE_DIR/production-acceptance.md"
 ```
+
+### Weekly official-source drift monitor
+
+The scheduled workflow (`.github/workflows/weekly-drift-monitor.yml`, Mondays 06:00 UTC on `main`) loads Anthropic's live certification page in headless Chromium to check all four official exam guides (`ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`), official `llms.txt` manifests, and tagged official URLs against every live active release (skipping Hidden Courses under `--public-safe-only` / `--create-issue`). Pass `--exam <code>` locally (or the optional `exam` input on manual `workflow_dispatch`) to scope a run to one Exam; omit `--exam` to check all four guides and all eligible active releases (`--exam` cannot be combined with `--release-id`).
+
+`DRIFT_DATABASE_URL` in the main-only `drift-monitor` GitHub environment must point to Production's read-only release database (with `SELECT` on `active_release`, content/reference metadata, and only `(content_release_id, scenario_id, form_id, display_order)` on `scenarios` — never `scenarios.title`, answer keys, or rationales). It currently points to Staging until the release agent repoints it to Production's read-only release database and verifies it with a manual `workflow_dispatch` dry run in [#230](https://github.com/SiddharthMuramkar/introspect/issues/230).
 
 The controlled-account browser rehearsal must cover the full signed-in Course Home → Lesson and Interactive Widget → cross-device resume → unassisted Topic Test → deterministic Results → Debrief and Drill → Mastery path. Verify Mock Exam timing and expiry, quota and Stop behavior, redacted telemetry and alerts, atomic release switch and rollback (verifying that reopening an unfinished **Lesson** migrates to the active release while completed **Lessons**, active/submitted **Topic Tests** and **Mock Exams**, and **Debriefs** stay pinned to their original release), and second-account isolation. Verify that WorkOS and the app's `/sign-up` both refuse uninvited account creation (unauthenticated guest access to **Lesson** 1.1.1 remains open under guest caps while `AUTH_SIGN_UP_ENABLED` is unset). Use the deliberate rollback rehearsal to confirm the known-good registered pair and compatible deployment can be restored. Return to the candidate pair and rerun launch gates against the original candidate deploy and release.
 
@@ -99,7 +123,9 @@ Once the closed-signup gates pass and #49 is closed, open **Allow sign-up** in W
 BEGIN READ ONLY;
 SET LOCAL TIME ZONE 'UTC';
 
-SELECT content_release_id, pinecone_namespace FROM active_release WHERE singleton_id = 1;
+SELECT exam_id, content_release_id, pinecone_namespace, live_since
+FROM active_release
+ORDER BY singleton_id ASC;
 
 SELECT count(*) FILTER (WHERE created_at >= :'signup_opened_at'::timestamptz) AS launch_alerts,
        count(*) FILTER (WHERE alert_kind = 'answer_disclosure'
@@ -141,10 +167,22 @@ Require the expected deployment and release, no alerts or answer disclosure, Tut
 If any launch or watch check fails, immediately set WorkOS Production **Allow sign-up** off, remove `AUTH_SIGN_UP_ENABLED` from Vercel Production and redeploy. Read both back and confirm uninvited account creation is refused (note that unauthenticated guest access to **Lesson** 1.1.1 remains open under guest caps). Save redacted evidence and use the compatible, rehearsed rollback target. If first-launch rollback has no safe prior content pair, keep signup closed and serve the recorded safe deployment while restoring a verified pair.
 
 ```bash
-pnpm content:cli rollback --to-release-id "$ROLLBACK_RELEASE_ID" \
+pnpm content:cli rollback --exam "$EXAM_CODE" --to-release-id "$ROLLBACK_RELEASE_ID" \
   --namespace "$ROLLBACK_NAMESPACE" --actor "$RELEASE_ACTOR" \
   --reason "Production launch gate failed"
 pnpm content:cli status
 ```
 
-If the fault is in the application or deployment, also use `vercel rollback "$ROLLBACK_DEPLOYMENT"` for the recorded previous compatible Production deployment. Verify the alias, the active pair, signup closure, learner isolation, and post-rollback session behavior (unfinished **Lessons** migrating to the active release while completed **Lessons**, active/submitted **Topic Tests** and **Mock Exams**, and **Debriefs** stay pinned). Keep prior namespaces, release history and additive migrations. Document the failure and rerun all applicable launch gates on the repaired commit and release before reopening signup.
+### Application rollback floor rule (apply the stricter floor)
+
+Before running `vercel rollback`, check **both** rollback floors and obey whichever is **stricter**:
+
+1. **Data floor (`rollbackSafeDeployFloor` from `pnpm content:cli status`):**
+   - `any` (any compatible deploy) when no second-exam Learner rows exist and no active or attempt-pinned release contains multiple-response items.
+   - `#200` (`multi_exam`) once any second-exam Learner rows exist.
+   - `#201` (`multi_response`) while any active or attempt-pinned release contains multiple-response items.
+2. **Schema operational minimum:** Once migration `0037` has been applied, the database schema enforces `#200` as the minimum compatible application deployment even when `pnpm content:cli status` reports `any` (no new-Exam Learner data).
+
+Applying the stricter floor means: after migration `0037`, never roll the application deployment back earlier than `#200`, and while any active or attempt-pinned release contains multiple-response items, never roll back earlier than `#201`.
+
+If the fault is in the application or deployment, also use `vercel rollback "$ROLLBACK_DEPLOYMENT"` for the recorded previous compatible Production deployment that satisfies the stricter floor above. Verify the alias, every Exam's active pair, signup closure, learner isolation, and post-rollback session behavior (unfinished **Lessons** migrating to the active release while completed **Lessons**, active/submitted **Topic Tests** and **Mock Exams**, and **Debriefs** stay pinned). Keep prior namespaces, release history and additive migrations. Document the failure and rerun all applicable launch gates on the repaired commit and release before reopening signup.

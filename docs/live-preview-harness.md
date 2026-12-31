@@ -13,10 +13,11 @@ Provision four distinct controlled and verified WorkOS Staging learners (three f
 
 Load `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, `PREVIEW_SECONDARY_PASSWORD`, `PREVIEW_TERTIARY_EMAIL`, and `PREVIEW_TERTIARY_PASSWORD` from the authorized Staging secret store (`PREVIEW_TERTIARY_*` may be omitted for `--lesson-only` runs). The password pairs let the scripts refresh WorkOS access during the run. Clear inherited `PREVIEW_*_AUTH_HEADER` and `PREVIEW_*_BEARER_TOKEN` values when using password pairs because static auth takes precedence. Load `VERCEL_PROTECTION_BYPASS` where deployment protection requires it.
 
-With A, B, and C loaded as primary, secondary, and tertiary, run the full 64-turn benchmark (40 Lesson + 12 Debrief + 12 Drill).
+With A, B, and C loaded as primary, secondary, and tertiary, run the full 64-turn benchmark (40 Lesson + 12 Debrief + 12 Drill). Both scripts accept `--exam <code>` (default `ccar-f`) and print the active Exam in their JSON and Markdown reports.
 
 ```sh
 pnpm exec tsx scripts/verify-preview-benchmark.ts \
+  --exam ccar-f \
   --base-url "${APP_ORIGIN:?Set the configured Staging origin}" \
   --lesson-id topic-1-3-lesson-3 --topic-test-form-id tt-1-3-end \
   --out-json /tmp/introspect-preview-benchmark.json \
@@ -29,10 +30,17 @@ After the benchmark finishes, load D and C (or B) as primary and secondary in a 
 
 ```sh
 pnpm exec tsx scripts/verify-preview-acceptance.ts \
+  --exam ccar-f \
   --base-url "${APP_ORIGIN:?Set the configured Staging origin}" \
   --lesson-id topic-1-3-lesson-3 --topic-test-form-id tt-1-3-end --mock-form-id mock-exam-1 \
   --out-json /tmp/introspect-preview-acceptance.json \
   --out-md /tmp/introspect-preview-acceptance.md
 ```
+
+### Multi-exam targeting (`--exam <code>`)
+
+- Omitting `--exam` defaults to `ccar-f` and preserves Architect Foundations' 64-turn benchmark and 24-case acceptance catalog unchanged.
+- Non-Architect runs forward `?exam=<code>` on Course Home (`/api/course/home`), Mocks (`/api/mocks`), Lesson session (`/api/lesson/session`), `/course`, and `/lessons/<lessonId>` requests, and send `exam: <code>` on every Lesson-scoped mutation (`POST /api/tutor`, `POST /api/lesson/progress`, `POST /api/a2ui/rpc`, `PATCH /api/a2ui/surfaces/[surfaceId]/state`) so Shared Lessons never silently test another Course.
+- Target discovery reads only the named Exam's active release and selects registered Exam-specific benchmark turn sets or acceptance catalogs. Unknown Exams, missing Lesson/Topic Test/Mock Exam targets, or non-Architect Exams without a registered benchmark or acceptance set fail immediately rather than falling back silently.
 
 Each script issues Tutor requests sequentially and paces live request starts per identity. The server applies its rolling caps on turns and completion tokens and shared daily and monthly spend caps. A quota rejection or incomplete stream in the benchmark fails the gate. An interrupted run can consume part of the rolling quota. For a rerun, use a fresh benchmark pair or verify enough capacity has returned for both learners. The idle report records known quota rejection codes and retry delays alongside the health and session-resume results. Live idle wake uses at least 305 seconds. Keep test adapters disabled on the deployment and retain the redacted reports with the release evidence.
