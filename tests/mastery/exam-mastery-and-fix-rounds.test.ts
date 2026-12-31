@@ -2226,7 +2226,7 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
   });
 });
 
-describe('Pre-#219 legacy learner Fix Round index collision handling (pinned to 0001–0036)', () => {
+describe('Pre-#219 legacy learner Fix Round index collision handling (0037 excluded, 0038 included)', () => {
   let db: IsolatedTestDatabase;
   let pre0037MigrationsDir: string;
   let ccarKeys: Map<string, ItemKeyMeta>;
@@ -2241,7 +2241,7 @@ describe('Pre-#219 legacy learner Fix Round index collision handling (pinned to 
     const migrationsRoot = path.resolve(process.cwd(), 'migrations');
     pre0037MigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-208-pre-0037-'));
     const files = (await fs.readdir(migrationsRoot)).filter(
-      (name) => name.endsWith('.sql') && name <= '0036_exam_scoped_daily_recall.sql'
+      (name) => name.endsWith('.sql') && name !== '0037_drop_legacy_single_exam_keys.sql'
     );
     for (const name of files) {
       await fs.copyFile(path.join(migrationsRoot, name), path.join(pre0037MigrationsDir, name));
