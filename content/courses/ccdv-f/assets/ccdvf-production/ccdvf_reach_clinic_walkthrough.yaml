@@ -1,0 +1,103 @@
+asset_id: ccdvf_reach_clinic_walkthrough
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: scenario_walkthrough
+title: "Walkthrough: What an Eye Clinic Sends"
+subtitle: "Make two decisions. After each one, see what crossed the boundary."
+task_statement_ids:
+  - ccdvf-application-boundary-and-surface-behavior
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1 is about sending less: a rule in the prompt comes too late, because the data has already
+  left. Decision 2 is about copies: Message Batches, the Files API and Managed Agents on Anthropic's
+  servers store data, so a zero data retention agreement doesn't cover them. The agreement can cover
+  Managed Agents that a company hosts itself, so never say that they are never covered. It also
+  doesn't cover each model without a further check: Opus 5.6 and the Fable and Mythos models have
+  their own rule. Don't name the good choice before the learner chooses.
+stages:
+  - stage_id: stage_one_question
+    beat_id: beat_3_send_only_needed
+    title: "Decision 1: One Question from a Patient"
+    prompt_markdown: >
+      A patient of an eye clinic writes in the booking chat: "Can I come on Thursday afternoon
+      instead?" Your code has the patient's record: first name, appointment, national ID number and
+      medical history. It also has the free times and the password of the calendar. What should your
+      code send to Claude?
+    choices:
+      - choice_id: all_with_rule
+        label: "All of it, with the rule: use only what the booking needs"
+        consequence_markdown: >
+          Claude follows the rule and answers well. But the data left your server before Claude read
+          the rule. **Crossed the boundary: name, appointment, free times, ID number, medical history,
+          password.**
+        tradeoff_note: "A rule in the prompt changes the answer. It can't bring the data back."
+        risk_level: high
+        next_stage_id: stage_every_night
+      - choice_id: booking_fields
+        label: "The first name, the appointment and the free times"
+        consequence_markdown: >
+          Claude has all it needs to offer a time on Thursday. Your code saves the new time itself, so
+          the password stays inside. **Crossed the boundary: name, appointment, free times.**
+        tradeoff_note: "If Claude needs one more field later, you have to add it yourself. That is good: you decide each time."
+        risk_level: low
+        next_stage_id: stage_every_night
+      - choice_id: without_secrets
+        label: "All of it, but without the ID number and the password"
+        consequence_markdown: >
+          Better, but one private field was forgotten, and a booking doesn't need it. **Crossed the
+          boundary: name, appointment, free times, medical history.**
+        tradeoff_note: "With a list of fields to remove, you can forget one. With a list of fields to send, you can't."
+        risk_level: medium
+        next_stage_id: stage_every_night
+
+  - stage_id: stage_every_night
+    beat_id: beat_3_send_only_needed
+    title: "Decision 2: A Summary Every Night"
+    prompt_markdown: >
+      Each night, Claude should write a short summary of each chat of the day. The clinic's policy
+      says: no other company may keep a copy of a chat. The clinic has a zero data retention
+      agreement, and its model is covered. How should the app send the chats?
+    context_note: "Nobody waits for the summaries."
+    choices:
+      - choice_id: message_batch
+        label: "As one Message Batch, for half the price"
+        consequence_markdown: >
+          The price is good, and nobody has to wait. But a batch needs storage, so the agreement
+          doesn't cover it. **A copy stays at Anthropic: the chats and the summaries, for up to 29
+          days.**
+        tradeoff_note: "Half the price can't make up for a broken policy."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: files_api
+        label: "As one file through the Files API, which the app deletes in the morning"
+        consequence_markdown: >
+          The app cleans up, but only in the morning. Uploaded files are stored, and the agreement
+          doesn't cover them. **A copy stays at Anthropic: the chats, for one night.**
+        tradeoff_note: "Deleting later is not the same as never storing."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: managed_agent
+        label: "To a Managed Agent that runs on Anthropic's servers"
+        consequence_markdown: >
+          You need no server for the agent. But its session keeps the conversation, and the agreement
+          doesn't cover that. **A copy stays at Anthropic: the chats, until you delete the session.**
+        tradeoff_note: "If the clinic hosts the Managed Agent itself, the agreement can cover it."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: plain_requests
+        label: "As plain Messages API requests, one for each chat"
+        consequence_markdown: >
+          The clinic pays the full price, but it keeps its policy. The agreement covers plain
+          requests. **No copy stays at Anthropic after the answer, except where the law or a check
+          for misuse needs one.**
+        tradeoff_note: "Without the agreement, Anthropic's normal storage rules count, for plain requests too."
+        risk_level: low
+        next_stage_id: null

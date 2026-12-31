@@ -1,0 +1,52 @@
+asset_id: ccdvf_reach_quiz_2_twin
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: concept_check
+title: "Twin 2: Summer Rules at the Pool"
+check_id: chk_ccdvf_reach_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_rule_weight
+twin_of_asset_id: ccdvf_reach_quiz_2
+task_statement_ids:
+  - ccdvf-application-boundary-and-surface-behavior
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: no chat is open, and the rule counts from the first question of each new chat. So nothing has to be changed in the middle of a chat.
+prompt_markdown: >-
+  A swimming pool has a chat for visitors. Its app calls the Messages API with one of the newest Claude models. On Monday the summer rules start: children under 10 need an adult. You deploy the change on Sunday night, when no chat is open. The rule must count from the first question of each new chat, whatever a visitor says. Where do you put it?
+options:
+  - option_id: opt_m6y3s8kc
+    label: "In front of the visitor's first question, in the same `user` message"
+  - option_id: opt_z2d7n4wv
+    label: 'In a message with `role: "system"` that comes first in `messages`'
+  - option_id: opt_q8p5g9xh
+    label: "In the `system` field that the app sends with each request"
+  - option_id: opt_t4c9j6rb
+    label: "In the `CLAUDE.md` file of the repo that holds the app"
+server_only:
+  correct_option_ids:
+    - opt_q8p5g9xh
+  per_option_rationales:
+    opt_m6y3s8kc: "Then the rule counts as the visitor's own words, and a visitor can talk Claude out of it."
+    opt_z2d7n4wv: "This message is for later: it has to follow a user message. As the first entry in `messages`, it gets a 400 error."
+    opt_q8p5g9xh: "The rule counts from the start, so it belongs in the `system` field. No chat is open, so you change nothing in the middle of one."
+    opt_t4c9j6rb: "Claude Code reads this file. The app calls the Messages API, so Claude never gets it."
+  explanation_summary: 'A rule from the start belongs in the `system` field. The message with `role: "system"` is for a rule that comes up while a chat is open. Both have more weight than a user message.'
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mid-conversation-system-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/working-with-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

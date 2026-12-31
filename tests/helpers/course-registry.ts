@@ -73,7 +73,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 9: ccdvf-production, position 1
   //#cache# 'ccdvf-place-cache-marks',
   // Topic 9: ccdvf-production, position 4
-  //#reach# 'ccdvf-what-reaches-claude',
+  'ccdvf-what-reaches-claude',
   // Topic 9: ccdvf-production, position 5
   //#pin# 'ccdvf-pin-versions',
 ];

@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -85,35 +85,35 @@ differences: []
   #cache#   doc_slug: platform/prompt-caching-overview
   #cache#   checked_date: "2026-12-31"
 
-  #reach# - id: ccdvf-diff-mid-chat-system-message
-  #reach#   domain_id: ccdvf-d6
-  #reach#   exam_objective: ccdvf-prompt-revision
-  #reach#   situation: "Adding a rule mid-chat"
-  #reach#   exam_guide_says: "Placement is system or user."
-  #reach#   today_says: 'A later message can carry role: "system" on supported models.'
-  #reach#   lesson_id: ccdvf-what-reaches-claude
-  #reach#   lesson_title: "See what really reaches Claude"
-  #reach#   beat_id: beat_2_rule_weight
-  #reach#   step_number: 2
-  #reach#   doc_title: "Mid-conversation system messages"
-  #reach#   doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
-  #reach#   doc_slug: platform/mid-conversation-system-messages
-  #reach#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-mid-chat-system-message
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-prompt-revision
+    situation: "Adding a rule mid-chat"
+    exam_guide_says: "Placement is system or user."
+    today_says: 'A later message can carry role: "system" on supported models.'
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_2_rule_weight
+    step_number: 2
+    doc_title: "Mid-conversation system messages"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
+    doc_slug: platform/mid-conversation-system-messages
+    checked_date: "2026-12-31"
 
-  #reach# - id: ccdvf-diff-bare-mode-default
-  #reach#   domain_id: ccdvf-d2
-  #reach#   exam_objective: ccdvf-configuration-and-sdlc-integration
-  #reach#   situation: "Running Claude in CI"
-  #reach#   exam_guide_says: "CI integration, without naming flags."
-  #reach#   today_says: "--bare skips CLAUDE.md and hooks. It will become the default for -p."
-  #reach#   lesson_id: ccdvf-what-reaches-claude
-  #reach#   lesson_title: "See what really reaches Claude"
-  #reach#   beat_id: beat_4_change_to_ci
-  #reach#   step_number: 4
-  #reach#   doc_title: "Run Claude Code programmatically"
-  #reach#   doc_url: https://code.claude.com/docs/en/headless
-  #reach#   doc_slug: claude-code/headless
-  #reach#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-bare-mode-default
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-configuration-and-sdlc-integration
+    situation: "Running Claude in CI"
+    exam_guide_says: "CI integration, without naming flags."
+    today_says: "--bare skips CLAUDE.md and hooks. It will become the default for -p."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_title: "Run Claude Code programmatically"
+    doc_url: https://code.claude.com/docs/en/headless
+    doc_slug: claude-code/headless
+    checked_date: "2026-12-31"
 
   #pin# - id: ccdvf-diff-dateless-model-id
   #pin#   domain_id: ccdvf-d2

@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -136,14 +136,14 @@ entries: []
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
-  #reach# - id: ccdvf-word-application-boundary
-  #reach#   word: "application boundary"
-  #reach#   plain_sentence: "What leaves your app and what stays inside."
-  #reach#   lesson_id: ccdvf-what-reaches-claude
-  #reach#   lesson_title: "See what really reaches Claude"
-  #reach#   beat_id: beat_3_send_only_needed
-  #reach#   step_number: 3
-  #reach#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  - id: ccdvf-word-application-boundary
+    word: "application boundary"
+    plain_sentence: "What leaves your app and what stays inside."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_3_send_only_needed
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
 
   #cache# - id: ccdvf-word-breakpoint
   #cache#   word: "breakpoint"
@@ -163,23 +163,23 @@ entries: []
   #cache#   step_number: 1
   #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
-  #reach# - id: ccdvf-word-ci-integration
-  #reach#   word: "CI integration"
-  #reach#   plain_sentence: "Claude Code runs in your pipeline with nobody there."
-  #reach#   lesson_id: ccdvf-what-reaches-claude
-  #reach#   lesson_title: "See what really reaches Claude"
-  #reach#   beat_id: beat_4_change_to_ci
-  #reach#   step_number: 4
-  #reach#   doc_url: https://code.claude.com/docs/en/github-actions
+  - id: ccdvf-word-ci-integration
+    word: "CI integration"
+    plain_sentence: "Claude Code runs in your pipeline with nobody there."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/github-actions
 
-  #reach# - id: ccdvf-word-headless-and-streaming-modes
-  #reach#   word: "headless and streaming modes"
-  #reach#   plain_sentence: "claude -p, and its output line by line."
-  #reach#   lesson_id: ccdvf-what-reaches-claude
-  #reach#   lesson_title: "See what really reaches Claude"
-  #reach#   beat_id: beat_4_change_to_ci
-  #reach#   step_number: 4
-  #reach#   doc_url: https://code.claude.com/docs/en/headless
+  - id: ccdvf-word-headless-and-streaming-modes
+    word: "headless and streaming modes"
+    plain_sentence: "claude -p, and its output line by line."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/headless
 
   #pin# - id: ccdvf-word-model-version-pinning
   #pin#   word: "model version pinning"
@@ -235,13 +235,13 @@ entries: []
   #cache#   step_number: 2
   #cache#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
-  #reach# - id: ccdvf-word-system-versus-user-placement
-  #reach#   word: "system-versus-user placement"
-  #reach#   plain_sentence: "A rule in the system prompt or in a user message."
-  #reach#   lesson_id: ccdvf-what-reaches-claude
-  #reach#   lesson_title: "See what really reaches Claude"
-  #reach#   beat_id: beat_2_rule_weight
-  #reach#   step_number: 2
-  #reach#   doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
+  - id: ccdvf-word-system-versus-user-placement
+    word: "system-versus-user placement"
+    plain_sentence: "A rule in the system prompt or in a user message."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_2_rule_weight
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
