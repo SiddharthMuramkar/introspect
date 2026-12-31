@@ -322,6 +322,7 @@ describe('Developer Foundations contract (#232)', () => {
       shortName: 'Developer – Foundations',
       fullName: 'Claude Certified Developer – Foundations',
       blueprintLabel: 'CCDV-F v1.1',
+      homeDescription: 'Build apps and agents with the Claude API. Starts from zero.',
       prerequisiteExamCode: null,
       guestLessonId: 'topic-1-1-lesson-1',
       guide: {
@@ -331,6 +332,10 @@ describe('Developer Foundations contract (#232)', () => {
         checkedDate: '2026-12-27',
       },
       feeUsd: 125,
+      // No official page confirms the languages yet, so About the exam leaves the sentence out.
+      verifiedLanguages: [],
+      unscoredQuestions: 10,
+      overviewExclusions: [],
       coldBaselineFormIds: [],
       examWordPatterns: [],
       sampleFingerprintCount: 3,
@@ -352,6 +357,10 @@ describe('Developer Foundations contract (#232)', () => {
     expect(
       contract.examDomains.map((d) => [d.domainId, d.title, d.weightPercent, d.barLabel, d.plainLabel])
     ).toEqual(DOMAINS);
+    // The area strip and "Scores by exam area" (#224) read the same two lines of the spec.
+    expect(contract.examDomains.map((d) => [d.shortLabel, d.plainLine])).toEqual(
+      DOMAINS.map(([, , , barLabel, plainLabel]) => [barLabel, plainLabel])
+    );
     expect(contract.examDomains.reduce((sum, d) => sum + d.weightPercent, 0)).toBe(100);
     expect(
       contract.taskStatements.map((t) => [t.taskStatementId, t.domainId, t.title, t.learner_label])
