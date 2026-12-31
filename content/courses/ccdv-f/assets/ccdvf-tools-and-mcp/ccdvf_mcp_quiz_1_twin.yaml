@@ -1,0 +1,51 @@
+asset_id: ccdvf_mcp_quiz_1_twin
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "Twin 1: Opening hours that never arrive"
+check_id: chk_ccdvf_mcp_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_who_starts_it
+twin_of_asset_id: ccdvf_mcp_quiz_1
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/server-concepts"
+    scope_constraint: standard
+tutor_notes: >-
+  Here the team owns the server and doesn't want a client of its own, so a tool is the answer.
+  In Quiz 1, the server couldn't be changed.
+prompt_markdown: >-
+  A museum runs its own public MCP server. The opening hours are a resource, `museum://hours`.
+  The museum's website uses the MCP connector, so Claude never sees them. The team can change
+  the server, but it doesn't want to build an MCP client into the website. What should it do?
+options:
+  - option_id: opt_6227qps4
+    label: "Read the resource with an MCP client in the website, and add its text to each request"
+  - option_id: opt_c99f6zjp
+    label: "Turn the opening hours into a prompt on the server"
+  - option_id: opt_q2neger6
+    label: "Offer the opening hours through a tool on the server"
+  - option_id: opt_xzznmd6q
+    label: "Add `museum://hours` as a second server in `mcp_servers`"
+server_only:
+  correct_option_ids:
+    - opt_q2neger6
+  per_option_rationales:
+    opt_6227qps4: "This works in general, but the team doesn't want to build a client."
+    opt_c99f6zjp: "The MCP connector doesn't bring prompts either. It brings only tools."
+    opt_q2neger6: "The MCP connector brings tools, so Claude sees the new tool and calls it when a visitor asks about the hours."
+    opt_xzznmd6q: "`mcp_servers` takes the `https://` address of a server. A resource isn't a server."
+  explanation_summary: >-
+    The MCP connector brings only tools. If the server is yours, offer the data through a tool.
+    If you can't change the server, read the resource with your own MCP client.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mcp-connector"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/server-concepts"
+      scope_constraint: standard

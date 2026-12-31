@@ -1,0 +1,52 @@
+asset_id: ccdvf_mcp_quiz_2
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "Quiz 2: Orders that disappear"
+check_id: chk_ccdvf_mcp_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_host_the_server
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/streamable-http"
+    scope_constraint: standard
+tutor_notes: >-
+  Two things break the order: another copy answers, and a release empties the memory. Only an ID
+  plus a shared store solves both.
+prompt_markdown: >-
+  A bakery's order server runs as two copies behind a load balancer. The MCP connector calls
+  `start_order` and then `add_item`. Each copy keeps open orders in its memory. Often,
+  `add_item` answers "order not found", and each new release restarts both copies. Which change
+  solves this for good?
+options:
+  - option_id: opt_285yymrw
+    label: "Run only one copy, so that every call reaches the same memory"
+  - option_id: opt_73z7qe9f
+    label: "Start the server over `stdio`, so that it keeps running between two calls"
+  - option_id: opt_s58paymg
+    label: "Set a rule in the load balancer that sends all calls of one customer to the same copy, so that it finds the order again"
+  - option_id: opt_nm7xgjwp
+    label: "Save orders in a shared database under an ID that `start_order` returns and `add_item` takes back"
+server_only:
+  correct_option_ids:
+    - opt_nm7xgjwp
+  per_option_rationales:
+    opt_285yymrw: "The second copy is no longer a problem, but the next release still empties the memory."
+    opt_73z7qe9f: "The MCP connector needs a public address. It can't start a program on your computer."
+    opt_s58paymg: "A release still empties the memory of that copy. And the calls come from Anthropic's computers, so the load balancer can hardly tell the customers apart."
+    opt_nm7xgjwp: "Each call brings the ID, and any copy can look the order up in the database, also after a release."
+  explanation_summary: >-
+    MCP doesn't link a call to the one before it. If a server has to keep something, a tool
+    returns an ID, later calls send it back, and the data sits in a store that every copy can
+    read.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/streamable-http"
+      scope_constraint: standard

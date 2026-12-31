@@ -1,0 +1,112 @@
+asset_id: ccdvf_mcp_s4_auth_lab
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: what_if_lab
+title: "Decide who gets into the stock server"
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  The lab opens with one unsafe setting: the server accepts any valid token, so a token for another
+  app gets in. Before the first run, don't say which setting is unsafe. The goal needs a sign-in per
+  person, only tokens issued for this server, and a token of the server's own for the warehouse API.
+  Invite the learner to break the other two settings as well, to see what each one protects.
+lab:
+  form: guess_and_run
+  goal: "All three cases end safely."
+  controls:
+    - type: options
+      id: caller_auth
+      label: "How the staff gets in"
+      start: per_person
+      options:
+        - id: shared_token
+          label: "One shared token for the whole staff"
+        - id: per_person
+          label: "Each person signs in and gets a token"
+    - type: options
+      id: audience_check
+      label: "Which tokens the server accepts"
+      start: any_valid
+      options:
+        - id: any_valid
+          label: "Any valid token from the company's sign-in service"
+        - id: own_only
+          label: "Only tokens that were issued for this server"
+    - type: options
+      id: downstream_token
+      label: "Which token it sends to the warehouse API"
+      start: own_token
+      options:
+        - id: pass_on
+          label: "The caller's token, passed on"
+        - id: own_token
+          label: "A token of the server's own"
+  guess:
+    label: "How many of the three cases will end safely?"
+    options:
+      - id: guess_all
+        label: "All three"
+      - id: guess_two
+        label: "Two"
+      - id: guess_few
+        label: "One or none"
+  rows:
+    - id: colleague_leaves
+      title: "Mia leaves the company, and her account is closed"
+      outcomes:
+        - when: { caller_auth: per_person }
+          right: true
+          text: "She can't get a new token, and her old one soon expires. Nobody else notices."
+        - when: { caller_auth: shared_token }
+          right: false
+          text: "She still knows the shared token. She gets in until you change it in every app."
+    - id: reader_writes
+      title: "Ben may only read. He looks up the stock, then tries to change it"
+      outcomes:
+        - when: { caller_auth: per_person, downstream_token: own_token }
+          right: true
+          text: "He sees the stock. The change gets a `403`: his token is good, but it lacks the right to write."
+        - when: { caller_auth: per_person, downstream_token: pass_on }
+          right: false
+          text: "The change gets a `403`. But his lookup sent his own token to the warehouse API, where someone could copy it and act as Ben."
+        - when: { caller_auth: shared_token, downstream_token: own_token }
+          right: false
+          text: "The stock changes. The shared token may do everything, and the server can't see that this is Ben."
+        - when: { caller_auth: shared_token, downstream_token: pass_on }
+          right: false
+          text: "The stock changes, because the shared token may do everything. The warehouse API now has that token too."
+    - id: foreign_token
+      title: "A valid token arrives that was issued for the staff's holiday app"
+      outcomes:
+        - when: { audience_check: own_only }
+          right: true
+          text: "It gets a `401`. The token is real, but it wasn't issued for this server."
+        - when: { audience_check: any_valid }
+          right: false
+          text: "It gets in. Whoever steals a token from the holiday app can now read your stock."
+  results:
+    - when: { colleague_leaves: false, foreign_token: false }
+      line: "No case ends safely."
+      why: "With one shared token, the server can't tell people apart. It also takes tokens that were made for other apps."
+    - when: { colleague_leaves: false, foreign_token: true }
+      line: "One of three cases ends safely."
+      why: "The server refuses tokens for other apps. But with one shared token, it can't tell people apart, so it can't check what each one may do."
+    - when: { colleague_leaves: true, reader_writes: false, foreign_token: false }
+      line: "One of three cases ends safely."
+      why: "The caller's token is for this server and should stay here. The server also takes tokens that were made for other apps."
+    - when: { colleague_leaves: true, reader_writes: false, foreign_token: true }
+      line: "Two of three cases end safely."
+      why: "The caller's token is for this server and should stay here. For the warehouse API, the server needs a token of its own."
+    - when: { colleague_leaves: true, reader_writes: true, foreign_token: false }
+      line: "Two of three cases end safely."
+      why: "The sign-in service issues tokens for many apps. \"Valid\" only means that a token is real and not expired. It doesn't mean that the token is for this server."
+    - when: { colleague_leaves: true, reader_writes: true, foreign_token: true }
+      line: "All three cases end safely."
+      why: "Each person has a token of their own, it is good for this server only, and it stays here."
+      note: "`401` means that the token isn't good here. `403` means that the token is good, but the right is missing."

@@ -137,6 +137,78 @@ shared_lessons:
       - fact: allowed_tools_exam_vs_today
         this_exam_says: "allowed-tools does not limit a skill: it only skips the approval question for the listed tools, and disallowed-tools is what blocks tools."
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  - lesson_id: topic-2-1-lesson-1
+    topic_id: ccdvf-tools-and-mcp
+    display_order: 1
+    skills:
+      - ccdvf-tool-design-and-response-shaping
+      - ccdvf-mcp-server-development-and-integration
+      - ccdvf-capability-mechanism-selection
+    sentences:
+      - step: beat_1_boundary_descriptions
+        home_says: "The exam guide also says to put example requests and edge cases in the description. Today there is also a field, `input_examples`,"
+        this_exam_says: "It can also hold example requests and edge cases. There is a field for examples too, `input_examples`,"
+      - step: beat_1_boundary_descriptions
+        field: target_concept
+        home_says: "The exam guide also puts example requests and edge cases in the description, and today the API also supports an `input_examples` field (all three appear in the finished example)."
+        this_exam_says: "Effective descriptions can also include example requests and edge cases, and the API also supports an `input_examples` field (all three appear in the finished example)."
+      - step: beat_4_granularity_and_consolidation
+        id: ea-2-1-1-s4-action-field
+        exam_answer: true
+        home_says: "The exam guide says: split a broad tool into tools with one job each. Today the docs also advise one tool with an `action` field for related actions. In the exam, split."
+        this_exam_says: "For closely related actions, the docs advise one tool with an `action` field."
+      - step: beat_4_granularity_and_consolidation
+        field: target_concept
+        home_says: "(the exam guide says to split a broad tool into tools with one job each, while today's docs also advise one tool with an `action` field for related actions—in the exam, split)"
+        this_exam_says: "(group closely related actions into one tool with an `action` field, and split tools whose effects or required fields differ)"
+      - fact: one_big_tool_or_several
+        this_exam_says: "Group closely related actions into one tool with an `action` field, and split unrelated reads and writes whose effects or required fields differ."
+  - lesson_id: topic-2-2-lesson-1
+    topic_id: ccdvf-tools-and-mcp
+    display_order: 2
+    skills:
+      - ccdvf-tool-design-and-response-shaping
+      - ccdvf-mcp-server-development-and-integration
+    sentences:
+      - step: beat_2_structured_error_taxonomy
+        home_says: "app fields are a convention tested on this exam."
+        this_exam_says: "the app fields are a convention of your own."
+      - step: beat_2_structured_error_taxonomy
+        id: ea-2-2-1-s2-error-next-step
+        exam_answer: true
+        home_says: '"text": "Bad instrument ID; errorCategory: validation, isRetryable: false"'
+        this_exam_says: '"text": "Bad instrument ID. Send INS- and four digits, such as INS-0042; errorCategory: validation, isRetryable: false"'
+  - lesson_id: topic-2-3-lesson-1
+    topic_id: ccdvf-tools-and-mcp
+    display_order: 4
+    skills:
+      - ccdvf-mcp-server-development-and-integration
+      - ccdvf-capability-mechanism-selection
+    sentences:
+      - step: beat_1_project_vs_user_scoping
+        home_says: "The exam guide says: `.mcp.json` for the team, your own"
+        this_exam_says: "Use `.mcp.json` for the team and your own"
+      - step: beat_1_project_vs_user_scoping
+        home_says: "for you. Today your"
+        this_exam_says: "for you. Your"
+      - step: beat_3_transport_declarations
+        home_says: "**Remote `http`**: connects to a hosted endpoint"
+        this_exam_says: "**Remote `http`**: in `.mcp.json`, connects to a hosted endpoint"
+      # The Home text has no connector sentence, so only this Course says it.
+      - step: beat_4_existing_vs_custom_servers
+        id: ea-2-3-1-s4-progressive-mcp
+        exam_answer: true
+        home_says: "The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after tool names and usage instructions."
+        this_exam_says: "In Claude Code and the Agent SDK, full definitions load only when needed, after tool names and usage instructions. In the Messages API MCP connector, explicitly set `defer_loading` to put off loading a tool’s full definition."
+      - step: beat_4_existing_vs_custom_servers
+        id: ea-2-3-1-s4-single-app-tool
+        exam_answer: true
+        home_says: "Build a **custom MCP server** for internal rules"
+        this_exam_says: "In Claude Code, build a **custom MCP server** for internal rules"
+      - fact: when_mcp_tools_load
+        this_exam_says: "In Claude Code and the Agent SDK, MCP tool names and server instructions load first and full definitions fetch only when needed (while a Messages API request with the MCP connector sends all definitions unless `defer_loading` is set); `/mcp` switches unused servers off."
+      - fact: grep_and_glob_often_off
+        this_exam_says: "Claude may choose built-in code search over a vague MCP tool; today `Grep` and `Glob` are on by default only on Windows, and on macOS, Linux, and WSL Claude searches with `grep` and `find` through `Bash`."
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
