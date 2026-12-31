@@ -1,0 +1,116 @@
+asset_id: ccdvf_make_rule_hold_sdk_config_lab
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: what_if_lab
+title: "A reviewer that may only read"
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/claude-code-features"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  The reviewer runs with permissionMode acceptEdits, so a file edit needs nobody's yes. The lab
+  opens with one thing wrong: allowedTools approves Read and Grep in advance but leaves Edit, Write
+  and Bash in place. The project's hook logs each file that Claude reads. An empty settingSources
+  list loads no user, project or local settings, so that hook is missing without an error. Managed
+  policy settings are read either way. A run that hits maxTurns ends with the result subtype
+  error_max_turns. Ask the learner what each option adds, removes or loads. Don't name the winning
+  settings before the learner has tried others.
+lab:
+  form: guess_and_run
+  goal: "Choose the options for an agent that reviews the code of a florist's website each night. Make all three checks pass."
+  controls:
+    - type: options
+      id: tools_setting
+      label: "Tools"
+      one_row: true
+      start: allowed_only
+      options:
+        - { id: none, label: "Leave both tool lists out" }
+        - { id: allowed_only, label: "`allowedTools: [\"Read\", \"Grep\"]`" }
+        - { id: tools_list, label: "`tools: [\"Read\", \"Grep\"]`" }
+    - type: options
+      id: setting_sources
+      label: "Settings files"
+      one_row: true
+      start: omitted
+      options:
+        - { id: omitted, label: "Leave `settingSources` out" }
+        - { id: empty, label: "`settingSources: []`" }
+    - type: options
+      id: max_turns
+      label: "Turns"
+      one_row: true
+      start: cap_20
+      options:
+        - { id: omitted, label: "Leave `maxTurns` out" }
+        - { id: cap_20, label: "`maxTurns: 20`" }
+  guess:
+    label: "How many of the three checks will pass?"
+    options:
+      - { id: all_three, label: "All 3 pass" }
+      - { id: two, label: "2 of 3 pass" }
+      - { id: fewer, label: "0 or 1 pass" }
+  rows:
+    - id: no_file_changed
+      title: "No file was changed"
+      outcomes:
+        - when: { tools_setting: none }
+          right: false
+          text: "Claude corrected a typo in the code. It has all the usual tools, and `acceptEdits` says yes to an edit."
+        - when: { tools_setting: allowed_only }
+          right: false
+          text: "Claude corrected a typo in the code. `Edit` isn't on the list, but it's still there, and `acceptEdits` says yes to it."
+        - when: { tools_setting: tools_list }
+          right: true
+          text: "Claude reported a typo in the code. It has no tool that could correct it."
+    - id: project_hook_ran
+      title: "The project's hook wrote its log"
+      outcomes:
+        - when: { setting_sources: omitted }
+          right: true
+          text: "The log names each file that Claude read. The hook came with the project's `.claude/settings.json`."
+        - when: { setting_sources: empty }
+          right: false
+          text: "There is no log. The hook is in the project's `.claude/settings.json`, but the agent never loaded that file."
+    - id: loop_stops_with_subtype
+      title: "A review that goes in circles stops, and your code sees why"
+      outcomes:
+        - when: { max_turns: cap_20 }
+          right: true
+          text: "It stops after 20 turns, and the `subtype` of the result is `error_max_turns`."
+        - when: { max_turns: omitted }
+          right: false
+          text: "Claude reads the same three files again and again. Nothing tells it to stop."
+  results:
+    - when: { no_file_changed: false, project_hook_ran: false, loop_stops_with_subtype: false }
+      line: "0 of 3 checks passed."
+      why: "The reviewer can edit, nobody loaded the hook, and nothing ends a review that goes in circles."
+    - when: { no_file_changed: false, project_hook_ran: false, loop_stops_with_subtype: true }
+      line: "1 of 3 checks passed."
+      why: "The turn limit works. But the reviewer can edit, and the hook that should log its work was never loaded."
+    - when: { no_file_changed: false, project_hook_ran: true, loop_stops_with_subtype: false }
+      line: "1 of 3 checks passed."
+      why: "The hook works. But the reviewer can edit, and nothing ends a review that goes in circles."
+    - when: { no_file_changed: true, project_hook_ran: false, loop_stops_with_subtype: false }
+      line: "1 of 3 checks passed."
+      why: "The reviewer can only read. But nobody loaded the hook, and nothing ends a review that goes in circles."
+    - when: { no_file_changed: false, project_hook_ran: true, loop_stops_with_subtype: true }
+      line: "2 of 3 checks passed."
+      why: "The hook and the turn limit work. But a yes in advance is not a limit: the reviewer can still use the other tools."
+    - when: { no_file_changed: true, project_hook_ran: false, loop_stops_with_subtype: true }
+      line: "2 of 3 checks passed."
+      why: "An empty list means: load none of these settings files. So the hook is missing, and no error tells you."
+    - when: { no_file_changed: true, project_hook_ran: true, loop_stops_with_subtype: false }
+      line: "2 of 3 checks passed."
+      why: "Most nights look fine. But on the night when Claude goes in circles, nobody has set an end."
+    - when: { no_file_changed: true, project_hook_ran: true, loop_stops_with_subtype: true }
+      line: "All 3 checks passed."
+      why: "Claude has only tools that read, the project's hook is loaded, and the limit ends a review that goes in circles."
+      note: "On your computer, your own settings load too. To load the project's settings only, write `settingSources: [\"project\"]`."

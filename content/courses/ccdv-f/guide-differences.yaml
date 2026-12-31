@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -68,65 +68,65 @@ differences: []
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
-  #rule# - id: ccdvf-diff-stop-hook-limits
-  #rule#   domain_id: ccdvf-d1
-  #rule#   exam_objective: ccdvf-agent-sdk-construction-and-hooks
-  #rule#   situation: "Stopping an early finish"
-  #rule#   exam_guide_says: "Hooks make required actions deterministic."
-  #rule#   today_says: "Stop hooks ignore onFailure, and Claude Code overrides them after eight blocks in a row. Check after the run."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_2_stop_before_finish
-  #rule#   step_number: 2
-  #rule#   doc_title: "Hooks reference"
-  #rule#   doc_url: https://code.claude.com/docs/en/hooks
-  #rule#   doc_slug: claude-code/hooks
-  #rule#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-stop-hook-limits
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-agent-sdk-construction-and-hooks
+    situation: "Stopping an early finish"
+    exam_guide_says: "Hooks make required actions deterministic."
+    today_says: "Stop hooks ignore onFailure, and Claude Code overrides them after eight blocks in a row. Check after the run."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_title: "Hooks reference"
+    doc_url: https://code.claude.com/docs/en/hooks
+    doc_slug: claude-code/hooks
+    checked_date: "2026-12-31"
 
-  #rule# - id: ccdvf-diff-model-decides-in-hook
-  #rule#   domain_id: ccdvf-d1
-  #rule#   exam_objective: ccdvf-agent-sdk-construction-and-hooks
-  #rule#   situation: "Asking a model in a hook"
-  #rule#   exam_guide_says: "Hooks make required actions deterministic."
-  #rule#   today_says: "Prompt and agent hooks can vary. Use a script to enforce a rule."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_2_stop_before_finish
-  #rule#   step_number: 2
-  #rule#   doc_title: "Best practices for Claude Code"
-  #rule#   doc_url: https://code.claude.com/docs/en/best-practices
-  #rule#   doc_slug: claude-code/best-practices
-  #rule#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-model-decides-in-hook
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-agent-sdk-construction-and-hooks
+    situation: "Asking a model in a hook"
+    exam_guide_says: "Hooks make required actions deterministic."
+    today_says: "Prompt and agent hooks can vary. Use a script to enforce a rule."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_title: "Best practices for Claude Code"
+    doc_url: https://code.claude.com/docs/en/best-practices
+    doc_slug: claude-code/best-practices
+    checked_date: "2026-12-31"
 
-  #rule# - id: ccdvf-diff-failed-hook
-  #rule#   domain_id: ccdvf-d1
-  #rule#   exam_objective: ccdvf-agent-sdk-construction-and-hooks
-  #rule#   situation: "A hook crashes"
-  #rule#   exam_guide_says: "Hooks make required actions deterministic."
-  #rule#   today_says: 'The action still runs on most events, unless onFailure is "block".'
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_3_clear_guard_answer
-  #rule#   step_number: 3
-  #rule#   doc_title: "Intercept and control agent behavior with hooks"
-  #rule#   doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
-  #rule#   doc_slug: agent-sdk/hooks
-  #rule#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-failed-hook
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-agent-sdk-construction-and-hooks
+    situation: "A hook crashes"
+    exam_guide_says: "Hooks make required actions deterministic."
+    today_says: 'The action still runs on most events, unless onFailure is "block".'
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_3_clear_guard_answer
+    step_number: 3
+    doc_title: "Intercept and control agent behavior with hooks"
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
+    doc_slug: agent-sdk/hooks
+    checked_date: "2026-12-31"
 
-  #rule# - id: ccdvf-diff-messages-api-approval
-  #rule#   domain_id: ccdvf-d8
-  #rule#   exam_objective: ccdvf-tool-design-and-response-shaping
-  #rule#   situation: "Asking a person first"
-  #rule#   exam_guide_says: "Choose an approval pattern."
-  #rule#   today_says: "The Messages API has no approval setting. Pause your own loop, not the tool runner."
-  #rule#   lesson_id: ccdvf-make-a-rule-hold
-  #rule#   lesson_title: "Test that your hook really stops the agent"
-  #rule#   beat_id: beat_4_guard_custom_loop
-  #rule#   step_number: 4
-  #rule#   doc_title: "Tool runner (SDK)"
-  #rule#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
-  #rule#   doc_slug: platform/tool-runner
-  #rule#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-messages-api-approval
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-tool-design-and-response-shaping
+    situation: "Asking a person first"
+    exam_guide_says: "Choose an approval pattern."
+    today_says: "The Messages API has no approval setting. Pause your own loop, not the tool runner."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_4_guard_custom_loop
+    step_number: 4
+    doc_title: "Tool runner (SDK)"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
+    doc_slug: platform/tool-runner
+    checked_date: "2026-12-31"
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
