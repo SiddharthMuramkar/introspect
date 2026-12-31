@@ -171,7 +171,6 @@ teaching_beats:
     asset_ids:
       - ccdvf_docs_passages_walkthrough
     pinned_source_refs:
-      - "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
       - "platform/search-results#general-best-practices"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
@@ -210,9 +209,8 @@ teaching_beats:
     asset_ids:
       - ccdvf_docs_send_search_lookup_lab
     pinned_source_refs:
-      - "anthropic-research/contextual-retrieval#a-note-on-simply-using-a-longer-prompt"
-      - "platform/prompt-caching-overview#how-prompt-caching-works"
-      - "platform/customer-support-chat#integrate-real-time-data-with-tool-use"
+      - "platform/search-results#general-best-practices"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Send all, search, or look it up"
       explain: |
