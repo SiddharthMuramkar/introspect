@@ -20,11 +20,25 @@ import {
 } from '@/lib/course/exam-urls';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { buildAttemptPageMetadata } from '@/lib/course/page-metadata';
 import { findDebriefSessionForLearnerAndAttempt } from '@/lib/debrief';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Results' };
+
+export async function generateMetadata(props: {
+  params: Promise<{ attemptId: string }>;
+}): Promise<Metadata> {
+  try {
+    const { attemptId } = await props.params;
+    return await buildAttemptPageMetadata({
+      baseTitle: 'Results',
+      attemptId,
+    });
+  } catch {
+    return { title: 'Results' };
+  }
+}
 
 /**
  * Deterministic $0 Assessment Results route.

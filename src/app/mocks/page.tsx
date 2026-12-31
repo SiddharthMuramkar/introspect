@@ -15,10 +15,19 @@ import {
   signedOutSignInRedirectHref,
 } from '@/lib/course/exam-urls';
 import { getDbPool } from '@/lib/db/pool';
+import { buildSignedInMultiExamPageMetadata } from '@/lib/course/page-metadata';
 import { getMockExamsIndexForLearner } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Mock exams' };
+
+export async function generateMetadata(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  return buildSignedInMultiExamPageMetadata({
+    baseTitle: 'Mock exams',
+    searchParams: props?.searchParams,
+  });
+}
 
 function readExamQueryParam(
   sp: Record<string, string | string[] | undefined> | undefined

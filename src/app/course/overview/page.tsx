@@ -20,6 +20,7 @@ import { getCourseOutline, getExamWords, getGuideDifferences } from '@/lib/conte
 import { shouldShowExamParam, topicHref } from '@/lib/course/exam-urls';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { buildAboutExamPageMetadata } from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
 import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
@@ -30,11 +31,14 @@ import {
 } from '@/components/course/CourseOverviewView';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'About the exam',
-  description:
-    'Format, passing score, domain weights, all 30 exam objectives, eligibility, fees, and booking details for the Claude Certified Architect – Foundations exam.',
-};
+
+export async function generateMetadata(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  return buildAboutExamPageMetadata({
+    searchParams: props?.searchParams,
+  });
+}
 
 function readExamQueryParam(
   sp: Record<string, string | string[] | undefined> | undefined

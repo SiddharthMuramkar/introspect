@@ -29,6 +29,7 @@ import {
   signedOutSignInRedirectHref,
 } from '@/lib/course/exam-urls';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { formatExamPageTitle } from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { isNeonOutageError } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
@@ -117,7 +118,13 @@ const loadLessonTitleForMetadata = cache(
           const lesson = await getPublicLesson(pool, lessonId, eligibility.exam.releaseId);
           if (!lesson) return null;
           const displayTitle = formatLearnerTitle(lesson.title, lesson.learnerTitle);
-          return displayTitle || null;
+          return displayTitle
+            ? formatExamPageTitle(
+                displayTitle,
+                eligibility.exam.contract.shortName,
+                eligibility.openExams.length
+              )
+            : null;
         }
 
         const [openCourses, lessonMeta] = await Promise.all([
@@ -135,7 +142,13 @@ const loadLessonTitleForMetadata = cache(
         const lesson = await getPublicLesson(pool, lessonId, resolved.exam.releaseId);
         if (!lesson) return null;
         const displayTitle = formatLearnerTitle(lesson.title, lesson.learnerTitle);
-        return displayTitle || null;
+        return displayTitle
+          ? formatExamPageTitle(
+              displayTitle,
+              resolved.exam.contract.shortName,
+              openCourses.length
+            )
+          : null;
       });
     } catch (err) {
       if (isNeonOutageError(err)) {
@@ -150,17 +163,17 @@ export async function generateMetadata(props: {
   params: Promise<{ lessonId: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  const [{ lessonId }, sp] = await Promise.all([
-    props.params,
-    props.searchParams ? props.searchParams : Promise.resolve(undefined),
-  ]);
-  const learner = await getCurrentLearner();
-  if (!learner && !isStaticGuestLessonCandidate(lessonId)) {
+  try {
+    const [{ lessonId }, sp] = await Promise.all([
+      props.params,
+      props.searchParams ? props.searchParams : Promise.resolve(undefined),
+    ]);
+    const requestedExam = readExamQueryParam(sp);
+    const title = await loadLessonTitleForMetadata(lessonId, requestedExam);
+    return { title: title ?? 'Lesson' };
+  } catch {
     return { title: 'Lesson' };
   }
-  const requestedExam = readExamQueryParam(sp);
-  const title = await loadLessonTitleForMetadata(lessonId, requestedExam);
-  return { title: title ?? 'Lesson' };
 }
 
 export default async function LessonPage(props: {

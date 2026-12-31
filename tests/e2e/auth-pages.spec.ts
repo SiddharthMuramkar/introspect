@@ -165,7 +165,7 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
       '/favicon.ico',
       '/icon.svg',
       '/apple-icon.png',
-      '/opengraph-image.png',
+      '/opengraph-image',
       '/robots.txt',
       '/sitemap.xml',
     ]) {

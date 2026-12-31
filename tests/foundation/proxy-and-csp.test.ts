@@ -128,10 +128,12 @@ describe('src/proxy.ts matcher, nonce CSP, Cache-Control/Vary, and X-Robots-Tag'
     vi.unstubAllEnvs();
   });
 
-  it('excludes /api/health and exact /favicon.ico while still matching /faviconXico/anything', () => {
+  it('excludes /api/health, /opengraph-image, and exact /favicon.ico while still matching /faviconXico/anything and /opengraph-image/other', () => {
     const matcherRe = new RegExp(`^${proxyConfig.matcher[0]}$`);
     expect(matcherRe.test('/api/health')).toBe(false);
     expect(matcherRe.test('/api/health/')).toBe(false);
+    expect(matcherRe.test('/opengraph-image')).toBe(false);
+    expect(matcherRe.test('/opengraph-image/other')).toBe(true);
     expect(matcherRe.test('/favicon.ico')).toBe(false);
     expect(matcherRe.test('/faviconXico/anything')).toBe(true);
     expect(matcherRe.test('/api/lesson/drafts')).toBe(true);
@@ -258,7 +260,7 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     expect(getSiteUrl().href).toBe('https://custom.example.org/');
   });
 
-  it('robots.ts and sitemap.ts are force-dynamic, block previews, disallow internal/auth/lesson routes, and gate /sign-up on AUTH_SIGN_UP_ENABLED', () => {
+  it('robots.ts and sitemap.ts are force-dynamic, block previews, disallow internal/auth/lesson routes, and gate /sign-up on AUTH_SIGN_UP_ENABLED', async () => {
     expect((robotsModule as { dynamic?: string }).dynamic).toBe('force-dynamic');
     expect((sitemapModule as { dynamic?: string }).dynamic).toBe('force-dynamic');
 
@@ -267,7 +269,7 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     // Preview blocks all indexing and emits empty sitemap
     vi.stubEnv('VERCEL_ENV', 'preview');
     expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } });
-    expect(sitemap()).toEqual([]);
+    expect(await sitemap()).toEqual([]);
 
     // Production disallows internal/lesson/auth paths and respects AUTH_SIGN_UP_ENABLED
     vi.stubEnv('VERCEL_ENV', 'production');
@@ -295,14 +297,14 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
       expect(disallowed).toContain(p);
     }
 
-    expect(sitemap().map((e) => e.url)).toEqual([
+    expect((await sitemap()).map((e) => e.url)).toEqual([
       'https://introspect.example/',
       'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
     ]);
 
     vi.stubEnv('AUTH_SIGN_UP_ENABLED', 'true');
-    expect(sitemap().map((e) => e.url)).toEqual([
+    expect((await sitemap()).map((e) => e.url)).toEqual([
       'https://introspect.example/',
       'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
@@ -316,11 +318,15 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
 
     vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
     vi.stubEnv('VERCEL_ENV', 'preview');
-    const previewMeta = (layoutMod as unknown as { generateMetadata: () => Record<string, unknown> }).generateMetadata();
+    const previewMeta = await (
+      layoutMod as unknown as { generateMetadata: () => Promise<Record<string, unknown>> }
+    ).generateMetadata();
     expect(previewMeta.robots).toEqual({ index: false, follow: false });
 
     vi.stubEnv('VERCEL_ENV', 'production');
-    const prodMeta = (layoutMod as unknown as { generateMetadata: () => Record<string, unknown> }).generateMetadata();
+    const prodMeta = await (
+      layoutMod as unknown as { generateMetadata: () => Promise<Record<string, unknown>> }
+    ).generateMetadata();
     expect(prodMeta.robots).toBeUndefined();
     expect(prodMeta.applicationName).toBe('Introclaude');
     expect(prodMeta.title).toEqual({
@@ -331,6 +337,25 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
       type: 'website',
       siteName: 'Introclaude',
       title: 'Introclaude · Claude Certified Architect exam prep',
+      images: [
+        {
+          url: '/opengraph-image',
+          width: 1200,
+          height: 630,
+          alt: 'Introclaude: practice for the Claude Certified Architect exam',
+        },
+      ],
+    });
+    expect(prodMeta.twitter).toMatchObject({
+      card: 'summary_large_image',
+      images: [
+        {
+          url: '/opengraph-image',
+          width: 1200,
+          height: 630,
+          alt: 'Introclaude: practice for the Claude Certified Architect exam',
+        },
+      ],
     });
 
     const html = renderToStaticMarkup(

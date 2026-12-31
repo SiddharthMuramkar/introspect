@@ -11,6 +11,10 @@ import {
   topicTestBriefingHref,
 } from '@/lib/course/exam-urls';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import {
+  formatExamPageTitle,
+  resolveExamShortName,
+} from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
@@ -65,18 +69,26 @@ const loadTopicTestBriefing = cache(async (topicId: string, formId: string) => {
 export async function generateMetadata(props: {
   params: Promise<{ topicId: string; formId: string }>;
 }): Promise<Metadata> {
-  const { topicId, formId } = await props.params;
-  const { briefing } = await loadTopicTestBriefing(topicId, formId);
-  if (!briefing) {
+  try {
+    const { topicId, formId } = await props.params;
+    const { briefing, examCode, showExamParam, openCourseOptions } =
+      await loadTopicTestBriefing(topicId, formId);
+    if (!briefing) {
+      return { title: 'Topic test' };
+    }
+    const topicLabel = sanitizeHumanTitle(briefing.topicTitle, 'Topic', {
+      forbiddenIds: [topicId],
+    });
+    const baseTitle = briefing.title.toLowerCase().includes(topicLabel.toLowerCase())
+      ? briefing.title
+      : `${briefing.title} · ${topicLabel}`;
+    const shortName = resolveExamShortName(examCode, openCourseOptions);
+    return {
+      title: formatExamPageTitle(baseTitle, shortName, showExamParam ? 2 : 1),
+    };
+  } catch {
     return { title: 'Topic test' };
   }
-  const topicLabel = sanitizeHumanTitle(briefing.topicTitle, 'Topic', {
-    forbiddenIds: [topicId],
-  });
-  const title = briefing.title.toLowerCase().includes(topicLabel.toLowerCase())
-    ? briefing.title
-    : `${briefing.title} · ${topicLabel}`;
-  return { title };
 }
 
 export default async function TopicTestBriefingPage(props: {

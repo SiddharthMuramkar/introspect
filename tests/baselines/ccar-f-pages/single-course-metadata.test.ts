@@ -63,10 +63,11 @@ vi.mock('@/lib/content/projections', async (importOriginal) => {
 });
 
 import { generateMetadata as generateRootMetadata } from '@/app/layout';
-import { metadata as courseRouteMetadata } from '@/app/course/page';
-import { metadata as aboutExamRouteMetadata } from '@/app/course/overview/page';
+import { generateMetadata as generateCourseMetadata } from '@/app/course/page';
+import { generateMetadata as generateAboutExamMetadata } from '@/app/course/overview/page';
 import { generateMetadata as generateLessonMetadata } from '@/app/lessons/[lessonId]/page';
-import { metadata as mocksRouteMetadata } from '@/app/mocks/page';
+import { generateMetadata as generateMocksMetadata } from '@/app/mocks/page';
+import { GET as getOpenGraphImage } from '@/app/opengraph-image/route';
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
 import {
@@ -102,10 +103,10 @@ function readJsonReadOnly<T>(fileName: string): T {
   return JSON.parse(raw) as T;
 }
 
-function captureRootMetadata(env: {
+async function captureRootMetadata(env: {
   vercelEnv?: string;
   appOrigin: string;
-}): RootMetadataSnapshot {
+}): Promise<{ snapshot: RootMetadataSnapshot; shareImageAlt: string }> {
   process.env.APP_ORIGIN = env.appOrigin;
   delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
   if (env.vercelEnv === undefined) {
@@ -114,41 +115,48 @@ function captureRootMetadata(env: {
     process.env.VERCEL_ENV = env.vercelEnv;
   }
 
-  const meta = generateRootMetadata();
+  const meta = await generateRootMetadata();
   const titleObj = meta.title as { default: string; template: string };
   const og = meta.openGraph as {
     type: string;
     siteName: string;
     title: string;
     description: string;
+    images?: Array<{ url: string; width?: number; height?: number; alt?: string }>;
   };
   const twitter = meta.twitter as {
     card: string;
     title?: string;
     description?: string;
+    images?: Array<{ url: string; width?: number; height?: number; alt?: string }>;
   };
   const robotsField = meta.robots as { index: boolean; follow: boolean } | undefined;
 
   return {
-    metadataBase: meta.metadataBase instanceof URL ? meta.metadataBase.href : String(meta.metadataBase),
-    title: {
-      default: titleObj.default,
-      template: titleObj.template,
+    snapshot: {
+      metadataBase:
+        meta.metadataBase instanceof URL ? meta.metadataBase.href : String(meta.metadataBase),
+      title: {
+        default: titleObj.default,
+        template: titleObj.template,
+      },
+      description: String(meta.description ?? ''),
+      applicationName: String(meta.applicationName ?? ''),
+      openGraph: {
+        type: og.type,
+        siteName: og.siteName,
+        title: og.title,
+        description: og.description,
+      },
+      twitter: {
+        card: twitter.card,
+        effectiveTitle: twitter.title ?? og.title ?? titleObj.default,
+        effectiveDescription:
+          twitter.description ?? og.description ?? String(meta.description ?? ''),
+      },
+      robots: robotsField ? { index: robotsField.index, follow: robotsField.follow } : null,
     },
-    description: String(meta.description ?? ''),
-    applicationName: String(meta.applicationName ?? ''),
-    openGraph: {
-      type: og.type,
-      siteName: og.siteName,
-      title: og.title,
-      description: og.description,
-    },
-    twitter: {
-      card: twitter.card,
-      effectiveTitle: twitter.title ?? og.title ?? titleObj.default,
-      effectiveDescription: twitter.description ?? og.description ?? String(meta.description ?? ''),
-    },
-    robots: robotsField ? { index: robotsField.index, follow: robotsField.follow } : null,
+    shareImageAlt: String(og.images?.[0]?.alt ?? ''),
   };
 }
 
@@ -189,40 +197,44 @@ describe('Issue #203 Section 4 — Architect Foundations single-course metadata,
       'metadata-sitemap-robots.baseline.json'
     );
 
-    const productionRoot = captureRootMetadata({
+    const { snapshot: productionRoot, shareImageAlt: altText } = await captureRootMetadata({
       appOrigin: expected.siteOrigin,
       vercelEnv: 'production',
     });
-    const previewRoot = captureRootMetadata({
+    const { snapshot: previewRoot } = await captureRootMetadata({
       appOrigin: expected.siteOrigin,
       vercelEnv: 'preview',
     });
 
-    const altText = fs
-      .readFileSync(path.join(REPO_ROOT, 'src/app/opengraph-image.alt.txt'), 'utf8')
-      .trim();
-    const ogPngPath = path.join(REPO_ROOT, 'src/app/opengraph-image.png');
-    const ogPngHeader = fs.readFileSync(ogPngPath).subarray(0, 8);
+    const ogImageRes = await getOpenGraphImage();
+    const ogPngBuf = Buffer.from(await ogImageRes.arrayBuffer());
+    const ogPngHeader = ogPngBuf.subarray(0, 8);
     const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    const pngPresent = ogPngHeader.equals(pngSignature);
+    const pngPresent = ogImageRes.status === 200 && ogPngHeader.equals(pngSignature);
 
-    const lesson111Meta = await generateLessonMetadata({
-      params: Promise.resolve({ lessonId: 'topic-1-1-lesson-1' }),
-    });
+    const [courseRouteMetadata, mocksRouteMetadata, aboutExamRouteMetadata, lesson111Meta] =
+      await Promise.all([
+        generateCourseMetadata(),
+        generateMocksMetadata(),
+        generateAboutExamMetadata(),
+        generateLessonMetadata({
+          params: Promise.resolve({ lessonId: 'topic-1-1-lesson-1' }),
+        }),
+      ]);
 
     // Sitemap — production signup closed
     process.env.APP_ORIGIN = expected.siteOrigin;
     process.env.VERCEL_ENV = 'production';
     delete process.env.AUTH_SIGN_UP_ENABLED;
-    const productionSignUpClosed = sitemap().map((entry) => entry.url);
+    const productionSignUpClosed = (await sitemap()).map((entry) => entry.url);
 
     // Sitemap — production signup open
     process.env.AUTH_SIGN_UP_ENABLED = 'true';
-    const productionSignUpOpen = sitemap().map((entry) => entry.url);
+    const productionSignUpOpen = (await sitemap()).map((entry) => entry.url);
 
     // Sitemap — preview
     process.env.VERCEL_ENV = 'preview';
-    const previewSitemap = sitemap().map((entry) => entry.url);
+    const previewSitemap = (await sitemap()).map((entry) => entry.url);
 
     // Robots — production
     process.env.VERCEL_ENV = 'production';
