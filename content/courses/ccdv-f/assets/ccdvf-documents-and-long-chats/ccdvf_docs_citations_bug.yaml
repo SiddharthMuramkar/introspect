@@ -54,7 +54,7 @@ server_only:
     - opt_h9q4x2b6
   per_option_rationales:
     opt_r6k2w9m4: >
-      This would be a dangerous mix: the student couldn't tell which claims were checked. The API
+      This would be a dangerous mix: a claim from `fees.txt` would come without a source. The API
       doesn't allow it. In a valid request, a claim without a citation is the one that you check.
     opt_c3v8n5t7: >
       There is no such switch at the top. Each `document` block has its own.

@@ -91,7 +91,7 @@ lab:
       why: "General knowledge gets into both answers. Asking for sources doesn't keep it out."
     - when: { only_docs: false, cite_source: false, allow_not_found: true }
       line: "0 of 2 safe."
-      why: "General knowledge gets into both answers, and nobody can see it, because no claim names its source."
+      why: "Claude may say that the documents are silent, but nothing stops it from adding general knowledge. So that gets into both answers, and no claim names its source."
     - when: { only_docs: false, cite_source: false, allow_not_found: false }
       line: "0 of 2 safe."
       why: "Nothing keeps Claude to the documents, asks for a source or lets it say that the answer isn't there."

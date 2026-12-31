@@ -171,6 +171,7 @@ teaching_beats:
     asset_ids:
       - ccdvf_docs_passages_walkthrough
     pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
       - "platform/search-results#general-best-practices"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
@@ -209,14 +210,15 @@ teaching_beats:
     asset_ids:
       - ccdvf_docs_send_search_lookup_lab
     pinned_source_refs:
-      - "platform/search-results#general-best-practices"
-      - "platform/handle-tool-calls#handling-errors-with-iserror"
+      - "anthropic-research/contextual-retrieval#a-note-on-simply-using-a-longer-prompt"
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+      - "platform/customer-support-chat#integrate-real-time-data-with-tool-use"
     learner:
       title: "Send all, search, or look it up"
       explain: |
         A gym's assistant answers questions from the gym's handbook. You know three ways to give Claude the facts:
 
-        - **Send everything:** no passage can be missed, but Claude reads the whole set each time. Prompt caching makes repeated reading cheaper. After an edit, the cache is lost from that place on.
+        - **Send everything:** nothing is left out, but Claude reads the whole set each time. Prompt caching makes repeated reading cheaper. After an edit, the cache is lost from that place on.
         - **Search:** requests stay small, but the index only knows what was true at its last update.
         - **Call a tool:** your code gets the value at that moment, but it takes an extra round.
 
