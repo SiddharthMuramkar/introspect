@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -30,23 +30,23 @@ entries: []
   #errors#   step_number: 3
   #errors#   doc_url: https://code.claude.com/docs/en/model-config
 
-  #request# - id: ccdvf-word-files-api
-  #request#   word: "Files API"
-  #request#   plain_sentence: "Upload a file once and point to it by its ID."
-  #request#   lesson_id: ccdvf-build-a-request
-  #request#   lesson_title: "Send Claude a question and a picture"
-  #request#   beat_id: beat_3_file_blocks
-  #request#   step_number: 3
-  #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/files
+  - id: ccdvf-word-files-api
+    word: "Files API"
+    plain_sentence: "Upload a file once and point to it by its ID."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_3_file_blocks
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/files
 
-  #request# - id: ccdvf-word-messages-api
-  #request#   word: "Messages API"
-  #request#   plain_sentence: "The address your code sends every request to."
-  #request#   lesson_id: ccdvf-build-a-request
-  #request#   lesson_title: "Send Claude a question and a picture"
-  #request#   beat_id: beat_1_request_fields
-  #request#   step_number: 1
-  #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+  - id: ccdvf-word-messages-api
+    word: "Messages API"
+    plain_sentence: "The address your code sends every request to."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_1_request_fields
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
 
   #errors# - id: ccdvf-word-rate-limit
   #errors#   word: "rate limit"
@@ -66,14 +66,14 @@ entries: []
   #errors#   step_number: 4
   #errors#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
 
-  #request# - id: ccdvf-word-stop-reason
-  #request#   word: "stop reason"
-  #request#   plain_sentence: "The field that says why Claude stopped."
-  #request#   lesson_id: ccdvf-build-a-request
-  #request#   lesson_title: "Send Claude a question and a picture"
-  #request#   beat_id: beat_4_read_reply_blocks
-  #request#   step_number: 4
-  #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+  - id: ccdvf-word-stop-reason
+    word: "stop reason"
+    plain_sentence: "The field that says why Claude stopped."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_4_read_reply_blocks
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
 
   #stream# - id: ccdvf-word-stream-interruption
   #stream#   word: "stream interruption"
@@ -93,14 +93,14 @@ entries: []
   #stream#   step_number: 1
   #stream#   doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
 
-  #request# - id: ccdvf-word-system-prompt
-  #request#   word: "system prompt"
-  #request#   plain_sentence: "Your standing instructions, in the system field."
-  #request#   lesson_id: ccdvf-build-a-request
-  #request#   lesson_title: "Send Claude a question and a picture"
-  #request#   beat_id: beat_1_request_fields
-  #request#   step_number: 1
-  #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+  - id: ccdvf-word-system-prompt
+    word: "system prompt"
+    plain_sentence: "Your standing instructions, in the system field."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_1_request_fields
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
 
   #stream# - id: ccdvf-word-terminal-event
   #stream#   word: "terminal event"
@@ -120,14 +120,14 @@ entries: []
   #stream#   step_number: 2
   #stream#   doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
 
-  #request# - id: ccdvf-word-vision
-  #request#   word: "vision"
-  #request#   plain_sentence: "Claude reads a picture that you send as a block."
-  #request#   lesson_id: ccdvf-build-a-request
-  #request#   lesson_title: "Send Claude a question and a picture"
-  #request#   beat_id: beat_2_image_block
-  #request#   step_number: 2
-  #request#   doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
+  - id: ccdvf-word-vision
+    word: "vision"
+    plain_sentence: "Claude reads a picture that you send as a block."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_2_image_block
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)

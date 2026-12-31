@@ -1,0 +1,51 @@
+asset_id: ccdvf_request_quiz_3
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Quiz 3: Ferry Times"
+check_id: chk_ccdvf_request_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_read_reply_blocks
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask who runs the tool, and what the stop reason says about the work: finished, cut off or
+  paused?
+prompt_markdown: >-
+  A tour firm's assistant uses web search, a tool that runs at Anthropic. A customer asks for the
+  ferry times to four islands. The reply holds the times for two islands, and its stop reason is
+  `pause_turn`. What should your code do next?
+options:
+  - option_id: opt_m4d9r7wb
+    label: "Show the text to the customer, with a note that the answer was cut off"
+  - option_id: opt_v8k5x2nj
+    label: "Run the search in your code, and send the result in a `tool_result` block"
+  - option_id: opt_h2p6c9zg
+    label: "Send the same request again, without the reply and with a higher `max_tokens`"
+  - option_id: opt_y7f3s4qt
+    label: "Add the reply to `messages` unchanged, and send the request with the same tools"
+server_only:
+  correct_option_ids:
+    - opt_y7f3s4qt
+  per_option_rationales:
+    opt_m4d9r7wb: "Nothing was cut off. Claude has only paused and can still find the other two islands."
+    opt_v8k5x2nj: "Web search runs at Anthropic, so Claude isn't waiting for a result from your code."
+    opt_h2p6c9zg: "The reply didn't stop at `max_tokens`. Without it, Claude also loses the two islands and starts the search again."
+    opt_y7f3s4qt: "Claude sees its own work so far and goes on with the search. Check the stop reason of the next reply too: it can pause again."
+  explanation_summary: >-
+    `pause_turn` means that Claude isn't finished with a tool that runs at Anthropic. Add the reply
+    unchanged, keep the same tools, and send the request again with no new `user` message.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/server-tools"
+      scope_constraint: standard

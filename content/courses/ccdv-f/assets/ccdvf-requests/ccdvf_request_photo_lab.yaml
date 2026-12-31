@@ -1,0 +1,212 @@
+asset_id: ccdvf_request_photo_lab
+lesson_id: ccdvf-build-a-request
+widget_kind: request_lab
+title: "What is eating the roses?"
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/vision"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/messages-create"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the Learner without naming the right photo piece or the order before they try. Both photo
+  pieces are `base64` sources. The one without `media_type` gets a 400, because only a `base64`
+  source needs that field. No official page prints the full error text, so the lab shows a
+  shortened one with the block's position. A web address in a `text` block gives Claude nothing to
+  look at. Text before the photo still works well: the docs only advise the photo first.
+lab:
+  form: build
+  goal: "Send the customer's question and photo in the way that works best for Claude."
+  messages:
+    - name: "The customer's message"
+      code: |
+        {
+          "role": "user",
+          "content": "Hi, can you help me with my roses?"
+        }
+    - name: "Claude's reply"
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Of course. What would you like to know?" }
+          ]
+        }
+  rounds:
+    - id: roses
+      pieces_label: "What goes into the next message?"
+      next_message_name: "The next message"
+      pieces:
+        - id: question
+          label: "The customer's question: What is eating my roses?"
+          code: '{ "type": "text", "text": "What is eating my roses?" }'
+        - id: typed_address
+          label: "The photo's web address, as text: `https://example.com/rose.jpg`"
+          code: '{ "type": "text", "text": "https://example.com/rose.jpg" }'
+        - id: photo_a
+          label: 'The photo: `"type": "base64", "data": "/9j/4AAQ...`'
+          code: |-
+            { "type": "image",
+              "source": { "type": "base64", "data": "/9j/4AAQ..." } }
+        - id: photo_b
+          label: 'The photo: `"type": "base64", "media_type": "image/jpeg", ...`'
+          code: |-
+            { "type": "image",
+              "source": { "type": "base64", "media_type": "image/jpeg", "data": "/9j/4AAQ..." } }
+      results:
+        - pieces:
+            - [photo_a]
+            - [question, photo_a]
+            - [typed_address, photo_a]
+            - [photo_a, question]
+            - [photo_a, typed_address]
+            - [photo_a, photo_b]
+            - [photo_b, photo_a]
+            - [question, typed_address, photo_a]
+            - [question, photo_a, typed_address]
+            - [question, photo_a, photo_b]
+            - [question, photo_b, photo_a]
+            - [typed_address, question, photo_a]
+            - [typed_address, photo_a, question]
+            - [typed_address, photo_a, photo_b]
+            - [typed_address, photo_b, photo_a]
+            - [photo_a, question, typed_address]
+            - [photo_a, question, photo_b]
+            - [photo_a, typed_address, question]
+            - [photo_a, typed_address, photo_b]
+            - [photo_a, photo_b, question]
+            - [photo_a, photo_b, typed_address]
+            - [photo_b, question, photo_a]
+            - [photo_b, typed_address, photo_a]
+            - [photo_b, photo_a, question]
+            - [photo_b, photo_a, typed_address]
+            - [question, typed_address, photo_a, photo_b]
+            - [question, typed_address, photo_b, photo_a]
+            - [question, photo_a, typed_address, photo_b]
+            - [question, photo_a, photo_b, typed_address]
+            - [question, photo_b, typed_address, photo_a]
+            - [question, photo_b, photo_a, typed_address]
+            - [typed_address, question, photo_a, photo_b]
+            - [typed_address, question, photo_b, photo_a]
+            - [typed_address, photo_a, question, photo_b]
+            - [typed_address, photo_a, photo_b, question]
+            - [typed_address, photo_b, question, photo_a]
+            - [typed_address, photo_b, photo_a, question]
+            - [photo_a, question, typed_address, photo_b]
+            - [photo_a, question, photo_b, typed_address]
+            - [photo_a, typed_address, question, photo_b]
+            - [photo_a, typed_address, photo_b, question]
+            - [photo_a, photo_b, question, typed_address]
+            - [photo_a, photo_b, typed_address, question]
+            - [photo_b, question, typed_address, photo_a]
+            - [photo_b, question, photo_a, typed_address]
+            - [photo_b, typed_address, question, photo_a]
+            - [photo_b, typed_address, photo_a, question]
+            - [photo_b, photo_a, question, typed_address]
+            - [photo_b, photo_a, typed_address, question]
+          outcome:
+            type: error
+            code: "400 invalid_request_error (message shortened): messages.2.content.{position:photo_a}"
+            why: "The error names the message and then the block, both counted from 0. That block is a photo, and its `base64` source doesn't say what kind of picture it is."
+        - pieces:
+            - [question]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "It could be caterpillars, beetles or snails. Can you send me a photo of the leaves?" }
+                ]
+              }
+            why: "Claude can only guess, because there is no photo in the message."
+        - pieces:
+            - [typed_address]
+            - [question, typed_address]
+            - [typed_address, question]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "I only see a web address, not the photo. Can you send me the photo itself?" }
+                ]
+              }
+            why: "Inside a `text` block, a web address is only text. Claude doesn't open it, so it has no picture to look at."
+        - pieces:
+            - [photo_b]
+            - [typed_address, photo_b]
+            - [photo_b, typed_address]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "I see a rose leaf with many small holes. What would you like to know about it?" }
+                ]
+              }
+            why: "Claude sees the photo, but the customer's question isn't in the message."
+        - pieces:
+            - [question, photo_b]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "Small green caterpillars are eating the leaves." }
+                ]
+              }
+            why: "The answer is right. But the docs advise the photo first and the text after it, because Claude works best in that order."
+        - pieces:
+            - [typed_address, photo_b, question]
+            - [photo_b, question, typed_address]
+            - [photo_b, typed_address, question]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "Small green caterpillars are eating the leaves." }
+                ]
+              }
+            why: "The answer is right, but the typed web address added nothing. Claude looked at the photo in the `image` block."
+        - pieces:
+            - [question, typed_address, photo_b]
+            - [question, photo_b, typed_address]
+            - [typed_address, question, photo_b]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "Small green caterpillars are eating the leaves." }
+                ]
+              }
+            why: "The answer is right, but the typed web address added nothing. The docs also advise the photo before the question."
+        - pieces:
+            - [photo_b, question]
+          outcome:
+            type: done
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "Small green caterpillars are eating the leaves." }
+                ]
+              }
+            why: "The `image` block says what kind of picture it is and holds the photo. It comes before the question, as the docs advise."
