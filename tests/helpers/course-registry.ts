@@ -75,7 +75,7 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   // Topic 11: ccdvf-security, ccdvf-stop-the-damage
   'ccdvf-stop-the-damage',
   // Topic 11: ccdvf-security, ccdvf-keep-keys-safe
-  //#keys# 'ccdvf-keep-keys-safe',
+  'ccdvf-keep-keys-safe',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

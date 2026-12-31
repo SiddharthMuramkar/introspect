@@ -28,7 +28,7 @@ lessons:
   # ccdvf-stop-the-damage
   - lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
   # ccdvf-keep-keys-safe
-  #keys# - lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
+  - lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
 widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
@@ -97,16 +97,16 @@ widget_assets:
   - assets/ccdvf-security/ccdvf_damage_quiz_2_twin.yaml
   - assets/ccdvf-security/ccdvf_damage_quiz_3_twin.yaml
   # ccdvf-keep-keys-safe
-  #keys# - assets/ccdvf-security/ccdvf_keys_exposed_line.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_scope_lab.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_rotation_lab.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_night_calls.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_quiz_1.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_quiz_2.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_quiz_3.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_quiz_1_twin.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_quiz_2_twin.yaml
-  #keys# - assets/ccdvf-security/ccdvf_keys_quiz_3_twin.yaml
+  - assets/ccdvf-security/ccdvf_keys_exposed_line.yaml
+  - assets/ccdvf-security/ccdvf_keys_scope_lab.yaml
+  - assets/ccdvf-security/ccdvf_keys_rotation_lab.yaml
+  - assets/ccdvf-security/ccdvf_keys_night_calls.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_1.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_2.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_3.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_1_twin.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_2_twin.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_3_twin.yaml
 shared_lessons: shared-lessons.yaml
 topic_tests: []
 mock_exams: []
