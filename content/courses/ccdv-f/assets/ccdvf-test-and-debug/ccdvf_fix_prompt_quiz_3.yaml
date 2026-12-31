@@ -1,0 +1,58 @@
+asset_id: ccdvf_fix_prompt_quiz_3
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Quiz 3: A Newer Model for the Cheese Shop"
+check_id: chk_ccdvf_fix_prompt_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_keep_it_fixed
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the team knows about the 44 cases that haven't run. The six difficult ones have five good
+  runs each, so luck is not the biggest question now.
+prompt_markdown: >-
+  A cheese shop lets Claude sort its orders. Anthropic will retire the model in two months, so the team tests
+  a newer one. It has 50 saved cases. It runs the six most difficult ones with the newer model, five
+  times each, and all these runs pass. The other cases haven't run with the newer model yet. What should
+  the team do next?
+options:
+  - option_id: opt_t3h9y6cl
+    label: "Switch to the newer model now, because the most difficult cases pass"
+  - option_id: opt_m8b5w1kv
+    label: "Run the other 44 cases with the newer model, several times each"
+  - option_id: opt_x2r7f4dj
+    label: "Run the six difficult cases more often, to rule out good luck"
+  - option_id: opt_c6s1n9zg
+    label: "Wait until the old model is retired, and test the newer one on real orders"
+server_only:
+  correct_option_ids:
+    - opt_m8b5w1kv
+  per_option_rationales:
+    opt_t3h9y6cl: >
+      An easy case can break too, because the newer model can read your prompt differently. Nobody has
+      looked at those 44 cases.
+    opt_m8b5w1kv: >
+      These cases show if something that works today breaks with the newer model. There are two months
+      left, so the team has time to repair it.
+    opt_x2r7f4dj: >
+      Five good runs each are already a strong sign. The big gap is the 44 cases that nobody has run.
+    opt_c6s1n9zg: >
+      After that day, requests to the old model fail. The shop would have no way back if the newer
+      model sorts orders wrong.
+  explanation_summary: >
+    A newer model is a change, like a new prompt. Before you switch, run all saved cases several times,
+    and then the held-out cases. Do it well before the old model is retired.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard

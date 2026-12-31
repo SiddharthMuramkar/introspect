@@ -1,0 +1,120 @@
+asset_id: ccdvf_fix_prompt_one_change_walk
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Today or Later?"
+subtitle: "A repair service looks after 40 apartment houses. Residents write in its app, and Claude marks each message `today` or `later`."
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions about one prompt, one cause at a time. 1: the rule is vague, so write what counts and
+  why. No example is needed yet (zero-shot). 2: the rule is clear, but Claude reads it too narrowly. One
+  example with its reason carries over to new cases (single-shot). 3: close calls go wrong in both
+  directions, so show both sides (multi-shot). A single example would push all heating messages to one
+  side. Strong words never say where the line is. The exam says zero-, single- and multi-shot, the docs
+  say few-shot or multishot. Let the Learner choose before you explain.
+stages:
+  - stage_id: stage_vague_rule
+    beat_id: beat_2_change_one_thing
+    title: "Decision 1: Everything is important"
+    prompt_markdown: >
+      The prompt says, "Mark important messages `today`." On Monday, Claude marks 45 of 50 messages
+      `today`. One of them asks for a better place for the bikes. The two workers can't do all this in
+      one day. What do you change?
+    choices:
+      - choice_id: louder_rule
+        label: "Write: \"Be VERY strict. Mark a message `today` if it is REALLY important.\""
+        consequence_markdown: >
+          Claude marks 9 messages `today`. The bikes are out, but so is the broken glass on the stairs.
+          Claude still doesn't know what "important" means to you. It guesses again, but more strictly.
+        tradeoff_note: "A louder rule is still the same unclear rule."
+        risk_level: high
+        next_stage_id: stage_narrow_reading
+      - choice_id: clear_rule
+        label: "Write: \"Mark a message `today` if someone could get hurt. Two workers must do all of these today.\""
+        consequence_markdown: >
+          Claude marks 8 messages `today`, and the workers finish them all. The broken glass on the stairs
+          is one of them, and the bikes wait. The prompt now says what counts, and why the list must be
+          short. It has no example, so this is **zero-shot**.
+        tradeoff_note: "Say what to do and why. Add examples later, if you still need them."
+        risk_level: low
+        next_stage_id: stage_narrow_reading
+      - choice_id: examples_without_rule
+        label: "Keep the sentence. Add Monday's 50 messages with the right mark for each one"
+        consequence_markdown: >
+          Monday's messages are right now. On Tuesday, new messages come in that look like none of them,
+          and Claude guesses again. The prompt is also much longer, so each request costs more.
+        tradeoff_note: "Examples can support a rule. They can't replace it."
+        risk_level: medium
+        next_stage_id: stage_narrow_reading
+
+  - stage_id: stage_narrow_reading
+    beat_id: beat_2_change_one_thing
+    title: "Decision 2: A dark staircase"
+    prompt_markdown: >
+      The clear rule works all week. Then a resident writes, "The light on the stairs is out." Claude
+      marks it `later`, because the message doesn't mention any danger. Claude reads your rule too
+      narrowly. What do you change?
+    choices:
+      - choice_id: word_list
+        label: "Add a list of words that mean `today`: light, stairs, glass, gas"
+        consequence_markdown: >
+          The dark staircase gets `today`. So does "Can you clean the stairs before Easter?" And "There
+          is ice in front of the door" gets `later`, because ice isn't on your list.
+        tradeoff_note: "A list of words can't tell a danger from a wish."
+        risk_level: high
+        next_stage_id: stage_close_call
+      - choice_id: new_prompt
+        label: "Write a new prompt with another rule, other marks and ten examples"
+        consequence_markdown: >
+          The dark staircase gets `today`. But three messages that were right last week are wrong now.
+          Was it the rule, the marks or one of the examples? You can't tell, so you start again.
+        tradeoff_note: "One change at a time shows you what each change does."
+        risk_level: high
+        next_stage_id: stage_close_call
+      - choice_id: one_example
+        label: "Add this message as an example: `today`, because someone could fall in the dark"
+        consequence_markdown: >
+          The dark staircase gets `today`. In winter, "There is ice in front of the door" gets `today`
+          too, although it isn't in your prompt. Claude uses the reason from your example: someone could
+          fall. One example is **single-shot**.
+        tradeoff_note: "The reason helps with cases that the example doesn't show."
+        risk_level: low
+        next_stage_id: stage_close_call
+
+  - stage_id: stage_close_call
+    beat_id: beat_2_change_one_thing
+    title: "Decision 3: Cold rooms in January"
+    prompt_markdown: >
+      Now messages about the heating go wrong, and in both directions. "We have a baby and no heating at
+      all" gets `later`. "One of my five radiators stays cold" gets `today`. Both workers agree on the
+      right mark for each message. What do you change?
+    choices:
+      - choice_id: both_sides
+        label: "Add four examples: two for `today`, two for `later`, each with its reason"
+        consequence_markdown: >
+          The baby's family gets help today, and the one cold radiator waits until Thursday. Claude can
+          see where the line is, because your examples show both sides of it. Several examples are
+          **multi-shot**.
+        tradeoff_note: "Choose examples that differ from each other, so that Claude learns the line and not one case."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: strong_words
+        label: "Add: \"Heating is CRITICAL. You MUST check these messages twice.\""
+        consequence_markdown: >
+          Now nearly all messages about the heating get `today`, the one cold radiator too. Your strong
+          words say that heating matters. They don't say where the line is.
+        tradeoff_note: "Strong words can push Claude too far. Normal words with a reason work better."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: one_side
+        label: "Add one example: no heating in winter means `today`"
+        consequence_markdown: >
+          The baby's family gets help today. But the one cold radiator still gets `today`, and now a noisy
+          radiator does too. Your example shows one side of the line, so Claude leans to that side.
+        tradeoff_note: "For a close call, one example can push similar cases to its own side."
+        risk_level: medium
+        next_stage_id: null

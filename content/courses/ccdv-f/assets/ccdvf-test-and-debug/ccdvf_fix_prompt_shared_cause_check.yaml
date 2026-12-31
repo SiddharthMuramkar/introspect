@@ -1,0 +1,62 @@
+asset_id: ccdvf_fix_prompt_shared_cause_check
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Quick check: Five Failed Cases at the Hotel"
+check_id: chk_ccdvf_fix_prompt_shared_cause_check
+check_kind: single_choice
+covers_beat_id: beat_1_is_it_the_prompt
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-engineering-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. Cases 1, 2, 3 and 5 share one cause: the golden set is older than the rule, so the
+  expected answers are wrong and Claude is right. Case 4 is alone: the prompt has no rule for illness.
+  Before they answer, let the Learner compare each row with the rule. Don't point to the word March.
+  After that, ask what a new sentence for each failed case would have done to the prompt.
+prompt_markdown: >-
+  A hotel lets Claude read cancellation emails and answer `refund` or `no_refund`. Since 1 May, the
+  prompt says, "Give a full refund to guests who cancel at least 2 days before arrival." The golden
+  set is from March. Five of its 30 cases fail. What is the cause of most of these failures?
+code_language: text
+code_snippet: |
+  Case  The guest cancels             Expected    Claude
+  1     6 days before arrival         no_refund   refund
+  2     3 days before arrival         no_refund   refund
+  3     5 days before arrival         no_refund   refund
+  4     1 day before, in a hospital   refund      no_refund
+  5     4 days before arrival         no_refund   refund
+options:
+  - option_id: opt_r4k8w2mz
+    label: "Claude can't see on which day each guest arrives"
+  - option_id: opt_c9v3n6tb
+    label: "The rule in the prompt isn't clear enough about the number of days"
+  - option_id: opt_x5h7q1pd
+    label: "The expected answers follow a rule that the hotel no longer has"
+  - option_id: opt_m2j6y9sf
+    label: "The model is too weak to compare a number of days with a rule"
+server_only:
+  correct_option_ids:
+    - opt_x5h7q1pd
+  per_option_rationales:
+    opt_r4k8w2mz: "Then its answers would look like guesses. But each answer fits the number of days, so Claude knows when the guests arrive."
+    opt_c9v3n6tb: "\"At least 2 days\" has one meaning, and Claude follows it in all five cases. Other words would change nothing, or they would make right answers wrong."
+    opt_x5h7q1pd: "Compare cases 1, 2, 3 and 5 with the rule in the prompt. All four guests cancel early enough, so `refund` is right. The golden set is older than this rule. Correct the four expected answers. Case 4 has a cause of its own."
+    opt_m2j6y9sf: "It compares them well: 3 days or more get `refund`, and 1 day gets `no_refund`. A stronger model would give the same answers, and the cases would still fail."
+  explanation_summary: >
+    Four cases have the same cause: the golden set still holds the old rule. The app was right, so
+    correct these cases and leave the prompt alone. Case 4 is different. The prompt has no rule for
+    guests who are ill, so the hotel must first decide what it wants. Imagine a new sentence for each
+    failed case: it would have brought the old rule back.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-engineering-overview"
+      scope_constraint: standard

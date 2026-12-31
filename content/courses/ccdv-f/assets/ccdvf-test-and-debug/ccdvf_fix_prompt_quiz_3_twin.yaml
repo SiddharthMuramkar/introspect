@@ -1,0 +1,59 @@
+asset_id: ccdvf_fix_prompt_quiz_3_twin
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Twin 3: A Newer Model for the Wedding Planner"
+check_id: chk_ccdvf_fix_prompt_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_keep_it_fixed
+twin_of_asset_id: ccdvf_fix_prompt_quiz_3
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: all 50 cases have run, but each one ran once. Six of them are known to
+  change from run to run. So now luck is the open question.
+prompt_markdown: >-
+  A wedding planner lets Claude answer guests. Anthropic will retire the model in two months, so the
+  team tests a newer one. It runs all 50 saved cases with the newer model, once each, and all of them
+  pass. With the old model, 44 cases pass in each run. The other six are difficult: they pass in some
+  runs and fail in others. What should the team do next?
+options:
+  - option_id: opt_q4d2j8wp
+    label: "Run the six difficult cases more often, to rule out good luck"
+  - option_id: opt_r9v6k3hx
+    label: "Switch to the newer model now, because all 50 cases pass"
+  - option_id: opt_f1z7t5bm
+    label: "Take the six difficult cases out, because their results change from run to run"
+  - option_id: opt_g8c3n1ys
+    label: "Wait for the old model to retire, and then compare the two models"
+server_only:
+  correct_option_ids:
+    - opt_q4d2j8wp
+  per_option_rationales:
+    opt_q4d2j8wp: >
+      One good run proves little for cases that go wrong in some runs. More runs show if the newer model
+      really gets them right.
+    opt_r9v6k3hx: >
+      Six of these cases can pass by luck. If the newer model fails them in 2 of 5 runs, guests will
+      notice it after the switch.
+    opt_f1z7t5bm: >
+      These six cases show where Claude is unsure, so they are some of the most useful ones. Without
+      them, the score looks better, but the chat doesn't get better.
+    opt_g8c3n1ys: >
+      After that day, requests to the old model fail. Then nobody can compare the two models.
+  explanation_summary: >
+    All cases ran this time, so nothing was left out. But one run can be luck. Run a case several times
+    if its answer can change, and do it while the old model still works.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
