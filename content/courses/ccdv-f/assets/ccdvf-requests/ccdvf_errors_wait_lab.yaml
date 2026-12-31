@@ -16,7 +16,8 @@ tutor_notes: >
   request itself takes almost no time here. The rate limit stays full for 60 seconds, and so does the
   overload. The SDK obeys retry-after by itself; without the header it waits about 0.5 and 1 second.
   With the SDK's retries left on, each try of the outer loop is up to 3 calls, so 5 tries can be 15
-  calls. The growing waits are about 5, 10, 20 and 40 seconds, so call 5 comes after about 75 seconds.
+  calls. To count the SDK's retries in the outer loop, turn them off in the SDK (`maxRetries: 0` in PHP).
+  The growing waits are about 5, 10, 20 and 40 seconds, so call 5 comes after about 75 seconds.
   Jitter is general engineering practice: the official pages name exponential backoff, not jitter.
 lab:
   form: guess_and_run

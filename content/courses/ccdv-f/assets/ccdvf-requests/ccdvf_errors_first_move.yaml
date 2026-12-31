@@ -36,7 +36,7 @@ options:
   - option_id: opt_p4x8c2v6
     label: "Try a few more times with longer waits, then ask another Claude model"
   - option_id: opt_t9b5n7j3
-    label: "Put the half-written text into a `user` message, then send the new request"
+    label: "Put the half-written text into a `user` message, then send a new request"
   - option_id: opt_h2r6z4q8
     label: "Send the same request with streaming, so that the connection stays active"
 server_only:

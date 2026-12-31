@@ -71,7 +71,7 @@ teaching_beats:
 
         `error.type` names the kind of error, its **error class**. `message` says what went wrong. Anthropic's support asks for the `request_id`.
 
-        You will meet these four most often:
+        This Lesson is about four error classes:
 
         - **429** `rate_limit_error`: you reached a limit.
         - **529** `overloaded_error`: the API is too busy.
@@ -157,7 +157,7 @@ teaching_beats:
     target_concept: >
       A refusal has HTTP status 200 and stop_reason refusal, so no HTTP error handler or automatic
       retry sees it. Drop what came, then try another model or change what you asked. App instructions
-      inside a tool_result can also make Claude hold back.
+      inside a tool_result can make Claude decline, too, but in normal words, without that stop_reason.
     exam_traps:
       - "Waiting for an HTTP error, although a refusal has status 200"
       - "Sending a refused request again to the same model"
@@ -172,10 +172,11 @@ teaching_beats:
       - "platform/refusals-and-fallback#what-youll-see"
       - "platform/refusals-and-fallback#what-to-do"
       - "platform/server-side-fallback#what-server-side-fallback-does"
+      - "platform/troubleshooting-tool-use#claude-flags-tool-results-as-prompt-injection"
     learner:
       title: "When Claude declines to answer"
       explain: |
-        Safety checks run on requests and on answers. When one of them says no, you get a **refusal**: Claude declined to answer. It can come before the first word or in the middle of a text.
+        Safety checks run on requests and answers. When one of them says no, you get a **refusal**: Claude declined to answer. It can come before the first word or in the middle of a text.
 
         For HTTP, nothing went wrong. The status is 200, so your `catch` block and the SDK's retries don't see it. Only the reply shows it:
 
@@ -185,7 +186,7 @@ teaching_beats:
 
         So check `stop_reason` before you read `content`.
 
-        Your own code can also make Claude hold back. Claude doesn't trust instructions inside a `tool_result`, because they may come from a stranger. Keep only data there. Send your app's instructions in the `user` message, after that block.
+        Claude can also decline in normal words, without this `stop_reason`. One cause is your own code: Claude doesn't trust instructions inside a `tool_result`, because they may come from a stranger. Keep only data there. Send your app's instructions in the `user` message, after that block.
       try_it: "Read the reply behind the empty travel page. Pick what the code should do next and click Check answer."
       opener: "Read the reply behind the empty travel page and pick the next move. Why did the error log stay empty?"
       starters:

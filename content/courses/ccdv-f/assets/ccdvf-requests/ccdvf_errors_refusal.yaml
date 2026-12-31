@@ -18,7 +18,8 @@ source_refs:
 tutor_notes: >
   Before the learner answers, ask what stop_reason says and whether waiting changes it. Don't say that
   the same model usually declines again: the learner finds that out here. The API's own fallback
-  setting can also do the move to another model, because this is a refusal.
+  setting can also do the move to another model, because this is a refusal. If Claude declines in
+  normal words, there is no `stop_reason: "refusal"`, and that setting doesn't run.
 prompt_markdown: >-
   A travel page asks Claude for a text about a mountain tour. The page stays empty, and the error log
   is empty, too. The status was 200, and this is the important part of the reply. What should the
@@ -34,7 +35,7 @@ code_snippet: |
   }
 options:
   - option_id: opt_c6w2m8r4
-    label: "Ask another model, or ask for the text in different words"
+    label: "Ask another model, or ask again in different words"
   - option_id: opt_v3k7t5x9
     label: "Send the same request to the same model once more"
   - option_id: opt_n8d4j2b6
