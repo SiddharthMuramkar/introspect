@@ -1,7 +1,7 @@
 asset_id: ccdvf_effort_max_tokens_lab
 lesson_id: ccdvf-effort-and-limits
 widget_kind: what_if_lab
-title: "Two empty pages at the tax office"
+title: "Two questions at the tax office"
 task_statement_ids:
   - ccdvf-generation-mechanics-and-model-options
   - ccdvf-messages-api-mechanics
@@ -94,7 +94,7 @@ lab:
           text: "1,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is empty."
         - when: { hard_effort: high, max_tokens: medium }
           right: false
-          text: "4,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is still empty."
+          text: "4,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is empty."
         - when: { hard_effort: high, max_tokens: large }
           right: true
           text: "6,000 thinking tokens, 900 answer tokens, `stop_reason: end_turn`. The page covers the move, the rent and the tax already paid abroad."
@@ -113,10 +113,10 @@ lab:
       why: "The easy answer fits easily without thinking. For the hard question, thinking used the whole limit, so the answer never began."
     - when: { easy_effort: low, hard_effort: medium, max_tokens: [medium, large] }
       line: "Only one page is good."
-      why: "Both answers fit now. The hard question still needed more thinking than it got, and more room alone doesn't change that."
+      why: "Both answers fit. The hard question needed more thinking than it got, and more room alone doesn't change that."
     - when: { easy_effort: low, hard_effort: high, max_tokens: medium }
       line: "Only one page is good."
-      why: "The easy question is fine. For the hard one, the limit is higher, but thinking used all of it again."
+      why: "The easy question is fine. For the hard one, thinking used all 4,000 tokens before the answer began."
     - when: { easy_effort: low, hard_effort: high, max_tokens: large }
       line: "Both pages are good."
       why: "The easy question skips thinking that it didn't need. The hard one gets the thinking it needs, and room for the answer after it."
@@ -132,7 +132,7 @@ lab:
       why: "The easy answer fits, but it paid for thinking that it didn't need. For the hard question, thinking used the whole limit."
     - when: { easy_effort: [medium, high], hard_effort: medium, max_tokens: [medium, large] }
       line: "Neither page is good."
-      why: "Both answers fit now. The easy question paid for thinking that it didn't need, and the hard one needed more than it got."
+      why: "Both answers fit. The easy question paid for thinking that it didn't need, and the hard one needed more than it got."
     - when: { easy_effort: [medium, high], hard_effort: high, max_tokens: medium }
       line: "Neither page is good."
       why: "The easy question paid for thinking that it didn't need. For the hard one, thinking used all 4,000 tokens before the answer began."

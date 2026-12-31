@@ -33,6 +33,9 @@ core_source_refs:
     ref_value: "platform/thinking-configuration"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/thinking-context-and-caching"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/thinking-troubleshooting"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -85,7 +88,7 @@ teaching_beats:
     learner:
       title: "Let Claude think when it helps"
       explain: |
-        Before it answers, Claude can write notes for itself: it makes a plan, tries an idea, checks a result. These notes are called **thinking**.
+        Before it answers, Claude can write notes for itself: it makes a plan, tries an idea, checks a result. These notes are called **thinking**, and the reply has a thinking block for them.
 
         With **adaptive thinking**, Claude decides for each request if it thinks first. A hard question may get a lot of thinking, and an easy one may get none. The newest models, such as Opus 5.6, work this way by themselves. Some older ones, such as Opus 4.8, wait until your request asks for it:
 
@@ -129,7 +132,7 @@ teaching_beats:
 
         `output_config: { effort: "medium" }`
 
-        The level changes how much Claude thinks, how much it writes and how often it uses a tool. More effort can give a better result, but it takes longer and uses more tokens.
+        The level changes how much Claude thinks, how much it explains along the way and how often it uses tools. It hardly changes the length of the answer: the prompt sets that. More effort can give a better result, but takes longer and uses more tokens.
 
         Effort is a signal, not a hard limit. Claude still decides, so the same level can use more tokens in one run than in the next. If you don't send a level, the model uses its default: `medium` on Opus 5.6, for example.
       try_it: "Two jobs, two effort levels. Pick a guess, run it, then change the levels until both jobs go well."
@@ -137,7 +140,7 @@ teaching_beats:
       starters:
         - "Which level should I try first?"
         - "Why not use `max` for everything?"
-        - "Does more effort make the answer longer?"
+        - "How do I compare two levels on my own work?"
 
   - beat_id: beat_3_room_for_thinking
     title: "Thinking and answer share max_tokens"
@@ -160,6 +163,7 @@ teaching_beats:
     pinned_source_refs:
       - "platform/thinking-configuration#output-limit"
       - "platform/thinking-troubleshooting#the-response-stops-before-the-answer-is-done"
+      - "platform/thinking-context-and-caching#context-window"
     learner:
       title: "Leave room for thinking"
       explain: |
@@ -168,7 +172,7 @@ teaching_beats:
         `max_tokens` is one limit for both together. Say you send `max_tokens: 2000` and Claude uses 1,900 tokens to think. Only 100 are left for the answer.
 
         Unlike effort, this limit is hard. When Claude reaches it, the text stops, sometimes before the answer has even begun, and `stop_reason` is `max_tokens`. When Claude finishes by itself, `stop_reason` is `end_turn`.
-      try_it: "A tax office gets two empty pages. Pick a guess, run it, then change the settings until both pages are good."
+      try_it: "A tax office answers two questions, each on its own page. Pick a guess, run it, then change the settings until both pages are good."
       opener: "Both questions share one `max_tokens`. What do you think Claude writes first, and how much room does that leave? Pick a guess and run it."
       starters:
         - "How do I see how many tokens went on thinking?"
@@ -198,22 +202,24 @@ teaching_beats:
     pinned_source_refs:
       - "platform/thinking-configuration#output-limit"
       - "platform/thinking-troubleshooting#the-response-stops-before-the-answer-is-done"
+      - "platform/thinking-context-and-caching#context-window"
     learner:
       title: "Match the setting to the symptom"
       explain: |
-        The settings that change how Claude answers are called **model options**. Each one repairs a different fault, so find the fault before you change anything.
+        The settings that change how Claude answers are called **model options**. Each one repairs a different fault, so find the fault first. Three questions help:
 
-        - **Shallow:** the answer is finished but misses things. Claude needs more effort.
-        - **Cut off:** the answer stops early. It needs more room: raise `max_tokens`, or lower the effort if the question is easy.
-        - **Changing format:** the fields or their names change. Give Claude a JSON schema.
-        - **Must never vary:** no model option can promise that. Do it in your own code.
+        - **Did Claude finish?** `stop_reason` is `end_turn` if it did, and `max_tokens` if it was cut off.
+        - **What is wrong?** It can be the content, or only the shape, such as the field names.
+        - **May it ever vary?** No model option can promise the same result every time. If it must never vary, use your own code.
 
-        One more thing to know when you use tools: Claude's thinking blocks are part of its message, just like its `tool_use` block.
+        Then choose what to change: the effort, `max_tokens`, the prompt, a JSON schema or your code.
+
+        One more thing about tools: Claude's thinking blocks are part of its message, just like its `tool_use` block.
       try_it: "Three people complain about the same app. Choose one change for each complaint and see what happens."
       opener: "Start with the first complaint. Did Claude stop too early, or did it finish and still miss something? Look at `stop_reason`."
       starters:
-        - "How do I know if an answer is shallow or cut off?"
-        - "Why can't more effort fix the format?"
+        - "How do I know if an answer was cut off?"
+        - "When should my own code do the work?"
         - "What happens if I change a thinking block?"
 
 checked_facts:
@@ -241,6 +247,7 @@ checked_facts:
     sources:
       - "platform/thinking-configuration#output-limit"
       - "platform/thinking-troubleshooting#the-response-stops-before-the-answer-is-done"
+      - "platform/thinking-context-and-caching#context-window"
     official_url: "https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#output-limit"
     steps:
       - beat_3_room_for_thinking

@@ -51,7 +51,7 @@ lab:
   rows:
     - id: email_job
       title: "Sort an email into one of four folders"
-      detail: "The email says: \"I can't log in since this morning.\" Token numbers are invented examples."
+      detail: "The email says: \"I can't log in this morning.\" Token numbers are invented examples."
       outcomes:
         - when: { email_effort: low }
           right: true
