@@ -2,7 +2,7 @@ asset_id: ccdvf_pin_prompt_walkthrough
 lesson_id: ccdvf-pin-versions
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Two Bad Saturdays at a Ticket Shop"
-subtitle: "Make two decisions: how the app names its prompt, and what to do when replies go wrong."
+subtitle: "Make two decisions: how the app asks for its prompt, and what to do when replies go wrong."
 task_statement_ids:
   - ccdvf-configuration-and-sdlc-integration
 source_refs:
@@ -26,7 +26,7 @@ stages:
       A shop sells concert tickets. Its help app uses Managed Agents and starts each chat with only
       the agent ID. On Friday evening, a colleague edited the system prompt of the agent. All
       Saturday, Claude told customers that they can return any ticket. That is wrong. How should
-      the app name its prompt from now on?
+      the app ask for its prompt from now on?
     context_note: "The edit made version 8 of the agent. Nobody touched the app."
     choices:
       - choice_id: second_agent
@@ -42,7 +42,7 @@ stages:
         label: "Put the agent ID and a version number in the code of the app"
         consequence_markdown: >
           The app asks for version 7 until somebody changes the number. A colleague can save version
-          8 on Friday evening, and no customer sees it. **The team tests version 8 first, and then
+          9 on Friday evening, and no customer sees it. **The team tests version 9 first, and then
           changes the number.**
         tradeoff_note: "Each new prompt now needs a small deploy. In return, nothing goes live by accident."
         risk_level: low

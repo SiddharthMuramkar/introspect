@@ -14,11 +14,11 @@ source_refs:
 tutor_notes: >
   Ask the learner to check each line against one question: does it accept a version with a new first
   number? The plugins here come from Git repositories with release tags, so ranges work, and the
-  team turned on automatic updates. `mail-kit` also updated in the night, but only inside its
-  range. Don't name the line before the learner answers.
+  team turned on automatic updates. `mail-kit` was updated too, but only inside its range. Don't
+  name the line before the learner answers.
 prompt_markdown: >-
   This is the `plugin.json` of `shop-tools`, your team's own plugin. Yesterday it worked. This
-  morning it fails for everybody, and nobody changed it. Overnight, Claude Code updated the
+  morning it fails for everybody, and nobody changed it. In between, Claude Code updated the
   plugins that it needs. In one of them, the first version number went up, and a tool has a new
   name. Which line let that version in?
 code_language: json
@@ -58,9 +58,10 @@ server_only:
       Claude Code installs missing dependencies together with `shop-tools`. A new colleague who never
       had `seat-map` gets its latest version too, so the plugin fails there as well.
   explanation_summary: >
-    Give each dependency a range that you tested. `~` lets small fixes in, and `^` also lets new
-    features in, but neither accepts a new first number. When you want the new version, test your
-    plugin with it, and then publish your plugin with a new range.
+    A name alone accepts every new version, so give each dependency a range that you tested. `~`
+    lets small fixes in, and `^` also lets new features in, but neither accepts a new first number.
+    When you want the new version, test your plugin with it, and then publish your plugin with a
+    new range.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/plugins-dependencies"

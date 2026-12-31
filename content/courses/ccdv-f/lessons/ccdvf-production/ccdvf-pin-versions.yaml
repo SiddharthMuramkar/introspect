@@ -83,6 +83,7 @@ teaching_beats:
       - "platform/model-ids-and-versions#before-the-46-generation"
       - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
       - "claude-code/model-config#model-aliases"
+      - "claude-code/model-config#setting-your-model"
     learner:
       title: "Name the exact model"
       explain: |
@@ -117,7 +118,7 @@ teaching_beats:
       - "Writing a new prompt under pressure while a good earlier version is there"
       - "Expecting a copied agent to stay the same, although its ID also means its latest version"
     check_goal: >
-      Learner decides how a ticket shop's app names its prompt, and what the shop does first when
+      Learner decides how a ticket shop's app asks for its prompt, and what the shop does first when
       a new version gives wrong replies.
     asset_ids:
       - ccdvf_pin_prompt_walkthrough
@@ -173,11 +174,12 @@ teaching_beats:
       explain: |
         A Claude Code plugin can use a tool from another plugin. This is a **plugin dependency**: a plugin that needs another plugin. The file `plugin.json` lists what it needs.
 
-        A version has three numbers, such as 2.1.4. By custom, the first number goes up when a release can break the code of others. In the list, you say which versions you accept:
+        A version has three numbers, such as 2.1.4. By custom, the first number goes up when a release can break the code of others. In the list, you can say which versions you accept:
 
         - `~2.1.0`: every 2.1 version from 2.1.0 on. Small fixes still arrive.
         - `^2.1.0`: every version from 2.1.0 on that starts with 2.
-        - Only a name: every version.
+
+        Both keep a new first number out until you have tested it and changed the list.
 
         When somebody installs your plugin, Claude Code also installs the plugins that it needs.
       try_it: "Read the file, then find the line that let the new version in."
@@ -219,7 +221,7 @@ teaching_beats:
         - Keep the old model ID ready. If customers get bad replies after the move, change back.
 
         Count your tokens again too. The same text can count about 30% more tokens on a newer model. Then a reply reaches `max_tokens` sooner and can stop in the middle.
-      try_it: "Guess how many of the four will be OK, and click **Run**. Then change one setting and run again."
+      try_it: "Guess how many of the four rows will be OK, and click **Run**. Then change one setting and run again."
       opener: "Read the four rows first. Which problem would be the easiest one to miss in a test?"
       starters:
         - "What does a migration guide tell me?"

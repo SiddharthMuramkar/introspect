@@ -21,7 +21,7 @@ tutor_notes: >
   settings, don't name them: ask which row fails and which control could change that row.
 lab:
   form: guess_and_run
-  goal: "A ticket shop moves its help app from Sonnet 4.6 to Sonnet 5.6. Set up a test that runs and shows every problem before customers see it. (Example numbers.)"
+  goal: "A ticket shop moves its help app from Sonnet 4.6 to Sonnet 5.6. Set up a test that runs and shows every problem before customers see it. A row is OK when the test runs and shows the truth about that row, even if the truth is bad. (Example numbers.)"
   controls:
     - type: options
       id: change
