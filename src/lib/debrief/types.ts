@@ -67,6 +67,7 @@ export interface DebriefSummaryItemChipDTO {
   questionNumber: number;
   itemId: string;
   primaryTaskStatementId: string;
+  primaryTaskStatementTitle?: string | null;
   pickCount?: 2 | 3 | null;
   selectedDisplayLetter: DisplayLetter | null;
   selectedDisplayLetters?: DisplayLetter[];
@@ -84,6 +85,7 @@ export interface DebriefSummaryItemChipDTO {
 export interface DebriefMockGapClusterTaskStatementDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   domainId: string;
   domainCode: string;
   topicId: string | null;
@@ -183,6 +185,7 @@ export interface DebriefRecommendedStepDTO {
  */
 export interface DebriefSummaryDTO {
   attemptId: string;
+  examId?: ExamCode;
   formId: string;
   formKind: AssessmentFormKind;
   formTitle: string;
@@ -258,10 +261,11 @@ export function toDebriefPreloadedItem(
     primaryTaskStatementTitle?: string | null;
   }
 ): DebriefPreloadedItemDTO {
+  const rawSkillTitle =
+    options?.primaryTaskStatementTitle ?? item.primaryTaskStatementTitle ?? null;
   const cleanSkillTitle =
-    typeof options?.primaryTaskStatementTitle === 'string' &&
-    options.primaryTaskStatementTitle.trim().length > 0
-      ? options.primaryTaskStatementTitle.trim()
+    typeof rawSkillTitle === 'string' && rawSkillTitle.trim().length > 0
+      ? rawSkillTitle.trim()
       : null;
   const pickCount = item.pickCount ?? null;
   const selectedOptionIds = item.selectedOptionIds ?? null;

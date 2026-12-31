@@ -11,6 +11,7 @@ export interface MockDomainBreakdownRowDTO {
   domainId: string;
   code: string;
   title: string;
+  plainLine?: string | null;
   weightPercent: number;
   correct: number;
   total: number;
@@ -66,6 +67,7 @@ export interface MockResultMetadataDTO {
   isFirstAttempt: boolean;
   isPractice: boolean;
   autoSubmittedOnExpiry: boolean;
+  unscoredQuestions?: number;
   domainBreakdown: MockDomainBreakdownRowDTO[];
   scenarioBreakdown: MockScenarioBreakdownRowDTO[];
   scenarios: AttemptScenarioDTO[];

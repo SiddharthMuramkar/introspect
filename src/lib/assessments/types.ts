@@ -18,6 +18,7 @@ export interface ActiveAssessmentAttemptSummary {
   topicId: string | null;
   examId?: ExamCode;
   examShortName?: string;
+  unscoredQuestions?: number;
   title: string;
   resumeUrl: string;
   startedAt: string;
@@ -34,6 +35,7 @@ export interface AssessmentLockErrorPayload {
   topicId: string | null;
   examId?: ExamCode;
   examShortName?: string;
+  unscoredQuestions?: number;
   title: string;
   resumeUrl: string;
 }
@@ -267,6 +269,8 @@ export interface ResultsItemDTO {
   domainId: string;
   topicId: string | null;
   primaryTaskStatementId: string;
+  primaryTaskStatementTitle?: string | null;
+  primaryTaskStatementLearnerLabel?: string | null;
   pickCount?: 2 | 3 | null;
   selectedOptionId: string | null;
   selectedOptionIds?: string[] | null;
@@ -318,6 +322,7 @@ export interface AttemptResultsDTO {
   topicTitle: string | null;
   examId?: ExamCode;
   examShortName?: string;
+  unscoredQuestions?: number;
   title: string;
   pinnedContentReleaseId: string;
   status: 'submitted' | 'expired';

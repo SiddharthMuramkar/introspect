@@ -618,6 +618,87 @@ export function formatExamObjectiveLabel(taskStatementId: string): string {
   return `Exam objective ${taskStatementId}`;
 }
 
+export const UNAVAILABLE_EXAM_SKILL_LABEL = 'Exam skill unavailable' as const;
+
+export function isArchitectFoundationsExam(examId: string | null | undefined): boolean {
+  const normalized = examId?.trim().toLowerCase();
+  return !normalized || normalized === 'ccar-f';
+}
+
+/**
+ * Resolves the primary skill heading label for a Task Statement on non-AF Exams,
+ * falling back to `UNAVAILABLE_EXAM_SKILL_LABEL` when missing or raw slug/ID.
+ */
+export function resolveNonAfSkillLabel(
+  title: string | null | undefined,
+  taskStatementId?: string | null
+): string {
+  const cleaned = title?.trim() ?? '';
+  if (!cleaned || isRawSlugId(cleaned, [taskStatementId])) {
+    return UNAVAILABLE_EXAM_SKILL_LABEL;
+  }
+  return cleaned;
+}
+
+/**
+ * Single-label slot (question cards, Debrief chips, focused headers, clusters, Tutor prompts):
+ * - AF: `Exam objective <id>`
+ * - Other exams: `<guide skill name>` (or `Exam skill unavailable`, never a raw ID).
+ */
+export function formatTaskStatementHeadingLabel(params: {
+  examId?: string | null;
+  taskStatementId: string;
+  title?: string | null;
+}): string {
+  if (isArchitectFoundationsExam(params.examId)) {
+    return formatExamObjectiveLabel(params.taskStatementId);
+  }
+  return resolveNonAfSkillLabel(params.title, params.taskStatementId);
+}
+
+/**
+ * Paired label + description slots (review suggestions, breakdown rows, readiness gaps, Debrief rows):
+ * - AF: `{ label: 'Exam objective <id>', description: title || null }`
+ * - Other exams: `{ label: '<guide skill name>', description: learnerLabel || null }`
+ *   (omits description when missing or when guide skill name is unavailable).
+ */
+export function formatTaskStatementPairedParts(params: {
+  examId?: string | null;
+  taskStatementId: string;
+  title?: string | null;
+  learnerLabel?: string | null;
+}): { label: string; description: string | null } {
+  if (isArchitectFoundationsExam(params.examId)) {
+    const desc = params.title?.trim() || null;
+    return {
+      label: formatExamObjectiveLabel(params.taskStatementId),
+      description: desc,
+    };
+  }
+  const label = resolveNonAfSkillLabel(params.title, params.taskStatementId);
+  const rawDesc = params.learnerLabel?.trim() ?? '';
+  const description =
+    label !== UNAVAILABLE_EXAM_SKILL_LABEL &&
+    rawDesc.length > 0 &&
+    !isRawSlugId(rawDesc, [params.taskStatementId])
+      ? rawDesc
+      : null;
+  return { label, description };
+}
+
+/** Dot-separated single-line format: `<label> · <description>` (or `<label>` if description omitted). */
+export function formatTaskStatementPairedLine(params: {
+  examId?: string | null;
+  taskStatementId: string;
+  title?: string | null;
+  learnerLabel?: string | null;
+  separator?: string;
+}): string {
+  const { label, description } = formatTaskStatementPairedParts(params);
+  if (!description) return label;
+  return `${label}${params.separator ?? ' · '}${description}`;
+}
+
 export function normalizeMasterySummary(summary: MasterySummaryDTO): MasterySummaryDTO {
   return {
     ...summary,
