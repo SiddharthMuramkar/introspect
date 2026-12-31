@@ -71,7 +71,7 @@ teaching_beats:
       The surface decides which computer does the work. Terminal, desktop app and editor sessions
       run on your own computer and read your own files. A cloud session runs on another computer
       from a fresh clone of the repository, so it has only what was pushed: the repo's CLAUDE.md,
-      hooks, and deny and ask rules, but not the repo's allow rules or ~/.claude/CLAUDE.md. Remote
+      hooks, and deny and ask rules, but not the repo's allow rules or your own ~/.claude/CLAUDE.md. Remote
       Control only steers a local session, which stops when the computer does. Scripts with claude -p
       need the terminal; the desktop app is interactive only.
     exam_traps:
@@ -128,7 +128,7 @@ teaching_beats:
         **Session management** means leaving, finding and copying a conversation. Give a session a name first: `/rename search-bug`.
 
         - `claude --continue` opens your last session in this folder. `claude --resume search-bug` opens one by name.
-        - `/branch` copies the conversation and moves you into the copy. The original stays as it was. On the command line, `--fork-session` does this.
+        - `/branch` copies the conversation and moves you into the copy. The original stays as it was. On the command line, add `--fork-session` to one of the commands above.
         - `claude --cloud "Fix the search"` starts a new session in the cloud, from your branch on GitHub. Push first. `claude --teleport` brings a cloud session to your terminal.
 
         A resumed session has its messages, but not all start options. Pass these again: `--allowedTools` (what may run without a question), `--add-dir` (an extra folder) and `--settings`.
@@ -221,7 +221,7 @@ teaching_beats:
 checked_facts:
   - id: cloud_session_or_remote_control
     wrong_belief: "Claude Code on a phone always works in the cloud, so a session steered with Remote Control goes on after the laptop shuts, and a cloud session has your unpushed commits and your personal CLAUDE.md."
-    fact: "A cloud session works on another computer from a fresh clone, so it goes on after your laptop shuts but has only what you pushed and never reads ~/.claude/CLAUDE.md, while Remote Control steers a session that runs on your own computer and stops with it."
+    fact: "A cloud session works on another computer from a fresh clone, so it goes on after your laptop shuts but has only what you pushed and never reads your own ~/.claude/CLAUDE.md, while Remote Control steers a session that runs on your own computer and stops with it."
     sources:
       - "claude-code/cloud-environments#what-carries-over-from-your-setup"
       - "claude-code/claude-code-on-the-web#move-tasks-between-terminal-and-cloud"
