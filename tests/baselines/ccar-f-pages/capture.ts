@@ -350,8 +350,8 @@ async function captureHomePage(
       : [];
 
     const examSection = document.querySelector('section[aria-labelledby="exam-heading"]');
-    const examSummaryFacts = dom.visibleText(examSection?.querySelector('.panel p') ?? null);
-    const examLinkEl = examSection?.querySelector('.panel a[href]') ?? null;
+    const examSummaryFacts = dom.visibleText(examSection?.querySelector('p') ?? null);
+    const examLinkEl = examSection?.querySelector('a[href]') ?? null;
     const examSummaryLink: LinkSnapshot = {
       label: dom.visibleText(examLinkEl),
       href: examLinkEl?.getAttribute('href') ?? '',

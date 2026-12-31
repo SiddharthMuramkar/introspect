@@ -313,6 +313,7 @@ export function findFirstJsonDiff(
     typeof actual !== typeof expected ||
     actual === null ||
     expected === null ||
+    typeof actual !== 'object' ||
     Array.isArray(actual) !== Array.isArray(expected)
   ) {
     return `${currentPath}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;

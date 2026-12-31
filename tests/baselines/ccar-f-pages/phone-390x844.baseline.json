@@ -406,40 +406,40 @@
         "open": true,
         "plainLine": "How agents work, alone and in teams",
         "officialTitle": "Agentic Architecture & Orchestration",
-        "metaLine": "27% of the exam 4 topics 10 lessons",
-        "visibleRightStatus": null
+        "metaLine": "27% of the exam 4 topics",
+        "visibleRightStatus": "10 lessons"
       },
       {
         "domainId": "d2",
         "open": false,
         "plainLine": "Giving Claude tools it can use without mistakes",
         "officialTitle": "Tool Design & MCP Integration",
-        "metaLine": "18% of the exam 4 topics 6 lessons",
-        "visibleRightStatus": null
+        "metaLine": "18% of the exam 4 topics",
+        "visibleRightStatus": "6 lessons"
       },
       {
         "domainId": "d3",
         "open": false,
         "plainLine": "Setting up Claude Code for a real project",
         "officialTitle": "Claude Code Configuration & Workflows",
-        "metaLine": "20% of the exam 4 topics 9 lessons",
-        "visibleRightStatus": null
+        "metaLine": "20% of the exam 4 topics",
+        "visibleRightStatus": "9 lessons"
       },
       {
         "domainId": "d4",
         "open": false,
         "plainLine": "Asking clearly and getting answers you can use",
         "officialTitle": "Prompt Engineering & Structured Output",
-        "metaLine": "20% of the exam 4 topics 7 lessons",
-        "visibleRightStatus": null
+        "metaLine": "20% of the exam 4 topics",
+        "visibleRightStatus": "7 lessons"
       },
       {
         "domainId": "d5",
         "open": false,
         "plainLine": "Keeping long tasks on track",
         "officialTitle": "Context Management & Reliability",
-        "metaLine": "15% of the exam 3 topics 6 lessons",
-        "visibleRightStatus": null
+        "metaLine": "15% of the exam 3 topics",
+        "visibleRightStatus": "6 lessons"
       }
     ],
     "visibleMainLinks": [
