@@ -107,6 +107,7 @@ export default async function TopicTestBriefingPage(props: {
         topicId={topicId}
         examCode={examCode}
         showExamParam={showExamParam}
+        openCourseCount={openCourseOptions.length}
       />
       <SiteFooter />
     </div>

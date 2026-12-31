@@ -108,6 +108,7 @@ export default async function MockExamBriefingPage(props: {
         initialBriefing={briefing}
         examCode={examCode}
         showExamParam={showExamParam}
+        openCourseCount={openCourseOptions.length}
       />
       <SiteFooter />
     </div>

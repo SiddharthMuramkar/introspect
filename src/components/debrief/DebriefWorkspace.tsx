@@ -3409,6 +3409,8 @@ export function DebriefWorkspace({
             lock={assessmentLock}
             checking={checkingLock}
             onCheckAgain={() => void checkAssessmentLockStatus()}
+            pageExamCode={examCode}
+            openCourseCount={openExams?.length ?? 1}
           />
         )}
 

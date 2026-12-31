@@ -188,6 +188,12 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'landing-two-courses',
   'landing-signed-in-two-courses',
   'account-menu-two-courses',
+
+  // Two-course Course, 8-area bar, Mock Exams, and About (#224) (4)
+  'course-two-courses',
+  'course-eight-areas',
+  'mocks-two-courses',
+  'about-exam-two-courses',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

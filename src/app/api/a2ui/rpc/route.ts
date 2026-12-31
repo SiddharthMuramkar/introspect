@@ -29,6 +29,7 @@ import {
   type AtomicSurfaceRpcResult,
   executeAtomicSurfaceRpc,
 } from '@/lib/a2ui/surface-store';
+import { buildRequestAssessmentLockPayload } from '@/lib/assessments/lock-error-context';
 import { dbQuery, getDbPool } from '@/lib/db/pool';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { listTutorSessionCitations } from '@/lib/db/tutor-sessions';
@@ -247,6 +248,16 @@ export async function POST(request: Request) {
         let lockCheck: Awaited<ReturnType<typeof assertNoActiveAssessmentLock>>;
         try {
           lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+          if (!lockCheck.ok) {
+            const payload = await buildRequestAssessmentLockPayload({
+              learner,
+              request,
+              activeAttempt: lockCheck.activeAttempt,
+              explicitExam: requestedExam ?? null,
+              sessionId,
+            });
+            return NextResponse.json(payload, { status: 403 });
+          }
         } catch (err) {
           if (isNeonOutageError(err)) {
             return NextResponse.json(
@@ -255,9 +266,6 @@ export async function POST(request: Request) {
             );
           }
           throw err;
-        }
-        if (!lockCheck.ok) {
-          return NextResponse.json(lockCheck.payload, { status: 403 });
         }
       }
 

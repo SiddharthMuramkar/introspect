@@ -384,6 +384,232 @@ export function formatActiveAttemptPlainTitle(
   return 'Topic test';
 }
 
+export interface CrossExamActiveAttemptSource extends ActiveAttemptTitleSource {
+  examId?: string | null;
+  examShortName?: string | null;
+}
+
+export interface CrossExamContextInput {
+  activeAttempt:
+    | {
+        examId?: string | null;
+        examShortName?: string | null;
+      }
+    | null
+    | undefined;
+  targetExamCode: string | null | undefined;
+  openCourseCount: number | null | undefined;
+}
+
+/**
+ * Returns true ONLY when the viewer can open 2+ Courses AND the active running attempt
+ * belongs to a different exam than the current page/request.
+ */
+export function isCrossExamActiveAttempt(input: CrossExamContextInput): boolean {
+  const { activeAttempt, targetExamCode, openCourseCount } = input;
+  if (typeof openCourseCount !== 'number' || openCourseCount < 2) {
+    return false;
+  }
+  const attemptExamId = activeAttempt?.examId?.trim().toLowerCase();
+  const attemptShortName = activeAttempt?.examShortName?.trim();
+  const pageExamId = targetExamCode?.trim().toLowerCase();
+  if (!attemptExamId || !attemptShortName || !pageExamId) {
+    return false;
+  }
+  return attemptExamId !== pageExamId;
+}
+
+/**
+ * Appends ` (<short name>)` to a cleaned assessment title without double-suffixing.
+ */
+export function appendCrossExamShortName(cleanName: string, shortName: string): string {
+  const trimmedName = cleanName.trim();
+  const trimmedShort = shortName.trim();
+  if (!trimmedShort) return trimmedName;
+  const suffix = ` (${trimmedShort})`;
+  if (trimmedName.endsWith(suffix)) {
+    return trimmedName;
+  }
+  return `${trimmedName}${suffix}`;
+}
+
+function stripTrailingShortNameSuffix(rawTitle: string, shortName?: string | null): string {
+  const trimmedTitle = rawTitle.trim();
+  const trimmedShort = shortName?.trim();
+  if (!trimmedShort) return trimmedTitle;
+  const suffix = ` (${trimmedShort})`;
+  if (trimmedTitle.endsWith(suffix)) {
+    return trimmedTitle.slice(0, -suffix.length).trim();
+  }
+  return trimmedTitle;
+}
+
+/**
+ * Formats an active attempt's display name for banners, headlines, and conflict notices.
+ * - Cross-exam with 2+ open Courses: runs `formatActiveAttemptPlainTitle` first, then appends ` (<short name>)`.
+ * - Same exam or 1 open Course: keeps the plain title unchanged (byte-for-byte parity).
+ */
+export function formatActiveAttemptDisplayName(params: {
+  activeAttempt: CrossExamActiveAttemptSource;
+  outline?: ActiveAttemptOutlineLike | null;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+  /** When true, always clean via `formatActiveAttemptPlainTitle` even when same-exam. */
+  alwaysCleanTitle?: boolean;
+}): string {
+  const { activeAttempt, outline, targetExamCode, openCourseCount, alwaysCleanTitle } = params;
+  const crossExam = isCrossExamActiveAttempt({
+    activeAttempt,
+    targetExamCode,
+    openCourseCount,
+  });
+  if (!crossExam) {
+    return alwaysCleanTitle
+      ? formatActiveAttemptPlainTitle(activeAttempt, outline)
+      : activeAttempt.title;
+  }
+  const unsuffixedTitle = stripTrailingShortNameSuffix(
+    activeAttempt.title,
+    activeAttempt.examShortName
+  );
+  const cleanTitle = formatActiveAttemptPlainTitle(
+    { ...activeAttempt, title: unsuffixedTitle },
+    outline
+  );
+  return appendCrossExamShortName(cleanTitle, activeAttempt.examShortName!);
+}
+
+const CLEAN_MOCK_EXAM_NUMBER_RE = /^Mock exam ([1-9]\d*)$/;
+
+/**
+ * Row 2: Main resume button label on Mock exams page and Topic page.
+ * - Cross-exam with 2+ open Courses: `Resume mock exam <N> (<short name>)` (or
+ *   `Resume mock exam (<short name>)` if unnumbered) / `Resume topic test (<short name>)`.
+ * - Same exam or 1 open Course: `Resume mock exam` / `Resume topic test`.
+ */
+export function formatCrossExamResumeButtonLabel(params: {
+  activeAttempt: CrossExamActiveAttemptSource;
+  outline?: ActiveAttemptOutlineLike | null;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}): string {
+  const { activeAttempt, outline, targetExamCode, openCourseCount } = params;
+  const isMock = activeAttempt.formKind === 'mock_exam';
+  if (
+    !isCrossExamActiveAttempt({
+      activeAttempt,
+      targetExamCode,
+      openCourseCount,
+    })
+  ) {
+    return isMock ? 'Resume mock exam' : 'Resume topic test';
+  }
+  const shortName = activeAttempt.examShortName!.trim();
+  if (!isMock) {
+    return `Resume topic test (${shortName})`;
+  }
+  const unsuffixedTitle = stripTrailingShortNameSuffix(activeAttempt.title, shortName);
+  const cleanMockTitle = formatActiveAttemptPlainTitle(
+    { ...activeAttempt, title: unsuffixedTitle },
+    outline
+  );
+  const match = CLEAN_MOCK_EXAM_NUMBER_RE.exec(cleanMockTitle);
+  return match
+    ? `Resume mock exam ${match[1]} (${shortName})`
+    : `Resume mock exam (${shortName})`;
+}
+
+/** Row 3: Notice heading above locked Lesson, Debrief, or Daily Questions workspace. */
+export function formatAssessmentLockBannerHeading(params: {
+  activeAttempt: CrossExamActiveAttemptSource;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}): string {
+  const displayName = formatActiveAttemptDisplayName({
+    activeAttempt: params.activeAttempt,
+    targetExamCode: params.targetExamCode,
+    openCourseCount: params.openCourseCount,
+  });
+  return `In progress: ${displayName}`;
+}
+
+/** Row 6: HTTP 403 `assessment_lock_active` payload message. */
+export function formatAssessmentLockErrorMessage(params: {
+  activeAttempt: CrossExamActiveAttemptSource;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}): string {
+  const displayName = formatActiveAttemptDisplayName({
+    activeAttempt: params.activeAttempt,
+    targetExamCode: params.targetExamCode,
+    openCourseCount: params.openCourseCount,
+  });
+  return `${displayName} is currently in progress. Finish or abandon it before using the Tutor or saving changes.`;
+}
+
+/** Abandon dialog 1: Course page abandon confirmation body. */
+export function formatCourseAbandonConfirmMessage(params: {
+  activeAttempt?: CrossExamActiveAttemptSource | null;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}): string {
+  const { activeAttempt, targetExamCode, openCourseCount } = params;
+  if (
+    activeAttempt &&
+    isCrossExamActiveAttempt({ activeAttempt, targetExamCode, openCourseCount })
+  ) {
+    const displayName = formatActiveAttemptDisplayName({
+      activeAttempt,
+      targetExamCode,
+      openCourseCount,
+    });
+    return `Abandoning ends ${displayName} immediately and unlocks the Tutor. No answers, history, or progress will be saved.`;
+  }
+  return 'Abandoning ends this attempt immediately and unlocks the Tutor. No answers, history, or progress will be saved.';
+}
+
+/** Abandon dialog 2: Mock Exam start page abandon confirmation body. */
+export function formatMockBriefingAbandonConfirmMessage(params: {
+  activeAttempt?: CrossExamActiveAttemptSource | null;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}): string {
+  const { activeAttempt, targetExamCode, openCourseCount } = params;
+  if (
+    activeAttempt &&
+    isCrossExamActiveAttempt({ activeAttempt, targetExamCode, openCourseCount })
+  ) {
+    const displayName = formatActiveAttemptDisplayName({
+      activeAttempt,
+      targetExamCode,
+      openCourseCount,
+    });
+    return `Abandoning ends ${displayName} now and discards it. You get no answer key or explanations, it stays out of your history, and it does not affect your progress.`;
+  }
+  return 'Abandoning ends that attempt now and discards it. You get no answer key or explanations, it stays out of your history, and it does not affect your progress.';
+}
+
+/** Abandon dialog 3: Topic Test start page abandon confirmation body. */
+export function formatTopicTestBriefingAbandonConfirmMessage(params: {
+  activeAttempt?: CrossExamActiveAttemptSource | null;
+  targetExamCode?: string | null;
+  openCourseCount?: number | null;
+}): string {
+  const { activeAttempt, targetExamCode, openCourseCount } = params;
+  if (
+    activeAttempt &&
+    isCrossExamActiveAttempt({ activeAttempt, targetExamCode, openCourseCount })
+  ) {
+    const displayName = formatActiveAttemptDisplayName({
+      activeAttempt,
+      targetExamCode,
+      openCourseCount,
+    });
+    return `Abandoning ends ${displayName} now and unlocks the Tutor. No answers, explanations, history, or progress will be saved.`;
+  }
+  return 'Abandoning ends this attempt now and unlocks the Tutor. No answers, explanations, history, or progress will be saved.';
+}
+
 export function formatExamDomainWeight(weightPercent: number): string {
   return `${weightPercent}% of the exam`;
 }

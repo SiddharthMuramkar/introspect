@@ -15,11 +15,13 @@ import {
   topicHref,
 } from '@/lib/course/exam-urls';
 import {
+  formatCrossExamResumeButtonLabel,
   formatExamObjectiveLabel,
   formatLearnerTitle,
   formatMockExamName,
   getExamDomainPlainLine,
 } from '@/lib/course/learner-copy';
+import { numberToWord } from '@/lib/course/number-words';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import { formatRemainingTime } from '@/lib/mocks/format-remaining';
 import {
@@ -48,6 +50,44 @@ export function MockExamsIndexView({
   const { mocks, activeAttempt, openReviewFlags } = data;
   const resolvedExam: ExamCode = examCode ?? 'ccar-f';
   const effectiveShowExamParam = Boolean(showExamParam);
+  const openCourseCount = openExams?.length ?? 1;
+  const hasMultipleOpenCourses = openCourseCount >= 2;
+  const examShortName =
+    data.examDisplay?.shortName?.trim() ||
+    openExams?.find((e) => e.examCode === resolvedExam)?.shortName?.trim() ||
+    'Architect – Foundations';
+  const questionsPerMock =
+    typeof data.examDisplay?.questionsPerMock === 'number' &&
+    data.examDisplay.questionsPerMock > 0
+      ? data.examDisplay.questionsPerMock
+      : 60;
+  const timeLimitMinutes =
+    typeof data.examDisplay?.timeLimitMinutes === 'number' &&
+    data.examDisplay.timeLimitMinutes > 0
+      ? data.examDisplay.timeLimitMinutes
+      : 120;
+  const unscoredQuestions =
+    typeof data.examDisplay?.unscoredQuestions === 'number' &&
+    data.examDisplay.unscoredQuestions > 0
+      ? data.examDisplay.unscoredQuestions
+      : 0;
+  const displayMockCount =
+    mocks.length > 0
+      ? mocks.length
+      : typeof data.examDisplay?.contractMockCount === 'number' &&
+          data.examDisplay.contractMockCount > 0
+        ? data.examDisplay.contractMockCount
+        : 4;
+  const forCourseSuffix = hasMultipleOpenCourses ? ` for ${examShortName}` : '';
+  const baseIntroSentence =
+    displayMockCount === 1
+      ? `One full-length practice exam${forCourseSuffix}. It is ${questionsPerMock} questions in ${timeLimitMinutes} minutes, without the Tutor.`
+      : `${numberToWord(displayMockCount, { capitalize: true })} full-length practice exams${forCourseSuffix}. Each is ${questionsPerMock} questions in ${timeLimitMinutes} minutes, without the Tutor.`;
+  const unscoredSentence =
+    unscoredQuestions > 0
+      ? ` In the real exam ${numberToWord(unscoredQuestions, { capitalize: false })} of the ${questionsPerMock} don't count. Here all of them do.`
+      : '';
+  const introSentence = `${baseIntroSentence}${unscoredSentence}`;
 
   const scenarioAnalysis = analyzeMockExamScenarios({
     mocks: mocks.map((m) => ({
@@ -81,10 +121,11 @@ export function MockExamsIndexView({
 
   const primaryCta = activeAttempt
     ? {
-        label:
-          activeAttempt.formKind === 'mock_exam'
-            ? 'Resume mock exam'
-            : 'Resume topic test',
+        label: formatCrossExamResumeButtonLabel({
+          activeAttempt,
+          targetExamCode: resolvedExam,
+          openCourseCount,
+        }),
         href: activeAttempt.resumeUrl || attemptHref(activeAttempt.attemptId),
       }
     : nextUntakenMock
@@ -124,7 +165,7 @@ export function MockExamsIndexView({
             Mock exams
           </h1>
           <p className="mt-3 max-w-[62ch] text-lead text-ink-muted">
-            Four full-length practice exams. Each is 60 questions in 120 minutes, without the Tutor.
+            {introSentence}
           </p>
 
           <div className="mt-5">
@@ -135,7 +176,7 @@ export function MockExamsIndexView({
             >
               {primaryCta.label}
             </Link>
-            {!activeAttempt && (
+            {!activeAttempt && mocks.length > 0 && (
               <p
                 data-testid="mocks-index-nothing-starts-note"
                 className="mt-2.5 text-note text-ink-faint"
@@ -324,7 +365,9 @@ export function MockExamsIndexView({
                         className="grid gap-x-8 gap-y-4 border-t border-line py-3 text-note sm:grid-cols-2"
                       >
                         {mock.firstAttempt.domainBreakdown.map((d) => {
-                          const plainLine = getExamDomainPlainLine(d.domainId);
+                          const plainLine =
+                            data.examDisplay?.domainPlainLines?.[d.domainId] ??
+                            getExamDomainPlainLine(d.domainId);
                           const pctWidth = Math.max(0, Math.min(100, d.accuracyPct));
                           return (
                             <li key={d.domainId} className="min-w-0">
@@ -398,7 +441,11 @@ export function MockExamsIndexView({
                         {formatLearnerTitle(flag.topicTitle)}
                       </Link>
                       <p className="mt-0.5 text-note text-ink-faint">
-                        {formatExamObjectiveLabel(flag.taskStatementId)}: {flag.taskStatementTitle}
+                        {resolvedExam !== 'ccar-f'
+                          ? flag.learnerLabel?.trim()
+                            ? `${flag.taskStatementTitle}: ${flag.learnerLabel.trim()}`
+                            : flag.taskStatementTitle
+                          : `${formatExamObjectiveLabel(flag.taskStatementId)}: ${flag.taskStatementTitle}`}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
