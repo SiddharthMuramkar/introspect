@@ -55,6 +55,63 @@ shared_lessons:
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  - lesson_id: topic-5-1-lesson-1
+    topic_id: ccdvf-documents-and-long-chats
+    display_order: 1
+    skills:
+      - ccdvf-context-management-for-long-running-sessions
+      - ccdvf-grounding-and-source-citation
+    sentences:
+      # Tested in ccdvf-tt-documents-and-long-chats.
+      - step: beat_2_progressive_disclosure
+        id: ea-5-1-1-s2-full-cached-set
+        exam_answer: true
+        home_says: "Loading every manual up front slows chats"
+        this_exam_says: "Loading a large set of manuals up front slows chats"
+      # Tested in ccdvf-tt-model-and-cost.
+      - step: beat_4_conceptual_prefix_stability
+        id: ea-5-1-1-s4-cache-saves-money
+        exam_answer: true
+        home_says: "It saves time, not context-window space:"
+        this_exam_says: "It saves time and money, not context-window space:"
+      # Tested in ccdvf-tt-production.
+      - step: beat_4_conceptual_prefix_stability
+        id: ea-5-1-1-s4-cache-last-mark
+        exam_answer: true
+        home_says: "Reuse stops at the first difference (even reordered parts with no word changed), so everything from there on is read again."
+        this_exam_says: "At the first difference (even reordered parts with no word changed), reuse goes back to the last mark before it, so everything after that mark is read again."
+      - fact: mcp_tool_definitions_load_when_needed
+        this_exam_says: "Claude Code and the Agent SDK normally defer MCP tool definitions and load a tool's full definition into the context window only when Claude needs it via tool search, rather than loading every connected MCP server's full schemas at startup."
+  - lesson_id: topic-5-1-lesson-2
+    topic_id: ccdvf-documents-and-long-chats
+    display_order: 3
+    skills:
+      - ccdvf-context-management-for-long-running-sessions
+    sentences:
+      - step: beat_1_compaction_triggers
+        home_says: "The exam guide says a **sliding window** keeps only the latest turns and drops older ones (fine for standalone questions, though long tasks lose early rules) and only asks you to know prompt caching by name."
+        this_exam_says: "A **sliding window** keeps only the latest turns and drops older ones. That is fine for standalone questions, but long tasks lose early rules."
+      # Tested in ccdvf-tt-documents-and-long-chats.
+      - step: beat_1_compaction_triggers
+        id: ea-5-1-2-s1-api-compaction-all
+        exam_answer: true
+        home_says: "**Compaction** replaces older turns with a summary and keeps recent turns."
+        this_exam_says: "**Compaction** replaces older turns with a summary. The API summarizes every message you send it, so leave out the recent turns that you want to keep word for word."
+      - step: beat_4_exploration_scratchpads
+        home_says: "The exam guide advises sending wide searches"
+        this_exam_says: "Three things help: sending wide searches"
+      # Tested in ccdvf-tt-documents-and-long-chats.
+      - step: beat_4_exploration_scratchpads
+        id: ea-5-1-2-s4-compact-root-claude-md
+        exam_answer: true
+        home_says: "`/compact` summarizes the chat and rereads `CLAUDE.md`;"
+        this_exam_says: "`/compact` summarizes the chat and rereads the `CLAUDE.md` in the project's root;"
+      - step: beat_1_compaction_triggers
+        field: target_concept
+        home_says: "The exam guide describes a sliding window that keeps the latest turns while older turns roll off—fine for standalone questions, but harmful on long tasks because it silently drops early rules; on newer models, cutting old turns while sending back Claude's earlier thinking can also be refused. Compaction summarizes older turns while keeping recent turns,"
+        this_exam_says: "A sliding window keeps the latest turns while older turns roll off—fine for standalone questions, but harmful on long tasks because it silently drops early rules; on newer models, cutting old turns while sending back Claude's earlier thinking can also be refused. Compaction replaces older turns with a summary (on the API, an on-demand request summarizes every message you send it, so your code must leave out recent turns you want kept word for word),"
+      - fact: changing_earlier_turns_can_end_in_400
+        this_exam_says: "A sliding window keeps only the latest turns and drops older ones, and on newer Claude models cutting old turns or changing the request prefix while sending back Claude's earlier thinking can be refused with a 400 error."
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
