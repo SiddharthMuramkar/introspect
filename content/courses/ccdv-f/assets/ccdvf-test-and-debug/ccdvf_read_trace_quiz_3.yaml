@@ -1,0 +1,49 @@
+asset_id: ccdvf_read_trace_quiz_3
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Quiz 3: Three Ways to Write a 3"
+check_id: chk_ccdvf_read_trace_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_changing_answers
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/increase-consistency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-migration-2026-10-21"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what changes between the three answers: the score, or the way it is written?
+prompt_markdown: >-
+  A film club lets Claude score reviews from 1 to 5. The app sends one review three times. The answers
+  are "3", "three out of five" and "Score: 3, a fair film". The app can save only a number, so two
+  answers fail. It uses Claude Sonnet 5.6 and API version `2026-10-21`. Which change fixes this?
+options:
+  - option_id: opt_b7q3n9gx
+    label: "Set `temperature` to `0`, so that Claude writes each score in the same way"
+  - option_id: opt_k2y6w4rs
+    label: "Start Claude's reply with `{\"score\":`, so that only the number is missing"
+  - option_id: opt_t8c1f5mv
+    label: "Send a schema whose only field `score` takes the numbers 1 to 5 and no text"
+  - option_id: opt_p4z9d7hk
+    label: "Add a rule to the prompt that says which score a mixed review gets"
+server_only:
+  correct_option_ids:
+    - opt_t8c1f5mv
+  per_option_rationales:
+    opt_b7q3n9gx: "In this API version, a request that sends `temperature` gets a 400 error. And even at `0`, the same request could give different answers."
+    opt_k2y6w4rs: "This is a prefill. Claude 4.6 and later models don't support it, so the request gets a 400 error."
+    opt_t8c1f5mv: "All three answers mean 3. Only the shape changes, and a schema fixes the shape: your code gets one number each time."
+    opt_p4z9d7hk: "Claude chose the same score three times, so it doesn't need a rule for its choice. It only wrote the score in three ways."
+  explanation_summary: >-
+    First ask what changes. Here it is the shape, so use a schema (structured outputs). If the score
+    itself changed between 2 and 4, a clear rule with examples would help.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/increase-consistency"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-migration-2026-10-21"
+      scope_constraint: standard

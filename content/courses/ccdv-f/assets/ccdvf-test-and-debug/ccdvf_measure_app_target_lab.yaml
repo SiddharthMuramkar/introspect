@@ -1,0 +1,152 @@
+asset_id: ccdvf_measure_app_target_lab
+lesson_id: ccdvf-measure-your-app
+widget_kind: what_if_lab
+title: "Safety reports in 1,000 guest emails"
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >
+  1,000 emails, 20 of them safety reports. A flags none (980 of 1,000 sorted right, 98%). B flags
+  all (20 of 1,000, 2%). C finds 18 of 20 and wrongly flags 12 (986 of 1,000, 98.6%; 18 of its 30
+  flags are right, 60%). In the random 100, C finds 1 of 2 reports and wrongly flags 1 ordinary
+  email. A row has a check mark when the right thing happens: A and B fail, C passes. Guide the
+  Learner to ask what each version does to the number. Don't name the winning pair, and don't say
+  that overall accuracy misleads, before they have run it.
+lab:
+  form: guess_and_run
+  goal: "Choose a number to reach and the cases to count, so that only Version C passes."
+  controls:
+    - type: options
+      id: target
+      label: "Number to reach"
+      start: overall_95
+      stacked: true
+      options:
+        - { id: overall_95, label: "95% of all emails sorted right" }
+        - { id: found_90, label: "90% of safety reports found" }
+        - { id: found_90_half_right, label: "90% of reports found, and at least half of flags right" }
+    - type: options
+      id: cases
+      label: "Cases counted"
+      start: all_1000
+      options:
+        - { id: all_1000, label: "All 1,000 guest emails" }
+        - { id: random_100, label: "100 random emails (2 are reports; C finds 1)" }
+        - { id: reports_20, label: "Only the 20 safety reports" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: only_c, label: "Only Version C passes" }
+      - { id: broken_passes, label: "A broken version passes" }
+      - { id: nobody_passes, label: "No version passes" }
+  rows:
+    - id: version_a
+      title: "Version A flags no email. It should fail."
+      outcomes:
+        - when: { target: overall_95, cases: all_1000 }
+          right: false
+          text: "It passes with 98%: 980 emails need no flag. It found 0 of 20 reports."
+        - when: { target: overall_95, cases: random_100 }
+          right: false
+          text: "It passes with 98%: 98 emails need no flag. It missed both reports."
+        - when: { target: overall_95, cases: reports_20 }
+          right: true
+          text: "It fails with 0%: each case is a report, and it flags none."
+        - when: { target: [found_90, found_90_half_right], cases: [all_1000, reports_20] }
+          right: true
+          text: "It fails: it found 0 of 20 reports."
+        - when: { target: [found_90, found_90_half_right], cases: random_100 }
+          right: true
+          text: "It fails: it found 0 of 2 reports."
+    - id: version_b
+      title: "Version B flags every email. It should fail."
+      outcomes:
+        - when: { target: overall_95, cases: all_1000 }
+          right: true
+          text: "It fails with 2%: only the 20 reports are sorted right."
+        - when: { target: overall_95, cases: random_100 }
+          right: true
+          text: "It fails with 2%: only the 2 reports are sorted right."
+        - when: { target: overall_95, cases: reports_20 }
+          right: false
+          text: "It passes with 100%: there's no ordinary email here that it could get wrong."
+        - when: { target: found_90, cases: all_1000 }
+          right: false
+          text: "It passes: it found 20 of 20 reports. It also flagged 980 ordinary emails."
+        - when: { target: found_90, cases: random_100 }
+          right: false
+          text: "It passes: it found 2 of 2 reports. It also flagged 98 ordinary emails."
+        - when: { target: found_90, cases: reports_20 }
+          right: false
+          text: "It passes: it found 20 of 20 reports. Nobody sees what it does with ordinary emails."
+        - when: { target: found_90_half_right, cases: all_1000 }
+          right: true
+          text: "It fails: it found 20 of 20 reports, but only 20 of its 1,000 flags are right (2%)."
+        - when: { target: found_90_half_right, cases: random_100 }
+          right: true
+          text: "It fails: it found 2 of 2 reports, but only 2 of its 100 flags are right (2%)."
+        - when: { target: found_90_half_right, cases: reports_20 }
+          right: false
+          text: "It passes: it found 20 of 20 reports, and all 20 flags are right. Ordinary emails are missing."
+    - id: version_c
+      title: "Version C finds 18 of 20 reports. It should pass."
+      outcomes:
+        - when: { target: overall_95, cases: all_1000 }
+          right: true
+          text: "It passes with 98.6%. That's almost the same as Version A."
+        - when: { target: overall_95, cases: random_100 }
+          right: true
+          text: "It passes with 98%. That's exactly the same as Version A."
+        - when: { target: overall_95, cases: reports_20 }
+          right: false
+          text: "It fails: 18 of 20 is 90%, and it needs 95%."
+        - when: { target: found_90, cases: [all_1000, reports_20] }
+          right: true
+          text: "It passes: 18 of 20 reports is 90%."
+        - when: { target: [found_90, found_90_half_right], cases: random_100 }
+          right: false
+          text: "It fails: it found 1 of 2 reports (50%)."
+        - when: { target: found_90_half_right, cases: all_1000 }
+          right: true
+          text: "It passes: it found 18 of 20 reports (90%), and 18 of its 30 flags are right (60%)."
+        - when: { target: found_90_half_right, cases: reports_20 }
+          right: true
+          text: "It passes: it found 18 of 20 reports, and all 18 flags are right. Its 12 wrong flags don't show here."
+  results:
+    - when: { target: overall_95, cases: all_1000 }
+      line: "Versions A and C pass."
+      why: "Safety reports are rare. So a version that does nothing is still right about 980 of 1,000 emails. This number hides the one thing that the hotel cares about."
+    - when: { target: overall_95, cases: random_100 }
+      line: "Versions A and C pass."
+      why: "Both get 98%. This number can't tell a version that does nothing from one that works, and fewer cases don't change that."
+    - when: { target: overall_95, cases: reports_20 }
+      line: "Only Version B passes."
+      why: "When each case is a report, a version that flags everything is perfect. To see its mistakes, you also need emails that it should leave alone."
+    - when: { target: found_90, cases: all_1000 }
+      line: "Versions B and C pass."
+      why: "Now you count what the hotel cares about. But whoever flags everything also finds everything, and a manager must read 1,000 flagged emails."
+    - when: { target: found_90, cases: random_100 }
+      line: "Only Version B passes."
+      why: "Two reports are too few. One missed email takes Version C from 100% to 50%, so luck decides. And Version B still gets through."
+    - when: { target: found_90, cases: reports_20 }
+      line: "Versions B and C pass."
+      why: "Version B flags all the ordinary emails too. This number doesn't count them, and these cases don't even hold them."
+    - when: { target: found_90_half_right, cases: all_1000 }
+      line: "Only Version C passes."
+      why: "One half of the number stops the version that does nothing. The other half stops the version that flags everything. With 20 reports, one missed email costs 5 points, not 50."
+      note: "These two halves have names. **Recall** is the share of real cases that were found. **Precision** is the share of flags that were right."
+    - when: { target: found_90_half_right, cases: random_100 }
+      line: "No version passes."
+      why: "Both broken versions fail, but so does the one that works. Two reports are too few: one missed email takes Version C from 100% to 50%, so luck decides."
+    - when: { target: found_90_half_right, cases: reports_20 }
+      line: "Versions B and C pass."
+      why: "This number would catch wrong flags, but these cases can't show one: each email here is a real report."

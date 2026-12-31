@@ -10,6 +10,9 @@ d773a851dd5915c15d0ac54d84c70dedb0d3d4d17d6ee2ff23e1ce37581ec197  content/course
 0c6122e9f4ca135c0f9877ad16feb124c16179507f40c96e1250f9fd2b3b8a7a  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-build-a-request.yaml
 3a6c6385fd06a6b3b5c8679ab4e5e96a80dfe8a185a1281ec7a1284a45a1a27e  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
 59d7b12ed0fe8b86685733d10e174ac90898dacfb4903803c079bfa955527485  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-read-a-stream.yaml
+6c16c567c612f31d2970649e895950cc6c54bcfd3e969003d9456078e61fa466  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
+183b5c3ceb9825b0342c1d5cb545367b4df1d8d723bbf702ac63407105dbbcf8  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-measure-your-app.yaml
+9354dfc53227508b805a1640f2ab595bda7280b86ea1ab2d2107d603ff4a6603  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-read-a-trace.yaml
 2d884ba55625024e410100fb59fe88ee685c5d5bcafc730252db19f8f7e8f2b1  content/courses/ccdv-f/lessons/ccdvf-tools-and-mcp/ccdvf-fix-a-tool.yaml
 bbc5645d83494a1bed28af63a2a3b257d2957d0ce636423a250200bde8fac784  content/courses/ccdv-f/lessons/ccdvf-tools-and-mcp/ccdvf-run-an-mcp-server.yaml
 a5b9e4134d87ea727736e57b034fcfdacd76ba3865365845fe411019c560a70e  content/courses/ccdv-f/lessons/ccdvf-tools-and-mcp/ccdvf-tool-skill-or-server.yaml

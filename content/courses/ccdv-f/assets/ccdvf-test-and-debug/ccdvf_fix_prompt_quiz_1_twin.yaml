@@ -1,0 +1,59 @@
+asset_id: ccdvf_fix_prompt_quiz_1_twin
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Twin 1: Slides at the Water Park"
+check_id: chk_ccdvf_fix_prompt_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_is_it_the_prompt
+twin_of_asset_id: ccdvf_fix_prompt_quiz_1
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: Claude has the fact this time, because a tool gave it the age limit.
+  The sentence in the prompt can be read in two ways, so the wording is the cause.
+prompt_markdown: >-
+  A water park has 40 saved cases for its chat, and 5 of them fail. In all five, a parent asks if a
+  child may use a slide together with them. The traces show that a tool gave Claude the right age limit
+  each time. The system prompt says, "Be less strict when a parent comes along." The park checked the
+  expected answers: with a parent, a child may be two years younger. What should the team change first?
+options:
+  - option_id: opt_z6k3t9wd
+    label: "The request: give Claude a tool that looks up the age limit"
+  - option_id: opt_b2v7f4rm
+    label: "The prompt: write more clearly how much younger a child may be"
+  - option_id: opt_u8n5h1jc
+    label: "The golden set: take out these five cases, because Claude can't pass them"
+  - option_id: opt_s3x9q6gp
+    label: "The model: use a stronger one that knows more about water parks and slides"
+server_only:
+  correct_option_ids:
+    - opt_b2v7f4rm
+  per_option_rationales:
+    opt_z6k3t9wd: >
+      Claude has this tool, and it returned the right age limit each time. The mistake comes later, when
+      Claude reads the rule about parents.
+    opt_b2v7f4rm: >
+      "Less strict" can mean one year or five years. If the prompt says "two years younger", Claude
+      doesn't have to guess.
+    opt_u8n5h1jc: >
+      The expected answers are right, and parents really ask this. Without these cases, the park no
+      longer notices the wrong answers.
+    opt_s3x9q6gp: >
+      No model can know what this park means by "less strict". A stronger model has to guess too.
+  explanation_summary: >
+    Again, all the failures share one cause. This time, Claude has every fact, but the rule has more
+    than one meaning. That is when better wording is the right fix.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
