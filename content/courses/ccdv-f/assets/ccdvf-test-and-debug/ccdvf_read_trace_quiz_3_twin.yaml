@@ -1,0 +1,49 @@
+asset_id: ccdvf_read_trace_quiz_3_twin
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Twin 3: A Hole in the Road"
+check_id: chk_ccdvf_read_trace_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_changing_answers
+twin_of_asset_id: ccdvf_read_trace_quiz_3
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/increase-consistency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-migration-2026-10-21"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: a schema already fixes the shape, and the choice itself changes.
+prompt_markdown: >-
+  A city lets Claude decide how urgent each road report is. A schema allows only `low`, `medium` and
+  `high`. One report says, "Small hole in a quiet street, right next to a school." In two runs of the
+  same request, Claude answers `low` and then `high`. The app uses API version `2026-10-21`. Which
+  change helps?
+options:
+  - option_id: opt_n5r8j2tc
+    label: "Add a rule to the prompt for mixed cases like this one, with a few examples"
+  - option_id: opt_w3m7x6bq
+    label: "Send a schema with one field that takes only three fixed words"
+  - option_id: opt_g9f4k1yd
+    label: "Set `temperature` to `0`, so that both runs of this request give the same word"
+  - option_id: opt_v2h5s8zp
+    label: "Raise `max_tokens`, so that Claude has more room for its decision"
+server_only:
+  correct_option_ids:
+    - opt_n5r8j2tc
+  per_option_rationales:
+    opt_n5r8j2tc: "A small hole sounds harmless, and a school sounds urgent. A rule says which of the two counts more, and examples show how to use it."
+    opt_w3m7x6bq: "The app already does this, and it works: both answers are allowed words. A schema can't say which word is right."
+    opt_g9f4k1yd: "The API answers with a 400 error, because this version doesn't take `temperature` anymore. It never promised the same answer each time, either."
+    opt_v2h5s8zp: "Each answer is one complete word. Nothing was cut off, so more room changes nothing."
+  explanation_summary: >-
+    One fact decides: the shape is already fixed, and Claude's choice changes. So give it a clear rule
+    for mixed cases and some examples. If the same score came back in different shapes, a schema would
+    be the fix.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/increase-consistency"
+      scope_constraint: standard

@@ -1,0 +1,56 @@
+asset_id: ccdvf_read_trace_quiz_1_twin
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Twin 1: The Friday Tours"
+check_id: chk_ccdvf_read_trace_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_your_code_first
+twin_of_asset_id: ccdvf_read_trace_quiz_1
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this lookup worked, and its result with three tours is in the request.
+prompt_markdown: >-
+  A visitor asks a museum's chat for a guided tour on Friday. Claude says that Friday has no tours.
+  That is wrong. Here is the trace excerpt, and one line comes from the app's log. Where did the
+  fault begin?
+code_language: text
+code_snippet: |
+  Claude       calls list_tours, day: Friday
+               stop_reason: tool_use
+  App log      list_tours: 3 rows in 20 ms
+  Your code    sends tool_result: ["10:00", "13:00", "16:00"]
+  Claude       "We don't offer tours on Fridays."
+               stop_reason: end_turn
+options:
+  - option_id: opt_m6w3j8rc
+    label: "In your code: it hid an error of the lookup from Claude"
+  - option_id: opt_t2h7y5ke
+    label: "In Claude's answer: it could see three tours and said something else"
+  - option_id: opt_x9b4f6zd
+    label: "In your code: it didn't put the tour times into the next request"
+  - option_id: opt_n1s8g3qv
+    label: "In your code: it cut Claude's answer off and showed the visitor the first part"
+server_only:
+  correct_option_ids:
+    - opt_t2h7y5ke
+  per_option_rationales:
+    opt_m6w3j8rc: "There was no error. The log shows three rows, and the `tool_result` holds the same three tours."
+    opt_t2h7y5ke: "The lookup worked, Claude got three times, and it finished its answer. Your code did its job, so now you look at the prompt."
+    opt_x9b4f6zd: "The trace shows the `tool_result` with all three times. Claude had them when it wrote its answer."
+    opt_n1s8g3qv: "The stop reason is `end_turn`. After a cut-off answer, you would see `max_tokens` there."
+  explanation_summary: >-
+    One fact decides: the lookup worked, and its result reached Claude. When the stop reason, the tool
+    and the next request are all fine, the fault is in Claude's own text. If the lookup had failed and
+    returned an empty list, the fault would be in your code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

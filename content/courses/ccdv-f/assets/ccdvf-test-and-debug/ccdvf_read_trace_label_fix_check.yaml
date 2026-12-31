@@ -1,0 +1,55 @@
+asset_id: ccdvf_read_trace_label_fix_check
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Quick check: One Ticket, Two Labels"
+check_id: chk_ccdvf_read_trace_label_fix_check
+check_kind: single_choice
+covers_beat_id: beat_4_changing_answers
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/increase-consistency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-migration-2026-10-21"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The shape is fine, because the schema allows only two labels. The choice changes,
+  because both labels fit this ticket and nothing says which one wins. Before they answer, ask the
+  Learner which label they would pick and why. Don't say that `temperature` returns a 400 before
+  they answer. A clear rule makes the choice much steadier, but it can't promise the same answer
+  every time.
+prompt_markdown: >-
+  A music app lets Claude sort its support tickets. A schema allows only the labels `billing` and
+  `account`. One ticket says, "I paid, but my account still shows the free plan." Your code sends the
+  same request on two days. The first answer is `billing`, and the second is `account`. The app uses
+  API version `2026-10-21`. What makes this choice steadier?
+options:
+  - option_id: opt_u7d2x9ka
+    label: "Say which label wins when both fit, and add a few such tickets as examples"
+  - option_id: opt_g3n5q8wt
+    label: "Set `temperature` to `0`, so that chance has no part in Claude's choice"
+  - option_id: opt_j6f4c1vr
+    label: "Tell Claude in the prompt to be consistent and to give each ticket the same label"
+  - option_id: opt_p8m9z3hb
+    label: "Let the schema take any text, so that Claude can name both topics"
+server_only:
+  correct_option_ids:
+    - opt_u7d2x9ka
+  per_option_rationales:
+    opt_u7d2x9ka: "Both labels fit this ticket, and nothing says which one wins. A clear rule decides that, and examples of such borderline tickets show Claude how to use it."
+    opt_g3n5q8wt: "Even `temperature: 0` never promised the same answer each time. And in API version `2026-10-21`, a request with `temperature` gets a 400 error. The same goes for `top_p` and `top_k`, two similar settings."
+    opt_j6f4c1vr: "Claude sees each request alone, so it doesn't know yesterday's label. And this sentence still doesn't say which label is right."
+    opt_p8m9z3hb: "Now the shape can change too, and your code gets labels that it doesn't know. The schema was fine."
+  explanation_summary: >
+    A schema fixes the shape of an answer. Clear rules and examples of borderline cases make the
+    choice steadier. They can't remove all chance. So run your golden set more than once and see how
+    often a label still changes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/increase-consistency"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-migration-2026-10-21"
+      scope_constraint: standard

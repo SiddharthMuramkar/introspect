@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -162,14 +162,14 @@ entries: []
   #measure#   step_number: 1
   #measure#   doc_url: https://code.claude.com/docs/en/eval-builder
 
-  #trace# - id: ccdvf-word-format-drift
-  #trace#   word: "format drift"
-  #trace#   plain_sentence: "The shape of the answer changes."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_1_name_the_failure
-  #trace#   step_number: 1
-  #trace#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
+  - id: ccdvf-word-format-drift
+    word: "format drift"
+    plain_sentence: "The shape of the answer changes."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
 
   #measure# - id: ccdvf-word-golden-set
   #measure#   word: "golden set"
@@ -180,23 +180,23 @@ entries: []
   #measure#   step_number: 2
   #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #trace# - id: ccdvf-word-hallucination
-  #trace#   word: "hallucination"
-  #trace#   plain_sentence: "Claude states something that nobody gave it."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_1_name_the_failure
-  #trace#   step_number: 1
-  #trace#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccdvf-word-hallucination
+    word: "hallucination"
+    plain_sentence: "Claude states something that nobody gave it."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
-  #trace# - id: ccdvf-word-inconsistent-output
-  #trace#   word: "inconsistent output"
-  #trace#   plain_sentence: "The same kind of input gets different answers."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_1_name_the_failure
-  #trace#   step_number: 1
-  #trace#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
+  - id: ccdvf-word-inconsistent-output
+    word: "inconsistent output"
+    plain_sentence: "The same kind of input gets different answers."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
 
   #prompt# - id: ccdvf-word-instruction-clarity
   #prompt#   word: "instruction clarity"
@@ -207,14 +207,14 @@ entries: []
   #prompt#   step_number: 2
   #prompt#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
-  #trace# - id: ccdvf-word-integration-layer
-  #trace#   word: "integration layer"
-  #trace#   plain_sentence: "Your code between the user and Claude."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_2_your_code_first
-  #trace#   step_number: 2
-  #trace#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
+  - id: ccdvf-word-integration-layer
+    word: "integration layer"
+    plain_sentence: "Your code between the user and Claude."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_2_your_code_first
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
 
   #measure# - id: ccdvf-word-llm-as-judge
   #measure#   word: "LLM-as-judge"
@@ -225,14 +225,14 @@ entries: []
   #measure#   step_number: 4
   #measure#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #trace# - id: ccdvf-word-non-determinism
-  #trace#   word: "non-determinism"
-  #trace#   plain_sentence: "The same request can give different answers."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_4_changing_answers
-  #trace#   step_number: 4
-  #trace#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+  - id: ccdvf-word-non-determinism
+    word: "non-determinism"
+    plain_sentence: "The same request can give different answers."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_4_changing_answers
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary
 
   #prompt# - id: ccdvf-word-regression
   #prompt#   word: "regression"
@@ -252,14 +252,14 @@ entries: []
   #prompt#   step_number: 3
   #prompt#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #trace# - id: ccdvf-word-sampling
-  #trace#   word: "sampling"
-  #trace#   plain_sentence: "Claude picks each next token with some chance."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_4_changing_answers
-  #trace#   step_number: 4
-  #trace#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+  - id: ccdvf-word-sampling
+    word: "sampling"
+    plain_sentence: "Claude picks each next token with some chance."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_4_changing_answers
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary
 
   #measure# - id: ccdvf-word-success-criteria
   #measure#   word: "success criteria"
@@ -270,14 +270,14 @@ entries: []
   #measure#   step_number: 1
   #measure#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
-  #trace# - id: ccdvf-word-under-acting
-  #trace#   word: "under-acting"
-  #trace#   plain_sentence: "Claude talks about the job and doesn't do it."
-  #trace#   lesson_id: ccdvf-read-a-trace
-  #trace#   lesson_title: "Read a trace: your code or Claude?"
-  #trace#   beat_id: beat_1_name_the_failure
-  #trace#   step_number: 1
-  #trace#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccdvf-word-under-acting
+    word: "under-acting"
+    plain_sentence: "Claude talks about the job and doesn't do it."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   #prompt# - id: ccdvf-word-zero-single-and-multi-shot
   #prompt#   word: "zero-, single- and multi-shot"

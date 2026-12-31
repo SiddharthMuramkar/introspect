@@ -1,0 +1,125 @@
+asset_id: ccdvf_read_trace_no_action_walk
+lesson_id: ccdvf-read-a-trace
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Three Replies That Did Nothing"
+subtitle: "A shop sells cleaning supplies. Decide what to change after each reply."
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: a safety refusal is a 200 with the stop reason refusal. Throw the partial text
+  away, then reword or remove the declined turn, or go on with another model. A chat that still holds
+  the declined turn keeps getting refusals from the same model. 2: the prompt asks for a suggestion,
+  so Claude suggests. Ask for the action. 3: the tool isn't in the `tools` list, so no wording and no
+  other model can make Claude call it. Decisions 2 and 3 look the same in the chat, and only the
+  request tells them apart. Let the Learner choose before you name a cause.
+stages:
+  - stage_id: stage_refusal
+    beat_id: beat_3_talk_without_action
+    title: "Decision 1: Half a sentence"
+    prompt_markdown: >
+      A customer asks, "Which of your cleaners are dangerous together?" The reply has the status 200
+      and the stop reason `refusal`. Its text is only, "Never use the drain cleaner with". What should
+      your code do?
+    choices:
+      - choice_id: show_half
+        label: "Show this text with a note that the answer was cut off"
+        consequence_markdown: >
+          The customer reads half a safety warning and guesses the rest. A safety check stopped this
+          answer, so the text isn't a result that you can use.
+        tradeoff_note: "Throw away any text that comes with a refusal."
+        risk_level: high
+        next_stage_id: stage_suggestion
+      - choice_id: reword_or_switch
+        label: "Throw the text away. Ask in other words, or ask another model"
+        consequence_markdown: >
+          The customer gets a full list. If you reword, put the new question in the place of the old
+          one. If another model answers, stay with that model for the rest of the chat.
+        tradeoff_note: "The declined question must not stay in the chat for the same model."
+        risk_level: low
+        next_stage_id: stage_suggestion
+      - choice_id: ask_again
+        label: "Keep the chat as it is and add the message \"Please go on\""
+        consequence_markdown: >
+          You get a second refusal, and then a third one. Even "What are your opening hours?" is
+          declined now, because the declined question is still in the chat.
+        tradeoff_note: "Each request sends the whole chat again."
+        risk_level: high
+        next_stage_id: stage_suggestion
+
+  - stage_id: stage_suggestion
+    beat_id: beat_3_talk_without_action
+    title: "Decision 2: A friendly offer"
+    prompt_markdown: >
+      A bottle arrived broken. Your code sends the ticket to Claude with the words, "Can you suggest
+      how to update this ticket?" The tool `update_ticket` is in the `tools` list.
+      Example reply: "I could set it to urgent and ask for a photo." The stop reason is `end_turn`, and
+      the ticket is unchanged. What do you change?
+    choices:
+      - choice_id: more_tokens
+        label: "Raise `max_tokens`, so that Claude has room to do the job"
+        consequence_markdown: >
+          Claude now makes five suggestions instead of two. The ticket is still unchanged. `end_turn`
+          means that Claude finished, so it didn't need more room.
+        tradeoff_note: "`max_tokens` helps only when an answer was cut off."
+        risk_level: medium
+        next_stage_id: stage_missing_tool
+      - choice_id: say_yes
+        label: "Send a second message each time: \"Yes, please do that\""
+        consequence_markdown: >
+          This works for most tickets, because the second message asks for the action. But now you pay
+          for two requests per ticket, and each customer waits longer.
+        tradeoff_note: "You repair the first message instead of fixing it."
+        risk_level: medium
+        next_stage_id: stage_missing_tool
+      - choice_id: ask_for_action
+        label: "Write: \"Update this ticket. Set its priority and ask for a photo.\""
+        consequence_markdown: >
+          Claude calls `update_ticket`, and the ticket is urgent a second later. The old words asked
+          for a suggestion, and Claude gave exactly that.
+        tradeoff_note: "Ask for the action, and name what must change."
+        risk_level: low
+        next_stage_id: stage_missing_tool
+
+  - stage_id: stage_missing_tool
+    beat_id: beat_3_talk_without_action
+    title: "Decision 3: A check that never ran"
+    prompt_markdown: >
+      A customer asks, "Do you have the big floor cleaner?" Your system prompt says, "Answer questions
+      about our stock." Example reply: "I would look in the stock list first and then tell you." The
+      stop reason is `end_turn`. The `tools` list holds only `update_ticket`. Your PHP code has a
+      function `check_stock`. What do you change?
+    choices:
+      - choice_id: add_tool
+        label: "Add `check_stock` to the `tools` list and describe when to call it"
+        consequence_markdown: >
+          Claude calls `check_stock`, your code runs it, and the customer reads, "Yes, we have 14." Before,
+          Claude didn't know that your function exists.
+        tradeoff_note: "A vague description can have the same effect as a missing tool: no call."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: stronger_words
+        label: "Write in the system prompt: \"Check the stock before you answer\""
+        consequence_markdown: >
+          Claude writes, "I'm checking the stock now," and nothing happens. Without a tool, it can only
+          talk about the check. It could even invent a number.
+        tradeoff_note: "Clear words help only if Claude can do what they ask."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: other_model
+        label: "Send the question to a stronger model"
+        consequence_markdown: >
+          You pay more and read a nicer version of the same promise. The stronger model gets the same
+          `tools` list, so it can't look in your stock either.
+        tradeoff_note: "Another model helps after a refusal. This was no refusal."
+        risk_level: medium
+        next_stage_id: null
