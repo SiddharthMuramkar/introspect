@@ -165,7 +165,8 @@ describe('Checked facts in the full validator (#156)', () => {
       for (const lessonId of requiredCheckedLessonIds) {
         const bundle = loaded.lessons.find((entry) => entry.lesson.lesson_id === lessonId);
         expect(bundle, `missing ${course.examCode}:${lessonId}`).toBeDefined();
-        const lesson = bundle!.lesson;
+        // A Shared Lesson is checked as this Course shows it.
+        const lesson = bundle!.sharedCopy?.effectiveLesson ?? bundle!.lesson;
         expect(lesson.checked_facts, `${course.examCode}:${lessonId} checked_facts`).toHaveLength(
           3
         );
@@ -191,10 +192,14 @@ describe('Checked facts in the full validator (#156)', () => {
             ),
           ].sort();
           const actualPins = [...(beat.pinned_source_refs ?? [])].sort();
-          expect(
-            actualPins,
-            `${course.examCode}:${lessonId} ${beat.beat_id} pinned_source_refs`
-          ).toEqual(expectedPins);
+          // A Shared Lesson keeps its Home Lesson's pins, and only three Home Lessons above promise
+          // that pins equal the facts' sources. The other Home files can't change for this Course.
+          if (!bundle!.sharedCopy) {
+            expect(
+              actualPins,
+              `${course.examCode}:${lessonId} ${beat.beat_id} pinned_source_refs`
+            ).toEqual(expectedPins);
+          }
 
           for (const sim of beat.another_way_simulators ?? []) {
             expect(SimulationArchetypeSchema.safeParse(sim).success).toBe(true);

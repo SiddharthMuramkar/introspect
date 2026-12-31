@@ -103,6 +103,7 @@ function buildCourseFixtureForSweepEntry(course: CourseSweepEntry): {
     examGuideVersion: string;
     summary: string;
   };
+  topicStudyOrder: string[] | null;
 } {
   const paths = resolveCourseSweepPaths(course);
   const syllabus = parseYaml(fs.readFileSync(paths.syllabusPath, 'utf8')) as {
@@ -126,6 +127,7 @@ function buildCourseFixtureForSweepEntry(course: CourseSweepEntry): {
       task_statement_ids: string[];
       display_order: number;
     }>;
+    topic_study_order?: string[];
   };
 
   const manifest = parseYaml(fs.readFileSync(paths.manifestPath, 'utf8')) as {
@@ -288,6 +290,7 @@ function buildCourseFixtureForSweepEntry(course: CourseSweepEntry): {
       examGuideVersion: syllabus.exam_guide_version,
       summary: syllabus.summary,
     },
+    topicStudyOrder: syllabus.topic_study_order ?? null,
   };
 }
 
@@ -334,6 +337,7 @@ function buildDto(
     activeAttempt?: CourseHomeDTO['activeAttempt'];
     completedTopicTestFormIds?: ReadonlySet<string>;
     openReviewFlags?: OpenReviewFlagDTO[];
+    topicStudyOrder?: readonly string[] | null;
   }
 ): CourseHomeDTO {
   recomputeDomainTotals(examDomains);
@@ -355,6 +359,7 @@ function buildDto(
       : null,
     completedTopicTestFormIds: options?.completedTopicTestFormIds,
     openReviewFlags,
+    topicStudyOrder: options?.topicStudyOrder,
   });
 
   return {
@@ -941,16 +946,23 @@ describe('Issue #82 — Fold the Course into five plain rows', () => {
     expect(courses.length).toBeGreaterThan(0);
 
     for (const course of courses) {
-      const { examDomains, mockExams, courseMeta } = buildCourseFixtureForSweepEntry(course);
+      const { examDomains, mockExams, courseMeta, topicStudyOrder } =
+        buildCourseFixtureForSweepEntry(course);
       const totalLessons = examDomains.reduce((sum, d) => sum + d.totalLessons, 0);
       expect(totalLessons, `${course.examCode} lesson total`).toBe(course.expectedLessonCount);
 
       const dto: CourseHomeDTO = {
-        ...buildDto(examDomains, mockExams),
+        ...buildDto(examDomains, mockExams, { topicStudyOrder }),
         course: courseMeta,
       };
-      // With no Lessons yet, there is no next step, so every row stays folded.
-      const firstDomainId = course.expectedLessonCount > 0 ? examDomains[0].domainId : null;
+      // The next step is the first Lesson in study order. Its Exam Domain is not always the first
+      // one. With no Lessons yet, there is no next step, so every row stays folded.
+      const topics = examDomains.flatMap((domain) => domain.topics);
+      const studyOrder = topicStudyOrder ?? topics.map((topic) => topic.topicId);
+      const firstDomainId =
+        studyOrder
+          .map((topicId) => topics.find((topic) => topic.topicId === topicId))
+          .find((topic) => topic && topic.totalLessons > 0)?.domainId ?? null;
       expect(resolveOpenExamDomainId(dto), `${course.examCode} first open domain`).toBe(
         firstDomainId
       );

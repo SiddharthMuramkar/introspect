@@ -82,7 +82,7 @@ Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`
   - Architect Foundations keeps its assets in `content/assets/domain-1` through `content/assets/domain-5`. **Exams** have 5 to 8 **Exam Domains**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`.
   - **Per-Exam Course folders:** every non-`ccar-f` **Course** lives in `content/courses/<exam_code>/` and keeps its files in one folder per **Topic**: `lessons/<topic_id>/` and `assets/<topic_id>/`.
   - **Cross-domain Topics:** on non-`ccar-f` **Exams**, a **Topic**'s `task_statement_ids` may include **Task Statements** of other **Exam Domains**, as long as each one is listed in `syllabus.yaml`. On `ccar-f`, every **Task Statement** must belong to the **Topic**'s own **Exam Domain**.
-  - **Earlier-Topic remediation:** on non-`ccar-f` **Exams** with `topic_study_order`, the `teaching_steps` of a graded question may link to a Step in the same **Topic** or in an earlier **Topic** of the study order, never a later one. On `ccar-f`, the linked Step must teach one of the question's **Task Statements**.
+  - **Earlier-Topic remediation:** on non-`ccar-f` **Exams** with `topic_study_order`, the `teaching_steps` of a graded question may link to a Step in the same **Topic** or in an earlier **Topic** of the study order, never a later one (`TEACHING_STEP_LATER_TOPIC`). On `ccar-f`, the linked Step must teach one of the question's **Task Statements**.
   - `topic_study_order` (optional on `syllabus.yaml`, never on the contract, with no default): when present, lists every `topic_id` in `topics` exactly once to define **Study Order** independently of **Exam Domain** order.
   - `learner_label` (single-line plain description of a **Task Statement**): omitted for `ccar-f`; **required** for non-`ccar-f` **Exams**, from the Exam contract or from `task_statements[]` in `syllabus.yaml`. When the contract has it, as `ccdv-f` does, leave it out of `syllabus.yaml`. **Task Statements** that are not on a contract, such as the made-up ones in Option C below, need it in `syllabus.yaml`. Validation reports `MISSING_TASK_STATEMENT_LEARNER_LABEL` when neither has it.
   - `out_of_scope_rules`: non-empty required for `ccar-f`; **may be empty (`[]`) for non-`ccar-f` Exams** when the **Exam** declares no separate syllabus-level out-of-scope rules.
@@ -1377,9 +1377,22 @@ pnpm content:cli validate --public-only --dir /tmp/ccdv-f-check
 
 1. Pick a `topic_id` from `content/courses/ccdv-f/syllabus.yaml` and one or more of its `task_statement_ids`. Do not add new ones.
 2. Copy the Lesson, lab and three quiz files of Option C. Save the Lesson as `content/courses/ccdv-f/lessons/<topic_id>/<lesson_id>.yaml` and each widget as `content/courses/ccdv-f/assets/<topic_id>/<asset_id>.yaml`.
-3. Change `topic_id`, `task_statement_ids`, `lesson_id` (`ccdvf-…`), `slug` and every `asset_id` (`ccdvf_…`, at most 53 characters).
-4. In `content/courses/ccdv-f/release-manifest.yaml`, replace `lessons: []` and `widget_assets: []` with block lists, and add each file under its **Topic** comment.
-5. Validate the whole **Course** and look for `"ok": true`:
+3. Change `topic_id`, `task_statement_ids`, `lesson_id` (`ccdvf-…`), `slug` and every `asset_id` (`ccdvf_…`, at most 53 characters). Make the same change everywhere an ID is repeated: `lesson_id` in each widget file, `widget_asset_ids`, `quiz_asset_ids`, each Step's `asset_ids`, and `covers_beat_id`.
+4. Replace the source pages. Option C cites pages that this Course may not have. Use only slugs from the allowed list for `ccdv-f` above, in `source_refs`, `core_source_refs` and `grading_source_refs`.
+5. Add exactly three `checked_facts` to the Lesson. Each `fact` is one sentence, and `steps` names the `beat_id`s it belongs to. Each Step's `pinned_source_refs` must list exactly the `sources` of its own facts, so a Step without a fact has none:
+
+```yaml
+checked_facts:
+  - id: retry_after_is_seconds
+    wrong_belief: "A client can retry a 429 at once."
+    fact: "A 429 reply says in `retry-after` how many seconds to wait."
+    sources: ["platform/rate-limits#rate-limits"]
+    steps: ["beat_2_rate_limits"]
+```
+
+6. Balance the quiz options. `validate` blocks a set of Lesson quizzes when one simple habit, such as always picking the longest option, gets more than 30% right. With only three quizzes in an **Exam Domain**, a single such hit is 33% and fails.
+7. In `content/courses/ccdv-f/release-manifest.yaml`, replace `lessons: []` and `widget_assets: []` with block lists, and add each file under its **Topic** comment.
+8. Validate the whole **Course** and look for `"ok": true`:
 
 ```bash
 pnpm content:cli validate --exam ccdv-f --public-only
