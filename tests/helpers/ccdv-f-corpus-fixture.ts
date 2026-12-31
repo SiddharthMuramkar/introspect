@@ -252,6 +252,139 @@ An empty response or a repeated refusal has a fix: check the \`refusal\` first, 
 
 Claude can decline when your app puts its own instructions inside a \`tool_result\`. Send them in a user turn.
 `,
+  // Topic 11: ccdvf-security (#251)
+  'platform/mitigate-jailbreaks': `# Mitigate jailbreaks and prompt injections
+
+## Indirect prompt injection
+
+Hand untrusted content, such as an inbound email, to Claude as a JSON-encoded string in a \`tool_result\` block.
+`,
+  'platform/managed-agents-secure-deployment': `# Secure your Managed Agents deployment
+
+## Keep untrusted input away from powerful tools
+
+Three designs let a managed agent read untrusted input and still act: split reading from acting, give it one narrow custom tool, or require a person’s approval on the powerful tools.
+`,
+  'platform/managed-agents-secure-deployment-risks': `# Security risks and sandbox boundaries
+
+## Why this matters
+
+Hidden instructions can steer a managed agent. The sandbox cannot stop everything that can go wrong: the agent can still put data in its own reply.
+`,
+  'platform/web-fetch-tool': `# Web fetch tool
+
+## URL validation
+
+To limit data exfiltration through the web fetch tool, list the sites it may reach in \`allowed_domains\`. URL validation refuses an address that appears only in Claude’s own output.
+`,
+  'platform/prompting-claude-sonnet-5-6': `# Prompting Claude Sonnet 5.6
+
+## Reinforce system prompt rules
+
+If the system prompt has confidential information, wrap the user text in JSON, so that Claude Sonnet 5.6 can tell it apart from your rules.
+`,
+  'platform/reduce-prompt-leak': `# Reduce prompt leak
+
+## Before you try to reduce prompt leak
+
+Try output screening first. Leak-resistant prompt engineering can reduce prompt leak, but it can also make the task harder.
+`,
+  'claude-code/sandboxing': `# Bash sandboxing overview
+
+## Commands that Bash sandboxing covers
+
+Bash sandboxing covers shell commands only. File tools, hooks and local MCP servers run outside the sandbox.
+`,
+  'claude-code/sandbox-environments': `# Choose a sandbox environment
+
+## Choose an approach
+
+Isolate an unattended Claude Code session in a sandbox environment such as a dev container or a virtual machine.
+`,
+  'platform/bash-tool': `# Bash tool
+
+## Security
+
+Validate the commands of the bash tool with an allowlist rather than a blocklist, because a blocklist misses the commands that nobody thought of.
+`,
+  'platform/usage-cost-api': `# Usage and Cost API (legacy)
+
+## Filter usage by API keys and workspaces
+
+Filter the usage report by \`api_key_ids\` and \`workspace_ids\` to see one key or one workspace.
+`,
+  'help-center/compromised-api-key': `If you suspect that your API key has been compromised, first revoke the key at once. Then create a new one.
+`,
+  'help-center/api-key-best-practices': `## 3. Handle API keys securely with environment variables and secrets {#h_b568d214ca}
+
+Add your .env file to .gitignore, and use separate API keys for development, testing and production.
+`,
+  'platform/authentication': `# Authentication
+
+## Requests sent from a browser
+
+A browser-based application calls its own back end, and the back end calls the Claude API.
+`,
+  'platform/api-keys': `# Developer API keys
+
+## Keep a key safe
+
+For a leaked Developer API key, Disable can be undone and Delete is permanent.
+`,
+  'platform/admin-api-keys': `# Admin API keys and tokens
+
+## Claude Console organizations
+
+An Admin API key manages an organization. It cannot call Claude.
+`,
+  'platform/workspaces': `# Workspaces
+
+## API keys and resource scoping
+
+Files, message batches and skills are isolated resources: each one belongs to one workspace.
+`,
+  'platform/typescript-sdk': `# TypeScript SDK
+
+## Browser usage
+
+The option \`dangerouslyAllowBrowser\` turns on browser support in the TypeScript SDK. Do not use it on a live page, even for an internal tool.
+`,
+  'platform/get-api-key': `# Get your Claude API key
+
+## Create a Developer API key
+
+Click Create key. The Console shows the full key only once, so copy it to a safe place.
+`,
+  'claude-code/permissions': `# Configure permissions
+
+## What a Bash rule doesn’t match
+
+A Bash deny rule such as \`Bash(rm *)\` matches the command text. It is not a security boundary around the program.
+`,
+  'claude-code/hooks': `# Hooks reference
+
+## Block the action when a hook fails
+
+When a \`PreToolUse\` hook fails or times out, the call can go ahead. Set \`onFailure\` to \`block\` to stop it.
+`,
+  'agent-sdk/secure-deployment': `# Securely deploying AI agents
+
+## The proxy pattern
+
+Run a proxy outside the agent. The proxy injects the credential, and the agent never sees it.
+`,
+  'platform/develop-tests': `# Define success criteria and build evaluations
+
+## Eval design principles
+
+Set success criteria, then build evaluations that test the app with edge cases before launch.
+`,
+  'platform/mid-conversation-system-messages': `# Mid-conversation system messages
+
+## Limitations
+
+Keep untrusted content out of a mid-conversation system message, because Claude reads that message with operator authority.
+`,
 };
 
 /**
@@ -341,6 +474,103 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
+  ],
+  // Topic 11: ccdvf-security (#251)
+  'platform/mitigate-jailbreaks': [
+    'Jailbreaks and direct prompt injection',
+    'Continuous monitoring',
+    'Advanced: Chain safeguards',
+  ],
+  'platform/managed-agents-secure-deployment': [
+    'Limit the network',
+    'Keep credentials in vaults',
+    'Restrict web search and web fetch',
+    'Approve risky actions',
+    'Give the agent the smallest tool set',
+  ],
+  'platform/managed-agents-secure-deployment-risks': ['What the sandbox can and cannot do'],
+  'platform/web-fetch-tool': [
+    'How web fetch works',
+    'Tool definition',
+    'Domain filtering',
+    'URL sources',
+  ],
+  'platform/reduce-prompt-leak': ['Strategies to reduce prompt leak'],
+  'claude-code/sandboxing': [
+    'When to use Bash sandboxing',
+    'Tools and programs that run outside the sandbox',
+    'How permissions and sandboxing work together',
+  ],
+  'claude-code/sandbox-environments': [
+    'Compare sandboxing approaches',
+    'How isolation relates to permission modes',
+    'Sandboxed Bash tool',
+    'Custom container',
+    'Virtual machine',
+  ],
+  'platform/bash-tool': ['Implement the bash tool'],
+  'platform/usage-cost-api': ['Which API do you need?', 'Common use cases'],
+  'help-center/api-key-best-practices': [
+    '1. Never share your API key {#h_256252cfe7}',
+    '2. Monitor usage and logs closely {#h_ec31d23364}',
+    '4. Rotate API keys regularly {#h_6f66ef1259}',
+    '6. Scan repositories for secrets {#h_6c353d2beb}',
+    'Anthropic’s partnership with GitHub for API key protection {#h_a84ee1789f}',
+    'What should I do if I suspect my API key has been compromised? {#h_aaca5e7a72}',
+  ],
+  'platform/authentication': [
+    'Choose your path',
+    'Sign in with the CLI',
+    'Workload Identity Federation',
+    'API keys',
+  ],
+  'platform/api-keys': [
+    'Key types',
+    'Scope',
+    'Key expiration',
+    'Create and use a key',
+    'Replace a workspace key',
+  ],
+  'platform/admin-api-keys': ['What a Console Admin API key works with'],
+  'platform/workspaces': [
+    'How workspaces work',
+    'Workspace limits',
+    'Setting workspace limits',
+    'Usage and cost tracking',
+    'Environment separation',
+    'Best practices',
+  ],
+  'platform/get-api-key': ['Use your Developer API key'],
+  'claude-code/permissions': [
+    'Permission system',
+    'Manage permissions',
+    'Permission modes',
+    'Extend permissions with hooks',
+    'How permissions interact with sandboxing',
+  ],
+  'claude-code/hooks': [
+    'Prompt and agent hook fields',
+    'Timeouts',
+    'PreToolUse',
+    'PreToolUse decision control',
+    'Prompt-based hooks',
+    'Agent-based hooks',
+  ],
+  'agent-sdk/secure-deployment': [
+    'Security principles',
+    'Isolation technologies',
+    'Containers',
+    'Virtual machines',
+  ],
+  'platform/develop-tests': [
+    'Define your success criteria',
+    'Common success criteria',
+    'Grade your evaluations',
+  ],
+  'platform/mid-conversation-system-messages': [
+    'When to use a mid-conversation system message',
+    'How it works',
+    'Placement after tool results',
   ],
 };
 

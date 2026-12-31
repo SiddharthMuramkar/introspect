@@ -72,3 +72,62 @@ differences: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
+  #outside# - id: ccdvf-diff-injection-risk
+  #outside#   domain_id: ccdvf-d7
+  #outside#   exam_objective: ccdvf-prompt-injection-and-jailbreak-defense
+  #outside#   situation: "Trusting your defenses"
+  #outside#   exam_guide_says: "Layered mitigations prevent data leakage."
+  #outside#   today_says: "They lower the risk. Claude's behavior is not a security control."
+  #outside#   lesson_id: ccdvf-outside-text
+  #outside#   lesson_title: "Treat a stranger's text as data"
+  #outside#   beat_id: beat_3_text_as_data
+  #outside#   step_number: 3
+  #outside#   doc_title: "Security risks and sandbox boundaries"
+  #outside#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+  #outside#   doc_slug: platform/managed-agents-secure-deployment-risks
+  #outside#   checked_date: "2026-12-31"
+
+  #damage# - id: ccdvf-diff-hook-failure
+  #damage#   domain_id: ccdvf-d7
+  #damage#   exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+  #damage#   situation: "Blocking an action with a hook"
+  #damage#   exam_guide_says: "With hooks, destructive actions cannot execute."
+  #damage#   today_says: "A crashed hook can let the call through unless onFailure is \"block\". Prompt and agent hooks ask a model."
+  #damage#   lesson_id: ccdvf-stop-the-damage
+  #damage#   lesson_title: "Limit what a fooled agent can do"
+  #damage#   beat_id: beat_1_what_still_holds
+  #damage#   step_number: 1
+  #damage#   doc_title: "Hooks reference"
+  #damage#   doc_url: https://code.claude.com/docs/en/hooks
+  #damage#   doc_slug: claude-code/hooks
+  #damage#   checked_date: "2026-12-31"
+
+  #damage# - id: ccdvf-diff-bash-sandbox
+  #damage#   domain_id: ccdvf-d7
+  #damage#   exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+  #damage#   situation: "Running an agent unattended"
+  #damage#   exam_guide_says: "Destructive actions cannot execute."
+  #damage#   today_says: "Claude Code's Bash sandbox is not a security boundary. Use a container or virtual machine."
+  #damage#   lesson_id: ccdvf-stop-the-damage
+  #damage#   lesson_title: "Limit what a fooled agent can do"
+  #damage#   beat_id: beat_2_command_reach
+  #damage#   step_number: 2
+  #damage#   doc_title: "Bash sandboxing overview"
+  #damage#   doc_url: https://code.claude.com/docs/en/sandboxing
+  #damage#   doc_slug: claude-code/sandboxing
+  #damage#   checked_date: "2026-12-31"
+
+  #keys# - id: ccdvf-diff-workspace-key
+  #keys#   domain_id: ccdvf-d7
+  #keys#   exam_objective: ccdvf-api-key-and-credential-handling
+  #keys#   situation: "Choosing a key for one app"
+  #keys#   exam_guide_says: "Workspace-scoped keys versus admin keys."
+  #keys#   today_says: "Use a Developer API key scoped to one workspace. The \"workspace key\" type is legacy."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_2_one_key_per_place
+  #keys#   step_number: 2
+  #keys#   doc_title: "Developer API keys"
+  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+  #keys#   doc_slug: platform/api-keys
+  #keys#   checked_date: "2026-12-31"

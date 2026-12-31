@@ -138,3 +138,128 @@ entries: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
+  #keys# - id: ccdvf-access-monitoring
+  #keys#   word: "access monitoring"
+  #keys#   plain_sentence: "Watching which key was used, where and how much."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_4_watch_key_use
+  #keys#   step_number: 4
+  #keys#   doc_url: https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure
+
+  #keys# - id: ccdvf-admin-key
+  #keys#   word: "admin key"
+  #keys#   plain_sentence: "A key that manages the account and can't call Claude."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_2_one_key_per_place
+  #keys#   step_number: 2
+  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/admin-api-keys
+
+  #damage# - id: ccdvf-data-leakage
+  #damage#   word: "data leakage"
+  #damage#   plain_sentence: "Private data gets out."
+  #damage#   lesson_id: ccdvf-stop-the-damage
+  #damage#   lesson_title: "Limit what a fooled agent can do"
+  #damage#   beat_id: beat_3_close_ways_out
+  #damage#   step_number: 3
+  #damage#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
+
+  #damage# - id: ccdvf-deterministic-guardrail
+  #damage#   word: "deterministic guardrail"
+  #damage#   plain_sentence: "A limit in code that doesn't depend on what Claude believes."
+  #damage#   lesson_id: ccdvf-stop-the-damage
+  #damage#   lesson_title: "Limit what a fooled agent can do"
+  #damage#   beat_id: beat_1_what_still_holds
+  #damage#   step_number: 1
+  #damage#   doc_url: https://code.claude.com/docs/en/hooks
+
+  #keys# - id: ccdvf-environment-separation
+  #keys#   word: "environment separation"
+  #keys#   plain_sentence: "Live site, tests and reports each have their own key."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_2_one_key_per_place
+  #keys#   step_number: 2
+  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces
+
+  #damage# - id: ccdvf-guardrail-layering
+  #damage#   word: "guardrail layering"
+  #damage#   plain_sentence: "Several limits, so that one may fail."
+  #damage#   lesson_id: ccdvf-stop-the-damage
+  #damage#   lesson_title: "Limit what a fooled agent can do"
+  #damage#   beat_id: beat_4_stack_the_limits
+  #damage#   step_number: 4
+  #damage#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  #outside# - id: ccdvf-input-sanitization
+  #outside#   word: "input sanitization"
+  #outside#   plain_sentence: "Clean and check a text before it goes into the request."
+  #outside#   lesson_id: ccdvf-outside-text
+  #outside#   lesson_title: "Treat a stranger's text as data"
+  #outside#   beat_id: beat_4_check_first
+  #outside#   step_number: 4
+  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  #outside# - id: ccdvf-jailbreak
+  #outside#   word: "jailbreak"
+  #outside#   plain_sentence: "The person who types tries to talk Claude out of its rules."
+  #outside#   lesson_id: ccdvf-outside-text
+  #outside#   lesson_title: "Treat a stranger's text as data"
+  #outside#   beat_id: beat_1_who_attacks
+  #outside#   step_number: 1
+  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  #damage# - id: ccdvf-least-privilege
+  #damage#   word: "least privilege"
+  #damage#   plain_sentence: "Give only the rights that the job needs."
+  #damage#   lesson_id: ccdvf-stop-the-damage
+  #damage#   lesson_title: "Limit what a fooled agent can do"
+  #damage#   beat_id: beat_2_command_reach
+  #damage#   step_number: 2
+  #damage#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  #outside# - id: ccdvf-prompt-injection
+  #outside#   word: "prompt injection"
+  #outside#   plain_sentence: "A text that Claude reads holds a hidden order."
+  #outside#   lesson_id: ccdvf-outside-text
+  #outside#   lesson_title: "Treat a stranger's text as data"
+  #outside#   beat_id: beat_1_who_attacks
+  #outside#   step_number: 1
+  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  #keys# - id: ccdvf-rotation
+  #keys#   word: "rotation"
+  #keys#   plain_sentence: "Replacing a key with a new one."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_3_change_a_key
+  #keys#   step_number: 3
+  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+
+  #keys# - id: ccdvf-server-side-proxying
+  #keys#   word: "server-side proxying"
+  #keys#   plain_sentence: "The page calls your server, and your server calls Claude."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_1_key_off_the_page
+  #keys#   step_number: 1
+  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/authentication
+
+  #outside# - id: ccdvf-untrusted-content
+  #outside#   word: "untrusted content"
+  #outside#   plain_sentence: "Anything that an outsider can write."
+  #outside#   lesson_id: ccdvf-outside-text
+  #outside#   lesson_title: "Treat a stranger's text as data"
+  #outside#   beat_id: beat_3_text_as_data
+  #outside#   step_number: 3
+  #outside#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  #keys# - id: ccdvf-workspace-scoped-key
+  #keys#   word: "workspace-scoped key"
+  #keys#   plain_sentence: "A key that works in one workspace only."
+  #keys#   lesson_id: ccdvf-keep-keys-safe
+  #keys#   lesson_title: "Keep your API key out of reach"
+  #keys#   beat_id: beat_2_one_key_per_place
+  #keys#   step_number: 2
+  #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys

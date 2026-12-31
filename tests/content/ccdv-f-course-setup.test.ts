@@ -300,6 +300,145 @@ const GOLDEN_QUERIES = [
     ['platform/troubleshooting-tool-use'],
     'tool_result',
   ],
+  // Topic 11: ccdvf-security (#251)
+  [
+    'ccdvf_t11_q01_untrusted_tool_result',
+    'How do I hand untrusted content such as an inbound email to Claude as a JSON-encoded tool_result?',
+    ['platform/mitigate-jailbreaks'],
+    'tool_result',
+  ],
+  [
+    'ccdvf_t11_q02_reader_split_from_actor',
+    'Which three designs let a managed agent read untrusted input and still act with powerful tools?',
+    ['platform/managed-agents-secure-deployment'],
+    'untrusted',
+  ],
+  [
+    'ccdvf_t11_q03_sandbox_boundaries',
+    'What can go wrong when hidden instructions steer a managed agent, and what can the sandbox not stop?',
+    ['platform/managed-agents-secure-deployment-risks'],
+    'sandbox',
+  ],
+  [
+    'ccdvf_t11_q04_web_fetch_exfiltration',
+    'How do I limit data exfiltration through the web fetch tool with allowed_domains and URL validation?',
+    ['platform/web-fetch-tool'],
+    'allowed_domains',
+  ],
+  [
+    'ccdvf_t11_q05_wrap_user_text_in_json',
+    'Why wrap user text in JSON when the system prompt of Claude Sonnet 5.6 has confidential information?',
+    ['platform/prompting-claude-sonnet-5-6'],
+    'JSON',
+  ],
+  [
+    'ccdvf_t11_q06_screen_output_for_leaks',
+    'Should I reduce prompt leak with output screening before leak-resistant prompt engineering?',
+    ['platform/reduce-prompt-leak'],
+    'leak',
+  ],
+  [
+    'ccdvf_t11_q07_bash_sandbox_coverage',
+    'Which commands does Bash sandboxing cover, and do file tools, hooks and MCP servers run outside the sandbox?',
+    ['claude-code/sandboxing'],
+    'sandbox',
+  ],
+  [
+    'ccdvf_t11_q08_isolate_unattended_run',
+    'Which sandbox environment isolates an unattended Claude Code session: a dev container or a virtual machine?',
+    ['claude-code/sandbox-environments'],
+    'container',
+  ],
+  [
+    'ccdvf_t11_q09_bash_allowlist',
+    'Why should the bash tool validate commands with an allowlist rather than a blocklist?',
+    ['platform/bash-tool'],
+    'allowlist',
+  ],
+  [
+    'ccdvf_t11_q10_usage_by_key',
+    'How do I filter the usage report by api_key_ids and workspace_ids?',
+    ['platform/usage-cost-api'],
+    'api_key_ids',
+  ],
+  [
+    'ccdvf_t11_q11_compromised_key',
+    'What should I do first if I suspect that my API key has been compromised?',
+    ['help-center/compromised-api-key', 'help-center/api-key-best-practices'],
+    'revok',
+  ],
+  [
+    'ccdvf_t11_q12_env_file_and_separate_keys',
+    'Why add .env to .gitignore and use separate API keys for development, testing and production?',
+    ['help-center/api-key-best-practices'],
+    '.gitignore',
+  ],
+  [
+    'ccdvf_t11_q13_browser_app_back_end',
+    'Should a browser-based application call the Claude API from its own back end?',
+    ['platform/authentication', 'platform/typescript-sdk'],
+    'back end',
+  ],
+  [
+    'ccdvf_t11_q14_disable_or_delete_key',
+    'What is the difference between Disable and Delete for a leaked Developer API key?',
+    ['platform/api-keys'],
+    'Disable',
+  ],
+  [
+    'ccdvf_t11_q15_admin_key_scope',
+    'Can an Admin API key call Claude, or does it only manage an organization?',
+    ['platform/admin-api-keys', 'platform/authentication'],
+    'Admin API key',
+  ],
+  [
+    'ccdvf_t11_q16_workspace_isolation',
+    'Which resources, such as files, message batches and skills, are isolated in one workspace?',
+    ['platform/workspaces'],
+    'workspace',
+  ],
+  [
+    'ccdvf_t11_q17_dangerously_allow_browser',
+    'What does dangerouslyAllowBrowser do in the TypeScript SDK, even for an internal tool?',
+    ['platform/typescript-sdk'],
+    'dangerouslyAllowBrowser',
+  ],
+  [
+    'ccdvf_t11_q18_full_key_shown_once',
+    'How many times does the Console show the full key after I click Create key?',
+    ['platform/get-api-key'],
+    'only once',
+  ],
+  [
+    'ccdvf_t11_q19_bash_rule_limits',
+    'Is a Bash deny rule such as Bash(rm *) a security boundary around the program?',
+    ['claude-code/permissions'],
+    'security boundary',
+  ],
+  [
+    'ccdvf_t11_q20_hook_failure',
+    'What happens when a PreToolUse hook fails or times out, and what does onFailure block change?',
+    ['claude-code/hooks'],
+    'onFailure',
+  ],
+  [
+    'ccdvf_t11_q21_credential_proxy',
+    'How does a proxy outside the agent inject a credential that the agent never sees?',
+    ['agent-sdk/secure-deployment'],
+    'proxy',
+  ],
+  [
+    'ccdvf_t11_q22_attack_test_cases',
+    'Which success criteria and evaluations test an app with edge cases before launch?',
+    ['platform/develop-tests'],
+    'success criteria',
+  ],
+  [
+    'ccdvf_t11_q23_operator_authority',
+    'Why must untrusted content stay out of a mid-conversation system message with operator authority?',
+    ['platform/mid-conversation-system-messages'],
+    'operator',
+  ],
 ] as const;
 
 const MOCK_SPLITS = {
@@ -408,7 +547,7 @@ describe('Developer Foundations contract (#232)', () => {
     }
   });
 
-  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+  it('seeds the server-only corpus manifest with 47 pages and 50 golden queries', () => {
     expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
       ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
       ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
@@ -467,6 +606,57 @@ describe('Developer Foundations contract (#232)', () => {
         'platform/troubleshooting-tool-use',
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
       ],
+      // Topic 11: ccdvf-security (#251)
+      [
+        'platform/mitigate-jailbreaks',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks',
+      ],
+      [
+        'platform/managed-agents-secure-deployment',
+        'https://platform.claude.com/docs/en/managed-agents/secure-deployment',
+      ],
+      [
+        'platform/managed-agents-secure-deployment-risks',
+        'https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks',
+      ],
+      [
+        'platform/web-fetch-tool',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool',
+      ],
+      [
+        'platform/prompting-claude-sonnet-5-6',
+        'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6',
+      ],
+      [
+        'platform/reduce-prompt-leak',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-prompt-leak',
+      ],
+      ['claude-code/sandboxing', 'https://code.claude.com/docs/en/sandboxing'],
+      ['claude-code/sandbox-environments', 'https://code.claude.com/docs/en/sandbox-environments'],
+      ['platform/bash-tool', 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/bash-tool'],
+      ['platform/usage-cost-api', 'https://platform.claude.com/docs/en/manage-claude/usage-cost-api'],
+      [
+        'help-center/compromised-api-key',
+        'https://support.claude.com/en/articles/8384961-what-should-i-do-if-i-suspect-my-api-key-has-been-compromised',
+      ],
+      [
+        'help-center/api-key-best-practices',
+        'https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure',
+      ],
+      ['platform/authentication', 'https://platform.claude.com/docs/en/manage-claude/authentication'],
+      ['platform/api-keys', 'https://platform.claude.com/docs/en/manage-claude/api-keys'],
+      ['platform/admin-api-keys', 'https://platform.claude.com/docs/en/manage-claude/admin-api-keys'],
+      ['platform/workspaces', 'https://platform.claude.com/docs/en/manage-claude/workspaces'],
+      ['platform/typescript-sdk', 'https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript'],
+      ['platform/get-api-key', 'https://platform.claude.com/docs/en/get-api-key'],
+      ['claude-code/permissions', 'https://code.claude.com/docs/en/permissions'],
+      ['claude-code/hooks', 'https://code.claude.com/docs/en/hooks'],
+      ['agent-sdk/secure-deployment', 'https://code.claude.com/docs/en/agent-sdk/secure-deployment'],
+      ['platform/develop-tests', 'https://platform.claude.com/docs/en/test-and-evaluate/develop-tests'],
+      [
+        'platform/mid-conversation-system-messages',
+        'https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages',
+      ],
     ]);
     expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
     expect(
@@ -479,7 +669,7 @@ describe('Developer Foundations contract (#232)', () => {
       [
         { ref_type: 'section_key', ref_value: 'exam-guide/ccdv-f-v1.1#page=6' },
         { ref_type: 'doc_slug', ref_value: 'platform/handle-tool-calls' },
-        { ref_type: 'section_key', ref_value: 'claude-code/hooks#outputs' },
+        { ref_type: 'section_key', ref_value: 'exam-guide/ccar-f-v1.2#page=7' },
       ],
       { examCode: 'ccdv-f' }
     );
