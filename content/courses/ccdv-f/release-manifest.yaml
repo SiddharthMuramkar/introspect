@@ -5,7 +5,7 @@ schema_version: 1
 version_label: ccdv-f-v1.1-rc1
 pinecone_namespace: ccdv-f-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # Position 2: ccdvf-build-a-request
   #request# - lessons/ccdvf-requests/ccdvf-build-a-request.yaml
@@ -19,7 +19,7 @@ lessons: []
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # Position 3: ccdvf-workflow-or-agent
-  #workflow# - lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
+  - lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
   # Position 5: ccdvf-who-runs-the-agent
   #runner# - lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
@@ -27,7 +27,7 @@ lessons: []
   # Topic 9: ccdvf-production (Going live and staying live)
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)
-widget_assets: []
+widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
   #request# - assets/ccdvf-requests/ccdvf_request_fields.yaml
@@ -68,16 +68,16 @@ widget_assets: []
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
   # ccdvf-workflow-or-agent
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_two_logs.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_permit_walkthrough.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_ticket_team.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_path_lab.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_1.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_1_twin.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2_twin.yaml
-  #workflow# - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_two_logs.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_permit_walkthrough.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_ticket_team.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_path_lab.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_quiz_1.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_quiz_1_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_quiz_2_twin.yaml
+  - assets/ccdvf-agent-design/ccdvf_workflow_quiz_3_twin.yaml
   # ccdvf-who-runs-the-agent
   #runner# - assets/ccdvf-agent-design/ccdvf_runner_night_check.yaml
   #runner# - assets/ccdvf-agent-design/ccdvf_runner_jobs_lab.yaml

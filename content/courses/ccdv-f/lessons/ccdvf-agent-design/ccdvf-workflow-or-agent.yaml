@@ -1,0 +1,224 @@
+lesson_id: ccdvf-workflow-or-agent
+topic_id: ccdvf-agent-design
+title: "Topic 6 · Lesson 3: Workflow or Agent, Error Tolerance and Subagent Decomposition"
+learner_title: "Fixed steps or a free agent?"
+slug: ccdvf-workflow-or-agent
+display_order: 3
+is_lab: false
+learning_goal: >
+  Keep the path in code when the steps are known, a mistake is costly or someone must retrace the
+  run, let Claude choose the path only where nobody can write the steps down, and split work among
+  subagents by what each part has to know.
+summary: >
+  In a workflow your code picks the next step, and in an agent Claude does. Start with the simplest
+  plan that does the job, and give Claude freedom only in the step that needs it.
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+  - ccdvf-prompt-revision
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_workflow_two_logs
+  - ccdvf_workflow_permit_walkthrough
+  - ccdvf_workflow_ticket_team
+  - ccdvf_workflow_path_lab
+
+quiz_asset_ids:
+  - ccdvf_workflow_quiz_1
+  - ccdvf_workflow_quiz_2
+  - ccdvf_workflow_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_who_picks_next
+    title: "Workflow, agentic architecture and orchestrator"
+    target_concept: >
+      In a workflow, predefined code picks the next step, and a prompt chain is one kind of workflow.
+      In an agent, Claude picks it from what it finds. The orchestrator is whoever hands out the work,
+      code or Claude.
+    exam_traps:
+      - "Calling a program an agent because it calls Claude or a tool several times"
+      - "Calling a program an agent because its code has a branch"
+    check_goal: >
+      Learner compares two programs that each ran twice and picks the agent by the reason that counts:
+      after a different result, it went on with other tools.
+    asset_ids:
+      - ccdvf_workflow_two_logs
+    pinned_source_refs:
+      - "anthropic-research/building-effective-agents#what-are-agents"
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/building-effective-agents#agents"
+    learner:
+      title: "See who picks the next step"
+      explain: |
+        Two programs can both call Claude and use the same tools, and still work in very different ways. What matters is who picks the next step.
+
+        In a **workflow**, your code picks it, by rules that you wrote in advance. A prompt chain is one kind of workflow.
+
+        In an **agentic architecture**, Claude picks it. It reads each result and decides what to do next. Most people just say *agent*.
+
+        Whoever hands out the work is the **orchestrator**. That can be your code or Claude. A coordinator that starts subagents, for example, is Claude in this role.
+
+        Before you choose between the two, learn to tell them apart.
+      try_it: "Read what the two programs did on Monday and on Tuesday. Pick the agent and click Check answer."
+      opener: "Read the log line by line. Where do the two programs go different ways, and what happened just before that?"
+      starters:
+        - "Is a program with an `if` still a workflow?"
+        - "Can a workflow have an agent inside it?"
+        - "What is a dynamic workflow in Claude Code?"
+
+  - beat_id: beat_2_cost_of_a_mistake
+    title: "Error tolerance and audit constraints"
+    target_concept: >
+      Small mistakes add up over many free steps. If a mistake can't be undone, fixed steps, checks in
+      code and a person's yes go around the free part. If someone must retrace the run later, each tool
+      call, check and approval goes into a log of its own, with a name and a time.
+    exam_traps:
+      - "Giving a free agent the tool for a step that can't be undone"
+      - "Taking the agent's own summary, or a chat, for an audit log"
+      - "Expecting Agent SDK telemetry to name the end user without adding the user's identity"
+    check_goal: >
+      Learner puts open research inside one step of a fixed plan for a binding permit letter, and then
+      chooses a log of tool calls, checks and approvals over a summary or a chat.
+    asset_ids:
+      - ccdvf_workflow_permit_walkthrough
+    pinned_source_refs:
+      - "agent-sdk/observability#attribute-actions-to-your-end-users"
+      - "platform/managed-agents-secure-deployment-monitoring#monitor-sessions-and-review-retention"
+    learner:
+      title: "Let the cost of a mistake decide"
+      explain: |
+        A free agent makes many small choices. A small mistake in step 2 can send it the wrong way in steps 3 to 20. So mistakes add up.
+
+        How much a mistake may cost is your **error tolerance**. A clumsy draft costs a minute. An email to the wrong customer can't be taken back. The less a mistake may cost, the more of the path belongs in your code.
+
+        Some jobs also have **audit constraints**: rules that say what you must be able to prove later. That can be a year after the run. Think about it before the first run, because you can't record the past.
+      try_it: "Make both decisions for the town hall. After each one, read what it can still prove a year later."
+      opener: "In Decision 1, look for the one step that nobody can undo. What has to be true before that step may run?"
+      starters:
+        - "Which steps should always wait for a person?"
+        - "How long should I keep such a log?"
+        - "Can an agent undo its own mistakes?"
+
+  - beat_id: beat_3_split_the_work
+    title: "Subagent decomposition by shared knowledge"
+    target_concept: >
+      Parts that need the same knowledge stay in one agent, because each handover loses something.
+      Plan, code and tests of one feature belong together. Independent features can go to subagents
+      that work side by side, each with its own files or its own copy of the code.
+    exam_traps:
+      - "Splitting one feature into a planner, a coder and a tester subagent"
+      - "Writing longer briefs instead of removing the handover"
+      - "Letting two subagents change the same files at the same time"
+    check_goal: >
+      Learner replaces a planner, coder and tester chain by one subagent per feature with its own
+      folder. Longer briefs are the tempting wrong option.
+    asset_ids:
+      - ccdvf_workflow_ticket_team
+    pinned_source_refs:
+      - "claude-code/sub-agents#choose-between-subagents-and-main-conversation"
+      - "claude-code/sub-agents#frontmatter-reference"
+      - "anthropic-research/multi-agent-research-system#benefits-of-a-multi-agent-system"
+    learner:
+      title: "Split by what each part has to know"
+      explain: |
+        **Subagent decomposition** is how you split a job among helpers. Some splits save time. Others lose knowledge.
+
+        A subagent usually starts without your conversation. It knows its brief and what it reads by itself. At the end, only its report comes back. What it noticed but didn't write down is gone. That happens at every handover.
+
+        So look at two parts of a job and ask: do they have to know the same things? If they do, a cut between them costs you something each time. If they don't, they can run side by side.
+
+        Then ask one more question: will two helpers write to the same files?
+      try_it: "Follow the gift card through the three subagents. Pick the change that removes the cause and click Check answer."
+      opener: "Who knew that old gift cards never expire, and where did that knowledge get lost?"
+      starters:
+        - "Can two subagents work on the same repository?"
+        - "Is a subagent for code review a good split?"
+        - "How big should one subagent's job be?"
+
+  - beat_id: beat_4_choose_the_path
+    title: "The simplest plan that does the job"
+    target_concept: >
+      Start with one call with data and tools (an augmented LLM). Move to a fixed workflow when stages
+      depend on checked results, to an agent inside one step when only that step is open, and to a free
+      agent with approval and a log only when nobody can list the steps. A stronger model is no reason
+      to give up fixed steps.
+    exam_traps:
+      - "Starting with a free agent although the steps are known"
+      - "Replacing a fixed workflow by an agent because a stronger model is out"
+      - "Making the whole job free although only one step is open"
+    check_goal: >
+      Learner finds a fact that makes one call the best plan, then moves the best answer to a workflow,
+      to an agent inside one step and to an agent, and sees that a stronger model changes nothing.
+    asset_ids:
+      - ccdvf_workflow_path_lab
+    pinned_source_refs:
+      - "anthropic-research/building-effective-agents#what-are-agents"
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/building-effective-agents#agents"
+    learner:
+      title: "Choose the path for a new job"
+      explain: |
+        You can choose between four plans:
+
+        - **One call with data and tools** (an *augmented LLM*; an LLM is a language model such as Claude).
+        - **A workflow.** Your code runs several steps in order.
+        - **A workflow with an agent inside one step.** Claude is free there and nowhere else.
+        - **An agent.** Claude picks every step. It gets few tools, a person approves risky actions, and each action goes into a log.
+
+        Each plan gives Claude more freedom than the one before. That costs more, and mistakes can start in more places. So begin at the top, and go down only if the job needs it.
+
+        Below, one job changes, one fact at a time.
+      try_it: "Click a sentence that makes A the best answer. Then change one fact in each round."
+      opener: "Read the case and the four answers. Why is the first plan enough for this job right now?"
+      starters:
+        - "What does an agent cost more than one call?"
+        - "How do I notice that one call isn't enough?"
+        - "Which tools should the agent in one step get?"
+
+checked_facts:
+  - id: path_in_code_or_in_claude
+    wrong_belief: "A program that calls Claude or a tool several times is an agent, and an agent is the best way to start."
+    fact: "In a workflow, code that you wrote in advance decides which call or tool comes next, while in an agent Claude decides it as it works, which costs more and lets mistakes add up, so Anthropic recommends the simplest solution first, often a single call with retrieval and examples."
+    sources:
+      - "anthropic-research/building-effective-agents#what-are-agents"
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/building-effective-agents#agents"
+    official_url: "https://www.anthropic.com/research/building-effective-agents#what-are-agents"
+    steps:
+      - beat_1_who_picks_next
+      - beat_4_choose_the_path
+  - id: audit_trail_needs_a_user
+    wrong_belief: "The agent's final answer, its chat or the default telemetry is enough to prove later who asked for what and who approved it."
+    fact: "In the Agent SDK, the `tool_decision` and `tool_result` events become an audit trail per user only after your app adds the user's identity to each run, an approval that your own app asks for belongs in your own log, and Managed Agents keeps the session history until you delete the session, so copy its events to your own logs first."
+    sources:
+      - "agent-sdk/observability#attribute-actions-to-your-end-users"
+      - "platform/managed-agents-secure-deployment-monitoring#monitor-sessions-and-review-retention"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/observability#attribute-actions-to-your-end-users"
+    steps:
+      - beat_2_cost_of_a_mistake
+  - id: split_by_shared_context
+    wrong_belief: "A planner, a coder and a tester subagent for each feature give better results, because each one is a specialist."
+    fact: "Phases that share a lot of context, such as planning, implementation and testing, belong in one conversation, and subagents fit self-contained work with few dependencies between them, where an isolated copy of the repository for each one keeps their file changes apart."
+    sources:
+      - "claude-code/sub-agents#choose-between-subagents-and-main-conversation"
+      - "claude-code/sub-agents#frontmatter-reference"
+      - "anthropic-research/multi-agent-research-system#benefits-of-a-multi-agent-system"
+    official_url: "https://code.claude.com/docs/en/sub-agents#choose-between-subagents-and-main-conversation"
+    steps:
+      - beat_3_split_the_work

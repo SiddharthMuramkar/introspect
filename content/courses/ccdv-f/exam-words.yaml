@@ -1,7 +1,7 @@
 # Add each Topic's exam words under its own comment, in study order.
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #errors# - id: ccdvf-word-error-class
   #errors#   word: "error class"
@@ -133,32 +133,32 @@ entries: []
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
   # Topic 6: ccdvf-agent-design (Planning an agent)
-  #workflow# - id: ccdvf-word-agentic-architecture
-  #workflow#   word: "agentic architecture"
-  #workflow#   plain_sentence: "Claude decides the next step."
-  #workflow#   lesson_id: ccdvf-workflow-or-agent
-  #workflow#   lesson_title: "Fixed steps or a free agent?"
-  #workflow#   beat_id: beat_1_who_picks_next
-  #workflow#   step_number: 1
-  #workflow#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccdvf-word-agentic-architecture
+    word: "agentic architecture"
+    plain_sentence: "Claude decides the next step."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
-  #workflow# - id: ccdvf-word-audit-constraints
-  #workflow#   word: "audit constraints"
-  #workflow#   plain_sentence: "Rules that say what you must be able to prove later."
-  #workflow#   lesson_id: ccdvf-workflow-or-agent
-  #workflow#   lesson_title: "Fixed steps or a free agent?"
-  #workflow#   beat_id: beat_2_cost_of_a_mistake
-  #workflow#   step_number: 2
-  #workflow#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+  - id: ccdvf-word-audit-constraints
+    word: "audit constraints"
+    plain_sentence: "Rules that say what you must be able to prove later."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_2_cost_of_a_mistake
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
-  #workflow# - id: ccdvf-word-error-tolerance
-  #workflow#   word: "error tolerance"
-  #workflow#   plain_sentence: "How much a mistake may cost."
-  #workflow#   lesson_id: ccdvf-workflow-or-agent
-  #workflow#   lesson_title: "Fixed steps or a free agent?"
-  #workflow#   beat_id: beat_2_cost_of_a_mistake
-  #workflow#   step_number: 2
-  #workflow#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccdvf-word-error-tolerance
+    word: "error tolerance"
+    plain_sentence: "How much a mistake may cost."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_2_cost_of_a_mistake
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   #runner# - id: ccdvf-word-harness
   #runner#   word: "harness"
@@ -178,14 +178,14 @@ entries: []
   #runner#   step_number: 2
   #runner#   doc_url: https://platform.claude.com/docs/en/managed-agents/overview
 
-  #workflow# - id: ccdvf-word-orchestrator
-  #workflow#   word: "orchestrator"
-  #workflow#   plain_sentence: "Whoever hands out the work: code or Claude."
-  #workflow#   lesson_id: ccdvf-workflow-or-agent
-  #workflow#   lesson_title: "Fixed steps or a free agent?"
-  #workflow#   beat_id: beat_1_who_picks_next
-  #workflow#   step_number: 1
-  #workflow#   doc_url: https://code.claude.com/docs/en/workflows
+  - id: ccdvf-word-orchestrator
+    word: "orchestrator"
+    plain_sentence: "Whoever hands out the work: code or Claude."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/workflows
 
   #runner# - id: ccdvf-word-self-hosted-harness
   #runner#   word: "self-hosted harness"
@@ -205,23 +205,23 @@ entries: []
   #runner#   step_number: 4
   #runner#   doc_url: https://code.claude.com/docs/en/agent-sdk/session-storage
 
-  #workflow# - id: ccdvf-word-subagent-decomposition
-  #workflow#   word: "subagent decomposition"
-  #workflow#   plain_sentence: "How you split a job among helpers."
-  #workflow#   lesson_id: ccdvf-workflow-or-agent
-  #workflow#   lesson_title: "Fixed steps or a free agent?"
-  #workflow#   beat_id: beat_3_split_the_work
-  #workflow#   step_number: 3
-  #workflow#   doc_url: https://code.claude.com/docs/en/sub-agents
+  - id: ccdvf-word-subagent-decomposition
+    word: "subagent decomposition"
+    plain_sentence: "How you split a job among helpers."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_3_split_the_work
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sub-agents
 
-  #workflow# - id: ccdvf-word-workflow
-  #workflow#   word: "workflow"
-  #workflow#   plain_sentence: "Your code decides the order of the steps."
-  #workflow#   lesson_id: ccdvf-workflow-or-agent
-  #workflow#   lesson_title: "Fixed steps or a free agent?"
-  #workflow#   beat_id: beat_1_who_picks_next
-  #workflow#   step_number: 1
-  #workflow#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccdvf-word-workflow
+    word: "workflow"
+    plain_sentence: "Your code decides the order of the steps."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
