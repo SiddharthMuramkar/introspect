@@ -1,0 +1,67 @@
+asset_id: ccdvf_fix_lost_agent_quiz_3_twin
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Twin 3: The walnut cake again"
+check_id: chk_ccdvf_fix_lost_agent_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_four_causes_forgot
+twin_of_asset_id: ccdvf_fix_lost_agent_quiz_3
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the brief carries the allergy now. Ask what happens to it between
+  round 3 and round 5.
+prompt_markdown: >-
+  A caterer's coordinator agent plans a dinner for customer 204, who can't eat nuts. A subagent, the
+  menu helper, searches a large recipe collection and puts a walnut cake on the menu. Which repair
+  fits this trace?
+code_language: text
+code_snippet: |
+  round 1  coordinator  read_file("customer_204")
+                        "nut allergy"
+  round 2  coordinator  starts menu_helper with the brief
+                        "No nuts! Plan a dinner for 12."
+  round 3  menu_helper  find_recipes("cake")
+                        900 full recipes, chat almost full
+  round 4  menu_helper  older part of the chat summarized:
+                        "Dinner for 12, many cakes found."
+  round 5  menu_helper  "Dessert: walnut cake"
+options:
+  - option_id: opt_r8t3y6j2
+    label: "Let the menu helper work for more rounds"
+  - option_id: opt_v2n7c5k9
+    label: "Put the allergy into the brief of the menu helper"
+  - option_id: opt_h9f4w8s3
+    label: "Remove old tool output from the chat of the menu helper"
+  - option_id: opt_m5x6g2q8
+    label: "Save the allergy in the file of the customer so that it is there next time"
+server_only:
+  correct_option_ids:
+    - opt_h9f4w8s3
+  per_option_rationales:
+    opt_r8t3y6j2: >
+      The helper finished its menu. More rounds would only fill its chat even more.
+    opt_v2n7c5k9: >
+      It is there, right at the top. The helper had the fact in round 2 and lost it later.
+    opt_h9f4w8s3: >
+      900 recipes filled the chat, and the summary of the older part dropped "No nuts". With less
+      old output, the brief stays as it was.
+    opt_m5x6g2q8: >
+      It is saved there already. Round 1 read it from the file.
+  explanation_summary: >
+    Here the brief was good, and the fact got lost on the way: context loss. Keep huge tool results
+    small or remove them early, so that the important facts stay in the chat.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

@@ -1,0 +1,68 @@
+asset_id: ccdvf_fix_lost_agent_stop_check
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Quick check: Three bad runs in the candle shop"
+check_id: chk_ccdvf_fix_lost_agent_stop_check
+check_kind: single_choice
+covers_beat_id: beat_3_stops_soon_or_never
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Each run misses another part of the rule: A has no check in code, B has no limit, and C ends the
+  loop on pause_turn. Let the learner match each option to a run. The option about max_tokens fits
+  none of the three, because no run was cut off.
+prompt_markdown: >-
+  A candle shop's agent writes a text for each of the 80 candles in the shop. These three runs went
+  wrong, each in its own way. Which rule repairs **run C**?
+code_language: text
+code_snippet: |
+  Run A
+    round 41   end_turn    "All 80 candles have a text."
+    database   40 of 80 candles have a text
+  Run B
+    round 7    tool_use    get_candle("C-20")  404
+    round 8    tool_use    get_candle("C-20")  404
+    ...        the same call, until a person stops it
+  Run C
+    round 5    pause_turn  web search, then this text:
+               "So far, I found two makers and"
+    shop page  shows that text as the finished answer
+options:
+  - option_id: opt_m6t2x9d5
+    label: "On `end_turn` let code count the candles that have a text"
+  - option_id: opt_r3w7k4j8
+    label: "After 30 rounds stop the loop and tell a person what is missing"
+  - option_id: opt_z8b5n2h6
+    label: "Raise `max_tokens` so that Claude has more room"
+  - option_id: opt_f4q9c7v3
+    label: "On `pause_turn` send the reply back so that Claude can go on"
+server_only:
+  correct_option_ids:
+    - opt_f4q9c7v3
+  per_option_rationales:
+    opt_m6t2x9d5: >
+      That repairs run A. Claude said that it was finished, and nobody checked. Run C never got to
+      `end_turn`.
+    opt_r3w7k4j8: >
+      That repairs run B, which had no limit. Run C stopped after five rounds, so a limit doesn't
+      help it.
+    opt_z8b5n2h6: >
+      That fits an answer that was cut off with `max_tokens`. The `stop_reason` of run C says
+      something else.
+    opt_f4q9c7v3: >
+      Claude was only paused in the middle of its search. The code took every `stop_reason` except
+      `tool_use` as the end, so it showed half an answer.
+  explanation_summary: >
+    `pause_turn` isn't an end. Add Claude's reply to the chat without a change, keep the same tools,
+    and call the API again. Limit how often you do that, too, because it can pause again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

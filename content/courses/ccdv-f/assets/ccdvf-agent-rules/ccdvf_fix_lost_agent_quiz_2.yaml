@@ -1,0 +1,55 @@
+asset_id: ccdvf_fix_lost_agent_quiz_2
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Quiz 2: Lena's ski group"
+check_id: chk_ccdvf_fix_lost_agent_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_remember_next_week
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the file says in February. The assistant has a file, reads it in time and knows which
+  guest it talks to. The fact in the file is old.
+prompt_markdown: >-
+  A ski school's assistant has one file for each guest and reads it at the start of the chat. In
+  January, Lena's file says "beginners' group". Later she tells the assistant that she is in group 2
+  now. In February, a new chat plans beginners' lessons for her. What should change?
+options:
+  - option_id: opt_n4y7s2k8
+    label: "Read her file at the start of the chat"
+  - option_id: opt_j6d3v9m5
+    label: "Give her a file of her own that other guests can't open"
+  - option_id: opt_a8h5x2t7
+    label: "Clean up the February chat before it gets too full"
+  - option_id: opt_e2p9w6c3
+    label: "Replace the old group in her file when it changes"
+server_only:
+  correct_option_ids:
+    - opt_e2p9w6c3
+  per_option_rationales:
+    opt_n4y7s2k8: >
+      It did read the file. That is where the word "beginners" came from.
+    opt_j6d3v9m5: >
+      She has her own file already. No other guest is part of this problem.
+    opt_a8h5x2t7: >
+      The February chat had just started. It wasn't full, it began with an old fact.
+    opt_e2p9w6c3: >
+      The news stayed in the old chat, and the file kept the old group. Claude can't see that a
+      saved fact is out of date.
+  explanation_summary: >
+    Memory needs care after the first save. When a fact changes, replace it in the file. When nobody
+    needs it any more, delete it. Claude believes what it reads there.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-memory"
+      scope_constraint: standard

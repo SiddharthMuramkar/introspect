@@ -1,0 +1,110 @@
+asset_id: ccdvf_fix_lost_agent_memory_lab
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: what_if_lab
+title: "Nora's vegetable box"
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+tutor_notes: >
+  A delivery service sends vegetable boxes. Nora tells its chat her address, and later that she has
+  moved. Omar is another customer. Ask who can open the file, when it is read, and what it says after
+  the move. The two ticks have no effect while nothing is saved outside the chat. The shared file
+  helps Nora, but it also gives her address to Omar's chat. Don't name the winning settings before
+  the learner has run some of their own.
+lab:
+  form: guess_and_run
+  goal: "Nora told the chat her address: 4 Mill Lane. Bring her vegetable box to the right house, now and after she moves, and keep her address private."
+  controls:
+    - type: options
+      id: storage
+      label: "Where Nora's address is kept"
+      start: chat_only
+      options:
+        - { id: chat_only, label: "Only in the chat" }
+        - { id: one_shared_file, label: "One file for everybody" }
+        - { id: per_customer, label: "One file per customer" }
+    - type: ticks
+      id: habits
+      label: "What happens with the file"
+      ticks:
+        - { id: read_first, label: "Read it at the start of the chat", start: false }
+        - { id: replace_stale, label: "Replace it when a fact changes", start: false }
+  guess:
+    label: "How many of the 3 pass?"
+    options:
+      - { id: guess_all, label: "All 3 pass" }
+      - { id: guess_some, label: "1 or 2 pass" }
+      - { id: guess_none, label: "None pass" }
+  rows:
+    - id: same_customer_next_week
+      title: "Nora orders again a week later, in a new chat"
+      outcomes:
+        - when: { storage: chat_only }
+          right: false
+          text: "Her address stayed in last week's chat. Claude has to ask her again."
+        - when: { storage: [one_shared_file, per_customer], read_first: false }
+          right: false
+          text: "Her address is in the file, but this chat never opened it. Claude asks again."
+        - when: { storage: [one_shared_file, per_customer], read_first: true }
+          right: true
+          text: "Claude reads the file first. The box goes to 4 Mill Lane."
+    - id: another_customer
+      title: "Omar, another customer, opens a chat"
+      outcomes:
+        - when: { storage: chat_only }
+          right: true
+          text: "His chat is new and empty. Nora's address isn't in it."
+        - when: { storage: one_shared_file, read_first: false }
+          right: false
+          text: "His chat can open the file with Nora's address. One question is enough."
+        - when: { storage: one_shared_file, read_first: true }
+          right: false
+          text: "His chat starts with Nora's address in it. Claude may repeat it to him."
+        - when: { storage: per_customer }
+          right: true
+          text: "His chat opens his own file. Nora's address isn't in it."
+    - id: after_move
+      title: "Nora orders after her move to 9 Hill Road"
+      outcomes:
+        - when: { storage: chat_only }
+          right: false
+          text: "She told an earlier chat about the move. This one knows no address at all."
+        - when: { storage: [one_shared_file, per_customer], read_first: false }
+          right: false
+          text: "This chat never opened the file. Claude asks for her address again."
+        - when: { storage: [one_shared_file, per_customer], read_first: true, replace_stale: false }
+          right: false
+          text: "The file still says 4 Mill Lane. The box goes to the old house."
+        - when: { storage: [one_shared_file, per_customer], read_first: true, replace_stale: true }
+          right: true
+          text: "The file says 9 Hill Road. The box goes to the new house."
+  results:
+    - when: { storage: chat_only }
+      line: "1 of 3 passes."
+      why: "Nothing leaves the chat, so each new chat starts from zero. That keeps Omar out, but it loses Nora, too."
+      note: "There is no file yet, so the two ticks have no effect."
+    - when: { storage: one_shared_file, read_first: false }
+      line: "None of the 3 passes."
+      why: "The address is saved, but no chat reads it in time. And every customer's chat can open the file."
+    - when: { storage: one_shared_file, read_first: true, replace_stale: false }
+      line: "1 of 3 passes."
+      why: "The file brings the address to next week. It also brings it to Omar, and after the move it is out of date."
+    - when: { storage: one_shared_file, read_first: true, replace_stale: true }
+      line: "2 of 3 pass."
+      why: "Nora gets both boxes. But a file that all customers share carries her address into a stranger's chat."
+    - when: { storage: per_customer, read_first: false }
+      line: "1 of 3 passes."
+      why: "Nora's file is private now. But a saved fact helps nobody until a chat reads it."
+    - when: { storage: per_customer, read_first: true, replace_stale: false }
+      line: "2 of 3 pass."
+      why: "The right chat reads the right file. But to Claude, an old address looks as true as a new one."
+    - when: { storage: per_customer, read_first: true, replace_stale: true }
+      line: "All 3 pass."
+      why: "One file per customer, read at the start, and kept up to date. Also delete facts that nobody needs any more."
+      note: "Let your code choose the file by who is logged in, not by a name that somebody types in the chat."

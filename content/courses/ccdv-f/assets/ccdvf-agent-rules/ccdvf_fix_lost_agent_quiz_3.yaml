@@ -1,0 +1,64 @@
+asset_id: ccdvf_fix_lost_agent_quiz_3
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Quiz 3: The walnut cake"
+check_id: chk_ccdvf_fix_lost_agent_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_four_causes_forgot
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Go through the rounds from the top. Who knows about the allergy after round 1, and who doesn't
+  after round 2? The recipe list is short, so the helper's chat isn't full.
+prompt_markdown: >-
+  A caterer cooks for parties. Its coordinator agent plans a dinner for customer 204, who can't eat
+  nuts. A subagent, the menu helper, puts a walnut cake on the menu. Which repair fits this trace?
+code_language: text
+code_snippet: |
+  round 1  coordinator  read_file("customer_204")
+                        "nut allergy"
+  round 2  coordinator  starts menu_helper with the brief
+                        "Plan a birthday dinner for 12."
+  round 3  menu_helper  find_recipes("cake")
+                        6 titles
+  round 4  menu_helper  "Dessert: walnut cake"
+options:
+  - option_id: opt_c3w9h6t4
+    label: "Put the allergy into the brief of the menu helper"
+  - option_id: opt_z5j2n8q7
+    label: "Remove old tool output from the chat of the menu helper"
+  - option_id: opt_o7v4k3x9
+    label: "Save the allergy in the file of the customer"
+  - option_id: opt_i6b8m2f5
+    label: "Let the menu helper work for more rounds"
+server_only:
+  correct_option_ids:
+    - opt_c3w9h6t4
+  per_option_rationales:
+    opt_c3w9h6t4: >
+      The coordinator knew about the allergy, and the brief left it out. The helper doesn't see the
+      coordinator's chat, so it couldn't know.
+    opt_z5j2n8q7: >
+      That helps when a full chat hides a fact. Six titles don't fill a chat, and the allergy was
+      never in it.
+    opt_o7v4k3x9: >
+      It is saved there already. Round 1 read it from the file.
+    opt_i6b8m2f5: >
+      The helper finished its menu. With more rounds, it still wouldn't know about the allergy.
+  explanation_summary: >
+    The earliest broken round is round 2. A subagent starts with its brief, not with the
+    coordinator's chat. So write every fact that it needs into the brief.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

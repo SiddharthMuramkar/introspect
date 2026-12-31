@@ -1,0 +1,56 @@
+asset_id: ccdvf_fix_lost_agent_quiz_2_twin
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Twin 2: Lena's question in February"
+check_id: chk_ccdvf_fix_lost_agent_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_remember_next_week
+twin_of_asset_id: ccdvf_fix_lost_agent_quiz_2
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the file is correct, but the new chat never opened it. The trace
+  shows no read at all.
+prompt_markdown: >-
+  A ski school's assistant has one file for each guest and replaces a fact when it changes. Lena's
+  file says "group 2", and that is correct. In February, a new chat asks her which group she is in.
+  The trace of this chat shows no tool call before the question. What should change?
+options:
+  - option_id: opt_u7k3b9g5
+    label: "Replace the old group in her file"
+  - option_id: opt_s5x8f4n2
+    label: "Read her file at the start of the chat"
+  - option_id: opt_y2c6r9w7
+    label: "Give her a file of her own that other guests can't open"
+  - option_id: opt_l9q4m7d3
+    label: "Clean up the February chat before it gets too full"
+server_only:
+  correct_option_ids:
+    - opt_s5x8f4n2
+  per_option_rationales:
+    opt_u7k3b9g5: >
+      The file already has the new group. A better file doesn't help a chat that never opens it.
+    opt_s5x8f4n2: >
+      The right fact was waiting in the file. Without a read at the start, Claude has an empty chat
+      and has to ask.
+    opt_y2c6r9w7: >
+      She has her own file already, and nobody else saw it.
+    opt_l9q4m7d3: >
+      The chat had just started, so it wasn't full. It was empty, and that is the problem.
+  explanation_summary: >
+    A saved fact helps only when a chat reads it. Let the chat start with the guest's file, and look
+    in the trace to see that this really happens.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-memory"
+      scope_constraint: standard
