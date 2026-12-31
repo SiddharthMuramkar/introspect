@@ -80,6 +80,8 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-run-an-mcp-server',
   // Topic 3: ccdvf-tools-and-mcp, position 6
   'ccdvf-tool-skill-or-server',
+  // Topic 4: ccdvf-prompts-and-data, position 5
+  'ccdvf-check-before-you-save',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -94,7 +96,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 9,
+  expectedSharedLessonCount: 13,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,
