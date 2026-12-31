@@ -25,7 +25,7 @@ import {
   runProductionTutorTurn,
   unregisterActiveTurnAbort,
 } from '@/lib/ai/tutor-turn-engine';
-import { isGuestAllowedLessonId } from '@/lib/auth/guest';
+import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { resolveAttemptResultsVisibilityOptions } from '@/lib/assessments/grading';
@@ -521,9 +521,7 @@ export async function POST(request: Request) {
 
   if (
     learner.isGuest &&
-    (!prodSession ||
-      prodSession.sessionKind !== 'lesson' ||
-      !isGuestAllowedLessonId(prodSession.lessonId))
+    (!prodSession || prodSession.sessionKind !== 'lesson' || !prodSession.lessonId)
   ) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
@@ -544,6 +542,32 @@ export async function POST(request: Request) {
       const visibilityRes = await withExamVisibilityCache(async () => {
         if (prodSession.sessionKind === 'lesson') {
           if (!prodSession.lessonId) return null;
+          if (learner.isGuest) {
+            const [eligibility, lessonOpenCourses] = await Promise.all([
+              resolveGuestLessonEligibility({
+                lessonId: prodSession.lessonId,
+                requestedExam,
+                db: pool,
+                options: { request },
+              }),
+              openExamsForLesson(null, prodSession.lessonId, pool, { request }),
+            ]);
+            if (!eligibility.eligible) return null;
+            const pair = await getReleasePairMetadata(
+              pool,
+              eligibility.exam.releaseId,
+              eligibility.exam.namespace
+            );
+            return {
+              activePair: pair,
+              examCode: eligibility.exam.examCode,
+              examContext: eligibility.exam,
+              openExams: [...eligibility.openExams],
+              sharedLessonOpenCourseCount: lessonOpenCourses.openCourses.length,
+              isCourseOpen: true,
+              openLessonIds: null as ReadonlySet<string> | null,
+            };
+          }
           const [examCtx, lessonOpenCourses, allOpenExams] = await Promise.all([
             requireExam(
               learner,

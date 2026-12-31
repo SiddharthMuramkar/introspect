@@ -1,5 +1,10 @@
 import type { PoolClient } from 'pg';
+import { getExamRegistryEntry, type ExamCode } from '@/lib/content/exam-registry';
 import { isPoolInstance, type DbQueryable } from '@/lib/content/projections';
+import {
+  resolveExamContractForCourse,
+  safeNormalizeExamCode,
+} from '@/lib/course/exam-meta';
 import { formatAssessmentName } from '@/lib/course/learner-copy';
 import { finalizeExpiredMockAttemptsInTx } from '@/lib/assessments/mock-expiry';
 import type {
@@ -15,6 +20,8 @@ export interface RawActiveAttemptRow {
   form_id: string;
   form_kind: AssessmentFormKind;
   topic_id: string | null;
+  exam_id?: string | null;
+  exam_guide_version?: string | null;
   title: string | null;
   stable_form_id?: string | null;
   display_order?: number | null;
@@ -25,6 +32,17 @@ export interface RawActiveAttemptRow {
   total_tests_in_topic?: number | null;
   started_at: Date | string;
   expires_at: Date | string | null;
+}
+
+function resolveAttemptExamMetadata(
+  rawExamId: string | null | undefined,
+  rawGuideVersion: string | null | undefined
+): { examId: ExamCode; examShortName: string } {
+  const examId: ExamCode = safeNormalizeExamCode(rawExamId) ?? 'ccar-f';
+  const examShortName =
+    resolveExamContractForCourse(examId, rawGuideVersion)?.shortName ??
+    getExamRegistryEntry(examId).shortName;
+  return { examId, examShortName };
 }
 
 function toIso(val: Date | string | null | undefined): string | null {
@@ -191,12 +209,19 @@ export function mapActiveAttemptRow(
     rawTitle: row.title ?? null,
   });
 
+  const { examId, examShortName } = resolveAttemptExamMetadata(
+    row.exam_id,
+    row.exam_guide_version
+  );
+
   return {
     attemptId: row.id,
     formId: row.form_id,
     stableFormId: row.stable_form_id ?? null,
     formKind: row.form_kind,
     topicId: row.topic_id,
+    examId,
+    examShortName,
     title,
     resumeUrl: `/attempts/${encodeURIComponent(row.id)}`,
     startedAt,
@@ -220,6 +245,8 @@ export async function getActiveAssessmentAttemptInTx(
        a.form_id,
        a.form_kind,
        a.topic_id,
+       cr.exam_id,
+       COALESCE(c.exam_guide_version, c_rel.exam_guide_version) AS exam_guide_version,
        af.title,
        af.stable_form_id,
        af.display_order,
@@ -231,6 +258,8 @@ export async function getActiveAssessmentAttemptInTx(
        a.started_at,
        a.expires_at
      FROM attempts a
+     LEFT JOIN content_releases cr
+       ON cr.id = a.pinned_content_release_id
      LEFT JOIN assessment_forms af
        ON af.content_release_id = a.pinned_content_release_id
       AND af.form_id = a.form_id
@@ -243,6 +272,12 @@ export async function getActiveAssessmentAttemptInTx(
      LEFT JOIN courses c
        ON c.content_release_id = ed.content_release_id
       AND c.course_id = ed.course_id
+     LEFT JOIN LATERAL (
+       SELECT exam_guide_version
+         FROM courses
+        WHERE content_release_id = a.pinned_content_release_id
+        LIMIT 1
+     ) c_rel ON TRUE
      LEFT JOIN LATERAL (
        SELECT
          ranked.test_number,
@@ -363,6 +398,8 @@ export function buildAssessmentLockErrorPayload(
     formId: activeAttempt.formId,
     formKind: activeAttempt.formKind,
     topicId: activeAttempt.topicId,
+    ...(activeAttempt.examId ? { examId: activeAttempt.examId } : {}),
+    ...(activeAttempt.examShortName ? { examShortName: activeAttempt.examShortName } : {}),
     title: activeAttempt.title,
     resumeUrl: activeAttempt.resumeUrl,
   };

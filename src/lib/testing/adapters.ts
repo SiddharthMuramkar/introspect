@@ -67,6 +67,7 @@ export interface WorkOsTestAdapter {
   getSignInUrl?: (options: {
     redirectUri: string;
     returnTo: string;
+    state?: string;
     mode?: 'sign-in' | 'sign-up';
   }) => Promise<string>;
 }

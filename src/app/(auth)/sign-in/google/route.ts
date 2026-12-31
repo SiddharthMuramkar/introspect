@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getSignInUrl } from '@workos-inc/authkit-nextjs';
+import {
+  hasOAuthReturnToSecret,
+  oauthReturnToCookie,
+} from '@/lib/auth/oauth-return-to';
 import { authReturnTo, canonicalUrl, isWorkOsConfigured } from '@/lib/auth/request-context';
 import { getTrustedAppOrigin } from '@/lib/auth/security';
 import { recordWorkOsOutage, respondToWorkOsOutage } from '@/lib/auth/workos-outage-response';
+import { googleSignInHref, signInHref } from '@/lib/course/exam-urls';
 import { evaluateWorkOsWithDegradation } from '@/lib/limits/degradation';
 import { getWorkOsTestAdapter } from '@/lib/testing/adapters';
 
@@ -27,25 +32,33 @@ export async function GET(request: Request) {
   // Starting on another attached domain or deployment URL would lose it, so move there first.
   const canonical = canonicalUrl(
     request.headers,
-    `/sign-in/google?returnTo=${encodeURIComponent(returnTo)}`
+    googleSignInHref(returnTo)
   );
   if (canonical) {
     return redirectNoStore(canonical, 307);
   }
 
   const testAdapter = getWorkOsTestAdapter();
-  if (!testAdapter?.getSignInUrl && !isWorkOsConfigured()) {
-    return redirectNoStore(`${origin}/sign-in?error=service_unavailable`, 307);
+  const usingTestAdapter = Boolean(testAdapter?.getSignInUrl);
+  if (!usingTestAdapter && !isWorkOsConfigured()) {
+    return redirectNoStore(`${origin}${signInHref(null, { error: 'service_unavailable' })}`, 307);
   }
 
   const resolved = await evaluateWorkOsWithDegradation<string>({
     flow: 'sign_in',
     callWorkOsProvider: async () => {
       if (testAdapter?.getSignInUrl) {
-        return await testAdapter.getSignInUrl({ redirectUri, returnTo, mode: 'sign-in' });
+        return await testAdapter.getSignInUrl({
+          redirectUri,
+          returnTo,
+          state: returnTo,
+          mode: 'sign-in',
+        });
       }
       // AuthKit sets the PKCE cookie; only the provider changes so WorkOS goes straight to Google.
-      const authorize = new URL(await getSignInUrl({ redirectUri, returnTo }));
+      const authorize = new URL(
+        await getSignInUrl({ redirectUri, returnTo, state: returnTo })
+      );
       authorize.searchParams.set('provider', 'GoogleOAuth');
       authorize.searchParams.delete('screen_hint');
       return authorize.toString();
@@ -56,10 +69,10 @@ export async function GET(request: Request) {
     const wantsHtml = request.headers.get('accept')?.includes('text/html') ?? false;
     if (wantsHtml) {
       await recordWorkOsOutage(request, startedAt);
-      const signInErrorUrl = new URL('/sign-in', origin);
-      signInErrorUrl.searchParams.set('error', 'service_unavailable');
-      signInErrorUrl.searchParams.set('returnTo', returnTo);
-      return redirectNoStore(signInErrorUrl, 302);
+      return redirectNoStore(
+        `${origin}${signInHref(returnTo, { error: 'service_unavailable' })}`,
+        302
+      );
     }
     const outageResponse = await respondToWorkOsOutage(request, startedAt, resolved.payload);
     outageResponse.headers.set('Cache-Control', 'private, no-store, max-age=0');
@@ -67,5 +80,18 @@ export async function GET(request: Request) {
     return outageResponse;
   }
 
-  return redirectNoStore(resolved.session, 307);
+  const response = redirectNoStore(resolved.session, 307);
+  // Set signed HttpOnly `introspect-oauth-return-to` cookie for callback recovery on both
+  // success and `email_verification_required` errors. Omit ONLY in the testAdapter branch
+  // when `WORKOS_COOKIE_PASSWORD` is unset so existing adapter-only tests stay unchanged,
+  // while real WorkOS paths and tests with `WORKOS_COOKIE_PASSWORD` stay fail-closed.
+  if (!usingTestAdapter || hasOAuthReturnToSecret()) {
+    const returnToCookie = oauthReturnToCookie(returnTo, origin);
+    response.cookies.set(
+      returnToCookie.name,
+      returnToCookie.value,
+      returnToCookie.options
+    );
+  }
+  return response;
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { GUEST_LESSON_ID } from '@/lib/auth/guest';
+import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { examOfId, type ExamCode } from '@/lib/content/exam-registry';
@@ -138,7 +138,6 @@ export async function POST(request: Request) {
           ...(isDryRunValidation ? { dryRun: true } : {}),
           touchLessonLastWorkedAt: !learner.isGuest && !isDryRunValidation,
           resolveLessonWorkExamCode: () => resolvedLessonExamCode,
-          ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
           ...(expectedAuthoredContentSha256 !== undefined
             ? { expectedAuthoredContentSha256 }
             : {}),
@@ -149,6 +148,19 @@ export async function POST(request: Request) {
             if (sessionMeta.sessionKind === 'lesson') {
               if (!sessionMeta.lessonId) return false;
               resolvedLessonId = sessionMeta.lessonId;
+              if (learner.isGuest) {
+                const pool = await getDbPool();
+                const eligibility = await resolveGuestLessonEligibility({
+                  lessonId: sessionMeta.lessonId,
+                  requestedExam: requestedExam ?? null,
+                  db: pool,
+                  options: { request },
+                });
+                if (!eligibility.eligible) return false;
+                resolvedLessonExamCtx = eligibility.exam;
+                resolvedLessonExamCode = eligibility.exam.examCode;
+                return true;
+              }
               const isDefaultOrCcarFRequest =
                 !requestedExam || requestedExam.trim().toLowerCase() === 'ccar-f';
               // ccar-f is always open; skip extra active_release/lessons RTTs on owned ccar-f
@@ -174,6 +186,9 @@ export async function POST(request: Request) {
                 resolvedLessonExamCode = examCtx.examCode;
               }
               return Boolean(examCtx);
+            }
+            if (learner.isGuest) {
+              return false;
             }
             if (sessionMeta.sessionKind === 'debrief') {
               if (!sessionMeta.attemptId) return false;

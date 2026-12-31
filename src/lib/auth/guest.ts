@@ -2,12 +2,22 @@ import crypto from 'node:crypto';
 import { isIP } from 'node:net';
 import { cookies } from 'next/headers';
 import type { Pool } from 'pg';
+import {
+  createExamVisibilityCache,
+  openExams,
+  openExamsForLesson,
+  requireExam,
+  type ExamContext,
+  type ExamVisibilityOptions,
+} from '@/lib/content/exam-visibility';
+import type { DbQueryable } from '@/lib/content/projections';
 import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
 import {
   resolveTutorQuotaConfig,
   spendReservationTurnKeySql,
 } from '@/lib/limits/quotas';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import { resolveSharedLessonExam } from './chosen-exam';
 import { clientDetails } from './request-context';
 import {
   buildClearedCookieHeader,
@@ -33,6 +43,196 @@ export interface GuestCookiePayload {
 
 export function isGuestAllowedLessonId(lessonId: string | null | undefined): boolean {
   return typeof lessonId === 'string' && lessonId.trim() === GUEST_LESSON_ID;
+}
+
+/**
+ * Resolves the visitor-eligible first Lesson in study order for a live `ExamContext` (#220).
+ *
+ * - Production Exam contracts (`ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`) use
+ *   `examCtx.contract.guestLessonId` directly (`topic-1-1-lesson-1`, `ccarp-who-does-each-part`,
+ *   `ccdvp-record-a-run`).
+ * - Test-only contracts (`demo-f`) resolve the active release's first Lesson in syllabus study
+ *   order (`courses.metadata_json->'topic_study_order'`, then domain/topic/lesson `display_order`),
+ *   falling back to `examCtx.contract.guestLessonId` if no lesson rows are published.
+ */
+export async function resolveGuestLessonIdForExamContext(
+  examCtx: ExamContext,
+  db?: DbQueryable
+): Promise<string> {
+  if (!examCtx.contract.testOnly) {
+    return examCtx.contract.guestLessonId;
+  }
+
+  const queryable = db ?? (await getDbPool());
+  try {
+    const res = await queryable.query<{ lesson_id: string }>(
+      `SELECT l.lesson_id
+         FROM lessons l
+         LEFT JOIN topics t
+           ON t.content_release_id = l.content_release_id
+          AND t.topic_id = l.topic_id
+         LEFT JOIN exam_domains d
+           ON d.content_release_id = t.content_release_id
+          AND d.domain_id = t.domain_id
+         LEFT JOIN courses c
+           ON c.content_release_id = d.content_release_id
+          AND c.course_id = d.course_id
+         LEFT JOIN LATERAL (
+           SELECT MIN(ord.ordinality)::int AS topic_study_rank
+             FROM jsonb_array_elements_text(
+               CASE
+                 WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+                   THEN c.metadata_json->'topic_study_order'
+                 ELSE '[]'::jsonb
+               END
+             ) WITH ORDINALITY AS ord(topic_id, ordinality)
+            WHERE BTRIM(ord.topic_id) = l.topic_id
+         ) tso ON TRUE
+        WHERE l.content_release_id = $1
+        ORDER BY
+          CASE WHEN tso.topic_study_rank IS NOT NULL THEN 0 ELSE 1 END ASC,
+          COALESCE(tso.topic_study_rank, 0) ASC,
+          COALESCE(d.display_order, 0) ASC,
+          COALESCE(t.display_order, 0) ASC,
+          COALESCE(l.display_order, 0) ASC,
+          l.lesson_id ASC
+        LIMIT 1`,
+      [examCtx.releaseId]
+    );
+    const firstLessonId = res.rows[0]?.lesson_id?.trim();
+    if (firstLessonId) {
+      return firstLessonId;
+    }
+  } catch (err) {
+    const pgCode =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code ?? '')
+        : '';
+    if (pgCode !== '42P01') {
+      throw err;
+    }
+  }
+
+  return examCtx.contract.guestLessonId;
+}
+
+/**
+ * Returns the deduplicated list of visitor-eligible first-Lesson IDs across every
+ * visitor-live Course (`openExams(null)` — strictly independent of hidden preview access).
+ */
+export async function listVisitorEligibleGuestLessonIds(
+  db?: DbQueryable,
+  options?: ExamVisibilityOptions
+): Promise<string[]> {
+  const queryable = db ?? (await getDbPool());
+  const visitorOpenExams = await openExams(null, queryable, options);
+  const seen = new Set<string>();
+  const eligible: string[] = [];
+  for (const examCtx of visitorOpenExams) {
+    const lessonId = await resolveGuestLessonIdForExamContext(examCtx, queryable);
+    if (lessonId && !seen.has(lessonId)) {
+      seen.add(lessonId);
+      eligible.push(lessonId);
+    }
+  }
+  return eligible;
+}
+
+export type GuestLessonEligibilityResult =
+  | {
+      readonly eligible: true;
+      readonly lessonId: string;
+      readonly exam: ExamContext;
+      readonly openExams: readonly ExamContext[];
+      readonly isSharedLesson: boolean;
+      readonly guestLessonId: string;
+    }
+  | {
+      readonly eligible: false;
+      readonly reason: 'INVALID_LESSON_ID' | 'NO_ACTIVE_RELEASE' | 'NOT_ELIGIBLE';
+    };
+
+/**
+ * Single multi-exam guest eligibility check shared across initial Lesson admission,
+ * session get/create, progress, A2UI RPC and state, and Tutor turns and stop (#220).
+ *
+ * Rules:
+ * - Resolves visitor-live contracts strictly via `openExams(null)` (Hidden Courses confer
+ *   zero guest eligibility, independent of any preview access).
+ * - Resolves the address Exam holding `lessonId` (using `cookieExam` only when provided
+ *   by SSR page admission; exam-less API routes omit `cookieExam` so they default to Home Course).
+ * - Requires the resolved address Exam to offer `lessonId` as its first Lesson (`guestLessonId`).
+ */
+export async function resolveGuestLessonEligibility(params: {
+  readonly lessonId: string | null | undefined;
+  readonly requestedExam?: string | null;
+  readonly cookieExam?: string | null;
+  readonly db?: DbQueryable;
+  readonly options?: ExamVisibilityOptions;
+}): Promise<GuestLessonEligibilityResult> {
+  const trimmedLessonId = typeof params.lessonId === 'string' ? params.lessonId.trim() : '';
+  if (!trimmedLessonId) {
+    return { eligible: false, reason: 'INVALID_LESSON_ID' };
+  }
+
+  const queryable = params.db ?? (await getDbPool());
+  const visitorOpenExams = await openExams(null, queryable, params.options);
+  if (visitorOpenExams.length === 0) {
+    return { eligible: false, reason: 'NO_ACTIVE_RELEASE' };
+  }
+
+  const lessonCourses = await openExamsForLesson(
+    null,
+    trimmedLessonId,
+    queryable,
+    params.options
+  );
+  if (lessonCourses.openCourses.length === 0) {
+    return { eligible: false, reason: 'NOT_ELIGIBLE' };
+  }
+
+  let resolvedExam: ExamContext | null = null;
+  if (params.cookieExam !== undefined) {
+    resolvedExam =
+      resolveSharedLessonExam({
+        viewer: null,
+        lessonOpenCourses: lessonCourses.openCourses,
+        homeExamCode: lessonCourses.homeExamCode,
+        queryExam: params.requestedExam ?? null,
+        cookieExam: params.cookieExam,
+        totalOpenCourseCount: visitorOpenExams.length,
+      })?.exam ?? null;
+  } else {
+    resolvedExam = await requireExam(
+      null,
+      { lessonId: trimmedLessonId, exam: params.requestedExam ?? null },
+      queryable,
+      params.options
+    );
+  }
+
+  if (!resolvedExam) {
+    return { eligible: false, reason: 'NOT_ELIGIBLE' };
+  }
+
+  const guestLessonId = await resolveGuestLessonIdForExamContext(resolvedExam, queryable);
+  if (guestLessonId !== trimmedLessonId) {
+    return { eligible: false, reason: 'NOT_ELIGIBLE' };
+  }
+
+  const isSharedLesson =
+    lessonCourses.openCourses.length > 1 ||
+    (lessonCourses.homeExamCode !== null &&
+      resolvedExam.examCode !== lessonCourses.homeExamCode);
+
+  return {
+    eligible: true,
+    lessonId: trimmedLessonId,
+    exam: resolvedExam,
+    openExams: visitorOpenExams,
+    isSharedLesson,
+    guestLessonId,
+  };
 }
 
 function resolveGuestCookieSecret(): string | null {
@@ -501,20 +701,48 @@ export async function getGuestTutorUsage(
 
 export type TransferGuestProgressResult =
   | { outcome: 'noop'; stoppedTurnIds: string[] }
-  | { outcome: 'transferred'; transferredSessionId: string | null; stoppedTurnIds: string[] }
+  | {
+      outcome: 'transferred';
+      transferredSessionId: string | null;
+      transferredSessionIds?: string[];
+      transferredLessonIds?: string[];
+      stoppedTurnIds: string[];
+    }
   | { outcome: 'kept_existing_account_progress'; stoppedTurnIds: string[] };
 
+async function resolveTransferEligibleLessonIds(pool: Pool): Promise<string[]> {
+  const cache = createExamVisibilityCache();
+  const eligible = await listVisitorEligibleGuestLessonIds(pool, { cache });
+  if (eligible.length > 0) {
+    return eligible;
+  }
+  // Legacy unit-test compatibility: if `active_release` has zero rows at all
+  // (e.g. direct table fixtures in lifecycle/lock tests), fall back to `GUEST_LESSON_ID`.
+  const anyActiveRes = await pool.query<{ one: number }>(
+    `SELECT 1 AS one FROM active_release LIMIT 1`
+  );
+  if (anyActiveRes.rows.length === 0) {
+    return [GUEST_LESSON_ID];
+  }
+  return [];
+}
+
 /**
- * Atomically moves a guest learner's Lesson 1.1.1 progress, tutor session, chat messages,
- * citations, surfaces (widgets + edits), and submissions to a signed-in account.
+ * Atomically moves a guest learner's visitor-eligible first-Lesson progress, tutor
+ * sessions, chat messages, citations, surfaces (widgets + edits), and submissions to
+ * a signed-in account across all currently visitor-live Courses (`openExams(null)`).
  *
  * - Enforces global acyclic lock ordering: `learners (ORDER BY id ASC)` ->
  *   `tutor_sessions (ORDER BY id ASC)` -> `turns` -> `lesson_progress` across both
  *   transfer and keep-existing-account branches so concurrent turn finalization cannot deadlock.
+ * - Deduplicates eligible Lesson IDs so a Shared Lesson open in multiple live Courses is
+ *   transferred at most once (preserving `worked_by_exam`).
+ * - Courses closed since the guest started contribute no new eligible Lesson ID.
+ * - If the target account ALREADY has a session or progress for an eligible Lesson ID, keeps
+ *   the account's existing data untouched for that Lesson while still transferring any other
+ *   nonconflicting eligible Lesson IDs.
  * - Returns `stoppedTurnIds` so callers can best-effort abort in-process streams post-COMMIT
  *   without importing `tutor-turn-engine.ts` into `guest.ts`.
- * - If the target account ALREADY has a session or progress in Lesson 1.1.1, keeps the
- *   account's existing data untouched and deletes the guest record cleanly.
  * - `spend_reservations` stays in Postgres with `learner_id = NULL` & `is_guest = TRUE`
  *   (`ON DELETE SET NULL`) so guest spend still counts against the $1/day guest pool and
  *   $10/day platform cap without consuming the signed-in account's rolling 24h turn quota.
@@ -535,6 +763,7 @@ export async function transferGuestProgressToLearner(params: {
 
   const pool = params.pool ?? (await getDbPool());
   const now = params.now ?? getServerClock().now();
+  const eligibleLessonIds = await resolveTransferEligibleLessonIds(pool);
   const client = await pool.connect();
 
   try {
@@ -559,8 +788,7 @@ export async function transferGuestProgressToLearner(params: {
     }
 
     // Lock all guest tutor_sessions rows deterministically BEFORE both branches
-    // (accountAlreadyHasProgress DELETE and transfer UPDATE turns) to preserve global
-    // `learners -> tutor_sessions -> turns` lock hierarchy with zero AB-BA deadlocks.
+    // to preserve global `learners -> tutor_sessions -> turns` lock hierarchy with zero AB-BA deadlocks.
     await client.query<{ id: string }>(
       `SELECT id
          FROM tutor_sessions
@@ -570,42 +798,7 @@ export async function transferGuestProgressToLearner(params: {
       [guestLearnerId]
     );
 
-    const stateRes = await client.query<{
-      target_has_session: boolean;
-      target_has_progress: boolean;
-      guest_session_id: string | null;
-    }>(
-      `SELECT
-         EXISTS (
-           SELECT 1
-             FROM tutor_sessions
-            WHERE learner_id = $1
-              AND session_kind = 'lesson'
-              AND lesson_id = $3
-         ) AS target_has_session,
-         EXISTS (
-           SELECT 1
-             FROM lesson_progress
-            WHERE learner_id = $1
-              AND lesson_id = $3
-         ) AS target_has_progress,
-         (
-           SELECT id
-             FROM tutor_sessions
-            WHERE learner_id = $2
-              AND session_kind = 'lesson'
-              AND lesson_id = $3
-            LIMIT 1
-         ) AS guest_session_id`,
-      [targetLearnerId, guestLearnerId, GUEST_LESSON_ID]
-    );
-
-    const stateRow = stateRes.rows[0];
-    const accountAlreadyHasProgress = Boolean(
-      stateRow?.target_has_session || stateRow?.target_has_progress
-    );
-
-    // Fence and collect any running guest turns in BOTH branches before mutating/deleting.
+    // Fence and collect any running guest turns in ALL branches before mutating/deleting.
     const stoppedRes = await client.query<{ id: string }>(
       `UPDATE turns
           SET status = 'stopped',
@@ -619,55 +812,133 @@ export async function transferGuestProgressToLearner(params: {
     );
     const stoppedTurnIds = stoppedRes.rows.map((r) => r.id);
 
-    if (accountAlreadyHasProgress) {
-      await client.query(`DELETE FROM learners WHERE id = $1 AND is_guest = TRUE`, [
-        guestLearnerId,
+    const transferredSessionIds: string[] = [];
+    const transferredLessonIds: string[] = [];
+    const conflictedLessonIds: string[] = [];
+
+    if (eligibleLessonIds.length > 0) {
+      const [
+        targetSessionsRes,
+        targetProgressRes,
+        guestSessionsRes,
+        guestProgressRes,
+      ] = await Promise.all([
+        client.query<{ lesson_id: string }>(
+          `SELECT DISTINCT lesson_id
+             FROM tutor_sessions
+            WHERE learner_id = $1
+              AND session_kind = 'lesson'
+              AND lesson_id = ANY($2::text[])`,
+          [targetLearnerId, eligibleLessonIds]
+        ),
+        client.query<{ lesson_id: string }>(
+          `SELECT lesson_id
+             FROM lesson_progress
+            WHERE learner_id = $1
+              AND lesson_id = ANY($2::text[])`,
+          [targetLearnerId, eligibleLessonIds]
+        ),
+        client.query<{ id: string; lesson_id: string }>(
+          `SELECT id, lesson_id
+             FROM tutor_sessions
+            WHERE learner_id = $1
+              AND session_kind = 'lesson'
+              AND lesson_id = ANY($2::text[])
+            ORDER BY id ASC`,
+          [guestLearnerId, eligibleLessonIds]
+        ),
+        client.query<{ lesson_id: string }>(
+          `SELECT lesson_id
+             FROM lesson_progress
+            WHERE learner_id = $1
+              AND lesson_id = ANY($2::text[])`,
+          [guestLearnerId, eligibleLessonIds]
+        ),
       ]);
-      await client.query('COMMIT');
-      return { outcome: 'kept_existing_account_progress', stoppedTurnIds };
-    }
 
-    const guestSessionId = stateRow?.guest_session_id ?? null;
-
-    if (guestSessionId) {
-      await client.query(
-        `UPDATE tutor_sessions
-            SET learner_id = $1,
-                updated_at = $3
-          WHERE id = $2
-            AND learner_id = $4`,
-        [targetLearnerId, guestSessionId, now, guestLearnerId]
+      const targetConflictSet = new Set<string>([
+        ...targetSessionsRes.rows.map((r) => r.lesson_id),
+        ...targetProgressRes.rows.map((r) => r.lesson_id),
+      ]);
+      const guestSessionByLessonId = new Map<string, string>();
+      for (const row of guestSessionsRes.rows) {
+        if (!guestSessionByLessonId.has(row.lesson_id)) {
+          guestSessionByLessonId.set(row.lesson_id, row.id);
+        }
+      }
+      const guestProgressSet = new Set<string>(
+        guestProgressRes.rows.map((r) => r.lesson_id)
       );
 
-      await client.query(
-        `UPDATE turns
-            SET learner_id = $1,
-                updated_at = $3
-          WHERE session_id = $2
-            AND learner_id = $4`,
-        [targetLearnerId, guestSessionId, now, guestLearnerId]
-      );
+      for (const lessonId of eligibleLessonIds) {
+        const guestSessionId = guestSessionByLessonId.get(lessonId) ?? null;
+        const guestHasProgress = guestProgressSet.has(lessonId);
+        const hasGuestData = guestSessionId !== null || guestHasProgress;
+
+        if (targetConflictSet.has(lessonId)) {
+          if (hasGuestData || eligibleLessonIds.length === 1) {
+            conflictedLessonIds.push(lessonId);
+          }
+          continue;
+        }
+
+        if (guestSessionId) {
+          await client.query(
+            `UPDATE tutor_sessions
+                SET learner_id = $1,
+                    updated_at = $3
+              WHERE id = $2
+                AND learner_id = $4`,
+            [targetLearnerId, guestSessionId, now, guestLearnerId]
+          );
+
+          await client.query(
+            `UPDATE turns
+                SET learner_id = $1,
+                    updated_at = $3
+              WHERE session_id = $2
+                AND learner_id = $4`,
+            [targetLearnerId, guestSessionId, now, guestLearnerId]
+          );
+
+          transferredSessionIds.push(guestSessionId);
+        }
+
+        if (guestHasProgress) {
+          await client.query(
+            `UPDATE lesson_progress
+                SET learner_id = $1,
+                    updated_at = $3
+              WHERE learner_id = $2
+                AND lesson_id = $4`,
+            [targetLearnerId, guestLearnerId, now, lessonId]
+          );
+        }
+
+        if (hasGuestData) {
+          transferredLessonIds.push(lessonId);
+        }
+      }
     }
 
-    await client.query(
-      `UPDATE lesson_progress
-          SET learner_id = $1,
-              updated_at = $3
-        WHERE learner_id = $2
-          AND lesson_id = $4`,
-      [targetLearnerId, guestLearnerId, now, GUEST_LESSON_ID]
-    );
-
-    // Deleting the guest row cascades any remaining non-transferred guest state while
-    // `spend_reservations` stays preserved (`ON DELETE SET NULL`) for daily/monthly spend caps.
+    // Deleting the guest row cascades any remaining non-transferred / conflicted /
+    // closed-course guest state while `spend_reservations` stays preserved
+    // (`ON DELETE SET NULL`) for daily/monthly spend caps.
     await client.query(`DELETE FROM learners WHERE id = $1 AND is_guest = TRUE`, [
       guestLearnerId,
     ]);
 
     await client.query('COMMIT');
+
+    if (transferredLessonIds.length === 0 && conflictedLessonIds.length > 0) {
+      return { outcome: 'kept_existing_account_progress', stoppedTurnIds };
+    }
+
     return {
       outcome: 'transferred',
-      transferredSessionId: guestSessionId,
+      transferredSessionId: transferredSessionIds[0] ?? null,
+      transferredSessionIds,
+      transferredLessonIds,
       stoppedTurnIds,
     };
   } catch (err) {

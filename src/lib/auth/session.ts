@@ -26,7 +26,7 @@ export interface AuthenticatedLearner {
   isGuest?: boolean;
   /** Hidden-course preview access (`learners.can_open_hidden_courses`). Always `false` for guests. */
   canOpenHiddenCourses?: boolean;
-  /** Read-only saved Chosen Exam preference (`learners.chosen_exam_id`; unused until #201). */
+  /** Read-only saved Chosen Exam preference (`learners.chosen_exam_id`). */
   chosenExamId?: string | null;
 }
 

@@ -4,8 +4,10 @@ import {
   hasExamContract,
 } from '@/lib/content/exam-contracts';
 import {
+  getExamRegistryEntry,
   listRegisteredExams,
   normalizeExamCode,
+  type ExamCode,
 } from '@/lib/content/exam-registry';
 import {
   buildCanonicalUrlForManifestRef,
@@ -1797,6 +1799,7 @@ export async function getAttemptResultsForLearner(
       topic_id: string | null;
       pinned_content_release_id: string;
       exam_id: string | null;
+      exam_guide_version: string | null;
       status: AttemptStatus;
       is_practice: boolean;
       started_at: Date | string;
@@ -1818,6 +1821,7 @@ export async function getAttemptResultsForLearner(
          a.topic_id,
          a.pinned_content_release_id,
          cr.exam_id AS exam_id,
+         COALESCE(c.exam_guide_version, c_rel.exam_guide_version) AS exam_guide_version,
          a.status,
          a.is_practice,
          a.started_at,
@@ -1845,6 +1849,12 @@ export async function getAttemptResultsForLearner(
        LEFT JOIN courses c
          ON c.content_release_id = ed.content_release_id
         AND c.course_id = ed.course_id
+       LEFT JOIN LATERAL (
+         SELECT exam_guide_version
+           FROM courses
+          WHERE content_release_id = a.pinned_content_release_id
+          LIMIT 1
+       ) c_rel ON TRUE
        LEFT JOIN LATERAL (
          SELECT
            ranked.test_number,
@@ -1969,7 +1979,10 @@ export async function getAttemptResultsForLearner(
 
   const isCourseOpen = options?.isCourseOpen !== false;
   const openLessonIds = options?.openLessonIds ?? null;
-  const attemptExamCode = attempt.exam_id ? normalizeExamCode(attempt.exam_id) : 'ccar-f';
+  const attemptExamCode: ExamCode = safeNormalizeExamCode(attempt.exam_id) ?? 'ccar-f';
+  const attemptExamShortName =
+    resolveExamContractForCourse(attemptExamCode, attempt.exam_guide_version)?.shortName ??
+    getExamRegistryEntry(attemptExamCode).shortName;
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -2083,6 +2096,8 @@ export async function getAttemptResultsForLearner(
     formKind: attempt.form_kind,
     topicId: attempt.topic_id,
     topicTitle: formattedTopicTitle,
+    examId: attemptExamCode,
+    examShortName: attemptExamShortName,
     title: formattedTitle,
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,

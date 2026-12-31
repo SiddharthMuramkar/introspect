@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isGuestAllowedLessonId } from '@/lib/auth/guest';
+import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import {
@@ -90,8 +90,7 @@ export async function POST(request: Request) {
       const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
       if (
         !session ||
-        (learner.isGuest &&
-          (session.sessionKind !== 'lesson' || !isGuestAllowedLessonId(session.lessonId)))
+        (learner.isGuest && (session.sessionKind !== 'lesson' || !session.lessonId))
       ) {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
       }
@@ -114,14 +113,26 @@ export async function POST(request: Request) {
         if (!session.lessonId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
-        const examCtx = await requireExam(
-          learner,
-          { lessonId: session.lessonId, exam: requestedExam },
-          pool,
-          { request }
-        );
-        if (!examCtx) {
-          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        if (learner.isGuest) {
+          const eligibility = await resolveGuestLessonEligibility({
+            lessonId: session.lessonId,
+            requestedExam,
+            db: pool,
+            options: { request },
+          });
+          if (!eligibility.eligible) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+        } else {
+          const examCtx = await requireExam(
+            learner,
+            { lessonId: session.lessonId, exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!examCtx) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
         }
       } else if (session.sessionKind === 'recall') {
         const relRes = await pool.query<{ exam_id: string }>(

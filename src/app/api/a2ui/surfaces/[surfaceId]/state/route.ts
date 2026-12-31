@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isGuestAllowedLessonId } from '@/lib/auth/guest';
+import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { examOfId } from '@/lib/content/exam-registry';
@@ -148,8 +148,7 @@ export async function PATCH(
   }
   if (
     !prodSession ||
-    (learner.isGuest &&
-      (prodSession.sessionKind !== 'lesson' || !isGuestAllowedLessonId(prodSession.lessonId)))
+    (learner.isGuest && (prodSession.sessionKind !== 'lesson' || !prodSession.lessonId))
   ) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
@@ -162,16 +161,29 @@ export async function PATCH(
         if (!prodSession.lessonId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
-        const examCtx = await requireExam(
-          learner,
-          { lessonId: prodSession.lessonId, exam: requestedExam },
-          pool,
-          { request }
-        );
-        if (!examCtx) {
-          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        if (learner.isGuest) {
+          const eligibility = await resolveGuestLessonEligibility({
+            lessonId: prodSession.lessonId,
+            requestedExam,
+            db: pool,
+            options: { request },
+          });
+          if (!eligibility.eligible) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+          resolvedLessonExamCtx = eligibility.exam;
+        } else {
+          const examCtx = await requireExam(
+            learner,
+            { lessonId: prodSession.lessonId, exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!examCtx) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+          resolvedLessonExamCtx = examCtx;
         }
-        resolvedLessonExamCtx = examCtx;
       } else if (prodSession.sessionKind === 'debrief') {
         if (!prodSession.attemptId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });

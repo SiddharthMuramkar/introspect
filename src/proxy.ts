@@ -25,6 +25,7 @@ const CANONICAL_REDIRECT_EXEMPT_ROUTES = new Set([
 ]);
 
 const GUEST_SESSION_COOKIE_NAME = 'introspect-guest-session';
+const CHOSEN_EXAM_COOKIE_NAME = 'introspect-exam';
 
 function generateCspNonce(): string {
   const bytes = new Uint8Array(16);
@@ -89,6 +90,7 @@ function shouldPreventCaching(request: NextRequest, sessionCookieName: string): 
   if (
     request.cookies.get(sessionCookieName)?.value ||
     request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value ||
+    request.cookies.get(CHOSEN_EXAM_COOKIE_NAME)?.value ||
     request.cookies.get(TEST_SESSION_COOKIE_NAME)?.value
   ) {
     return true;

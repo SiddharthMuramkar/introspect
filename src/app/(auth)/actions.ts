@@ -4,6 +4,10 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getWorkOS, saveSession } from '@workos-inc/authkit-nextjs';
 import { isRefusedNewLearner } from '@/lib/auth/admission';
+import {
+  applyInitialChosenExamOnSignIn,
+  readChosenExamCookie,
+} from '@/lib/auth/chosen-exam';
 import { authError, type AuthErrorCode, type AuthFormState } from '@/lib/auth/form-state';
 import {
   clearGuestSessionCookie,
@@ -139,9 +143,12 @@ async function clearWorkOsSessionCookie(origin: string): Promise<void> {
 async function completeSignIn(
   context: ActionContext,
   auth: AuthResponse,
-  { checkAge = false }: { checkAge?: boolean } = {}
+  { checkAge = false, returnTo }: { checkAge?: boolean; returnTo: string }
 ): Promise<AuthErrorCode | null> {
-  const guestCookie = await readGuestCookiePayload().catch(() => null);
+  const [guestCookie, cookieExam] = await Promise.all([
+    readGuestCookiePayload().catch(() => null),
+    readChosenExamCookie().catch(() => null),
+  ]);
   let learner: Awaited<ReturnType<typeof upsertLearnerByWorkOsUserId>>;
   try {
     if (await isRefusedNewLearner(auth.user, { checkAge })) return 'sign_up_closed';
@@ -152,18 +159,25 @@ async function completeSignIn(
     return 'service_unavailable';
   }
   await setPendingVerification(null, context.origin);
-  if (guestCookie) {
-    try {
+  try {
+    await applyInitialChosenExamOnSignIn({
+      learner,
+      cookieExam,
+      returnTo,
+    });
+    if (guestCookie) {
       const transfer = await transferGuestProgressToLearner({
         guestLearnerId: guestCookie.guestLearnerId,
         targetLearnerId: learner.id,
       });
       await stopTransferredGuestTurns(transfer.stoppedTurnIds);
-    } catch (error) {
-      logFailure('transferring guest progress', error);
-      await clearWorkOsSessionCookie(context.origin);
-      return 'service_unavailable';
     }
+  } catch (error) {
+    logFailure('transferring guest progress', error);
+    await clearWorkOsSessionCookie(context.origin);
+    return 'service_unavailable';
+  }
+  if (guestCookie) {
     await clearGuestSessionCookie(context.origin);
   }
   return null;
@@ -200,7 +214,7 @@ async function passwordSignIn(
     return authError(isRejection(error) ? rejected : 'service_unavailable', email);
   }
 
-  const failure = await completeSignIn(context, auth);
+  const failure = await completeSignIn(context, auth, { returnTo });
   if (failure) return authError(failure, email);
   redirect(returnTo);
 }
@@ -279,7 +293,10 @@ export async function verifyEmailAction(
     return authError(isRejection(error) ? 'invalid_code' : 'service_unavailable', pending.email);
   }
 
-  const failure = await completeSignIn(context, auth, { checkAge: pending.google === true });
+  const failure = await completeSignIn(context, auth, {
+    checkAge: pending.google === true,
+    returnTo: pending.returnTo,
+  });
   if (failure) return authError(failure, pending.email);
   redirect(pending.returnTo);
 }
