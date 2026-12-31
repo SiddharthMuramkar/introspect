@@ -125,20 +125,20 @@ teaching_beats:
       explain: |
         Your agent should run the tests before it finishes, but sometimes it skips them. A `PostToolUse` hook runs after a tool, so it never sees a test run that didn't happen.
 
-        A `Stop` hook runs every time Claude wants to finish, whatever Claude decides. It can say no with a reason, and Claude goes back to work:
+        A `Stop` hook runs every time Claude wants to finish, whatever Claude decides (the exam says *deterministic*). It can say no with a reason, and Claude goes back to work:
 
         ```json
         {"decision": "block", "reason": "Run the tests."}
         ```
 
-        The hook's input has a field, `stop_hook_active`. It is `true` when a `Stop` hook has already sent Claude back.
+        The hook's input field `stop_hook_active` is `true` when a `Stop` hook has already sent Claude back.
 
         Running the tests isn't the same as passing them. And `Stop` hooks ignore `onFailure` and may not run when `maxTurns` is reached. So let your own code check the result after the run too.
       try_it: "Pick your guess and click Run. Then move the rule to another place and run it again, until all three checks pass."
       opener: "Think of a run in which Claude skips the tests. Which of the four places would notice that?"
       starters:
         - "What does Claude see when a Stop hook says no?"
-        - "Why can a hook that asks a model be wrong?"
+        - "How does a script decide, and how does a model?"
         - "What should my code check after the run?"
 
   - beat_id: beat_3_clear_guard_answer
@@ -158,8 +158,6 @@ teaching_beats:
     pinned_source_refs:
       - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
       - "agent-sdk/hooks#outputs"
-      - "platform/tool-runner#overview"
-      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Give your guard a clear answer"
       explain: |
@@ -197,8 +195,6 @@ teaching_beats:
     asset_ids:
       - ccdvf_make_rule_hold_approval_walk
     pinned_source_refs:
-      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
-      - "agent-sdk/hooks#outputs"
       - "platform/tool-runner#overview"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
@@ -210,7 +206,7 @@ teaching_beats:
 
         And after a no? Claude still needs a `tool_result` for its call.
 
-        Claude Managed Agents has a setting for this: with `always_ask`, each call of a tool waits for a yes.
+        Claude Managed Agents has a setting for this: give a tool `always_ask`, and each of its calls waits for a yes.
       try_it: "Make the three decisions below. After each choice, read what happens at the hotel."
       opener: "Follow one call from Claude's reply to the hotel's system. Where can a person still stop it?"
       starters:

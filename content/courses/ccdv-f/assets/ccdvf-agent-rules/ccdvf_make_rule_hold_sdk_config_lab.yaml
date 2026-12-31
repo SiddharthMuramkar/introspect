@@ -84,7 +84,7 @@ lab:
       outcomes:
         - when: { max_turns: cap_20 }
           right: true
-          text: "It stops after 20 turns, and the `subtype` of the result is `error_max_turns`."
+          text: "It stops after 20 turns. The result has a field for the reason, `subtype`, and it says `error_max_turns`."
         - when: { max_turns: omitted }
           right: false
           text: "Claude reads the same three files again and again. Nothing tells it to stop."
@@ -101,7 +101,10 @@ lab:
     - when: { no_file_changed: true, project_hook_ran: false, loop_stops_with_subtype: false }
       line: "1 of 3 checks passed."
       why: "The reviewer can only read. But nobody loaded the hook, and nothing ends a review that goes in circles."
-    - when: { no_file_changed: false, project_hook_ran: true, loop_stops_with_subtype: true }
+    - when: { tools_setting: none, project_hook_ran: true, loop_stops_with_subtype: true }
+      line: "2 of 3 checks passed."
+      why: "The hook and the turn limit work. But without a list, the reviewer has all the usual tools, also those that change files."
+    - when: { tools_setting: allowed_only, project_hook_ran: true, loop_stops_with_subtype: true }
       line: "2 of 3 checks passed."
       why: "The hook and the turn limit work. But a yes in advance is not a limit: the reviewer can still use the other tools."
     - when: { no_file_changed: true, project_hook_ran: false, loop_stops_with_subtype: true }
