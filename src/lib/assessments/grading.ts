@@ -409,7 +409,7 @@ interface RawSourceRefLike {
 export interface ResolveVerifiedGradingSourceRefsOptions {
   /** Exam code owning the graded item (defaults to `'ccar-f'` for legacy callers). */
   examCode?: string;
-  /** Guide version for contract lookup (defaults to `'1.2'` for `ccar-f`, `'1.0'` for `demo-f`). */
+  /** Guide version for contract lookup (defaults to `'1.2'` for `ccar-f`, `'1.1'` for `ccdv-f`, `'1.0'` for `demo-f`). */
   guideVersion?: string;
   /** Optional explicit exam contract override. */
   contract?: PolicyExamContractLike | null;
@@ -437,7 +437,13 @@ export function resolveVerifiedGradingSourceRefs(
   const guideVersion =
     options?.guideVersion?.trim() ||
     options?.contract?.guideVersion ||
-    (examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : undefined);
+    (examCode === 'ccar-f'
+      ? '1.2'
+      : examCode === 'ccdv-f'
+        ? '1.1'
+        : examCode === 'demo-f'
+          ? '1.0'
+          : undefined);
   const contract: PolicyExamContractLike | null =
     options?.contract !== undefined
       ? options.contract

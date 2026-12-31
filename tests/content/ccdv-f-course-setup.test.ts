@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { resolveVerifiedGradingSourceRefs } from '@/lib/assessments/grading';
 import { getExamContract } from '@/lib/content/exam-contracts';
 import { loadContentRelease, type LoadedContentRelease } from '@/lib/content/loader';
 import { computeGuessingCapForSet } from '@/lib/content/qa/guessing-check';
@@ -330,6 +331,21 @@ describe('Developer Foundations contract (#232)', () => {
     expect(
       contract.goldenRetrievalQueries.map((g) => [g.id, g.query, g.expectedDocSlugs, g.expectedTerm])
     ).toEqual(GOLDEN_QUERIES);
+  });
+
+  it('links graded answers to its own pages when the caller passes only the exam code', () => {
+    const resolved = resolveVerifiedGradingSourceRefs(
+      [
+        { ref_type: 'section_key', ref_value: 'exam-guide/ccdv-f-v1.1#page=6' },
+        { ref_type: 'doc_slug', ref_value: 'platform/handle-tool-calls' },
+        { ref_type: 'section_key', ref_value: 'claude-code/hooks#outputs' },
+      ],
+      { examCode: 'ccdv-f' }
+    );
+    expect(resolved.map((r) => r.url)).toEqual([
+      `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=6`,
+      'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+    ]);
   });
 });
 
