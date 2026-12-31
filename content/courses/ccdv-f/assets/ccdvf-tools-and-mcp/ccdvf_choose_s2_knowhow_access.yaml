@@ -1,0 +1,96 @@
+asset_id: ccdvf_choose_s2_knowhow_access
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: scenario_walkthrough
+title: "Two problems in a shop's chat"
+subtitle: "A furniture shop's chat app calls the Messages API. Fix its two problems, one after the other."
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+tutor_notes: >
+  In the first problem Claude has the rules and lacks one live fact. In the second it has the
+  data and lacks the way of writing, and the skill that holds it never reaches the API. For each
+  choice ask: what does Claude have after this change that it didn't have before? Don't name the
+  fix first. If the learner asks about the script: a skill that runs in Claude Code can use the
+  network of the computer it runs on, but through the API it runs in a container without network
+  access.
+stages:
+  - stage_id: stage_order_date
+    beat_id: beat_2_know_how_or_access
+    title: "Problem 1: Claude can't see the order"
+    prompt_markdown: >
+      A customer asks: "Can I still send back order 4417?" Claude answers: "You have 30 days after
+      delivery, but I don't know when your order arrived." The refund rules are in the system
+      prompt, and Claude explains them correctly. The delivery dates are in the shop's database.
+      What do you add?
+    context_note: "The chat app calls the Messages API. It has no tools and no skills yet."
+    choices:
+      - choice_id: order_skill_rules
+        label: "A skill that explains the refund rules in more detail"
+        consequence_markdown: >
+          Claude explains the rules even better. It still doesn't know when order 4417 arrived, so
+          it has to ask the customer.
+        tradeoff_note: "A skill adds know-how, and Claude had enough of that already."
+        risk_level: medium
+        next_stage_id: stage_letter_style
+      - choice_id: order_skill_script
+        label: "A skill with a script that reads the date from the shop's database"
+        consequence_markdown: >
+          In Claude Code on a developer's laptop, the script can work. Through the Messages API it
+          fails: a skill runs there on a closed machine at Anthropic, without network access, so
+          the script can't reach the database.
+        tradeoff_note: "A skill's script can work on files that it gets. Through the API it can't fetch live data."
+        risk_level: medium
+        next_stage_id: stage_letter_style
+      - choice_id: order_lookup_tool
+        label: "A tool that looks up an order, in the app or on an MCP server"
+        consequence_markdown: >
+          Claude asks for order 4417, gets the delivery date, and uses the rules it already knows:
+          "Yes, you have nine days left."
+        tradeoff_note: "Somebody has to write and run the lookup. Live data always needs that."
+        risk_level: low
+        next_stage_id: stage_letter_style
+
+  - stage_id: stage_letter_style
+    beat_id: beat_2_know_how_or_access
+    title: "Problem 2: Each letter looks different"
+    prompt_markdown: >
+      Claude can read orders now. But when it writes a refund letter, each one looks different. The
+      shop already has a skill for this, `refund-letters`, in the project folder
+      `.claude/skills/`. In Claude Code it works every time. In the chat app, Claude never opens
+      it. What do you change?
+    context_note: 'The skill''s description says: "Write a refund letter in the shop''s style. Use it for every refund."'
+    choices:
+      - choice_id: letter_upload_skill
+        label: "Upload the skill, list it in the request under `container.skills`, and switch on code execution"
+        consequence_markdown: >
+          Now the request brings the skill. Claude sees its name and description, opens it for each
+          refund letter, and writes in the shop's style. `container` is the closed machine where
+          the skill's files are, and Claude opens them with the code execution tool.
+        tradeoff_note: "You now have two copies. After each change, upload the skill again."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: letter_new_description
+        label: "Rewrite the skill's description, so that Claude sees better when to open it"
+        consequence_markdown: >
+          Nothing changes in the chat app. The API doesn't read `.claude/skills/`, so Claude never
+          sees the description, old or new.
+        tradeoff_note: "In Claude Code, this is a good first step when a skill doesn't open."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: letter_slash_name
+        label: "Start each request to Claude with `/refund-letters`, as you do in Claude Code"
+        consequence_markdown: >
+          Claude Code knows this command and opens the skill. The Messages API passes it on as
+          normal text, so Claude reads a strange word and gets no instructions.
+        tradeoff_note: "A skill has to be in the request before Claude can open it."
+        risk_level: medium
+        next_stage_id: null

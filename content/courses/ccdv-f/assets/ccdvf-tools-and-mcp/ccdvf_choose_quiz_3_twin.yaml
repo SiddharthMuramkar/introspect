@@ -1,0 +1,74 @@
+asset_id: ccdvf_choose_quiz_3_twin
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: concept_check
+title: "Twin 3: Free places on a museum tour"
+check_id: chk_ccdvf_choose_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_pick_one_of_four
+twin_of_asset_id: ccdvf_choose_quiz_3
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Compare this with the ferry question. Ask the same three questions: what is Claude missing,
+  who needs the function, and who maintains it? Then check which answers have changed. Don't
+  name the answer first.
+prompt_markdown: >-
+  A museum's ticket site has a chat. One function in the site's code, only 30 lines long, finds
+  the free places on a tour in the museum's private database, and Claude calls it as a tool. Now
+  the app for the tour guides needs the same answer. From January, the tour office's own
+  developers maintain the function and change its rules every week. They can't release the site
+  or the guides' app. What is best?
+options:
+  - option_id: opt_k8p5d3wt
+    label: "Move it to a separate MCP server that the site and the guides' app both connect to"
+  - option_id: opt_f6x2n9vh
+    label: "Leave it in the site's code, because 30 lines are too few for a server of their own"
+  - option_id: opt_r3g7m4bz
+    label: "Copy it into the guides' app too, so that each app has a custom tool of its own"
+  - option_id: opt_c9q4y6js
+    label: "Write the rules for free places into a skill, and give that skill to both apps"
+server_only:
+  correct_option_ids:
+    - opt_k8p5d3wt
+  per_option_rationales:
+    opt_k8p5d3wt: >
+      Two apps need it, and a third team maintains it. On its own server, that team can
+      change it every week without waiting for a release of either app.
+    opt_f6x2n9vh: >
+      The length doesn't decide. The guides' app couldn't use the function, and the tour
+      office would wait for a release of the site each week.
+    opt_r3g7m4bz: >
+      Now each weekly change has to go into two apps, and both have to be released. As soon
+      as one is late, the apps give different answers.
+    opt_c9q4y6js: >
+      Claude would know the rules, but it couldn't see which places are free. That takes
+      access to the database.
+  explanation_summary: >
+    A second app and another team that maintains the function are both reasons for an MCP
+    server. The function here is short, and that changes nothing.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/tool-use-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/mcp-connector"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-overview"
+      scope_constraint: standard

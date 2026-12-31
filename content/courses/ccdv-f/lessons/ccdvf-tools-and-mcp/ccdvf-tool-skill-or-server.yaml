@@ -1,0 +1,259 @@
+lesson_id: ccdvf-tool-skill-or-server
+topic_id: ccdvf-tools-and-mcp
+title: "Tool, Skill or MCP Server: Execution Side, Know-How versus Access, and One App or Many"
+learner_title: "Tool, skill or MCP server?"
+slug: ccdvf-tool-skill-or-server
+display_order: 6
+is_lab: false
+learning_goal: >
+  Ask what Claude is missing, who else needs it and who will maintain it, and use the answers to
+  pick a built-in tool, a custom tool, a skill or an MCP server.
+summary: >
+  Who runs Anthropic's ready tools, when Claude needs know-how instead of access, when a function
+  should leave your app for an MCP server, and how one fact usually decides between the four.
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+  - ccdvf-tool-design-and-response-shaping
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_choose_s1_builtin_tools
+  - ccdvf_choose_s2_knowhow_access
+  - ccdvf_choose_s3_one_or_many
+  - ccdvf_choose_s4_four_way_lab
+
+quiz_asset_ids:
+  - ccdvf_choose_quiz_1
+  - ccdvf_choose_quiz_2
+  - ccdvf_choose_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_built_in_tools
+    title: "Built-in Tools and Their Execution Side"
+    target_concept: >
+      Check Anthropic's ready tools before you build your own. On the Messages API, Anthropic
+      runs its server tools, such as `web_search`, `web_fetch` and `code_execution`. They appear
+      as `server_tool_use` blocks, the app never sends a `tool_result` for them, and a
+      `stop_reason` of `pause_turn` means that the app sends the conversation again with the
+      paused reply. `bash`, `text_editor` and `memory` have a schema from Anthropic that Claude
+      was trained on, but the app runs them. In Claude Code and in Managed Agents, "built-in
+      tools" means the tools that come with those products.
+    exam_traps:
+      - "Assuming that Anthropic runs every tool that Anthropic wrote, Bash included"
+      - "Sending a `tool_result` for a tool that Anthropic runs"
+      - "Taking `pause_turn` for the end of the answer"
+      - "Building a search tool or a server before checking the tools that Anthropic already has"
+    check_goal: >
+      Learner picks the way with the least code for a news chat and can say who runs the tool in
+      each option.
+    asset_ids:
+      - ccdvf_choose_s1_builtin_tools
+    pinned_source_refs:
+      - "platform/tool-reference#anthropic-provided-tools"
+      - "platform/tool-use-overview#anthropic-schema-client-tools"
+      - "platform/how-tool-use-works#server-executed-tools"
+    learner:
+      title: "See what Claude can already do"
+      explain: |
+        Before you write a tool, check if Anthropic already has one: a **built-in tool**. Its **execution side** says who runs it:
+
+        - **Anthropic runs it:** web search, web fetch (reads a page) and code execution (runs Claude's code on a closed machine). You switch the tool on in `tools`. The result usually comes in the same reply, so you send no `tool_result`. If `stop_reason` is `pause_turn`, send the conversation again with that reply added, and Claude goes on.
+        - **Your app runs it:** Bash and the text editor. Anthropic wrote the `input_schema` and trained Claude on it, but your code does the work and sends the `tool_result`.
+
+        Claude Code also calls its own tools "built-in", such as `Read`.
+      try_it: "Read what the news site needs. Pick one way to build it, then click **Check answer**."
+      opener: "Read what the news site needs. Which part of the work could somebody else do for the team?"
+      starters:
+        - "Why is Bash a built-in tool if my app runs it?"
+        - "What do I do when a reply ends with pause_turn?"
+        - "Can I use a built-in tool and my own tool together?"
+
+  - beat_id: beat_2_know_how_or_access
+    title: "Skill for Know-How, Tool or MCP Server for Access"
+    target_concept: >
+      A Skill gives Claude know-how that people who don't program can edit. Its name and
+      description load first, and the full text loads when it matches the task or when someone
+      types `/name`; with `disable-model-invocation: true` only the typed name starts it. A tool
+      or an MCP server gives live data and actions, and both often work together. A Skill in
+      `.claude/skills/` works in Claude Code and, by default, in the Agent SDK. A Messages API
+      app needs an upload, an entry in `container.skills` and the code execution tool, and the
+      Skill runs there without network access. An MCP server can also deliver Skills to Claude
+      Code, so the two aren't strict opposites.
+    exam_traps:
+      - "Writing a skill when Claude lacks live data"
+      - "Putting a database call into a skill script that runs through the API without network access"
+      - "Expecting a Messages API app to read `.claude/skills/`"
+      - "Rewriting a skill's description when Claude never receives the skill at all"
+    check_goal: >
+      Learner decides twice for a furniture shop's chat: how Claude gets an order's delivery date,
+      and why a skill that works in Claude Code is missing in the API app.
+    asset_ids:
+      - ccdvf_choose_s2_knowhow_access
+    pinned_source_refs:
+      - "platform/agent-skills-overview#cross-surface-availability"
+      - "platform/agent-skills-overview#claude-api"
+      - "platform/agent-skills-overview#runtime-environment-constraints"
+    learner:
+      title: "Know-how or access?"
+      explain: |
+        Claude can lack two different things:
+
+        - **Know-how:** the way your shop does something. A **Skill** gives it: a folder with instructions. Claude first sees only its name and description, and opens the rest when it fits the task. It's plain text, so people who don't program can edit it too.
+        - **Access:** live data, or a way to act, such as sending a refund. That takes a tool or an MCP server.
+
+        Often you need both: one brings the data, the other says what to do with it.
+
+        A skill doesn't travel by itself. Claude Code and the Agent SDK read `.claude/skills/`. The Messages API doesn't: there, Claude knows only what your request brings.
+      try_it: "A furniture shop's chat has two problems, one after the other. Choose a fix for each one and read what happens."
+      opener: "Look at the first problem. Which of the two does Claude lack here: does it not know the rules, or can it not see something?"
+      starters:
+        - "Can one task need a skill and a tool?"
+        - "How does Claude decide to open a skill?"
+        - "Who should write our skills, developers or the team?"
+
+  - beat_id: beat_3_one_app_or_many
+    title: "Custom Tool inside One App or a Separate MCP Server"
+    target_concept: >
+      Keep a function as a custom tool while one app uses it and its own team maintains it. An
+      Agent SDK custom tool sits in an in-process MCP server (`createSdkMcpServer`), so it still
+      lives inside the app. Move the function to a separate MCP server when several apps or
+      Claude Code need it, or when another team or a vendor owns its rules. The real boundary is
+      inside one app or on a separate server. A server that somebody else maintains can change
+      its list of tools, unless the app limits or pins the list.
+    exam_traps:
+      - "Building a separate MCP server for a function that only one app needs"
+      - "Copying the same tool into several apps, so that every change of a rule means several releases"
+      - "Thinking that `createSdkMcpServer` starts a separate server"
+      - "Trusting that a vendor's server will always offer the same tools"
+    check_goal: >
+      Learner chooses where a stock function should live once a second app needs it and another
+      team changes its rules, and can say who has to release again next month.
+    asset_ids:
+      - ccdvf_choose_s3_one_or_many
+    pinned_source_refs:
+      - "agent-sdk/mcp#sdk-mcp-servers"
+    learner:
+      title: "One app or many?"
+      explain: |
+        A **custom tool** is a function of your own app that Claude can ask for. You describe it in `tools`, and it goes live together with your app. In the Agent SDK, `createSdkMcpServer` wraps such a function in a small MCP server, but it still runs inside your app.
+
+        A separate **MCP server** lives outside. Someone must host it, keep it running and check who calls. In return, many apps can connect and get its list of tools, and its owner can change it without touching your code. If another company owns it, the list can also change without you.
+
+        So ask who needs the function, and who maintains it (looks after it).
+      try_it: "Decide where the stock function should live now. After you answer, compare who has to work next month in each option."
+      opener: "Two apps will need the same answer, and the rules change every month. Who would have to do something each time?"
+      starters:
+        - "What does an MCP server cost me in work?"
+        - "Is an Agent SDK tool a real MCP server?"
+        - "How do I notice that a server's tools changed?"
+
+  - beat_id: beat_4_pick_one_of_four
+    title: "One Fact Usually Decides between the Four"
+    target_concept: >
+      Look for the fact that rules the other three out. The order in this Lesson: missing
+      know-how points to a skill; otherwise public web pages point to a built-in tool; otherwise
+      a second app or another team that maintains the function points to an MCP server; otherwise
+      a tool of your own is enough. Code length decides nothing. The exam asks where the
+      capability must live, who maintains it, and how Claude finds and calls it. Before the
+      learner has finished a round, never name the fact to switch.
+    exam_traps:
+      - "Reaching for an MCP server first, because it looks like the professional choice"
+      - "Letting the size of the code decide where it lives"
+      - "Adding access when Claude already sees the data and lacks the steps"
+    check_goal: >
+      Learner finds the deciding sentence in a furniture shop's case and moves the best answer to
+      each of the other three by changing one fact at a time.
+    asset_ids:
+      - ccdvf_choose_s4_four_way_lab
+    pinned_source_refs:
+      - "platform/agent-skills-overview#cross-surface-availability"
+      - "platform/agent-skills-overview#claude-api"
+      - "platform/agent-skills-overview#runtime-environment-constraints"
+      - "agent-sdk/mcp#sdk-mcp-servers"
+    learner:
+      title: "Pick one of the four"
+      explain: |
+        You now know four answers: a built-in tool, a tool of your own, a skill and an MCP server. In most cases, one fact rules out the other three. Find that fact before you compare anything else.
+
+        Ask in this order, and stop as soon as only one answer is left:
+
+        1. **What is Claude missing?** Know-how, or access to something?
+        2. **Where is the data?** On public web pages, or in your own systems?
+        3. **Who needs it, and who maintains it?** One app and its own team, or others too?
+
+        Now try it on one case. A furniture shop's chat gives customers wrong answers, and you change the facts.
+      try_it: "Find the sentence that leaves only B. Then change one fact in each round and watch where the tag **Best answer now** goes."
+      opener: "B has the tag at the start. Take each sentence on its own: which of the four answers does it leave open?"
+      starters:
+        - "Why ask about know-how first?"
+        - "Can the right answer be two of the four?"
+        - "What if I start with my own tool and a second app comes later?"
+
+checked_facts:
+  - id: bash_runs_in_your_app
+    wrong_belief: "Anthropic runs every tool that Anthropic wrote, so a Messages API app needs no code of its own for Bash or the text editor."
+    fact: "Bash, the text editor and memory have a schema from Anthropic that Claude was trained on, but your app runs each call and sends back the `tool_result`, while web search, web fetch and code execution run at Anthropic and need no `tool_result` from you."
+    sources:
+      - "platform/tool-reference#anthropic-provided-tools"
+      - "platform/tool-use-overview#anthropic-schema-client-tools"
+      - "platform/how-tool-use-works#server-executed-tools"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#anthropic-schema-tools-client-executed"
+    steps:
+      - beat_1_built_in_tools
+  - id: api_does_not_read_the_skills_folder
+    wrong_belief: "A skill in `.claude/skills/` also works in an app that calls the Messages API, and its scripts can read the company's database there."
+    fact: "The Messages API never reads `.claude/skills/`, so you upload the skill, list it in `container.skills` and include the code execution tool, and the skill then runs in a container without network access, where its scripts can't reach a database."
+    sources:
+      - "platform/agent-skills-overview#cross-surface-availability"
+      - "platform/agent-skills-overview#claude-api"
+      - "platform/agent-skills-overview#runtime-environment-constraints"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview#cross-surface-availability"
+    steps:
+      - beat_2_know_how_or_access
+      - beat_4_pick_one_of_four
+  - id: sdk_custom_tool_stays_in_the_app
+    wrong_belief: "A tool made with `createSdkMcpServer` in the Agent SDK is a separate MCP server that other apps can connect to."
+    fact: "The server from `createSdkMcpServer` runs in-process, inside your application, so it holds the custom tools of that one app and isn't a separate server that other apps can connect to."
+    sources:
+      - "agent-sdk/mcp#sdk-mcp-servers"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/mcp#sdk-mcp-servers"
+    steps:
+      - beat_3_one_app_or_many
+      - beat_4_pick_one_of_four
