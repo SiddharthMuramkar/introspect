@@ -19,11 +19,19 @@ import {
   validateA2uiMessages,
 } from '@/lib/a2ui/server-compiler';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
-import { boundProseText, repairTutorToolCall } from '@/lib/ai/tool-call-repair';
+import {
+  boundProseText,
+  repairTutorToolCall,
+  resolveConceptCheckFallbackTaskStatement,
+} from '@/lib/ai/tool-call-repair';
+import { getExamContract } from '@/lib/content/exam-contracts';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
-import type { RetrievedChunk } from '@/lib/pinecone/client';
+import {
+  MAX_TASK_STATEMENT_FILTER_LENGTH,
+  type RetrievedChunk,
+} from '@/lib/pinecone/client';
 import {
   TEST_SESSION_COOKIE_NAME,
   createInMemoryPineconeAdapter,
@@ -387,7 +395,7 @@ function makeStrictTestTools(): Record<string, Tool> {
         codeSnippet: z.string().max(3000).optional(),
         codeLanguage: z.string().max(32).optional(),
         examDomain: z.string().min(2).max(120).default('d1'),
-        taskStatement: z.string().min(1).max(32).default('1.5'),
+        taskStatement: z.string().min(1).max(MAX_TASK_STATEMENT_FILTER_LENGTH).default('1.5'),
         options: z
           .array(
             z.object({
@@ -1084,6 +1092,218 @@ describe('repairTutorToolCall & boundProseText unit suite', () => {
     expect(parsedWt.stages[0].rightChoiceId?.length).toBeLessThanOrEqual(48);
     expect(parsedWt.stages[0].rightChoiceId?.startsWith('block_refund')).toBe(true);
     expect(parsedWt.stages[1].rightChoiceId).toBeUndefined();
+  });
+
+  it('open_concept_check preserves up to 80-char prefixed taskStatement IDs and bounds >80-char IDs cleanly (#212)', () => {
+    const redactionState = createSseRedactionState();
+    const id56 = 'demof-ts-1-design-and-implement-deterministic-tool-calls';
+    expect(id56.length).toBe(56);
+    const id80 = `demof-ts-${'a'.repeat(71)}`;
+    expect(id80.length).toBe(80);
+    const id95 = `demof-ts-${'b'.repeat(86)}`;
+    expect(id95.length).toBe(95);
+
+    const makePayload = (taskStatement: string) => ({
+      prompt: 'Which stop_reason signals Claude wants a tool result before ending? '.repeat(12),
+      examDomain: 'demof-d1',
+      taskStatement,
+      options: [
+        { id: 'a', label: 'tool_use' },
+        { id: 'b', label: 'end_turn' },
+      ],
+      answerKey: 'a',
+      rationale: 'stop_reason === "tool_use" signals the loop to execute the requested tool.',
+      perOptionRationales: {
+        a: 'tool_use asks the harness to run the tool and return a tool_result.',
+        b: 'end_turn means Claude finished its final reply.',
+      },
+      citationIndices: [1],
+    });
+
+    for (const preservedId of [id56, id80]) {
+      const payload = makePayload(preservedId);
+      const repaired = repairTutorToolCall({
+        toolCall: { toolName: 'open_concept_check', input: JSON.stringify(payload) },
+        error: makeInvalidInputError('open_concept_check', payload),
+        tools,
+        redactionState,
+        examCode: 'demo-f',
+      });
+      expect(repaired, preservedId).not.toBeNull();
+      const parsed = JSON.parse(repaired!.input) as { taskStatement: string };
+      expect(parsed.taskStatement).toBe(preservedId);
+    }
+
+    const overLongPayload = makePayload(id95);
+    const repairedOverLong = repairTutorToolCall({
+      toolCall: { toolName: 'open_concept_check', input: JSON.stringify(overLongPayload) },
+      error: makeInvalidInputError('open_concept_check', overLongPayload),
+      tools,
+      redactionState,
+      examCode: 'demo-f',
+    });
+    expect(repairedOverLong).not.toBeNull();
+    const parsedOverLong = JSON.parse(repairedOverLong!.input) as { taskStatement: string };
+    expect(parsedOverLong.taskStatement).toBe(id95.slice(0, MAX_TASK_STATEMENT_FILTER_LENGTH));
+    expect(parsedOverLong.taskStatement.length).toBe(80);
+  });
+
+  it("open_concept_check keeps '1.5' fallback strictly for ccar-f and uses active-exam fallback or omits outside ccar-f (#212)", () => {
+    const redactionState = createSseRedactionState();
+    const demoContract = getExamContract('demo-f', '1.0');
+
+    // Non-ccar-f tool schema with optional taskStatement (no '1.5' default)
+    const nonCcarFTools: Record<string, Tool> = {
+      ...tools,
+      open_concept_check: tool({
+        description: 'concept',
+        inputSchema: z.object({
+          prompt: z.string().min(10).max(600),
+          examDomain: z.string().min(2).max(120).optional(),
+          taskStatement: z.string().min(1).max(MAX_TASK_STATEMENT_FILTER_LENGTH).optional(),
+          options: z
+            .array(z.object({ id: z.string().min(1).max(32), label: z.string().min(2).max(260) }))
+            .min(2)
+            .max(6),
+          answerKey: z.string().min(1).max(32).optional(),
+          rationale: z.string().min(8).max(1000),
+          perOptionRationales: z.record(z.string(), z.string().max(600)).optional(),
+          citationIndices: z.array(z.number().int().positive()).min(1).max(6),
+        }),
+      }),
+    };
+
+    const basePayload = {
+      prompt: 'Which stop_reason signals Claude wants a tool result before ending? '.repeat(12),
+      examDomain: 'demof-d1',
+      options: [
+        { id: 'a', label: 'tool_use' },
+        { id: 'b', label: 'end_turn' },
+      ],
+      answerKey: 'a',
+      rationale: 'stop_reason === "tool_use" signals the harness to run the requested tool.',
+      perOptionRationales: {
+        a: 'tool_use asks the harness to run the tool and return a tool_result.',
+        b: 'end_turn means Claude finished its final reply.',
+      },
+      citationIndices: [1],
+    };
+
+    // 1. ccar-f (explicit, alias, or omitted) repairs blank/null/missing taskStatement to '1.5'
+    for (const examCode of [undefined, 'ccar-f', 'CCA-F']) {
+      for (const badTs of ['', '   ', null, undefined]) {
+        const payload = badTs === undefined ? { ...basePayload } : { ...basePayload, taskStatement: badTs };
+        const repaired = repairTutorToolCall({
+          toolCall: { toolName: 'open_concept_check', input: JSON.stringify(payload) },
+          error: makeInvalidInputError('open_concept_check', payload),
+          tools,
+          redactionState,
+          examCode,
+        });
+        expect(repaired, `${String(examCode)}:${String(badTs)}`).not.toBeNull();
+        const parsed = JSON.parse(repaired!.input) as { taskStatement?: string };
+        expect(parsed.taskStatement).toBe('1.5');
+      }
+    }
+
+    // 2. Non-ccar-f with explicit defaultTaskStatement uses that value (never '1.5')
+    for (const badTs of ['', null, undefined]) {
+      const payload = badTs === undefined ? { ...basePayload } : { ...basePayload, taskStatement: badTs };
+      const repaired = repairTutorToolCall({
+        toolCall: { toolName: 'open_concept_check', input: JSON.stringify(payload) },
+        error: makeInvalidInputError('open_concept_check', payload),
+        tools: nonCcarFTools,
+        redactionState,
+        examCode: 'demo-f',
+        defaultTaskStatement: 'demof-ts-3',
+      });
+      expect(repaired).not.toBeNull();
+      const parsed = JSON.parse(repaired!.input) as { taskStatement?: string };
+      expect(parsed.taskStatement).toBe('demof-ts-3');
+    }
+
+    // 3. Non-ccar-f with contract (no defaultTaskStatement) uses contract's first taskStatement
+    const repairedFromContract = repairTutorToolCall({
+      toolCall: {
+        toolName: 'open_concept_check',
+        input: JSON.stringify({ ...basePayload, taskStatement: '   ' }),
+      },
+      error: makeInvalidInputError('open_concept_check', { ...basePayload, taskStatement: '   ' }),
+      tools: nonCcarFTools,
+      redactionState,
+      examCode: 'demo-f',
+      contract: demoContract,
+    });
+    expect(repairedFromContract).not.toBeNull();
+    expect((JSON.parse(repairedFromContract!.input) as { taskStatement?: string }).taskStatement).toBe(
+      demoContract.taskStatements[0].taskStatementId
+    );
+
+    // 4. Non-ccar-f with NO fallback/contract deletes blank/null and leaves missing absent (NEVER '1.5')
+    for (const examCode of ['demo-f', 'ccdv-f']) {
+      for (const badTs of ['', '   ', null, undefined]) {
+        const payload = badTs === undefined ? { ...basePayload } : { ...basePayload, taskStatement: badTs };
+        const repaired = repairTutorToolCall({
+          toolCall: { toolName: 'open_concept_check', input: JSON.stringify(payload) },
+          error: makeInvalidInputError('open_concept_check', payload),
+          tools: nonCcarFTools,
+          redactionState,
+          examCode,
+        });
+        expect(repaired, `${examCode}:${String(badTs)}`).not.toBeNull();
+        const parsed = JSON.parse(repaired!.input) as { taskStatement?: string };
+        expect(parsed.taskStatement).toBeUndefined();
+        expect(repaired!.input).not.toContain('"1.5"');
+      }
+    }
+  });
+
+  it('resolveConceptCheckFallbackTaskStatement respects active-exam precedence and restricts 1.5 to ccar-f (#212)', () => {
+    const demoContract = getExamContract('demo-f', '1.0');
+    expect(
+      resolveConceptCheckFallbackTaskStatement({
+        examCode: 'demo-f',
+        focusedTaskStatementId: 'demof-ts-5',
+        preloadedTaskStatementId: 'demof-ts-4',
+        lessonTaskStatementIds: ['demof-ts-3'],
+        contract: demoContract,
+      })
+    ).toBe('demof-ts-5');
+    expect(
+      resolveConceptCheckFallbackTaskStatement({
+        examCode: 'demo-f',
+        preloadedTaskStatementId: 'demof-ts-4',
+        lessonTaskStatementIds: ['demof-ts-3'],
+        contract: demoContract,
+      })
+    ).toBe('demof-ts-4');
+    expect(
+      resolveConceptCheckFallbackTaskStatement({
+        examCode: 'demo-f',
+        lessonTaskStatementIds: ['', 'demof-ts-3'],
+        contract: demoContract,
+      })
+    ).toBe('demof-ts-3');
+    expect(
+      resolveConceptCheckFallbackTaskStatement({
+        examCode: 'demo-f',
+        contract: demoContract,
+      })
+    ).toBe('demof-ts-1');
+    expect(
+      resolveConceptCheckFallbackTaskStatement({
+        examCode: 'demo-f',
+        contract: { taskStatements: [], examDomains: demoContract.examDomains },
+      })
+    ).toBe('demof-d1');
+
+    // Only ccar-f falls back to '1.5'
+    expect(resolveConceptCheckFallbackTaskStatement()).toBe('1.5');
+    expect(resolveConceptCheckFallbackTaskStatement({ examCode: 'ccar-f' })).toBe('1.5');
+    expect(resolveConceptCheckFallbackTaskStatement({ examCode: 'CCA-F' })).toBe('1.5');
+    for (const examCode of ['demo-f', 'ccdv-f', 'ccar-p', 'ccdv-p']) {
+      expect(resolveConceptCheckFallbackTaskStatement({ examCode }), examCode).toBeUndefined();
+    }
   });
 });
 

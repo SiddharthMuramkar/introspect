@@ -11,53 +11,62 @@ import {
   LOOK_LOCK_FIXED_NOW_ISO,
   type LookLockViewportId,
 } from '../../src/lib/look-lock/manifest';
+import { widgetHeightsFileName } from '../../src/lib/widget-heights/check';
+import {
+  buildFixtureStepSourcesForLessons,
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  type CourseSweepEntry,
+} from '../helpers/course-registry';
 
-const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
   'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test';
 
-const HEIGHTS_RELEASE_PREFIX = 'rel-heights-all38-v1';
-const HEIGHTS_NAMESPACE = 'ns-heights-all38-v1';
-
 function resolveOutputDir(): string {
   return process.env.WIDGET_HEIGHTS_OUTPUT_DIR || '/tmp/introspect-widget-heights';
 }
 
-async function createAllPublishedLessonsFixture(): Promise<{
+async function createCourseLessonsFixture(course: CourseSweepEntry): Promise<{
   dir: string;
   lessons: LoadedLessonBundle[];
   manifestHash: string;
+  namespace: string;
   cleanup: () => Promise<void>;
 }> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-heights-all38-'));
+  const paths = resolveCourseSweepPaths(course, process.cwd());
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `introspect-heights-${course.examCode}-`));
+  const namespace = `ns-heights-${course.examCode}-v1`;
 
-  const syllabus = parseYaml(
-    await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'syllabus.yaml'), 'utf8')
-  ) as Record<string, unknown>;
+  const syllabus = parseYaml(await fs.readFile(paths.syllabusPath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
   await fs.writeFile(
     path.join(dir, 'syllabus.yaml'),
     stringifyYaml({ ...syllabus, syllabus_scope: 'subset' }),
     'utf8'
   );
-  await fs.cp(path.join(PUBLIC_CONTENT_DIR, 'lessons'), path.join(dir, 'lessons'), {
+  await fs.cp(paths.lessonsDir, path.join(dir, 'lessons'), {
     recursive: true,
   });
-  await fs.cp(path.join(PUBLIC_CONTENT_DIR, 'assets'), path.join(dir, 'assets'), {
-    recursive: true,
-  });
-  await fs.cp(path.join(MILESTONE_1_DIR, 'topic-tests'), path.join(dir, 'topic-tests'), {
-    recursive: true,
-  });
-  await fs.cp(path.join(MILESTONE_1_DIR, 'mock-exams'), path.join(dir, 'mock-exams'), {
+  await fs.cp(paths.assetsDir, path.join(dir, 'assets'), {
     recursive: true,
   });
 
-  const prodManifest = parseYaml(
-    await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'release-manifest.yaml'), 'utf8')
-  ) as {
+  const isCcarF = course.examCode === 'ccar-f';
+  if (isCcarF) {
+    await fs.cp(path.join(MILESTONE_1_DIR, 'topic-tests'), path.join(dir, 'topic-tests'), {
+      recursive: true,
+    });
+    await fs.cp(path.join(MILESTONE_1_DIR, 'mock-exams'), path.join(dir, 'mock-exams'), {
+      recursive: true,
+    });
+  }
+
+  const sourceManifest = parseYaml(await fs.readFile(paths.manifestPath, 'utf8')) as {
     version_label: string;
     corpus_version?: string;
     lessons: string[];
@@ -66,14 +75,14 @@ async function createAllPublishedLessonsFixture(): Promise<{
 
   const manifest = {
     schema_version: 1,
-    version_label: `${prodManifest.version_label}-heights`,
-    pinecone_namespace: HEIGHTS_NAMESPACE,
-    corpus_version: prodManifest.corpus_version ?? '2026-12-25',
+    version_label: `${sourceManifest.version_label}-heights-${course.examCode}`,
+    pinecone_namespace: namespace,
+    corpus_version: sourceManifest.corpus_version ?? '2026-12-25',
     syllabus: 'syllabus.yaml',
-    lessons: prodManifest.lessons,
-    widget_assets: prodManifest.widget_assets,
-    topic_tests: ['topic-tests/tt-1-3-end.yaml'],
-    mock_exams: ['mock-exams/mock-1-fixture/manifest.yaml'],
+    lessons: sourceManifest.lessons,
+    widget_assets: sourceManifest.widget_assets,
+    topic_tests: isCcarF ? ['topic-tests/tt-1-3-end.yaml'] : [],
+    mock_exams: isCcarF ? ['mock-exams/mock-1-fixture/manifest.yaml'] : [],
     approvals: 'approvals.yaml',
   };
   await fs.writeFile(path.join(dir, 'release-manifest.yaml'), stringifyYaml(manifest), 'utf8');
@@ -83,10 +92,18 @@ async function createAllPublishedLessonsFixture(): Promise<{
     'utf8'
   );
 
-  const loaded = await loadContentRelease({ dir, requireApprovals: false });
-  const m1Approvals = parseYaml(
-    await fs.readFile(path.join(MILESTONE_1_DIR, 'approvals.yaml'), 'utf8')
-  ) as { approvals: Array<Record<string, unknown>> };
+  const loaded = await loadContentRelease({
+    dir,
+    requireApprovals: false,
+  });
+
+  const extraApprovals = isCcarF
+    ? (
+        parseYaml(
+          await fs.readFile(path.join(MILESTONE_1_DIR, 'approvals.yaml'), 'utf8')
+        ) as { approvals: Array<Record<string, unknown>> }
+      ).approvals.filter((a) => a.target_type !== 'lesson')
+    : [];
 
   const approvals = {
     schema_version: 1,
@@ -102,7 +119,7 @@ async function createAllPublishedLessonsFixture(): Promise<{
         approved_at: '2026-12-27T00:00:00Z',
         adjudications: [],
       })),
-      ...m1Approvals.approvals.filter((a) => a.target_type !== 'lesson'),
+      ...extraApprovals,
     ],
   };
   await fs.writeFile(path.join(dir, 'approvals.yaml'), stringifyYaml(approvals), 'utf8');
@@ -111,6 +128,7 @@ async function createAllPublishedLessonsFixture(): Promise<{
     dir,
     lessons: loaded.lessons,
     manifestHash: loaded.manifestHash,
+    namespace,
     cleanup: () => fs.rm(dir, { recursive: true, force: true }),
   };
 }
@@ -127,6 +145,31 @@ async function signInHeightLearner(page: Page, workosUserId: string): Promise<vo
     return res.status;
   }, workosUserId);
   expect(status).toBe(200);
+}
+
+async function grantHiddenCoursePreview(workosUserId: string): Promise<void> {
+  const pool = new Pool({ connectionString: TEST_DB_URL });
+  try {
+    const res = await pool.query(
+      `UPDATE learners
+          SET can_open_hidden_courses = TRUE
+        WHERE workos_user_id = $1`,
+      [workosUserId]
+    );
+    expect(res.rowCount).toBe(1);
+  } finally {
+    await pool.end();
+  }
+}
+
+async function cleanupTestOnlyActiveRelease(course: CourseSweepEntry): Promise<void> {
+  if (!course.isTestOnly) return;
+  const pool = new Pool({ connectionString: TEST_DB_URL });
+  try {
+    await pool.query(`DELETE FROM active_release WHERE exam_id = $1`, [course.examCode]);
+  } finally {
+    await pool.end();
+  }
 }
 
 const WIDGET_ROOT_TESTID: Record<string, string> = {
@@ -342,170 +385,201 @@ async function performStepAction(params: {
   }
 }
 
-test.describe('Widget opening height measurement across all published Lessons', () => {
-  let fixtureCleanup: (() => Promise<void>) | null = null;
-  let allLessons: LoadedLessonBundle[] = [];
-
-  test.beforeAll(async () => {
-    const fixture = await createAllPublishedLessonsFixture();
-    fixtureCleanup = fixture.cleanup;
-    allLessons = fixture.lessons;
-    expect(allLessons.length).toBeGreaterThanOrEqual(38);
-
-    const releaseId = `${HEIGHTS_RELEASE_PREFIX}-${fixture.manifestHash.slice(0, 10)}`;
-    await publishRelease({
-      dir: fixture.dir,
-      releaseId,
-      namespace: HEIGHTS_NAMESPACE,
-      releaseProfile: 'fixture_slice',
-      actor: 'widget-heights-ci',
-      databaseUrl: TEST_DB_URL,
-    });
-    await activateRelease({
-      releaseId,
-      namespace: HEIGHTS_NAMESPACE,
-      releaseProfile: 'fixture_slice',
-      actor: 'widget-heights-ci',
-      databaseUrl: TEST_DB_URL,
-    });
-  });
-
-  test.afterAll(async () => {
-    if (fixtureCleanup) {
-      await fixtureCleanup();
-    }
-  });
-
-  test('walks every Step of every published Lesson in order with fixed option order and records opening widget heights', async ({
-    page,
-  }, testInfo) => {
-    const viewportId = testInfo.project.name as LookLockViewportId;
-    const outputDir = resolveOutputDir();
-    await fs.mkdir(outputDir, { recursive: true });
-
-    // Clean any prior heights learner rows so each viewport run starts completely fresh.
-    const learnerWorkosId = `heights_learner_${viewportId}`;
-    const pool = new Pool({ connectionString: TEST_DB_URL });
-    try {
-      await pool.query(`DELETE FROM learners WHERE workos_user_id = $1`, [learnerWorkosId]);
-    } finally {
-      await pool.end();
-    }
-
-    await signInHeightLearner(page, learnerWorkosId);
-
-    // Configure deterministic shuffle + fixed clock + synthetic Pinecone chunks for all doc slugs
-    const uniqueDocSlugs = new Set<string>();
-    for (const bundle of allLessons) {
-      for (const ref of bundle.lesson.core_source_refs) {
-        const slug = ref.ref_type === 'section_key' ? ref.ref_value.split('#')[0] : ref.ref_value;
-        uniqueDocSlugs.add(slug);
-      }
-    }
-    const seedChunks = [...uniqueDocSlugs].map((slug, idx) => ({
-      id: `${slug}#overview#000`,
-      chunkText: `Reference passage for ${slug} (#${idx + 1}).`,
-      headingPath: `Official Docs > ${slug}`,
-      sectionKey: `${slug}#overview`,
-      docSlug: slug,
-      docTitle: `Docs: ${slug}`,
-      citationUrl: `https://docs.anthropic.com/en/docs/${slug}`,
-      docVersion: '2026-12-25',
-    }));
-
-    const adapterStatus = await page.evaluate(
-      async ({ namespace, chunks, fixedNowIso }) => {
-        const res = await fetch('/api/tutor/test-adapter', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            reset: true,
-            namespace,
-            chunks,
-            fixedNowIso,
-            deterministicShuffle: true,
-            replies: [],
-          }),
-        });
-        return res.status;
-      },
-      { namespace: HEIGHTS_NAMESPACE, chunks: seedChunks, fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO }
-    );
-    expect(adapterStatus).toBe(200);
-
-    const measuredHeights: Record<string, number> = {};
-
-    for (const bundle of allLessons) {
-      const lesson = bundle.lesson;
-      await page.goto(`/lessons/${lesson.lesson_id}`, { waitUntil: 'domcontentloaded' });
-
-      const stepTitle = page.getByTestId('step-title');
-      const stepSurface = page
-        .getByTestId('step-widget-region')
-        .locator('[data-testid^="lesson-surface-"]');
-
-      const totalBeats = lesson.teaching_beats.length;
-      for (let beatIdx = 0; beatIdx < totalBeats; beatIdx += 1) {
-        const beat = lesson.teaching_beats[beatIdx];
-        if (beatIdx > 0) {
-          // Wait out #151's 500 ms bottom-bar double-click cooldown before advancing.
-          await page.waitForTimeout(550);
-          await page.getByTestId('step-next-button').click();
-          await expect(page.getByTestId('step-indicator')).toHaveText(
-            `Step ${beatIdx + 1} of ${totalBeats}`,
-            { timeout: 10_000 }
-          );
-        }
-
-        await expect(stepTitle, `${lesson.lesson_id} step ${beatIdx + 1}`).toHaveText(
-          beat.learner.title,
-          { timeout: 15_000 }
-        );
-        await expect(stepSurface, `${lesson.lesson_id} step ${beatIdx + 1} widget`).toHaveCount(1, {
-          timeout: 15_000,
-        });
-        await expect(stepSurface.first()).toBeVisible({ timeout: 15_000 });
-
-        const assetId = beat.asset_ids[0] ?? 'unknown_asset';
-        const assetDoc = bundle.assets.find((a) => a.asset.asset_id === assetId)?.asset;
-        const rootTestId = assetDoc ? WIDGET_ROOT_TESTID[assetDoc.widget_kind] : undefined;
-        if (rootTestId) {
-          await expect(
-            stepSurface.first().getByTestId(rootTestId),
-            `${lesson.lesson_id} step ${beatIdx + 1} hydrated widget (${rootTestId})`
-          ).toBeVisible({ timeout: 15_000 });
-        }
-
-        await page.evaluate(async () => {
-          await document.fonts.ready;
-        });
-
-        const heightPx = await stepSurface.first().evaluate((el) => {
-          return Math.ceil(el.getBoundingClientRect().height);
-        });
-        expect(
-          heightPx,
-          `${lesson.lesson_id}/${beat.beat_id}/${assetId} rendered suspiciously short (${heightPx}px)`
-        ).toBeGreaterThan(80);
-        const key = `${lesson.lesson_id}/${beat.beat_id}/${assetId}`;
-        measuredHeights[key] = heightPx;
-
-        // Perform the Step's interaction before advancing to the next Step
-        await performStepAction({
-          page,
-          bundle,
-          beatIndex: beatIdx,
-          beatId: beat.beat_id,
-          assetId,
-        });
-      }
-    }
-
-    const outPath = path.join(outputDir, `widget-heights-${viewportId}.json`);
-    await fs.writeFile(outPath, JSON.stringify(measuredHeights, null, 2) + '\n', 'utf8');
-    console.log(
-      `[widget-heights] ${viewportId}: recorded ${Object.keys(measuredHeights).length} step widgets to ${outPath}`
-    );
-  });
+const coursesToMeasure = resolveSweepCourses({
+  excludeTestOnly: process.env.WIDGET_HEIGHTS_EXCLUDE_TEST_ONLY === '1',
 });
+
+for (const course of coursesToMeasure) {
+  test.describe(`Widget opening height measurement (${course.examCode})`, () => {
+    let fixtureCleanup: (() => Promise<void>) | null = null;
+    let allLessons: LoadedLessonBundle[] = [];
+    let activeNamespace = '';
+
+    test.beforeAll(async () => {
+      const fixture = await createCourseLessonsFixture(course);
+      fixtureCleanup = fixture.cleanup;
+      allLessons = fixture.lessons;
+      activeNamespace = fixture.namespace;
+      expect(allLessons).toHaveLength(course.expectedLessonCount);
+
+      const releaseId = `rel-heights-${course.examCode}-v1-${fixture.manifestHash.slice(0, 10)}`;
+      await publishRelease({
+        dir: fixture.dir,
+        exam: course.examCode,
+        releaseId,
+        namespace: fixture.namespace,
+        releaseProfile: 'fixture_slice',
+        ...(course.examCode !== 'ccar-f'
+          ? { stepSources: buildFixtureStepSourcesForLessons(course.examCode, fixture.lessons) }
+          : {}),
+        actor: `widget-heights-${course.examCode}`,
+        databaseUrl: TEST_DB_URL,
+      });
+      await activateRelease({
+        exam: course.examCode,
+        releaseId,
+        namespace: fixture.namespace,
+        releaseProfile: 'fixture_slice',
+        actor: `widget-heights-${course.examCode}`,
+        databaseUrl: TEST_DB_URL,
+      });
+    });
+
+    test.afterAll(async () => {
+      await cleanupTestOnlyActiveRelease(course);
+      if (fixtureCleanup) {
+        await fixtureCleanup();
+      }
+    });
+
+    test(`walks every Step of every ${course.examCode} Lesson in order with fixed option order and records opening widget heights`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(360_000);
+      const viewportId = testInfo.project.name as LookLockViewportId;
+      const outputDir = resolveOutputDir();
+      await fs.mkdir(outputDir, { recursive: true });
+
+      // Clean any prior heights learner rows so each course/viewport run starts completely fresh.
+      const learnerWorkosId = `heights_learner_${course.examCode}_${viewportId}`;
+      const pool = new Pool({ connectionString: TEST_DB_URL });
+      try {
+        await pool.query(`DELETE FROM learners WHERE workos_user_id = $1`, [learnerWorkosId]);
+      } finally {
+        await pool.end();
+      }
+
+      await signInHeightLearner(page, learnerWorkosId);
+      if (course.isHidden) {
+        await grantHiddenCoursePreview(learnerWorkosId);
+      }
+
+      // Configure deterministic shuffle + fixed clock + synthetic Pinecone chunks for all doc slugs
+      const uniqueDocSlugs = new Set<string>();
+      for (const bundle of allLessons) {
+        for (const ref of bundle.lesson.core_source_refs) {
+          const slug = ref.ref_type === 'section_key' ? ref.ref_value.split('#')[0] : ref.ref_value;
+          uniqueDocSlugs.add(slug);
+        }
+      }
+      const seedChunks = [...uniqueDocSlugs].map((slug, idx) => ({
+        id: `${slug}#overview#000`,
+        chunkText: `Reference passage for ${slug} (#${idx + 1}).`,
+        headingPath: `Official Docs > ${slug}`,
+        sectionKey: `${slug}#overview`,
+        docSlug: slug,
+        docTitle: `Docs: ${slug}`,
+        citationUrl: `https://docs.anthropic.com/en/docs/${slug}`,
+        docVersion: '2026-12-25',
+      }));
+
+      const adapterStatus = await page.evaluate(
+        async ({ namespace, chunks, fixedNowIso }) => {
+          const res = await fetch('/api/tutor/test-adapter', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reset: true,
+              namespace,
+              chunks,
+              fixedNowIso,
+              deterministicShuffle: true,
+              replies: [],
+            }),
+          });
+          return res.status;
+        },
+        { namespace: activeNamespace, chunks: seedChunks, fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO }
+      );
+      expect(adapterStatus).toBe(200);
+
+      const measuredHeights: Record<string, number> = {};
+
+      for (const bundle of allLessons) {
+        const lesson = bundle.lesson;
+        const lessonUrl =
+          course.examCode === 'ccar-f'
+            ? `/lessons/${lesson.lesson_id}`
+            : `/lessons/${lesson.lesson_id}?exam=${encodeURIComponent(course.examCode)}`;
+        await page.goto(lessonUrl, { waitUntil: 'domcontentloaded' });
+
+        const stepTitle = page.getByTestId('step-title');
+        const stepSurface = page
+          .getByTestId('step-widget-region')
+          .locator('[data-testid^="lesson-surface-"]');
+
+        const totalBeats = lesson.teaching_beats.length;
+        for (let beatIdx = 0; beatIdx < totalBeats; beatIdx += 1) {
+          const beat = lesson.teaching_beats[beatIdx];
+          if (beatIdx > 0) {
+            // Wait out #151's 500 ms bottom-bar double-click cooldown before advancing.
+            await page.waitForTimeout(550);
+            await page.getByTestId('step-next-button').click();
+            await expect(page.getByTestId('step-indicator')).toHaveText(
+              `Step ${beatIdx + 1} of ${totalBeats}`,
+              { timeout: 10_000 }
+            );
+          }
+
+          await expect(stepTitle, `${lesson.lesson_id} step ${beatIdx + 1}`).toHaveText(
+            beat.learner.title,
+            { timeout: 15_000 }
+          );
+          await expect(
+            page.getByTestId('step-widget-error'),
+            `${lesson.lesson_id} step ${beatIdx + 1} widget error`
+          ).toHaveCount(0);
+          await expect(stepSurface, `${lesson.lesson_id} step ${beatIdx + 1} widget`).toHaveCount(
+            1,
+            {
+              timeout: 15_000,
+            }
+          );
+          await expect(stepSurface.first()).toBeVisible({ timeout: 15_000 });
+
+          const assetId = beat.asset_ids[0] ?? 'unknown_asset';
+          const assetDoc = bundle.assets.find((a) => a.asset.asset_id === assetId)?.asset;
+          const rootTestId = assetDoc ? WIDGET_ROOT_TESTID[assetDoc.widget_kind] : undefined;
+          if (rootTestId) {
+            await expect(
+              stepSurface.first().getByTestId(rootTestId),
+              `${lesson.lesson_id} step ${beatIdx + 1} hydrated widget (${rootTestId})`
+            ).toBeVisible({ timeout: 15_000 });
+          }
+
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+          });
+
+          const heightPx = await stepSurface.first().evaluate((el) => {
+            return Math.ceil(el.getBoundingClientRect().height);
+          });
+          expect(
+            heightPx,
+            `${lesson.lesson_id}/${beat.beat_id}/${assetId} rendered suspiciously short (${heightPx}px)`
+          ).toBeGreaterThan(80);
+          const key = `${lesson.lesson_id}/${beat.beat_id}/${assetId}`;
+          measuredHeights[key] = heightPx;
+
+          // Perform the Step's interaction before advancing to the next Step
+          await performStepAction({
+            page,
+            bundle,
+            beatIndex: beatIdx,
+            beatId: beat.beat_id,
+            assetId,
+          });
+        }
+      }
+
+      expect(Object.keys(measuredHeights)).toHaveLength(course.expectedStepCount);
+
+      const outPath = path.join(outputDir, widgetHeightsFileName(viewportId, course.examCode));
+      await fs.writeFile(outPath, JSON.stringify(measuredHeights, null, 2) + '\n', 'utf8');
+      console.log(
+        `[widget-heights][${course.examCode}] ${viewportId}: recorded ${Object.keys(measuredHeights).length} step widgets to ${outPath}`
+      );
+    });
+  });
+}

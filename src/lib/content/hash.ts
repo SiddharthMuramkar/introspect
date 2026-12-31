@@ -123,12 +123,44 @@ export interface ReleaseHashInput {
   guide_differences?: ReadonlyArray<ReleaseHashGuideDifferenceInput>;
   exam_words?: ReadonlyArray<ReleaseHashExamWordInput>;
   question_differences?: ReadonlyArray<ReleaseHashQuestionDifferenceInput>;
+  /** Shared Lesson entries (normalized, sorted by lesson_id); omitted when absent so ccar-f stays untouched. */
+  shared_lessons?: ReadonlyArray<{ lesson_id: string }>;
+  /** Canonical ID-only map (`<lesson_id>:<entry_id>` -> sorted active Topic Test item IDs); omitted when absent. */
+  shared_lesson_exam_answers?: Readonly<Record<string, readonly string[]>>;
+}
+
+function stripLearnerLabelsFromSyllabus(syllabus: unknown): unknown {
+  if (!syllabus || typeof syllabus !== 'object' || Array.isArray(syllabus)) {
+    return syllabus;
+  }
+  const rec = syllabus as Record<string, unknown>;
+  if (!Array.isArray(rec.task_statements)) {
+    return syllabus;
+  }
+  const hasAnyLearnerLabel = rec.task_statements.some(
+    (ts) => ts && typeof ts === 'object' && !Array.isArray(ts) && 'learner_label' in ts
+  );
+  if (!hasAnyLearnerLabel) {
+    return syllabus;
+  }
+  return {
+    ...rec,
+    task_statements: rec.task_statements.map((ts) => {
+      if (!ts || typeof ts !== 'object' || Array.isArray(ts) || !('learner_label' in ts)) {
+        return ts;
+      }
+      const { learner_label: _ignored, ...rest } = ts as Record<string, unknown>;
+      return rest;
+    }),
+  };
 }
 
 /**
  * Computes the deterministic release manifest_hash across all validated Course,
  * Lesson/asset, assessment, and approval content (excluding deployment-specific
- * pinecone_namespace so the same content release can pair cleanly via release_pairs).
+ * pinecone_namespace so the same content release can pair cleanly via release_pairs,
+ * and excluding task_statements[].learner_label so #207's learner-facing label column
+ * sits outside manifest_hash while ccar-f stays byte-identical).
  */
 export function computeReleaseManifestHash(input: ReleaseHashInput): string {
   const sortedLessons = [...input.lessons]
@@ -189,9 +221,28 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     a.item_id < b.item_id ? -1 : a.item_id > b.item_id ? 1 : 0
   );
 
+  const sortedSharedLessons = [...(input.shared_lessons ?? [])].sort((a, b) =>
+    a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
+  );
+
+  let sortedSharedLessonExamAnswers: Record<string, string[]> | undefined;
+  if (input.shared_lesson_exam_answers) {
+    const keys = Object.keys(input.shared_lesson_exam_answers).sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0
+    );
+    if (keys.length > 0) {
+      sortedSharedLessonExamAnswers = {};
+      for (const key of keys) {
+        sortedSharedLessonExamAnswers[key] = [
+          ...new Set(input.shared_lesson_exam_answers[key]),
+        ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      }
+    }
+  }
+
   return computeCanonicalSha256({
     version_label: input.version_label,
-    syllabus: input.syllabus,
+    syllabus: stripLearnerLabelsFromSyllabus(input.syllabus),
     lessons: sortedLessons,
     topic_tests: sortedTopicTests,
     mock_exams: sortedMockExams,
@@ -205,6 +256,10 @@ export function computeReleaseManifestHash(input: ReleaseHashInput): string {
     ...(sortedExamWords.length > 0 ? { exam_words: sortedExamWords } : {}),
     ...(sortedQuestionDifferences.length > 0
       ? { question_differences: sortedQuestionDifferences }
+      : {}),
+    ...(sortedSharedLessons.length > 0 ? { shared_lessons: sortedSharedLessons } : {}),
+    ...(sortedSharedLessonExamAnswers
+      ? { shared_lesson_exam_answers: sortedSharedLessonExamAnswers }
       : {}),
   });
 }

@@ -362,11 +362,11 @@ describe('tokenizeInline & getSafeHttpUrl', () => {
 });
 
 describe('PlainMarkdown link security and allowLinks guardrail', () => {
-  it('allows only official allowlisted URLs by default and blocks non-official, unsafe, and out-of-scope URLs', () => {
+  it('allows only official allowlisted URLs by default and blocks non-official, unsafe, and authored-content-forbidden URLs', () => {
     const markdown = [
       'Official: [Claude Code Hooks](https://code.claude.com/docs/en/hooks), [Platform Docs](https://platform.claude.com/docs/en/build-with-claude/tool-use/overview), and [MCP Spec](https://modelcontextprotocol.io/specification/2025-06-18).',
       '',
-      'Blocked: [Example](https://example.com/docs), [JS](javascript:alert(1)), [Data](data:text/html,<b>x</b>), [Bedrock](https://code.claude.com/docs/en/amazon-bedrock), and [Billing](https://platform.claude.com/docs/en/billing).',
+      'Blocked: [Example](https://example.com/docs), [JS](javascript:alert(1)), [Data](data:text/html,<b>x</b>), [LessonLeak](https://code.claude.com/docs/en/content/lessons/secret.yaml), and [AnswerKey](https://platform.claude.com/docs/en/answer_keys/mock-1.json).',
     ].join('\n');
 
     const html = renderToStaticMarkup(React.createElement(PlainMarkdown, { text: markdown }));
@@ -380,17 +380,17 @@ describe('PlainMarkdown link security and allowLinks guardrail', () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain('target="_blank"');
 
-    // Non-official, dangerous schemes, and §17 out-of-scope paths are neutralized to plain text
+    // Non-official, dangerous schemes, and site-wide authored-content-forbidden paths are neutralized to plain text
     expect(html).not.toContain('https://example.com');
     expect(html).not.toContain('javascript:');
     expect(html).not.toContain('data:text/html');
-    expect(html).not.toContain('amazon-bedrock');
-    expect(html).not.toContain('/billing');
+    expect(html).not.toContain('content/lessons/secret.yaml');
+    expect(html).not.toContain('answer_keys/mock-1.json');
     expect(html).toContain('Example');
     expect(html).toContain('JS');
     expect(html).toContain('Data');
-    expect(html).toContain('Bedrock');
-    expect(html).toContain('Billing');
+    expect(html).toContain('LessonLeak');
+    expect(html).toContain('AnswerKey');
 
     // Exactly 3 clickable anchors total (only the 3 allowed official URLs)
     expect(html.match(/<a\b/g) ?? []).toHaveLength(3);

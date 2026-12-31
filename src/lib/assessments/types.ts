@@ -287,6 +287,7 @@ export interface TopicBreakdownRowDTO {
 export interface TaskStatementBreakdownRowDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   topicId: string | null;
   domainId: string;
   correct: number;
@@ -322,6 +323,10 @@ export interface AttemptResultsDTO {
   returnUrl: string;
   topicUrl: string | null;
   debriefUrl: string;
+  /** Whether the attempt's Course is currently open to the viewer (defaults to `true` when omitted). */
+  isCourseOpen?: boolean;
+  /** Release curriculum order (`displayOrder`) per `lessonId` for Topic Test primary-Step tie-breaking (#207/#208). */
+  lessonOrderById?: Record<string, number>;
   topicBreakdown: TopicBreakdownRowDTO[];
   taskStatementBreakdown: TaskStatementBreakdownRowDTO[];
   masteryDelta: AttemptMasteryDeltaDTO;

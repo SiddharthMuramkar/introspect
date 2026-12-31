@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
+import { resolveAttemptResultsVisibilityOptions } from '@/lib/assessments/grading';
 import { resolveAuthenticatedLearner } from '@/lib/auth/session';
+import {
+  activeReleaseForExam,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
+import { getReleasePairMetadata } from '@/lib/content/projections';
 import { getActiveAssessmentAttempt } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
+import { getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
 import {
   buildDebriefSessionApiResponse,
   loadDebriefSessionById,
@@ -63,26 +71,68 @@ export async function GET(
   }
 
   try {
-    const [outcome, activeAssessmentLock] = await Promise.all([
-      loadDebriefSessionById({
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const [session, activeAssessmentLock] = await Promise.all([
+        getTutorSessionForLearner(cleanSessionId, learner.learnerId),
+        getActiveAssessmentAttempt(learner.learnerId),
+      ]);
+      if (!session || session.sessionKind !== 'debrief' || !session.attemptId) {
+        return NextResponse.json(
+          { error: 'session_not_found', message: 'Debrief session not found.' },
+          { status: 404 }
+        );
+      }
+
+      const vis = await resolveAttemptResultsVisibilityOptions(
+        pool,
+        learner,
+        session.attemptId,
+        { request }
+      );
+      if (!vis) {
+        return NextResponse.json(
+          { error: 'attempt_not_found', message: 'Attempt not found.' },
+          { status: 404 }
+        );
+      }
+
+      const sameExamActive = await activeReleaseForExam(
+        vis.resolution.exam.examCode,
+        pool,
+        { request }
+      );
+      const activePair = sameExamActive
+        ? await getReleasePairMetadata(pool, sameExamActive.releaseId, sameExamActive.namespace)
+        : await getReleasePairMetadata(
+            pool,
+            vis.resolution.exam.releaseId,
+            vis.resolution.exam.namespace
+          );
+
+      const outcome = await loadDebriefSessionById({
         learnerId: learner.learnerId,
         sessionId: cleanSessionId,
         focusItemPosition,
-      }),
-      getActiveAssessmentAttempt(learner.learnerId),
-    ]);
+        existingSession: session,
+        examCode: vis.resolution.exam.examCode,
+        activeReleasePair: activePair,
+        isCourseOpen: vis.isCourseOpen,
+        openLessonIds: vis.openLessonIds,
+      });
 
-    if (!outcome.ok) {
+      if (!outcome.ok) {
+        return NextResponse.json(
+          { error: outcome.error, message: outcome.message },
+          { status: outcome.status }
+        );
+      }
+
       return NextResponse.json(
-        { error: outcome.error, message: outcome.message },
-        { status: outcome.status }
+        buildDebriefSessionApiResponse(outcome.context, activeAssessmentLock),
+        { status: 200 }
       );
-    }
-
-    return NextResponse.json(
-      buildDebriefSessionApiResponse(outcome.context, activeAssessmentLock),
-      { status: 200 }
-    );
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

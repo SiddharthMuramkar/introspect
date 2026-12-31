@@ -1,0 +1,99 @@
+schema_version: 1
+approvals:
+  - target_type: lesson
+    target_id: demof-lesson-own
+    content_sha256: 6ba63b39b6b246c45de96715e85f8ecda26c905326a65bd5591c361035ccccf4
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: shared_lesson
+    target_id: topic-1-1-lesson-1
+    content_sha256: 1e9bf66d9e65ac918ef003958691c96f08676b861f25501bc070fd77e1d6c319
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-alpha-01
+    content_sha256: 6ac88d9bd56f60ffcd0d1953803a5318e6d243dbc0c435899cb88563bfaec25d
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-alpha-02
+    content_sha256: 995052256bf62ed6b03b7fc57320be174d280aece758c59e1ee8116c8274ff67
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-alpha-03
+    content_sha256: e63f5a5765e445864c9a5f27b3879628db9ecb42e043daf306e8411f1adee31a
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-alpha-04
+    content_sha256: d5b966cf12b4174b64280cf43c866d053584b097e14a5df3fbf3a60b0b6385bc
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-01
+    content_sha256: ec4741a6b0630fd3b7998191975a0f7b952c983397eca4b2892aebe723cbf8b8
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-02
+    content_sha256: f43402133792fb3d8c4e0b63916abeea2218538af4b1b16e085cc751c7616473
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-03
+    content_sha256: f134b9dbee899fc8d3b57ddf26b246612bc22473b678fa7bc5fb22e9ae2a9d1c
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-04
+    content_sha256: bc4e9d798271ef7573d78b17d51c83458d518fe469ef2e8a7d7a59bba83312e3
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-05
+    content_sha256: 6fd891336a816b58085891dcf7d935f76ccf90d97ed9c7337ed4c4ac1cfa02b2
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-06
+    content_sha256: a3ab2a64535426867ee0c3a87b4aa5a104bda2f2b69af5211804bb6601a23f50
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-07
+    content_sha256: 1e5f2c8cce42a49a2dd86c428575e75921910822827d9875436c1217ac493922
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []
+
+  - target_type: item
+    target_id: demof-q-mock1-08
+    content_sha256: e2740a0dd69c98d110f439b6beae2cf08371f0af6122ad0be58449b2255ce9a7
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    adjudications: []

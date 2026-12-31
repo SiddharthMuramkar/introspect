@@ -1,3 +1,5 @@
+import { stripExamObjectiveText } from '@/lib/a2ui/shared-lesson-projection';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
 import type { SimulationArchetype, WidgetKind } from '@/lib/contracts';
 import { CITATION_PHRASES } from './prompt/citation-rules';
 import type { WrongFirstTrySummary } from './prompt/first-try-block';
@@ -52,6 +54,19 @@ function wrongFirstTryDirectiveLines(wrong: WrongFirstTrySummary | null | undefi
   ];
 }
 
+/**
+ * Exam-aware tool description for `open_simulation_lab` (#212):
+ * keeps the exact `all 5 CCA-F archetypes` wording for `ccar-f` (preserving #203 token counts)
+ * and drops `all 5 CCA-F archetypes` outside `ccar-f` while keeping all widget archetype names intact.
+ */
+export function buildSimulationLabToolDescription(examCode?: string): string {
+  const isCcarF = examCode === undefined || normalizeExamCode(examCode) === 'ccar-f';
+  const archetypePhrase = isCcarF
+    ? 'across all 5 CCA-F archetypes'
+    : 'supporting the available simulation archetypes';
+  return `Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine ${archetypePhrase} (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). On a Lesson step it opens with its own Lesson title and case; leave tutorAnnotation blank unless you have a very short 1-sentence note so the view stays within the 1,140 px opening height.`;
+}
+
 export function buildShowAnotherWayDirective(params: {
   stepTitle: string;
   stepIdea: string;
@@ -63,6 +78,10 @@ export function buildShowAnotherWayDirective(params: {
   openableSimulators?: readonly OpenableSimulatorSummary[];
   wrongFirstTry?: WrongFirstTrySummary | null;
   capReached: boolean;
+  /** Active exam code; outside `ccar-f` (or when `isHomeCourse === false`), strips Home `Exam objective(s)` from simulator summaries (#212). */
+  examCode?: string;
+  /** Set `false` for Shared Lessons outside their Home Course to sanitize borrowed simulator summaries (#207, #212). */
+  isHomeCourse?: boolean;
 }): string {
   const focusLine = params.widgetFocus?.trim()
     ? `Point this step's own widget teaches: ${params.widgetFocus.trim().slice(0, 320)}\n`
@@ -112,12 +131,19 @@ export function buildShowAnotherWayDirective(params: {
         ? `The learner explicitly asked for \`${params.preferredWidgetKind}\` — honor that kind with \`open_${params.preferredWidgetKind}\`.`
         : `Pick a DIFFERENT widget kind from the authored widget (${authoredLabel})${params.existingExtraWidgetKinds.length > 0 ? ` and existing extra views (${existingExtraLabel})` : ''}${differentKinds.length > 0 ? ` — preferred different kinds: ${differentKinds.join(', ')}` : ''} whenever another kind genuinely suits this step's idea.`;
 
+  const shouldSanitizeHomeObjectives =
+    params.isHomeCourse === false ||
+    (params.examCode !== undefined && normalizeExamCode(params.examCode) !== 'ccar-f');
+
   const simBullet = simulatorAllowed
     ? `- open_simulation_lab: allowed on this step ONLY for ${allowedSims
-        .map(
-          (s) =>
-            `${s.archetype} ("${s.title}" — ${s.scenarioSummary.slice(0, 140)})`
-        )
+        .map((s) => {
+          const title = shouldSanitizeHomeObjectives ? stripExamObjectiveText(s.title) : s.title;
+          const summary = shouldSanitizeHomeObjectives
+            ? stripExamObjectiveText(s.scenarioSummary)
+            : s.scenarioSummary;
+          return `${s.archetype} ("${title}" — ${summary.slice(0, 140)})`;
+        })
         .join('; ')}. It always opens with its own Lesson's title and case; leave tutorAnnotation blank unless you have a very short 1-sentence note so the simulator fits within 1,140 px.\n`
     : '';
 

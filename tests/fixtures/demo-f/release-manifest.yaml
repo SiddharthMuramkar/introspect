@@ -1,0 +1,20 @@
+schema_version: 1
+version_label: demo-f-v1.0-fixture
+pinecone_namespace: demo-f-fixture-v1
+syllabus: syllabus.yaml
+lessons:
+  - lessons/demof-core-requests-lesson-1.yaml
+widget_assets:
+  - assets/demof_request_blocks_diagram.yaml
+  - assets/demof_stop_choice_lab.yaml
+  - assets/demof_request_shape_check.yaml
+  - assets/demof_stream_events_diagram.yaml
+  - assets/demof_quiz_request_blocks.yaml
+  - assets/demof_quiz_stop_rules.yaml
+  - assets/demof_quiz_stream_events.yaml
+  - assets/demof_quiz_request_blocks_twin.yaml
+  - assets/demof_quiz_stop_rules_twin.yaml
+  - assets/demof_quiz_stream_events_twin.yaml
+topic_tests: []
+mock_exams: []
+approvals: approvals.yaml

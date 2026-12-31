@@ -1,14 +1,23 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { TopNav } from '@/components/chrome/TopNav';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
+import { getDbPool } from '@/lib/db/pool';
 import {
   listTutorSessionCitations,
   listTutorSessionMessages,
 } from '@/lib/db/tutor-sessions';
 import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
+import { buildRecallCourseHref } from '@/lib/recall/links';
 import { getOrCreateDailyRecallSession } from '@/lib/recall/service';
+import {
+  RECALL_DAILY_SESSION_CONFLICT_MESSAGE,
+  isRecallDailySessionConflictError,
+} from '@/lib/recall/types';
 import type { StoredMessageStatus } from '@/lib/contracts';
 import { RecallQuestionsWorkspace } from '@/components/recall/RecallQuestionsWorkspace';
 
@@ -17,26 +26,128 @@ export const metadata: Metadata = {
   title: 'Questions from earlier lessons',
 };
 
-export default async function RecallQuestionsPage() {
+function readExamQueryParam(
+  sp: Record<string, string | string[] | undefined> | undefined
+): string | null {
+  const raw = sp?.exam;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export default async function RecallQuestionsPage(props?: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const learner = await getCurrentLearner();
   if (!learner) {
     redirect('/sign-in?returnTo=%2Fquestions');
   }
 
-  const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
-  if (!lockCheck.ok) {
-    redirect('/course');
-  }
-
+  const sp = props?.searchParams ? await props.searchParams : undefined;
+  const requestedExam = readExamQueryParam(sp);
   const cookieStore = await cookies();
   const calendarCtx = readCalendarContextFromCookies(cookieStore);
-  const session = await getOrCreateDailyRecallSession({
-    learnerId: learner.learnerId,
-    calendarCtx,
+  const pool = await getDbPool();
+
+  const resolved = await withExamVisibilityCache(async () => {
+    const openExamList = await openExams(learner, pool);
+    const requestedCtx = requestedExam
+      ? await requireExam(learner, { exam: requestedExam }, pool)
+      : null;
+    const examCtx = requestedCtx ?? (await requireExam(learner, { exam: 'ccar-f' }, pool));
+    const resolvedExamCode = examCtx?.examCode ?? 'ccar-f';
+    const courseHref = buildRecallCourseHref({
+      examId: resolvedExamCode,
+      openExamCount: openExamList.length,
+      requestedOpenExam: Boolean(requestedCtx),
+    });
+
+    const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
+    if (!lockCheck.ok) {
+      return { kind: 'redirect' as const, courseHref };
+    }
+
+    try {
+      const session = await getOrCreateDailyRecallSession({
+        learnerId: learner.learnerId,
+        examId: resolvedExamCode,
+        calendarCtx,
+        ...(examCtx
+          ? {
+              examContext: {
+                examCode: examCtx.examCode,
+                releaseId: examCtx.releaseId,
+                namespace: examCtx.namespace,
+              },
+            }
+          : {}),
+        openExams: openExamList,
+        viewer: learner,
+      });
+      if (!session) {
+        return { kind: 'redirect' as const, courseHref };
+      }
+      return {
+        kind: 'session' as const,
+        session,
+        examId: resolvedExamCode,
+        courseHref,
+      };
+    } catch (err) {
+      if (isRecallDailySessionConflictError(err)) {
+        return {
+          kind: 'conflict' as const,
+          courseHref,
+        };
+      }
+      throw err;
+    }
   });
-  if (!session) {
-    redirect('/course');
+
+  if (resolved.kind === 'redirect') {
+    redirect(resolved.courseHref);
   }
+
+  if (resolved.kind === 'conflict') {
+    return (
+      <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+        <TopNav learnerEmail={learner.email} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="page flex-1 py-8 sm:py-12 focus:outline-none"
+        >
+          <section
+            aria-labelledby="recall-conflict-heading"
+            data-testid="recall-daily-session-conflict"
+            className="panel mx-auto max-w-2xl p-6 sm:p-8"
+          >
+            <h1
+              id="recall-conflict-heading"
+              className="font-display text-display text-balance text-ink"
+            >
+              Questions from earlier lessons
+            </h1>
+            <p className="mt-3 text-body text-ink-muted">
+              {RECALL_DAILY_SESSION_CONFLICT_MESSAGE}
+            </p>
+            <div className="mt-6">
+              <Link
+                href={resolved.courseHref}
+                data-testid="recall-conflict-back-to-course"
+                className="btn-secondary"
+              >
+                Back to course
+              </Link>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  const { session, examId, courseHref } = resolved;
 
   const [messages, citations] = await Promise.all([
     listTutorSessionMessages(session.sessionId),
@@ -60,6 +171,8 @@ export default async function RecallQuestionsPage() {
       initialMessageStatuses={initialMessageStatuses}
       initialCitations={citations}
       learnerEmail={learner.email}
+      examId={examId}
+      courseHref={courseHref}
     />
   );
 }

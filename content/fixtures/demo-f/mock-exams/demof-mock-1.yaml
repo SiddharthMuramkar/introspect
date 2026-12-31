@@ -1,0 +1,435 @@
+form_id: demof-mock-1
+stable_form_id: demof-mock-1
+form_kind: mock_exam
+form_role: mock
+title: "Demo – Foundations Mock Exam 1"
+slug: demof-mock-1
+time_limit_seconds: 7200
+display_order: 1
+description: >
+  Full-length timed flat mock exam for Demo – Foundations covering all eight Cedarbrook
+  Municipal Library lending domains without shared scenarios.
+
+items:
+  - item_id: demof-q-mock1-01
+    content_version: 1
+    slot_id: demof-slot-mock1-01
+    primary_task_statement_id: demof-ts-1
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: >
+      A community book drive delivers forty boxed hardcovers to Cedarbrook's intake desk. Some
+      volunteer spreadsheets have mistyped thirteen-digit ISBN numbers and blank shelf codes.
+      How should the intake tool guard catalog quality?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/how-tool-use-works"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_1_catalog_intake
+    status: active
+    options:
+      - option_id: opt_dm1k4w8p
+        text_markdown: >
+          Insert the forty spreadsheet rows now and let kiosk visitors report bad shelf codes.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_dm1r7n2x
+        text_markdown: >
+          Validate the ISBN check digit and shelf call-number pattern in server tool code before
+          saving any book row.
+        distractor_flaw_type: null
+      - option_id: opt_dm1c9v5q
+        text_markdown: >
+          Paste the forty rows into a system prompt, skip code checks, and ask Claude to repair
+          mistyped ISBN digits from memory.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_dm1h3j6m
+        text_markdown: >
+          Pass an extra `strict_isbn` flag inside `tool_choice` so the model runtime verifies
+          library call numbers directly.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_dm1r7n2x
+      per_option_rationales:
+        opt_dm1k4w8p: "Inserting malformed rows corrupts catalog search and pushes cleanup onto library visitors."
+        opt_dm1r7n2x: "Server tool validation checks ISBN checksums and shelf patterns reliably before writing to the catalog."
+        opt_dm1c9v5q: "Asking a model to repair ISBN digits from memory can invent book records instead of flagging bad inputs."
+        opt_dm1h3j6m: "tool_choice controls tool selection behavior and does not accept custom catalog validation fields."
+      explanation_summary: >
+        Validate ISBN check digits and shelf call numbers inside your server intake tool before
+        inserting new catalog rows.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/how-tool-use-works"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-02
+    content_version: 1
+    slot_id: demof-slot-mock1-02
+    primary_task_statement_id: demof-ts-2
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: >
+      A youth cardholder at the Pinehurst branch tries to check out a restricted rare-archive
+      map folio reserved for adult research cards. Where should Cedarbrook verify the patron's
+      borrowing tier?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/handle-tool-calls"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_1_catalog_intake
+    status: active
+    options:
+      - option_id: opt_dm2p5x3n
+        text_markdown: >
+          Query the server patron directory tool for active status and tier before creating a
+          restricted folio loan.
+        distractor_flaw_type: null
+      - option_id: opt_dm2w8m4k
+        text_markdown: >
+          Ask the visitor in chat if they have an adult card and check out the map folio.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_dm2b6q9r
+        text_markdown: >
+          Check the borrowing tier in a nightly report after closing, skip desk gates, and mail an
+          overdue notice the following week.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_dm2t2v7j
+        text_markdown: >
+          Store the previous visitor's verified adult tier in a shared global variable so faster
+          checkouts reuse that verification flag.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+    answer_key:
+      correct_option_id: opt_dm2p5x3n
+      per_option_rationales:
+        opt_dm2p5x3n: "Checking patron status and borrowing tier in server tool code before issuing the loan enforces branch access rules."
+        opt_dm2w8m4k: "Trusting self-reported card tiers in chat allows unauthorized checkouts of restricted holdings."
+        opt_dm2b6q9r: "Auditing tiers after the folio already left the branch fails to prevent restricted checkout."
+        opt_dm2t2v7j: "A shared global variable leaks one patron's verification state across unrelated desk requests."
+      explanation_summary: >
+        Verify patron card status and borrowing tier against the branch directory in server tool
+        code before issuing restricted items.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/handle-tool-calls"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-03
+    content_version: 1
+    slot_id: demof-slot-mock1-03
+    primary_task_statement_id: demof-ts-3
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: >
+      While processing a multi-book checkout inquiry, Cedarbrook's API call returns `stop_reason`
+      set to `tool_use` alongside a single `lookup_loan_balance` block. What should the lending
+      harness do next?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/handling-stop-reasons"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_2_stop_reason_branching
+    status: active
+    options:
+      - option_id: opt_dm3n8c4v
+        text_markdown: >
+          Show the raw `tool_use` JSON directly to the branch clerk and close the desk loop.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_dm3x2k7m
+        text_markdown: >
+          Drop the assistant turn from conversation history, skip ID matching, and open a fresh
+          single-turn chat pasting in the balance.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_dm3f6p9w
+        text_markdown: >
+          Run `lookup_loan_balance` in your harness and send the assistant turn plus a matching
+          `tool_result` user message.
+        distractor_flaw_type: null
+      - option_id: opt_dm3q4r5b
+        text_markdown: >
+          Wait five seconds for the Claude API server to run `lookup_loan_balance` remotely and
+          stream back the patron's loan count.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_dm3f6p9w
+      per_option_rationales:
+        opt_dm3n8c4v: "A stop_reason of tool_use means Claude expects tool execution, not a finished answer for the clerk."
+        opt_dm3x2k7m: "Dropping the assistant turn breaks tool_use_id continuity and loses prior conversation context."
+        opt_dm3f6p9w: "On tool_use, execute the requested tool locally, preserve the assistant reply, send matching tool_result blocks, and continue the loop."
+        opt_dm3q4r5b: "User-defined library tools execute inside your own harness, not on Anthropic's servers."
+      explanation_summary: >
+        Cedarbrook's circulation harness executes `lookup_loan_balance` locally on `tool_use` and
+        resends the assistant reply paired with the patron's balance result.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/handling-stop-reasons"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-04
+    content_version: 1
+    slot_id: demof-slot-mock1-04
+    primary_task_statement_id: demof-ts-4
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: >
+      A youth cardholder already holds five active graphic novels, reaching the youth quota, and
+      requests a sixth volume at the desk. How should the checkout service enforce the limit?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/handle-tool-calls"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_2_loan_rules
+    status: active
+    options:
+      - option_id: opt_dm4v7k3p
+        text_markdown: >
+          Repeat the five-book youth limit twice in bold uppercase inside the system prompt, skip
+          tool validation, and rely on model compliance.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_dm4m2r8c
+        text_markdown: >
+          Return an empty JSON object without an error flag so the desk stays quiet.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_dm4h9w5n
+        text_markdown: >
+          Spin up three independent quota-review subagents to debate whether a sixth graphic novel
+          should bypass the branch rule.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_dm4j5q6x
+        text_markdown: >
+          Block the sixth loan in tool code and return a `tool_result` with `is_error` set to
+          `true` stating the five-book cap.
+        distractor_flaw_type: null
+    answer_key:
+      correct_option_id: opt_dm4j5q6x
+      per_option_rationales:
+        opt_dm4v7k3p: "Prompt emphasis alone cannot enforce numeric borrowing quotas reliably on every request."
+        opt_dm4m2r8c: "Omitting is_error: true makes an empty result look successful instead of surfacing the quota block."
+        opt_dm4h9w5n: "Multi-agent debates add latency and cost for a straightforward integer comparison in server code."
+        opt_dm4j5q6x: "Enforcing the five-book quota in tool code and returning is_error: true gives Claude clear grounds to explain the block."
+      explanation_summary: >
+        Enforce numeric borrowing caps in server tool code and return a matching tool_result with
+        is_error: true explaining why the loan was blocked.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/handle-tool-calls"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-05
+    content_version: 1
+    slot_id: demof-slot-mock1-05
+    primary_task_statement_id: demof-ts-5
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: >
+      A reserved copy of an architectural atlas sits unclaimed on Maple Street's hold shelf past
+      its seven-day pickup window while two other patrons wait in line. What should the nightly
+      hold-queue tool perform?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "agent-sdk/agent-loop"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_3_hold_queue
+    status: active
+    options:
+      - option_id: opt_dm5c3n9v
+        text_markdown: >
+          Expire the unclaimed hold and assign the atlas to the next waiting patron with a fresh
+          seven-day pickup notice.
+        distractor_flaw_type: null
+      - option_id: opt_dm5r8p4k
+        text_markdown: >
+          Keep the unclaimed atlas locked on the shelf indefinitely, skip expiration checks, and
+          await an automated patron email reply.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+      - option_id: opt_dm5w6x2q
+        text_markdown: >
+          Move the atlas to the open browsing cart without checking the hold list.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_dm5b4t7m
+        text_markdown: >
+          Delete remaining hold records for that title so staff rebuild the reservation queue on
+          paper the next morning.
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_dm5c3n9v
+      per_option_rationales:
+        opt_dm5c3n9v: "Expiring the overdue hold and advancing the copy to the next waiting patron keeps queue order fair."
+        opt_dm5r8p4k: "Holding an unclaimed copy indefinitely starves waiting patrons and breaks the seven-day pickup policy."
+        opt_dm5w6x2q: "Reshelving to open browsing skips patrons who are actively waiting in the hold queue."
+        opt_dm5b4t7m: "Deleting remaining holds wipes out queue timestamps and forces manual reconstruction."
+      explanation_summary: >
+        Expire unclaimed holds at the seven-day cutoff and immediately assign the copy to the next
+        patron in first-in-first-out queue order.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "agent-sdk/agent-loop"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-06
+    content_version: 1
+    slot_id: demof-slot-mock1-06
+    primary_task_statement_id: demof-ts-6
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: >
+      A Riverview branch patron requests a botanical field guide available at the Westside branch
+      before the afternoon bookmobile run leaves. How should the interlibrary transfer tool handle
+      the request?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "agent-sdk/overview"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_3_hold_queue
+    status: active
+    options:
+      - option_id: opt_dm6k7m3w
+        text_markdown: >
+          Leave the Westside copy shelf-available, skip transit locking, and wait until the driver
+          scans it at the Riverview unloading bay.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_dm6x5v8n
+        text_markdown: >
+          Reserve the Westside copy in transit status with a crate barcode slip and log the
+          Riverview pickup desk window.
+        distractor_flaw_type: null
+      - option_id: opt_dm6q9h2r
+        text_markdown: >
+          Duplicate the catalog record under a temporary ISBN at Riverview before shipping.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_dm6p4c6b
+        text_markdown: >
+          Charge the botanical guide to the bookmobile driver's personal library card until the
+          crate reaches Riverview the next day.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+    answer_key:
+      correct_option_id: opt_dm6x5v8n
+      per_option_rationales:
+        opt_dm6k7m3w: "Leaving the copy shelf-available lets walk-in borrowers check out the book before dispatch."
+        opt_dm6x5v8n: "Locking the copy in transit with a crate barcode slip and destination desk keeps branch inventory traceable."
+        opt_dm6q9h2r: "Creating duplicate ISBN rows pollutes catalog search and confuses physical copy counts."
+        opt_dm6p4c6b: "Charging transit items to a driver's personal card mixes operational logistics with patron loans."
+      explanation_summary: >
+        Reserve the source branch copy in transit status, generate a crate barcode slip, and log
+        the target desk and bookmobile dispatch window.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "agent-sdk/overview"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-07
+    content_version: 1
+    slot_id: demof-slot-mock1-07
+    primary_task_statement_id: demof-ts-7
+    secondary_task_statement_ids: []
+    difficulty: architectural
+    stem_markdown: >
+      A patron disputes a thirty-five-dollar rain-damaged hardcover charge, which exceeds the
+      twenty-dollar counter waiver cap. What should Cedarbrook's escalation tool hand off to the
+      senior branch librarian?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "anthropic-research/building-effective-agents"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_4_return_audit
+    status: active
+    options:
+      - option_id: opt_dm7r3w9k
+        text_markdown: >
+          Approve the thirty-five-dollar waiver in tool code, skip librarian escalation, and email
+          a weekly summary count of large waivers.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_dm7n6j4p
+        text_markdown: >
+          Forward the raw unedited chat transcript so the senior librarian manually re-checks the
+          patron card and barcode ledger.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_dm7t8v2c
+        text_markdown: >
+          Send a structured packet with the verified card ID plus book barcode and fee total and
+          damage note for desk review.
+        distractor_flaw_type: null
+      - option_id: opt_dm7f5m7x
+        text_markdown: >
+          Send a bare `waiver_blocked` flag so staff look up details at the counter.
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_dm7t8v2c
+      per_option_rationales:
+        opt_dm7r3w9k: "Auto-approving a thirty-five-dollar waiver bypasses the twenty-dollar branch escalation cap."
+        opt_dm7n6j4p: "Dumping raw transcripts forces senior librarians to dig for basic IDs and fee figures."
+        opt_dm7t8v2c: "A structured handoff packet gives the librarian verified IDs, fee amount, damage note, and recommended action right away."
+        opt_dm7f5m7x: "Sending a bare boolean omits the patron and book context needed to resolve the dispute."
+      explanation_summary: >
+        Escalate fee waivers above the twenty-dollar counter cap with a structured handoff packet
+        containing verified IDs, fee total, damage summary, and recommended action.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "anthropic-research/building-effective-agents"
+          scope_constraint: standard
+
+  - item_id: demof-q-mock1-08
+    content_version: 1
+    slot_id: demof-slot-mock1-08
+    primary_task_statement_id: demof-ts-8
+    secondary_task_statement_ids: []
+    difficulty: architectural
+    stem_markdown: >
+      During the morning drop-box audit at Oakridge, one returned hardcover has a torn spine
+      barcode that fails optical scanning while three patrons hold active loans for that title.
+      How should the return-audit tool handle that book?
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "agent-sdk/agent-loop"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_4_return_audit
+    status: active
+    options:
+      - option_id: opt_dm8w4p6n
+        text_markdown: >
+          Close the oldest active loan for that title so the morning drop-box tally matches.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_dm8k9x3r
+        text_markdown: >
+          Ask Claude to guess which borrower lives closest to Oakridge, skip barcode checks, and
+          clear that patron's loan record first.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_dm8c2v8j
+        text_markdown: >
+          Ignore the torn-barcode hardcover during morning intake and wait for the annual winter
+          shelf count to reconcile missing labels.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+      - option_id: opt_dm8q7m5t
+        text_markdown: >
+          Leave the three patron loans untouched while logging an unreadable-barcode exception and
+          routing the copy to desk inspection.
+        distractor_flaw_type: null
+    answer_key:
+      correct_option_id: opt_dm8q7m5t
+      per_option_rationales:
+        opt_dm8w4p6n: "Closing the oldest loan by guesswork risks clearing the wrong patron's account while leaving another borrower billed."
+        opt_dm8k9x3r: "Guessing borrower identity from branch proximity produces unreliable loan records."
+        opt_dm8c2v8j: "Ignoring the returned copy leaves the patron accumulating overdue charges until winter."
+        opt_dm8q7m5t: "Logging a structured audit exception and routing the physical copy to desk inspection avoids corrupting patron loan ledgers."
+      explanation_summary: >
+        When a drop-box book has an unreadable barcode, never guess which loan to close; log an
+        audit exception and route the physical copy for staff inspection.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "agent-sdk/agent-loop"
+          scope_constraint: standard

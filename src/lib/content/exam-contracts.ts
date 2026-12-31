@@ -1,0 +1,1693 @@
+import {
+  isTestExamEnvironment,
+  normalizeExamCode,
+  type ExamCode,
+  type ReservedEntityIdPrefix,
+  type ReservedWidgetIdPrefix,
+} from './exam-registry';
+import {
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+  EXAM_GUIDE_V1_2_PDF_URL,
+} from '../lesson/official-urls';
+import {
+  CURATED_CORPUS_MANIFEST,
+  type CuratedDocEntry,
+  type ProductArea,
+} from '../pinecone/corpus-manifest';
+
+/**
+ * Server-only versioned Exam contracts keyed by `(examCode, guideVersion)`.
+ *
+ * Stored outside authored content hashes (`content_sha256`) so contract updates
+ * never invalidate existing approvals and older guide versions stay readable for
+ * pinned releases (ADR-0004, ADR-0010).
+ *
+ * SERVER-ONLY MODULE: Do NOT import at runtime from any `'use client'` file or
+ * shared browser helper. Isolation is enforced statically by
+ * `tests/content/client-contract-import-guard.test.ts` rather than Next.js's
+ * `server-only` package so `tsx`-executed CLI scripts (`pnpm content:cli`) run cleanly.
+ */
+
+export interface ExamGuideMetadata {
+  readonly version: string;
+  readonly url: string;
+  readonly docSlug: string;
+  /** ISO YYYY-MM-DD logistics/guide check date (distinct from corpus docVersion and guide-differences file dates). */
+  readonly checkedDate: string;
+}
+
+export interface ExamContractDomain {
+  readonly domainId: string;
+  /**
+   * Short display code (e.g., `'D1'`). Always present on registered contracts (`RegisteredExamContractDomain`).
+   */
+  readonly code?: string;
+  readonly title: string;
+  readonly weightPercent: number;
+  readonly plainLabel: string;
+  readonly displayOrder: number;
+  /**
+   * Planned Topic count for this domain in the exam contract. Always present on registered contracts (`RegisteredExamContractDomain`).
+   */
+  readonly plannedTopicCount?: number;
+  readonly taskStatementRange?: string;
+}
+
+export interface RegisteredExamContractDomain extends ExamContractDomain {
+  readonly code: string;
+  readonly plannedTopicCount: number;
+}
+
+export interface ExamContractPlannedMock {
+  readonly formId: string;
+  readonly stableFormId: string;
+  readonly title: string;
+  readonly timeLimitSeconds: number;
+  readonly scenarioCount: number;
+  readonly itemCount: number;
+  readonly displayOrder: number;
+  readonly description: string;
+}
+
+export interface ExamContractTaskStatement {
+  readonly taskStatementId: string;
+  readonly domainId: string;
+  readonly title: string;
+  /** Optional/omitted for `ccar-f`; required non-empty single-line plain description for non-`ccar-f` exams. */
+  readonly learner_label?: string;
+  readonly displayOrder: number;
+  readonly isV12Addition?: boolean;
+}
+
+export interface ExamInventoryCounts {
+  readonly examDomains: number;
+  readonly taskStatements: number;
+  readonly topics: number;
+  readonly lessons: number;
+  readonly topicTests: number;
+  readonly topicTestItems: number;
+  readonly requiredMidEndSplitTopicIds: readonly string[];
+}
+
+export interface ExamCognitiveMix {
+  /** Basic / foundational recall & comprehension share (e.g., 0.20 = 20%). */
+  readonly foundational: number;
+  /** Applied problem-solving share (e.g., 0.50 = 50%). */
+  readonly applied: number;
+  /** Design / architectural reasoning share (e.g., 0.30 = 30%). */
+  readonly architectural: number;
+}
+
+export interface LegacyCcarFGuessingCap {
+  readonly kind: 'legacy_ccar_f';
+  /** Fixed max correct per Topic Test form (3). */
+  readonly topicTestMaxCorrect: number;
+  /** Fixed max correct per canonical-size Mock Exam form (20). */
+  readonly mockExamMaxCorrect: number;
+  /** Canonical Mock Exam item count at which `mockExamMaxCorrect` applies (60). */
+  readonly mockExamCanonicalItems: number;
+  /** Max guessing rate on smaller Mock Exam forms (`20 / 60`). */
+  readonly mockExamSmallerFormMaxRate: number;
+  /** Bank-total and Lesson-set max guessing rate (`0.35`). */
+  readonly bankAndLessonSetMaxRate: number;
+}
+
+export interface RateBasedGuessingCap {
+  readonly kind: 'rate_based';
+  /** Single-answer cap per form as a rate (`0.30`), rounded up (`Math.ceil`). */
+  readonly singleAnswerFormMaxRate: number;
+  readonly singleAnswerFormRounding: 'ceil';
+  /** Single-answer bank/Lesson-set max rate (`0.30`). */
+  readonly singleAnswerBankMaxRate: number;
+  /** Multiple-response cap (`1.2 * average luck`, rounded up) when `mockShape.allowsMultipleResponse` is true. */
+  readonly multipleResponseCap: {
+    readonly averageLuckMultiplier: number;
+    readonly rounding: 'ceil';
+  } | null;
+}
+
+export type ExamGuessingCap = LegacyCcarFGuessingCap | RateBasedGuessingCap;
+
+export interface ExamMockShape {
+  readonly mockExams: number;
+  readonly questionsPerMock: number;
+  readonly scoredQuestionsPerMock: number;
+  readonly timeLimitMinutes: number;
+  readonly passMark: number;
+  readonly maxScaledScore: number;
+  readonly scenariosEnabled: boolean;
+  readonly scenariosPerMock: number | null;
+  readonly itemsPerScenario: number | null;
+  readonly totalMockItems: number;
+  readonly domainSplit: Readonly<Record<string, number>>;
+  readonly allowsMultipleResponse: boolean;
+  readonly requiredTaskStatementsPerMock: readonly string[];
+}
+
+export interface ExamContentScannerPattern {
+  readonly ruleId: string;
+  readonly reason: string;
+  readonly pattern: RegExp;
+}
+
+export interface ExamExcludedUrlSubtreeRule {
+  readonly ruleId: string;
+  readonly description: string;
+  readonly pattern: RegExp;
+}
+
+export interface ExamAboutExclusionItem {
+  readonly id: string;
+  readonly category: 'exam_guide_sec17' | 'app_v1_scope';
+  readonly title: string;
+  readonly reference: string;
+  readonly summary: string;
+}
+
+export interface ExamOffLimitsPolicy {
+  readonly requireNonEmptySyllabusOutOfScopeRules: boolean;
+  readonly showsNotOnExamSection: boolean;
+  readonly contentScannerPatterns: readonly ExamContentScannerPattern[];
+  readonly excludedUrlSubtreeRules: readonly ExamExcludedUrlSubtreeRule[];
+  readonly aboutExamExclusions: readonly ExamAboutExclusionItem[];
+}
+
+export interface ExamGoldenRetrievalQuery {
+  readonly id: string;
+  readonly query: string;
+  readonly category: string;
+  readonly examDomain?: string;
+  readonly productArea?: ProductArea;
+  readonly symbols?: readonly string[];
+  readonly expectedDocSlugs: readonly string[];
+  readonly expectedTerm?: string;
+  readonly expectedSectionKeys?: readonly string[];
+  readonly taskStatements?: readonly string[];
+  readonly isMixedTopic?: boolean;
+}
+
+export interface ExamWordPatternSpec {
+  readonly word: string;
+  readonly pattern: RegExp;
+}
+
+export interface ExamContract {
+  readonly examCode: ExamCode;
+  readonly guideVersion: string;
+  readonly aliases: readonly string[];
+  readonly idPrefix: ReservedEntityIdPrefix | null;
+  readonly widgetPrefix: ReservedWidgetIdPrefix | null;
+  readonly liveRowId: number;
+  readonly fullName: string;
+  readonly shortName: string;
+  readonly blueprintLabel: string;
+  /**
+   * Fallback course summary used when the release `courses.summary` is empty (#213).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly courseSummary?: string;
+  readonly prerequisiteExamCode: ExamCode | null;
+  readonly guestLessonId: string;
+  readonly guide: ExamGuideMetadata;
+  readonly examDomains: readonly ExamContractDomain[];
+  readonly taskStatements: readonly ExamContractTaskStatement[];
+  readonly inventory: ExamInventoryCounts;
+  readonly mockShape: ExamMockShape;
+  /**
+   * Planned Mock Exam slots (populated for Architect Foundations; empty for flat-mock exams) (#213).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly plannedMocks?: readonly ExamContractPlannedMock[];
+  /**
+   * Stable/form IDs treated as optional cold-baseline practice mocks (`['mock-exam-1']` for Architect Foundations; `[]` for flat-mock exams) (#213).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly coldBaselineFormIds?: readonly string[];
+  readonly feeUsd: number;
+  readonly cognitiveMix: ExamCognitiveMix;
+  readonly minGradedItemsPerTaskStatement: number;
+  readonly guessingCap: ExamGuessingCap;
+  readonly offLimitsPolicy: ExamOffLimitsPolicy;
+  readonly allowedDocSlugs: readonly string[];
+  /**
+   * Per-exam curated corpus manifest reconciled with `allowedDocSlugs` (#211).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly corpusManifest?: readonly CuratedDocEntry[];
+  /**
+   * Per-exam word pattern specs enforced by `evaluateLessonExamWords` and learner copy checks (#211).
+   * Always present on registered contracts (`RegisteredExamContract`).
+   */
+  readonly examWordPatterns?: readonly ExamWordPatternSpec[];
+  /** Integer count only — sample-question fingerprint values always stay in the private repo. */
+  readonly sampleFingerprintCount: number;
+  readonly goldenRetrievalQueries: readonly ExamGoldenRetrievalQuery[];
+  readonly testOnly: boolean;
+}
+
+/**
+ * Immutable registered Exam contract returned by `getExamContract`, `getDefaultCcarFContract`,
+ * `listProductionExamContracts`, and `listRegisteredExamContracts`. Guarantees non-optional
+ * `corpusManifest` (reconciled with `allowedDocSlugs`) and `examWordPatterns`.
+ */
+export interface RegisteredExamContract extends ExamContract {
+  readonly courseSummary: string;
+  readonly examDomains: readonly RegisteredExamContractDomain[];
+  readonly plannedMocks: readonly ExamContractPlannedMock[];
+  readonly coldBaselineFormIds: readonly string[];
+  readonly corpusManifest: readonly CuratedDocEntry[];
+  readonly examWordPatterns: readonly ExamWordPatternSpec[];
+}
+
+export class UnknownExamContractError extends Error {
+  readonly examCode: string;
+  readonly guideVersion: string;
+
+  constructor(examCode: string, guideVersion: string) {
+    super(`Unknown exam contract for (${examCode}, ${guideVersion})`);
+    this.name = 'UnknownExamContractError';
+    this.examCode = examCode;
+    this.guideVersion = guideVersion;
+  }
+}
+
+export const CCAR_F_EXAM_WORD_PATTERNS: readonly ExamWordPatternSpec[] = [
+  { word: 'deterministic', pattern: /\b(?:non)?deterministic(?:ally)?\b/gi },
+  { word: 'probabilistic', pattern: /\b(?:non)?probabilistic(?:ally)?\b/gi },
+  { word: 'orthogonal', pattern: /\borthogonal(?:ly)?\b/gi },
+  { word: 'brittle', pattern: /\bbrittle(?:ness)?\b/gi },
+  { word: 'DAG', pattern: /\bDAGs?\b/g },
+] as const;
+
+const DEMO_F_CORPUS_MANIFEST: readonly CuratedDocEntry[] = [
+  {
+    docSlug: 'exam-guide/demo-f-v1.0',
+    docTitle: 'Claude Certified Demo – Foundations Exam Guide (v1.0)',
+    sourceUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
+    canonicalUrl: DEMO_F_EXAM_GUIDE_PDF_URL,
+    sourcePortal: 'exam_guide',
+    examDomains: [
+      'demof-d1',
+      'demof-d2',
+      'demof-d3',
+      'demof-d4',
+      'demof-d5',
+      'demof-d6',
+      'demof-d7',
+      'demof-d8',
+    ],
+    taskStatements: [
+      'demof-ts-1',
+      'demof-ts-2',
+      'demof-ts-3',
+      'demof-ts-4',
+      'demof-ts-5',
+      'demof-ts-6',
+      'demof-ts-7',
+      'demof-ts-8',
+    ],
+    productArea: 'exam-guide',
+    scopeStatus: 'core',
+    kind: 'exam_guide_pdf',
+  },
+  {
+    docSlug: 'agent-sdk/agent-loop',
+    docTitle: 'Claude Agent SDK — The Agent Loop',
+    sourceUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop.md',
+    canonicalUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop',
+    sourcePortal: 'code_docs',
+    examDomains: ['demof-d3'],
+    taskStatements: ['demof-ts-3'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'agent-sdk/overview',
+    docTitle: 'Claude Agent SDK — Overview',
+    sourceUrl: 'https://code.claude.com/docs/en/agent-sdk/overview.md',
+    canonicalUrl: 'https://code.claude.com/docs/en/agent-sdk/overview',
+    sourcePortal: 'code_docs',
+    examDomains: ['demof-d3'],
+    taskStatements: ['demof-ts-3'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'anthropic-research/building-effective-agents',
+    docTitle: 'Anthropic Research — Building Effective Agents',
+    sourceUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    canonicalUrl: 'https://www.anthropic.com/research/building-effective-agents',
+    sourcePortal: 'anthropic_research',
+    examDomains: ['demof-d3'],
+    taskStatements: ['demof-ts-3'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'core',
+    kind: 'html_article',
+  },
+  {
+    docSlug: 'platform/handle-tool-calls',
+    docTitle: 'Claude API — Handle Tool Calls and Errors',
+    sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+    sourcePortal: 'platform_docs',
+    examDomains: ['demof-d1'],
+    taskStatements: ['demof-ts-1'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/handling-stop-reasons',
+    docTitle: 'Claude API — Handling Stop Reasons',
+    sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+    sourcePortal: 'platform_docs',
+    examDomains: ['demof-d1', 'demof-d3'],
+    taskStatements: ['demof-ts-1', 'demof-ts-3'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+  {
+    docSlug: 'platform/how-tool-use-works',
+    docTitle: 'Claude API — How to Implement Tool Use',
+    sourceUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works.md',
+    canonicalUrl: 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+    sourcePortal: 'platform_docs',
+    examDomains: ['demof-d2'],
+    taskStatements: ['demof-ts-2'],
+    productArea: 'anthropic-api',
+    scopeStatus: 'core',
+    kind: 'markdown',
+  },
+] as const;
+
+const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> = {
+  examCode: 'ccar-f',
+  guideVersion: '1.2',
+  aliases: ['CCA-F', 'CCAR-F', 'ccar-f-v1.2'],
+  idPrefix: null,
+  widgetPrefix: null,
+  liveRowId: 1,
+  fullName: 'Claude Certified Architect – Foundations',
+  shortName: 'Architect – Foundations',
+  blueprintLabel: 'CCAR-F v1.2',
+  courseSummary: 'Interactive preparation course covering all five exam areas.',
+  prerequisiteExamCode: null,
+  guestLessonId: 'topic-1-1-lesson-1',
+  guide: {
+    version: '1.2',
+    url: EXAM_GUIDE_V1_2_PDF_URL,
+    docSlug: 'exam-guide/ccar-f-v1.2',
+    checkedDate: '2026-12-27',
+  },
+  examDomains: [
+    {
+      domainId: 'd1',
+      code: 'D1',
+      title: 'Agentic Architecture & Orchestration',
+      weightPercent: 27,
+      plainLabel: 'How agents work, alone and in teams',
+      displayOrder: 1,
+      plannedTopicCount: 4,
+      taskStatementRange: '1.1–1.7',
+    },
+    {
+      domainId: 'd2',
+      code: 'D2',
+      title: 'Tool Design & MCP Integration',
+      weightPercent: 18,
+      plainLabel: 'Giving Claude tools it can use without mistakes',
+      displayOrder: 2,
+      plannedTopicCount: 4,
+      taskStatementRange: '2.1–2.5',
+    },
+    {
+      domainId: 'd3',
+      code: 'D3',
+      title: 'Claude Code Configuration & Workflows',
+      weightPercent: 20,
+      plainLabel: 'Setting up Claude Code for a real project',
+      displayOrder: 3,
+      plannedTopicCount: 4,
+      taskStatementRange: '3.1–3.6',
+    },
+    {
+      domainId: 'd4',
+      code: 'D4',
+      title: 'Prompt Engineering & Structured Output',
+      weightPercent: 20,
+      plainLabel: 'Asking clearly and getting answers you can use',
+      displayOrder: 4,
+      plannedTopicCount: 4,
+      taskStatementRange: '4.1–4.6',
+    },
+    {
+      domainId: 'd5',
+      code: 'D5',
+      title: 'Context Management & Reliability',
+      weightPercent: 15,
+      plainLabel: 'Keeping long tasks on track',
+      displayOrder: 5,
+      plannedTopicCount: 3,
+      taskStatementRange: '5.1–5.6',
+    },
+  ],
+  taskStatements: [
+    // Domain 1 — Agentic Architecture & Orchestration (27%)
+    {
+      taskStatementId: '1.1',
+      domainId: 'd1',
+      title: 'Design and implement agentic loops for autonomous task execution',
+      displayOrder: 1,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '1.2',
+      domainId: 'd1',
+      title: 'Orchestrate multi-agent systems with coordinator-subagent patterns',
+      displayOrder: 2,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '1.3',
+      domainId: 'd1',
+      title: 'Configure subagent invocation, context passing, and spawning',
+      displayOrder: 3,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '1.4',
+      domainId: 'd1',
+      title: 'Implement multi-step workflows with enforcement and handoff patterns',
+      displayOrder: 4,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '1.5',
+      domainId: 'd1',
+      title: 'Apply Agent SDK hooks for tool call interception and data normalization',
+      displayOrder: 5,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '1.6',
+      domainId: 'd1',
+      title: 'Design task decomposition strategies for complex workflows',
+      displayOrder: 6,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '1.7',
+      domainId: 'd1',
+      title: 'Manage session state, resumption, and forking',
+      displayOrder: 7,
+      isV12Addition: false,
+    },
+    // Domain 2 — Tool Design & MCP Integration (18%)
+    {
+      taskStatementId: '2.1',
+      domainId: 'd2',
+      title: 'Design effective tool interfaces with clear descriptions and boundaries',
+      displayOrder: 8,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '2.2',
+      domainId: 'd2',
+      title: 'Implement structured error responses for MCP tools',
+      displayOrder: 9,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '2.3',
+      domainId: 'd2',
+      title: 'Distribute tools appropriately across agents and configure tool choice',
+      displayOrder: 10,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '2.4',
+      domainId: 'd2',
+      title: 'Integrate MCP servers into Claude Code and agent workflows',
+      displayOrder: 11,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '2.5',
+      domainId: 'd2',
+      title: 'Select and apply built-in tools effectively',
+      displayOrder: 12,
+      isV12Addition: false,
+    },
+    // Domain 3 — Claude Code Configuration & Workflows (20%)
+    {
+      taskStatementId: '3.1',
+      domainId: 'd3',
+      title: 'Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization',
+      displayOrder: 13,
+      isV12Addition: true,
+    },
+    {
+      taskStatementId: '3.2',
+      domainId: 'd3',
+      title: 'Create and configure custom slash commands and skills',
+      displayOrder: 14,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '3.3',
+      domainId: 'd3',
+      title: 'Apply path-specific rules for conditional convention loading',
+      displayOrder: 15,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '3.4',
+      domainId: 'd3',
+      title: 'Determine when to use Plan Mode versus direct execution',
+      displayOrder: 16,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '3.5',
+      domainId: 'd3',
+      title: 'Apply iterative refinement techniques for progressive improvement',
+      displayOrder: 17,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '3.6',
+      domainId: 'd3',
+      title: 'Integrate Claude Code into CI/CD pipelines and automated code review',
+      displayOrder: 18,
+      isV12Addition: true,
+    },
+    // Domain 4 — Prompt Engineering & Structured Output (20%)
+    {
+      taskStatementId: '4.1',
+      domainId: 'd4',
+      title: 'Design prompts with explicit criteria to improve precision and reduce false positives',
+      displayOrder: 19,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '4.2',
+      domainId: 'd4',
+      title: 'Apply few-shot prompting to improve output consistency and quality',
+      displayOrder: 20,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '4.3',
+      domainId: 'd4',
+      title: 'Enforce structured output using tool use and JSON schemas',
+      displayOrder: 21,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '4.4',
+      domainId: 'd4',
+      title: 'Implement validation, retry, and feedback loops for extraction quality',
+      displayOrder: 22,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '4.5',
+      domainId: 'd4',
+      title: 'Design efficient batch processing strategies',
+      displayOrder: 23,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '4.6',
+      domainId: 'd4',
+      title: 'Design multi-instance and multi-pass review architectures',
+      displayOrder: 24,
+      isV12Addition: false,
+    },
+    // Domain 5 — Context Management & Reliability (15%)
+    {
+      taskStatementId: '5.1',
+      domainId: 'd5',
+      title: 'Manage conversation context to preserve critical information across long interactions',
+      displayOrder: 25,
+      isV12Addition: true,
+    },
+    {
+      taskStatementId: '5.2',
+      domainId: 'd5',
+      title: 'Design effective escalation and ambiguity resolution patterns',
+      displayOrder: 26,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '5.3',
+      domainId: 'd5',
+      title: 'Implement error propagation strategies across multi-agent systems',
+      displayOrder: 27,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '5.4',
+      domainId: 'd5',
+      title: 'Manage context effectively in large codebase exploration',
+      displayOrder: 28,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '5.5',
+      domainId: 'd5',
+      title: 'Design human review workflows and confidence calibration',
+      displayOrder: 29,
+      isV12Addition: false,
+    },
+    {
+      taskStatementId: '5.6',
+      domainId: 'd5',
+      title: 'Preserve information provenance and handle uncertainty in multi-source synthesis',
+      displayOrder: 30,
+      isV12Addition: false,
+    },
+  ],
+  inventory: {
+    examDomains: 5,
+    taskStatements: 30,
+    topics: 19,
+    lessons: 38,
+    topicTests: 22,
+    topicTestItems: 162,
+    requiredMidEndSplitTopicIds: ['topic-1-2', 'topic-3-1', 'topic-4-2'],
+  },
+  mockShape: {
+    mockExams: 4,
+    questionsPerMock: 60,
+    scoredQuestionsPerMock: 60,
+    timeLimitMinutes: 120,
+    passMark: 720,
+    maxScaledScore: 1000,
+    scenariosEnabled: true,
+    scenariosPerMock: 4,
+    itemsPerScenario: 15,
+    totalMockItems: 240,
+    domainSplit: {
+      d1: 16,
+      d2: 11,
+      d3: 12,
+      d4: 12,
+      d5: 9,
+    },
+    allowsMultipleResponse: false,
+    requiredTaskStatementsPerMock: ['3.1', '3.6', '5.1'],
+  },
+  plannedMocks: [
+    {
+      formId: 'mock-exam-1',
+      stableFormId: 'mock-exam-1',
+      title: 'Mock exam 1',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 1,
+      description:
+        'Optional baseline or full-length timed mock exam across 4 enterprise scenarios.',
+    },
+    {
+      formId: 'mock-exam-2',
+      stableFormId: 'mock-exam-2',
+      title: 'Mock exam 2',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 2,
+      description:
+        'Original 60-question, 120-minute mock exam without the Tutor across 4 enterprise scenarios.',
+    },
+    {
+      formId: 'mock-exam-3',
+      stableFormId: 'mock-exam-3',
+      title: 'Mock exam 3',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 3,
+      description:
+        'Original 60-question, 120-minute mock exam without the Tutor covering all 5 exam areas.',
+    },
+    {
+      formId: 'mock-exam-4',
+      stableFormId: 'mock-exam-4',
+      title: 'Mock exam 4',
+      timeLimitSeconds: 7200,
+      scenarioCount: 4,
+      itemCount: 60,
+      displayOrder: 4,
+      description:
+        'Final full-length mock exam without the Tutor covering all 30 exam objectives.',
+    },
+  ],
+  coldBaselineFormIds: ['mock-exam-1'],
+  feeUsd: 125,
+  cognitiveMix: {
+    foundational: 0.2,
+    applied: 0.5,
+    architectural: 0.3,
+  },
+  minGradedItemsPerTaskStatement: 4,
+  guessingCap: {
+    kind: 'legacy_ccar_f',
+    topicTestMaxCorrect: 3,
+    mockExamMaxCorrect: 20,
+    mockExamCanonicalItems: 60,
+    mockExamSmallerFormMaxRate: 20 / 60,
+    bankAndLessonSetMaxRate: 0.35,
+  },
+  offLimitsPolicy: {
+    requireNonEmptySyllabusOutOfScopeRules: true,
+    showsNotOnExamSection: true,
+    contentScannerPatterns: [
+      {
+        ruleId: 'sec17_third_party_cloud_providers',
+        reason: 'Third-party cloud deployment providers (Amazon Bedrock, Google Vertex AI, Azure AI Foundry) are excluded by CCAR-F v1.2 §17',
+        pattern:
+          /\b(?:amazon\s+bedrock|aws\s+bedrock|google\s+vertex(?:\s+ai)?|vertex\s+ai|azure\s+ai\s+foundry|microsoft\s+foundry|azure\s+openai)\b/i,
+      },
+      {
+        ruleId: 'sec17_voice_and_audio',
+        reason: 'Claude Code Voice and audio/voice dictation modalities are excluded by CCAR-F v1.2 §17',
+        pattern: /\b(?:claude\s+code\s+voice|voice\s+dictation|voice\s+mode)\b/i,
+      },
+      {
+        ruleId: 'sec17_admin_enterprise_iam_sso_billing',
+        reason: 'Enterprise SSO/SAML/SCIM, ZDR, billing arithmetic, and rate-limit pricing math are excluded by CCAR-F v1.2 §17',
+        pattern:
+          /\b(?:enterprise\s+sso|saml(?:\s*2(?:\.0)?)?|scim|zero\s+data\s+retention|billing\s+math|rate[- ]limit\s+math|token\s+pricing\s+calculation)\b/i,
+      },
+      {
+        ruleId: 'sec17_non_ccaf_exams',
+        reason: 'Non-CCA-F certifications (CCAR-P / Practitioner) are excluded by CCAR-F v1.2 §17',
+        pattern: /\b(?:ccar-p|claude\s+certified\s+architect\s*[-–—]\s*practitioner)\b/i,
+      },
+      {
+        ruleId: 'sec17_streaming_and_sse',
+        reason: 'Low-level Messages API streaming and SSE transport protocols are excluded by CCAR-F v1.2 §17',
+        pattern:
+          /\b(?:text\/event-stream|content_block_delta|message_delta|sse\s+streaming|messages\s+api\s+streaming)\b/i,
+      },
+      {
+        ruleId: 'sec17_vision_multimodal_computer_use',
+        reason: 'Vision APIs, image/PDF pixel upload, Files API, and Computer Use are excluded by CCAR-F v1.2 §17',
+        pattern:
+          /\b(?:computer_use|computer\s+use\s+tool|image_block|vision\s+api|files\s+api)\b/i,
+      },
+      {
+        ruleId: 'sec17_embeddings_and_finetuning',
+        reason: 'Fine-tuning, embedding models, and vector database setup are excluded by CCAR-F v1.2 §17',
+        pattern:
+          /\b(?:fine[- ]tuning|finetuning|vector\s+database|embedding\s+model|text\s+embeddings)\b/i,
+      },
+      {
+        ruleId: 'sec17_oauth_and_mcp_hosting',
+        reason: 'OAuth server flows and remote MCP server hosting infrastructure are excluded by CCAR-F v1.2 §17',
+        pattern:
+          /\b(?:oauth(?:\s*2(?:\.0)?)?|remote\s+mcp\s+(?:server\s+)?hosting|mcp\s+server\s+hosting)\b/i,
+      },
+    ],
+    excludedUrlSubtreeRules: [
+      {
+        ruleId: 'sec17_third_party_cloud_providers',
+        description: 'Third-party cloud deployment providers (Bedrock, Vertex AI, Microsoft Foundry, Azure)',
+        pattern:
+          /(?:^|\/)(?:amazon-bedrock|aws-bedrock|bedrock|google-vertex(?:-ai)?|vertex-ai|microsoft-foundry|azure(?:-ai)?|third-party)(?:\/|\.md|$)/i,
+      },
+      {
+        ruleId: 'sec17_voice_and_audio',
+        description: 'Voice dictation and audio modality docs',
+        pattern: /(?:^|\/)(?:voice|voice-dictation|voice-mode|audio)(?:\/|\.md|$)/i,
+      },
+      {
+        ruleId: 'sec17_admin_enterprise_iam_sso_billing',
+        description: 'Enterprise admin, SSO/SAML/SCIM, IAM, OAuth, analytics, pricing, billing, rate limits',
+        pattern:
+          /(?:^|\/)(?:iam|sso|saml|scim|enterprise(?:-[a-z0-9-]+)?|admin(?:-[a-z0-9-]+)?|analytics|billing|pricing|rate-limits|costs|usage-and-cost|oauth|authorization|zero-data-retention)(?:\/|\.md|$)/i,
+      },
+      {
+        ruleId: 'sec17_non_ccaf_exams',
+        description: 'CCAR-P / Practitioner or non-CCA-F certification materials',
+        pattern: /(?:^|\/|[-_])(?:ccar-p|practitioner)(?:\/|\.md|[-_]|$)/i,
+      },
+      {
+        ruleId: 'sec17_streaming_and_sse',
+        description: 'Streaming / SSE transport APIs',
+        pattern: /(?:^|\/)(?:streaming|messages-streaming|sse)(?:\/|\.md|$)/i,
+      },
+      {
+        ruleId: 'sec17_vision_multimodal_computer_use',
+        description: 'Vision, multimodal image/PDF upload APIs, and computer use',
+        pattern:
+          /(?:^|\/)(?:vision|computer-use(?:-tool)?|pdf-support|files-api|multimodal)(?:\/|\.md|$)/i,
+      },
+      {
+        ruleId: 'sec17_embeddings_and_finetuning',
+        description: 'Embeddings, vector databases, and fine-tuning',
+        pattern:
+          /(?:^|\/)(?:embeddings|fine-tuning|finetuning|vector-database|vector-databases)(?:\/|\.md|$)/i,
+      },
+      {
+        ruleId: 'sec17_remote_mcp_hosting',
+        description: 'Remote MCP server hosting / deployment infrastructure',
+        pattern: /(?:^|\/)(?:mcp-hosting|remote-mcp-hosting|hosting-mcp)(?:\/|\.md|$)/i,
+      },
+    ],
+    aboutExamExclusions: [
+      {
+        id: 'sec17_third_party_cloud_hosts',
+        category: 'exam_guide_sec17',
+        title: 'Third-party cloud hosts (Amazon Bedrock, Google Vertex AI, Microsoft Foundry)',
+        reference: 'Not on the exam',
+        summary:
+          'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Amazon Bedrock, Google Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
+      },
+      {
+        id: 'sec17_api_auth_billing_admin',
+        category: 'exam_guide_sec17',
+        title: 'API auth, billing, quotas, rate limits & enterprise admin (SSO/SAML/SCIM, OAuth)',
+        reference: 'Not on the exam',
+        summary:
+          'Claude API authentication, API key rotation, account management, billing, API pricing calculations, rate limiting, quotas, organization RBAC, SSO/SAML/SCIM directory sync, and OAuth server implementation are out of scope.',
+      },
+      {
+        id: 'sec17_model_internals_training_benchmarks',
+        category: 'exam_guide_sec17',
+        title: 'Model internals, fine-tuning, safety training & benchmarking',
+        reference: 'Not on the exam',
+        summary:
+          "Fine-tuning and custom model training, Claude's internal architecture, training process, model weights, Constitutional AI, RLHF, safety training methodologies, and performance benchmarking or model comparison metrics are excluded.",
+      },
+      {
+        id: 'sec17_voice_vision_computer_use',
+        category: 'exam_guide_sec17',
+        title: 'Vision/image analysis, GUI computer use & voice features',
+        reference: 'Not on the exam',
+        summary:
+          'Computer use (GUI computer use coordinates), vision and image analysis pipelines, Files API multimodal uploads, and voice features or real-time audio are excluded.',
+      },
+      {
+        id: 'sec17_streaming_caching_tokens_embeddings',
+        category: 'exam_guide_sec17',
+        title: 'Streaming/SSE, prompt caching internals, tokenization, embeddings & vector databases',
+        reference: 'Not on the exam',
+        summary:
+          'Streaming API / SSE chunk framing, prompt caching implementation details (beyond knowing it exists), token counting algorithms or tokenization specifics, embedding models, and vector databases are excluded.',
+      },
+      {
+        id: 'sec17_frameworks_and_mcp_hosting',
+        category: 'exam_guide_sec17',
+        title: 'Language/framework implementation details & deploying/hosting MCP servers',
+        reference: 'Not on the exam',
+        summary:
+          'Detailed implementation of specific programming languages or frameworks (beyond tool and schema configuration) and deploying or hosting MCP servers in production are excluded.',
+      },
+      {
+        id: 'scope_ccar_p_and_non_v1',
+        category: 'app_v1_scope',
+        title: 'CCAR-P certification, billing/subscriptions & live container sandboxes',
+        reference: 'Not in this course',
+        summary:
+          'Claude Certified Architect – Professional (CCAR-P), paid subscriptions, live CLI/container execution sandboxes, and invasive webcam proctoring are excluded from this course.',
+      },
+    ],
+  },
+  allowedDocSlugs: [
+    'exam-guide/ccar-f-v1.2',
+    'agent-sdk/hooks',
+    'claude-code/hooks',
+    'claude-code/hooks-guide',
+    'agent-sdk/agent-loop',
+    'agent-sdk/overview',
+    'agent-sdk/permissions',
+    'agent-sdk/user-input',
+    'agent-sdk/subagents',
+    'claude-code/sub-agents',
+    'agent-sdk/sessions',
+    'platform/handling-stop-reasons',
+    'platform/how-tool-use-works',
+    'platform/define-tools',
+    'platform/handle-tool-calls',
+    'platform/tool-search-tool',
+    'claude-code/mcp',
+    'agent-sdk/mcp',
+    'claude-code/tools-reference',
+    'mcp/spec-server-tools',
+    'mcp/spec-server-resources',
+    'mcp/architecture-overview',
+    'claude-code/memory',
+    'claude-code/settings',
+    'claude-code/permissions',
+    'claude-code/skills',
+    'claude-code/common-workflows',
+    'claude-code/best-practices',
+    'claude-code/headless',
+    'claude-code/code-review-customize',
+    'claude-code/github-actions',
+    'platform/prompt-engineering-be-clear',
+    'platform/prompt-engineering-xml-tags',
+    'platform/multishot-prompting',
+    'platform/structured-outputs',
+    'platform/structured-outputs-troubleshooting',
+    'platform/chain-prompts',
+    'platform/batch-processing',
+    'platform/reduce-hallucinations',
+    'platform/compaction',
+    'platform/preserved-thinking-prefix-checks',
+    'claude-code/context-window',
+    'platform/citations',
+    'platform/prompt-caching-overview',
+    'anthropic-research/building-effective-agents',
+    'anthropic-research/multi-agent-research-system',
+    'anthropic-articles/effective-context-engineering',
+  ],
+  examWordPatterns: CCAR_F_EXAM_WORD_PATTERNS,
+  sampleFingerprintCount: 12,
+  goldenRetrievalQueries: [
+    // === Domain 1: Agentic Architecture & Orchestration ===
+    {
+      id: 'q01_pretooluse_block',
+      query: 'How does a PreToolUse hook block a tool call and return permissionDecision deny in the Claude Agent SDK?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.4', '1.5'],
+      expectedDocSlugs: ['agent-sdk/hooks', 'claude-code/hooks'],
+      expectedTerm: 'PreToolUse',
+    },
+    {
+      id: 'q02_posttooluse_normalize',
+      query: 'How can PostToolUse hooks intercept and transform or inspect tool outputs after execution?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.5'],
+      expectedDocSlugs: ['agent-sdk/hooks', 'claude-code/hooks', 'exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'PostToolUse',
+    },
+    {
+      id: 'q03_stop_reason_loop',
+      query: 'How should the agentic loop branch on stop_reason tool_use versus end_turn?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.1'],
+      expectedDocSlugs: ['platform/handling-stop-reasons', 'platform/how-tool-use-works', 'exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'tool_use',
+    },
+    {
+      id: 'q04_subagent_definition',
+      query: 'How do you define subagents programmatically with AgentDefinition and restrict their tools?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.2', '1.3'],
+      expectedDocSlugs: ['agent-sdk/subagents'],
+      expectedTerm: 'AgentDefinition',
+    },
+    {
+      id: 'q05_session_resume_fork',
+      query: 'When should you use resume versus fork_session to branch an existing Claude Agent SDK session?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.7'],
+      expectedDocSlugs: ['agent-sdk/sessions', 'exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'fork',
+    },
+    {
+      id: 'q06_permission_modes',
+      query: 'What are the permission modes available in the Claude Agent SDK like acceptEdits, dontAsk, and bypassPermissions?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.4', '1.5'],
+      expectedDocSlugs: ['agent-sdk/permissions'],
+      expectedTerm: 'acceptEdits',
+    },
+    {
+      id: 'q07_user_input_approvals',
+      query: 'How does canUseTool handle interactive tool approval requests and user clarifying questions in the Agent SDK?',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.4', '5.2'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['agent-sdk/user-input'],
+      expectedTerm: 'canUseTool',
+    },
+    {
+      id: 'q08_exam_guide_ex1_hooks',
+      query: 'Exercise 1 multi-tool customer support agent hooks refund threshold enforcement and escalation handoff',
+      category: 'd1_hooks_and_loop',
+      examDomain: 'd1',
+      taskStatements: ['1.4', '1.5'],
+      expectedDocSlugs: ['exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'Exercise 1',
+    },
+    {
+      id: 'q09_hook_exit_code_2',
+      query: 'What happens when a Claude Code command hook exits with exit code 2 versus exit code 0?',
+      category: 'd1_hooks_and_loop',
+      taskStatements: ['1.5', '3.1'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['claude-code/hooks', 'claude-code/hooks-guide'],
+      expectedTerm: 'exit code 2',
+    },
+    // === Domain 2: Tool Design & MCP Integration ===
+    {
+      id: 'q10_tool_choice_forcing',
+      query: 'How does tool_choice auto versus any versus tool work to force tool calls in the Claude API?',
+      category: 'd2_tools_and_mcp',
+      examDomain: 'd2',
+      taskStatements: ['2.3'],
+      expectedDocSlugs: ['platform/define-tools'],
+      expectedTerm: 'tool_choice',
+    },
+    {
+      id: 'q11_tool_error_is_error',
+      query: 'How should tool execution errors be returned to Claude using is_error on a tool_result block?',
+      category: 'd2_tools_and_mcp',
+      examDomain: 'd2',
+      taskStatements: ['2.2'],
+      expectedDocSlugs: ['platform/handle-tool-calls', 'mcp/spec-server-tools'],
+      expectedTerm: 'is_error',
+    },
+    {
+      id: 'q12_mcp_iserror_spec',
+      query: 'In the MCP specification how do server tools report tool execution errors with isError versus protocol errors?',
+      category: 'd2_tools_and_mcp',
+      examDomain: 'd2',
+      taskStatements: ['2.2'],
+      expectedDocSlugs: ['mcp/spec-server-tools'],
+      expectedTerm: 'isError',
+    },
+    {
+      id: 'q13_mcp_resources_read',
+      query: 'How do MCP server resources expose URIs and handle resources/read requests?',
+      category: 'd2_tools_and_mcp',
+      examDomain: 'd2',
+      taskStatements: ['2.4'],
+      expectedDocSlugs: ['mcp/spec-server-resources'],
+      expectedTerm: 'resources/read',
+    },
+    {
+      id: 'q14_mcp_json_scope',
+      query: 'Where is .mcp.json stored for project-scoped MCP servers versus ~/.claude.json in Claude Code?',
+      category: 'd2_tools_and_mcp',
+      examDomain: 'd2',
+      taskStatements: ['2.4', '3.1'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['claude-code/mcp'],
+      expectedTerm: '.mcp.json',
+    },
+    {
+      id: 'q15_builtin_tools_grep_glob',
+      query: 'When should Claude Code use Grep versus Glob versus Read built-in tools?',
+      category: 'd2_tools_and_mcp',
+      examDomain: 'd2',
+      taskStatements: ['2.5'],
+      expectedDocSlugs: ['claude-code/tools-reference', 'exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'Grep',
+    },
+    // === Domain 3: Claude Code Configuration & Workflows ===
+    {
+      id: 'q16_claudemd_rules_paths',
+      query: 'How does Claude Code load CLAUDE.md hierarchy and path-specific rules under .claude/rules/ with YAML frontmatter?',
+      category: 'd3_claude_code_config',
+      examDomain: 'd3',
+      taskStatements: ['3.1', '3.3'],
+      expectedDocSlugs: ['claude-code/memory', 'exam-guide/ccar-f-v1.2'],
+      expectedTerm: '.claude/rules',
+    },
+    {
+      id: 'q17_skills_context_fork',
+      query: 'How do Claude Code skills configure SKILL.md frontmatter including context: fork and allowed-tools?',
+      category: 'd3_claude_code_config',
+      examDomain: 'd3',
+      taskStatements: ['3.2'],
+      expectedDocSlugs: ['claude-code/skills'],
+      expectedTerm: 'SKILL.md',
+    },
+    {
+      id: 'q18_headless_ci_flags',
+      query: 'How do you run Claude Code headlessly in CI/CD with -p --output-format json and --json-schema?',
+      category: 'd3_claude_code_config',
+      examDomain: 'd3',
+      taskStatements: ['3.6'],
+      expectedDocSlugs: ['claude-code/headless'],
+      expectedTerm: '--output-format',
+    },
+    {
+      id: 'q19_review_md_customize',
+      query: 'How does REVIEW.md customize automated pull request code review criteria in Claude Code?',
+      category: 'd3_claude_code_config',
+      examDomain: 'd3',
+      taskStatements: ['3.6', '4.6'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['claude-code/code-review-customize'],
+      expectedTerm: 'REVIEW.md',
+    },
+    {
+      id: 'q20_permissions_deny_precedence',
+      query: 'How are allow, ask, and deny permission rules evaluated in Claude Code settings?',
+      category: 'd3_claude_code_config',
+      examDomain: 'd3',
+      taskStatements: ['3.1'],
+      expectedDocSlugs: ['claude-code/permissions', 'agent-sdk/permissions'],
+      expectedTerm: 'deny',
+    },
+    // === Domain 4: Prompt Engineering & Structured Output ===
+    {
+      id: 'q21_structured_outputs_schema',
+      query: 'How do Structured Outputs guarantee JSON Schema conformance and avoid syntax errors?',
+      category: 'd4_prompts_and_batch',
+      examDomain: 'd4',
+      taskStatements: ['4.3', '4.4'],
+      expectedDocSlugs: ['platform/structured-outputs'],
+      expectedTerm: 'schema',
+    },
+    {
+      id: 'q22_batch_custom_id',
+      query: 'How does the Message Batches API use custom_id to correlate asynchronous batch results and handle 50% cost reduction?',
+      category: 'd4_prompts_and_batch',
+      examDomain: 'd4',
+      taskStatements: ['4.5'],
+      expectedDocSlugs: ['platform/batch-processing'],
+      expectedTerm: 'custom_id',
+    },
+    {
+      id: 'q23_reduce_hallucinations',
+      query: 'What prompting techniques reduce hallucinations and enforce grounded quotes or abstention when information is missing?',
+      category: 'd4_prompts_and_batch',
+      examDomain: 'd4',
+      taskStatements: ['4.2', '5.6'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['platform/reduce-hallucinations'],
+      expectedTerm: 'hallucination',
+    },
+    // === Domain 5: Context Management & Reliability ===
+    {
+      id: 'q24_compaction_api',
+      query: 'How does server-side context compaction summarize older conversation turns when approaching context limits?',
+      category: 'd5_context_and_reliability',
+      examDomain: 'd5',
+      taskStatements: ['5.1', '5.4'],
+      expectedDocSlugs: ['platform/compaction', 'claude-code/context-window'],
+      expectedTerm: 'compact',
+    },
+    {
+      id: 'q25_context_window_slash_compact',
+      query: 'How does /compact manage the Claude Code context window and what consumes context tokens?',
+      category: 'd5_context_and_reliability',
+      examDomain: 'd5',
+      taskStatements: ['5.1', '5.4'],
+      expectedDocSlugs: ['claude-code/context-window', 'agent-sdk/agent-loop'],
+      expectedTerm: '/compact',
+    },
+    // === Exact-Symbol Probes ===
+    {
+      id: 'q26_exact_symbol_hook_decision',
+      query: 'hookEventName permissionDecision updatedInput',
+      category: 'exact_symbol',
+      symbols: ['PreToolUse', 'permissionDecision', 'hookEventName'],
+      taskStatements: ['1.5'],
+      expectedDocSlugs: ['agent-sdk/hooks', 'claude-code/hooks'],
+      expectedTerm: 'permissionDecision',
+    },
+    {
+      id: 'q27_exact_symbol_max_turns',
+      query: '--max-turns --output-format --json-schema',
+      category: 'exact_symbol',
+      symbols: ['--output-format', '--json-schema'],
+      taskStatements: ['3.6'],
+      expectedDocSlugs: ['claude-code/headless'],
+      expectedTerm: '--output-format',
+    },
+    // === §17 Out-of-Scope Rule & Mixed Cross-Domain Probes ===
+    {
+      id: 'q28_out_of_scope_section_17',
+      query: 'Which topics are explicitly out of scope on the CCA-F exam such as fine-tuning, pricing, or Bedrock deployment?',
+      category: 'out_of_scope_rule',
+      expectedDocSlugs: ['exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'Out-of-Scope',
+    },
+    {
+      id: 'q29_mixed_d1_d5_subagent_error_context',
+      query: 'How should multi-agent subagents isolate context windows and propagate structured failure context back to the coordinator?',
+      category: 'd5_context_and_reliability',
+      taskStatements: ['1.2', '1.3', '5.3'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['agent-sdk/subagents', 'anthropic-research/multi-agent-research-system'],
+      expectedTerm: 'subagent',
+    },
+    {
+      id: 'q30_out_of_scope_conceptual_caching_and_sec17',
+      query: 'What are the conceptual benefits of prompt caching versus §17 out-of-scope streaming, vision, computer use, and OAuth topics?',
+      category: 'out_of_scope_rule',
+      taskStatements: ['5.1'],
+      isMixedTopic: true,
+      expectedDocSlugs: ['platform/prompt-caching-overview', 'exam-guide/ccar-f-v1.2'],
+      expectedTerm: 'caching',
+    },
+  ],
+  testOnly: false,
+};
+
+/**
+ * Test-only synthetic Exam contract for `('demo-f', '1.0')`.
+ * Active strictly when `isTestExamEnvironment()` is true and excluded from `listProductionExamContracts()`.
+ */
+const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
+  examCode: 'demo-f',
+  guideVersion: '1.0',
+  aliases: ['DEMO-F'],
+  idPrefix: 'demof-',
+  widgetPrefix: 'demof_',
+  liveRowId: 90,
+  fullName: 'Claude Certified Demo – Foundations',
+  shortName: 'Demo – Foundations',
+  blueprintLabel: 'DEMO-F v1.0',
+  courseSummary: 'Interactive preparation course for Claude Certified Demo – Foundations.',
+  prerequisiteExamCode: null,
+  guestLessonId: 'topic-1-1-lesson-1',
+  guide: {
+    version: '1.0',
+    url: DEMO_F_EXAM_GUIDE_PDF_URL,
+    docSlug: 'exam-guide/demo-f-v1.0',
+    checkedDate: '2026-01-01',
+  },
+  examDomains: [
+    {
+      domainId: 'demof-d1',
+      code: 'D1',
+      title: 'Demo Foundations Core Requests',
+      weightPercent: 14,
+      plainLabel: 'Sending your first structured requests',
+      displayOrder: 1,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d2',
+      code: 'D2',
+      title: 'Demo Prompt Clarity & Framing',
+      weightPercent: 12,
+      plainLabel: 'Writing instructions Claude follows cleanly',
+      displayOrder: 2,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d3',
+      code: 'D3',
+      title: 'Demo Tool Definitions & Results',
+      weightPercent: 14,
+      plainLabel: 'Defining safe tools and handling replies',
+      displayOrder: 3,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d4',
+      code: 'D4',
+      title: 'Demo Structured Output Schemas',
+      weightPercent: 12,
+      plainLabel: 'Getting reliable JSON back every time',
+      displayOrder: 4,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d5',
+      code: 'D5',
+      title: 'Demo Streaming & Interactive Loops',
+      weightPercent: 12,
+      plainLabel: 'Handling incremental replies and events',
+      displayOrder: 5,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d6',
+      code: 'D6',
+      title: 'Demo Context Sizing & Caching',
+      weightPercent: 12,
+      plainLabel: 'Keeping long conversations fast and lean',
+      displayOrder: 6,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d7',
+      code: 'D7',
+      title: 'Demo Evaluation & Error Recovery',
+      weightPercent: 12,
+      plainLabel: 'Checking outputs and handling edge cases',
+      displayOrder: 7,
+      plannedTopicCount: 1,
+    },
+    {
+      domainId: 'demof-d8',
+      code: 'D8',
+      title: 'Demo Deployment & Guardrails',
+      weightPercent: 12,
+      plainLabel: 'Running safely in production apps',
+      displayOrder: 8,
+      plannedTopicCount: 1,
+    },
+  ],
+  taskStatements: [
+    {
+      taskStatementId: 'demof-ts-1',
+      domainId: 'demof-d1',
+      title: 'Construct valid Messages API requests with system instructions and content blocks',
+      learner_label: 'Building well-formed requests with system instructions and message blocks',
+      displayOrder: 1,
+    },
+    {
+      taskStatementId: 'demof-ts-2',
+      domainId: 'demof-d2',
+      title: 'Separate instructions from untrusted user input using clear delimiters',
+      learner_label: 'Keeping instructions separate from user-supplied text',
+      displayOrder: 2,
+    },
+    {
+      taskStatementId: 'demof-ts-3',
+      domainId: 'demof-d3',
+      title: 'Define unambiguous tool schemas and return structured tool errors',
+      learner_label: 'Writing clear tool definitions and helpful error replies',
+      displayOrder: 3,
+    },
+    {
+      taskStatementId: 'demof-ts-4',
+      domainId: 'demof-d4',
+      title: 'Constrain model output to strict JSON schemas with explicit nullable fields',
+      learner_label: 'Locking responses to a JSON schema without invented values',
+      displayOrder: 4,
+    },
+    {
+      taskStatementId: 'demof-ts-5',
+      domainId: 'demof-d5',
+      title: 'Consume streaming events safely and assemble final assistant turns',
+      learner_label: 'Reading streamed reply events cleanly from start to finish',
+      displayOrder: 5,
+    },
+    {
+      taskStatementId: 'demof-ts-6',
+      domainId: 'demof-d6',
+      title: 'Order stable prompt prefixes ahead of per-turn dynamic content',
+      learner_label: 'Placing stable context first so repeated prefixes stay reusable',
+      displayOrder: 6,
+    },
+    {
+      taskStatementId: 'demof-ts-7',
+      domainId: 'demof-d7',
+      title: 'Validate extracted fields deterministically and handle retryable failures',
+      learner_label: 'Checking extracted fields in code and retrying only recoverable errors',
+      displayOrder: 7,
+    },
+    {
+      taskStatementId: 'demof-ts-8',
+      domainId: 'demof-d8',
+      title: 'Enforce policy guardrails outside prompt text with predictable fallbacks',
+      learner_label: 'Enforcing safety and business rules in application code',
+      displayOrder: 8,
+    },
+  ],
+  inventory: {
+    examDomains: 8,
+    taskStatements: 8,
+    topics: 8,
+    lessons: 8,
+    topicTests: 8,
+    topicTestItems: 48,
+    requiredMidEndSplitTopicIds: [],
+  },
+  mockShape: {
+    mockExams: 2,
+    questionsPerMock: 70,
+    scoredQuestionsPerMock: 60,
+    timeLimitMinutes: 120,
+    passMark: 720,
+    maxScaledScore: 1000,
+    scenariosEnabled: false,
+    scenariosPerMock: null,
+    itemsPerScenario: null,
+    totalMockItems: 140,
+    domainSplit: {
+      'demof-d1': 10,
+      'demof-d2': 9,
+      'demof-d3': 10,
+      'demof-d4': 9,
+      'demof-d5': 8,
+      'demof-d6': 8,
+      'demof-d7': 8,
+      'demof-d8': 8,
+    },
+    allowsMultipleResponse: true,
+    requiredTaskStatementsPerMock: [],
+  },
+  plannedMocks: [],
+  coldBaselineFormIds: [],
+  feeUsd: 125,
+  cognitiveMix: {
+    foundational: 0.2,
+    applied: 0.5,
+    architectural: 0.3,
+  },
+  minGradedItemsPerTaskStatement: 4,
+  guessingCap: {
+    kind: 'rate_based',
+    singleAnswerFormMaxRate: 0.3,
+    singleAnswerFormRounding: 'ceil',
+    singleAnswerBankMaxRate: 0.3,
+    multipleResponseCap: {
+      averageLuckMultiplier: 1.2,
+      rounding: 'ceil',
+    },
+  },
+  offLimitsPolicy: {
+    requireNonEmptySyllabusOutOfScopeRules: false,
+    showsNotOnExamSection: false,
+    contentScannerPatterns: [],
+    excludedUrlSubtreeRules: [],
+    aboutExamExclusions: [],
+  },
+  allowedDocSlugs: DEMO_F_CORPUS_MANIFEST.map((entry) => entry.docSlug),
+  corpusManifest: DEMO_F_CORPUS_MANIFEST,
+  examWordPatterns: [],
+  sampleFingerprintCount: 3,
+  goldenRetrievalQueries: [
+    {
+      id: 'demof_q01_messages_request',
+      query: 'How should Messages API requests structure system instructions and content blocks?',
+      category: 'demof_core_requests',
+      examDomain: 'demof-d1',
+      taskStatements: ['demof-ts-1'],
+      expectedDocSlugs: ['exam-guide/demo-f-v1.0'],
+      expectedTerm: 'content',
+    },
+    {
+      id: 'demof_q02_tool_errors',
+      query: 'How should tool schemas and structured tool errors be defined?',
+      category: 'demof_tools',
+      examDomain: 'demof-d3',
+      taskStatements: ['demof-ts-3'],
+      expectedDocSlugs: ['platform/how-tool-use-works', 'exam-guide/demo-f-v1.0'],
+      expectedTerm: 'tool',
+    },
+  ],
+  testOnly: true,
+};
+
+function contractKey(examCode: ExamCode, guideVersion: string): string {
+  return `${examCode}::${guideVersion}`;
+}
+
+function assertContractManifestReconciled(contract: RegisteredExamContract): void {
+  const manifestSlugs = contract.corpusManifest.map((entry) => entry.docSlug);
+  if (
+    manifestSlugs.length !== contract.allowedDocSlugs.length ||
+    manifestSlugs.some((slug, idx) => slug !== contract.allowedDocSlugs[idx])
+  ) {
+    throw new Error(
+      `Exam contract (${contract.examCode}, ${contract.guideVersion}) corpusManifest slugs do not match allowedDocSlugs`
+    );
+  }
+  const uniqueSlugs = new Set(manifestSlugs);
+  if (uniqueSlugs.size !== manifestSlugs.length) {
+    throw new Error(
+      `Exam contract (${contract.examCode}, ${contract.guideVersion}) corpusManifest contains duplicate docSlugs`
+    );
+  }
+}
+
+interface ContractRegistryState {
+  readonly ccarF: RegisteredExamContract;
+  readonly demoF: RegisteredExamContract;
+  readonly productionContracts: readonly RegisteredExamContract[];
+  readonly allContracts: readonly RegisteredExamContract[];
+  readonly byKey: ReadonlyMap<string, RegisteredExamContract>;
+}
+
+let cachedContractState: ContractRegistryState | null = null;
+
+/**
+ * Lazily initializes and memoizes registered Exam contracts so binding `('ccar-f', '1.2')`
+ * verbatim to `CURATED_CORPUS_MANIFEST` never hits ESM circular-import TDZ when
+ * `corpus-manifest.ts` or `exam-url-policy.ts` is imported first.
+ */
+function getContractState(): ContractRegistryState {
+  if (cachedContractState) {
+    return cachedContractState;
+  }
+  const ccarF: RegisteredExamContract = {
+    ...CCAR_F_V1_2_CONTRACT_BASE,
+    corpusManifest: CURATED_CORPUS_MANIFEST,
+  };
+  const demoF: RegisteredExamContract = DEMO_F_V1_0_CONTRACT;
+  const productionContracts: readonly RegisteredExamContract[] = [ccarF] as const;
+  const allContracts: readonly RegisteredExamContract[] = [ccarF, demoF] as const;
+  for (const contract of allContracts) {
+    assertContractManifestReconciled(contract);
+  }
+  const byKey: ReadonlyMap<string, RegisteredExamContract> = new Map(
+    allContracts.map((contract) => [
+      contractKey(contract.examCode, contract.guideVersion),
+      contract,
+    ])
+  );
+  cachedContractState = {
+    ccarF,
+    demoF,
+    productionContracts,
+    allContracts,
+    byKey,
+  };
+  return cachedContractState;
+}
+
+/**
+ * Looks up the immutable server-only contract for `(examCode, guideVersion)`.
+ *
+ * - Normalizes `examCode` via `normalizeExamCode` (accepts canonical codes and aliases;
+ *   rejects unknown codes and `demo-f` whenever `isTestExamEnvironment()` is false).
+ * - Throws `UnknownExamContractError` if no contract is registered for `(examCode, guideVersion)`
+ *   (e.g., unregistered real exams `ccdv-f`, `ccar-p`, `ccdv-p` until their specs add contracts).
+ */
+export function getExamContract(examCode: string, guideVersion: string): RegisteredExamContract {
+  const normalizedCode = normalizeExamCode(examCode);
+  if (typeof guideVersion !== 'string' || guideVersion.trim().length === 0) {
+    throw new UnknownExamContractError(normalizedCode, String(guideVersion));
+  }
+  const normalizedVersion = guideVersion.trim();
+  const contract = getContractState().byKey.get(contractKey(normalizedCode, normalizedVersion));
+  if (!contract) {
+    throw new UnknownExamContractError(normalizedCode, normalizedVersion);
+  }
+  if (contract.testOnly && !isTestExamEnvironment()) {
+    throw new UnknownExamContractError(normalizedCode, normalizedVersion);
+  }
+  return contract;
+}
+
+/**
+ * Returns true iff a contract is registered for `(examCode, guideVersion)` in the active environment.
+ */
+export function hasExamContract(examCode: string, guideVersion: string): boolean {
+  try {
+    getExamContract(examCode, guideVersion);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Lists all production Exam contracts, ALWAYS excluding test-only `demo-f`
+ * (even when `NODE_ENV === 'test'`) so doc generation and Vitest match identically.
+ */
+export function listProductionExamContracts(): readonly RegisteredExamContract[] {
+  return getContractState().productionContracts;
+}
+
+/**
+ * Lists all Exam contracts active in the current environment (includes `demo-f` only under
+ * `isTestExamEnvironment()`, matching `getExamContract`).
+ */
+export function listRegisteredExamContracts(): readonly RegisteredExamContract[] {
+  const state = getContractState();
+  return isTestExamEnvironment() ? state.allContracts : state.productionContracts;
+}
+
+/**
+ * Returns the set of every registered exam's guide `docSlug` (plus any test-injected override
+ * contract's guide `docSlug`), used by `selectStepSources` and Gate 3 so no exam's guide counts
+ * as a "docs" passage or leaks into another exam's Step sources (#207).
+ */
+export function listRegisteredGuideDocSlugs(
+  extraContract?: ExamContract | null
+): ReadonlySet<string> {
+  const state = getContractState();
+  const slugs = new Set<string>([state.ccarF.guide.docSlug]);
+  for (const contract of listRegisteredExamContracts()) {
+    slugs.add(contract.guide.docSlug);
+  }
+  if (extraContract?.guide.docSlug) {
+    slugs.add(extraContract.guide.docSlug);
+  }
+  return slugs;
+}
+
+/**
+ * Resolves a Home exam's guide `(docSlug, url)` from #204 contracts (defaulting to
+ * `CCAR_F_V1_2_CONTRACT` for `ccar-f`) so copy-publishing and `loadLessonFacts` strip Home-guide
+ * citations, pins, and fact `sources`/`official_url` cleanly (#207).
+ */
+export function resolveHomeGuideMetadata(
+  homeExamCode: ExamCode,
+  homeGuideVersion?: string | null,
+  extraContract?: ExamContract | null
+): { docSlug: string; url: string | null } {
+  const trimmedVersion = homeGuideVersion?.trim() || undefined;
+  if (
+    extraContract &&
+    extraContract.examCode === homeExamCode &&
+    (!trimmedVersion || extraContract.guideVersion === trimmedVersion)
+  ) {
+    return { docSlug: extraContract.guide.docSlug, url: extraContract.guide.url };
+  }
+  if (trimmedVersion && hasExamContract(homeExamCode, trimmedVersion)) {
+    const c = getExamContract(homeExamCode, trimmedVersion);
+    return { docSlug: c.guide.docSlug, url: c.guide.url };
+  }
+  if (homeExamCode === 'ccar-f') {
+    const ccarF = getContractState().ccarF;
+    return {
+      docSlug: ccarF.guide.docSlug,
+      url: ccarF.guide.url,
+    };
+  }
+  const match = listRegisteredExamContracts().find((c) => c.examCode === homeExamCode);
+  if (match) {
+    return { docSlug: match.guide.docSlug, url: match.guide.url };
+  }
+  return {
+    docSlug: trimmedVersion
+      ? `exam-guide/${homeExamCode}-v${trimmedVersion}`
+      : `exam-guide/${homeExamCode}`,
+    url: null,
+  };
+}
+
+/**
+ * Returns the canonical Architect Foundations (`ccar-f`, `1.2`) Exam contract.
+ */
+export function getDefaultCcarFContract(): RegisteredExamContract {
+  return getContractState().ccarF;
+}
+
+/**
+ * Builds an explicit `taskStatementId -> domainId` lookup map from an Exam contract.
+ */
+export function buildTaskStatementDomainMap(contract: ExamContract): ReadonlyMap<string, string> {
+  return new Map(
+    contract.taskStatements.map((ts) => [ts.taskStatementId, ts.domainId] as const)
+  );
+}

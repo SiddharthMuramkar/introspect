@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { requireLearner } from '@/lib/auth/session';
 import { startAssessmentAttempt } from '@/lib/assessments/service';
+import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { getDbPool } from '@/lib/db/pool';
 import {
   buildNeonOutagePayload,
   isNeonOutageError,
@@ -83,41 +85,53 @@ export async function POST(
   }
 
   try {
-    const result = await startAssessmentAttempt({
-      learnerId: learner.learnerId,
-      formId,
-      action,
-      clientCalendar:
-        clientTimeZone !== undefined || clientTzOffsetMinutes !== undefined
-          ? {
-              ...(clientTimeZone !== undefined ? { timeZone: clientTimeZone } : {}),
-              ...(clientTzOffsetMinutes !== undefined
-                ? { tzOffsetMinutes: clientTzOffsetMinutes }
-                : {}),
-            }
-          : undefined,
-    });
+    return await withExamVisibilityCache(async () => {
+      const pool = await getDbPool();
+      const examCtx = await requireExam(learner, { id: formId }, pool, { request });
+      if (!examCtx) {
+        return NextResponse.json(
+          { error: 'form_not_found', message: 'Assessment form not found.' },
+          { status: 404 }
+        );
+      }
 
-    if (!result.ok) {
-      if (result.status === 409) {
-        if (result.error === 'attempt_active') {
+      const result = await startAssessmentAttempt({
+        learnerId: learner.learnerId,
+        formId,
+        action,
+        examContext: examCtx,
+        clientCalendar:
+          clientTimeZone !== undefined || clientTzOffsetMinutes !== undefined
+            ? {
+                ...(clientTimeZone !== undefined ? { timeZone: clientTimeZone } : {}),
+                ...(clientTzOffsetMinutes !== undefined
+                  ? { tzOffsetMinutes: clientTzOffsetMinutes }
+                  : {}),
+              }
+            : undefined,
+      });
+
+      if (!result.ok) {
+        if (result.status === 409) {
+          if (result.error === 'attempt_active') {
+            return NextResponse.json(
+              { error: 'attempt_active', activeAttempt: result.activeAttempt },
+              { status: 409 }
+            );
+          }
           return NextResponse.json(
-            { error: 'attempt_active', activeAttempt: result.activeAttempt },
+            { error: 'tutor_turn_active', activeTurn: result.activeTurn },
             { status: 409 }
           );
         }
         return NextResponse.json(
-          { error: 'tutor_turn_active', activeTurn: result.activeTurn },
-          { status: 409 }
+          { error: result.error, message: result.message },
+          { status: result.status }
         );
       }
-      return NextResponse.json(
-        { error: result.error, message: result.message },
-        { status: result.status }
-      );
-    }
 
-    return NextResponse.json(result, { status: 201 });
+      return NextResponse.json(result, { status: 201 });
+    });
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(

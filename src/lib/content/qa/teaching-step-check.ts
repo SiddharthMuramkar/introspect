@@ -1,5 +1,9 @@
 import type { LoadedContentRelease } from '@/lib/content/loader';
-import type { MockExamItemDocument, TopicTestItemDocument } from '@/lib/content/schemas';
+import {
+  getMockExamItems,
+  type MockExamItemDocument,
+  type TopicTestItemDocument,
+} from '@/lib/content/schemas';
 import type { QaFinding, QaFindingSeverity } from './types';
 
 export const TEACHING_STEP_ISSUE_CODES = {
@@ -17,9 +21,16 @@ export interface TeachingStepCheckOptions {
   /**
    * Per-form severity override for missing/empty `teaching_steps` on active graded items,
    * keyed by `form_id` (falling back to `stable_form_id` if different).
-   * Forms omitted from this map default to `'warning'` unless `releaseMode` is true.
+   * Forms omitted from this map default to `defaultModeForMissingForm` (`'warning'`) unless
+   * `releaseMode` is true.
    */
   modeByFormId?: Record<string, TeachingStepMode>;
+  /**
+   * Fallback mode when a form is omitted from `modeByFormId` and `releaseMode` is false.
+   * Defaults to `'warning'` for `ccar-f` and direct callers; callers validating non-Architect
+   * full-syllabus releases may set `'blocker'` so partial maps fail closed.
+   */
+  defaultModeForMissingForm?: TeachingStepMode;
   /**
    * When true, missing/empty `teaching_steps` on any active graded item is a `'blocker'`
    * regardless of `modeByFormId`.
@@ -59,9 +70,10 @@ export function runTeachingStepCheck(
   >();
 
   for (const bundle of loaded.lessons) {
+    const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
     lessonIndex.set(bundle.lesson.lesson_id, {
-      beatIds: new Set(bundle.lesson.teaching_beats.map((b) => b.beat_id)),
-      taskStatementIds: new Set(bundle.lesson.task_statement_ids),
+      beatIds: new Set(effectiveLesson.teaching_beats.map((b) => b.beat_id)),
+      taskStatementIds: new Set(effectiveLesson.task_statement_ids),
     });
   }
 
@@ -84,15 +96,13 @@ export function runTeachingStepCheck(
   }
 
   for (const mock of loaded.mockExams) {
-    for (const scenario of mock.scenarios) {
-      for (const item of scenario.items) {
-        if (item.status === 'active') {
-          activeItems.push({
-            formId: mock.form_id,
-            stableFormId: mock.stable_form_id,
-            item,
-          });
-        }
+    for (const item of getMockExamItems(mock)) {
+      if (item.status === 'active') {
+        activeItems.push({
+          formId: mock.form_id,
+          stableFormId: mock.stable_form_id,
+          item,
+        });
       }
     }
   }
@@ -115,9 +125,15 @@ export function runTeachingStepCheck(
     }
 
     if (!steps || steps.length === 0) {
+      const modeMap = options?.modeByFormId;
       const formMode =
-        options?.modeByFormId?.[formId] ??
-        (stableFormId ? options?.modeByFormId?.[stableFormId] : undefined);
+        modeMap && Object.prototype.hasOwnProperty.call(modeMap, formId)
+          ? modeMap[formId]
+          : modeMap &&
+              stableFormId &&
+              Object.prototype.hasOwnProperty.call(modeMap, stableFormId)
+            ? modeMap[stableFormId]
+            : (options?.defaultModeForMissingForm ?? 'warning');
       const severity: QaFindingSeverity =
         options?.releaseMode || formMode === 'blocker' ? 'blocker' : 'warning';
 

@@ -38,6 +38,7 @@ import {
   makeSubmissionId,
   resolveStatePath,
   resolveTextProp,
+  resolveWidgetExamParam,
   RISK_META,
   Sources,
   TutorNote,
@@ -573,7 +574,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     if (typeof window !== 'undefined') {
       const match = window.location.pathname.match(/^\/lessons\/([^/]+)/);
       if (match) {
-        const query = `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}`;
+        const exam = resolveWidgetExamParam(callbacks.exam);
+        const query = `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}${exam ? `&exam=${encodeURIComponent(exam)}` : ''}`;
         const res = await fetch(`/api/lesson/session${query}`, {
           credentials: 'same-origin',
           cache: 'no-store',
@@ -588,7 +590,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       }
     }
     throw new Error('Unable to resolve active lesson session for scenario commit.');
-  }, [swState?.sessionId]);
+  }, [swState?.sessionId, callbacks.exam]);
 
   const handleSelectChoice = (choiceId: string) => {
     if (swapGuardRef.current.isGuarded()) return;
@@ -666,6 +668,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         await callbacks.onCommitScenarioStage(surfaceId, { stageId, choiceId, submissionId });
       } else {
         const sid = await resolveSessionId();
+        const exam = resolveWidgetExamParam(callbacks.exam);
         const res = await fetch('/api/a2ui/rpc', {
           method: 'POST',
           credentials: 'same-origin',
@@ -676,6 +679,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             submissionId,
             fn: 'commitScenarioStage',
             args: { stageId, choiceId },
+            ...(exam ? { exam } : {}),
           }),
         });
         const body = (await res.json().catch(() => null)) as
@@ -786,6 +790,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         await callbacks.onResetScenarioWalkthrough(surfaceId, submissionId);
       } else {
         const sid = await resolveSessionId();
+        const exam = resolveWidgetExamParam(callbacks.exam);
         const res = await fetch('/api/a2ui/rpc', {
           method: 'POST',
           credentials: 'same-origin',
@@ -796,6 +801,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             submissionId,
             fn: 'commitScenarioStage',
             args: { action: 'reset' },
+            ...(exam ? { exam } : {}),
           }),
         });
         const body = (await res.json().catch(() => null)) as

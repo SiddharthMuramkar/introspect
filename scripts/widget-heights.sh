@@ -5,7 +5,7 @@ set -euo pipefail
 # linux/amd64 Playwright container image used in CI.
 #
 # Usage:
-#   bash scripts/widget-heights.sh check [--base-ref origin/main]
+#   bash scripts/widget-heights.sh check [--base-ref origin/main] [--exam demo-f]
 #   bash scripts/widget-heights.sh update
 
 IMAGE="mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199"
@@ -21,8 +21,16 @@ shift || true
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOST_OS="$(uname -s)"
 
+EFFECTIVE_TEST_ADAPTERS=""
+if [[ "${NODE_ENV:-}" != "production" && "${VERCEL_ENV:-}" != "production" && "${VERCEL_ENV:-}" != "preview" ]]; then
+  EFFECTIVE_TEST_ADAPTERS="${INTROSPECT_TEST_ADAPTERS:-1}"
+fi
+
 if [[ "$HOST_OS" == "Linux" && "$(uname -m)" == "x86_64" && -d "/ms-playwright" && -f "/.dockerenv" ]]; then
-  exec pnpm exec tsx scripts/widget-heights-verify.ts --mode "$MODE" "$@"
+  exec env \
+    EXAM_CODE="${EXAM_CODE:-}" \
+    INTROSPECT_TEST_ADAPTERS="$EFFECTIVE_TEST_ADAPTERS" \
+    pnpm exec tsx scripts/widget-heights-verify.ts --mode "$MODE" "$@"
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -83,6 +91,8 @@ exec docker run --rm \
   -e "TEST_DATABASE_URL=$CONTAINER_DB_URL" \
   -e "DATABASE_URL=$CONTAINER_DB_URL" \
   -e "DATABASE_URL_UNPOOLED=$CONTAINER_DB_URL" \
+  -e "EXAM_CODE=${EXAM_CODE:-}" \
+  -e "INTROSPECT_TEST_ADAPTERS=$EFFECTIVE_TEST_ADAPTERS" \
   -e "PNPM_HOME=/pnpm-cache/bin" \
   -e "PNPM_VERSION=$PNPM_VERSION" \
   -e "WIDGET_HEIGHTS_MODE=$MODE" \

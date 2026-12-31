@@ -2,8 +2,15 @@ import type {
   AssessmentFormKind,
   AttemptResultsDTO,
 } from '@/lib/assessments/types';
+import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
-import type { RetrievedChunk, SourceRef } from '@/lib/pinecone/client';
+import {
+  fetchCoreLessonSources,
+  resolvePineconeNamespace,
+  type RetrievedChunk,
+  type SourceRef,
+} from '@/lib/pinecone/client';
 import {
   markTutorSessionPreloaded,
   upsertTutorSessionCitations,
@@ -11,6 +18,7 @@ import {
 } from '@/lib/db/tutor-sessions';
 import {
   fetchLessonSources,
+  getPineconeAdapter,
   searchOfficialDocs,
 } from '@/lib/testing/adapters';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
@@ -30,9 +38,30 @@ export { toDebriefPreloadedItem } from './types';
  * Deterministically preloads ALL missed items (plus flagged items, or all items on a 100%
  * attempt) directly from frozen `attempt_outcome_items`.
  */
+function resolveTopicDebriefSkillTitle(
+  tsId: string,
+  explicitTitle: string | null | undefined,
+  examCode: ExamCode
+): string | null {
+  const trimmed = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
+  if (trimmed && trimmed !== tsId.trim() && !/^Exam\s+objectives?\b/i.test(trimmed)) {
+    return trimmed;
+  }
+  const fromContract = listRegisteredExamContracts()
+    .find((c) => c.examCode === examCode)
+    ?.taskStatements.find((ts) => ts.taskStatementId === tsId)
+    ?.title?.trim();
+  return fromContract && fromContract.length > 0 ? fromContract : null;
+}
+
 const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
   formKind: 'topic_test',
-  selectPreloadedItems({ results }) {
+  selectPreloadedItems({ results, examCode: rawExamCode }) {
+    const examCode = normalizeExamCode(rawExamCode ?? 'ccar-f');
+    const isCcarF = examCode === 'ccar-f';
+    const tsTitleById = new Map(
+      results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+    );
     const missed = results.items.filter((i) => !i.isCorrect);
     const flaggedCorrect = results.items.filter((i) => i.isCorrect && i.flagged);
 
@@ -49,20 +78,40 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
     } else {
       const weakTaskStatements = results.taskStatementBreakdown
         .filter((ts) => ts.belowThreshold)
-        .map(
-          (ts) =>
-            `${formatExamObjectiveLabel(ts.taskStatementId)} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`
-        );
+        .map((ts) => {
+          const label = isCcarF
+            ? formatExamObjectiveLabel(ts.taskStatementId)
+            : (resolveTopicDebriefSkillTitle(ts.taskStatementId, ts.title, examCode) ??
+              'Exam skill');
+          return `${label} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`;
+        });
       triageSummaryLines.push(
         `Missed ${missed.length} of ${results.totalItems} questions (${results.unansweredCount} unanswered, ${results.flaggedCount} flagged).`
       );
       if (weakTaskStatements.length > 0) {
-        triageSummaryLines.push(`Below-80% exam objectives: ${weakTaskStatements.join('; ')}.`);
+        triageSummaryLines.push(
+          isCcarF
+            ? `Below-80% exam objectives: ${weakTaskStatements.join('; ')}.`
+            : `Below-80% exam skills: ${weakTaskStatements.join('; ')}.`
+        );
       }
     }
 
     return {
-      items: chosen.map((item) => toDebriefPreloadedItem(item)),
+      items: chosen.map((item) => {
+        const skillTitle = !isCcarF
+          ? resolveTopicDebriefSkillTitle(
+              item.primaryTaskStatementId,
+              tsTitleById.get(item.primaryTaskStatementId),
+              examCode
+            )
+          : null;
+        return toDebriefPreloadedItem(
+          item,
+          undefined,
+          skillTitle ? { primaryTaskStatementTitle: skillTitle } : undefined
+        );
+      }),
       triageSummaryLines,
     };
   },
@@ -80,7 +129,7 @@ export function getDebriefStrategy(formKind: AssessmentFormKind): DebriefStrateg
 function collectSourceRefsFromItems(items: DebriefPreloadedItemDTO[]): {
   exactRefs: SourceRef[];
   docSlugRefs: SourceRef[];
-  searchQueries: Array<{ query: string; taskStatement?: string; examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5' }>;
+  searchQueries: Array<{ query: string; taskStatement?: string; examDomain?: string }>;
 } {
   const exactRefs: SourceRef[] = [];
   const docSlugRefs: SourceRef[] = [];
@@ -89,7 +138,7 @@ function collectSourceRefsFromItems(items: DebriefPreloadedItemDTO[]): {
   const searchQueries: Array<{
     query: string;
     taskStatement?: string;
-    examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+    examDomain?: string;
   }> = [];
   const seenQueryKeys = new Set<string>();
 
@@ -120,18 +169,11 @@ function collectSourceRefsFromItems(items: DebriefPreloadedItemDTO[]): {
         .map((r) => r.label)
         .slice(0, 2)
         .join(' ');
-      const domainId =
-        item.domainId === 'd1' ||
-        item.domainId === 'd2' ||
-        item.domainId === 'd3' ||
-        item.domainId === 'd4' ||
-        item.domainId === 'd5'
-          ? item.domainId
-          : undefined;
+      const trimmedDomain = item.domainId?.trim();
       searchQueries.push({
         query: refTerms || item.explanationSummary.slice(0, 120) || item.stemMarkdown.slice(0, 120),
         taskStatement: item.primaryTaskStatementId,
-        examDomain: domainId,
+        examDomain: trimmedDomain || undefined,
       });
     }
   }
@@ -167,10 +209,41 @@ export async function ensureDebriefSessionPreloaded(params: {
   focusedItem: DebriefPreloadedItemDTO | null;
   activeNamespace?: string | null;
   corpusVersionHint?: string | null;
+  examCode?: string;
 }): Promise<number | undefined> {
   const { session, preloadedItems, focusedItem, activeNamespace, corpusVersionHint } = params;
+  const resolvedExamCode = normalizeExamCode(params.examCode ?? 'ccar-f');
 
-  const targetNamespace = session.pinnedCorpusNamespace || activeNamespace || undefined;
+  // Reject explicitly blank/whitespace namespaces everywhere (including ccar-f),
+  // and throw immediately whenever examCode !== 'ccar-f' and no namespace is provided.
+  if (typeof session.pinnedCorpusNamespace === 'string' && session.pinnedCorpusNamespace.trim() === '') {
+    resolvePineconeNamespace(session.pinnedCorpusNamespace, resolvedExamCode);
+  }
+  if (typeof activeNamespace === 'string' && activeNamespace.trim() === '') {
+    resolvePineconeNamespace(activeNamespace, resolvedExamCode);
+  }
+
+  const normalizedPinned =
+    typeof session.pinnedCorpusNamespace === 'string' && session.pinnedCorpusNamespace.trim() !== ''
+      ? session.pinnedCorpusNamespace.trim()
+      : undefined;
+  const normalizedActive =
+    typeof activeNamespace === 'string' && activeNamespace.trim() !== ''
+      ? activeNamespace.trim()
+      : undefined;
+
+  const targetNamespace = resolvePineconeNamespace(
+    normalizedPinned ?? normalizedActive,
+    resolvedExamCode
+  );
+
+  const fetchDebriefSources = (
+    refs: SourceRef[],
+    opts: { namespace: string; maxChunks: number; ruTracking?: { learnerId: string } }
+  ) =>
+    getPineconeAdapter()
+      ? fetchLessonSources(refs, opts)
+      : fetchCoreLessonSources(refs, { ...opts, examCode: resolvedExamCode });
 
   // If already preloaded on session creation, check only whether a newly focused item
   // (not in the original preloaded set) should add dynamic search_docs citations without
@@ -183,10 +256,10 @@ export async function ensureDebriefSessionPreloaded(params: {
     ) {
       try {
         const { exactRefs, docSlugRefs } = collectSourceRefsFromItems([focusedItem]);
-        const fetched = await fetchLessonSources(
+        const fetched = await fetchDebriefSources(
           exactRefs.length > 0 ? exactRefs : docSlugRefs,
           {
-            namespace: activeNamespace || targetNamespace,
+            namespace: normalizedActive ?? targetNamespace,
             maxChunks: 6,
             ruTracking: { learnerId: session.learnerId },
           }
@@ -196,7 +269,7 @@ export async function ensureDebriefSessionPreloaded(params: {
             session.id,
             fetched.chunks,
             'search_docs',
-            corpusVersionHint || activeNamespace || session.pinnedCorpusNamespace
+            corpusVersionHint || normalizedActive || targetNamespace
           );
         }
         return fetched.pineconeMs;
@@ -226,10 +299,10 @@ export async function ensureDebriefSessionPreloaded(params: {
   let totalPineconeMs = 0;
   const collected: RetrievedChunk[] = [];
   const candidateNamespaces =
-    activeNamespace && activeNamespace !== targetNamespace
-      ? [targetNamespace, activeNamespace]
+    normalizedActive && normalizedActive !== targetNamespace
+      ? [targetNamespace, normalizedActive]
       : [targetNamespace];
-  let resolvedCorpusVersion = corpusVersionHint || session.pinnedCorpusNamespace;
+  let resolvedCorpusVersion = corpusVersionHint || targetNamespace;
 
   try {
     let lastNamespaceErr: unknown = null;
@@ -238,7 +311,7 @@ export async function ensureDebriefSessionPreloaded(params: {
       try {
         // 1. Fetch exact authored section_key / doc_slug anchors against candidate namespace
         if (exactRefs.length > 0) {
-          const exactRes = await fetchLessonSources(exactRefs, {
+          const exactRes = await fetchDebriefSources(exactRefs, {
             namespace: ns,
             maxChunks: 16,
             ruTracking: { learnerId: session.learnerId },
@@ -249,7 +322,7 @@ export async function ensureDebriefSessionPreloaded(params: {
 
         // 2. If exact section anchors returned fewer chunks than referenced docs, fetch by doc_slug
         if (collected.length === 0 && docSlugRefs.length > 0) {
-          const slugRes = await fetchLessonSources(docSlugRefs, {
+          const slugRes = await fetchDebriefSources(docSlugRefs, {
             namespace: ns,
             maxChunks: 16,
             ruTracking: { learnerId: session.learnerId },
@@ -266,6 +339,7 @@ export async function ensureDebriefSessionPreloaded(params: {
               searchOfficialDocs(
                 {
                   query: q.query,
+                  examCode: resolvedExamCode,
                   examDomain: q.examDomain,
                   taskStatement: q.taskStatement,
                   mode: 'rrf2',
@@ -330,13 +404,19 @@ export function selectDebriefItemsForAttempt(params: {
   results: AttemptResultsDTO;
   focusItemPosition: number | null;
   mockMeta?: MockResultMetadataDTO | null;
+  timeLimitMinutes?: number | null;
+  examCode?: ExamCode;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   focusedItem: DebriefPreloadedItemDTO | null;
 } {
+  const examCode = normalizeExamCode(params.examCode ?? 'ccar-f');
   const strategy = getDebriefStrategy(params.results.formKind);
-  const selected = strategy.selectPreloadedItems(params);
+  const selected = strategy.selectPreloadedItems({ ...params, examCode });
+  const tsTitleById = new Map(
+    params.results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+  );
 
   const scenarioById = new Map<
     string,
@@ -365,6 +445,14 @@ export function selectDebriefItemsForAttempt(params: {
     if (found) {
       const scId = params.mockMeta?.itemScenarioByPosition[found.itemPosition] ?? null;
       const scMeta = scId ? scenarioById.get(scId) : undefined;
+      const skillTitle =
+        examCode !== 'ccar-f'
+          ? resolveTopicDebriefSkillTitle(
+              found.primaryTaskStatementId,
+              tsTitleById.get(found.primaryTaskStatementId),
+              examCode
+            )
+          : null;
       focusedItem = toDebriefPreloadedItem(
         found,
         scMeta
@@ -374,7 +462,8 @@ export function selectDebriefItemsForAttempt(params: {
               scenarioTitle: scMeta.title,
               scenarioArchetype: scMeta.archetype,
             }
-          : undefined
+          : undefined,
+        skillTitle ? { primaryTaskStatementTitle: skillTitle } : undefined
       );
     }
   }

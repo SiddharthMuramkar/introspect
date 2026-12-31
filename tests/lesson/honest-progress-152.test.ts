@@ -46,6 +46,11 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  walkCourseYamlFiles,
+} from '../helpers/course-registry';
 import { afterAll, beforeAll } from 'vitest';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -289,104 +294,123 @@ describe('Issue #152 Part 1 — Lesson end screen quiz Step coverage across all 
     expect(html).toContain('data-testid="end-uncovered-step-link-3"');
   });
 
-  it('names the exact uncovered Steps for ALL 38 published Lessons in content/', () => {
-    const assetsById = new Map<string, { covers_beat_id?: string }>();
-    for (const file of walkYamlFiles(path.join(REPO_ROOT, 'content/assets'))) {
-      const parsed = parseYaml(fs.readFileSync(file, 'utf8')) as {
-        asset_id?: string;
-        covers_beat_id?: string;
-      };
-      if (parsed?.asset_id) assetsById.set(parsed.asset_id, parsed);
-    }
+  it('names the exact uncovered Steps for all published Lessons across all registered courses', () => {
+    const courses = resolveSweepCourses();
+    expect(courses.length).toBeGreaterThan(0);
 
-    const lessonFiles = walkYamlFiles(path.join(REPO_ROOT, 'content/lessons')).sort();
-    expect(lessonFiles).toHaveLength(38);
-
-    const twoUncoveredLessonIds: string[] = [];
-
-    for (const file of lessonFiles) {
-      const lesson = parseYaml(fs.readFileSync(file, 'utf8')) as {
-        lesson_id: string;
-        teaching_beats: Array<{ beat_id: string; title: string; learner?: { title?: string } }>;
-        quiz_asset_ids: string[];
-      };
-      const beatIndexById = new Map(lesson.teaching_beats.map((b, i) => [b.beat_id, i]));
-      const quizQuestions: LessonQuizQuestionMetaDTO[] = lesson.quiz_asset_ids.map((aid, idx) => {
-        const asset = assetsById.get(aid);
-        expect(asset, `Missing quiz asset ${aid} for ${lesson.lesson_id}`).toBeDefined();
-        const beatIdx = beatIndexById.get(asset!.covers_beat_id ?? '');
-        expect(beatIdx, `Invalid covers_beat_id for ${aid}`).toBeDefined();
-        const beat = lesson.teaching_beats[beatIdx!];
-        return {
-          questionIndex: idx,
-          assetId: aid,
-          surfaceId: makeInlineSurfaceId(aid),
-          coversBeatId: beat.beat_id,
-          coversBeatIndex: beatIdx!,
-          coversStepTitle: beat.learner?.title || beat.title,
+    for (const course of courses) {
+      const paths = resolveCourseSweepPaths(course);
+      const assetsById = new Map<string, { covers_beat_id?: string }>();
+      for (const file of walkCourseYamlFiles(paths.assetsDir)) {
+        const parsed = parseYaml(fs.readFileSync(file, 'utf8')) as {
+          asset_id?: string;
+          covers_beat_id?: string;
         };
-      });
-
-      const expectedCoveredSet = new Set(quizQuestions.map((q) => q.coversBeatIndex + 1));
-      const expectedUncovered = lesson.teaching_beats
-        .map((_, i) => i + 1)
-        .filter((step) => !expectedCoveredSet.has(step));
-      expect(expectedUncovered.length, lesson.lesson_id).toBeGreaterThanOrEqual(1);
-      if (expectedUncovered.length === 2) {
-        twoUncoveredLessonIds.push(lesson.lesson_id);
+        if (parsed?.asset_id) assetsById.set(parsed.asset_id, parsed);
       }
 
-      // Check 3/3 rendering
-      const htmlPerfect = renderToStaticMarkup(
-        React.createElement(LessonEndScreen, {
-          quizQuestions,
-          surfaces: quizQuestions.map((q) => makeGradedQuizSurface(q.assetId, true)),
-          totalBeats: lesson.teaching_beats.length,
-          nextStep: null,
-          busy: false,
-          onGoToStep: () => {},
-          onRetakeQuiz: () => {},
-        })
+      const lessonFiles = walkCourseYamlFiles(paths.lessonsDir);
+      expect(lessonFiles, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
       );
-      const textPerfect = stripHtml(htmlPerfect);
-      expect(textPerfect, lesson.lesson_id).not.toContain('Everything from this lesson stuck');
 
-      for (const stepNum of expectedUncovered) {
-        expect(htmlPerfect, `${lesson.lesson_id} missing link for step ${stepNum}`).toContain(
-          `data-testid="end-uncovered-step-link-${stepNum}"`
+      const twoUncoveredLessonIds: string[] = [];
+
+      for (const file of lessonFiles) {
+        const lesson = parseYaml(fs.readFileSync(file, 'utf8')) as {
+          lesson_id: string;
+          teaching_beats: Array<{ beat_id: string; title: string; learner?: { title?: string } }>;
+          quiz_asset_ids: string[];
+        };
+        const beatIndexById = new Map(lesson.teaching_beats.map((b, i) => [b.beat_id, i]));
+        const quizQuestions: LessonQuizQuestionMetaDTO[] = lesson.quiz_asset_ids.map((aid, idx) => {
+          const asset = assetsById.get(aid);
+          expect(
+            asset,
+            `Missing quiz asset ${aid} for ${course.examCode}:${lesson.lesson_id}`
+          ).toBeDefined();
+          const beatIdx = beatIndexById.get(asset!.covers_beat_id ?? '');
+          expect(beatIdx, `Invalid covers_beat_id for ${aid}`).toBeDefined();
+          const beat = lesson.teaching_beats[beatIdx!];
+          return {
+            questionIndex: idx,
+            assetId: aid,
+            surfaceId: makeInlineSurfaceId(aid),
+            coversBeatId: beat.beat_id,
+            coversBeatIndex: beatIdx!,
+            coversStepTitle: beat.learner?.title || beat.title,
+          };
+        });
+
+        const expectedCoveredSet = new Set(quizQuestions.map((q) => q.coversBeatIndex + 1));
+        const expectedUncovered = lesson.teaching_beats
+          .map((_, i) => i + 1)
+          .filter((step) => !expectedCoveredSet.has(step));
+        expect(expectedUncovered.length, `${course.examCode}:${lesson.lesson_id}`).toBeGreaterThanOrEqual(
+          1
         );
-      }
-      for (const stepNum of expectedCoveredSet) {
-        expect(htmlPerfect, `${lesson.lesson_id} unexpected uncovered link ${stepNum}`).not.toContain(
-          `data-testid="end-uncovered-step-link-${stepNum}"`
+        if (expectedUncovered.length === 2) {
+          twoUncoveredLessonIds.push(lesson.lesson_id);
+        }
+
+        // Check 3/3 rendering
+        const htmlPerfect = renderToStaticMarkup(
+          React.createElement(LessonEndScreen, {
+            quizQuestions,
+            surfaces: quizQuestions.map((q) => makeGradedQuizSurface(q.assetId, true)),
+            totalBeats: lesson.teaching_beats.length,
+            nextStep: null,
+            busy: false,
+            onGoToStep: () => {},
+            onRetakeQuiz: () => {},
+          })
         );
+        const textPerfect = stripHtml(htmlPerfect);
+        expect(textPerfect, `${course.examCode}:${lesson.lesson_id}`).not.toContain(
+          'Everything from this lesson stuck'
+        );
+
+        for (const stepNum of expectedUncovered) {
+          expect(
+            htmlPerfect,
+            `${course.examCode}:${lesson.lesson_id} missing link for step ${stepNum}`
+          ).toContain(`data-testid="end-uncovered-step-link-${stepNum}"`);
+        }
+        for (const stepNum of expectedCoveredSet) {
+          expect(
+            htmlPerfect,
+            `${course.examCode}:${lesson.lesson_id} unexpected uncovered link ${stepNum}`
+          ).not.toContain(`data-testid="end-uncovered-step-link-${stepNum}"`);
+        }
+
+        // Check <3/3 rendering
+        const htmlMissed = renderToStaticMarkup(
+          React.createElement(LessonEndScreen, {
+            quizQuestions,
+            surfaces: quizQuestions.map((q, i) => makeGradedQuizSurface(q.assetId, i === 0)),
+            totalBeats: lesson.teaching_beats.length,
+            nextStep: null,
+            busy: false,
+            onGoToStep: () => {},
+            onRetakeQuiz: () => {},
+          })
+        );
+        const textMissed = stripHtml(htmlMissed);
+        if (expectedUncovered.length === 1) {
+          expect(textMissed, `${course.examCode}:${lesson.lesson_id}`).toContain(
+            `Step ${expectedUncovered[0]} wasn't in the quiz.`
+          );
+        } else {
+          expect(textMissed, `${course.examCode}:${lesson.lesson_id}`).toContain(
+            `Steps ${expectedUncovered[0]} and ${expectedUncovered[1]} weren't in the quiz.`
+          );
+        }
       }
 
-      // Check <3/3 rendering
-      const htmlMissed = renderToStaticMarkup(
-        React.createElement(LessonEndScreen, {
-          quizQuestions,
-          surfaces: quizQuestions.map((q, i) => makeGradedQuizSurface(q.assetId, i === 0)),
-          totalBeats: lesson.teaching_beats.length,
-          nextStep: null,
-          busy: false,
-          onGoToStep: () => {},
-          onRetakeQuiz: () => {},
-        })
-      );
-      const textMissed = stripHtml(htmlMissed);
-      if (expectedUncovered.length === 1) {
-        expect(textMissed, lesson.lesson_id).toContain(
-          `Step ${expectedUncovered[0]} wasn't in the quiz.`
-        );
-      } else {
-        expect(textMissed, lesson.lesson_id).toContain(
-          `Steps ${expectedUncovered[0]} and ${expectedUncovered[1]} weren't in the quiz.`
-        );
+      if (course.examCode === 'ccar-f') {
+        expect(twoUncoveredLessonIds.sort()).toEqual(['topic-2-1-lesson-2', 'topic-3-1-lesson-2']);
       }
     }
-
-    expect(twoUncoveredLessonIds.sort()).toEqual(['topic-2-1-lesson-2', 'topic-3-1-lesson-2']);
   });
 });
 

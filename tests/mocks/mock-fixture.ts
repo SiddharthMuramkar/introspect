@@ -556,6 +556,8 @@ export async function seedFullMockExamCourseRelease(
     }
 
     if (activate) {
+      await client.query(`DELETE FROM active_release WHERE singleton_id <> 1`);
+
       await client.query(
         `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
          VALUES ($1, $2, '2026-12-23')

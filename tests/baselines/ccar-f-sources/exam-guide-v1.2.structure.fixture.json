@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 1,
+  "examCode": "ccar-f",
+  "examGuideDocSlug": "exam-guide/ccar-f-v1.2",
+  "examGuideVersion": "1.2",
+  "pageCount": 41,
+  "excludedSampleSentinels": [
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_28",
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_29",
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_30",
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_31",
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_32",
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_33",
+    "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_34",
+    "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_35",
+    "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_36",
+    "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_37",
+    "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_38"
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "lines": [
+        "Claude Certified Architect – Foundations Exam Guide (v1.2)",
+        "1. About This Guide",
+        "Synthetic offline fixture cover and introductory section excluded by the Exam Guide v1.2 cutter because section numbers below 3 are not indexed.",
+        "2. Target Candidate Profile",
+        "Synthetic offline fixture candidate profile summary excluded by the Exam Guide v1.2 cutter because only sections 3 through 8 and section 17 are indexed."
+      ]
+    },
+    {
+      "page": 2,
+      "lines": [
+        "3. Exam Details at a Glance",
+        "Synthetic offline Exam Guide v1.2 fixture content for 3. Exam Details at a Glance on page 2, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 3,
+      "lines": [
+        "4. Exam Content Outline (Blueprint)",
+        "Synthetic offline Exam Guide v1.2 fixture content for 4. Exam Content Outline (Blueprint) on page 3, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "5. Exam Scenarios",
+        "Synthetic offline Exam Guide v1.2 fixture content for 5. Exam Scenarios on page 3, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 4,
+      "lines": [
+        "Synthetic offline continuation prose for 5. Exam Scenarios on page 4, confirming multi-page sections retain their opening page anchor."
+      ]
+    },
+    {
+      "page": 5,
+      "lines": [
+        "6. Detailed Objectives by Domain",
+        "Synthetic offline Exam Guide v1.2 fixture content for 6. Detailed Objectives by Domain on page 5, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 1.1: Design and implement agentic loops for autonomous task execution",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.1: Design and implement agentic loops for autonomous task execution on page 5, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 1.2: Orchestrate multi-agent systems with coordinator-subagent patterns",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.2: Orchestrate multi-agent systems with coordinator-subagent patterns on page 5, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 6,
+      "lines": [
+        "Task Statement 1.3: Configure subagent invocation, context passing, and spawning",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.3: Configure subagent invocation, context passing, and spawning on page 6, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 7,
+      "lines": [
+        "Task Statement 1.4: Implement multi-step workflows with enforcement and handoff patterns",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.4: Implement multi-step workflows with enforcement and handoff patterns on page 7, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 1.5: Apply Agent SDK hooks for tool call interception and data normalization",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.5: Apply Agent SDK hooks for tool call interception and data normalization on page 7, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 8,
+      "lines": [
+        "Task Statement 1.6: Design task decomposition strategies for complex workflows",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.6: Design task decomposition strategies for complex workflows on page 8, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 1.7: Manage session state, resumption, and forking",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 1.7: Manage session state, resumption, and forking on page 8, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 9,
+      "lines": [
+        "Task Statement 2.1: Design effective tool interfaces with clear descriptions and boundaries",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 2.1: Design effective tool interfaces with clear descriptions and boundaries on page 9, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 2.2: Implement structured error responses for MCP tools",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 2.2: Implement structured error responses for MCP tools on page 9, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 10,
+      "lines": [
+        "Task Statement 2.3: Distribute tools appropriately across agents and configure tool choice",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 2.3: Distribute tools appropriately across agents and configure tool choice on page 10, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 11,
+      "lines": [
+        "Task Statement 2.4: Integrate MCP servers into Claude Code and agent workflows",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 2.4: Integrate MCP servers into Claude Code and agent workflows on page 11, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 2.5: Select and apply built-in tools (Read, Write, Edit, Bash, Grep, Glob) effectively",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 2.5: Select and apply built-in tools (Read, Write, Edit, Bash, Grep, Glob) effectively on page 11, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 12,
+      "lines": [
+        "Task Statement 3.1: Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 3.1: Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular on page 12, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 13,
+      "lines": [
+        "Task Statement 3.2: Create and configure custom slash commands and skills",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 3.2: Create and configure custom slash commands and skills on page 13, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 3.3: Apply path-specific rules for conditional convention loading",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 3.3: Apply path-specific rules for conditional convention loading on page 13, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 14,
+      "lines": [
+        "Task Statement 3.4: Determine when to use plan mode vs direct execution",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 3.4: Determine when to use plan mode vs direct execution on page 14, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 15,
+      "lines": [
+        "Task Statement 3.5: Apply iterative refinement techniques for progressive improvement",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 3.5: Apply iterative refinement techniques for progressive improvement on page 15, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 3.6: Integrate Claude Code into CI/CD pipelines",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 3.6: Integrate Claude Code into CI/CD pipelines on page 15, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 16,
+      "lines": [
+        "Task Statement 4.1: Design prompts with explicit criteria to improve precision and reduce false",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 4.1: Design prompts with explicit criteria to improve precision and reduce false on page 16, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 17,
+      "lines": [
+        "Task Statement 4.2: Apply few-shot prompting to improve output consistency and quality",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 4.2: Apply few-shot prompting to improve output consistency and quality on page 17, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 4.3: Enforce structured output using tool use and JSON schemas",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 4.3: Enforce structured output using tool use and JSON schemas on page 17, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 18,
+      "lines": [
+        "Task Statement 4.4: Implement validation, retry, and feedback loops for extraction quality",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 4.4: Implement validation, retry, and feedback loops for extraction quality on page 18, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 19,
+      "lines": [
+        "Task Statement 4.5: Design efficient batch processing strategies",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 4.5: Design efficient batch processing strategies on page 19, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 20,
+      "lines": [
+        "Task Statement 4.6: Design multi-instance and multi-pass review architectures",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 4.6: Design multi-instance and multi-pass review architectures on page 20, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 5.1: Manage conversation context to preserve critical information across long",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 5.1: Manage conversation context to preserve critical information across long on page 20, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 21,
+      "lines": [
+        "Task Statement 5.2: Design effective escalation and ambiguity resolution patterns",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 5.2: Design effective escalation and ambiguity resolution patterns on page 21, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 22,
+      "lines": [
+        "Task Statement 5.3: Implement error propagation strategies across multi-agent systems",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 5.3: Implement error propagation strategies across multi-agent systems on page 22, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Task Statement 5.4: Manage context effectively in large codebase exploration",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 5.4: Manage context effectively in large codebase exploration on page 22, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 23,
+      "lines": [
+        "Task Statement 5.5: Design human review workflows and confidence calibration",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 5.5: Design human review workflows and confidence calibration on page 23, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 24,
+      "lines": [
+        "Task Statement 5.6: Preserve information provenance and handle uncertainty in multi-source",
+        "Synthetic offline Exam Guide v1.2 fixture content for Task Statement 5.6: Preserve information provenance and handle uncertainty in multi-source on page 24, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "7. How to Prepare",
+        "Synthetic offline Exam Guide v1.2 fixture content for 7. How to Prepare on page 24, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 25,
+      "lines": [
+        "8. Preparation Exercises",
+        "Synthetic offline Exam Guide v1.2 fixture content for 8. Preparation Exercises on page 25, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Exercise 1: Build a Multi-Tool Agent with Escalation Logic",
+        "Synthetic offline Exam Guide v1.2 fixture content for Exercise 1: Build a Multi-Tool Agent with Escalation Logic on page 25, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 26,
+      "lines": [
+        "Exercise 2: Configure Claude Code for a Team Development Workflow",
+        "Synthetic offline Exam Guide v1.2 fixture content for Exercise 2: Configure Claude Code for a Team Development Workflow on page 26, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 27,
+      "lines": [
+        "Exercise 3: Build a Structured Data Extraction Pipeline",
+        "Synthetic offline Exam Guide v1.2 fixture content for Exercise 3: Build a Structured Data Extraction Pipeline on page 27, pinning deterministic section splitting, heading path, and citation anchor generation.",
+        "",
+        "Exercise 4: Design and Debug a Multi-Agent Research Pipeline",
+        "Synthetic offline Exam Guide v1.2 fixture content for Exercise 4: Design and Debug a Multi-Agent Research Pipeline on page 27, pinning deterministic section splitting, heading path, and citation anchor generation."
+      ]
+    },
+    {
+      "page": 28,
+      "lines": [
+        "9. Sample Questions",
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_28",
+        "Sample Question 1: Synthetic offline placeholder sample item one used strictly to prove section 9 produces zero chunks.",
+        "1. Synthetic numbered question 1 testing that numbered prompts inside section 9 stay excluded from chunk emission.",
+        "A) Synthetic option A",
+        "B) Synthetic option B",
+        "C) Synthetic option C",
+        "D) Synthetic option D"
+      ]
+    },
+    {
+      "page": 29,
+      "lines": [
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_29",
+        "2. Synthetic numbered question 2 continuing section 9 sample questions on page 29.",
+        "3. Synthetic numbered question 3 continuing section 9 sample questions on page 29."
+      ]
+    },
+    {
+      "page": 30,
+      "lines": [
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_30",
+        "4. Synthetic numbered question 4 continuing section 9 sample questions on page 30.",
+        "5. Synthetic numbered question 5 continuing section 9 sample questions on page 30."
+      ]
+    },
+    {
+      "page": 31,
+      "lines": [
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_31",
+        "6. Synthetic numbered question 6 continuing section 9 sample questions on page 31.",
+        "7. Synthetic numbered question 7 continuing section 9 sample questions on page 31."
+      ]
+    },
+    {
+      "page": 32,
+      "lines": [
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_32",
+        "8. Synthetic numbered question 8 continuing section 9 sample questions on page 32.",
+        "9. Synthetic numbered question 9 continuing section 9 sample questions on page 32."
+      ]
+    },
+    {
+      "page": 33,
+      "lines": [
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_33",
+        "10. Numbered sample item ten without trailing punctuation",
+        "10. Synthetic numbered question 10 testing that numbered item 10 does not trigger a top-level section transition.",
+        "11. Synthetic numbered question 11 continuing excluded section 9 sample questions on page 33."
+      ]
+    },
+    {
+      "page": 34,
+      "lines": [
+        "SYNTHETIC_SECTION_9_SAMPLE_SENTINEL_PAGE_34",
+        "12. Synthetic numbered question 12 concluding excluded section 9 sample questions on page 34."
+      ]
+    },
+    {
+      "page": 35,
+      "lines": [
+        "10. Sample Question Answer Key",
+        "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_35",
+        "Correct Answer: B",
+        "1. B — Synthetic offline answer key entry 1 used strictly to prove section 10 produces zero chunks.",
+        "2. A — Synthetic offline answer key entry 2 excluded from chunk emission.",
+        "3. C — Synthetic offline answer key entry 3 excluded from chunk emission."
+      ]
+    },
+    {
+      "page": 36,
+      "lines": [
+        "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_36",
+        "4. D — Synthetic offline answer key entry 4 continuing excluded section 10 on page 36.",
+        "5. B — Synthetic offline answer key entry 5 continuing excluded section 10 on page 36.",
+        "6. A — Synthetic offline answer key entry 6 continuing excluded section 10 on page 36."
+      ]
+    },
+    {
+      "page": 37,
+      "lines": [
+        "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_37",
+        "7. C — Synthetic offline answer key entry 7 continuing excluded section 10 on page 37.",
+        "8. D — Synthetic offline answer key entry 8 continuing excluded section 10 on page 37.",
+        "9. B — Synthetic offline answer key entry 9 continuing excluded section 10 on page 37."
+      ]
+    },
+    {
+      "page": 38,
+      "lines": [
+        "SYNTHETIC_SECTION_10_ANSWER_KEY_SENTINEL_PAGE_38",
+        "10. A — Synthetic offline answer key entry 10 testing numbered key 10 stays excluded on page 38.",
+        "11. Numbered answer key eleven without trailing punctuation",
+        "11. C — Synthetic offline answer key entry 11 staying excluded on page 38.",
+        "12. Numbered answer key twelve without trailing punctuation",
+        "12. D — Synthetic offline answer key entry 12 concluding excluded section 10 on page 38."
+      ]
+    },
+    {
+      "page": 39,
+      "lines": [
+        "17. Appendix",
+        "Synthetic offline fixture prose for section 17 Appendix covering boundary rules for Architect Foundations.",
+        "1. Numbered appendix boundary item confirming numbered bullets inside section 17 preserve out_of_scope_rule scope status.",
+        "2. Additional synthetic appendix note confirming no numbered bullet resets section scope status to core."
+      ]
+    },
+    {
+      "page": 40,
+      "lines": [
+        "Synthetic offline continuation prose for 17. Appendix on page 40, confirming multi-page appendix content retains page 39 anchor and out_of_scope_rule status."
+      ]
+    },
+    {
+      "page": 41,
+      "lines": [
+        "Out-of-Scope Topics",
+        "Synthetic offline fixture prose for Out-of-Scope Topics confirming explicit exclusion rules carry scope_status out_of_scope_rule and page 41 citation anchors."
+      ]
+    }
+  ]
+}

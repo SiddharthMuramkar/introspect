@@ -1,4 +1,14 @@
 import type { PoolClient } from 'pg';
+import { assertZeroSecretsSerialized } from '@/lib/a2ui/redaction';
+import {
+  getExamContract,
+  hasExamContract,
+  listRegisteredGuideDocSlugs,
+  resolveHomeGuideMetadata,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
+import { isAllowedIndexedCorpusUrl } from '@/lib/content/exam-url-policy';
 import {
   computeItemContentSha256,
   computeLessonBundleSha256,
@@ -6,12 +16,22 @@ import {
   computeWidgetAssetSha256,
 } from '@/lib/content/hash';
 import {
+  buildLoadedSharedLessonCopy,
   computeScenarioContentSha256,
   type LoadedContentRelease,
   type LoadedLessonBundle,
 } from '@/lib/content/loader';
 import {
-  CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
+  computeSharedLessonApprovalSha256,
+  isGuideSectionKey,
+  normalizeSharedLessonExamAnswersMap,
+  reconstructSharedLessonEntryFromRow,
+  validateSharedLessonExamAnswerCoverage,
+  type NormalizedSharedLessonEntry,
+} from '@/lib/content/shared-lessons';
+import { assertNoSecretFields } from '@/lib/content/projections';
+import {
+  getMockExamItems,
   hasValidAdjudication,
   type AdjudicationRecordDocument,
   type BlindSolveRecordDocument,
@@ -40,6 +60,7 @@ import {
 } from '@/lib/content/step-sources';
 import {
   fetchCoreLessonSources,
+  resolvePineconeNamespace,
   searchDocs,
   selectPreloadChunks,
   type PineconeSearchTransport,
@@ -51,41 +72,79 @@ import { runRetrievalEval } from '@/lib/pinecone/eval';
 import type { GoldenRetrievalQuery } from '@/lib/pinecone/golden-queries';
 import { getPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
 import {
-  CANONICAL_EXAM_GUIDE_SAMPLE_COUNT,
   computeSampleFingerprintsReleaseBinding,
   validateCanonicalSampleFingerprints,
+  type SampleFingerprintScanSet,
   type SampleQuestionFingerprint,
 } from './fingerprints';
-import type { QaFinding, ReleaseGatesReport } from './types';
+import type { QaFinding, ReleaseGatesReport, ReleaseProfile } from './types';
 import { runDraftPrQaOnLoadedRelease } from './validator';
 
-export const FULL_COURSE_INVENTORY_CONTRACT = {
-  examDomains: 5,
-  domainWeights: {
-    d1: 27,
-    d2: 18,
-    d3: 20,
-    d4: 20,
-    d5: 15,
-  } as Record<string, number>,
-  topics: 19,
-  lessons: 38,
-  topicTests: 22,
-  topicTestItems: 162,
-  requiredMidEndSplitTopicIds: ['topic-1-2', 'topic-3-1', 'topic-4-2'] as const,
-  mockExams: 4,
-  scenariosPerMock: 4,
-  itemsPerScenario: 15,
-  mockExamItemsTotal: 240,
-  mockDomainSplit: {
-    d1: 16,
-    d2: 11,
-    d3: 12,
-    d4: 12,
-    d5: 9,
-  } as Record<string, number>,
-  requiredV12AdditionsPerMock: ['3.1', '3.6', '5.1'] as const,
-} as const;
+export function resolveExamContractForRelease(
+  loaded: LoadedContentRelease,
+  examContractOverride?: ExamContract
+): { examCode: ExamCode; guideVersion: string; contract: ExamContract | null } {
+  const examCode = normalizeExamCode(loaded.syllabus.exam_code);
+  const guideVersion = loaded.syllabus.exam_guide_version.trim();
+  if (
+    examContractOverride &&
+    examContractOverride.examCode === examCode &&
+    examContractOverride.guideVersion === guideVersion
+  ) {
+    return { examCode, guideVersion, contract: examContractOverride };
+  }
+  if (hasExamContract(examCode, guideVersion)) {
+    return { examCode, guideVersion, contract: getExamContract(examCode, guideVersion) };
+  }
+  return { examCode, guideVersion, contract: null };
+}
+
+export function resolveGuideDocSlugForRelease(
+  loaded: LoadedContentRelease,
+  examContractOverride?: ExamContract
+): string {
+  try {
+    const { examCode, guideVersion, contract } = resolveExamContractForRelease(
+      loaded,
+      examContractOverride
+    );
+    if (contract) return contract.guide.docSlug;
+    if (examCode === 'ccar-f') return EXAM_GUIDE_DOC_SLUG;
+    return `exam-guide/${examCode}-v${guideVersion}`;
+  } catch {
+    return EXAM_GUIDE_DOC_SLUG;
+  }
+}
+
+export function getSampleFingerprintRequirementsForRelease(
+  loaded: LoadedContentRelease,
+  examContractOverride?: ExamContract
+): { requiredCount: number | null; label: string; hasContract: boolean } {
+  try {
+    const { examCode, guideVersion, contract } = resolveExamContractForRelease(
+      loaded,
+      examContractOverride
+    );
+    const label =
+      examCode === 'ccar-f'
+        ? 'Exam Guide v1.2'
+        : `${examCode} Exam Guide v${guideVersion}`;
+    if (!contract) {
+      return { requiredCount: null, label, hasContract: false };
+    }
+    return {
+      requiredCount: contract.sampleFingerprintCount,
+      label,
+      hasContract: true,
+    };
+  } catch {
+    return {
+      requiredCount: null,
+      label: `${loaded.syllabus.exam_code} Exam Guide v${loaded.syllabus.exam_guide_version}`,
+      hasContract: false,
+    };
+  }
+}
 
 const CONCEPTUAL_IMPLEMENTATION_SYNTAX_RE =
   /\b(?:cache_control|cache_creation_input_tokens|cache_read_input_tokens|anthropic-beta\s*:\s*prompt-caching|type\s*:\s*["']ephemeral["'])\b/i;
@@ -124,11 +183,28 @@ export interface PersistedSampleFingerprintsBinding {
 export interface EvaluateReleaseGatesOptions {
   loaded: LoadedContentRelease;
   namespace: string;
-  releaseProfile: 'full_course' | 'fixture_slice';
+  releaseProfile: ReleaseProfile;
   publicDir?: string;
   privateDir?: string;
   sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
-  /** Persisted immutable 12-fingerprint release binding metadata (from Postgres on `activate`). */
+  /** Human-readable guide label for `sampleFingerprints` (own exam's file). */
+  ownSampleGuideLabel?: string;
+  /**
+   * Additional cross-guide sample fingerprint sets scanned in Draft PR QA (e.g., sibling
+   * `fingerprints/exam-guide-*-samples` files under `--private-dir` or injected test sets).
+   * Never mixed into Gate 0 exact-count validation or release binding digests.
+   */
+  additionalSampleFingerprintSets?: ReadonlyArray<SampleFingerprintScanSet>;
+  /**
+   * True when `--fingerprints-file` or explicit sample fingerprints were supplied by the caller
+   * (used by `hidden_course` Gate 0 to enforce fingerprints even on a Lesson-only course).
+   */
+  fingerprintsExplicitlySupplied?: boolean;
+  /** Optional test-only exam contract override DI (e.g., Scenario-enabled `demo-f` contract). */
+  examContractOverride?: ExamContract;
+  /** Optional additional blockers injected by caller hooks (e.g., #207 Shared Lesson open check). */
+  extraBlockers?: ReadonlyArray<QaFinding>;
+  /** Persisted immutable canonical fingerprint release binding metadata (from Postgres on `activate`/`open-course`). */
   persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
   /** Any persisted items missing server-only `item_keys` rows (detected from Postgres on `activate`). */
   missingItemKeys?: ReadonlyArray<string>;
@@ -158,20 +234,37 @@ export interface EvaluateReleaseGatesOptions {
    * before they existed. Left out, a full Course chooses them and a small fixture has none.
    */
   stepSources?: (index: StepSourceIndex) => Promise<StepSourceSummary[] | null>;
+  /** Optional server-side URL allowlist predicate for Gate 3 & `selectStepSources` (#207). */
+  isAllowedUrl?: (url: string, docSlug: string) => boolean;
+  /** Optional server-side allowed doc slugs override for Gate 3 & `selectStepSources` (#207). */
+  allowedDocSlugs?: ReadonlySet<string>;
+  /** Optional server-side registered guide docSlugs override for Gate 3 & `checkStepSources` (#207). */
+  registeredGuideDocSlugs?: ReadonlySet<string>;
 }
 
 function evaluateGate0PrivatePrerequisites(
   loaded: LoadedContentRelease,
   options: {
+    releaseProfile: 'full_course' | 'hidden_course';
     sampleFingerprints?: ReadonlyArray<SampleQuestionFingerprint>;
     persistedSampleFingerprints?: PersistedSampleFingerprintsBinding;
     missingItemKeys?: ReadonlyArray<string>;
+    fingerprintsExplicitlySupplied?: boolean;
+    hasContract: boolean;
+    requiredFingerprintCount: number | null;
+    fingerprintLabel: string;
   }
 ): { blockers: QaFinding[]; sampleFingerprintsChecked: number } {
   const blockers: QaFinding[] = [];
+  const { releaseProfile, hasContract, requiredFingerprintCount, fingerprintLabel } = options;
 
   // 1. Private graded bank completeness (Topic Tests + Mock Exams + server-only item_keys)
-  if (loaded.topicTests.length === 0 || loaded.mockExams.length === 0) {
+  // In `hidden_course`, relax non-empty Topic-Test / Mock-Exam requirement when graded forms
+  // are not yet authored; ALWAYS fail closed on missing server-only `item_keys`.
+  if (
+    releaseProfile === 'full_course' &&
+    (loaded.topicTests.length === 0 || loaded.mockExams.length === 0)
+  ) {
     blockers.push({
       code: 'GATE0_MISSING_PRIVATE_GRADED_BANK',
       severity: 'blocker',
@@ -194,13 +287,55 @@ function evaluateGate0PrivatePrerequisites(
     });
   }
 
-  // 2. Canonical 12 distinct Exam Guide v1.2 sample fingerprints + immutable release binding
+  // 2. Canonical sample fingerprints + immutable release binding
+  // Enforced unconditionally in `full_course`, and in `hidden_course` whenever graded items exist
+  // or `--fingerprints-file` / explicit fingerprints / persisted binding is supplied.
   const provided = options.sampleFingerprints;
   const persisted = options.persistedSampleFingerprints;
+  const hasGradedItems =
+    loaded.topicTests.some((tt) => tt.items.length > 0) ||
+    loaded.mockExams.some((m) => getMockExamItems(m).length > 0) ||
+    loaded.itemHashes.size > 0;
+  const hasPersistedFingerprints = Boolean(
+    persisted &&
+      (persisted.checkedCount > 0 ||
+        persisted.digestSha256 !== null ||
+        persisted.bindingSha256 !== null)
+  );
+  const hasProvidedFingerprints = provided !== undefined && provided.length > 0;
+  const shouldCheckFingerprints =
+    releaseProfile === 'full_course' ||
+    hasGradedItems ||
+    Boolean(options.fingerprintsExplicitlySupplied) ||
+    hasProvidedFingerprints ||
+    hasPersistedFingerprints;
+
+  if (!shouldCheckFingerprints) {
+    return { blockers, sampleFingerprintsChecked: 0 };
+  }
+
+  if (!hasContract || requiredFingerprintCount === null) {
+    blockers.push({
+      code: 'GATE0_UNREGISTERED_EXAM_CONTRACT',
+      severity: 'blocker',
+      category: 'private_prerequisites',
+      targetType: 'course',
+      targetId: loaded.syllabus.course_id,
+      message: `No registered Exam contract for (${loaded.syllabus.exam_code}, ${loaded.syllabus.exam_guide_version}); Gate 0 requires a registered Exam contract`,
+    });
+    return {
+      blockers,
+      sampleFingerprintsChecked: provided?.length ?? persisted?.checkedCount ?? 0,
+    };
+  }
+
   let checkedCount = 0;
 
   if (provided !== undefined) {
-    const check = validateCanonicalSampleFingerprints(provided);
+    const check = validateCanonicalSampleFingerprints(provided, {
+      requiredCount: requiredFingerprintCount,
+      label: fingerprintLabel,
+    });
     checkedCount = check.distinctCount;
     if (!check.ok) {
       for (const errMsg of check.errors) {
@@ -232,14 +367,14 @@ function evaluateGate0PrivatePrerequisites(
           targetType: 'course',
           targetId: loaded.syllabus.course_id,
           message:
-            'Provided 12-sample fingerprints digest does not match the immutable release binding persisted at publish time',
+            `Provided ${requiredFingerprintCount}-sample fingerprints digest does not match the immutable release binding persisted at publish time`,
         });
       }
     }
   } else if (persisted) {
     checkedCount = persisted.checkedCount;
     if (
-      persisted.checkedCount < CANONICAL_EXAM_GUIDE_SAMPLE_COUNT ||
+      persisted.checkedCount !== requiredFingerprintCount ||
       !persisted.digestSha256 ||
       !/^[a-f0-9]{64}$/.test(persisted.digestSha256)
     ) {
@@ -249,7 +384,7 @@ function evaluateGate0PrivatePrerequisites(
         category: 'private_prerequisites',
         targetType: 'course',
         targetId: loaded.syllabus.course_id,
-        message: `Persisted release lacks verified ${CANONICAL_EXAM_GUIDE_SAMPLE_COUNT}-fingerprint canonical Exam Guide v1.2 check (recorded count=${persisted.checkedCount})`,
+        message: `Persisted release lacks verified exact ${requiredFingerprintCount}-fingerprint canonical ${fingerprintLabel} check (recorded count=${persisted.checkedCount})`,
       });
     } else {
       const expectedBinding = computeSampleFingerprintsReleaseBinding(
@@ -268,7 +403,7 @@ function evaluateGate0PrivatePrerequisites(
           targetType: 'course',
           targetId: loaded.syllabus.course_id,
           message:
-            'Persisted 12-sample fingerprints release binding digest does not match immutable release manifest_hash',
+            `Persisted ${requiredFingerprintCount}-sample fingerprints release binding digest does not match immutable release manifest_hash`,
         });
       }
     }
@@ -279,16 +414,18 @@ function evaluateGate0PrivatePrerequisites(
       category: 'private_prerequisites',
       targetType: 'course',
       targetId: loaded.syllabus.course_id,
-      message: `Full-course release requires ${CANONICAL_EXAM_GUIDE_SAMPLE_COUNT} distinct canonical Exam Guide v1.2 sample fingerprints`,
+      message: `Full-course release requires exactly ${requiredFingerprintCount} distinct canonical ${fingerprintLabel} sample fingerprints`,
     });
   }
 
   return { blockers, sampleFingerprintsChecked: checkedCount };
 }
 
-function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFinding[] {
+function evaluateGate1FromExamContract(
+  loaded: LoadedContentRelease,
+  contract: ExamContract
+): QaFinding[] {
   const blockers: QaFinding[] = [];
-  const C = FULL_COURSE_INVENTORY_CONTRACT;
 
   if (loaded.syllabus.syllabus_scope !== 'full') {
     blockers.push({
@@ -301,85 +438,83 @@ function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFindin
     });
   }
 
-  // Exam Domains (5 domains, exact 27/18/20/20/15 weights)
-  if (loaded.syllabus.exam_domains.length !== C.examDomains) {
+  // Exam Domains & exact weights
+  if (loaded.syllabus.exam_domains.length !== contract.inventory.examDomains) {
     blockers.push({
       code: 'GATE1_DOMAIN_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'syllabus',
-      message: `Expected exactly ${C.examDomains} Exam Domains, got ${loaded.syllabus.exam_domains.length}`,
+      message: `Expected exactly ${contract.inventory.examDomains} Exam Domains, got ${loaded.syllabus.exam_domains.length}`,
     });
   }
-  for (const [domainId, expectedWeight] of Object.entries(C.domainWeights)) {
-    const found = loaded.syllabus.exam_domains.find((d) => d.domain_id === domainId);
+  for (const domain of contract.examDomains) {
+    const found = loaded.syllabus.exam_domains.find((d) => d.domain_id === domain.domainId);
     if (!found) {
       blockers.push({
         code: 'GATE1_MISSING_DOMAIN',
         severity: 'blocker',
         category: 'release_inventory',
         targetType: 'syllabus',
-        targetId: domainId,
-        message: `Missing required Exam Domain "${domainId}" (weight ${expectedWeight}%)`,
+        targetId: domain.domainId,
+        message: `Missing required Exam Domain "${domain.domainId}" (weight ${domain.weightPercent}%)`,
       });
-    } else if (found.weight_percent !== expectedWeight) {
+    } else if (found.weight_percent !== domain.weightPercent) {
       blockers.push({
         code: 'GATE1_DOMAIN_WEIGHT_MISMATCH',
         severity: 'blocker',
         category: 'release_inventory',
         targetType: 'syllabus',
-        targetId: domainId,
-        message: `Exam Domain "${domainId}" weight must be ${expectedWeight}%, got ${found.weight_percent}%`,
+        targetId: domain.domainId,
+        message: `Exam Domain "${domain.domainId}" weight must be ${domain.weightPercent}%, got ${found.weight_percent}%`,
       });
     }
   }
 
-  // Topics (19)
-  if (loaded.syllabus.topics.length !== C.topics) {
+  // Topics & Lessons
+  if (loaded.syllabus.topics.length !== contract.inventory.topics) {
     blockers.push({
       code: 'GATE1_TOPIC_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'syllabus',
-      message: `Expected exactly ${C.topics} Topics, got ${loaded.syllabus.topics.length}`,
+      message: `Expected exactly ${contract.inventory.topics} Topics, got ${loaded.syllabus.topics.length}`,
     });
   }
-
-  // Lessons (38)
-  if (loaded.lessons.length !== C.lessons) {
+  if (loaded.lessons.length !== contract.inventory.lessons) {
     blockers.push({
       code: 'GATE1_LESSON_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'course',
-      message: `Expected exactly ${C.lessons} Lessons, got ${loaded.lessons.length}`,
+      message: `Expected exactly ${contract.inventory.lessons} Lessons, got ${loaded.lessons.length}`,
     });
   }
 
-  // Topic Tests (22 forms totaling 162 active items, with Mid/End splits on 1.2, 3.1, 4.2)
-  if (loaded.topicTests.length !== C.topicTests) {
+  // Topic Tests & active items
+  if (loaded.topicTests.length !== contract.inventory.topicTests) {
     blockers.push({
       code: 'GATE1_TOPIC_TEST_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'course',
-      message: `Expected exactly ${C.topicTests} Topic Tests, got ${loaded.topicTests.length}`,
+      message: `Expected exactly ${contract.inventory.topicTests} Topic Tests, got ${loaded.topicTests.length}`,
     });
   }
   const activeTopicTestItems = loaded.topicTests.flatMap((tt) =>
     tt.items.filter((i) => i.status === 'active')
   );
-  if (activeTopicTestItems.length !== C.topicTestItems) {
+  if (activeTopicTestItems.length !== contract.inventory.topicTestItems) {
     blockers.push({
       code: 'GATE1_TOPIC_TEST_ITEM_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'course',
-      message: `Expected exactly ${C.topicTestItems} active Topic Test items, got ${activeTopicTestItems.length}`,
+      message: `Expected exactly ${contract.inventory.topicTestItems} active Topic Test items, got ${activeTopicTestItems.length}`,
     });
   }
 
-  for (const splitTopicId of C.requiredMidEndSplitTopicIds) {
+  for (const splitTopicId of contract.inventory.requiredMidEndSplitTopicIds) {
     const testsForTopic = loaded.topicTests.filter((tt) => tt.topic_id === splitTopicId);
     const hasMid = testsForTopic.some((tt) => tt.form_role === 'mid_topic');
     const hasEnd = testsForTopic.some((tt) => tt.form_role === 'end_of_topic');
@@ -395,16 +530,16 @@ function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFindin
     }
   }
 
-  // Every Topic must have >= 1 Lesson and >= 1 end_of_topic Topic Test, and only allowed split Topics may hold mid_topic tests
   const lessonCountByTopic = new Map<string, number>();
   for (const bundle of loaded.lessons) {
+    const effectiveTopicId = bundle.sharedCopy?.entry.topic_id ?? bundle.lesson.topic_id;
     lessonCountByTopic.set(
-      bundle.lesson.topic_id,
-      (lessonCountByTopic.get(bundle.lesson.topic_id) ?? 0) + 1
+      effectiveTopicId,
+      (lessonCountByTopic.get(effectiveTopicId) ?? 0) + 1
     );
   }
   const endTestCountByTopic = new Map<string, number>();
-  const allowedSplitTopics = new Set<string>(C.requiredMidEndSplitTopicIds);
+  const allowedSplitTopics = new Set<string>(contract.inventory.requiredMidEndSplitTopicIds);
   for (const tt of loaded.topicTests) {
     if (tt.form_role === 'end_of_topic') {
       endTestCountByTopic.set(tt.topic_id, (endTestCountByTopic.get(tt.topic_id) ?? 0) + 1);
@@ -442,58 +577,121 @@ function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFindin
     }
   }
 
-  // Mock Exams (4 forms totaling 240 active items: 4 x 15-item Scenarios, exact 16/11/12/12/9 split, v1.2 3.1/3.6/5.1 in EVERY form)
-  if (loaded.mockExams.length !== C.mockExams) {
+  // Mock Exams (both Scenario-grouped and flat items shapes driven by Exam contract)
+  if (loaded.mockExams.length !== contract.mockShape.mockExams) {
     blockers.push({
       code: 'GATE1_MOCK_EXAM_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'course',
-      message: `Expected exactly ${C.mockExams} Mock Exams, got ${loaded.mockExams.length}`,
+      message: `Expected exactly ${contract.mockShape.mockExams} Mock Exams, got ${loaded.mockExams.length}`,
     });
   }
 
+  // Map Task Statement IDs to domain IDs via syllabus.task_statements (works for all exams!)
+  const domainByTsId = new Map(
+    loaded.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id] as const)
+  );
+  const expectedTimeLimitSeconds = contract.mockShape.timeLimitMinutes * 60;
   const allMockActiveItems: MockExamItemDocument[] = [];
   for (const mock of loaded.mockExams) {
-    if (mock.scenarios.length !== C.scenariosPerMock) {
+    if (mock.time_limit_seconds !== expectedTimeLimitSeconds) {
       blockers.push({
-        code: 'GATE1_MOCK_SCENARIO_COUNT_MISMATCH',
+        code: 'GATE1_MOCK_TIME_LIMIT_MISMATCH',
         severity: 'blocker',
         category: 'release_inventory',
         targetType: 'mock_exam',
         targetId: mock.form_id,
-        message: `Mock Exam "${mock.form_id}" must have exactly ${C.scenariosPerMock} Scenarios, got ${mock.scenarios.length}`,
+        message: `Mock Exam "${mock.form_id}" declares time_limit_seconds=${mock.time_limit_seconds}, expected ${expectedTimeLimitSeconds} (${contract.mockShape.timeLimitMinutes} minutes)`,
       });
     }
 
-    const mockItems: MockExamItemDocument[] = [];
-    for (const scen of mock.scenarios) {
-      const scenActive = scen.items.filter((i) => i.status === 'active');
-      if (scenActive.length !== C.itemsPerScenario) {
+    if (contract.mockShape.scenariosEnabled) {
+      const scenarios = mock.scenarios ?? [];
+      if (!mock.scenarios || mock.items !== undefined) {
         blockers.push({
-          code: 'GATE1_SCENARIO_ITEM_COUNT_MISMATCH',
+          code: 'GATE1_MOCK_SHAPE_MISMATCH',
           severity: 'blocker',
           category: 'release_inventory',
-          targetType: 'scenario',
-          targetId: scen.scenario_id,
-          message: `Scenario "${scen.scenario_id}" in Mock Exam "${mock.form_id}" must have exactly ${C.itemsPerScenario} active items, got ${scenActive.length}`,
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" must use Scenarios for contract (${contract.examCode}, ${contract.guideVersion})`,
         });
       }
-      mockItems.push(...scenActive);
+      if (
+        contract.mockShape.scenariosPerMock !== null &&
+        scenarios.length !== contract.mockShape.scenariosPerMock
+      ) {
+        blockers.push({
+          code: 'GATE1_MOCK_SCENARIO_COUNT_MISMATCH',
+          severity: 'blocker',
+          category: 'release_inventory',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.scenariosPerMock} Scenarios, got ${scenarios.length}`,
+        });
+      }
+
+      for (const scen of scenarios) {
+        const scenActive = scen.items.filter((i) => i.status === 'active');
+        if (
+          contract.mockShape.itemsPerScenario !== null &&
+          scenActive.length !== contract.mockShape.itemsPerScenario
+        ) {
+          blockers.push({
+            code: 'GATE1_SCENARIO_ITEM_COUNT_MISMATCH',
+            severity: 'blocker',
+            category: 'release_inventory',
+            targetType: 'scenario',
+            targetId: scen.scenario_id,
+            message: `Scenario "${scen.scenario_id}" in Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.itemsPerScenario} active items, got ${scenActive.length}`,
+          });
+        }
+      }
+    } else {
+      if (mock.scenarios !== undefined || !mock.items) {
+        blockers.push({
+          code: 'GATE1_MOCK_SHAPE_MISMATCH',
+          severity: 'blocker',
+          category: 'release_inventory',
+          targetType: 'mock_exam',
+          targetId: mock.form_id,
+          message: `Mock Exam "${mock.form_id}" must use flat items (scenariosEnabled=false) for contract (${contract.examCode}, ${contract.guideVersion})`,
+        });
+      }
+    }
+
+    const mockItems = getMockExamItems(mock).filter((i) => i.status === 'active');
+    if (
+      !contract.mockShape.scenariosEnabled &&
+      mockItems.length !== contract.mockShape.questionsPerMock
+    ) {
+      blockers.push({
+        code: 'GATE1_MOCK_ITEM_COUNT_MISMATCH',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'mock_exam',
+        targetId: mock.form_id,
+        message: `Mock Exam "${mock.form_id}" must have exactly ${contract.mockShape.questionsPerMock} active items, got ${mockItems.length}`,
+      });
     }
     allMockActiveItems.push(...mockItems);
 
-    // Exact 16 / 11 / 12 / 12 / 9 Exam Domain split
-    const domainCounts: Record<string, number> = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
+    const domainCounts: Record<string, number> = {};
+    for (const domainId of Object.keys(contract.mockShape.domainSplit)) {
+      domainCounts[domainId] = 0;
+    }
     const tsInMock = new Set<string>();
     for (const item of mockItems) {
-      const d = `d${item.primary_task_statement_id.split('.')[0]}`;
-      if (d in domainCounts) domainCounts[d] += 1;
+      const d = domainByTsId.get(item.primary_task_statement_id);
+      if (d && d in domainCounts) {
+        domainCounts[d] += 1;
+      }
       tsInMock.add(item.primary_task_statement_id);
     }
 
     const splitMismatches: string[] = [];
-    for (const [d, expected] of Object.entries(C.mockDomainSplit)) {
+    for (const [d, expected] of Object.entries(contract.mockShape.domainSplit)) {
       if (domainCounts[d] !== expected) {
         splitMismatches.push(`${d}=${domainCounts[d]} (expected ${expected})`);
       }
@@ -505,38 +703,40 @@ function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFindin
         category: 'release_inventory',
         targetType: 'mock_exam',
         targetId: mock.form_id,
-        message: `Mock Exam "${mock.form_id}" fails exact 16/11/12/12/9 domain allocation: ${splitMismatches.join(', ')}`,
-        detail: { actual: domainCounts, expected: C.mockDomainSplit },
+        message: `Mock Exam "${mock.form_id}" fails exact domain allocation: ${splitMismatches.join(', ')}`,
+        detail: { actual: domainCounts, expected: contract.mockShape.domainSplit },
       });
     }
 
-    // v1.2 additions (3.1, 3.6, 5.1) MUST be covered in EVERY Mock Exam
-    for (const v12Ts of C.requiredV12AdditionsPerMock) {
-      if (!tsInMock.has(v12Ts)) {
+    for (const reqTs of contract.mockShape.requiredTaskStatementsPerMock) {
+      if (!tsInMock.has(reqTs)) {
         blockers.push({
-          code: 'GATE1_MISSING_V1_2_MOCK_COVERAGE',
+          code:
+            contract.examCode === 'ccar-f'
+              ? 'GATE1_MISSING_V1_2_MOCK_COVERAGE'
+              : 'GATE1_MISSING_REQUIRED_MOCK_TASK_STATEMENT',
           severity: 'blocker',
           category: 'release_inventory',
           targetType: 'mock_exam',
           targetId: mock.form_id,
-          message: `Mock Exam "${mock.form_id}" is missing required v1.2 addition Task Statement "${v12Ts}"`,
-          detail: { missingTaskStatement: v12Ts },
+          message: `Mock Exam "${mock.form_id}" is missing required Task Statement "${reqTs}"`,
+          detail: { missingTaskStatement: reqTs },
         });
       }
     }
   }
 
-  if (allMockActiveItems.length !== C.mockExamItemsTotal) {
+  if (allMockActiveItems.length !== contract.mockShape.totalMockItems) {
     blockers.push({
       code: 'GATE1_MOCK_EXAM_ITEM_COUNT_MISMATCH',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'course',
-      message: `Expected exactly ${C.mockExamItemsTotal} active Mock Exam items total, got ${allMockActiveItems.length}`,
+      message: `Expected exactly ${contract.mockShape.totalMockItems} active Mock Exam items total, got ${allMockActiveItems.length}`,
     });
   }
 
-  // 30 / 30 CCA-F v1.2 Task Statements covered across the bank AND across the 4 Mock Exams
+  // Canonical Task Statements covered across the bank AND across Mock Exams
   const bankCoveredTs = new Set<string>();
   const mockCoveredTs = new Set<string>();
   for (const item of activeTopicTestItems) {
@@ -547,35 +747,68 @@ function evaluateGate1InventoryAndSplits(loaded: LoadedContentRelease): QaFindin
     mockCoveredTs.add(item.primary_task_statement_id);
   }
 
-  const missingFromBank = CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS.filter(
-    (ts) => !bankCoveredTs.has(ts)
-  );
+  const canonicalTsIds = contract.taskStatements.map((ts) => ts.taskStatementId);
+  const missingFromBank = canonicalTsIds.filter((ts) => !bankCoveredTs.has(ts));
   if (missingFromBank.length > 0) {
     blockers.push({
       code: 'GATE1_MISSING_TASK_STATEMENT_COVERAGE',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'syllabus',
-      message: `Missing CCA-F v1.2 Task Statement coverage across assessment bank (${30 - missingFromBank.length}/30): [${missingFromBank.join(', ')}]`,
+      message: `Missing ${contract.blueprintLabel} Task Statement coverage across assessment bank (${canonicalTsIds.length - missingFromBank.length}/${canonicalTsIds.length}): [${missingFromBank.join(', ')}]`,
       detail: { missingTaskStatements: missingFromBank },
     });
   }
 
-  const missingFromMocks = CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS.filter(
-    (ts) => !mockCoveredTs.has(ts)
-  );
+  const missingFromMocks = canonicalTsIds.filter((ts) => !mockCoveredTs.has(ts));
   if (missingFromMocks.length > 0) {
     blockers.push({
       code: 'GATE1_MISSING_MOCK_TASK_STATEMENT_COVERAGE',
       severity: 'blocker',
       category: 'release_inventory',
       targetType: 'course',
-      message: `Missing CCA-F v1.2 Task Statement coverage across the 4 Mock Exams (${30 - missingFromMocks.length}/30): [${missingFromMocks.join(', ')}]`,
+      message: `Missing ${contract.blueprintLabel} Task Statement coverage across Mock Exams (${canonicalTsIds.length - missingFromMocks.length}/${canonicalTsIds.length}): [${missingFromMocks.join(', ')}]`,
       detail: { missingTaskStatements: missingFromMocks },
     });
   }
 
   return blockers;
+}
+
+function evaluateGate1InventoryAndSplits(
+  loaded: LoadedContentRelease,
+  options?: { examContractOverride?: ExamContract }
+): QaFinding[] {
+  let resolved: ReturnType<typeof resolveExamContractForRelease>;
+  try {
+    resolved = resolveExamContractForRelease(loaded, options?.examContractOverride);
+  } catch (err) {
+    return [
+      {
+        code: 'GATE1_UNREGISTERED_EXAM_CONTRACT',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'syllabus',
+        targetId: loaded.syllabus.course_id,
+        message: err instanceof Error ? err.message : String(err),
+      },
+    ];
+  }
+
+  if (!resolved.contract) {
+    return [
+      {
+        code: 'GATE1_UNREGISTERED_EXAM_CONTRACT',
+        severity: 'blocker',
+        category: 'release_inventory',
+        targetType: 'syllabus',
+        targetId: loaded.syllabus.course_id,
+        message: `No registered Exam Contract found for (${resolved.examCode}, ${resolved.guideVersion})`,
+      },
+    ];
+  }
+
+  return evaluateGate1FromExamContract(loaded, resolved.contract);
 }
 
 function evaluateGate2ApprovalsAndAdjudications(
@@ -628,11 +861,50 @@ function evaluateGate2ApprovalsAndAdjudications(
   }
 
   // 1. Exact-revision content_sha256 approval for every Lesson (+ ALL referenced widget assets!)
+  //    For copied Shared Lessons (`sharedCopy` / `home_exam_id IS NOT NULL`), require ONLY
+  //    `shared_lesson:<lesson_id>` hashed over the entry (skipping `lesson:<lesson_id>`) while
+  //    still verifying the stored Home bundle hash matches `blueprint_json` + `lesson_assets`.
   for (const lessonBundle of loaded.lessons) {
     const computedBundleHash = computeLessonBundleSha256(
       lessonBundle.lesson as Record<string, unknown>,
       lessonBundle.assets.map((a) => a.asset)
     );
+    if (lessonBundle.sharedCopy) {
+      const expectedSharedHash = computeSharedLessonApprovalSha256(lessonBundle.sharedCopy.entry);
+      const key = `shared_lesson:${lessonBundle.lesson.lesson_id}`;
+      const approval = approvalByKey.get(key);
+      if (!approval) {
+        blockers.push({
+          code: 'GATE2_MISSING_APPROVAL',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'shared_lesson',
+          targetId: lessonBundle.lesson.lesson_id,
+          message: `Missing exact-revision content_sha256 approval for ${key} (expected ${expectedSharedHash})`,
+        });
+      } else if (approval.content_sha256 !== expectedSharedHash) {
+        blockers.push({
+          code: 'GATE2_APPROVAL_HASH_MISMATCH',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'shared_lesson',
+          targetId: lessonBundle.lesson.lesson_id,
+          message: `Stale Shared Lesson approval for ${key}: approval=${approval.content_sha256}, computed=${expectedSharedHash}`,
+        });
+      }
+      if (lessonBundle.contentSha256 !== computedBundleHash) {
+        blockers.push({
+          code: 'GATE2_APPROVAL_HASH_MISMATCH',
+          severity: 'blocker',
+          category: 'approvals',
+          targetType: 'shared_lesson',
+          targetId: lessonBundle.lesson.lesson_id,
+          message: `Stored Home bundle hash mismatch for copied Lesson "${lessonBundle.lesson.lesson_id}": stored=${lessonBundle.contentSha256}, computed=${computedBundleHash}`,
+        });
+      }
+      continue;
+    }
+
     const key = `lesson:${lessonBundle.lesson.lesson_id}`;
     const approval = approvalByKey.get(key);
     if (!approval) {
@@ -665,8 +937,8 @@ function evaluateGate2ApprovalsAndAdjudications(
     for (const item of tt.items) itemById.set(item.item_id, item);
   }
   for (const mock of loaded.mockExams) {
-    for (const scen of mock.scenarios) {
-      for (const item of scen.items) itemById.set(item.item_id, item);
+    for (const item of getMockExamItems(mock)) {
+      itemById.set(item.item_id, item);
     }
   }
 
@@ -762,7 +1034,7 @@ function evaluateGate2ApprovalsAndAdjudications(
     }
   }
 
-  // 4. Required written human adjudications:
+  // 4. Required written independent reviewer adjudications:
   // 4a. Near-duplicate pairs (must explicitly bind related_target_id to the other item in the pair!)
   for (const pair of adjudicationFlags.nearDuplicates) {
     const okA = hasValidAdjudication(approvalByKey.get(`item:${pair.itemA}`), 'near_duplicate', {
@@ -780,13 +1052,17 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: 'item',
         targetId: pair.itemA,
-        message: `Near-duplicate pair ("${pair.itemA}", "${pair.itemB}", Jaccard=${pair.similarity}) lacks written human near_duplicate adjudication with matching related_target_id`,
+        message: `Near-duplicate pair ("${pair.itemA}", "${pair.itemB}", Jaccard=${pair.similarity}) lacks written independent reviewer near_duplicate adjudication with matching related_target_id`,
         detail: { ...pair },
       });
     }
   }
 
-  // 4b. §17 scope boundary flags (scoped per target AND per ruleId; lesson_asset requires related_target_id on parent Lesson approval!)
+  // 4b. §17 scope boundary flags (scoped per target AND per ruleId; copied Lessons & copied
+  //     lesson_assets check `shared_lesson:<lesson_id>`, with related_target_id on lesson_asset)
+  const copiedLessonIdSet = new Set(
+    loaded.lessons.filter((l) => Boolean(l.sharedCopy)).map((l) => l.lesson.lesson_id)
+  );
   const checkedSec17Targets = new Set<string>();
   for (const flag of adjudicationFlags.section17BoundaryFlags) {
     const key = `${flag.targetType}:${flag.targetId}`;
@@ -795,12 +1071,21 @@ function evaluateGate2ApprovalsAndAdjudications(
     checkedSec17Targets.add(dedupKey);
 
     const isConcreteRule = Boolean(flag.ruleId && flag.ruleId !== 'explicit_boundary_note');
-    const directApproval = approvalByKey.get(key);
+    const directApproval =
+      flag.targetType === 'lesson' && copiedLessonIdSet.has(flag.targetId)
+        ? approvalByKey.get(`shared_lesson:${flag.targetId}`)
+        : approvalByKey.get(key);
     const parentLessonApproval =
       !directApproval && flag.targetType === 'lesson_asset'
         ? loaded.lessons
             .filter((l) => l.assets.some((a) => a.asset.asset_id === flag.targetId))
-            .map((l) => approvalByKey.get(`lesson:${l.lesson.lesson_id}`))
+            .map((l) =>
+              approvalByKey.get(
+                l.sharedCopy
+                  ? `shared_lesson:${l.lesson.lesson_id}`
+                  : `lesson:${l.lesson.lesson_id}`
+              )
+            )
             .find(Boolean)
         : undefined;
 
@@ -824,7 +1109,7 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: flag.targetType,
         targetId: flag.targetId,
-        message: `§17 scope boundary flag on ${key} (${flag.field}, rule=${flag.ruleId}) lacks matching written human section_17_scope adjudication`,
+        message: `§17 scope boundary flag on ${key} (${flag.field}, rule=${flag.ruleId}) lacks matching written independent reviewer section_17_scope adjudication`,
         detail: { ...flag },
       });
     }
@@ -925,7 +1210,7 @@ function evaluateGate2ApprovalsAndAdjudications(
         category: 'adjudication',
         targetType: 'item',
         targetId: itemId,
-        message: `Key-free blind-solve disagreement on item "${itemId}" lacks written human blind_solve_disagreement adjudication`,
+        message: `Key-free blind-solve disagreement on item "${itemId}" lacks written independent reviewer blind_solve_disagreement adjudication`,
       });
     }
   }
@@ -951,7 +1236,7 @@ function evaluateGate2ApprovalsAndAdjudications(
           category: 'adjudication',
           targetType: 'item',
           targetId: itemId,
-          message: `equivalent_refresh slot_id carry-forward on item "${itemId}" lacks written human equivalent_refresh adjudication record`,
+          message: `equivalent_refresh slot_id carry-forward on item "${itemId}" lacks written independent reviewer equivalent_refresh adjudication record`,
         });
       }
     }
@@ -969,22 +1254,36 @@ interface OwnedSourceRef {
   tutorField?: AuthoredTutorRef['field'];
 }
 
-function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceRef[] {
+function collectAllReleaseSourceRefs(
+  loaded: LoadedContentRelease,
+  examContractOverride?: ExamContract
+): OwnedSourceRef[] {
   const out: OwnedSourceRef[] = [];
 
   for (const bundle of loaded.lessons) {
-    for (const ref of bundle.lesson.core_source_refs) {
-      out.push({ ownerType: 'lesson', ownerId: bundle.lesson.lesson_id, ref });
+    const lesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+    const homeGuide = bundle.sharedCopy
+      ? resolveHomeGuideMetadata(bundle.sharedCopy.homeExamId, undefined, examContractOverride)
+      : null;
+    const isHomeGuideRef = (ref: SourceRefInput): boolean =>
+      Boolean(homeGuide && isGuideSectionKey(ref.ref_value, homeGuide.docSlug));
+
+    for (const ref of lesson.core_source_refs) {
+      if (isHomeGuideRef(ref)) continue;
+      out.push({ ownerType: 'lesson', ownerId: lesson.lesson_id, ref });
     }
-    for (const { field, ref } of listAuthoredTutorRefs(bundle.lesson)) {
-      out.push({ ownerType: 'lesson', ownerId: bundle.lesson.lesson_id, ref, tutorField: field });
+    for (const { field, ref } of listAuthoredTutorRefs(lesson)) {
+      if (isHomeGuideRef(ref)) continue;
+      out.push({ ownerType: 'lesson', ownerId: lesson.lesson_id, ref, tutorField: field });
     }
     for (const loadedAsset of bundle.assets) {
       for (const ref of loadedAsset.asset.source_refs) {
+        if (isHomeGuideRef(ref)) continue;
         out.push({ ownerType: 'lesson_asset', ownerId: loadedAsset.asset.asset_id, ref });
       }
       if (loadedAsset.asset.widget_kind === 'concept_check') {
         for (const ref of loadedAsset.asset.server_only.grading_source_refs) {
+          if (isHomeGuideRef(ref)) continue;
           out.push({ ownerType: 'lesson_asset', ownerId: loadedAsset.asset.asset_id, ref });
         }
       }
@@ -1006,20 +1305,20 @@ function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceR
   }
 
   for (const mock of loaded.mockExams) {
-    for (const scen of mock.scenarios) {
+    for (const scen of mock.scenarios ?? []) {
       for (const ref of scen.source_refs) {
         out.push({ ownerType: 'scenario', ownerId: scen.scenario_id, ref });
       }
-      for (const item of scen.items) {
-        const itemText = `${item.stem_markdown} ${item.options.map((o) => o.text_markdown).join(' ')}`;
-        for (const ref of [...item.source_refs, ...item.answer_key.grading_source_refs]) {
-          out.push({
-            ownerType: 'item',
-            ownerId: item.item_id,
-            ref,
-            itemTextForConceptualCheck: itemText,
-          });
-        }
+    }
+    for (const item of getMockExamItems(mock)) {
+      const itemText = `${item.stem_markdown} ${item.options.map((o) => o.text_markdown).join(' ')}`;
+      for (const ref of [...item.source_refs, ...item.answer_key.grading_source_refs]) {
+        out.push({
+          ownerType: 'item',
+          ownerId: item.item_id,
+          ref,
+          itemTextForConceptualCheck: itemText,
+        });
       }
     }
   }
@@ -1030,6 +1329,9 @@ function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceR
 interface ReleaseIndexOptions {
   pineconeAdapter?: PineconeTestAdapter;
   pineconeSearchTransport?: PineconeSearchTransport;
+  examCode?: ExamCode;
+  guideVersion?: string;
+  contract?: ExamContract | null;
 }
 
 /** Reads the document index for the gates: a test's own one, or the real one without counting its use. */
@@ -1043,17 +1345,37 @@ function openReleaseIndex(options: ReleaseIndexOptions): PineconeTestAdapter {
     ruTracking: { enabled: false },
   };
   return {
-    fetchCoreLessonSources: (refs, opts) => fetchCoreLessonSources(refs, { ...opts, ...deps }),
-    searchDocs: (params) => searchDocs(params, deps),
+    fetchCoreLessonSources: (refs, opts) =>
+      fetchCoreLessonSources(refs, {
+        ...opts,
+        ...deps,
+        ...(options.examCode ? { examCode: options.examCode } : {}),
+        ...(options.guideVersion ? { guideVersion: options.guideVersion } : {}),
+        ...(options.contract ? { contract: options.contract } : {}),
+      }),
+    searchDocs: (params) =>
+      searchDocs(
+        {
+          ...params,
+          ...(options.examCode ? { examCode: params.examCode ?? options.examCode } : {}),
+          ...(options.guideVersion
+            ? { guideVersion: params.guideVersion ?? options.guideVersion }
+            : {}),
+          ...(options.contract ? { contract: params.contract ?? options.contract } : {}),
+        },
+        deps
+      ),
   };
 }
 
 /** Every Step needs a passage from the docs and one from the exam guide, and room for its pins. */
-async function checkStepSources(
+export async function checkStepSources(
   loaded: LoadedContentRelease,
   namespace: string,
   index: StepSourceIndex,
-  readStepSources: NonNullable<EvaluateReleaseGatesOptions['stepSources']>
+  readStepSources: NonNullable<EvaluateReleaseGatesOptions['stepSources']>,
+  guideDocSlug: string = EXAM_GUIDE_DOC_SLUG,
+  registeredGuideDocSlugs?: ReadonlySet<string>
 ): Promise<{ blockers: QaFinding[]; checkedSteps: number; stepSourceGaps: number }> {
   let sources: StepSourceSummary[] | null;
   try {
@@ -1077,6 +1399,10 @@ async function checkStepSources(
   }
   if (!sources) return { blockers: [], checkedSteps: 0, stepSourceGaps: 0 };
 
+  const allGuideSlugs = new Set<string>(registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs());
+  allGuideSlugs.add(guideDocSlug);
+  allGuideSlugs.add(EXAM_GUIDE_DOC_SLUG);
+
   const blockers: QaFinding[] = [];
   let checkedSteps = 0;
   let stepSourceGaps = 0;
@@ -1096,8 +1422,8 @@ async function checkStepSources(
         });
 
       const missing = [
-        ...(ofStep.some((s) => s.docSlug !== EXAM_GUIDE_DOC_SLUG) ? [] : ['no passage from the docs']),
-        ...(ofStep.some((s) => s.docSlug === EXAM_GUIDE_DOC_SLUG) ? [] : ['no passage from the exam guide']),
+        ...(ofStep.some((s) => !allGuideSlugs.has(s.docSlug)) ? [] : ['no passage from the docs']),
+        ...(ofStep.some((s) => s.docSlug === guideDocSlug) ? [] : ['no passage from the exam guide']),
       ];
       if (missing.length > 0) {
         stepSourceGaps += 1;
@@ -1123,6 +1449,13 @@ async function evaluateGate3PineconeAnchorsAndEval(
     goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
     enforceLatencyGate?: boolean;
     stepSources?: EvaluateReleaseGatesOptions['stepSources'];
+    examCode?: ExamCode;
+    guideDocSlug?: string;
+    examContractOverride?: ExamContract;
+    contract?: ExamContract | null;
+    isAllowedUrl?: (url: string, docSlug: string) => boolean;
+    allowedDocSlugs?: ReadonlySet<string>;
+    registeredGuideDocSlugs?: ReadonlySet<string>;
   }
 ): Promise<{
   blockers: QaFinding[];
@@ -1134,9 +1467,36 @@ async function evaluateGate3PineconeAnchorsAndEval(
   retrievalEvalSummary?: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
 }> {
   const blockers: QaFinding[] = [];
-  const index = openReleaseIndex(options);
+  const examCode = options.examCode ?? 'ccar-f';
+  const resolvedNamespace = resolvePineconeNamespace(namespace, examCode);
+  const effectiveContract = options.contract ?? options.examContractOverride ?? null;
+  const guideVersion = loaded.syllabus.exam_guide_version;
+  const index = openReleaseIndex({
+    ...options,
+    examCode,
+    guideVersion,
+    contract: effectiveContract,
+  });
+  const guideDocSlug =
+    options.guideDocSlug ?? effectiveContract?.guide.docSlug ?? EXAM_GUIDE_DOC_SLUG;
+  const effectiveRegisteredGuides =
+    options.registeredGuideDocSlugs ?? listRegisteredGuideDocSlugs(effectiveContract ?? undefined);
+  const effectiveAllowedDocSlugs =
+    options.allowedDocSlugs ??
+    (examCode !== 'ccar-f' && effectiveContract
+      ? new Set([...effectiveContract.allowedDocSlugs, effectiveContract.guide.docSlug])
+      : undefined);
+  const effectiveIsAllowedUrl: (url: string, docSlug: string) => boolean =
+    options.isAllowedUrl ??
+    ((url: string, docSlug: string) =>
+      isAllowedIndexedCorpusUrl(url, examCode, {
+        guideVersion,
+        contract: effectiveContract,
+        manifest: effectiveContract?.corpusManifest,
+        docSlug,
+      }));
 
-  const ownedRefs = collectAllReleaseSourceRefs(loaded);
+  const ownedRefs = collectAllReleaseSourceRefs(loaded, options.examContractOverride);
 
   // Deduplicate unique Pinecone SourceRefs (all owned refs for existence checks,
   // and non-excluded refs for citable anchor URL validation in retrieval eval).
@@ -1219,7 +1579,29 @@ async function evaluateGate3PineconeAnchorsAndEval(
         : chunksByDocSlug.get(ref.ref_value) ?? [];
 
     const docSlug = ref.ref_value.split('#')[0];
-    const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug);
+    if (
+      effectiveAllowedDocSlugs &&
+      tutorField !== 'excluded_source_refs' &&
+      !effectiveAllowedDocSlugs.has(docSlug)
+    ) {
+      const dedupKey = `disallowed_doc:${ownerType}:${ownerId}:${ref.ref_value}`;
+      if (!reportedScopeViolations.has(dedupKey)) {
+        reportedScopeViolations.add(dedupKey);
+        blockers.push({
+          code: 'GATE3_DISALLOWED_SOURCE_REF',
+          severity: 'blocker',
+          category: 'pinecone_anchors',
+          targetType: ownerType,
+          targetId: ownerId,
+          message: `Source ref "${ref.ref_value}" on ${ownerType}:${ownerId} targets doc "${docSlug}" outside this exam's allowed documentation set`,
+        });
+      }
+    }
+    const excludedUrlSubtreeRules =
+      options.contract?.offLimitsPolicy.excludedUrlSubtreeRules ?? [];
+    const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug, {
+      examScopedRules: excludedUrlSubtreeRules,
+    });
     if (subtreeCheck.excluded && tutorField !== 'excluded_source_refs') {
       const dedupKey = `oos_subtree:${ownerType}:${ownerId}:${ref.ref_value}`;
       if (!reportedScopeViolations.has(dedupKey)) {
@@ -1253,6 +1635,21 @@ async function evaluateGate3PineconeAnchorsAndEval(
     }
     // Any passage may be left out of a Step.
     if (tutorField === 'excluded_source_refs') continue;
+
+    if (matchedChunks.some((c) => !effectiveIsAllowedUrl(c.citationUrl, c.docSlug))) {
+      const dedupKey = `disallowed_url:${ownerType}:${ownerId}:${ref.ref_value}`;
+      if (!reportedScopeViolations.has(dedupKey)) {
+        reportedScopeViolations.add(dedupKey);
+        blockers.push({
+          code: 'GATE3_DISALLOWED_SOURCE_REF',
+          severity: 'blocker',
+          category: 'pinecone_anchors',
+          targetType: ownerType,
+          targetId: ownerId,
+          message: `Source ref "${ref.ref_value}" on ${ownerType}:${ownerId} resolved to a citation URL rejected by this exam's URL policy`,
+        });
+      }
+    }
 
     // Hard-block any source_ref resolving to scope_status === 'out_of_scope_rule'
     if (matchedChunks.some((c) => c.scopeStatus === 'out_of_scope_rule')) {
@@ -1314,21 +1711,32 @@ async function evaluateGate3PineconeAnchorsAndEval(
   let retrievalEvalReport: ReleaseGatesReport['retrievalEvalReport'];
   let retrievalEvalSummary: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
   try {
+    const effectiveQueries =
+      options.goldenQueries ??
+      (effectiveContract && effectiveContract.goldenRetrievalQueries.length > 0
+        ? effectiveContract.goldenRetrievalQueries
+        : undefined);
     retrievalEvalReport = await runRetrievalEval({
-      namespace,
+      namespace: resolvedNamespace,
+      examCode,
+      guideVersion,
+      contract: effectiveContract ?? undefined,
+      manifest: effectiveContract?.corpusManifest,
       modes: ['rrf2'],
-      queries: options.goldenQueries,
+      queries: effectiveQueries,
       requiredAnchors: requiredAnchorRefs,
       enforceLatencyGate: options.enforceLatencyGate ?? true,
       warmupCount: 1,
-      searchFn: (params) => index.searchDocs({ ...params, namespace }),
+      searchFn: (params) =>
+        index.searchDocs({ ...params, namespace: resolvedNamespace, examCode }),
       fetchRefsFn: async (refs, fetchOpts) => ({
         chunks: selectPreloadChunks(cachedAnchorChunks, refs, {
           maxChunks: fetchOpts?.maxChunks ?? Number.POSITIVE_INFINITY,
         }),
         pineconeMs: 0,
-        resolvedNamespace: namespace,
+        resolvedNamespace,
       }),
+      isAllowedUrl: effectiveIsAllowedUrl,
     });
 
     const primaryMode = retrievalEvalReport.modes[0];
@@ -1374,15 +1782,38 @@ async function evaluateGate3PineconeAnchorsAndEval(
   }
 
   // After the eval: a search that fails it explains Steps without sources.
+  const effectiveSkillsByLessonId = new Map<string, readonly string[]>();
+  for (const bundle of loaded.lessons) {
+    if (bundle.sharedCopy) {
+      effectiveSkillsByLessonId.set(bundle.lesson.lesson_id, bundle.sharedCopy.entry.skills);
+    }
+  }
   const stepCheck = await checkStepSources(
     loaded,
-    namespace,
+    resolvedNamespace,
     index,
     options.stepSources ??
       (async () =>
         summarizeStepSources(
-          await selectStepSources(loaded.lessons.map((l) => l.lesson), namespace, index)
-        ))
+          await selectStepSources(
+            loaded.lessons.map((l) => l.sharedCopy?.effectiveLesson ?? l.lesson),
+            resolvedNamespace,
+            index,
+            {
+              examCode,
+              guideVersion,
+              contract: effectiveContract ?? undefined,
+              guideDocSlug,
+              registeredGuideDocSlugs: effectiveRegisteredGuides,
+              allowedDocSlugs: effectiveAllowedDocSlugs,
+              isAllowedUrl: effectiveIsAllowedUrl,
+              effectiveSkillsByLessonId,
+              useNumberedGuideHeadings: examCode === 'ccar-f',
+            }
+          )
+        )),
+    guideDocSlug,
+    effectiveRegisteredGuides
   );
   blockers.push(...stepCheck.blockers);
 
@@ -1406,14 +1837,35 @@ export async function evaluateReleaseGates(
   options: EvaluateReleaseGatesOptions
 ): Promise<ReleaseGatesReport> {
   const { loaded, namespace, releaseProfile } = options;
+  let resolvedContract: ExamContract | null = null;
+  let examCode: ExamCode = 'ccar-f';
+  try {
+    const resolved = resolveExamContractForRelease(loaded, options.examContractOverride);
+    examCode = resolved.examCode;
+    resolvedContract = resolved.contract;
+  } catch {
+    examCode = 'ccar-f';
+  }
+  const guideDocSlug = resolveGuideDocSlugForRelease(loaded, options.examContractOverride);
+  const registeredGuideDocSlugs =
+    options.registeredGuideDocSlugs ??
+    listRegisteredGuideDocSlugs(resolvedContract ?? options.examContractOverride);
+  const {
+    requiredCount: requiredFingerprintCount,
+    label: fingerprintLabel,
+    hasContract: hasFingerprintContract,
+  } = getSampleFingerprintRequirementsForRelease(loaded, options.examContractOverride);
 
   // Step 0: Deterministic Draft PR QA checks (A2UI, 4-RPC dry-runs, §17, duplicates, sample fingerprints)
   const draftQa = runDraftPrQaOnLoadedRelease(loaded, {
     publicDir: options.publicDir,
     privateDir: options.privateDir,
     sampleFingerprints: options.sampleFingerprints,
+    ownSampleGuideLabel: options.ownSampleGuideLabel,
+    additionalSampleFingerprintSets: options.additionalSampleFingerprintSets,
     strictGateModes: releaseProfile === 'full_course',
     publishedBeforeChecks: options.publishedBeforeContentChecks,
+    examContractOverride: options.examContractOverride,
   });
   // Item-level detail stays in the local `validate` diagnostics; gate reports carry scores only.
   const guessingCheck = draftQa.guessingCheck && {
@@ -1435,12 +1887,25 @@ export async function evaluateReleaseGates(
       }
     );
     const stepCheck = options.stepSources
-      ? await checkStepSources(loaded, namespace, openReleaseIndex(options), options.stepSources)
+      ? await checkStepSources(
+          loaded,
+          namespace,
+          openReleaseIndex({
+            ...options,
+            examCode,
+            guideVersion: loaded.syllabus.exam_guide_version,
+            contract: resolvedContract,
+          }),
+          options.stepSources,
+          guideDocSlug,
+          registeredGuideDocSlugs
+        )
       : null;
     const allBlockers = [
       ...draftQa.blockers,
       ...gate2FixtureBlockers,
       ...(stepCheck?.blockers ?? []),
+      ...(options.extraBlockers ?? []),
     ];
     return {
       ok: allBlockers.length === 0,
@@ -1475,17 +1940,30 @@ export async function evaluateReleaseGates(
     };
   }
 
-  // Full-course release profile: enforce Gate 0 + Draft PR + ALL THREE hard gates unconditionally!
+  // `hidden_course` & `full_course`:
+  // - `hidden_course` skips Gate 1, uses `strictGateModes: false` & `requireScenarioApprovals: false`,
+  //   relaxes Gate 0 non-empty Topic-Test/Mock bank when not authored yet, and keeps full Gate 3.
+  // - `full_course` enforces Gate 0 + Draft PR + ALL THREE hard gates unconditionally.
   const gate0 = evaluateGate0PrivatePrerequisites(loaded, {
+    releaseProfile,
     sampleFingerprints: options.sampleFingerprints,
     persistedSampleFingerprints: options.persistedSampleFingerprints,
     missingItemKeys: options.missingItemKeys,
+    fingerprintsExplicitlySupplied: options.fingerprintsExplicitlySupplied,
+    hasContract: hasFingerprintContract,
+    requiredFingerprintCount,
+    fingerprintLabel,
   });
-  const gate1Blockers = evaluateGate1InventoryAndSplits(loaded);
+  const gate1Blockers =
+    releaseProfile === 'full_course'
+      ? evaluateGate1InventoryAndSplits(loaded, {
+          examContractOverride: options.examContractOverride,
+        })
+      : [];
   const gate2Blockers = evaluateGate2ApprovalsAndAdjudications(
     loaded,
     draftQa.adjudicationFlags,
-    true,
+    releaseProfile === 'full_course',
     {
       missingItemKeys: options.missingItemKeys,
       manifestHashMismatch: options.manifestHashMismatch,
@@ -1500,6 +1978,13 @@ export async function evaluateReleaseGates(
     goldenQueries: options.goldenQueries,
     enforceLatencyGate: options.enforceLatencyGate,
     stepSources: options.stepSources,
+    examCode,
+    guideDocSlug,
+    examContractOverride: options.examContractOverride,
+    contract: resolvedContract,
+    isAllowedUrl: options.isAllowedUrl,
+    allowedDocSlugs: options.allowedDocSlugs,
+    registeredGuideDocSlugs,
   });
 
   const allBlockers = [
@@ -1508,6 +1993,7 @@ export async function evaluateReleaseGates(
     ...gate1Blockers,
     ...gate2Blockers,
     ...gate3.blockers,
+    ...(options.extraBlockers ?? []),
   ];
 
   return {
@@ -1551,6 +2037,158 @@ export async function evaluateReleaseGates(
   };
 }
 
+export interface SafeAggregateOpenGaps {
+  readyToOpen: boolean;
+  blockerCount: number;
+  blockerCountsByCode: Record<string, number>;
+  blockerCountsByCategory: Record<string, number>;
+}
+
+/**
+ * DB-only safe-aggregate open-course gap check for `status` on hidden active releases
+ * (`singleton_id <> 1 AND live_since IS NULL`).
+ * Runs zero disk reads and zero Pinecone calls; covers Gate 0, Gate 1, Gate 2, and stored
+ * `lesson_step_sources` via `checkStepSources` using the contract's `guideDocSlug`.
+ * Emits safe-aggregate gap codes (`STATUS_UNREGISTERED_EXAM_CONTRACT`) instead of throwing
+ * when a hidden active release has no registered Exam contract yet.
+ */
+export async function evaluateDbOnlyOpenGaps(options: {
+  loaded: LoadedContentRelease;
+  namespace: string;
+  persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
+  missingItemKeys: ReadonlyArray<string>;
+  manifestHashMismatch: { stored: string; recomputed: string } | null;
+  legacyPre0016ItemHashCandidates: ReadonlyMap<string, ReadonlySet<string>>;
+  legacyPre0016SupersededWithoutNotesItemIds: ReadonlySet<string>;
+  storedStepSources: ReadonlyArray<StepSourceSummary>;
+  examContractOverride?: ExamContract;
+}): Promise<SafeAggregateOpenGaps> {
+  const { loaded, namespace } = options;
+
+  let resolved: ReturnType<typeof resolveExamContractForRelease>;
+  try {
+    resolved = resolveExamContractForRelease(loaded, options.examContractOverride);
+  } catch {
+    return {
+      readyToOpen: false,
+      blockerCount: 1,
+      blockerCountsByCode: { STATUS_UNREGISTERED_EXAM_CONTRACT: 1 },
+      blockerCountsByCategory: { release_inventory: 1 },
+    };
+  }
+
+  if (!resolved.contract) {
+    return {
+      readyToOpen: false,
+      blockerCount: 1,
+      blockerCountsByCode: { STATUS_UNREGISTERED_EXAM_CONTRACT: 1 },
+      blockerCountsByCategory: { release_inventory: 1 },
+    };
+  }
+
+  const contract = resolved.contract;
+  const fingerprintLabel =
+    resolved.examCode === 'ccar-f'
+      ? 'Exam Guide v1.2'
+      : `${resolved.examCode} Exam Guide v${resolved.guideVersion}`;
+
+  const draftQa = runDraftPrQaOnLoadedRelease(loaded, {
+    strictGateModes: false,
+    examContractOverride: contract,
+  });
+
+  const gate0 = evaluateGate0PrivatePrerequisites(loaded, {
+    releaseProfile: 'full_course',
+    persistedSampleFingerprints: options.persistedSampleFingerprints,
+    missingItemKeys: options.missingItemKeys,
+    hasContract: true,
+    requiredFingerprintCount: contract.sampleFingerprintCount,
+    fingerprintLabel,
+  });
+
+  const gate1Blockers = evaluateGate1InventoryAndSplits(loaded, {
+    examContractOverride: contract,
+  });
+
+  const gate2Blockers = evaluateGate2ApprovalsAndAdjudications(
+    loaded,
+    draftQa.adjudicationFlags,
+    true,
+    {
+      missingItemKeys: options.missingItemKeys,
+      manifestHashMismatch: options.manifestHashMismatch,
+      legacyPre0016ItemHashCandidates: options.legacyPre0016ItemHashCandidates,
+      legacyPre0016SupersededWithoutNotesItemIds:
+        options.legacyPre0016SupersededWithoutNotesItemIds,
+    }
+  );
+
+  // DB-only Step sources check using stored lesson_step_sources rows (zero Pinecone calls!)
+  const noopIndex: StepSourceIndex = {
+    searchDocs: async () => {
+      throw new Error('DB-only status gap check must never call Pinecone searchDocs');
+    },
+    fetchCoreLessonSources: async () => {
+      throw new Error('DB-only status gap check must never call Pinecone fetchCoreLessonSources');
+    },
+  };
+  const stepCheck = await checkStepSources(
+    loaded,
+    namespace,
+    noopIndex,
+    async () => [...options.storedStepSources],
+    contract.guide.docSlug,
+    listRegisteredGuideDocSlugs(contract)
+  );
+
+  // DB-only Shared Lesson `exam_answer: true` coverage check (blocks under open-course without `--private-dir`)
+  const sharedExamAnswerBlockers: QaFinding[] =
+    loaded.sharedLessons && loaded.sharedLessons.length > 0
+      ? validateSharedLessonExamAnswerCoverage({
+          sharedLessons: loaded.sharedLessons,
+          entryToItems: loaded.sharedLessonExamAnswers,
+          activeTopicTestItemIds: new Set(
+            loaded.topicTests.flatMap((tt) =>
+              tt.items.filter((i) => i.status === 'active').map((i) => i.item_id)
+            )
+          ),
+          uncoveredSeverity: 'blocker',
+        }).map((issue) => ({
+          code: issue.code,
+          severity: 'blocker' as const,
+          category: 'structural_integrity' as const,
+          targetType: 'shared_lesson' as const,
+          targetId: issue.lessonId,
+          message: issue.message,
+          detail: { entryKey: issue.entryKey },
+        }))
+      : [];
+
+  const blockers = [
+    ...gate0.blockers,
+    ...gate1Blockers,
+    ...gate2Blockers,
+    ...stepCheck.blockers,
+    ...sharedExamAnswerBlockers,
+  ];
+  const blockerCountsByCode: Record<string, number> = {};
+  const blockerCountsByCategory: Record<string, number> = {};
+  for (const b of blockers) {
+    blockerCountsByCode[b.code] = (blockerCountsByCode[b.code] ?? 0) + 1;
+    blockerCountsByCategory[b.category] = (blockerCountsByCategory[b.category] ?? 0) + 1;
+  }
+
+  const safe: SafeAggregateOpenGaps = {
+    readyToOpen: blockers.length === 0,
+    blockerCount: blockers.length,
+    blockerCountsByCode,
+    blockerCountsByCategory,
+  };
+  assertNoSecretFields(safe, 'evaluateDbOnlyOpenGaps');
+  assertZeroSecretsSerialized(safe, 'evaluateDbOnlyOpenGaps');
+  return safe;
+}
+
 function normalizeTimestamptzDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
@@ -1582,6 +2220,7 @@ export async function loadPersistedReleaseForGates(
   client: PoolClient,
   releaseId: string
 ): Promise<{
+  examId: ExamCode;
   loaded: LoadedContentRelease;
   syllabusScope: 'full' | 'subset';
   missingItemKeys: string[];
@@ -1595,6 +2234,7 @@ export async function loadPersistedReleaseForGates(
   // Query 1: Release control + Course metadata
   const headerRes = await client.query<{
     id: string;
+    exam_id: string;
     manifest_hash: string;
     version_label: string;
     manifest_json: Record<string, unknown>;
@@ -1608,6 +2248,7 @@ export async function loadPersistedReleaseForGates(
     has_spec5_tables: boolean;
   }>(
     `SELECT r.id,
+            r.exam_id,
             r.manifest_hash,
             r.version_label,
             r.manifest_json,
@@ -1635,6 +2276,7 @@ export async function loadPersistedReleaseForGates(
     throw new Error(`No course record found for release "${releaseId}"`);
   }
 
+  const examId = normalizeExamCode(headerRow.exam_id);
   const metadataJson = headerRow.metadata_json ?? {};
   const syllabusScope: 'full' | 'subset' =
     metadataJson.syllabus_scope === 'subset' ? 'subset' : 'full';
@@ -1645,6 +2287,12 @@ export async function loadPersistedReleaseForGates(
       ? metadataJson.topic_learner_titles
       : {}
   ) as Record<string, string>;
+  const topicStudyOrder =
+    Array.isArray(metadataJson.topic_study_order) &&
+    metadataJson.topic_study_order.length > 0 &&
+    metadataJson.topic_study_order.every((id) => typeof id === 'string' && id.trim().length > 0)
+      ? (metadataJson.topic_study_order as string[])
+      : undefined;
 
   // Query 2: Fetch all 14 child tables in ONE single-client json_agg round-trip,
   // strictly preserving every original ORDER BY clause.
@@ -1674,8 +2322,16 @@ export async function loadPersistedReleaseForGates(
     topic_task_statements: Array<{ topic_id: string; task_statement_id: string }>;
     lessons: Array<{
       lesson_id: string;
+      topic_id: string;
+      display_order: number;
       blueprint_json: LessonDocument;
       content_sha256: string;
+      home_exam_id: string | null;
+      course_fit_json: unknown;
+    }>;
+    task_statement_learner_labels?: Array<{
+      task_statement_id: string;
+      learner_label: string | null;
     }>;
     lesson_assets: Array<{
       asset_id: string;
@@ -1762,7 +2418,7 @@ export async function loadPersistedReleaseForGates(
     }>;
     guide_differences?: Array<{
       diff_id: string;
-      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      domain_id: string;
       exam_objective: string;
       situation: string;
       exam_guide_says: string;
@@ -1863,10 +2519,41 @@ export async function loadPersistedReleaseForGates(
            ) t
        ), '[]'::json) AS topic_task_statements,
        COALESCE((
-         SELECT json_agg(json_build_object('lesson_id', t.lesson_id, 'blueprint_json', t.blueprint_json, 'content_sha256', t.content_sha256) ORDER BY t.display_order ASC, t.lesson_id ASC)
+         SELECT json_agg(
+           json_build_object(
+             'task_statement_id', t.task_statement_id,
+             'learner_label', t.learner_label
+           ) ORDER BY t.display_order ASC, t.task_statement_id ASC
+         )
            FROM (
-             SELECT lesson_id, blueprint_json, content_sha256, display_order
-               FROM lessons
+             SELECT task_statement_id,
+                    to_jsonb(ts) ->> 'learner_label' AS learner_label,
+                    display_order
+               FROM task_statements ts
+              WHERE content_release_id = $1
+           ) t
+       ), '[]'::json) AS task_statement_learner_labels,
+       COALESCE((
+         SELECT json_agg(
+           json_build_object(
+             'lesson_id', t.lesson_id,
+             'topic_id', t.topic_id,
+             'display_order', t.display_order,
+             'blueprint_json', t.blueprint_json,
+             'content_sha256', t.content_sha256,
+             'home_exam_id', t.home_exam_id,
+             'course_fit_json', t.course_fit_json
+           ) ORDER BY t.display_order ASC, t.lesson_id ASC
+         )
+           FROM (
+             SELECT lesson_id,
+                    topic_id,
+                    display_order,
+                    blueprint_json,
+                    content_sha256,
+                    to_jsonb(l) ->> 'home_exam_id' AS home_exam_id,
+                    to_jsonb(l) -> 'course_fit_json' AS course_fit_json
+               FROM lessons l
               WHERE content_release_id = $1
            ) t
        ), '[]'::json) AS lessons,
@@ -1990,6 +2677,7 @@ export async function loadPersistedReleaseForGates(
         : {}),
       task_statement_ids: tsByTopic.get(t.topic_id) ?? [],
     })),
+    ...(topicStudyOrder ? { topic_study_order: topicStudyOrder } : {}),
     out_of_scope_rules: headerRow.out_of_scope_rules_json ?? [],
   };
 
@@ -2031,7 +2719,30 @@ export async function loadPersistedReleaseForGates(
       scenarios?: Record<string, string>;
       items?: Record<string, string>;
     };
+    shared_lesson_exam_answers?: Record<string, string[]>;
   };
+
+  const taskStatementLearnerLabels: Record<string, string> = {};
+  for (const row of bundle.task_statement_learner_labels ?? []) {
+    if (typeof row.learner_label === 'string' && row.learner_label.trim().length > 0) {
+      taskStatementLearnerLabels[row.task_statement_id] = row.learner_label.trim();
+    }
+  }
+
+  let persistedSharedLessonExamAnswers: Record<string, string[]> | undefined;
+  if (
+    qaMeta.shared_lesson_exam_answers &&
+    typeof qaMeta.shared_lesson_exam_answers === 'object' &&
+    !Array.isArray(qaMeta.shared_lesson_exam_answers)
+  ) {
+    const rawMap: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(qaMeta.shared_lesson_exam_answers)) {
+      if (Array.isArray(v)) {
+        rawMap[k] = v.filter((id): id is string => typeof id === 'string');
+      }
+    }
+    persistedSharedLessonExamAnswers = normalizeSharedLessonExamAnswersMap(rawMap);
+  }
 
   const persistedSampleFingerprints: PersistedSampleFingerprintsBinding = {
     checkedCount:
@@ -2052,8 +2763,33 @@ export async function loadPersistedReleaseForGates(
         : null,
   };
 
+  const reconstructedSharedLessons: NormalizedSharedLessonEntry[] = [];
   const lessons: LoadedLessonBundle[] = lessonsRows.map((row) => {
     const lessonAssets = assetsByLesson.get(row.lesson_id) ?? [];
+    if (row.home_exam_id) {
+      const homeExamId = normalizeExamCode(row.home_exam_id);
+      const entry = reconstructSharedLessonEntryFromRow({
+        lesson_id: row.lesson_id,
+        topic_id: row.topic_id,
+        display_order: Number(row.display_order),
+        course_fit_json: row.course_fit_json,
+      });
+      const homeGuide = resolveHomeGuideMetadata(homeExamId);
+      const built = buildLoadedSharedLessonCopy({
+        homeExamId,
+        homeLesson: row.blueprint_json,
+        entry,
+        homeGuide,
+      });
+      reconstructedSharedLessons.push(built.sharedCopy.entry);
+      return {
+        lesson: row.blueprint_json,
+        assets: lessonAssets,
+        contentSha256: row.content_sha256,
+        sourcePath: `db:lessons/${row.lesson_id}`,
+        sharedCopy: built.sharedCopy,
+      };
+    }
     // Note: keep stored row.content_sha256 so Gate 2 detects any mismatch between stored hash, recomputed hash, and approval hash!
     return {
       lesson: row.blueprint_json,
@@ -2062,6 +2798,9 @@ export async function loadPersistedReleaseForGates(
       sourcePath: `db:lessons/${row.lesson_id}`,
     };
   });
+  reconstructedSharedLessons.sort((a, b) =>
+    a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
+  );
 
   // Group options, keys, and source_refs
   const rawOptionsByItem = new Map<string, ChildBundleRow['item_options']>();
@@ -2293,37 +3032,63 @@ export async function loadPersistedReleaseForGates(
       });
     } else if (form.form_kind === 'mock_exam') {
       const formScens = scenariosByForm.get(form.form_id) ?? [];
-      const resolvedScenarios: MockScenarioDocument[] = formScens.map((s) => {
-        const scenItems = fis
-          .filter((fi) => fi.scenario_id === s.scenario_id)
+      const resolvedTimeLimitSeconds =
+        typeof form.time_limit_seconds === 'number' &&
+        Number.isInteger(form.time_limit_seconds) &&
+        form.time_limit_seconds > 0
+          ? form.time_limit_seconds
+          : 7200;
+
+      if (formScens.length > 0) {
+        const resolvedScenarios: MockScenarioDocument[] = formScens.map((s) => {
+          const scenItems = fis
+            .filter((fi) => fi.scenario_id === s.scenario_id)
+            .map((fi) => buildItemDoc(fi.item_id) as MockExamItemDocument);
+          const boundaryNote = qaMeta.section_17_boundary_notes?.scenarios?.[s.scenario_id];
+          const doc: MockScenarioDocument = {
+            scenario_id: s.scenario_id,
+            archetype: s.archetype,
+            title: s.title,
+            body_markdown: s.body_markdown,
+            artifacts: s.artifacts_json ?? [],
+            source_refs: scenarioRefsById.get(s.scenario_id) ?? [],
+            display_order: s.display_order,
+            ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
+            items: scenItems,
+          };
+          scenarioHashes.set(s.scenario_id, computeScenarioContentSha256(doc));
+          return doc;
+        });
+        mockExams.push({
+          form_id: form.form_id,
+          stable_form_id: form.stable_form_id,
+          form_kind: 'mock_exam',
+          form_role: 'mock',
+          title: form.title,
+          slug: form.slug,
+          time_limit_seconds: resolvedTimeLimitSeconds,
+          display_order: form.display_order,
+          description: form.description,
+          scenarios: resolvedScenarios,
+        });
+      } else {
+        const flatItems = fis
+          .filter((fi) => fi.scenario_id === null)
+          .sort((a, b) => a.display_order - b.display_order)
           .map((fi) => buildItemDoc(fi.item_id) as MockExamItemDocument);
-        const boundaryNote = qaMeta.section_17_boundary_notes?.scenarios?.[s.scenario_id];
-        const doc: MockScenarioDocument = {
-          scenario_id: s.scenario_id,
-          archetype: s.archetype,
-          title: s.title,
-          body_markdown: s.body_markdown,
-          artifacts: s.artifacts_json ?? [],
-          source_refs: scenarioRefsById.get(s.scenario_id) ?? [],
-          display_order: s.display_order,
-          ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
-          items: scenItems,
-        };
-        scenarioHashes.set(s.scenario_id, computeScenarioContentSha256(doc));
-        return doc;
-      });
-      mockExams.push({
-        form_id: form.form_id,
-        stable_form_id: form.stable_form_id,
-        form_kind: 'mock_exam',
-        form_role: 'mock',
-        title: form.title,
-        slug: form.slug,
-        time_limit_seconds: 7200,
-        display_order: form.display_order,
-        description: form.description,
-        scenarios: resolvedScenarios,
-      });
+        mockExams.push({
+          form_id: form.form_id,
+          stable_form_id: form.stable_form_id,
+          form_kind: 'mock_exam',
+          form_role: 'mock',
+          title: form.title,
+          slug: form.slug,
+          time_limit_seconds: resolvedTimeLimitSeconds,
+          display_order: form.display_order,
+          description: form.description,
+          items: flatItems,
+        });
+      }
     }
   }
 
@@ -2452,6 +3217,13 @@ export async function loadPersistedReleaseForGates(
           })),
         }
       : {}),
+    ...(reconstructedSharedLessons.length > 0
+      ? { shared_lessons: reconstructedSharedLessons }
+      : {}),
+    ...(persistedSharedLessonExamAnswers &&
+    Object.keys(persistedSharedLessonExamAnswers).length > 0
+      ? { shared_lesson_exam_answers: persistedSharedLessonExamAnswers }
+      : {}),
   });
 
   const hasCanonicalManifestFidelity =
@@ -2500,6 +3272,12 @@ export async function loadPersistedReleaseForGates(
       ...(typeof headerRow.manifest_json?.question_differences === 'string'
         ? { question_differences: headerRow.manifest_json.question_differences }
         : {}),
+      ...(typeof headerRow.manifest_json?.shared_lessons === 'string'
+        ? { shared_lessons: headerRow.manifest_json.shared_lessons }
+        : {}),
+      ...(typeof headerRow.manifest_json?.shared_lesson_exam_answers === 'string'
+        ? { shared_lesson_exam_answers: headerRow.manifest_json.shared_lesson_exam_answers }
+        : {}),
     },
     manifestHash: headerRow.manifest_hash || recomputedManifestHash,
     syllabus,
@@ -2513,9 +3291,19 @@ export async function loadPersistedReleaseForGates(
     guideDifferences,
     examWords,
     questionDifferences,
+    ...(reconstructedSharedLessons.length > 0
+      ? { sharedLessons: reconstructedSharedLessons }
+      : {}),
+    ...(persistedSharedLessonExamAnswers
+      ? { sharedLessonExamAnswers: persistedSharedLessonExamAnswers }
+      : {}),
+    ...(Object.keys(taskStatementLearnerLabels).length > 0
+      ? { taskStatementLearnerLabels }
+      : {}),
   };
 
   return {
+    examId,
     loaded,
     syllabusScope,
     missingItemKeys,

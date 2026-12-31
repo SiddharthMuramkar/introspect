@@ -47,6 +47,7 @@ import {
   makeSubmissionId,
   resolveStatePath,
   resolveTextProp,
+  resolveWidgetExamParam,
   SEVERITY_META,
   Sources,
   TutorNote,
@@ -643,6 +644,7 @@ export async function runConfigValidationRpc(params: {
     args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
   ) => Promise<RpcResponse | { ok: false; error?: string } | null | undefined> | void;
   resolveSessionId: () => Promise<string>;
+  exam?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<(RpcResponse & { error?: string }) | null> {
   if (params.onValidateConfig && params.validateArgs.action !== 'reset') {
@@ -661,6 +663,7 @@ export async function runConfigValidationRpc(params: {
   const submissionId = params.validateArgs.submissionId ?? makeSubmissionId('cfg_val');
   const { submissionId: _unusedSubId, ...rpcArgs } = params.validateArgs;
   const fetchFn = params.fetchImpl ?? fetch;
+  const exam = resolveWidgetExamParam(params.exam);
   const res = await fetchFn('/api/a2ui/rpc', {
     method: 'POST',
     credentials: 'same-origin',
@@ -671,6 +674,7 @@ export async function runConfigValidationRpc(params: {
       submissionId,
       fn: 'validateConfig',
       args: rpcArgs,
+      ...(exam ? { exam } : {}),
     }),
   });
   const body = (await res.json().catch(() => null)) as ValidateConfigRpcBody | null;
@@ -687,6 +691,7 @@ export function buildConfigAskTutorPrompt(params: {
   formatLabel: string;
   diagnosticCount: number;
   isFinishedExample?: boolean;
+  isNonHomeSharedLesson?: boolean;
   diag?: {
     severity: string;
     code: string;
@@ -699,7 +704,10 @@ export function buildConfigAskTutorPrompt(params: {
     return FINISHED_EXAMPLE_ASK_TUTOR_PROMPT;
   }
   if (params.diag) {
-    const body = `me fix ${params.diag.severity} ${params.diag.code} at ${params.diag.filePath}:${params.diag.line} ("${params.diag.message}"). Explain the CCA-F rule without overwriting my file edits.`;
+    const ruleSentence = params.isNonHomeSharedLesson
+      ? 'Explain the rule without overwriting my file edits.'
+      : 'Explain the CCA-F rule without overwriting my file edits.';
+    const body = `me fix ${params.diag.severity} ${params.diag.code} at ${params.diag.filePath}:${params.diag.line} ("${params.diag.message}"). ${ruleSentence}`;
     return params.hideHeader ? `Help ${body}` : `In "${params.title}", help ${body}`;
   }
   const body = `${params.targetFile} (${params.formatLabel})${
@@ -1136,7 +1144,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     if (typeof window !== 'undefined') {
       const match = window.location.pathname.match(/^\/lessons\/([^/]+)/);
       if (match) {
-        const query = `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}`;
+        const exam = resolveWidgetExamParam(callbacks.exam);
+        const query = `?lessonId=${encodeURIComponent(decodeURIComponent(match[1]))}${exam ? `&exam=${encodeURIComponent(exam)}` : ''}`;
         const res = await fetch(`/api/lesson/session${query}`, {
           credentials: 'same-origin',
           cache: 'no-store',
@@ -1151,7 +1160,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       }
     }
     throw new Error('Unable to resolve active lesson session for config validation.');
-  }, [cfgState?.sessionId]);
+  }, [cfgState?.sessionId, callbacks.exam]);
 
   const handleSelectTab = (nextTabId: string) => {
     if (!isFinishedExampleActive && activeTab && textareaRef.current) {
@@ -1381,6 +1390,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         validateArgs,
         onValidateConfig: callbacks.onValidateConfig,
         resolveSessionId,
+        exam: callbacks.exam,
       });
 
       if (body?.ok && body.result) {
@@ -1468,6 +1478,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       formatLabel: FORMAT_BADGES[targetFormat] ?? targetFormat,
       diagnosticCount: diagnostics.length,
       isFinishedExample: askingAboutExample,
+      isNonHomeSharedLesson: Boolean(callbacks.isNonHomeSharedLesson),
       diag,
     });
 

@@ -1,4 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
+import { stripExamObjectiveText } from '@/lib/a2ui/shared-lesson-projection';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
+import {
+  activeReleaseForExam,
+  isReleaseActiveForExam,
+  type VisibilityDbQueryable,
+} from '@/lib/content/exam-visibility';
 import type { SimulationArchetype } from '@/lib/contracts';
 import {
   SimulationArchetypeSchema,
@@ -110,19 +117,83 @@ export function readAllowedSimulatorsForBeat(
   return out;
 }
 
+export interface LoadReleaseSimulatorAssetsOptions {
+  /**
+   * Active exam code. When provided, filters via `content_releases.exam_id = $2` (or
+   * `active_release.exam_id = $2` when `requireLiveRelease` is true) so simulator borrowing
+   * can never cross into another exam's release (#212).
+   */
+  examCode?: string;
+  /**
+   * When `true`, joins `active_release` so only the currently live release's simulator assets
+   * are returned (rejecting superseded or inactive releases; #212).
+   */
+  requireLiveRelease?: boolean;
+  /**
+   * When `true` (outside Home Course), strips `"Exam objective(s) ..."` forms from
+   * `scenario_summary` on returned assets without mutating persisted DB rows (#207, #212).
+   */
+  sanitizeNonHome?: boolean;
+}
+
+/**
+ * Picks the live release ID for simulator borrowing (#212), preferring the active live
+ * release (`activeReleaseId`) over any session-pinned release (`pinnedReleaseId`).
+ */
+export function resolveLiveSimulatorReleaseId(params: {
+  activeReleaseId?: string | null;
+  pinnedReleaseId?: string | null;
+}): string | null {
+  const active = params.activeReleaseId?.trim();
+  if (active) return active;
+  const pinned = params.pinnedReleaseId?.trim();
+  return pinned || null;
+}
+
 /** Loads all authored simulator assets in a release so any allowed Step can borrow one. */
 export async function loadReleaseSimulatorAssets(
   db: Pick<Pool | PoolClient, 'query'>,
-  contentReleaseId: string
+  releaseId: string,
+  options?: LoadReleaseSimulatorAssetsOptions
 ): Promise<SimulatorAsset[]> {
-  if (!contentReleaseId) return [];
-  const res = await db.query<{ asset_json: unknown }>(
-    `SELECT asset_json
+  const trimmedReleaseId = releaseId.trim();
+  if (!trimmedReleaseId) return [];
+
+  const normalizedExam = options?.examCode ? normalizeExamCode(options.examCode) : null;
+  const requireLive = options?.requireLiveRelease === true;
+
+  if (requireLive) {
+    const isLive = await isReleaseActiveForExam(
+      trimmedReleaseId,
+      normalizedExam ?? undefined,
+      db as VisibilityDbQueryable
+    );
+    if (!isLive) {
+      return [];
+    }
+  }
+
+  let sql: string;
+  let queryParams: unknown[];
+  if (normalizedExam) {
+    sql = `SELECT la.asset_json
+     FROM lesson_assets la
+     INNER JOIN content_releases cr
+       ON cr.id = la.content_release_id
+     WHERE la.content_release_id = $1
+       AND cr.exam_id = $2
+       AND la.widget_kind = 'simulation_lab'
+     ORDER BY la.lesson_id ASC, la.display_order ASC, la.asset_id ASC`;
+    queryParams = [trimmedReleaseId, normalizedExam];
+  } else {
+    sql = `SELECT asset_json
      FROM lesson_assets
      WHERE content_release_id = $1 AND widget_kind = 'simulation_lab'
-     ORDER BY lesson_id ASC, display_order ASC, asset_id ASC`,
-    [contentReleaseId]
-  );
+     ORDER BY lesson_id ASC, display_order ASC, asset_id ASC`;
+    queryParams = [trimmedReleaseId];
+  }
+
+  const res = await db.query<{ asset_json: unknown }>(sql, queryParams);
   const assets: SimulatorAsset[] = [];
   for (const row of res.rows) {
     let raw = row.asset_json;
@@ -135,8 +206,47 @@ export async function loadReleaseSimulatorAssets(
     }
     const parsed = WidgetAssetSchema.safeParse(raw);
     if (parsed.success && parsed.data.widget_kind === 'simulation_lab') {
-      assets.push(parsed.data);
+      if (options?.sanitizeNonHome) {
+        assets.push({
+          ...parsed.data,
+          title: stripExamObjectiveText(parsed.data.title),
+          scenario_summary: stripExamObjectiveText(parsed.data.scenario_summary),
+        });
+      } else {
+        assets.push(parsed.data);
+      }
     }
   }
   return assets;
+}
+
+/**
+ * Loads simulator assets strictly from the active live release (`releaseId` or the live
+ * `active_release` row for `examCode`), never borrowing from an inactive release or another
+ * exam's release (#212).
+ */
+export async function loadActiveReleaseSimulatorAssets(
+  db: Pick<Pool | PoolClient, 'query'>,
+  params: {
+    releaseId?: string | null;
+    examCode?: string;
+    sanitizeNonHome?: boolean;
+  }
+): Promise<SimulatorAsset[]> {
+  const explicitReleaseId = params.releaseId?.trim();
+  if (explicitReleaseId) {
+    return loadReleaseSimulatorAssets(db, explicitReleaseId, {
+      examCode: params.examCode,
+      requireLiveRelease: true,
+      sanitizeNonHome: params.sanitizeNonHome,
+    });
+  }
+  if (!params.examCode) return [];
+  const active = await activeReleaseForExam(params.examCode, db);
+  if (!active) return [];
+  return loadReleaseSimulatorAssets(db, active.releaseId, {
+    examCode: active.examCode,
+    requireLiveRelease: true,
+    sanitizeNonHome: params.sanitizeNonHome,
+  });
 }

@@ -1,0 +1,171 @@
+syllabus_scope: subset
+course_id: demo-f-v1.0
+title: "Claude Certified Demo – Foundations (Test Fixture)"
+exam_code: DEMO-F
+exam_guide_version: "1.0"
+summary: "Synthetic 8-domain test Course fixture exercising prefixed IDs, learner_label task statements, cross-area topic_study_order, and empty out_of_scope_rules."
+exam_domains:
+  - domain_id: demof-d1
+    title: "API Requests & Message Structure"
+    weight_percent: 14
+    display_order: 1
+  - domain_id: demof-d2
+    title: "Prompt Structure & Input Separation"
+    weight_percent: 12
+    display_order: 2
+  - domain_id: demof-d3
+    title: "Tool Definitions & Error Handling"
+    weight_percent: 14
+    display_order: 3
+  - domain_id: demof-d4
+    title: "Structured Output & Validation"
+    weight_percent: 12
+    display_order: 4
+  - domain_id: demof-d5
+    title: "Streaming & Long Responses"
+    weight_percent: 12
+    display_order: 5
+  - domain_id: demof-d6
+    title: "Caching & Context Efficiency"
+    weight_percent: 12
+    display_order: 6
+  - domain_id: demof-d7
+    title: "Reliability & Retry Strategy"
+    weight_percent: 12
+    display_order: 7
+  - domain_id: demof-d8
+    title: "Safety Controls & Runtime Guardrails"
+    weight_percent: 12
+    display_order: 8
+task_statements:
+  - task_statement_id: demof-ts-1
+    domain_id: demof-d1
+    title: "Construct valid Messages API requests with system instructions and content blocks"
+    learner_label: "Building well-formed requests with system instructions and message blocks"
+    description: "Assemble top-level system guidance, required max_tokens limits, and alternating role turns with typed content blocks."
+    exam_guide_version: "1.0"
+    display_order: 1
+  - task_statement_id: demof-ts-2
+    domain_id: demof-d2
+    title: "Separate instructions from untrusted user input using clear delimiters"
+    learner_label: "Keeping instructions separate from user-supplied text"
+    description: "Wrap untrusted user input with explicit tags so instructions stay separated from data."
+    exam_guide_version: "1.0"
+    display_order: 2
+  - task_statement_id: demof-ts-3
+    domain_id: demof-d3
+    title: "Define unambiguous tool schemas and return structured tool errors"
+    learner_label: "Writing clear tool definitions and helpful error replies"
+    description: "Specify clear input fields and return explicit is_error payloads when tool calls fail."
+    exam_guide_version: "1.0"
+    display_order: 3
+  - task_statement_id: demof-ts-4
+    domain_id: demof-d4
+    title: "Constrain model output to strict JSON schemas with explicit nullable fields"
+    learner_label: "Locking responses to a JSON shape without invented values"
+    description: "Allow nullable values where source data may be absent so responses never invent missing fields."
+    exam_guide_version: "1.0"
+    display_order: 4
+  - task_statement_id: demof-ts-5
+    domain_id: demof-d5
+    title: "Consume streaming events safely and assemble final assistant turns"
+    learner_label: "Reading streamed reply events cleanly from start to finish"
+    description: "Process content_block_delta and message_delta events in order and wait for completion before saving output."
+    exam_guide_version: "1.0"
+    display_order: 5
+  - task_statement_id: demof-ts-6
+    domain_id: demof-d6
+    title: "Order stable prompt prefixes ahead of per-turn dynamic content"
+    learner_label: "Placing stable context first so repeated prefixes stay reusable"
+    description: "Place unchanging guidance and shared reference blocks ahead of changing turn data."
+    exam_guide_version: "1.0"
+    display_order: 6
+  - task_statement_id: demof-ts-7
+    domain_id: demof-d7
+    title: "Validate extracted fields in code and handle retryable failures"
+    learner_label: "Checking extracted fields in code and retrying only recoverable errors"
+    description: "Check parsed fields in application code and retry transient errors with bounded backoff."
+    exam_guide_version: "1.0"
+    display_order: 7
+  - task_statement_id: demof-ts-8
+    domain_id: demof-d8
+    title: "Enforce policy guardrails outside prompt text with predictable fallbacks"
+    learner_label: "Enforcing safety and business rules in application code"
+    description: "Keep mandatory business caps and safety checks in application code rather than relying on instructions alone."
+    exam_guide_version: "1.0"
+    display_order: 8
+topics:
+  - topic_id: demof-topic-requests
+    domain_id: demof-d1
+    title: "Messages Request Structure"
+    learner_title: "Building a clean Messages request"
+    summary: "Assemble system instructions, message blocks, and required token caps cleanly."
+    task_statement_ids:
+      - demof-ts-1
+    display_order: 1
+  - topic_id: demof-topic-delimiters
+    domain_id: demof-d2
+    title: "Input Separation"
+    learner_title: "Separating instructions from user input"
+    summary: "Keep instructions clearly isolated from untrusted text."
+    task_statement_ids:
+      - demof-ts-2
+    display_order: 2
+  - topic_id: demof-topic-tools
+    domain_id: demof-d3
+    title: "Tool Contracts"
+    learner_title: "Clear tool inputs and errors"
+    summary: "Define clear tool contracts and structured error replies."
+    task_statement_ids:
+      - demof-ts-3
+    display_order: 3
+  - topic_id: demof-topic-schemas
+    domain_id: demof-d4
+    title: "Structured Output"
+    learner_title: "Getting strict JSON replies"
+    summary: "Keep extracted JSON values faithful to source data."
+    task_statement_ids:
+      - demof-ts-4
+    display_order: 4
+  - topic_id: demof-topic-streaming
+    domain_id: demof-d5
+    title: "Streaming Events"
+    learner_title: "Handling streamed replies safely"
+    summary: "Consume event streams cleanly and check the final stop signal."
+    task_statement_ids:
+      - demof-ts-5
+    display_order: 5
+  - topic_id: demof-topic-prefixes
+    domain_id: demof-d6
+    title: "Stable Prefixes"
+    learner_title: "Ordering prompts for reuse"
+    summary: "Place stable prompt material ahead of changing turn data."
+    task_statement_ids:
+      - demof-ts-6
+    display_order: 6
+  - topic_id: demof-topic-validation
+    domain_id: demof-d7
+    title: "Code Validation & Retries"
+    learner_title: "Checking outputs and retrying safely"
+    summary: "Validate extracted values in code and retry only transient failures."
+    task_statement_ids:
+      - demof-ts-7
+    display_order: 7
+  - topic_id: demof-topic-guardrails
+    domain_id: demof-d8
+    title: "Runtime Guardrails"
+    learner_title: "Enforcing rules in application code"
+    summary: "Place hard policy limits in code outside prompt wording."
+    task_statement_ids:
+      - demof-ts-8
+    display_order: 8
+topic_study_order:
+  - demof-topic-requests
+  - demof-topic-streaming
+  - demof-topic-delimiters
+  - demof-topic-tools
+  - demof-topic-schemas
+  - demof-topic-prefixes
+  - demof-topic-validation
+  - demof-topic-guardrails
+out_of_scope_rules: []

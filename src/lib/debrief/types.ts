@@ -19,6 +19,7 @@ import type {
   TurnSummaryDTO,
 } from '@/lib/contracts';
 import type { ActiveReleasePairDTO } from '@/lib/content/projections';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import type { StoredMessageRow, TurnFenceSpec, TutorSessionRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
 import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
@@ -116,9 +117,10 @@ export interface DebriefMockScenarioOverviewDTO {
 export interface DebriefMockReviewSuggestionDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   topicId: string;
   topicTitle: string;
-  topicHref: string;
+  topicHref: string | null;
   domainId: string;
   correct: number;
   total: number;
@@ -137,6 +139,7 @@ export interface DebriefMockSummaryDTO {
   isFirstAttempt: boolean;
   isPractice: boolean;
   autoSubmittedOnExpiry: boolean;
+  timeLimitMinutes?: number | null;
   domainBreakdown: MockDomainBreakdownRowDTO[];
   scenarioBreakdown: DebriefMockScenarioOverviewDTO[];
   reviewSuggestionsRaised: DebriefMockReviewSuggestionDTO[];
@@ -216,6 +219,7 @@ export interface DebriefPreloadedItemDTO {
   domainId: string;
   topicId: string | null;
   primaryTaskStatementId: string;
+  primaryTaskStatementTitle?: string | null;
   scenarioId?: string | null;
   scenarioNumber?: number | null;
   scenarioTitle?: string | null;
@@ -241,8 +245,17 @@ export function toDebriefPreloadedItem(
     scenarioNumber: number | null;
     scenarioTitle: string | null;
     scenarioArchetype: string | null;
+  },
+  options?: {
+    primaryTaskStatementTitle?: string | null;
   }
 ): DebriefPreloadedItemDTO {
+  const cleanSkillTitle =
+    typeof options?.primaryTaskStatementTitle === 'string' &&
+    options.primaryTaskStatementTitle.trim().length > 0
+      ? options.primaryTaskStatementTitle.trim()
+      : null;
+
   return {
     itemPosition: item.itemPosition,
     questionNumber: item.itemPosition + 1,
@@ -252,6 +265,7 @@ export function toDebriefPreloadedItem(
     domainId: item.domainId,
     topicId: item.topicId,
     primaryTaskStatementId: item.primaryTaskStatementId,
+    ...(cleanSkillTitle ? { primaryTaskStatementTitle: cleanSkillTitle } : {}),
     ...(scenarioInfo
       ? {
           scenarioId: scenarioInfo.scenarioId,
@@ -326,6 +340,7 @@ export interface DebriefPreloadSelection {
 export interface LoadedDebriefSessionContext {
   session: TutorSessionRow;
   isNew: boolean;
+  examCode?: ExamCode;
   results: AttemptResultsDTO;
   mockMeta: MockResultMetadataDTO | null;
   debriefSummary: DebriefSummaryDTO;
@@ -373,6 +388,8 @@ export interface DebriefStrategy {
     results: AttemptResultsDTO;
     focusItemPosition: number | null;
     mockMeta?: MockResultMetadataDTO | null;
+    timeLimitMinutes?: number | null;
+    examCode?: ExamCode;
   }) => {
     items: DebriefPreloadedItemDTO[];
     triageSummaryLines: string[];

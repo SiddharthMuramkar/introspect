@@ -1,0 +1,25 @@
+schema_version: 1
+exam: demo-f
+shared_lessons:
+  - lesson_id: topic-1-1-lesson-1
+    topic_id: demof-topic-alpha
+    display_order: 1
+    skills:
+      - demof-ts-3
+    sentences:
+      - step: beat_2_stop_reason_branching
+        home_says: "The exam guide names two `stop_reason` values: `tool_use` (tools requested) and `end_turn` (reply finished)."
+        this_exam_says: "Demo – Foundations covers `tool_use`, `end_turn`, and `max_tokens` as core `stop_reason` signals for lending-service loops."
+      - step: beat_2_stop_reason_branching
+        home_says: " (the exam says *deterministic*)"
+        leave_out: true
+      - step: beat_2_stop_reason_branching
+        field: exam_traps
+        home_says: "Parsing assistant prose for phrases like 'DONE' or 'FINAL_ANSWER' to break out of the loop"
+        stays: true
+      - step: beat_2_stop_reason_branching
+        field: starters
+        home_says: "What other stop_reason values exist?"
+        this_exam_says: "How should the library lending loop handle max_tokens?"
+      - fact: nine_stop_reasons
+        this_exam_says: "Demo – Foundations tests continuing on `tool_use`, stopping on `end_turn`, and handling `max_tokens` safely; today's docs list nine `stop_reason` values (one, `server_timeout`, is in beta), so your lending loop also needs a plan for others such as `refusal`, `pause_turn`, and `stop_sequence`."

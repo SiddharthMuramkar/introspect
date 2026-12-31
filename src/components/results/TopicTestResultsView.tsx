@@ -494,7 +494,7 @@ export function TopicTestResultsView({
   }, [activeFilter, results.items]);
 
   const firstMissedStep = useMemo(
-    () => selectTopicTestPrimaryStepCta(results),
+    () => selectTopicTestPrimaryStepCta(results, results.lessonOrderById),
     [results]
   );
   const itemTeachingStepPlan = useMemo(
@@ -502,9 +502,9 @@ export function TopicTestResultsView({
     [visibleItems]
   );
 
-  const hasEligibleFixRound = Boolean(
-    fixRoundSummary?.eligible && fixRoundSummary.steps.length > 0
-  );
+  const isCourseOpen = results.isCourseOpen !== false;
+  const hasEligibleFixRound =
+    isCourseOpen && Boolean(fixRoundSummary?.eligible && fixRoundSummary.steps.length > 0);
   const fixRoundState = hasEligibleFixRound ? (fixRoundSummary?.round ?? null) : null;
   const isFixRoundCompleted =
     !results.isPractice && fixRoundSummary?.round?.status === 'completed';
@@ -579,8 +579,12 @@ export function TopicTestResultsView({
     [fixRoundPrimaryTarget, results.attemptId, router]
   );
 
-  const primaryCtaHref = results.topicUrl ?? results.returnUrl;
-  const primaryCtaLabel = results.topicUrl ? 'Back to topic' : 'Retake topic test';
+  const primaryCtaHref = !isCourseOpen ? '/course' : (results.topicUrl ?? results.returnUrl);
+  const primaryCtaLabel = !isCourseOpen
+    ? 'Back to course'
+    : results.topicUrl
+      ? 'Back to topic'
+      : 'Retake topic test';
   const debriefCtaLabel = hasExistingDebrief
     ? 'Continue going over mistakes'
     : 'Go over your mistakes';
@@ -639,7 +643,7 @@ export function TopicTestResultsView({
                 Course
               </Link>
             </li>
-            {results.topicUrl && (
+            {isCourseOpen && results.topicUrl && (
               <>
                 <li aria-hidden="true">/</li>
                 <li>
@@ -770,13 +774,33 @@ export function TopicTestResultsView({
               >
                 {startingRound ? 'Starting review…' : primaryAction.label}
               </Link>
-              {prioritizeFirstStep || prioritizeDebrief ? (
+              {isCourseOpen ? (
+                prioritizeFirstStep || prioritizeDebrief ? (
+                  <Link
+                    href={results.returnUrl}
+                    data-testid="results-retake-link"
+                    className="btn-secondary max-w-full shrink text-center"
+                  >
+                    Retake topic test
+                  </Link>
+                ) : (
+                  debriefActionSlot ?? (
+                    <Link
+                      href={results.debriefUrl}
+                      data-testid="results-open-debrief-cta"
+                      className="btn-secondary max-w-full shrink text-center"
+                    >
+                      {debriefCtaLabel}
+                    </Link>
+                  )
+                )
+              ) : prioritizeDebrief ? (
                 <Link
-                  href={results.returnUrl}
-                  data-testid="results-retake-link"
+                  href={primaryCtaHref}
+                  data-testid="results-primary-cta"
                   className="btn-secondary max-w-full shrink text-center"
                 >
-                  Retake topic test
+                  {primaryCtaLabel}
                 </Link>
               ) : (
                 debriefActionSlot ?? (
@@ -791,44 +815,65 @@ export function TopicTestResultsView({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
-              {prioritizeFirstStep && (debriefActionSlot ?? (
-                <Link
-                  href={results.debriefUrl}
-                  data-testid="results-open-debrief-cta"
-                  className="btn-quiet min-h-11 lg:min-h-10"
-                >
-                  {debriefCtaLabel}
-                </Link>
-              ))}
-              {!prioritizeFirstStep && !prioritizeDebrief && (
-                <Link
-                  href={results.returnUrl}
-                  data-testid="results-retake-link"
-                  className="btn-quiet min-h-11 lg:min-h-10"
-                >
-                  Retake topic test
-                </Link>
-              )}
-              <nav aria-label="Return from results" className="flex flex-wrap items-center gap-x-5">
-                {(prioritizeDebrief || (prioritizeFirstStep && results.topicUrl)) && (
+            {isCourseOpen ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                {prioritizeFirstStep &&
+                  (debriefActionSlot ?? (
+                    <Link
+                      href={results.debriefUrl}
+                      data-testid="results-open-debrief-cta"
+                      className="btn-quiet min-h-11 lg:min-h-10"
+                    >
+                      {debriefCtaLabel}
+                    </Link>
+                  ))}
+                {!prioritizeFirstStep && !prioritizeDebrief && (
                   <Link
-                    href={primaryCtaHref}
+                    href={results.returnUrl}
+                    data-testid="results-retake-link"
+                    className="btn-quiet min-h-11 lg:min-h-10"
+                  >
+                    Retake topic test
+                  </Link>
+                )}
+                <nav
+                  aria-label="Return from results"
+                  className="flex flex-wrap items-center gap-x-5"
+                >
+                  {(prioritizeDebrief || (prioritizeFirstStep && results.topicUrl)) && (
+                    <Link
+                      href={primaryCtaHref}
+                      data-testid="results-primary-cta"
+                      className="btn-quiet min-h-11 lg:min-h-10"
+                    >
+                      {primaryCtaLabel}
+                    </Link>
+                  )}
+                  <Link
+                    href="/course"
+                    data-testid="results-course-home-link"
+                    className="btn-quiet min-h-11 lg:min-h-10"
+                  >
+                    Course
+                  </Link>
+                </nav>
+              </div>
+            ) : prioritizeFirstStep ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                <nav
+                  aria-label="Return from results"
+                  className="flex flex-wrap items-center gap-x-5"
+                >
+                  <Link
+                    href="/course"
                     data-testid="results-primary-cta"
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
-                    {primaryCtaLabel}
+                    Back to course
                   </Link>
-                )}
-                <Link
-                  href="/course"
-                  data-testid="results-course-home-link"
-                  className="btn-quiet min-h-11 lg:min-h-10"
-                >
-                  Course
-                </Link>
-              </nav>
-            </div>
+                </nav>
+              </div>
+            ) : null}
           </div>
           {fixRoundError && (
             <p

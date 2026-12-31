@@ -36,3 +36,12 @@ Apply ADR-0002's single Document Index design once per environment. Separate Pin
 **Launch waiver ([#50#issuecomment-8025810771](https://github.com/SiddharthMuramkar/introspect/issues/50#issuecomment-8025810771)):** For v1 launch, the project owner approved sharing the Staging Pinecone project/index (`introspect-cca-f`, release `cca-f-knowledge-v1-2-rc-57a5896`) and Staging LithosAI key with Production while keeping WorkOS, Neon, cookie secret, and cron secret strictly isolated. Because `pinecone_ru_usage` is tracked per Neon database, combined Staging + Production RU consumption is monitored operationally against published Pinecone limits (see [Production runbook](../production.md)).
 
 [Design Neon data model, session resume, WorkOS auth, and Vercel deployment topology](https://github.com/SiddharthMuramkar/introspect/issues/14) defines the schema, identity flow and deployment contract.
+
+## Amended by [ADR-0010](./0010-four-exam-architecture.md) (2026-12-30, [#200](https://github.com/SiddharthMuramkar/introspect/issues/200) / [#202](https://github.com/SiddharthMuramkar/introspect/issues/202))
+
+- Unfinished or new **Shared Lessons** load Step text, **Interactive Widgets**, and **Lesson Quiz** from their **Home Course**'s live release (falling back to a live pinned release or the address **Exam**'s release only if the **Home Course** is not live or lacks the **Lesson**) while surroundings, exam-specific sentences, facts, sources, and **Tutor** scope come from the address **Exam**'s live release; finished **Lessons** keep their pinned release.
+- Per-**Exam** `"Continue"` recency lives in `worked_by_exam` (Architect Foundations keeps `last_worked_at`).
+- At sign-in, the visitor cookie (`introspect-exam`) or return-address **Exam** transfers to an empty new account before guest progress transfers.
+- **Tutor** `turns` record `exam_id`, and shared chats in two or more open **Courses** add one exam-naming instruction line.
+- **Daily Questions** and `"Skip today"` are separate per **Exam**.
+- **Lesson** 1.1.1 (`topic-1-1-lesson-1`) remains the sole guest **Lesson**, and one active assessment still locks the **Tutor** across all **Exams**.

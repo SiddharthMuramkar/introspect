@@ -78,7 +78,9 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   const checkId = typeof props.checkId === 'string' ? props.checkId : 'concept_check';
   const prompt = resolveTextProp(context, props.prompt, 'Quick check');
   const examObjective =
-    typeof props.taskStatement === 'string' ? props.taskStatement.match(/\d+\.\d+/)?.[0] : undefined;
+    !callbacks.isNonHomeSharedLesson && typeof props.taskStatement === 'string'
+      ? props.taskStatement.match(/\d+\.\d+/)?.[0]
+      : undefined;
 
   const rawKind =
     typeof ccState?.checkKind === 'string'

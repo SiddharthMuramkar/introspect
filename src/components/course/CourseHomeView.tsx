@@ -21,6 +21,7 @@ import {
   type MasteryBand,
 } from '@/lib/mastery/types';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
+import { normalizeRecallExamId } from '@/lib/recall/links';
 import { getMasteryTextClass } from '@/lib/ui/score-bands';
 
 function getMockScorePillClass(pct: number | null | undefined): string {
@@ -35,6 +36,21 @@ function getMockScorePillClass(pct: number | null | undefined): string {
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
   learnerEmail: string | null;
+  examId?: string;
+}
+
+function deriveRecallExamIdFromCourseHome(data: CourseHomeDTO): string {
+  const ctaHref = data.primaryAction.ctaHref;
+  if (ctaHref) {
+    const queryIdx = ctaHref.indexOf('?');
+    if (queryIdx !== -1) {
+      const param = new URLSearchParams(ctaHref.slice(queryIdx + 1)).get('exam');
+      if (param && param.trim()) {
+        return normalizeRecallExamId(param);
+      }
+    }
+  }
+  return normalizeRecallExamId(data.course.examCode);
 }
 
 export interface ExamDomainRowStatus {
@@ -255,8 +271,11 @@ function formatTopicReviewFlagStatus(flags: readonly OpenReviewFlagDTO[]): strin
   return scorePart ? `Review suggested · ${scorePart}${suffix}` : `Review suggested${suffix}`;
 }
 
-export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
+export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
+  const resolvedExamId = normalizeRecallExamId(
+    examId ?? deriveRecallExamIdFromCourseHome(data)
+  );
   const heroLabel = primaryAction.label?.trim() || getDefaultPrimaryActionLabel(primaryAction);
   const showActiveMockCountdown =
     primaryAction.kind === 'resume_attempt' &&
@@ -430,7 +449,9 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                   roundId={primaryAction.fixRoundId}
                 />
               )}
-              {primaryAction.kind === 'recall_questions' && <CourseHomeSkipRecallControl />}
+              {primaryAction.kind === 'recall_questions' && (
+                <CourseHomeSkipRecallControl examId={resolvedExamId} />
+              )}
               {primaryAction.kind === 'resume_attempt' && primaryAction.attemptId && (
                 <CourseHomeAbandonControl
                   key={primaryAction.attemptId}

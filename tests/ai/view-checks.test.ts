@@ -1,5 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { assertNewViewMayBeShown, checkNewView, NewViewRefusedError } from '@/lib/ai/view-checks';
+import {
+  assertNewViewMayBeShown,
+  checkNewView,
+  checkTutorAnnotationScope,
+  NewViewRefusedError,
+} from '@/lib/ai/view-checks';
+import { getExamContract, type ExamContract } from '@/lib/content/exam-contracts';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import {
   assetsOfKind,
@@ -429,5 +435,182 @@ describe('The reason for the one retry (#167)', () => {
       }
     }
     expect(refusal(input).message.length).toBeLessThanOrEqual(1500);
+  });
+});
+
+describe('Exam-aware off-limits scope checks (#212)', () => {
+  const walkthrough = () =>
+    walkthroughAsTutorInput(assetById('scenario_walkthrough', 'asset_d1_t3_l1_handoff_walkthrough'));
+
+  it('uses active exam contract off-limits rules (demo-f empty rules allow ccar-f §17 topics while still enforcing syllabus & authored-content rules)', () => {
+    const demoContract = getExamContract('demo-f', '1.0');
+    const input = walkthrough();
+    input.stages[1].choices[0].consequenceMarkdown =
+      'The team deploys the agent on Amazon Bedrock with SSE streaming (see https://platform.claude.com/docs/en/build-with-claude/bedrock).';
+
+    // Default (ccar-f) and explicit `{ contract: undefined }` both enforce ccar-f §17 rules
+    // (Amazon Bedrock + bedrock URL share ruleId `sec17_third_party_cloud_providers`, plus `sec17_streaming_and_sse`)
+    expect(checkNewView({ kind: 'scenario_walkthrough', input }).map((p) => p.code)).toEqual([
+      'out_of_scope',
+      'out_of_scope',
+    ]);
+    expect(
+      checkNewView({ kind: 'scenario_walkthrough', input }, { contract: undefined }).map(
+        (p) => p.code
+      )
+    ).toEqual(['out_of_scope', 'out_of_scope']);
+
+    // Excluded ccar-f URL subtree alone fails under default ccar-f and passes under demo-f
+    const urlOnlyInput = walkthrough();
+    urlOnlyInput.stages[1].choices[0].consequenceMarkdown =
+      'Read https://platform.claude.com/docs/en/build-with-claude/bedrock for hosting details.';
+    expect(checkNewView({ kind: 'scenario_walkthrough', input: urlOnlyInput }).map((p) => p.code)).toEqual([
+      'out_of_scope',
+    ]);
+    expect(
+      checkNewView({ kind: 'scenario_walkthrough', input: urlOnlyInput }, { contract: demoContract })
+    ).toEqual([]);
+
+    // demo-f contract has empty off-limits policy -> permits Amazon Bedrock, SSE streaming, and bedrock URL
+    expect(
+      checkNewView({ kind: 'scenario_walkthrough', input }, { contract: demoContract })
+    ).toEqual([]);
+
+    // Active syllabus out_of_scope_rules still apply under demo-f
+    const withSyllabusKeyword = walkthrough();
+    withSyllabusKeyword.stages[1].choices[0].consequenceMarkdown =
+      'The team routes the escalation through a legacy SOAP XML bridge.';
+    expect(
+      checkNewView(
+        { kind: 'scenario_walkthrough', input: withSyllabusKeyword },
+        {
+          contract: demoContract,
+          syllabusRules: [
+            { rule_id: 'demo_no_soap', title: 'No SOAP XML', keywords: ['SOAP XML'] },
+          ],
+        }
+      ).map((p) => p.code)
+    ).toEqual(['out_of_scope']);
+
+    // Site-wide authored_content_forbidden URL rule stays active unconditionally even under empty contract
+    const withForbiddenAuthoredUrl = walkthrough();
+    withForbiddenAuthoredUrl.stages[1].choices[0].consequenceMarkdown =
+      'Read https://code.claude.com/docs/en/content/lessons/secret-key.yaml for details.';
+    expect(
+      checkNewView(
+        { kind: 'scenario_walkthrough', input: withForbiddenAuthoredUrl },
+        { contract: demoContract }
+      ).map((p) => p.code)
+    ).toEqual(['out_of_scope']);
+  });
+
+  it('enforces a custom non-ccar-f contract off-limits policy without inheriting ccar-f §17 rules', () => {
+    const baseDemo = getExamContract('demo-f', '1.0');
+    const customContract: ExamContract = {
+      ...baseDemo,
+      offLimitsPolicy: {
+        ...baseDemo.offLimitsPolicy,
+        contentScannerPatterns: [
+          {
+            ruleId: 'custom_no_quantum_flux',
+            reason: 'Quantum flux calculators are excluded from this custom exam',
+            pattern: /\bquantum\s+flux\b/i,
+          },
+        ],
+        excludedUrlSubtreeRules: [
+          {
+            ruleId: 'custom_legacy_v0_url',
+            description: 'Legacy v0 docs are excluded',
+            pattern: /(?:^|\/)legacy-v0(?:\/|$)/i,
+          },
+        ],
+      },
+    };
+
+    const bedrockView = walkthrough();
+    bedrockView.stages[1].choices[0].consequenceMarkdown =
+      'The service runs on Amazon Bedrock and uses SSE streaming.';
+    expect(
+      checkNewView({ kind: 'scenario_walkthrough', input: bedrockView }, { contract: customContract })
+    ).toEqual([]);
+
+    const quantumView = walkthrough();
+    quantumView.stages[1].choices[0].consequenceMarkdown =
+      'The worker invokes a quantum flux estimator before responding.';
+    expect(
+      checkNewView({ kind: 'scenario_walkthrough', input: quantumView }, { contract: customContract }).map(
+        (p) => p.code
+      )
+    ).toEqual(['out_of_scope']);
+
+    const legacyUrlView = walkthrough();
+    legacyUrlView.stages[1].choices[0].consequenceMarkdown =
+      'Check https://platform.claude.com/docs/en/legacy-v0/overview for older defaults.';
+    expect(
+      checkNewView(
+        { kind: 'scenario_walkthrough', input: legacyUrlView },
+        { contract: customContract }
+      ).map((p) => p.code)
+    ).toEqual(['out_of_scope']);
+  });
+
+  it('checks simulator tutorAnnotation against the active exam contract and syllabus rules', () => {
+    const demoContract = getExamContract('demo-f', '1.0');
+    const customContract: ExamContract = {
+      ...demoContract,
+      offLimitsPolicy: {
+        ...demoContract.offLimitsPolicy,
+        contentScannerPatterns: [
+          {
+            ruleId: 'custom_no_fax',
+            reason: 'Fax routing is excluded',
+            pattern: /\bfax\s+gateway\b/i,
+          },
+        ],
+      },
+    };
+
+    // Blank/absent annotation passes
+    expect(checkTutorAnnotationScope(undefined)).toEqual([]);
+    expect(checkTutorAnnotationScope('   ')).toEqual([]);
+
+    // Default (ccar-f) & explicit `{ contract: undefined }` reject Amazon Bedrock
+    expect(
+      checkTutorAnnotationScope('Compare this hook with an Amazon Bedrock policy.').map(
+        (p) => p.code
+      )
+    ).toEqual(['out_of_scope']);
+    expect(
+      checkTutorAnnotationScope('Compare this hook with an Amazon Bedrock policy.', {
+        contract: undefined,
+      }).map((p) => p.code)
+    ).toEqual(['out_of_scope']);
+
+    // demo-f (empty off-limits) permits Amazon Bedrock, still checks syllabusRules
+    expect(
+      checkTutorAnnotationScope('Compare this hook with an Amazon Bedrock policy.', {
+        contract: demoContract,
+      })
+    ).toEqual([]);
+    expect(
+      checkTutorAnnotationScope('Route via SOAP XML bridge.', {
+        contract: demoContract,
+        syllabusRules: [
+          { rule_id: 'demo_no_soap', title: 'No SOAP XML', keywords: ['SOAP XML'] },
+        ],
+      }).map((p) => p.code)
+    ).toEqual(['out_of_scope']);
+
+    // Custom contract enforces its own rule while allowing ccar-f §17 terms
+    expect(
+      checkTutorAnnotationScope('Compare Amazon Bedrock with SSE streaming.', {
+        contract: customContract,
+      })
+    ).toEqual([]);
+    expect(
+      checkTutorAnnotationScope('Send the trace to a fax gateway.', {
+        contract: customContract,
+      }).map((p) => p.code)
+    ).toEqual(['out_of_scope']);
   });
 });

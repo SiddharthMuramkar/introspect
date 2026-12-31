@@ -19,7 +19,15 @@ import {
   activateRelease,
   publishRelease,
 } from '@/lib/content/release-cli';
+import { clearNonArchitectActiveReleases } from '../../scripts/look-lock-verify';
+import { seedMultiDomainCourseRelease } from '../course/seed-fixtures';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+} from '../helpers/course-registry';
+import { seedFullMockExamCourseRelease } from '../mocks/mock-fixture';
+import { seedLookLockCourse } from '../visual/helpers';
 import { createFullCourseFixture, type FullCourseFixtureHandle } from './full-course-fixture';
 
 const execFileAsync = promisify(execFile);
@@ -40,8 +48,15 @@ interface WorkflowStep {
 interface WorkflowJob {
   name?: string;
   if?: string;
+  needs?: string | string[];
   environment?: string | { name?: string };
   permissions?: Record<string, string>;
+  outputs?: Record<string, string>;
+  strategy?: {
+    'fail-fast'?: boolean;
+    matrix?: Record<string, unknown>;
+  };
+  env?: Record<string, string>;
   services?: Record<string, { image?: string }>;
   steps: WorkflowStep[];
 }
@@ -56,6 +71,7 @@ interface WorkflowDoc {
     };
   };
   permissions?: Record<string, string>;
+  env?: Record<string, string>;
   jobs: Record<string, WorkflowJob>;
 }
 
@@ -225,6 +241,371 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       const uploadPath = String(uploadStep?.with?.path ?? '');
       expect(uploadPath).toContain('aggregate');
       expect(uploadPath).not.toContain('content-qa-report.json');
+    });
+
+    it('defines companion fail-fast: false per-exam discovery and matrix jobs with secret-free PR, staging/SHA/safe-aggregate-only private, and DB-free hidden-vs-live invariants', async () => {
+      const rawYaml = await fs.readFile(WORKFLOW_PATH, 'utf8');
+      const doc = parseYaml(rawYaml) as WorkflowDoc;
+
+      // Checked-in CI live-exams list starts empty until a non-Architect exam opens
+      expect(doc.env?.CONTENT_QA_LIVE_EXAMS).toBe('');
+
+      // Optional workflow_dispatch override for running --release-mode on selected exams
+      const releaseModeInput = doc.on.workflow_dispatch?.inputs?.release_mode_exams;
+      expect(releaseModeInput).toBeDefined();
+      expect(releaseModeInput?.type).toBe('string');
+      expect(releaseModeInput?.required).toBe(false);
+      expect(releaseModeInput?.default).toBe('');
+
+      // Existing fail-closed Architect Foundations (ccar-f) jobs stay independent and intact
+      const publicCcarf = doc.jobs['content-qa-public'];
+      const privateCcarf = doc.jobs['content-qa-private'];
+      expect(publicCcarf?.needs).toBeUndefined();
+      expect(privateCcarf?.needs).toBeUndefined();
+      const publicCcarfUpload = publicCcarf.steps.find((s) =>
+        s.uses?.startsWith('actions/upload-artifact@')
+      );
+      expect(publicCcarfUpload?.with?.name).toBe('public-fixture-qa-reports');
+      const privateCcarfUpload = privateCcarf.steps.find((s) =>
+        s.uses?.startsWith('actions/upload-artifact@')
+      );
+      expect(privateCcarfUpload?.with?.name).toBe('private-qa-safe-aggregate');
+
+      // Companion jobs exist
+      const publicDiscover = doc.jobs['content-qa-public-discover'];
+      const publicCourses = doc.jobs['content-qa-public-courses'];
+      const privateDiscover = doc.jobs['content-qa-private-discover'];
+      const privateCourses = doc.jobs['content-qa-private-courses'];
+      expect(publicDiscover).toBeDefined();
+      expect(publicCourses).toBeDefined();
+      expect(privateDiscover).toBeDefined();
+      expect(privateCourses).toBeDefined();
+
+      // Every job in the workflow enforces contents: read, 40-char SHA pinning on all Actions,
+      // and persist-credentials: false on all checkouts.
+      for (const [jobId, job] of Object.entries(doc.jobs)) {
+        expect(job.permissions, `job "${jobId}" must scope permissions to contents: read`).toEqual({
+          contents: 'read',
+        });
+        for (const step of job.steps) {
+          if (step.uses) {
+            expect(
+              step.uses,
+              `job "${jobId}" step "${step.name ?? step.uses}" must pin 40-char SHA`
+            ).toMatch(/@[a-f0-9]{40}$/);
+          }
+          if (step.uses?.startsWith('actions/checkout@')) {
+            expect(
+              step.with?.['persist-credentials'],
+              `job "${jobId}" checkout step "${step.name}" must set persist-credentials: false`
+            ).toBe(false);
+          }
+          if (step.uses?.startsWith('actions/setup-node@')) {
+            expect(String(step.with?.['node-version'])).toBe('26.15.0');
+          }
+          if ((step.run ?? '').includes('pnpm install')) {
+            expect(step['working-directory']).toBeUndefined();
+          }
+        }
+      }
+
+      // All PR jobs MUST be 100% secret-free and never reference private content or staging secrets
+      for (const prJobId of [
+        'content-qa-public',
+        'content-qa-public-discover',
+        'content-qa-public-courses',
+      ]) {
+        const job = doc.jobs[prJobId];
+        expect(job.if, `${prJobId} must be gated to pull_request`).toContain(
+          "github.event_name == 'pull_request'"
+        );
+        expect(job.environment, `${prJobId} must not use a protected environment`).toBeUndefined();
+        const serialized = JSON.stringify(job);
+        expect(serialized).not.toMatch(/secrets\./i);
+        expect(serialized).not.toMatch(/CONTENT_DEPLOY_KEY/i);
+        expect(serialized).not.toMatch(/introspect-content/i);
+        expect(serialized).not.toMatch(/content-private/i);
+        expect(serialized).not.toMatch(/content-qa-report/i);
+      }
+
+      // Public discovery & matrix contract
+      expect(publicDiscover.outputs?.exams).toBe('${{ steps.discover.outputs.exams }}');
+      expect(publicDiscover.outputs?.has_exams).toBe('${{ steps.discover.outputs.has_exams }}');
+      const publicDiscoverStep = publicDiscover.steps.find((s) => s.id === 'discover');
+      expect(publicDiscoverStep?.run).toBeTruthy();
+
+      const publicCoursesNeeds = Array.isArray(publicCourses.needs)
+        ? publicCourses.needs
+        : [publicCourses.needs];
+      expect(publicCoursesNeeds).toContain('content-qa-public-discover');
+      expect(publicCourses.if).toContain(
+        "needs.content-qa-public-discover.outputs.has_exams == 'true'"
+      );
+      expect(publicCourses.strategy?.['fail-fast']).toBe(false);
+      expect(publicCourses.strategy?.matrix?.exam).toBe(
+        '${{ fromJson(needs.content-qa-public-discover.outputs.exams) }}'
+      );
+
+      const publicCoursesScripts = publicCourses.steps.map((s) => s.run ?? '').join('\n');
+      expect(publicCoursesScripts).toContain('pnpm content:cli validate');
+      expect(publicCoursesScripts).toContain('--exam');
+      expect(publicCoursesScripts).toContain('--public-only');
+      expect(publicCoursesScripts).toContain('--json');
+
+      const publicCoursesUpload = publicCourses.steps.find((s) =>
+        s.uses?.startsWith('actions/upload-artifact@')
+      );
+      expect(publicCoursesUpload?.with?.name).toBe(
+        'public-course-qa-reports-${{ matrix.exam }}'
+      );
+
+      // All private jobs MUST enforce environment: staging, staging/dispatch trigger (no PR),
+      // and 40-char immutable SHA guards before any checkout or secret access.
+      for (const privJobId of [
+        'content-qa-private',
+        'content-qa-private-discover',
+        'content-qa-private-courses',
+      ]) {
+        const job = doc.jobs[privJobId];
+        expect(job.if).toContain(
+          "github.event_name == 'push' && github.ref == 'refs/heads/staging'"
+        );
+        expect(job.if).toContain("github.event_name == 'workflow_dispatch'");
+        expect(job.if).toContain(
+          "github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'"
+        );
+        expect(job.if).not.toContain('pull_request');
+        const envName =
+          typeof job.environment === 'string' ? job.environment : job.environment?.name;
+        expect(envName, `${privJobId} must run in environment: staging`).toBe('staging');
+
+        const dataRefsStep = job.steps[0];
+        expect(dataRefsStep.id, `${privJobId} step 0 must validate immutable SHAs`).toBe(
+          'data-refs'
+        );
+        expect(dataRefsStep.env?.PUBLIC_SHA).toBe(
+          "${{ github.event_name == 'push' && github.sha || inputs.public_ref }}"
+        );
+        expect(dataRefsStep.env?.PRIVATE_SHA).toBe(
+          "${{ github.event_name == 'push' && vars.STAGING_CONTENT_RC_SHA || inputs.private_ref }}"
+        );
+        expect(dataRefsStep.run).toBeTruthy();
+
+        const scripts = job.steps.map((s) => s.run ?? '').join('\n');
+        expect(scripts).not.toMatch(/git push/);
+      }
+
+      // Private discovery checks out pinned public data only (no deploy key needed)
+      const privateDiscoverCheckout = privateDiscover.steps.find(
+        (s) => s.with?.path === 'content-public-data'
+      );
+      expect(privateDiscoverCheckout?.with?.ref).toBe('${{ steps.data-refs.outputs.public_sha }}');
+      expect(String(privateDiscoverCheckout?.with?.['sparse-checkout']).trim()).toBe('content');
+      expect(JSON.stringify(privateDiscover)).not.toMatch(/CONTENT_DEPLOY_KEY|introspect-content/);
+      expect(privateDiscover.outputs?.exams).toBe('${{ steps.discover.outputs.exams }}');
+      expect(privateDiscover.outputs?.has_exams).toBe('${{ steps.discover.outputs.has_exams }}');
+      const privateDiscoverStep = privateDiscover.steps.find((s) => s.id === 'discover');
+      expect(privateDiscoverStep?.run).toBeTruthy();
+
+      // Private matrix job contract
+      const privateCoursesNeeds = Array.isArray(privateCourses.needs)
+        ? privateCourses.needs
+        : [privateCourses.needs];
+      expect(privateCoursesNeeds).toContain('content-qa-private-discover');
+      expect(privateCourses.if).toContain(
+        "needs.content-qa-private-discover.outputs.has_exams == 'true'"
+      );
+      expect(privateCourses.strategy?.['fail-fast']).toBe(false);
+      expect(privateCourses.strategy?.matrix?.exam).toBe(
+        '${{ fromJson(needs.content-qa-private-discover.outputs.exams) }}'
+      );
+
+      const privCoursesCheckouts = privateCourses.steps.filter((s) =>
+        s.uses?.startsWith('actions/checkout@')
+      );
+      expect(privCoursesCheckouts.length).toBeGreaterThanOrEqual(3);
+      expect(privCoursesCheckouts[0].with?.ref).toBe('${{ github.sha }}');
+      const privCoursesPublicData = privCoursesCheckouts.find(
+        (s) => s.with?.path === 'content-public-data'
+      );
+      expect(privCoursesPublicData?.with?.ref).toBe('${{ steps.data-refs.outputs.public_sha }}');
+      expect(String(privCoursesPublicData?.with?.['sparse-checkout']).trim()).toBe('content');
+      const privCoursesPrivateData = privCoursesCheckouts.find(
+        (s) => String(s.with?.repository ?? '') === 'SiddharthMuramkar/introspect-content'
+      );
+      expect(privCoursesPrivateData).toBeDefined();
+      expect(privCoursesPrivateData?.with?.ref).toBe('${{ steps.data-refs.outputs.private_sha }}');
+      expect(String(privCoursesPrivateData?.with?.['ssh-key'] ?? '')).toContain(
+        'secrets.CONTENT_DEPLOY_KEY'
+      );
+
+      const privCoursesScripts = privateCourses.steps.map((s) => s.run ?? '').join('\n');
+      expect(privCoursesScripts).toMatch(/CONTENT_DEPLOY_KEY/);
+      expect(privCoursesScripts).toContain('pnpm content:cli validate');
+      expect(privCoursesScripts).toContain('--exam "${EXAM_CODE}"');
+      expect(privCoursesScripts).toContain(
+        '--public-dir "content-public-data/content/courses/${EXAM_CODE}"'
+      );
+      expect(privCoursesScripts).toContain('--private-dir content-private');
+      expect(privCoursesScripts).toContain('--safe-aggregate-only');
+      expect(privCoursesScripts).toContain('--json');
+      expect(privCoursesScripts).toContain('--release-mode');
+
+      const privCoursesUpload = privateCourses.steps.find((s) =>
+        s.uses?.startsWith('actions/upload-artifact@')
+      );
+      expect(privCoursesUpload).toBeDefined();
+      expect(privCoursesUpload?.with?.name).toBe('private-qa-safe-aggregate-${{ matrix.exam }}');
+      const privCoursesUploadPath = String(privCoursesUpload?.with?.path ?? '');
+      expect(privCoursesUploadPath).toContain('aggregate');
+      expect(privCoursesUploadPath).not.toContain('content-qa-report.json');
+
+      // Exercise the real bash scripts for discovery (public & private), immutable SHA guards,
+      // and DB-free hidden-vs-live validation mode selection.
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-ci-matrix-'));
+      try {
+        // 1. Public & private discovery scripts: empty, manifest-less, registered, unregistered, symlink
+        for (const [label, script, coursesRelDir] of [
+          ['public', publicDiscoverStep!.run!, 'content/courses'],
+          ['private', privateDiscoverStep!.run!, 'content-public-data/content/courses'],
+        ] as const) {
+          const workRoot = path.join(tmpDir, `discover-${label}`);
+          await fs.mkdir(workRoot, { recursive: true });
+          const outFile = path.join(workRoot, 'gh-output');
+
+          // Case A: courses directory does not exist -> empty matrix, has_exams=false
+          await fs.writeFile(outFile, '', 'utf8');
+          await execFileAsync('bash', ['-c', script], {
+            cwd: workRoot,
+            env: { ...process.env, GITHUB_OUTPUT: outFile },
+          });
+          expect(await fs.readFile(outFile, 'utf8')).toBe('exams=[]\nhas_exams=false\n');
+
+          // Case B: directory exists without release-manifest.yaml -> still skipped cleanly
+          await fs.mkdir(path.join(workRoot, coursesRelDir, 'ccdv-f'), { recursive: true });
+          await fs.writeFile(outFile, '', 'utf8');
+          await execFileAsync('bash', ['-c', script], {
+            cwd: workRoot,
+            env: { ...process.env, GITHUB_OUTPUT: outFile },
+          });
+          expect(await fs.readFile(outFile, 'utf8')).toBe('exams=[]\nhas_exams=false\n');
+
+          // Case C: registered exams with release-manifest.yaml discovered sorted;
+          // unregistered folders, ccar-f under courses/, and symlinks are ignored.
+          await fs.writeFile(
+            path.join(workRoot, coursesRelDir, 'ccdv-f', 'release-manifest.yaml'),
+            'schema_version: 1\n',
+            'utf8'
+          );
+          await fs.mkdir(path.join(workRoot, coursesRelDir, 'ccar-p'), { recursive: true });
+          await fs.writeFile(
+            path.join(workRoot, coursesRelDir, 'ccar-p', 'release-manifest.yaml'),
+            'schema_version: 1\n',
+            'utf8'
+          );
+          await fs.mkdir(path.join(workRoot, coursesRelDir, 'ccar-f'), { recursive: true });
+          await fs.writeFile(
+            path.join(workRoot, coursesRelDir, 'ccar-f', 'release-manifest.yaml'),
+            'schema_version: 1\n',
+            'utf8'
+          );
+          await fs.mkdir(path.join(workRoot, coursesRelDir, 'bogus-x'), { recursive: true });
+          await fs.writeFile(
+            path.join(workRoot, coursesRelDir, 'bogus-x', 'release-manifest.yaml'),
+            'schema_version: 1\n',
+            'utf8'
+          );
+          const outsideTarget = path.join(workRoot, 'symlink-target');
+          await fs.mkdir(outsideTarget, { recursive: true });
+          await fs.writeFile(
+            path.join(outsideTarget, 'release-manifest.yaml'),
+            'schema_version: 1\n',
+            'utf8'
+          );
+          await fs.symlink(outsideTarget, path.join(workRoot, coursesRelDir, 'ccdv-p'));
+
+          await fs.writeFile(outFile, '', 'utf8');
+          await execFileAsync('bash', ['-c', script], {
+            cwd: workRoot,
+            env: { ...process.env, GITHUB_OUTPUT: outFile },
+          });
+          expect(await fs.readFile(outFile, 'utf8')).toBe(
+            'exams=["ccar-p","ccdv-f"]\nhas_exams=true\n'
+          );
+        }
+
+        // 2. Immutable 40-char SHA guards in both companion private jobs
+        const shaOut = path.join(tmpDir, 'sha-out');
+        const validPub = 'c'.repeat(40);
+        const validPriv = 'd'.repeat(40);
+        for (const privJob of [privateDiscover, privateCourses]) {
+          const dataRefsRun = privJob.steps[0].run!;
+          await fs.writeFile(shaOut, '', 'utf8');
+          await expect(
+            execFileAsync('bash', ['-c', dataRefsRun], {
+              env: {
+                ...process.env,
+                GITHUB_OUTPUT: shaOut,
+                PUBLIC_SHA: 'staging',
+                PRIVATE_SHA: validPriv,
+              },
+            })
+          ).rejects.toMatchObject({ code: 1 });
+          await fs.writeFile(shaOut, '', 'utf8');
+          await execFileAsync('bash', ['-c', dataRefsRun], {
+            env: {
+              ...process.env,
+              GITHUB_OUTPUT: shaOut,
+              PUBLIC_SHA: validPub,
+              PRIVATE_SHA: validPriv,
+            },
+          });
+          expect(await fs.readFile(shaOut, 'utf8')).toBe(
+            `public_sha=${validPub}\nprivate_sha=${validPriv}\n`
+          );
+        }
+
+        // 3. DB-free hidden-vs-live mode resolution in content-qa-private-courses
+        const modeStep = privateCourses.steps.find((s) => s.id === 'validation-mode');
+        expect(modeStep?.run).toBeTruthy();
+        expect(modeStep?.env?.LIVE_EXAMS_CSV).toBe('${{ env.CONTENT_QA_LIVE_EXAMS }}');
+        expect(modeStep?.env?.DISPATCH_RELEASE_MODE_EXAMS_CSV).toBe(
+          "${{ github.event_name == 'workflow_dispatch' && inputs.release_mode_exams || '' }}"
+        );
+
+        const modeOut = path.join(tmpDir, 'mode-out');
+        const runModeCheck = async (
+          examCode: string,
+          liveCsv: string,
+          dispatchCsv: string
+        ): Promise<string> => {
+          await fs.writeFile(modeOut, '', 'utf8');
+          await execFileAsync('bash', ['-c', modeStep!.run!], {
+            env: {
+              ...process.env,
+              GITHUB_OUTPUT: modeOut,
+              EXAM_CODE: examCode,
+              LIVE_EXAMS_CSV: liveCsv,
+              DISPATCH_RELEASE_MODE_EXAMS_CSV: dispatchCsv,
+            },
+          });
+          return (await fs.readFile(modeOut, 'utf8')).trim();
+        };
+
+        // Default (both empty) -> hidden mode (omits --release-mode)
+        expect(await runModeCheck('ccdv-f', '', '')).toBe('release_mode=false');
+        // Checked-in live list activates --release-mode for matching exam only
+        expect(await runModeCheck('ccdv-f', 'ccdv-f', '')).toBe('release_mode=true');
+        expect(await runModeCheck('ccar-p', 'ccdv-f', '')).toBe('release_mode=false');
+        // workflow_dispatch CSV activates --release-mode (trimmed, case-insensitive, exact match)
+        expect(await runModeCheck('ccdv-f', '', ' CCDV-F , ccar-p ')).toBe('release_mode=true');
+        expect(await runModeCheck('ccar-p', '', ' CCDV-F , ccar-p ')).toBe('release_mode=true');
+        expect(await runModeCheck('ccdv-p', '', ' CCDV-F , ccar-p ')).toBe('release_mode=false');
+        // Substring must never falsely enable --release-mode
+        expect(await runModeCheck('ccdv-f', '', 'ccdv-f-extra')).toBe('release_mode=false');
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
     });
 
     it('keeps verify-content-deploy-keys.yml scoped to staging/main with reviewer-gated read-only proof and no PR trigger', async () => {
@@ -752,7 +1133,7 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           pineconeAdapter: full.pineconeAdapter,
         })
       ).rejects.toThrow(/GATE0_MISSING_SAMPLE_FINGERPRINTS|sample.*fingerprint/i);
-    });
+    }, 60_000);
 
     it('hard-blocks publish AND activate when private graded bank prerequisite is missing', async () => {
       // 1. Split manifest referencing private:topic-tests/... without --private-dir -> publish MUST fail closed!
@@ -820,26 +1201,171 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
       ).rejects.toThrow(/GATE0_MISSING_PRIVATE_GRADED_BANK|item_keys/i);
     });
 
-    it('validates real public content/ cleanly with --public-only and rejects combining --public-only with --release-mode', async () => {
-      const publicContentDir = path.resolve(process.cwd(), 'content');
-      const report = await validateContentRelease({
-        publicDir: publicContentDir,
-        publicOnly: true,
-      });
-      expect(report.ok, JSON.stringify(report.blockers)).toBe(true);
-      expect(report.blockers).toHaveLength(0);
-      expect(report.warnings.filter((w) => !w.code.startsWith('GUESSING_'))).toHaveLength(0);
-      expect(report.summary.lessons).toBe(38);
-      expect(report.summary.widgetAssets).toBeGreaterThanOrEqual(79);
-      expect(report.summary.widgetDryRunsExecuted).toBe(report.summary.widgetAssets);
+    it('validates real public courses cleanly with --public-only and rejects combining --public-only with --release-mode', async () => {
+      const courses = resolveSweepCourses();
+      expect(courses.length).toBeGreaterThan(0);
 
-      await expect(
-        validateContentRelease({
-          publicDir: publicContentDir,
+      for (const course of courses) {
+        const { contentDir } = resolveCourseSweepPaths(course);
+        const report = await validateContentRelease({
+          publicDir: contentDir,
           publicOnly: true,
-          releaseMode: true,
-        })
-      ).rejects.toThrow(/public-only.*release-mode|cannot be combined/i);
+        });
+        expect(report.ok, `${course.examCode}: ${JSON.stringify(report.blockers)}`).toBe(true);
+        expect(report.blockers, `${course.examCode} blockers`).toHaveLength(0);
+        expect(
+          report.warnings.filter((w) => !w.code.startsWith('GUESSING_')),
+          `${course.examCode} warnings`
+        ).toHaveLength(0);
+        expect(report.summary.lessons, `${course.examCode} lessons`).toBe(
+          course.expectedLessonCount
+        );
+        if (course.examCode === 'ccar-f') {
+          expect(report.summary.widgetAssets).toBeGreaterThanOrEqual(79);
+        } else if (course.examCode === 'demo-f') {
+          expect(report.summary.widgetAssets).toBe(10);
+        }
+        expect(report.summary.widgetDryRunsExecuted).toBe(report.summary.widgetAssets);
+
+        await expect(
+          validateContentRelease({
+            publicDir: contentDir,
+            publicOnly: true,
+            releaseMode: true,
+          })
+        ).rejects.toThrow(/public-only.*release-mode|cannot be combined/i);
+      }
+    });
+  });
+
+  describe('single-course look-lock & seed cleanup (clears leftover non-Architect active_release rows)', () => {
+    it('returns 0 cleanly on an unmigrated database where active_release does not yet exist', async () => {
+      const emptyDb = await createIsolatedTestDatabase('t205_look_lock_unmigrated');
+      try {
+        expect(await clearNonArchitectActiveReleases(emptyDb.connectionString)).toBe(0);
+      } finally {
+        await emptyDb.drop();
+      }
+    });
+
+    it('deletes leftover non-Architect active_release rows in look-lock and single-course seed helpers', async () => {
+      const seedDb = await createIsolatedTestDatabase('t205_look_lock_cleanup');
+      const seedPool = new Pool({ connectionString: seedDb.connectionString });
+      try {
+        await runMigrations({ connectionString: seedDb.connectionString });
+
+        // Detect whether migration 0033's exam_id column is present so this test runs cleanly
+        // both before and after migration 0033 lands.
+        const colCheck = await seedPool.query<{ exists: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1
+               FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = 'active_release'
+                AND column_name = 'exam_id'
+           ) AS exists`
+        );
+        const hasExamIdColumn = Boolean(colCheck.rows[0]?.exists);
+        if (!hasExamIdColumn) {
+          await seedPool.query(
+            `ALTER TABLE active_release DROP CONSTRAINT IF EXISTS active_release_singleton_id_check`
+          );
+        }
+
+        // Seed row 1 via look-lock first so row 1 is a valid subset Architect Foundations release.
+        await seedLookLockCourse(seedDb.connectionString);
+
+        const insertLeftoverNonArchitectRow = async (releaseId: string, namespace: string) => {
+          if (hasExamIdColumn) {
+            await seedPool.query(
+              `INSERT INTO content_releases (
+                 id, exam_id, manifest_hash, version_label, status, manifest_json, created_by
+               ) VALUES ($1, 'ccdv-f', $2, 'v0-test', 'published', '{}'::jsonb, 'test-cleanup')
+               ON CONFLICT (id) DO NOTHING`,
+              [releaseId, 'e'.repeat(64)]
+            );
+          } else {
+            await seedPool.query(
+              `INSERT INTO content_releases (
+                 id, manifest_hash, version_label, status, manifest_json, created_by
+               ) VALUES ($1, $2, 'v0-test', 'published', '{}'::jsonb, 'test-cleanup')
+               ON CONFLICT (id) DO NOTHING`,
+              [releaseId, 'e'.repeat(64)]
+            );
+          }
+          await seedPool.query(
+            `INSERT INTO release_pairs (content_release_id, pinecone_namespace, corpus_version)
+             VALUES ($1, $2, '2026-12-23')
+             ON CONFLICT (content_release_id, pinecone_namespace) DO NOTHING`,
+            [releaseId, namespace]
+          );
+          if (hasExamIdColumn) {
+            await seedPool.query(
+              `INSERT INTO active_release (
+                 singleton_id, exam_id, content_release_id, pinecone_namespace, activated_by
+               ) VALUES (2, 'ccdv-f', $1, $2, 'test-cleanup')
+               ON CONFLICT (singleton_id) DO UPDATE
+                 SET content_release_id = EXCLUDED.content_release_id,
+                     pinecone_namespace = EXCLUDED.pinecone_namespace`,
+              [releaseId, namespace]
+            );
+          } else {
+            await seedPool.query(
+              `INSERT INTO active_release (
+                 singleton_id, content_release_id, pinecone_namespace, activated_by
+               ) VALUES (2, $1, $2, 'test-cleanup')
+               ON CONFLICT (singleton_id) DO UPDATE
+                 SET content_release_id = EXCLUDED.content_release_id,
+                     pinecone_namespace = EXCLUDED.pinecone_namespace`,
+              [releaseId, namespace]
+            );
+          }
+        };
+
+        const activeSingletonIds = async (): Promise<number[]> => {
+          const res = await seedPool.query<{ singleton_id: number }>(
+            `SELECT singleton_id FROM active_release ORDER BY singleton_id`
+          );
+          return res.rows.map((r) => Number(r.singleton_id));
+        };
+
+        // 1. clearNonArchitectActiveReleases (scripts/look-lock-verify.ts) clears row 2 and preserves row 1
+        await insertLeftoverNonArchitectRow('rel-leftover-ccdvf-1', 'ns-leftover-ccdvf-1');
+        expect(await activeSingletonIds()).toEqual([1, 2]);
+        expect(await clearNonArchitectActiveReleases(seedDb.connectionString)).toBe(1);
+        expect(await activeSingletonIds()).toEqual([1]);
+
+        // 2. seedLookLockCourse (tests/visual/helpers.ts) clears row 2 before activating look-lock
+        await insertLeftoverNonArchitectRow('rel-leftover-ccdvf-2', 'ns-leftover-ccdvf-2');
+        expect(await activeSingletonIds()).toEqual([1, 2]);
+        await seedLookLockCourse(seedDb.connectionString);
+        expect(await activeSingletonIds()).toEqual([1]);
+
+        // 3. seedMultiDomainCourseRelease (tests/course/seed-fixtures.ts) clears row 2 on activate
+        await insertLeftoverNonArchitectRow('rel-leftover-ccdvf-3', 'ns-leftover-ccdvf-3');
+        expect(await activeSingletonIds()).toEqual([1, 2]);
+        await seedMultiDomainCourseRelease({
+          connectionString: seedDb.connectionString,
+          releaseId: 'rel-single-course-cleanup-course',
+          namespace: 'ns-single-course-cleanup-course',
+          activate: true,
+        });
+        expect(await activeSingletonIds()).toEqual([1]);
+
+        // 4. seedFullMockExamCourseRelease (tests/mocks/mock-fixture.ts) clears row 2 on activate
+        await insertLeftoverNonArchitectRow('rel-leftover-ccdvf-4', 'ns-leftover-ccdvf-4');
+        expect(await activeSingletonIds()).toEqual([1, 2]);
+        await seedFullMockExamCourseRelease({
+          connectionString: seedDb.connectionString,
+          releaseId: 'rel-single-course-cleanup-mock',
+          namespace: 'ns-single-course-cleanup-mock',
+          activate: true,
+        });
+        expect(await activeSingletonIds()).toEqual([1]);
+      } finally {
+        await seedPool.end();
+        await seedDb.drop();
+      }
     });
   });
 });

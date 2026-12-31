@@ -7,7 +7,7 @@ import type {
   GuessingSetScore,
 } from './guessing-check';
 import type { QaGateMode } from './gate-config';
-import type { DraftPrQaReport, QaFinding, ReleaseGatesReport } from './types';
+import type { DraftPrQaReport, QaFinding, ReleaseGatesReport, ReleaseProfile } from './types';
 
 export interface SafeAggregateGuessingRuleScore {
   strategy: BlindGuessingStrategyId;
@@ -71,7 +71,7 @@ export interface SafeAggregateDraftPrReport {
     blockerCount: number;
     warningCount: number;
   };
-  mockDomainSplits: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>>;
+  mockDomainSplits: Record<string, Record<string, number>>;
   blockerCountsByCode: Record<string, number>;
   blockerCountsByCategory: Record<string, number>;
   warningCountsByCode: Record<string, number>;
@@ -87,7 +87,7 @@ export interface SafeAggregateReleaseGatesReport {
   mode: 'safe_aggregate_only';
   ok: boolean;
   evaluatedAt: string;
-  releaseProfile: 'full_course' | 'fixture_slice';
+  releaseProfile: ReleaseProfile;
   namespace: string;
   manifestHash?: string;
   gates: ReleaseGatesReport['gates'];
@@ -182,18 +182,16 @@ export function toSafeAggregateDraftPrReport(
   options?: { manifestHash?: string }
 ): SafeAggregateDraftPrReport {
   const manifestHash = options?.manifestHash ?? report.summary.manifestHash;
-  const sanitizedSplits: Record<string, Record<'d1' | 'd2' | 'd3' | 'd4' | 'd5', number>> = {};
+  const sanitizedSplits: Record<string, Record<string, number>> = {};
   const rawSplits = report.summary.mockDomainSplits ?? {};
   const orderedMockKeys = Object.keys(rawSplits).sort();
   for (let i = 0; i < orderedMockKeys.length; i++) {
     const s = rawSplits[orderedMockKeys[i]];
-    sanitizedSplits[`mock_${i + 1}`] = {
-      d1: Number(s.d1 ?? 0),
-      d2: Number(s.d2 ?? 0),
-      d3: Number(s.d3 ?? 0),
-      d4: Number(s.d4 ?? 0),
-      d5: Number(s.d5 ?? 0),
-    };
+    const safeSplit: Record<string, number> = {};
+    for (const [domainId, count] of Object.entries(s)) {
+      safeSplit[String(domainId)] = Number(count ?? 0);
+    }
+    sanitizedSplits[`mock_${i + 1}`] = safeSplit;
   }
 
   const safe: SafeAggregateDraftPrReport = {
@@ -268,16 +266,27 @@ export function formatSafeAggregateDraftPrMarkdown(report: SafeAggregateDraftPrR
 
   const splitEntries = Object.entries(report.mockDomainSplits);
   if (splitEntries.length > 0) {
+    const domainCols: string[] = [];
+    const seenDomains = new Set<string>();
+    for (const [, split] of splitEntries) {
+      for (const domainId of Object.keys(split)) {
+        if (!seenDomains.has(domainId)) {
+          seenDomains.add(domainId);
+          domainCols.push(domainId);
+        }
+      }
+    }
+    const headerCols = domainCols.map((d) => (/^d\d+$/i.test(d) ? d.toUpperCase() : d));
     lines.push(
       '',
       '## Mock Exam Domain Splits',
       '',
-      '| Form | D1 | D2 | D3 | D4 | D5 |',
-      '| --- | ---: | ---: | ---: | ---: | ---: |'
+      `| Form | ${headerCols.join(' | ')} |`,
+      `| --- | ${domainCols.map(() => '---:').join(' | ')} |`
     );
     for (const [formKey, split] of splitEntries) {
       lines.push(
-        `| \`${formKey}\` | ${split.d1} | ${split.d2} | ${split.d3} | ${split.d4} | ${split.d5} |`
+        `| \`${formKey}\` | ${domainCols.map((d) => split[d] ?? 0).join(' | ')} |`
       );
     }
   }

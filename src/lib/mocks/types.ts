@@ -31,6 +31,7 @@ export interface MockScenarioBreakdownRowDTO {
 export interface MockReviewSuggestionEventDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   topicId: string;
   topicTitle: string;
   domainId: string;
@@ -43,6 +44,7 @@ export interface MockReviewSuggestionEventDTO {
 export interface OpenReviewFlagDTO {
   taskStatementId: string;
   taskStatementTitle: string;
+  learnerLabel?: string | null;
   topicId: string;
   topicTitle: string;
   domainId: string;

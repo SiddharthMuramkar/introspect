@@ -176,26 +176,29 @@ import { useTutorUsage } from './useTutorUsage';
 type SessionFetchOutcome = Awaited<ReturnType<typeof requestLessonSession>>;
 const inflightInitialSessionFetches = new Map<string, Promise<SessionFetchOutcome>>();
 
-function fetchLessonSessionOnce(
+export function fetchLessonSessionOnce(
   lessonId: string,
   isGuest: boolean,
   options?: {
     fromQuestions?: boolean;
     fromLookup?: boolean;
+    exam?: string | null;
     ensureBeatId?: string | null;
     ensureBeatIndex?: number | null;
   }
 ): Promise<SessionFetchOutcome> {
+  const examSuffix = options?.exam ? `::exam:${options.exam}` : '';
   const key = options?.fromLookup
-    ? `${lessonId}::lookup::${options.ensureBeatId ?? options.ensureBeatIndex ?? ''}`
+    ? `${lessonId}${examSuffix}::lookup::${options.ensureBeatId ?? options.ensureBeatIndex ?? ''}`
     : options?.fromQuestions
-      ? `${lessonId}::fq`
-      : lessonId;
+      ? `${lessonId}${examSuffix}::fq`
+      : `${lessonId}${examSuffix}`;
   const existing = inflightInitialSessionFetches.get(key);
   if (existing) return existing;
   const promise = requestLessonSession(lessonId, isGuest ? 'POST' : 'GET', {
     fromQuestions: options?.fromQuestions,
     fromLookup: options?.fromLookup,
+    exam: options?.exam,
     ensureBeatId: options?.ensureBeatId,
     ensureBeatIndex: options?.ensureBeatIndex,
   }).finally(() => {
@@ -815,6 +818,7 @@ export interface LessonStepContentProps {
   assessmentLocked?: boolean;
   stepHeadingRef?: React.RefObject<HTMLHeadingElement | null>;
   onOpenCitation: (index: number, pill: HTMLElement) => void;
+  onOpenSource?: (source: CitationRecord, pill: HTMLElement) => void;
   onRetryLoad: () => void;
   onContinueInChat: () => void;
   onExtraSurfaceReady?: (surfaceId: string) => void;
@@ -835,6 +839,7 @@ export function LessonStepContent({
   assessmentLocked = false,
   stepHeadingRef,
   onOpenCitation,
+  onOpenSource,
   onRetryLoad,
   onContinueInChat,
   onExtraSurfaceReady,
@@ -973,6 +978,7 @@ export function LessonStepContent({
         visibleSources={namedStepSources}
         foldedSources={foldedSources}
         onOpenCitation={onOpenCitation}
+        onOpenSource={onOpenSource}
       />
 
       {draftSyncNotice && (
@@ -995,6 +1001,7 @@ export interface ProductionLessonWorkspaceProps {
   initialQuizQuestionNumber?: number | null;
   initialFromQuestions?: boolean;
   initialFromLookup?: boolean;
+  initialExam?: string | null;
 }
 
 export function ProductionLessonWorkspace({
@@ -1008,6 +1015,7 @@ export function ProductionLessonWorkspace({
   initialQuizQuestionNumber = null,
   initialFromQuestions = false,
   initialFromLookup = false,
+  initialExam = null,
 }: ProductionLessonWorkspaceProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -1052,6 +1060,7 @@ export function ProductionLessonWorkspace({
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
   const [widgetErrors, setWidgetErrors] = useState<StepWidgetLoadErrorDTO[]>([]);
   const [citations, setCitations] = useState<CitationRecord[]>([]);
+  const [stepSources, setStepSources] = useState<CitationRecord[] | undefined>(undefined);
   const [incompleteTurn, setIncompleteTurn] = useState<{
     logicalTurnId: string;
     submissionId?: string;
@@ -1103,6 +1112,7 @@ export function ProductionLessonWorkspace({
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
+  const [activeDirectCitation, setActiveDirectCitation] = useState<CitationRecord | null>(null);
   const [activeCitationExcerpt, setActiveCitationExcerpt] = useState<string | undefined>();
 
   // Per-surface fault isolation state (supports deterministic E2E testing of SurfaceErrorBoundary)
@@ -1554,6 +1564,7 @@ export function ProductionLessonWorkspace({
       setMessageStatuses(data.messageStatuses ?? {});
       setUnfinishedTurns(data.unfinishedTurns ?? []);
       setCitations(data.citations ?? []);
+      setStepSources(data.stepSources);
 
       applyServerSurfaces(data.surfaces ?? [], data.widgetErrors ?? [], data);
       setRunningTurn(data.runningTurn ?? null);
@@ -1647,14 +1658,17 @@ export function ProductionLessonWorkspace({
       const { sessionId: sid, assessmentLock: curLock, progress: curProgress } = stateRef.current;
       if (!sid || curLock) return;
       const targetIdx = curProgress?.currentBeatIndex ?? 0;
-      void requestLinkedStep(sid, targetIdx).then((outcome) => {
+      void requestLinkedStep(sid, targetIdx, 500, { exam: initialExam }).then((outcome) => {
         if (outcome.kind === 'moved' && outcome.body.progress) {
           serverBeatIndexRef.current = outcome.body.progress.currentBeatIndex;
           setProgress(outcome.body.progress);
+          if (Array.isArray(outcome.body.stepSources)) {
+            setStepSources(outcome.body.stepSources);
+          }
         }
       });
     },
-    [removeLinkedStepFromAddress]
+    [initialExam, removeLinkedStepFromAddress]
   );
 
   /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
@@ -1682,6 +1696,7 @@ export function ProductionLessonWorkspace({
           ? await requestLessonSession(lessonId, 'GET', {
               fromQuestions: initialFromQuestions,
               fromLookup: lookupModeActiveRef.current,
+              exam: initialExam,
               ensureBeatId: options?.ensureBeatId,
               ensureBeatIndex: options?.ensureBeatIndex,
               timeoutMs: options?.timeoutMs,
@@ -1689,6 +1704,7 @@ export function ProductionLessonWorkspace({
           : await fetchLessonSessionOnce(lessonId, isGuest, {
               fromQuestions: initialFromQuestions,
               fromLookup: initialFromLookup,
+              exam: initialExam,
               ensureBeatId: initialFromLookup ? initialBeatId : null,
               ensureBeatIndex:
                 initialFromLookup && typeof initialStepNumber === 'number'
@@ -1748,6 +1764,7 @@ export function ProductionLessonWorkspace({
                   sessionId: sessionData.sessionId,
                   action: 'start_quiz',
                   questionIndex: targetQuizIdx,
+                  ...(initialExam ? { exam: initialExam } : {}),
                 }),
               }).catch(() => null);
               if (epoch !== navigationEpochRef.current) return 'superseded';
@@ -1827,7 +1844,7 @@ export function ProductionLessonWorkspace({
                   sessionData.sessionId,
                   targetBeatIndex,
                   500,
-                  { fromQuestions: initialFromQuestions }
+                  { fromQuestions: initialFromQuestions, exam: initialExam }
                 ).finally(() => {
                   linkedStepRequestRef.current = null;
                 });
@@ -1887,6 +1904,9 @@ export function ProductionLessonWorkspace({
               } else if (moved.widgetErrors !== undefined) {
                 setWidgetErrors(moved.widgetErrors);
               }
+              if (Array.isArray(moved.stepSources)) {
+                setStepSources(moved.stepSources);
+              }
               if (moved.pinnedContentReleaseId) setPinnedReleaseId(moved.pinnedContentReleaseId);
             }
             pendingHeadingFocusRef.current = true;
@@ -1922,6 +1942,7 @@ export function ProductionLessonWorkspace({
       initialQuizQuestionNumber,
       initialFromQuestions,
       initialFromLookup,
+      initialExam,
       hydrateFromSession,
       applyServerSurfaces,
       removeLinkedStepFromAddress,
@@ -2132,6 +2153,7 @@ export function ProductionLessonWorkspace({
               patch: patchToSend ?? {},
               baseState: baseEntry.state,
               activeStageTab: options?.activeStageTab,
+              exam: initialExam,
             })
           : await fetch(`/api/a2ui/surfaces/${encodeURIComponent(surfaceId)}/state`, {
               method: 'PATCH',
@@ -2146,6 +2168,7 @@ export function ProductionLessonWorkspace({
                 ...(options?.activeStageTab !== undefined
                   ? { activeStageTab: options.activeStageTab }
                   : {}),
+                ...(initialExam ? { exam: initialExam } : {}),
               }),
             });
 
@@ -2336,6 +2359,7 @@ export function ProductionLessonWorkspace({
       cancelDraftSave,
       clearDraft,
       handlePrepareSignIn,
+      initialExam,
       isNewestSurface,
       replaceDraftConflicts,
     ]
@@ -2459,6 +2483,7 @@ export function ProductionLessonWorkspace({
           expectedAuthoredContentSha256: base.authoredContentSha256 ?? undefined,
           patch,
           baseState: base.state,
+          exam: initialExam,
         }).catch(() => {});
       }
     };
@@ -2478,7 +2503,7 @@ export function ProductionLessonWorkspace({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, []);
+  }, [initialExam]);
 
   const handleDraftChange = useCallback(
     (surfaceId: string, draftPatch: Record<string, unknown>) => {
@@ -2563,7 +2588,10 @@ export function ProductionLessonWorkspace({
       const epoch = navigationEpochRef.current;
       let outcome: { status: number; body: unknown };
       try {
-        outcome = await requestLessonSession(lessonId, 'GET', { timeoutMs: 8_000 });
+        outcome = await requestLessonSession(lessonId, 'GET', {
+          timeoutMs: 8_000,
+          exam: initialExam,
+        });
       } catch {
         throw new LessonActionError('no_answer');
       }
@@ -2593,7 +2621,7 @@ export function ProductionLessonWorkspace({
       }
       return incoming;
     },
-    [lessonId, handlePrepareSignIn, hydrateFromSession]
+    [lessonId, initialExam, handlePrepareSignIn, hydrateFromSession]
   );
 
   // Server-evaluated interactive widget RPC caller (`POST /api/a2ui/rpc`).
@@ -2633,6 +2661,7 @@ export function ProductionLessonWorkspace({
               ...req,
               ...(authoredSha ? { expectedAuthoredContentSha256: authoredSha } : {}),
               ...(releaseId ? { expectedContentReleaseId: releaseId } : {}),
+              ...(initialExam ? { exam: initialExam } : {}),
             }),
           });
         } catch {
@@ -2718,6 +2747,7 @@ export function ProductionLessonWorkspace({
       cancelDraftSave,
       clearDraft,
       handlePrepareSignIn,
+      initialExam,
       isNewestSurface,
       scheduleDraftSave,
       exitLookupMode,
@@ -2895,8 +2925,20 @@ export function ProductionLessonWorkspace({
       card.hidePopover();
     }
     citationPillRef.current = pill;
+    setActiveDirectCitation(null);
     setActiveCitationIndex(index);
     setActiveCitationExcerpt(excerpt);
+  }, []);
+
+  const handleOpenStepSource = useCallback((source: CitationRecord, pill: HTMLElement) => {
+    const card = document.getElementById(SOURCE_CARD_ID);
+    if (citationPillRef.current !== pill && card?.matches(':popover-open')) {
+      card.hidePopover();
+    }
+    citationPillRef.current = pill;
+    setActiveDirectCitation(source);
+    setActiveCitationIndex(null);
+    setActiveCitationExcerpt(undefined);
   }, []);
 
   const executeTutorTurn = useCallback(
@@ -3046,6 +3088,7 @@ export function ProductionLessonWorkspace({
             ...(params.submissionId ? { submissionId: params.submissionId } : {}),
             ...(params.widgetEvent ? { widgetEvent: params.widgetEvent } : {}),
             ...(projections.length > 0 ? { surfaceProjections: projections } : {}),
+            ...(initialExam ? { exam: initialExam } : {}),
             messages: userMsgForTurn ? [userMsgForTurn] : [],
           }),
         });
@@ -3413,6 +3456,7 @@ export function ProductionLessonWorkspace({
       clearStillWorkingTimer,
       fetchSession,
       handlePrepareSignIn,
+      initialExam,
       applyTutorUsage,
     ]
   );
@@ -3657,6 +3701,7 @@ export function ProductionLessonWorkspace({
     (
       body: {
         surfaces?: PersistedSurfaceDTO[];
+        stepSources?: CitationRecord[];
         widgetErrors?: StepWidgetLoadErrorDTO[];
         pinnedContentReleaseId?: string;
       } | null
@@ -3671,6 +3716,9 @@ export function ProductionLessonWorkspace({
         });
       } else if (body?.widgetErrors !== undefined) {
         setWidgetErrors(body.widgetErrors);
+      }
+      if (body && 'stepSources' in body && body.stepSources !== undefined) {
+        setStepSources(body.stepSources);
       }
       const nextReleaseId = body?.pinnedContentReleaseId || releaseId;
       setPinnedReleaseId(nextReleaseId);
@@ -3796,6 +3844,7 @@ export function ProductionLessonWorkspace({
             body: JSON.stringify({
               sessionId,
               ...payload,
+              ...(initialExam ? { exam: initialExam } : {}),
             }),
           });
         } catch {
@@ -3899,6 +3948,7 @@ export function ProductionLessonWorkspace({
       beginBottomBarBusy,
       endBottomBarBusy,
       handlePrepareSignIn,
+      initialExam,
       applyLocalReadOnlyStep,
       applyNavigation,
       exitLookupMode,
@@ -4094,7 +4144,11 @@ export function ProductionLessonWorkspace({
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId, ...payload }),
+            body: JSON.stringify({
+              sessionId,
+              ...payload,
+              ...(initialExam ? { exam: initialExam } : {}),
+            }),
           });
         } catch {
           throw new LessonActionError('no_answer');
@@ -4173,6 +4227,7 @@ export function ProductionLessonWorkspace({
       beginBottomBarBusy,
       endBottomBarBusy,
       handlePrepareSignIn,
+      initialExam,
       applyNavigation,
       clearDraft,
       exitLookupMode,
@@ -4287,8 +4342,10 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
+      isNonHomeSharedLesson: stepSources !== undefined,
       firstBeatIdBySurfaceId,
       beatOrder,
+      exam: initialExam,
     }),
     [
       handleDraftChange,
@@ -4311,10 +4368,12 @@ export function ProductionLessonWorkspace({
       tutorBusy,
       guestTutorLimitReached,
       citations,
+      stepSources,
       handleOpenCitation,
       dirtyDraftOverlay,
       firstBeatIdBySurfaceId,
       beatOrder,
+      initialExam,
     ]
   );
 
@@ -4685,8 +4744,8 @@ export function ProductionLessonWorkspace({
   // Partition verified official documents into sources cited by the current step's
   // widget(s) and remaining lesson sources tucked behind "N more from this lesson" (#99)
   const { visibleSources: namedStepSources, foldedSources: foldedStepSources } = useMemo(
-    () => partitionStepSources(citations, stepSurfaces),
-    [citations, stepSurfaces]
+    () => partitionStepSources(citations, stepSurfaces, stepSources),
+    [citations, stepSurfaces, stepSources]
   );
 
   const stepSourcesKey = `${lessonId}:${currentBeat?.beatId ?? `beat-${currentBeatIndex}`}:${currentBeatIndex}`;
@@ -4723,10 +4782,11 @@ export function ProductionLessonWorkspace({
 
   const activeCitation = useMemo(
     () =>
+      activeDirectCitation ??
       citations.find((c) => c.index === activeCitationIndex) ??
       namedStepSources.find((c) => c.index === activeCitationIndex) ??
       foldedStepSources.find((c) => c.index === activeCitationIndex),
-    [citations, namedStepSources, foldedStepSources, activeCitationIndex]
+    [activeDirectCitation, citations, namedStepSources, foldedStepSources, activeCitationIndex]
   );
 
   const renderConflictBanner = (surfaceId: string) => {
@@ -4866,6 +4926,7 @@ export function ProductionLessonWorkspace({
                 assessmentLocked={Boolean(assessmentLock)}
                 stepHeadingRef={stepHeadingRef}
                 onOpenCitation={handleOpenCitation}
+                onOpenSource={stepSources !== undefined ? handleOpenStepSource : undefined}
                 onRetryLoad={() => void fetchSession(true)}
                 onContinueInChat={handleContinueInChat}
                 onExtraSurfaceReady={handleExtraSurfaceReady}

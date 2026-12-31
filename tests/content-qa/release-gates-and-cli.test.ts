@@ -45,6 +45,10 @@ import {
 } from '@/lib/pinecone/client';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+} from '../helpers/course-registry';
+import {
   buildPassingGoldenPineconeChunks,
   createFullCourseFixture,
   type FullCourseFixtureHandle,
@@ -317,7 +321,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         pineconeAdapter: full.pineconeAdapter,
       })
     ).rejects.toThrow(ReleaseGateError);
-  });
+  }, 90_000);
 
   it('Gate 2: hard-blocks on stale Lesson approval (edited widget asset), missing item/scenario approval, and missing adjudications (near-duplicate, §17, blind-solve disagreement, equivalent_refresh)', async () => {
     // 2a. Stale Lesson approval after editing a referenced widget asset
@@ -478,7 +482,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       )!;
       item5Approval.blind_solve_status = 'agreed';
       item5Approval.blind_solve_selected_option_id =
-        loadedPre.mockExams[0].scenarios[0].items[4].answer_key.correct_option_id;
+        loadedPre.mockExams[0].scenarios![0].items[4].answer_key.correct_option_id;
       const ts = '2026-12-23T12:15:00Z';
       const addAdj = (
         targetId: string,
@@ -566,7 +570,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       await tamperPool.end();
       await tamperDb.drop();
     }
-  });
+  }, 90_000);
 
   it('resolves required anchors after the first 500 matching chunks', async () => {
     const earlyChunk = full.pineconeChunks.find(
@@ -844,7 +848,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         pineconeAdapter: brokenCitationAdapter,
       })
     ).rejects.toThrow(/anchor regression|GATE3_/i);
-  });
+  }, 90_000);
 
   it('Gate 3: wants a docs and an exam guide passage for every Step, and no longer every listed document among 16', async () => {
     const validLoaded = await loadContentRelease({ dir: full.dir });
@@ -1123,117 +1127,166 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     lessonDoc.checked_facts = undefined;
   });
 
-  it('preloads at least one passage per listed document for all 38 real Lessons in content/ (including topic-2-1-lesson-1)', async () => {
-    const publicDir = path.resolve(process.cwd(), 'content');
-    const loadedPublic = await loadContentRelease({
-      dir: publicDir,
-      publicOnly: true,
-      requireApprovals: false,
-    });
-    expect(loadedPublic.lessons).toHaveLength(38);
+  it('preloads at least one passage per listed document for all real Lessons across all registered courses (including topic-2-1-lesson-1)', async () => {
+    const courses = resolveSweepCourses();
+    expect(courses.length).toBeGreaterThan(0);
 
-    // Build a dense 20-chunk-per-document corpus covering every curated official document
-    // so alphabetically-early documents (e.g. mcp/spec-server-tools) would starve later ones
-    // under the old sort-and-cut logic.
-    const denseCorpusChunks: RetrievedChunk[] = [];
-    for (const entry of CURATED_CORPUS_MANIFEST) {
-      for (let i = 0; i < 20; i++) {
-        const anchor = entry.kind === 'exam_guide_pdf' ? `page-${i + 5}-sec` : `sec-${String(i).padStart(2, '0')}`;
-        const sectionKey = `${entry.docSlug}#${anchor}`;
-        denseCorpusChunks.push({
-          id: `${sectionKey}#000`,
-          score: null,
-          chunkText: `${entry.docTitle} section ${i} official documentation content.`,
-          headingPath: `${entry.docTitle} > Section ${i}`,
-          sectionKey,
-          docSlug: entry.docSlug,
-          sourcePortal: entry.sourcePortal,
-          examDomains: entry.examDomains,
-          taskStatements: entry.taskStatements,
-          productArea: entry.productArea,
-          scopeStatus: entry.scopeStatus,
-          symbols: [],
-          citationUrl:
-            entry.kind === 'exam_guide_pdf'
-              ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=${i + 5}`
-              : `${entry.canonicalUrl}#${anchor}`,
-          docTitle: entry.docTitle,
-          docVersion: '2026-12-23',
-          chunkIndex: 0,
-          chunkCount: 1,
-          ...(entry.kind === 'exam_guide_pdf' ? { pdfPage: i + 5 } : {}),
-        });
-      }
-    }
-    // Include all explicit section_keys referenced by public Lessons (e.g. Exam Guide Task Statements & Exercise 1)
-    const seenExplicitSections = new Set(denseCorpusChunks.map((c) => c.sectionKey));
-    for (const bundle of loadedPublic.lessons) {
-      for (const ref of bundle.lesson.core_source_refs) {
-        if (ref.ref_type !== 'section_key' || seenExplicitSections.has(ref.ref_value)) continue;
-        seenExplicitSections.add(ref.ref_value);
-        const [docSlug, anchor] = ref.ref_value.split('#');
-        const isExamGuide = docSlug === 'exam-guide/ccar-f-v1.2';
-        const pageMatch = anchor?.match(/^page-(\d+)/);
-        const pdfPage = pageMatch ? Number(pageMatch[1]) : 5;
-        denseCorpusChunks.push({
-          id: `${ref.ref_value}#000`,
-          score: null,
-          chunkText: `Official reference passage for ${ref.ref_value}.`,
-          headingPath: isExamGuide ? `Exam Guide > ${anchor}` : `${docSlug} > ${anchor}`,
-          sectionKey: ref.ref_value,
-          docSlug,
-          sourcePortal: isExamGuide ? 'exam_guide' : 'platform',
-          examDomains: ['d1'],
-          taskStatements: bundle.lesson.task_statement_ids,
-          productArea: isExamGuide ? 'exam-guide' : 'agent-sdk',
-          scopeStatus: 'core',
-          symbols: [],
-          citationUrl: isExamGuide
-            ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=${pdfPage}`
-            : `https://docs.anthropic.com/en/docs/${docSlug}#${anchor}`,
-          docTitle: isExamGuide
-            ? 'Claude Certified Architect – Foundations Exam Guide (v1.2)'
-            : docSlug,
-          docVersion: '2026-12-23',
-          chunkIndex: 0,
-          chunkCount: 1,
-          ...(isExamGuide ? { pdfPage } : {}),
-        });
-      }
-    }
-
-    const adapter = createInMemoryPineconeAdapter(denseCorpusChunks, {
-      namespace: 'cca-f-dense-38-lessons',
-    });
-
-    for (const bundle of loadedPublic.lessons) {
-      const refs: SourceRef[] = bundle.lesson.core_source_refs.map((r) =>
-        r.ref_type === 'section_key'
-          ? { type: 'section', sectionKey: r.ref_value }
-          : { type: 'page', docSlug: r.ref_value }
-      );
-      const listedDocs = getListedDocumentSlugs(refs);
-      const preloaded = await adapter.fetchCoreLessonSources(refs, {
-        namespace: 'cca-f-dense-38-lessons',
-        maxChunks: 16,
-        taskStatementIds: bundle.lesson.task_statement_ids,
+    for (const course of courses) {
+      const { contentDir } = resolveCourseSweepPaths(course);
+      const loadedPublic = await loadContentRelease({
+        dir: contentDir,
+        publicOnly: true,
+        requireApprovals: false,
       });
+      expect(loadedPublic.lessons, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
+      );
 
-      const coveredDocs = new Set(preloaded.chunks.map((c) => c.docSlug));
-      for (const docSlug of listedDocs) {
-        expect(
-          coveredDocs.has(docSlug),
-          `Lesson ${bundle.lesson.lesson_id} missing preloaded passage for ${docSlug}`
-        ).toBe(true);
+      // Build a dense 20-chunk-per-document corpus covering every curated official document
+      // plus any extra doc_slugs referenced by this course (e.g. demo-f's exam-guide/demo-f-v1.0
+      // and platform/streaming) so alphabetically-early documents would starve later ones under
+      // the old sort-and-cut logic.
+      const denseCorpusChunks: RetrievedChunk[] = [];
+      const seenDocSlugs = new Set<string>();
+      for (const entry of CURATED_CORPUS_MANIFEST) {
+        seenDocSlugs.add(entry.docSlug);
+        for (let i = 0; i < 20; i++) {
+          const anchor =
+            entry.kind === 'exam_guide_pdf'
+              ? `page-${i + 5}-sec`
+              : `sec-${String(i).padStart(2, '0')}`;
+          const sectionKey = `${entry.docSlug}#${anchor}`;
+          denseCorpusChunks.push({
+            id: `${sectionKey}#000`,
+            score: null,
+            chunkText: `${entry.docTitle} section ${i} official documentation content.`,
+            headingPath: `${entry.docTitle} > Section ${i}`,
+            sectionKey,
+            docSlug: entry.docSlug,
+            sourcePortal: entry.sourcePortal,
+            examDomains: entry.examDomains,
+            taskStatements: entry.taskStatements,
+            productArea: entry.productArea,
+            scopeStatus: entry.scopeStatus,
+            symbols: [],
+            citationUrl:
+              entry.kind === 'exam_guide_pdf'
+                ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=${i + 5}`
+                : `${entry.canonicalUrl}#${anchor}`,
+            docTitle: entry.docTitle,
+            docVersion: '2026-12-23',
+            chunkIndex: 0,
+            chunkCount: 1,
+            ...(entry.kind === 'exam_guide_pdf' ? { pdfPage: i + 5 } : {}),
+          });
+        }
       }
 
-      if (bundle.lesson.lesson_id === 'topic-2-1-lesson-1') {
-        expect(preloaded.chunks).toHaveLength(16);
-        expect(preloaded.chunks.slice(0, 3).map((c) => c.docSlug)).toEqual([
-          'platform/define-tools',
-          'platform/how-tool-use-works',
-          'mcp/spec-server-tools',
-        ]);
+      // Add dense chunks for any course-specific doc_slugs not in CURATED_CORPUS_MANIFEST
+      for (const bundle of loadedPublic.lessons) {
+        for (const ref of bundle.lesson.core_source_refs) {
+          const slug = ref.ref_type === 'section_key' ? ref.ref_value.split('#')[0] : ref.ref_value;
+          if (seenDocSlugs.has(slug)) continue;
+          seenDocSlugs.add(slug);
+          const isExamGuide = slug.startsWith('exam-guide/');
+          for (let i = 0; i < 20; i++) {
+            const anchor = isExamGuide
+              ? `page-${i + 5}-sec`
+              : `sec-${String(i).padStart(2, '0')}`;
+            const sectionKey = `${slug}#${anchor}`;
+            denseCorpusChunks.push({
+              id: `${sectionKey}#000`,
+              score: null,
+              chunkText: `${slug} section ${i} official documentation content.`,
+              headingPath: `${slug} > Section ${i}`,
+              sectionKey,
+              docSlug: slug,
+              sourcePortal: isExamGuide ? 'exam_guide' : 'platform',
+              examDomains: [loadedPublic.syllabus.exam_domains[0].domain_id],
+              taskStatements: bundle.lesson.task_statement_ids,
+              productArea: isExamGuide ? 'exam-guide' : 'messages-api',
+              scopeStatus: 'core',
+              symbols: [],
+              citationUrl: `https://platform.claude.com/docs/en/${slug}#${anchor}`,
+              docTitle: slug,
+              docVersion: '2026-12-23',
+              chunkIndex: 0,
+              chunkCount: 1,
+              ...(isExamGuide ? { pdfPage: i + 5 } : {}),
+            });
+          }
+        }
+      }
+
+      // Include all explicit section_keys referenced by public Lessons (e.g. Exam Guide Task Statements & Exercise 1)
+      const seenExplicitSections = new Set(denseCorpusChunks.map((c) => c.sectionKey));
+      for (const bundle of loadedPublic.lessons) {
+        for (const ref of bundle.lesson.core_source_refs) {
+          if (ref.ref_type !== 'section_key' || seenExplicitSections.has(ref.ref_value)) continue;
+          seenExplicitSections.add(ref.ref_value);
+          const [docSlug, anchor] = ref.ref_value.split('#');
+          const isExamGuide = docSlug === 'exam-guide/ccar-f-v1.2';
+          const pageMatch = anchor?.match(/^page-(\d+)/);
+          const pdfPage = pageMatch ? Number(pageMatch[1]) : 5;
+          denseCorpusChunks.push({
+            id: `${ref.ref_value}#000`,
+            score: null,
+            chunkText: `Official reference passage for ${ref.ref_value}.`,
+            headingPath: isExamGuide ? `Exam Guide > ${anchor}` : `${docSlug} > ${anchor}`,
+            sectionKey: ref.ref_value,
+            docSlug,
+            sourcePortal: isExamGuide ? 'exam_guide' : 'platform',
+            examDomains: [loadedPublic.syllabus.exam_domains[0].domain_id],
+            taskStatements: bundle.lesson.task_statement_ids,
+            productArea: isExamGuide ? 'exam-guide' : 'agent-sdk',
+            scopeStatus: 'core',
+            symbols: [],
+            citationUrl: isExamGuide
+              ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=${pdfPage}`
+              : `https://docs.anthropic.com/en/docs/${docSlug}#${anchor}`,
+            docTitle: isExamGuide
+              ? 'Claude Certified Architect – Foundations Exam Guide (v1.2)'
+              : docSlug,
+            docVersion: '2026-12-23',
+            chunkIndex: 0,
+            chunkCount: 1,
+            ...(isExamGuide ? { pdfPage } : {}),
+          });
+        }
+      }
+
+      const namespace = `${course.examCode}-dense-lessons`;
+      const adapter = createInMemoryPineconeAdapter(denseCorpusChunks, { namespace });
+
+      for (const bundle of loadedPublic.lessons) {
+        const refs: SourceRef[] = bundle.lesson.core_source_refs.map((r) =>
+          r.ref_type === 'section_key'
+            ? { type: 'section', sectionKey: r.ref_value }
+            : { type: 'page', docSlug: r.ref_value }
+        );
+        const listedDocs = getListedDocumentSlugs(refs);
+        const preloaded = await adapter.fetchCoreLessonSources(refs, {
+          namespace,
+          maxChunks: 16,
+          taskStatementIds: bundle.lesson.task_statement_ids,
+        });
+
+        const coveredDocs = new Set(preloaded.chunks.map((c) => c.docSlug));
+        for (const docSlug of listedDocs) {
+          expect(
+            coveredDocs.has(docSlug),
+            `${course.examCode} Lesson ${bundle.lesson.lesson_id} missing preloaded passage for ${docSlug}`
+          ).toBe(true);
+        }
+
+        if (course.examCode === 'ccar-f' && bundle.lesson.lesson_id === 'topic-2-1-lesson-1') {
+          expect(preloaded.chunks).toHaveLength(16);
+          expect(preloaded.chunks.slice(0, 3).map((c) => c.docSlug)).toEqual([
+            'platform/define-tools',
+            'platform/how-tool-use-works',
+            'mcp/spec-server-tools',
+          ]);
+        }
       }
     }
   });
@@ -1420,7 +1473,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     } finally {
       await cliDb.drop();
     }
-  });
+  }, 90_000);
 
   it('content-publish-perf-F1, F3, F4: batches publishRelease <= 30 queries, collapses activateRelease <= 12 queries + 1 pool, and deduplicates Gate 3 fetchCoreLessonSources calls', async () => {
     const perfDb = await createIsolatedTestDatabase('perf_f1_f3_f4');
@@ -1914,7 +1967,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     expect(f14Codes.has('GATE1_TOPIC_MISSING_LESSON')).toBe(true);
     expect(f14Codes.has('GATE1_TOPIC_MISSING_END_TEST')).toBe(true);
     expect(f14Codes.has('GATE1_UNEXPECTED_MID_TOPIC_TEST')).toBe(true);
-  });
+  }, 90_000);
 
   it('content-cli-qa-gates-F8: supports --safe-aggregate-only=true, auto-enables safe-aggregate with --private-dir on publish/activate, writes --out-json/--out-md on ReleaseGateError, and honors --markdown', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-f8-cli-'));

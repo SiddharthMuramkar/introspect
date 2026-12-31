@@ -35,6 +35,7 @@ export interface PineconeTestAdapter {
       namespace?: string;
       maxChunks?: number;
       taskStatementIds?: ReadonlyArray<string>;
+      examCode?: string;
     }
   ): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string }>;
   searchDocs(params: SearchDocsParams): Promise<SearchDocsResult>;
@@ -255,6 +256,7 @@ export async function fetchLessonSources(
     maxChunks?: number;
     taskStatementIds?: ReadonlyArray<string>;
     ruTracking?: PineconeRuTrackingOptions;
+    examCode?: string;
   }
 ): Promise<{ chunks: RetrievedChunk[]; pineconeMs: number; resolvedNamespace: string; ruUnitsConsumed?: number }> {
   const adapter = getPineconeAdapter();

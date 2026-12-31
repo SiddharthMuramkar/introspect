@@ -31,6 +31,11 @@ import {
   setServerClock,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import {
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  type CourseSweepEntry,
+} from '../helpers/course-registry';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -161,133 +166,175 @@ async function createFull38FixtureDir(options: {
   return dir;
 }
 
-describe('Recall twins full inventory (#184 + #185 + #186 = 114 twins across all 38 Lessons)', () => {
-  let publicRelease: LoadedContentRelease;
+describe('Recall twins full inventory across all registered courses (#184 + #185 + #186 + #210)', () => {
+  let loadedByCourse: Array<{ course: CourseSweepEntry; release: LoadedContentRelease }> = [];
 
   beforeAll(async () => {
-    publicRelease = await loadContentRelease({
-      dir: PUBLIC_CONTENT_DIR,
-      publicOnly: true,
-    });
+    const courses = resolveSweepCourses();
+    loadedByCourse = [];
+    for (const course of courses) {
+      const paths = resolveCourseSweepPaths(course);
+      const release = await loadContentRelease({
+        dir: paths.contentDir,
+        publicOnly: true,
+      });
+      loadedByCourse.push({ course, release });
+    }
   });
 
-  it('has 3 valid recall twins paired 1:1 with every Lesson Quiz across all 38 Lessons (114 total)', () => {
-    expect(publicRelease.lessons).toHaveLength(38);
+  it('has 3 valid recall twins paired 1:1 with every Lesson Quiz across all registered courses (114 for ccar-f, 3 for demo-f)', () => {
+    expect(loadedByCourse.length).toBeGreaterThan(0);
 
-    const topicDomainById = new Map(
-      publicRelease.syllabus.topics.map((t) => [t.topic_id, t.domain_id])
-    );
+    for (const { course, release: publicRelease } of loadedByCourse) {
+      expect(publicRelease.lessons, `${course.examCode} lesson count`).toHaveLength(
+        course.expectedLessonCount
+      );
 
-    const twinsByDomain: Record<string, number> = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
-    const seenAssetIds = new Set<string>();
-    const seenCheckIds = new Set<string>();
-    const seenOptionIds = new Set<string>();
-    let totalTwins = 0;
+      const topicDomainById = new Map(
+        publicRelease.syllabus.topics.map((t) => [t.topic_id, t.domain_id])
+      );
+      const taskStatementDomainById = new Map(
+        publicRelease.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id])
+      );
 
-    for (const bundle of publicRelease.lessons) {
-      const { lesson, assets } = bundle;
-      const domainId = topicDomainById.get(lesson.topic_id);
-      expect(domainId, `domain for ${lesson.lesson_id}`).toBeDefined();
+      const twinsByDomain: Record<string, number> = {};
+      for (const domain of publicRelease.syllabus.exam_domains) {
+        twinsByDomain[domain.domain_id] = 0;
+      }
+      const seenAssetIds = new Set<string>();
+      const seenCheckIds = new Set<string>();
+      const seenOptionIds = new Set<string>();
+      let totalTwins = 0;
 
-      const assetById = new Map(assets.map((a) => [a.asset.asset_id, a.asset]));
-      const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
-      const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
-      const widgetIds = new Set(lesson.widget_asset_ids);
-      const quizIds = new Set(lesson.quiz_asset_ids);
+      for (const bundle of publicRelease.lessons) {
+        const { lesson, assets } = bundle;
+        const domainId = topicDomainById.get(lesson.topic_id);
+        expect(domainId, `${course.examCode} domain for ${lesson.lesson_id}`).toBeDefined();
 
-      expect(lesson.quiz_asset_ids, `${lesson.lesson_id} quiz count`).toHaveLength(3);
+        const assetById = new Map(assets.map((a) => [a.asset.asset_id, a.asset]));
+        const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
+        const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
+        const widgetIds = new Set(lesson.widget_asset_ids);
+        const quizIds = new Set(lesson.quiz_asset_ids);
 
-      const lessonTwins = assets
-        .map((a) => a.asset)
-        .filter(
-          (a): a is ConceptCheckAssetDocument =>
-            a.widget_kind === 'concept_check' && Boolean(a.twin_of_asset_id)
+        expect(lesson.quiz_asset_ids, `${course.examCode}:${lesson.lesson_id} quiz count`).toHaveLength(
+          3
         );
 
-      expect(lessonTwins, `${lesson.lesson_id} twin count`).toHaveLength(3);
+        const lessonTwins = assets
+          .map((a) => a.asset)
+          .filter(
+            (a): a is ConceptCheckAssetDocument =>
+              a.widget_kind === 'concept_check' && Boolean(a.twin_of_asset_id)
+          );
 
-      const pairedQuizIds = new Set<string>();
-      for (const twin of lessonTwins) {
-        totalTwins += 1;
-        twinsByDomain[domainId!] = (twinsByDomain[domainId!] ?? 0) + 1;
+        expect(lessonTwins, `${course.examCode}:${lesson.lesson_id} twin count`).toHaveLength(3);
 
-        // Strict Zod validation
-        const parsed = ConceptCheckAssetSchema.safeParse(twin);
-        expect(parsed.success, `Zod parse failed for ${twin.asset_id}`).toBe(true);
+        const pairedQuizIds = new Set<string>();
+        for (const twin of lessonTwins) {
+          totalTwins += 1;
+          twinsByDomain[domainId!] = (twinsByDomain[domainId!] ?? 0) + 1;
 
-        // Unique IDs across the entire 114-twin corpus
-        expect(seenAssetIds.has(twin.asset_id), `duplicate asset_id ${twin.asset_id}`).toBe(false);
-        seenAssetIds.add(twin.asset_id);
-        expect(seenCheckIds.has(twin.check_id), `duplicate check_id ${twin.check_id}`).toBe(false);
-        seenCheckIds.add(twin.check_id);
+          // Strict Zod validation
+          const parsed = ConceptCheckAssetSchema.safeParse(twin);
+          expect(parsed.success, `Zod parse failed for ${twin.asset_id}`).toBe(true);
 
-        // Structural isolation from teaching steps & quiz_asset_ids
-        expect(widgetIds.has(twin.asset_id), `${twin.asset_id} not in widget_asset_ids`).toBe(false);
-        expect(quizIds.has(twin.asset_id), `${twin.asset_id} not in quiz_asset_ids`).toBe(false);
-        expect(stepAssetIds.has(twin.asset_id), `${twin.asset_id} not in teaching_beats`).toBe(false);
+          // Unique IDs across the course's twin corpus
+          expect(seenAssetIds.has(twin.asset_id), `duplicate asset_id ${twin.asset_id}`).toBe(false);
+          seenAssetIds.add(twin.asset_id);
+          expect(seenCheckIds.has(twin.check_id), `duplicate check_id ${twin.check_id}`).toBe(false);
+          seenCheckIds.add(twin.check_id);
 
-        // Single-choice 4 options, 1 correct option, unique opaque option_ids
-        expect(twin.check_kind).toBe('single_choice');
-        expect(twin.options).toHaveLength(4);
-        expect(twin.server_only.correct_option_ids).toHaveLength(1);
-        for (const opt of twin.options) {
-          expect(seenOptionIds.has(opt.option_id), `duplicate option_id ${opt.option_id}`).toBe(
+          // Structural isolation from teaching steps & quiz_asset_ids
+          expect(widgetIds.has(twin.asset_id), `${twin.asset_id} not in widget_asset_ids`).toBe(
             false
           );
-          seenOptionIds.add(opt.option_id);
-          expect(
-            (twin.server_only.per_option_rationales[opt.option_id] ?? '').trim().length
-          ).toBeGreaterThanOrEqual(8);
-        }
+          expect(quizIds.has(twin.asset_id), `${twin.asset_id} not in quiz_asset_ids`).toBe(false);
+          expect(stepAssetIds.has(twin.asset_id), `${twin.asset_id} not in teaching_beats`).toBe(
+            false
+          );
 
-        // Exact 1:1 pairing with parent Lesson Quiz asset
-        const parentId = twin.twin_of_asset_id!;
-        expect(quizIds.has(parentId), `${twin.asset_id} parent ${parentId} in quiz_asset_ids`).toBe(
-          true
-        );
-        expect(pairedQuizIds.has(parentId), `duplicate twin for ${parentId}`).toBe(false);
-        pairedQuizIds.add(parentId);
+          // Single-choice 4 options, 1 correct option, unique opaque option_ids
+          expect(twin.check_kind).toBe('single_choice');
+          expect(twin.options).toHaveLength(4);
+          expect(twin.server_only.correct_option_ids).toHaveLength(1);
+          for (const opt of twin.options) {
+            expect(seenOptionIds.has(opt.option_id), `duplicate option_id ${opt.option_id}`).toBe(
+              false
+            );
+            seenOptionIds.add(opt.option_id);
+            expect(
+              (twin.server_only.per_option_rationales[opt.option_id] ?? '').trim().length
+            ).toBeGreaterThanOrEqual(8);
+          }
 
-        const parent = assetById.get(parentId);
-        expect(parent?.widget_kind).toBe('concept_check');
-        if (parent?.widget_kind === 'concept_check') {
-          expect(twin.lesson_id).toBe(lesson.lesson_id);
-          expect(twin.covers_beat_id).toBe(parent.covers_beat_id);
-          expect(beatIds.has(twin.covers_beat_id!)).toBe(true);
-          expect(twin.prompt_markdown.trim()).not.toBe(parent.prompt_markdown.trim());
-        }
-
-        // Task statements belong to the Lesson's Exam Domain
-        const domainNum = domainId!.slice(1);
-        for (const ts of twin.task_statement_ids) {
-          expect(ts.startsWith(`${domainNum}.`), `${twin.asset_id} TS ${ts} in ${domainId}`).toBe(
+          // Exact 1:1 pairing with parent Lesson Quiz asset
+          const parentId = twin.twin_of_asset_id!;
+          expect(quizIds.has(parentId), `${twin.asset_id} parent ${parentId} in quiz_asset_ids`).toBe(
             true
           );
+          expect(pairedQuizIds.has(parentId), `duplicate twin for ${parentId}`).toBe(false);
+          pairedQuizIds.add(parentId);
+
+          const parent = assetById.get(parentId);
+          expect(parent?.widget_kind).toBe('concept_check');
+          if (parent?.widget_kind === 'concept_check') {
+            expect(twin.lesson_id).toBe(lesson.lesson_id);
+            expect(twin.covers_beat_id).toBe(parent.covers_beat_id);
+            expect(beatIds.has(twin.covers_beat_id!)).toBe(true);
+            expect(twin.prompt_markdown.trim()).not.toBe(parent.prompt_markdown.trim());
+          }
+
+          // Task statements belong to the Lesson's Exam Domain via the syllabus lookup
+          for (const ts of twin.task_statement_ids) {
+            expect(
+              taskStatementDomainById.get(ts),
+              `${course.examCode}:${twin.asset_id} TS ${ts} in ${domainId}`
+            ).toBe(domainId);
+          }
         }
+
+        expect(pairedQuizIds).toEqual(quizIds);
       }
 
-      expect(pairedQuizIds).toEqual(quizIds);
+      expect(totalTwins, `${course.examCode} total twins`).toBe(course.expectedTwinCount);
+      expect(totalTwins, `${course.examCode} twins === 3 * lessons`).toBe(
+        course.expectedLessonCount * 3
+      );
+      if (course.examCode === 'ccar-f') {
+        expect(twinsByDomain).toEqual(EXPECTED_DOMAIN_TWIN_COUNTS);
+        // #185 (Domains 1 & 3 new twins) = 27 + 27 = 54; #186 (Domains 2, 4 & 5) = 18 + 21 + 18 = 57
+        expect(twinsByDomain.d1 - ISSUE_184_TWINS.size + twinsByDomain.d3).toBe(54);
+        expect(twinsByDomain.d2 + twinsByDomain.d4 + twinsByDomain.d5).toBe(57);
+      }
     }
-
-    expect(totalTwins).toBe(114);
-    expect(twinsByDomain).toEqual(EXPECTED_DOMAIN_TWIN_COUNTS);
-    // #185 (Domains 1 & 3 new twins) = 27 + 27 = 54; #186 (Domains 2, 4 & 5) = 18 + 21 + 18 = 57
-    expect(twinsByDomain.d1 - ISSUE_184_TWINS.size + twinsByDomain.d3).toBe(54);
-    expect(twinsByDomain.d2 + twinsByDomain.d4 + twinsByDomain.d5).toBe(57);
   });
 
-  it('passes full public content QA validation with 0 blockers and 0 warnings', async () => {
-    const report = await validateContentRelease({
-      publicDir: PUBLIC_CONTENT_DIR,
-      publicOnly: true,
-    });
+  it('passes full public content QA validation with 0 blockers and 0 warnings across all registered courses', async () => {
+    for (const { course } of loadedByCourse) {
+      const paths = resolveCourseSweepPaths(course);
+      const report = await validateContentRelease({
+        publicDir: paths.contentDir,
+        publicOnly: true,
+      });
 
-    expect(report.ok, JSON.stringify(report.blockers, null, 2)).toBe(true);
-    expect(report.blockers).toEqual([]);
-    expect(report.warnings).toEqual([]);
-    expect(report.summary.lessons).toBe(38);
-    expect(report.summary.widgetAssets).toBe(351);
-    expect(report.summary.widgetDryRunsExecuted).toBe(351);
+      expect(report.ok, `${course.examCode}: ${JSON.stringify(report.blockers, null, 2)}`).toBe(
+        true
+      );
+      expect(report.blockers, `${course.examCode} blockers`).toEqual([]);
+      expect(report.warnings, `${course.examCode} warnings`).toEqual([]);
+      expect(report.summary.lessons, `${course.examCode} lessons`).toBe(course.expectedLessonCount);
+      expect(report.summary.widgetDryRunsExecuted, `${course.examCode} dry runs`).toBe(
+        report.summary.widgetAssets
+      );
+      if (course.examCode === 'ccar-f') {
+        expect(report.summary.widgetAssets).toBe(351);
+        expect(report.summary.widgetDryRunsExecuted).toBe(351);
+      } else if (course.examCode === 'demo-f') {
+        expect(report.summary.widgetAssets).toBe(10);
+        expect(report.summary.widgetDryRunsExecuted).toBe(10);
+      }
+    }
   });
 });
 
@@ -437,6 +484,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
     clock.set('2026-07-02T14:00:00.000Z');
     const summary = await getCourseHomeRecallSummary({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(summary).toEqual({
@@ -448,6 +496,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
 
     const session = await getOrCreateDailyRecallSession({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(session).not.toBeNull();
@@ -480,6 +529,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
       const reveal = await recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: q.surfaceId,
         isCorrect: true,
         now: clock.now(),
@@ -555,11 +605,16 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
     clock.set('2026-07-09T14:00:00.000Z');
     const preSummary = await getCourseHomeRecallSummary({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(preSummary.dueCount).toBe(0);
     expect(
-      await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() })
+      await getOrCreateDailyRecallSession({
+        learnerId: learner.id,
+        examId: 'ccar-f',
+        now: clock.now(),
+      })
     ).toBeNull();
 
     // 3. Activate full 114-twin release WITHOUT touching or re-taking any old Lesson
@@ -575,6 +630,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
     // All 3 pre-existing mistakes + 1 mistake-free review immediately surface (4 total, misses first)!
     const postSummary = await getCourseHomeRecallSummary({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(postSummary).toEqual({
@@ -586,6 +642,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
 
     const session = await getOrCreateDailyRecallSession({
       learnerId: learner.id,
+      examId: 'ccar-f',
       now: clock.now(),
     });
     expect(session).not.toBeNull();
@@ -596,6 +653,7 @@ describe('Recall selection across all 5 domains & pre-existing mistake surfacing
       const reveal = await recordRecallSurfaceAnswer({
         sessionId: session!.sessionId,
         learnerId: learner.id,
+        examId: 'ccar-f',
         surfaceId: q.surfaceId,
         isCorrect: true,
         now: clock.now(),

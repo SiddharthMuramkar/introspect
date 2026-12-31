@@ -6,11 +6,16 @@
  * Tutor for its one retry. They never say which choice is right.
  */
 
+import type { ExamContract } from '@/lib/content/exam-contracts';
+import type {
+  ScanSection17Options,
+  SyllabusOutOfScopeRuleLike,
+} from '@/lib/content/qa/section17-scanner';
 import { WIDGET_MAX_DEFAULT_HEIGHT_PX } from '@/lib/widget-heights/check';
-import type { SyllabusOutOfScopeRuleLike } from '@/lib/content/qa/section17-scanner';
 import {
   checkLikeAuthoredWidget,
   checkScope,
+  checkTextScope,
   type NewConceptCheck,
   type NewConfigExercise,
 } from './view-authored-checks';
@@ -72,6 +77,16 @@ export type NewView =
 export interface NewViewContext {
   /** Topics that the published syllabus leaves out, next to the ones built into the scanner. */
   syllabusRules?: readonly SyllabusOutOfScopeRuleLike[];
+  /**
+   * Active Exam contract driving off-limits scope checks (#212).
+   * - Omitted/`undefined`: defaults to the canonical `ccar-f` contract.
+   * - Provided `ExamContract`: enforces that exam's `offLimitsPolicy` (empty contracts run zero
+   *   `ccar-f` §17 rules).
+   * - Explicit `null`: enforces zero exam-scoped rules (only `syllabusRules` + site-wide rules).
+   */
+  contract?: ExamContract | null;
+  /** Optional scanner overrides (e.g. explicit `builtinRules` or `excludedUrlSubtreeRules`). */
+  scanOptions?: ScanSection17Options;
   /** Checks on the page that the Learner hasn't answered yet. No text of the view may answer them. */
   openQuestions?: readonly OpenQuestion[];
 }
@@ -276,13 +291,42 @@ function checkTutorNote(view: NewView, openQuestions?: readonly OpenQuestion[]):
   ];
 }
 
+function resolveScopeScanOptions(
+  context?: Pick<NewViewContext, 'contract' | 'scanOptions'>
+): ScanSection17Options | undefined {
+  if (!context) return undefined;
+  const hasExplicitContract = context.contract !== undefined;
+  if (!hasExplicitContract && !context.scanOptions) return undefined;
+  return {
+    ...(hasExplicitContract ? { contract: context.contract } : {}),
+    ...context.scanOptions,
+  };
+}
+
+/**
+ * Checks a simulator's optional `tutorAnnotation` against the active exam contract and syllabus
+ * off-limits rules (#212).
+ */
+export function checkTutorAnnotationScope(
+  tutorAnnotation: string | null | undefined,
+  context: Pick<NewViewContext, 'syllabusRules' | 'contract' | 'scanOptions'> = {},
+  targetId = 'new_view'
+): ViewProblem[] {
+  if (!tutorAnnotation?.trim()) return [];
+  return checkTextScope(
+    [{ field: 'tutorAnnotation', text: tutorAnnotation, targetId }],
+    context.syllabusRules,
+    resolveScopeScanOptions(context)
+  );
+}
+
 export function checkNewView(view: NewView, context: NewViewContext = {}): ViewProblem[] {
   return [
     ...checkOwnRules(view),
     ...checkViewBodyAnswers(view, context.openQuestions),
     ...checkTutorNote(view, context.openQuestions),
     ...checkLikeAuthoredWidget(view),
-    ...checkScope(view, context.syllabusRules),
+    ...checkScope(view, context.syllabusRules, resolveScopeScanOptions(context)),
     ...checkHeight(view),
   ];
 }

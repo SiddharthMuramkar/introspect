@@ -1,25 +1,20 @@
+import type { ProductArea } from './corpus-manifest';
+
 export interface GoldenRetrievalQuery {
   id: string;
   query: string;
-  category:
-    | 'd1_hooks_and_loop'
-    | 'd2_tools_and_mcp'
-    | 'd3_claude_code_config'
-    | 'd4_prompts_and_batch'
-    | 'd5_context_and_reliability'
-    | 'exact_symbol'
-    | 'out_of_scope_rule';
-  examDomain?: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
-  productArea?: 'agent-sdk' | 'claude-code' | 'anthropic-api' | 'mcp' | 'exam-guide';
-  symbols?: string[];
+  category: string;
+  examDomain?: string;
+  productArea?: ProductArea;
+  symbols?: readonly string[];
   /** At least one of these docSlugs must appear in top-5 for a hit */
-  expectedDocSlugs: string[];
+  expectedDocSlugs: readonly string[];
   /** Optional substring expected in matched chunk_text or heading_path for extra diagnostic precision */
   expectedTerm?: string;
   /** Optional expected section keys for anchor-regression verification */
-  expectedSectionKeys?: string[];
+  expectedSectionKeys?: readonly string[];
   /** Optional Task Statements exercised by this query */
-  taskStatements?: string[];
+  taskStatements?: readonly string[];
   /** Marks cross-domain / mixed-topic synthesis queries */
   isMixedTopic?: boolean;
 }

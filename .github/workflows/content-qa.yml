@@ -21,9 +21,19 @@ on:
         description: 'Full commit SHA of the approved private graded content'
         type: string
         required: true
+      release_mode_exams:
+        description: 'Optional comma-separated non-Architect exam codes to validate with --release-mode (e.g. ccdv-f,ccar-p)'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
+
+env:
+  # Checked-in comma-separated list of opened non-Architect exam codes that must
+  # run private Content QA with --release-mode. Remains empty until an exam opens.
+  CONTENT_QA_LIVE_EXAMS: ''
 
 jobs:
   # ============================================================================
@@ -112,6 +122,127 @@ jobs:
             fixture-qa-report.md
             public-course-qa-report.json
             public-course-qa-report.md
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ============================================================================
+  # 1b. Per-Exam Public Course Discovery & Matrix (100% Secret-Free, fail-fast: false)
+  #     - Scans content/courses/* for registered non-Architect exam folders with
+  #       a release-manifest.yaml; skips matrix cleanly when none exist.
+  #     - Runs independently from content-qa-public so a broken second Course
+  #       never blocks fail-closed Architect Foundations (ccar-f).
+  # ============================================================================
+  content-qa-public-discover:
+    name: Discover Per-Exam Public Courses (Secret-Free)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      exams: ${{ steps.discover.outputs.exams }}
+      has_exams: ${{ steps.discover.outputs.has_exams }}
+
+    steps:
+      - name: Checkout public repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Discover registered per-exam public course folders
+        id: discover
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          COURSES_ROOT="content/courses"
+          exams=()
+          shopt -s nullglob
+          for dir in "${COURSES_ROOT}"/*; do
+            [ -d "${dir}" ] && [ ! -L "${dir}" ] || continue
+            [ -f "${dir}/release-manifest.yaml" ] || continue
+            exam="$(basename "${dir}")"
+            case "${exam}" in
+              ccdv-f|ccar-p|ccdv-p)
+                exams+=("${exam}")
+                ;;
+              *)
+                echo "::warning::Skipping unregistered per-exam course folder: ${dir}"
+                ;;
+            esac
+          done
+          if [ "${#exams[@]}" -eq 0 ]; then
+            echo 'exams=[]' >> "${GITHUB_OUTPUT}"
+            echo 'has_exams=false' >> "${GITHUB_OUTPUT}"
+          else
+            json="["
+            sep=""
+            for e in "${exams[@]}"; do
+              json="${json}${sep}\"${e}\""
+              sep=","
+            done
+            json="${json}]"
+            printf 'exams=%s\n' "${json}" >> "${GITHUB_OUTPUT}"
+            echo 'has_exams=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+  content-qa-public-courses:
+    name: Public Per-Exam Course QA (${{ matrix.exam }})
+    needs: [content-qa-public-discover]
+    if: github.event_name == 'pull_request' && needs.content-qa-public-discover.outputs.has_exams == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        exam: ${{ fromJson(needs.content-qa-public-discover.outputs.exams) }}
+
+    steps:
+      - name: Checkout public repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm (pinned)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js (pinned)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26.15.0'
+          cache: 'pnpm'
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate per-exam public course content tree (public-only, secret-free)
+        env:
+          EXAM_CODE: ${{ matrix.exam }}
+        run: |
+          set -euo pipefail
+          pnpm content:cli validate \
+            --exam "${EXAM_CODE}" \
+            --public-only \
+            --json \
+            --out-json "public-course-qa-report-${EXAM_CODE}.json" \
+            --out-md "public-course-qa-report-${EXAM_CODE}.md"
+
+      - name: Publish per-exam public QA summary to GitHub Step Summary
+        if: always()
+        env:
+          EXAM_CODE: ${{ matrix.exam }}
+        run: |
+          if [ -f "public-course-qa-report-${EXAM_CODE}.md" ]; then
+            cat "public-course-qa-report-${EXAM_CODE}.md" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload per-exam public QA report artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: public-course-qa-reports-${{ matrix.exam }}
+          path: |
+            public-course-qa-report-${{ matrix.exam }}.json
+            public-course-qa-report-${{ matrix.exam }}.md
           if-no-files-found: ignore
           retention-days: 14
 
@@ -255,5 +386,247 @@ jobs:
           path: |
             private-qa-aggregate.json
             private-qa-aggregate.md
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ============================================================================
+  # 2b. Per-Exam Private Graded-Content QA Discovery & Matrix (Protected Staging)
+  #     - Scans pinned public Staging checkout content-public-data/content/courses/*
+  #       for registered non-Architect exam folders with a release-manifest.yaml.
+  #     - Skips matrix cleanly when none exist; runs fail-fast: false per exam.
+  #     - DB-free hidden-vs-live mode: omits --release-mode by default (hidden
+  #       mode) and passes --release-mode only when listed in CONTENT_QA_LIVE_EXAMS
+  #       or workflow_dispatch inputs.release_mode_exams.
+  #     - Emits ONLY --safe-aggregate-only metadata (zero stems/keys/rationales).
+  # ============================================================================
+  content-qa-private-discover:
+    name: Discover Per-Exam Private Courses (Protected Staging Environment)
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/staging') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'))
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+    outputs:
+      exams: ${{ steps.discover.outputs.exams }}
+      has_exams: ${{ steps.discover.outputs.has_exams }}
+
+    steps:
+      - name: Resolve and validate immutable data commits
+        id: data-refs
+        env:
+          PUBLIC_SHA: ${{ github.event_name == 'push' && github.sha || inputs.public_ref }}
+          PRIVATE_SHA: ${{ github.event_name == 'push' && vars.STAGING_CONTENT_RC_SHA || inputs.private_ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${PUBLIC_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Public content must be an immutable 40-character commit SHA."
+            exit 1
+          fi
+          if [[ ! "${PRIVATE_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Private content must be an immutable 40-character commit SHA. Set the staging STAGING_CONTENT_RC_SHA variable for staging pushes."
+            exit 1
+          fi
+          printf 'public_sha=%s\nprivate_sha=%s\n' "${PUBLIC_SHA}" "${PRIVATE_SHA}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout approved public content commit (data-only sparse checkout)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ steps.data-refs.outputs.public_sha }}
+          path: content-public-data
+          sparse-checkout: |
+            content
+          persist-credentials: false
+
+      - name: Discover registered per-exam course folders in pinned public checkout
+        id: discover
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          COURSES_ROOT="content-public-data/content/courses"
+          exams=()
+          shopt -s nullglob
+          for dir in "${COURSES_ROOT}"/*; do
+            [ -d "${dir}" ] && [ ! -L "${dir}" ] || continue
+            [ -f "${dir}/release-manifest.yaml" ] || continue
+            exam="$(basename "${dir}")"
+            case "${exam}" in
+              ccdv-f|ccar-p|ccdv-p)
+                exams+=("${exam}")
+                ;;
+              *)
+                echo "::warning::Skipping unregistered per-exam course folder: ${dir}"
+                ;;
+            esac
+          done
+          if [ "${#exams[@]}" -eq 0 ]; then
+            echo 'exams=[]' >> "${GITHUB_OUTPUT}"
+            echo 'has_exams=false' >> "${GITHUB_OUTPUT}"
+          else
+            json="["
+            sep=""
+            for e in "${exams[@]}"; do
+              json="${json}${sep}\"${e}\""
+              sep=","
+            done
+            json="${json}]"
+            printf 'exams=%s\n' "${json}" >> "${GITHUB_OUTPUT}"
+            echo 'has_exams=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+  content-qa-private-courses:
+    name: Private Per-Exam Course QA (${{ matrix.exam }})
+    needs: [content-qa-private-discover]
+    if: >-
+      needs.content-qa-private-discover.outputs.has_exams == 'true' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/staging') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')))
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        exam: ${{ fromJson(needs.content-qa-private-discover.outputs.exams) }}
+
+    steps:
+      - name: Resolve and validate immutable data commits
+        id: data-refs
+        env:
+          PUBLIC_SHA: ${{ github.event_name == 'push' && github.sha || inputs.public_ref }}
+          PRIVATE_SHA: ${{ github.event_name == 'push' && vars.STAGING_CONTENT_RC_SHA || inputs.private_ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${PUBLIC_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Public content must be an immutable 40-character commit SHA."
+            exit 1
+          fi
+          if [[ ! "${PRIVATE_SHA}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Private content must be an immutable 40-character commit SHA. Set the staging STAGING_CONTENT_RC_SHA variable for staging pushes."
+            exit 1
+          fi
+          printf 'public_sha=%s\nprivate_sha=%s\n' "${PUBLIC_SHA}" "${PRIVATE_SHA}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout trusted validator at workflow commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm (pinned)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js (pinned)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '26.15.0'
+          cache: 'pnpm'
+
+      - name: Install trusted validator dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Checkout approved public content commit (data-only sparse checkout)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ steps.data-refs.outputs.public_sha }}
+          path: content-public-data
+          sparse-checkout: |
+            content
+          persist-credentials: false
+
+      - name: Fail closed if CONTENT_DEPLOY_KEY secret is missing
+        env:
+          HAS_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_KEY}" != "true" ]; then
+            echo "::error::CONTENT_DEPLOY_KEY is required for private graded-content QA and is missing."
+            exit 1
+          fi
+          echo "Verified CONTENT_DEPLOY_KEY secret is configured."
+
+      - name: Checkout private graded-content repository (data-only commit)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: SiddharthMuramkar/introspect-content
+          ref: ${{ steps.data-refs.outputs.private_sha }}
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          path: content-private
+          persist-credentials: false
+
+      - name: Resolve DB-free hidden-vs-live validation mode
+        id: validation-mode
+        env:
+          EXAM_CODE: ${{ matrix.exam }}
+          LIVE_EXAMS_CSV: ${{ env.CONTENT_QA_LIVE_EXAMS }}
+          DISPATCH_RELEASE_MODE_EXAMS_CSV: ${{ github.event_name == 'workflow_dispatch' && inputs.release_mode_exams || '' }}
+        run: |
+          set -euo pipefail
+          release_mode="false"
+          exam_lower="${EXAM_CODE,,}"
+          combined_csv="${LIVE_EXAMS_CSV},${DISPATCH_RELEASE_MODE_EXAMS_CSV}"
+          combined_csv="${combined_csv//$'\r'/,}"
+          combined_csv="${combined_csv//$'\n'/,}"
+          IFS=',' read -r -a raw_entries <<< "${combined_csv}"
+          for raw_entry in "${raw_entries[@]}"; do
+            entry="${raw_entry#"${raw_entry%%[![:space:]]*}"}"
+            entry="${entry%"${entry##*[![:space:]]}"}"
+            entry="${entry,,}"
+            if [ -n "${entry}" ] && [ "${entry}" = "${exam_lower}" ]; then
+              release_mode="true"
+              break
+            fi
+          done
+          printf 'release_mode=%s\n' "${release_mode}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run deterministic QA on per-exam private bank (safe aggregate-only output)
+        env:
+          EXAM_CODE: ${{ matrix.exam }}
+          RELEASE_MODE: ${{ steps.validation-mode.outputs.release_mode }}
+        run: |
+          set -euo pipefail
+          test -f "content-public-data/content/courses/${EXAM_CODE}/release-manifest.yaml" || {
+            echo "::error::Missing required content-public-data/content/courses/${EXAM_CODE}/release-manifest.yaml"
+            exit 1
+          }
+          test -d "content-private" || {
+            echo "::error::Missing required private content checkout: content-private"
+            exit 1
+          }
+          cli_args=(
+            --exam "${EXAM_CODE}"
+            --public-dir "content-public-data/content/courses/${EXAM_CODE}"
+            --private-dir content-private
+            --safe-aggregate-only
+            --json
+            --out-json "private-qa-aggregate-${EXAM_CODE}.json"
+            --out-md "private-qa-aggregate-${EXAM_CODE}.md"
+          )
+          if [ "${RELEASE_MODE}" = "true" ]; then
+            cli_args+=(--release-mode)
+          fi
+          pnpm content:cli validate "${cli_args[@]}"
+
+      - name: Publish safe aggregate-only per-exam summary to GitHub Step Summary
+        if: always()
+        env:
+          EXAM_CODE: ${{ matrix.exam }}
+        run: |
+          if [ -f "private-qa-aggregate-${EXAM_CODE}.md" ]; then
+            cat "private-qa-aggregate-${EXAM_CODE}.md" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload safe aggregate-only per-exam QA artifacts (zero private content)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: private-qa-safe-aggregate-${{ matrix.exam }}
+          path: |
+            private-qa-aggregate-${{ matrix.exam }}.json
+            private-qa-aggregate-${{ matrix.exam }}.md
           if-no-files-found: ignore
           retention-days: 14

@@ -45,6 +45,12 @@ import {
 } from '@/lib/course/learner-copy';
 import { createNotStartedMastery, type MasterySummaryDTO } from '@/lib/mastery/types';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
+import {
+  CCAR_F_COURSE_SWEEP_ENTRY,
+  resolveCourseSweepPaths,
+  resolveSweepCourses,
+  type CourseSweepEntry,
+} from '../helpers/course-registry';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -84,25 +90,36 @@ function makeMastery(
 }
 
 /**
- * Loads the REAL 5-domain / 19-topic / 38-lesson / 22-topic-test release shape directly
- * from `content/syllabus.yaml`, `content/lessons/**`, and `content/release-manifest.yaml`.
+ * Loads the REAL domain / topic / lesson / topic-test release shape for a registered course
+ * directly from its `syllabus.yaml`, `lessons/**`, and `release-manifest.yaml`.
  */
-function buildFull38LessonCourseFixture(): {
+function buildCourseFixtureForSweepEntry(course: CourseSweepEntry): {
   examDomains: CourseHomeExamDomainDTO[];
   mockExams: CourseHomeMockExamDTO[];
+  courseMeta: {
+    courseId: string;
+    title: string;
+    examCode: string;
+    examGuideVersion: string;
+    summary: string;
+  };
 } {
-  const syllabus = parseYaml(
-    fs.readFileSync(path.join(REPO_ROOT, 'content/syllabus.yaml'), 'utf8')
-  ) as {
+  const paths = resolveCourseSweepPaths(course);
+  const syllabus = parseYaml(fs.readFileSync(paths.syllabusPath, 'utf8')) as {
+    course_id: string;
+    title: string;
+    exam_code: string;
+    exam_guide_version: string;
+    summary: string;
     exam_domains: Array<{
-      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      domain_id: string;
       title: string;
       weight_percent: number;
       display_order: number;
     }>;
     topics: Array<{
       topic_id: string;
-      domain_id: 'd1' | 'd2' | 'd3' | 'd4' | 'd5';
+      domain_id: string;
       title: string;
       learner_title?: string;
       summary: string;
@@ -111,17 +128,15 @@ function buildFull38LessonCourseFixture(): {
     }>;
   };
 
-  const manifest = parseYaml(
-    fs.readFileSync(path.join(REPO_ROOT, 'content/release-manifest.yaml'), 'utf8')
-  ) as {
+  const manifest = parseYaml(fs.readFileSync(paths.manifestPath, 'utf8')) as {
     lessons: string[];
-    topic_tests: string[];
+    topic_tests?: string[];
   };
 
   const lessonsByTopic = new Map<string, CourseHomeTopicLessonSummaryDTO[]>();
   for (const relPath of manifest.lessons) {
     const parsed = parseYaml(
-      fs.readFileSync(path.join(REPO_ROOT, 'content', relPath), 'utf8')
+      fs.readFileSync(path.join(paths.contentDir, relPath), 'utf8')
     ) as {
       lesson_id: string;
       topic_id: string;
@@ -148,12 +163,12 @@ function buildFull38LessonCourseFixture(): {
     list.sort((a, b) => a.displayOrder - b.displayOrder || a.lessonId.localeCompare(b.lessonId));
   }
 
-  // Parse the 22 topic test paths from release-manifest.yaml (e.g. private:topic-tests/domain-1/tt-1-2-mid.yaml)
+  // Parse topic test paths from release-manifest.yaml (e.g. private:topic-tests/domain-1/tt-1-2-mid.yaml)
   const rawTestsByTopic = new Map<
     string,
     Array<{ formId: string; formRole: 'mid_topic' | 'end_of_topic'; displayOrder: number }>
   >();
-  for (const rawEntry of manifest.topic_tests) {
+  for (const rawEntry of manifest.topic_tests ?? []) {
     const fileName = path.basename(rawEntry, '.yaml'); // e.g. tt-1-2-mid
     const m = /^tt-(\d+)-(\d+)-(mid|end)$/.exec(fileName);
     if (!m) throw new Error(`Unexpected topic test manifest entry: ${rawEntry}`);
@@ -223,7 +238,8 @@ function buildFull38LessonCourseFixture(): {
         domainId: domain.domain_id,
         code: domain.domain_id.toUpperCase(),
         title: domain.title,
-        plainLine: EXAM_DOMAIN_PLAIN_LINES[domain.domain_id],
+        plainLine:
+          EXAM_DOMAIN_PLAIN_LINES[domain.domain_id as keyof typeof EXAM_DOMAIN_PLAIN_LINES],
         weightPercent: domain.weight_percent,
         displayOrder: domain.display_order,
         taskStatementRange: `${domain.display_order}.1`,
@@ -241,24 +257,49 @@ function buildFull38LessonCourseFixture(): {
       };
     });
 
-  const mockExams: CourseHomeMockExamDTO[] = [1, 2, 3, 4].map((n) => ({
-    formId: `mock-exam-${n}`,
-    stableFormId: `mock-exam-${n}`,
-    title: `Mock exam ${n}`,
-    timeLimitSeconds: 7200,
-    scenarioCount: 4,
-    itemCount: 60,
-    displayOrder: n,
-    description: `Mock exam ${n}`,
-    isPublished: true,
-    href: `/mocks/mock-exam-${n}`,
-    unlocked: true,
-    firstAttemptScore: null,
-    practiceCount: 0,
-    isActiveAttempt: false,
-    activeAttemptId: null,
-  }));
+  const mockExams: CourseHomeMockExamDTO[] =
+    course.examCode === 'ccar-f'
+      ? [1, 2, 3, 4].map((n) => ({
+          formId: `mock-exam-${n}`,
+          stableFormId: `mock-exam-${n}`,
+          title: `Mock exam ${n}`,
+          timeLimitSeconds: 7200,
+          scenarioCount: 4,
+          itemCount: 60,
+          displayOrder: n,
+          description: `Mock exam ${n}`,
+          isPublished: true,
+          href: `/mocks/mock-exam-${n}`,
+          unlocked: true,
+          firstAttemptScore: null,
+          practiceCount: 0,
+          isActiveAttempt: false,
+          activeAttemptId: null,
+        }))
+      : [];
 
+  return {
+    examDomains,
+    mockExams,
+    courseMeta: {
+      courseId: syllabus.course_id,
+      title: syllabus.title,
+      examCode: syllabus.exam_code,
+      examGuideVersion: syllabus.exam_guide_version,
+      summary: syllabus.summary,
+    },
+  };
+}
+
+/**
+ * Loads the REAL 5-domain / 19-topic / 38-lesson / 22-topic-test release shape directly
+ * from `content/syllabus.yaml`, `content/lessons/**`, and `content/release-manifest.yaml`.
+ */
+function buildFull38LessonCourseFixture(): {
+  examDomains: CourseHomeExamDomainDTO[];
+  mockExams: CourseHomeMockExamDTO[];
+} {
+  const { examDomains, mockExams } = buildCourseFixtureForSweepEntry(CCAR_F_COURSE_SWEEP_ENTRY);
   return { examDomains, mockExams };
 }
 
@@ -895,5 +936,42 @@ describe('Issue #82 — Fold the Course into five plain rows', () => {
     expect(html).toContain('href="/topics/topic-1-2/tests/tt-1-2-mid"');
     expect(html).toContain('href="/topics/topic-1-2/tests/tt-1-2-end"');
     expect(text).not.toMatch(/not started/i);
+  });
+
+  it('renders folded domain rows cleanly across every registered course in the shared course registry (#210)', () => {
+    const courses = resolveSweepCourses();
+    expect(courses.length).toBeGreaterThan(0);
+
+    for (const course of courses) {
+      const { examDomains, mockExams, courseMeta } = buildCourseFixtureForSweepEntry(course);
+      const totalLessons = examDomains.reduce((sum, d) => sum + d.totalLessons, 0);
+      expect(totalLessons, `${course.examCode} lesson total`).toBe(course.expectedLessonCount);
+
+      const dto: CourseHomeDTO = {
+        ...buildDto(examDomains, mockExams),
+        course: courseMeta,
+      };
+      const firstDomainId = examDomains[0].domainId;
+      expect(resolveOpenExamDomainId(dto), `${course.examCode} first open domain`).toBe(
+        firstDomainId
+      );
+
+      const html = renderToStaticMarkup(
+        React.createElement(CourseHomeView, { data: dto, learnerEmail: 'learner@example.com' })
+      );
+      const openStates = parseDomainOpenStates(html);
+      const expectedOpenStates: Record<string, boolean> = {};
+      for (const domain of examDomains) {
+        expectedOpenStates[domain.domainId] = domain.domainId === firstDomainId;
+      }
+      expect(openStates, `${course.examCode} folded open states`).toEqual(expectedOpenStates);
+      expect(stripHtml(html), `${course.examCode} zero Not started copy`).not.toMatch(
+        /not started/i
+      );
+
+      if (course.examCode === 'demo-f') {
+        expect(examDomains).toHaveLength(8);
+      }
+    }
   });
 });

@@ -307,6 +307,24 @@ export function buildItemTeachingStepPlan(
   return planByPosition;
 }
 
+export type LessonOrderLookup =
+  | ReadonlyMap<string, number>
+  | Readonly<Record<string, number>>;
+
+function lookupLessonOrder(
+  lessonOrderById: LessonOrderLookup | undefined,
+  lessonId: string
+): number | undefined {
+  if (!lessonOrderById) return undefined;
+  if (lessonOrderById instanceof Map) {
+    return lessonOrderById.get(lessonId);
+  }
+  const record = lessonOrderById as Readonly<Record<string, number>>;
+  return Object.prototype.hasOwnProperty.call(record, lessonId)
+    ? record[lessonId]
+    : undefined;
+}
+
 function parseLessonSortTuple(lessonId: string): [number, number, number] {
   const match = /^topic-(\d+)-(\d+)-lesson-(\d+)$/i.exec(lessonId.trim());
   if (match) {
@@ -318,11 +336,23 @@ function parseLessonSortTuple(lessonId: string): [number, number, number] {
 function compareStepsTaughtFirst(
   a: ResultsTeachingStepDTO,
   b: ResultsTeachingStepDTO,
-  lessonOrderById?: ReadonlyMap<string, number>
+  lessonOrderById?: LessonOrderLookup
 ): number {
-  const orderA = lessonOrderById?.get(a.lessonId);
-  const orderB = lessonOrderById?.get(b.lessonId);
-  if (typeof orderA === 'number' && typeof orderB === 'number' && orderA !== orderB) {
+  const mappedA = lookupLessonOrder(lessonOrderById, a.lessonId);
+  const mappedB = lookupLessonOrder(lessonOrderById, b.lessonId);
+  const orderA =
+    typeof mappedA === 'number' && Number.isFinite(mappedA)
+      ? mappedA
+      : typeof a.lessonDisplayOrder === 'number' && Number.isFinite(a.lessonDisplayOrder)
+        ? a.lessonDisplayOrder
+        : undefined;
+  const orderB =
+    typeof mappedB === 'number' && Number.isFinite(mappedB)
+      ? mappedB
+      : typeof b.lessonDisplayOrder === 'number' && Number.isFinite(b.lessonDisplayOrder)
+        ? b.lessonDisplayOrder
+        : undefined;
+  if (orderA !== undefined && orderB !== undefined && orderA !== orderB) {
     return orderA - orderB;
   }
   if (a.lessonId !== b.lessonId) {
@@ -344,7 +374,7 @@ function compareStepsTaughtFirst(
  */
 export function selectMostMissedTeachingStep(
   items: ReadonlyArray<Pick<ResultsItemDTO, 'isCorrect' | 'itemPosition' | 'teachingSteps'>>,
-  lessonOrderById?: ReadonlyMap<string, number>
+  lessonOrderById?: LessonOrderLookup
 ): ResultsTeachingStepDTO | null {
   const statsByKey = new Map<
     string,
@@ -393,11 +423,16 @@ export function selectMostMissedTeachingStep(
  * existing results CTA behavior is preserved unchanged.
  */
 export function selectTopicTestPrimaryStepCta(
-  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'>,
-  lessonOrderById?: ReadonlyMap<string, number>
+  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'> & {
+    lessonOrderById?: LessonOrderLookup;
+  },
+  lessonOrderById?: LessonOrderLookup
 ): ResultsTeachingStepDTO | null {
   if (results.accuracyPct >= 80) return null;
-  return selectMostMissedTeachingStep(results.items, lessonOrderById);
+  return selectMostMissedTeachingStep(
+    results.items,
+    lessonOrderById ?? results.lessonOrderById
+  );
 }
 
 /**

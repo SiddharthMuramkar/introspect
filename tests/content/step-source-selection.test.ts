@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { getExamContract } from '@/lib/content/exam-contracts';
+import {
+  CCDV_F_EXAM_GUIDE_PDF_URL,
+  DEMO_F_EXAM_GUIDE_PDF_URL,
+} from '@/lib/content/exam-url-policy';
 import type { LessonDocument } from '@/lib/content/schemas';
 import { CLOSEST_PASSAGES_PER_STEP, selectStepSources } from '@/lib/content/step-sources';
 import type { RetrievedChunk, SearchDocsParams, SourceRef } from '@/lib/pinecone/client';
+import {
+  CURATED_CORPUS_MANIFEST,
+  EXAM_GUIDE_V1_2_PDF_URL,
+} from '@/lib/pinecone/corpus-manifest';
 
 const GUIDE = 'exam-guide/ccar-f-v1.2';
 const NAMESPACE = 'corpus-v9';
+const NON_GUIDE_MANIFEST = CURATED_CORPUS_MANIFEST.filter((e) => e.kind !== 'exam_guide_pdf');
+const MANIFEST_BY_SLUG = new Map(CURATED_CORPUS_MANIFEST.map((e) => [e.docSlug, e]));
 
 /** Words that no other passage has, so made-up passages never look alike by accident. */
 const ownWords = (seed: string) =>
@@ -12,24 +23,31 @@ const ownWords = (seed: string) =>
 
 function passage(sectionKey: string, over: Partial<RetrievedChunk> = {}): RetrievedChunk {
   const docSlug = sectionKey.split('#')[0];
+  const anchor = sectionKey.split('#')[1] ?? 'section';
   const chunkIndex = over.chunkIndex ?? 0;
   const id = `${sectionKey}#${String(chunkIndex).padStart(3, '0')}`;
   const isGuide = docSlug === GUIDE;
+  const manifestEntry = MANIFEST_BY_SLUG.get(docSlug);
+  const defaultCitationUrl = isGuide
+    ? `${EXAM_GUIDE_V1_2_PDF_URL}#page=5`
+    : manifestEntry
+      ? `${manifestEntry.canonicalUrl}#${anchor}`
+      : `https://code.claude.com/docs/en/${docSlug}#${anchor}`;
   return {
     id,
     score: null,
     chunkText: ownWords(id),
-    headingPath: `${docSlug} > ${sectionKey.split('#')[1]}`,
+    headingPath: `${docSlug} > ${anchor}`,
     sectionKey,
     docSlug,
-    sourcePortal: isGuide ? 'exam_guide' : 'code_docs',
-    examDomains: ['d1'],
-    taskStatements: ['1.1', '1.2', '1.3', '1.4', '1.5'],
-    productArea: 'agent-sdk',
-    scopeStatus: 'core',
+    sourcePortal: manifestEntry?.sourcePortal ?? (isGuide ? 'exam_guide' : 'code_docs'),
+    examDomains: manifestEntry?.examDomains ?? ['d1'],
+    taskStatements: manifestEntry?.taskStatements ?? ['1.1', '1.2', '1.3', '1.4', '1.5'],
+    productArea: manifestEntry?.productArea ?? 'agent-sdk',
+    scopeStatus: manifestEntry?.scopeStatus ?? 'core',
     symbols: [],
-    citationUrl: `https://code.claude.com/docs/en/${docSlug}#${sectionKey.split('#')[1]}`,
-    docTitle: docSlug,
+    citationUrl: defaultCitationUrl,
+    docTitle: manifestEntry?.docTitle ?? docSlug,
     docVersion: '2026-12-23',
     chunkIndex,
     chunkCount: 1,
@@ -44,7 +62,13 @@ const objective = (id: string, over: Partial<RetrievedChunk> = {}) =>
   });
 
 const docs = (count: number) =>
-  Array.from({ length: count }, (_, i) => passage(`agent-sdk/page-${i + 1}#section`));
+  Array.from({ length: count }, (_, i) => {
+    const entry = NON_GUIDE_MANIFEST[i];
+    if (!entry) {
+      throw new Error(`Not enough non-guide manifest entries for index ${i}`);
+    }
+    return passage(`${entry.docSlug}#section`);
+  });
 
 function lesson(
   step: { pinned_source_refs?: string[]; excluded_source_refs?: string[] } = {},
@@ -102,7 +126,7 @@ describe('choosing the sources of a Step', () => {
     expect(sources.map((s) => s.rank)).toEqual(sources.map((_, i) => i + 1));
     expect(sources.map((s) => s.origin)).toEqual([...Array(14).fill('docs'), 'exam_guide']);
     expect(sources[0]).toMatchObject({
-      docSlug: 'agent-sdk/page-1',
+      docSlug: found[0].docSlug,
       corpusVersion: '2026-12-23',
       closestChunkId: found[0].id,
       parts: [{ chunkId: found[0].id, chunkIndex: 0, text: found[0].chunkText }],
@@ -125,7 +149,7 @@ describe('choosing the sources of a Step', () => {
       index([first, twoParts[0], ...others], [twoParts[1], objective('1.4')])
     );
     expect(sources).toHaveLength(16);
-    expect(sources[13].sectionKey).toBe('agent-sdk/page-14#section');
+    expect(sources[13].sectionKey).toBe(others[12].sectionKey);
     expect(keys(sources.slice(14))).toEqual([objective('1.5').sectionKey, objective('1.4').sectionKey]);
     // Whole and in document order. The search named part 2, so the source card shows that one.
     expect(sources[14].parts.map((p) => p.chunkIndex)).toEqual([0, 1]);
@@ -148,11 +172,12 @@ describe('choosing the sources of a Step', () => {
 
   it('keeps the closer of two pages with almost the same text, and the next passage moves up', async () => {
     const found = docs(20);
-    const twin = passage('agent-sdk/copy#section', {
+    const twinDoc = NON_GUIDE_MANIFEST[25];
+    const twin = passage(`${twinDoc.docSlug}#copy`, {
       headingPath: 'Another title > Section',
       chunkText: `[Another title > Section]\n\n${found[0].chunkText} changed`,
     });
-    const samePage = passage('agent-sdk/page-2#again', { chunkText: found[1].chunkText });
+    const samePage = passage(`${found[1].docSlug}#again`, { chunkText: found[1].chunkText });
     const sources = await select(
       lesson(),
       index([found[0], twin, found[1], samePage, ...found.slice(2)], [objective('1.5')])
@@ -164,7 +189,7 @@ describe('choosing the sources of a Step', () => {
 
   it('never takes a passage that the exam guide leaves out or one without an official address', async () => {
     const leftOut = passage(`${GUIDE}#page-39-appendix`, { scopeStatus: 'out_of_scope_rule' });
-    const noAddress = passage('agent-sdk/strange#section', { citationUrl: '' });
+    const noAddress = passage('agent-sdk/hooks#strange', { citationUrl: '' });
     const found = docs(20);
     const sources = await select(
       lesson(),
@@ -178,19 +203,20 @@ describe('choosing the sources of a Step', () => {
     const found = docs(20);
     const sources = await select(
       lesson({
-        pinned_source_refs: ['agent-sdk/page-3#section', 'claude-code/hooks#exit-codes'],
-        excluded_source_refs: ['agent-sdk/page-1#section'],
+        pinned_source_refs: [found[2].sectionKey, 'claude-code/hooks#exit-codes'],
+        excluded_source_refs: [found[0].sectionKey],
       }),
       index([...found, pin[1]], [pin[0], objective('1.5')])
     );
     expect(sources.slice(0, 2)).toMatchObject([
-      { origin: 'pinned', sectionKey: 'agent-sdk/page-3#section' },
+      { origin: 'pinned', sectionKey: found[2].sectionKey },
       { origin: 'pinned', sectionKey: 'claude-code/hooks#exit-codes', closestChunkId: pin[1].id },
     ]);
     expect(sources[1].parts).toHaveLength(2);
     // Three pinned passages leave eleven places.
     expect(keys(sources.slice(2))).toEqual([
-      ...[2, ...Array.from({ length: 10 }, (_, i) => i + 4)].map((n) => `agent-sdk/page-${n}#section`),
+      found[1].sectionKey,
+      ...found.slice(3, 13).map((d) => d.sectionKey),
       objective('1.5').sectionKey,
     ]);
   });
@@ -222,5 +248,93 @@ describe('choosing the sources of a Step', () => {
     );
     expect(sources.filter((s) => s.sectionKey === guide.sectionKey)).toHaveLength(1);
     expect(sources).toHaveLength(15);
+  });
+
+  it('#211: enforces Part 2 Indexed-corpus URL policy, never counts any guide as docs, supports non-ccar-f contracts, and rejects blank/missing namespaces', async () => {
+    // 1. Blank/whitespace namespace throws everywhere (including ccar-f)
+    await expect(selectStepSources([lesson()], '', index(docs(5)))).rejects.toThrow(
+      /namespace/i
+    );
+    await expect(selectStepSources([lesson()], '   ', index(docs(5)))).rejects.toThrow(
+      /namespace/i
+    );
+    // Missing namespace throws for non-ccar-f
+    await expect(
+      selectStepSources([lesson()], undefined as unknown as string, index(docs(5)), {
+        examCode: 'demo-f',
+      })
+    ).rejects.toThrow(/namespace/i);
+
+    // 2. Zero guides (neither own guide nor another exam's guide) ever count as origin: 'docs',
+    //    and unmanifested / linkOnly / cross-exam URLs are rejected by Part 2 Indexed-corpus policy
+    const ownNonObjectiveGuide = passage(`${GUIDE}#page-4-exam-details`, {
+      headingPath: 'Exam Guide > 4. Exam Details',
+      citationUrl: `${EXAM_GUIDE_V1_2_PDF_URL}#page=4`,
+    });
+    const otherGuide = passage('exam-guide/ccdv-f-v1.1#page-5-domain-1', {
+      sourcePortal: 'exam_guide',
+      productArea: 'exam-guide',
+      citationUrl: `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=5`,
+    });
+    const unmanifestedUrlChunk = passage('platform/claude-in-amazon-bedrock#overview', {
+      sourcePortal: 'platform_docs',
+      productArea: 'anthropic-api',
+      citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock',
+    });
+    const linkOnlyChunk = passage('google-sre/service-level-objectives#intro', {
+      sourcePortal: 'google_sre',
+      productArea: 'reliability-resilience',
+      citationUrl: 'https://sre.google/sre-book/service-level-objectives/',
+    });
+    const validDocs = docs(4);
+    const selectedCcarf = await select(
+      lesson(),
+      index(
+        [ownNonObjectiveGuide, otherGuide, unmanifestedUrlChunk, linkOnlyChunk, ...validDocs],
+        [objective('1.5')]
+      )
+    );
+    const docsEntries = selectedCcarf.filter((s) => s.origin === 'docs');
+    expect(docsEntries.map((s) => s.sectionKey)).toEqual(validDocs.map((d) => d.sectionKey));
+    expect(docsEntries.some((s) => s.docSlug.startsWith('exam-guide/'))).toBe(false);
+
+    // 3. Non-ccar-f exam (`demo-f`) resolves contract guide slug, matches guide chunks by
+    //    taskStatements metadata, forwards examCode to searchDocs, and blocks ccar-f guide/docs
+    const demoContract = getExamContract('demo-f', '1.0');
+    const demoGuideChunk = passage('exam-guide/demo-f-v1.0#page-6-messages-api', {
+      sourcePortal: 'exam_guide',
+      productArea: 'exam-guide',
+      examDomains: ['demof-d1'],
+      taskStatements: ['demof-ts-1'],
+      headingPath: 'Demo Guide > Domain 1 > Messages API requests',
+      citationUrl: `${DEMO_F_EXAM_GUIDE_PDF_URL}#page=6`,
+      docTitle: demoContract.corpusManifest.find((d) => d.docSlug === demoContract.guide.docSlug)!
+        .docTitle,
+    });
+    const demoDocsChunk = passage('platform/handle-tool-calls#errors', {
+      sourcePortal: 'platform_docs',
+      productArea: 'anthropic-api',
+      examDomains: ['demof-d1'],
+      taskStatements: ['demof-ts-1'],
+      citationUrl:
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#errors',
+    });
+    const ccarfOnlyDoc = passage('claude-code/hooks#pretooluse', {
+      sourcePortal: 'code_docs',
+      productArea: 'claude-code',
+      citationUrl: 'https://code.claude.com/docs/en/hooks#pretooluse',
+    });
+    const demoIdx = index([demoGuideChunk, ccarfOnlyDoc, demoDocsChunk], [demoGuideChunk]);
+    const [demoStep] = await selectStepSources(
+      [lesson({ pinned_source_refs: [`${GUIDE}#page-5-task-statement-15`] }, ['demof-ts-1'])],
+      'demo-f-ns-v1',
+      demoIdx,
+      { examCode: 'demo-f', guideVersion: '1.0' }
+    );
+    expect(demoIdx.searches[0].examCode).toBe('demo-f');
+    expect(demoStep.sources.map((s) => ({ origin: s.origin, docSlug: s.docSlug }))).toEqual([
+      { origin: 'docs', docSlug: 'platform/handle-tool-calls' },
+      { origin: 'exam_guide', docSlug: 'exam-guide/demo-f-v1.0' },
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Pool } from 'pg';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
 import { GuideDifferencesDocumentSchema } from '@/lib/content/schemas';
 
@@ -439,11 +440,9 @@ export async function lookupImpactedContentInPostgres(
       pineconeNamespace = pairRes.rows[0]?.pinecone_namespace ?? null;
     }
   } else {
-    const res = await db.query<{ content_release_id: string; pinecone_namespace: string }>(
-      'SELECT content_release_id, pinecone_namespace FROM active_release WHERE singleton_id = 1'
-    );
-    contentReleaseId = res.rows[0]?.content_release_id ?? null;
-    pineconeNamespace = res.rows[0]?.pinecone_namespace ?? null;
+    const active = await activeReleaseForExam('ccar-f', db);
+    contentReleaseId = active?.releaseId ?? null;
+    pineconeNamespace = active?.namespace ?? null;
   }
 
   const emptyImpact: DriftMonitorReport['impacted'] = {

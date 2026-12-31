@@ -407,19 +407,60 @@ describe('Canonical hashing & typed YAML content schemas', () => {
     ).toBe(false);
   });
 
-  it('enforces 120-minute timer and A1-A6 archetypes on Mock Exam manifests', () => {
-    const badTimer = {
-      form_id: 'mock-bad',
-      stable_form_id: 'mock-bad',
-      form_kind: 'mock_exam',
-      form_role: 'mock',
-      title: 'Bad Timer Mock',
-      slug: 'mock-bad',
-      time_limit_seconds: 3600,
+  it('enforces positive integer time_limit_seconds and mutually exclusive scenarios/items on Mock Exam manifests', () => {
+    const baseManifest = {
+      form_id: 'mock-timer-test',
+      stable_form_id: 'mock-timer-test',
+      form_kind: 'mock_exam' as const,
+      form_role: 'mock' as const,
+      title: 'Timer & Shape Test Mock',
+      slug: 'mock-timer-test',
       display_order: 1,
-      scenarios: ['scenarios/s1.yaml'],
     };
-    expect(MockExamManifestSchema.safeParse(badTimer).success).toBe(false);
+    // Direct schema accepts any positive integer time_limit_seconds (contract timer is enforced by exam-aware loader/validator)
+    expect(
+      MockExamManifestSchema.safeParse({
+        ...baseManifest,
+        time_limit_seconds: 3600,
+        scenarios: ['scenarios/s1.yaml'],
+      }).success
+    ).toBe(true);
+    expect(
+      MockExamManifestSchema.safeParse({
+        ...baseManifest,
+        time_limit_seconds: 7200,
+        scenarios: ['scenarios/s1.yaml'],
+      }).success
+    ).toBe(true);
+    // Rejects zero, negative, and non-integer time_limit_seconds
+    expect(
+      MockExamManifestSchema.safeParse({
+        ...baseManifest,
+        time_limit_seconds: 0,
+        scenarios: ['scenarios/s1.yaml'],
+      }).success
+    ).toBe(false);
+    expect(
+      MockExamManifestSchema.safeParse({
+        ...baseManifest,
+        time_limit_seconds: -60,
+        scenarios: ['scenarios/s1.yaml'],
+      }).success
+    ).toBe(false);
+    expect(
+      MockExamManifestSchema.safeParse({
+        ...baseManifest,
+        time_limit_seconds: 90.5,
+        scenarios: ['scenarios/s1.yaml'],
+      }).success
+    ).toBe(false);
+    // Rejects neither scenarios nor items
+    expect(
+      MockExamManifestSchema.safeParse({
+        ...baseManifest,
+        time_limit_seconds: 7200,
+      }).success
+    ).toBe(false);
   });
 
   it('loads and validates the Milestone 1 fixture slice with exact approval hashes and rejects tampered widget assets', async () => {
@@ -437,7 +478,7 @@ describe('Canonical hashing & typed YAML content schemas', () => {
     expect(loaded.mockExams).toHaveLength(1);
     expect(loaded.mockExams[0].form_id).toBe('mock-1-fixture');
     expect(loaded.mockExams[0].scenarios).toHaveLength(1);
-    expect(loaded.mockExams[0].scenarios[0].archetype).toBe('A1');
+    expect(loaded.mockExams[0].scenarios![0].archetype).toBe('A1');
 
     // Verify all 6 canonical distractor flaw types are exercised in Milestone 1 fixtures
     const seenFlawTypes = new Set<string>();

@@ -1,3 +1,16 @@
+import {
+  getExamContract,
+  hasExamContract,
+  listRegisteredExamContracts,
+  listRegisteredGuideDocSlugs,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode } from '@/lib/content/exam-registry';
+import {
+  isAllowedIndexedCorpusUrl,
+  type PolicyExamContractLike,
+  type PolicyManifestEntry,
+} from '@/lib/content/exam-url-policy';
 import type { ActiveReleasePairDTO } from '@/lib/content/projections';
 import {
   getStepSources,
@@ -15,7 +28,135 @@ import {
 } from '@/lib/db/tutor-sessions';
 import type { LoadedDebriefSessionContext } from '@/lib/debrief';
 import type { DebriefPreloadedItemDTO } from '@/lib/debrief/types';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
 import type { LoadedTutorSessionContext } from '@/lib/lesson/session-service';
+
+export interface TurnCitationFilterOptions {
+  /** Active exam code for Part 2 allowed-documents filtering (#211, #212). */
+  examCode: string;
+  /** Optional guide version for contract lookup (defaults to the exam's registered guideVersion). */
+  guideVersion?: string;
+  /** Optional explicit ExamContract override. */
+  contract?:
+    | (PolicyExamContractLike & {
+        readonly allowedDocSlugs?: readonly string[];
+        readonly guide?: { readonly docSlug: string; readonly url?: string };
+      })
+    | null;
+  /** Optional explicit corpus manifest override for Part 2 Indexed-corpus URL checks. */
+  manifest?: ReadonlyArray<PolicyManifestEntry>;
+  /** Optional explicit allowed docSlug allowlist (overrides contract/manifest docSlugs). */
+  allowedDocSlugs?: ReadonlySet<string>;
+  /** Optional env override for deterministic testing of the `demo-f` test-only guide URL gate. */
+  env?: GuideUrlGateEnv;
+}
+
+function defaultGuideVersionForCitationFilter(examCode: string): string | null {
+  if (examCode === 'ccar-f') return '1.2';
+  if (examCode === 'demo-f') return '1.0';
+  const match = listRegisteredExamContracts().find((c) => c.examCode === examCode);
+  return match?.guideVersion ?? null;
+}
+
+/**
+ * Evaluates whether a citation or Step source belongs to the active exam's Part 2 allowed
+ * documents (#211, #212). Used across `resolveTurnSources`, streaming `source-mark-filter`,
+ * `search_docs`, Debrief hydration, and widget citation checks without mutating Neon rows.
+ */
+export function isCitationAllowedForTurn(
+  citation: Pick<CitationRecord, 'citationUrl' | 'docSlug' | 'sectionKey'>,
+  filter: TurnCitationFilterOptions
+): boolean {
+  const normalizedExam = normalizeExamCode(filter.examCode);
+  const effectiveContract =
+    filter.contract !== undefined
+      ? filter.contract
+      : (() => {
+          const version =
+            filter.guideVersion?.trim() || defaultGuideVersionForCitationFilter(normalizedExam);
+          if (version && hasExamContract(normalizedExam, version)) {
+            return getExamContract(normalizedExam, version);
+          }
+          return null;
+        })();
+
+  const docSlug = citation.docSlug.trim();
+  const sectionDocSlug = citation.sectionKey.trim().split('#')[0];
+  const ownGuideSlug = effectiveContract?.guide?.docSlug ?? null;
+
+  // Reject any other exam's exam guide by registered slug or `exam-guide/<other>` prefix.
+  const registeredGuides = listRegisteredGuideDocSlugs(
+    effectiveContract && 'guide' in effectiveContract && effectiveContract.guide
+      ? (effectiveContract as ExamContract)
+      : null
+  );
+  for (const guideSlug of registeredGuides) {
+    if (guideSlug !== ownGuideSlug && (docSlug === guideSlug || sectionDocSlug === guideSlug)) {
+      return false;
+    }
+  }
+  const isOtherExamGuideSlug = (slug: string): boolean => {
+    if (!slug.startsWith('exam-guide/')) return false;
+    if (ownGuideSlug !== null && slug === ownGuideSlug) return false;
+    return slug !== `exam-guide/${normalizedExam}` && !slug.startsWith(`exam-guide/${normalizedExam}-`);
+  };
+  if (isOtherExamGuideSlug(docSlug) || isOtherExamGuideSlug(sectionDocSlug)) {
+    return false;
+  }
+
+  // Enforce allowed doc slugs when known from explicit override, manifest, or contract.
+  const allowedSlugs: ReadonlySet<string> | null =
+    filter.allowedDocSlugs !== undefined
+      ? filter.allowedDocSlugs
+      : filter.manifest !== undefined
+        ? new Set(filter.manifest.filter((e) => !e.linkOnly).map((e) => e.docSlug))
+        : effectiveContract?.allowedDocSlugs !== undefined
+          ? new Set(effectiveContract.allowedDocSlugs)
+          : effectiveContract?.corpusManifest !== undefined
+            ? new Set(
+                effectiveContract.corpusManifest
+                  .filter((e) => !e.linkOnly)
+                  .map((e) => e.docSlug)
+              )
+            : null;
+
+  if (allowedSlugs !== null) {
+    if (!docSlug) return false;
+    if (!allowedSlugs.has(docSlug) && !(ownGuideSlug !== null && docSlug === ownGuideSlug)) {
+      return false;
+    }
+  }
+
+  return isAllowedIndexedCorpusUrl(citation.citationUrl, normalizedExam, {
+    guideVersion: filter.guideVersion ?? effectiveContract?.guideVersion,
+    contract: effectiveContract,
+    manifest: filter.manifest,
+    docSlug: docSlug || undefined,
+    env: filter.env,
+  });
+}
+
+/** Filters citations in memory against the active exam's Part 2 allowed-documents policy (#212). */
+export function filterCitationsForTurn<
+  T extends Pick<CitationRecord, 'citationUrl' | 'docSlug' | 'sectionKey'>,
+>(citations: readonly T[], filter: TurnCitationFilterOptions): T[] {
+  return citations.filter((citation) => isCitationAllowedForTurn(citation, filter));
+}
+
+/** Restricts a `CitationPassages` map to only indices present in `allowedCitations`. */
+export function filterPassagesByAllowedCitations(
+  passages: CitationPassages,
+  allowedCitations: readonly Pick<CitationRecord, 'index'>[]
+): CitationPassages {
+  const allowedIndices = new Set(allowedCitations.map((c) => c.index));
+  const next = new Map<number, readonly SourcePassagePart[]>();
+  for (const [index, parts] of passages.entries()) {
+    if (allowedIndices.has(index)) {
+      next.set(index, parts);
+    }
+  }
+  return next;
+}
 
 /** A source of the Step, or of the question the Learner looks at, with its [n]. */
 export interface NumberedStepSource {
@@ -134,8 +275,22 @@ export async function resolveTurnSources(input: {
   lessonView: LessonViewMode;
   quizQuestionIndex: number;
   fencedTurn: TurnFenceSpec;
+  /**
+   * Optional active exam code for Part 2 allowed-documents filtering (#211, #212).
+   * Pass on mixed-exam turns, non-home turns, non-`ccar-f` turns, and Debriefs so disallowed
+   * citations never enter active-turn sources while persisted Neon rows stay untouched.
+   */
+  examCode?: string;
+  /** Optional full Part 2 citation filter options (takes precedence over `examCode`). */
+  citationFilter?: TurnCitationFilterOptions | null;
 }): Promise<TurnSources> {
   const { lessonContext, debriefContext, recallContext = null, activeRelease } = input;
+  const activeFilter: TurnCitationFilterOptions | null =
+    input.citationFilter !== undefined
+      ? input.citationFilter
+      : input.examCode
+        ? { examCode: input.examCode }
+        : null;
   const beatId = lessonContext
     ? sourceBeatId(lessonContext, input)
     : recallContext?.beatId;
@@ -154,12 +309,16 @@ export async function resolveTurnSources(input: {
     sessionId ? listCitationRows(sessionId) : [],
   ]);
 
-  if ((lessonContext || recallContext) && sessionId && stored.length > 0) {
+  const allowedStored = activeFilter ? filterCitationsForTurn(stored, activeFilter) : stored;
+
+  if ((lessonContext || recallContext) && sessionId && allowedStored.length > 0) {
     try {
+      // Pass ALL persisted Neon `rows` so prior-exam `[n]` rows stay intact for chat popovers;
+      // filter only the active turn's returned citations, changedCitations, and passages.
       const numbered = await numberStepSources({
         sessionId,
         rows,
-        sources: stored,
+        sources: allowedStored,
         shownContent: lessonContext
           ? [
               ...lessonContext.messages.map((row) => row.message),
@@ -169,17 +328,26 @@ export async function resolveTurnSources(input: {
         fencedTurn: input.fencedTurn,
       });
       const ofStep = new Set(numbered.indices);
+      const citations = activeFilter
+        ? filterCitationsForTurn(numbered.allCitations, activeFilter)
+        : numbered.allCitations;
+      const changedCitations = activeFilter
+        ? filterCitationsForTurn(numbered.changedCitations, activeFilter)
+        : numbered.changedCitations;
+      const passages = activeFilter
+        ? filterPassagesByAllowedCitations(numbered.passages, citations)
+        : numbered.passages;
       return {
-        citations: numbered.allCitations,
-        changedCitations: numbered.changedCitations,
+        citations,
+        changedCitations,
         prefixCitations: [],
         hasFullPrefix: false,
         focusedIndices: new Set(),
-        stepSources: stored.map((source, i) => ({ index: numbered.indices[i], source })),
-        searchCitations: numbered.allCitations.filter(
+        stepSources: allowedStored.map((source, i) => ({ index: numbered.indices[i], source })),
+        searchCitations: citations.filter(
           (c) => c.sourceStage === 'search_docs' && !ofStep.has(c.index)
         ),
-        passages: numbered.passages,
+        passages,
       };
     } catch (err) {
       // A stopped turn is ended by the check right before the model call.
@@ -187,16 +355,23 @@ export async function resolveTurnSources(input: {
     }
   }
 
-  if (debriefContext) return debriefSources(debriefContext, input.citations, passagesOf(rows));
+  const fallbackCitations = activeFilter
+    ? filterCitationsForTurn(input.citations, activeFilter)
+    : input.citations;
+  const fallbackPassages = activeFilter
+    ? filterPassagesByAllowedCitations(passagesOf(rows), fallbackCitations)
+    : passagesOf(rows);
+
+  if (debriefContext) return debriefSources(debriefContext, fallbackCitations, fallbackPassages);
 
   return {
-    citations: input.citations,
+    citations: fallbackCitations,
     changedCitations: [],
-    prefixCitations: input.citations.filter((c) => c.sourceStage === 'preload'),
+    prefixCitations: fallbackCitations.filter((c) => c.sourceStage === 'preload'),
     hasFullPrefix: false,
     focusedIndices: new Set(),
     stepSources: [],
-    searchCitations: input.citations.filter((c) => c.sourceStage === 'search_docs'),
-    passages: passagesOf(rows),
+    searchCitations: fallbackCitations.filter((c) => c.sourceStage === 'search_docs'),
+    passages: fallbackPassages,
   };
 }

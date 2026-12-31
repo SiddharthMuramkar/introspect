@@ -26,3 +26,11 @@ A **Lesson** used to give the **Tutor** up to 16 passages of the pages it lists,
 - An author can pin a passage to a Step (`pinned_source_refs`, first and within the 14) or exclude one (`excluded_source_refs`).
 - They are stored in **Neon** in `lesson_step_sources` for one `(content_release_id, pinecone_namespace)` pair, with their full text, outside the hashed content. They stay when the release is published again or rolled back. A release without them was published before this change, and the **Tutor** then uses the pages the **Lesson** lists.
 - Publishing fails when a Step has no passage from the docs or none from the Exam Guide. This replaces the check that every page a **Lesson** lists is among its 16 passages. Activation checks the stored sources and doesn't choose again.
+
+## Amended by [ADR-0010](./0010-four-exam-architecture.md) (2026-12-30, [#200](https://github.com/SiddharthMuramkar/introspect/issues/200) / [#202](https://github.com/SiddharthMuramkar/introspect/issues/202))
+
+- Official documentation allowlists, Exam Guide passages, out-of-scope passage exclusions, Step source selection, and Pinecone namespaces are scoped per **Exam** (one namespace per **Exam**; no authored or graded content in the index).
+- **Shared Lessons** omit home-exam guide citations in another **Exam**'s release copy and attach the target **Exam**'s guide passages by **Task Statement** (exam skill).
+- Approved outside sources are added alongside Anthropic and MCP documentation:
+  - **Exact indexed pages (must store license and credit metadata, displayed on source cards when present):** OWASP Top 10 for Large Language Model Applications, NIST AI Risk Management Framework (AI RMF) and its Generative AI Profile, and AWS circuit breaker architecture guidance.
+  - **Link-only pages (allowed as reference links, never indexed as excerpts):** Google SRE Book and Microsoft Azure architecture guidance.

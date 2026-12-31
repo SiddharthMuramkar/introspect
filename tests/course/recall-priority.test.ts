@@ -706,7 +706,7 @@ describe('Course Home recall DB integration (#184)', () => {
     expect(day2.primaryAction.ctaLabel).toBe('Answer 1 question');
 
     // Skip today -> back to start_lesson
-    await skipRecallForToday({ learnerId: learner.id, now: clock.now() });
+    await skipRecallForToday({ learnerId: learner.id, examId: 'ccar-f', now: clock.now() });
     const day2Skipped = await getCourseHomeForLearner(pool, learner.id);
     expect(day2Skipped.primaryAction.kind).toBe('start_lesson');
 

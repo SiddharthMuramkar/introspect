@@ -328,14 +328,16 @@ export function MockTriagePanel({
                         <span className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}>
                           {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                         </span>
-                        <Link
-                          href={ev.topicHref}
-                          data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
-                          className="inline-flex min-h-11 items-center gap-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
-                        >
-                          <span>Study topic</span>
-                          <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
-                        </Link>
+                        {ev.topicHref && (
+                          <Link
+                            href={ev.topicHref}
+                            data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
+                            className="inline-flex min-h-11 items-center gap-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
+                          >
+                            <span>Study topic</span>
+                            <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+                          </Link>
+                        )}
                       </div>
                     </li>
                   ))}

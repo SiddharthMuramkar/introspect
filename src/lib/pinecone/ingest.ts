@@ -3,8 +3,15 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
+import {
+  getExamContract,
+  hasExamContract,
+  type ExamContract,
+} from '@/lib/content/exam-contracts';
+import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import { assertRelativePathHasNoEscape } from '@/lib/content/loader';
 import { loadSampleFingerprintsFile } from '@/lib/content/qa/fingerprints';
+import type { GuideUrlGateEnv } from '@/lib/lesson/official-urls';
 import {
   CURATED_CORPUS_MANIFEST,
   STAGING_CORPUS_MANIFEST,
@@ -13,15 +20,19 @@ import {
 } from './corpus-manifest';
 import {
   CorpusRejectionError,
+  buildUnnumberedExamGuideSpecFromContract,
   chunkExamGuidePdfText,
   chunkMarkdownDocument,
+  chunkUnnumberedExamGuidePdfText,
   type ChunkDocument,
   type SampleQuestionFingerprintInput,
+  type UnnumberedExamGuideSpec,
 } from './chunker';
 import {
   DEFAULT_STAGING_WRITE_NAMESPACE,
   getKnowledgeIndex,
   getPineconeClient,
+  resolvePineconeNamespace,
 } from './client';
 import {
   PINECONE_API_VERSION,
@@ -65,6 +76,7 @@ export interface IngestDocSummary {
 
 export interface CorpusIngestReport {
   ingestedAt: string;
+  examCode: ExamCode;
   namespace: string;
   dryRun: boolean;
   resetApplied: boolean;
@@ -87,8 +99,13 @@ export interface CorpusIngestReport {
 }
 
 export interface IngestCorpusOptions {
-  namespace: string;
+  namespace?: string;
+  examCode?: string;
+  guideVersion?: string;
+  contract?: ExamContract;
+  guideSpec?: UnnumberedExamGuideSpec;
   manifest?: ReadonlyArray<CuratedDocEntry>;
+  env?: GuideUrlGateEnv;
   reset?: boolean;
   dryRun?: boolean;
   batchSize?: number;
@@ -255,11 +272,12 @@ export function createHttpCorpusFetcher(fetchImpl: typeof fetch = fetch): Corpus
  */
 export function createPineconeIngestTransport(
   namespace: string,
-  options?: { host?: string }
+  options?: { host?: string; examCode?: string }
 ): PineconeIngestTransport {
+  const resolvedNamespace = resolvePineconeNamespace(namespace, options?.examCode ?? 'ccar-f');
   const rawHost = options?.host ?? process.env.PINECONE_INDEX_HOST ?? '';
   const directHost = assertValidPineconeDirectHost(rawHost);
-  const index = getKnowledgeIndex(namespace);
+  const index = getKnowledgeIndex(resolvedNamespace, { examCode: options?.examCode ?? 'ccar-f' });
   const rootIndex = getPineconeClient().index({ host: directHost });
 
   return {
@@ -315,17 +333,27 @@ export async function ensureDocumentIndex(
   await pc.createIndex(createOpts);
 }
 
+function defaultGuideVersionForIngestExam(examCode: ExamCode): string | undefined {
+  if (examCode === 'ccar-f') return '1.2';
+  if (examCode === 'demo-f') return '1.0';
+  return undefined;
+}
+
 /**
- * Fetches, chunks, validates, and (unless dryRun) upserts the curated official CCA-F corpus
- * into a versioned Pinecone Document Index namespace.
+ * Fetches, chunks, validates, and (unless dryRun) upserts the curated official exam corpus
+ * into a per-exam versioned Pinecone Document Index namespace.
  *
  * Fail-closed guarantee: ALL documents are fetched, chunked, and schema-/guard-validated
- * BEFORE a single batch is upserted or deleted.
+ * BEFORE a single batch is upserted or deleted. Refuses `linkOnly: true` and cross-exam docs.
  */
 export async function ingestCorpus(options: IngestCorpusOptions): Promise<CorpusIngestReport> {
-  const namespace = options.namespace.trim();
-  if (!namespace) {
-    throw new Error('Target Pinecone namespace must be non-empty');
+  const examCode = normalizeExamCode(options.examCode ?? options.contract?.examCode ?? 'ccar-f');
+  const namespace = resolvePineconeNamespace(options.namespace, examCode);
+
+  if (options.contract && options.contract.examCode !== examCode) {
+    throw new Error(
+      `Contract examCode "${options.contract.examCode}" does not match target exam "${examCode}"`
+    );
   }
 
   const batchSize = options.batchSize ?? PINECONE_DEFAULT_UPSERT_BATCH_SIZE;
@@ -340,8 +368,44 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
   }
   const normalizedRetry = normalizeUpsertRetryOptions(options.upsertRetry);
 
-  const manifest = options.manifest ?? CURATED_CORPUS_MANIFEST;
-  const manifestValidation = validateCorpusManifest(manifest);
+  const requestedGuideVersion =
+    options.guideVersion?.trim() ||
+    options.contract?.guideVersion ||
+    options.guideSpec?.guideVersion ||
+    defaultGuideVersionForIngestExam(examCode);
+  const contract: ExamContract | null =
+    options.contract ??
+    (requestedGuideVersion && hasExamContract(examCode, requestedGuideVersion)
+      ? getExamContract(examCode, requestedGuideVersion)
+      : null);
+  const effectiveGuideVersion =
+    requestedGuideVersion ?? contract?.guideVersion ?? options.guideSpec?.guideVersion;
+
+  const manifest =
+    options.manifest ??
+    contract?.corpusManifest ??
+    (examCode === 'ccar-f' ? CURATED_CORPUS_MANIFEST : null);
+  if (!manifest || manifest.length === 0) {
+    throw new Error(`No corpusManifest available for exam "${examCode}"`);
+  }
+
+  // Explicitly refuse linkOnly: true entries (e.g., Google SRE, Azure) BEFORE any fetch or upsert
+  for (const entry of manifest) {
+    if (entry.linkOnly === true) {
+      throw new CorpusRejectionError(
+        'DISALLOWED_URL',
+        entry.docSlug,
+        `Manifest entry "${entry.docSlug}" is marked linkOnly: true and cannot be ingested`
+      );
+    }
+  }
+
+  const manifestValidation = validateCorpusManifest(manifest, {
+    examCode,
+    guideVersion: effectiveGuideVersion,
+    contract: contract ?? undefined,
+    env: options.env,
+  });
   if (!manifestValidation.valid) {
     throw new CorpusRejectionError(
       'DISALLOWED_URL',
@@ -355,16 +419,41 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
   const allChunks: ChunkDocument[] = [];
   const docSummaries: IngestDocSummary[] = [];
 
+  const chunkPolicyOpts = {
+    examCode,
+    guideVersion: effectiveGuideVersion,
+    examGuideVersion: effectiveGuideVersion,
+    contract: contract ?? undefined,
+    manifest,
+    env: options.env,
+    extraSampleQuestionFingerprints: options.extraSampleQuestionFingerprints,
+  };
+
   // Phase 1: Fetch, chunk, and validate EVERY document before any mutation
   for (const entry of manifest) {
-    const chunks =
-      entry.kind === 'exam_guide_pdf'
-        ? chunkExamGuidePdfText(entry, await fetcher.fetchExamGuidePdfText(entry), {
-            extraSampleQuestionFingerprints: options.extraSampleQuestionFingerprints,
-          })
-        : chunkMarkdownDocument(entry, await fetcher.fetchMarkdown(entry), {
-            extraSampleQuestionFingerprints: options.extraSampleQuestionFingerprints,
-          });
+    let chunks: ChunkDocument[];
+    if (entry.kind === 'exam_guide_pdf') {
+      const pdfText = await fetcher.fetchExamGuidePdfText(entry);
+      if (examCode === 'ccar-f') {
+        chunks = chunkExamGuidePdfText(entry, pdfText, chunkPolicyOpts);
+      } else {
+        const guideSpec =
+          options.guideSpec ??
+          (contract ? buildUnnumberedExamGuideSpecFromContract(contract) : null);
+        if (!guideSpec) {
+          throw new Error(
+            `Cannot cut unnumbered exam guide "${entry.docSlug}" for exam "${examCode}" without a typed ExamContract or guideSpec`
+          );
+        }
+        chunks = chunkUnnumberedExamGuidePdfText(entry, pdfText, {
+          ...chunkPolicyOpts,
+          guideSpec,
+          contract: contract ?? undefined,
+        });
+      }
+    } else {
+      chunks = chunkMarkdownDocument(entry, await fetcher.fetchMarkdown(entry), chunkPolicyOpts);
+    }
 
     for (const chunk of chunks) {
       const schemaCheck = validateChunkDocumentSchema(
@@ -398,7 +487,8 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
   // Phase 2: Ensure namespace metadata schema + optional reset + batched upserts
   if (!dryRun) {
     const logger = options.logger ?? console;
-    const transport = options.transport ?? createPineconeIngestTransport(namespace);
+    const transport =
+      options.transport ?? createPineconeIngestTransport(namespace, { examCode });
     if (transport.ensureNamespace) {
       await transport.ensureNamespace(buildNamespaceCreateOptions(namespace));
     }
@@ -421,6 +511,7 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
 
   return {
     ingestedAt: new Date().toISOString(),
+    examCode,
     namespace,
     dryRun,
     resetApplied,
@@ -445,6 +536,9 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
 
 export interface RunCorpusIngestCliDeps {
   manifestOverride?: ReadonlyArray<CuratedDocEntry>;
+  contractOverride?: ExamContract;
+  guideSpecOverride?: UnnumberedExamGuideSpec;
+  env?: GuideUrlGateEnv;
   fetcher?: CorpusFetcher;
   transportFactory?: (namespace: string) => PineconeIngestTransport;
 }
@@ -456,7 +550,9 @@ export async function runCorpusIngestCli(
   argv: ReadonlyArray<string>,
   deps?: RunCorpusIngestCliDeps
 ): Promise<CorpusIngestReport> {
-  let namespace = process.env.PINECONE_WRITE_NAMESPACE || DEFAULT_STAGING_WRITE_NAMESPACE;
+  let explicitNamespace: string | undefined;
+  let rawExam: string | undefined;
+  let guideVersion: string | undefined;
   let manifestKind: 'full' | 'staging' = 'full';
   let reset = false;
   let dryRun = false;
@@ -468,7 +564,17 @@ export async function runCorpusIngestCli(
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--namespace') {
-      namespace = argv[++i] ?? '';
+      explicitNamespace = argv[++i] ?? '';
+    } else if (arg === '--exam') {
+      rawExam = argv[++i] ?? '';
+      if (!rawExam.trim()) {
+        throw new Error('Missing exam code for --exam');
+      }
+    } else if (arg === '--guide-version') {
+      guideVersion = argv[++i] ?? '';
+      if (!guideVersion.trim()) {
+        throw new Error('Missing version for --guide-version');
+      }
     } else if (arg === '--manifest') {
       const val = argv[++i];
       if (val !== 'full' && val !== 'staging') {
@@ -492,11 +598,24 @@ export async function runCorpusIngestCli(
       }
     } else if (arg === '--help' || arg === '-h') {
       throw new Error(
-        'Usage: tsx scripts/corpus-ingest.ts [--namespace <ns>] [--manifest full|staging] [--reset] [--dry-run] [--batch-size <1..96>] [--ensure-index <name>] [--fingerprints-file <path>] [--out <path>]'
+        'Usage: tsx scripts/corpus-ingest.ts [--exam <code>] [--guide-version <ver>] [--namespace <ns>] [--manifest full|staging] [--reset] [--dry-run] [--batch-size <1..96>] [--ensure-index <name>] [--fingerprints-file <path>] [--out <path>]'
       );
     } else {
       throw new Error(`Unknown flag "${arg}"`);
     }
+  }
+
+  const examCode = normalizeExamCode(rawExam ?? deps?.contractOverride?.examCode ?? 'ccar-f');
+  const candidateNamespace =
+    explicitNamespace !== undefined
+      ? explicitNamespace
+      : examCode === 'ccar-f'
+        ? process.env.PINECONE_WRITE_NAMESPACE || DEFAULT_STAGING_WRITE_NAMESPACE
+        : undefined;
+  const namespace = resolvePineconeNamespace(candidateNamespace, examCode);
+
+  if (manifestKind === 'staging' && examCode !== 'ccar-f') {
+    throw new Error(`--manifest staging is only supported for ccar-f (got exam "${examCode}")`);
   }
 
   let extraSampleQuestionFingerprints: SampleQuestionFingerprintInput[] | undefined;
@@ -513,14 +632,19 @@ export async function runCorpusIngestCli(
 
   const manifest =
     deps?.manifestOverride ??
-    (manifestKind === 'staging' ? STAGING_CORPUS_MANIFEST : CURATED_CORPUS_MANIFEST);
+    (manifestKind === 'staging' ? STAGING_CORPUS_MANIFEST : undefined);
 
   const transport =
     !dryRun && deps?.transportFactory ? deps.transportFactory(namespace) : undefined;
 
   const report = await ingestCorpus({
     namespace,
+    examCode,
+    guideVersion,
+    contract: deps?.contractOverride,
+    guideSpec: deps?.guideSpecOverride,
     manifest,
+    env: deps?.env,
     reset,
     dryRun,
     batchSize,

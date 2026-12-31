@@ -27,7 +27,9 @@ import {
   STEP_WIDGET_LOAD_ERROR_MESSAGE,
   compileAuthoredWidgetAsset,
   resolveAssetCitationIndices,
+  resolveTaskStatementDomainLookupForLesson,
   type RawLessonAssetRow,
+  type TaskStatementDomainLookup,
 } from './step-widgets';
 
 export function extractLessonQuizAssetIds(blueprint: Record<string, unknown>): string[] {
@@ -154,6 +156,7 @@ export async function ensureQuizSurfacesOpened(params: {
   existingSurfaces: PersistedSurfaceDTO[];
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   surfaces: PersistedSurfaceDTO[];
@@ -174,14 +177,22 @@ export async function ensureQuizSurfacesOpened(params: {
   }
 
   const pool = params.pool ?? (await getDbPool());
-  const res = await pool.query<RawLessonAssetRow>(
-    `SELECT asset_id, widget_kind, title, asset_json, content_sha256
-       FROM lesson_assets
-      WHERE content_release_id = $1
-        AND lesson_id = $2
-        AND asset_id = ANY($3::text[])`,
-    [params.pinnedContentReleaseId, params.lessonId, missingAssetIds]
-  );
+  const [res, resolvedTaskStatementToDomain] = await Promise.all([
+    pool.query<RawLessonAssetRow>(
+      `SELECT asset_id, widget_kind, title, asset_json, content_sha256
+         FROM lesson_assets
+        WHERE content_release_id = $1
+          AND lesson_id = $2
+          AND asset_id = ANY($3::text[])`,
+      [params.pinnedContentReleaseId, params.lessonId, missingAssetIds]
+    ),
+    resolveTaskStatementDomainLookupForLesson({
+      lessonId: params.lessonId,
+      pinnedContentReleaseId: params.pinnedContentReleaseId,
+      pool,
+      provided: params.taskStatementToDomain,
+    }),
+  ]);
 
   const rowByAssetId = new Map(res.rows.map((r) => [r.asset_id, r]));
   const widgetErrors: StepWidgetLoadErrorDTO[] = [];
@@ -216,6 +227,7 @@ export async function ensureQuizSurfacesOpened(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        taskStatementToDomain: resolvedTaskStatementToDomain,
         maxAttempts: 1,
       });
 
@@ -309,6 +321,7 @@ export async function compileQuizSurfacesForRetake(params: {
   quizAssetIds: ReadonlyArray<string>;
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   compiledItems: CompiledQuizRetakeItem[];
@@ -317,7 +330,7 @@ export async function compileQuizSurfacesForRetake(params: {
 }> {
   const pool = params.pool ?? (await getDbPool());
   const quizSurfaceIds = params.quizAssetIds.map((id) => makeInlineSurfaceId(id));
-  const [res, priorRes] = await Promise.all([
+  const [res, priorRes, resolvedTaskStatementToDomain] = await Promise.all([
     pool.query<RawLessonAssetRow>(
       `SELECT asset_id, widget_kind, title, asset_json, content_sha256
          FROM lesson_assets
@@ -333,6 +346,12 @@ export async function compileQuizSurfacesForRetake(params: {
           AND surface_id = ANY($2::text[])`,
       [params.sessionId, quizSurfaceIds]
     ),
+    resolveTaskStatementDomainLookupForLesson({
+      lessonId: params.lessonId,
+      pinnedContentReleaseId: params.pinnedContentReleaseId,
+      pool,
+      provided: params.taskStatementToDomain,
+    }),
   ]);
   const rowByAssetId = new Map(res.rows.map((r) => [r.asset_id, r]));
   const priorOrderBySurfaceId = new Map<string, string[]>();
@@ -368,6 +387,7 @@ export async function compileQuizSurfacesForRetake(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        taskStatementToDomain: resolvedTaskStatementToDomain,
         maxAttempts: 1,
       });
       if (priorOrder && asset.options.length > 1) {
@@ -379,6 +399,8 @@ export async function compileQuizSurfacesForRetake(params: {
             sessionId: params.sessionId,
             citationIndices,
             fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+            taskStatementToDomain: resolvedTaskStatementToDomain,
+            maxAttempts: 1,
           });
         }
       }
@@ -481,6 +503,7 @@ export async function resetQuizSurfacesForRetake(params: {
   quizAssetIds: ReadonlyArray<string>;
   citations: CitationRecord[];
   lessonTaskStatementIds?: string[];
+  taskStatementToDomain?: TaskStatementDomainLookup;
   pool?: Pool;
 }): Promise<{
   surfaces: PersistedSurfaceDTO[];
@@ -494,6 +517,7 @@ export async function resetQuizSurfacesForRetake(params: {
     quizAssetIds: params.quizAssetIds,
     citations: params.citations,
     lessonTaskStatementIds: params.lessonTaskStatementIds,
+    taskStatementToDomain: params.taskStatementToDomain,
     pool: params.pool,
   });
 

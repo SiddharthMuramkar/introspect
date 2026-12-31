@@ -4,10 +4,16 @@ import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import {
+  examOfAttempt,
+  requireExam,
+  withExamVisibilityCache,
+} from '@/lib/content/exam-visibility';
+import {
   abortActiveTurnInProcess,
   getActiveTurnVisibleSnapshot,
   waitForActiveTurnSettlement,
 } from '@/lib/ai/tutor-turn-engine';
+import { getDbPool } from '@/lib/db/pool';
 import {
   getTutorSessionForLearner,
   stopRunningTutorTurn,
@@ -27,6 +33,7 @@ const StopTurnSchema = z
     sessionId: z.string().trim().regex(SAFE_CLIENT_ID_RE),
     turnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
     logicalTurnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
+    exam: z.string().trim().min(1).max(64).optional(),
   })
   .strict();
 
@@ -76,45 +83,103 @@ export async function POST(request: Request) {
   }
 
   const { sessionId, turnId, logicalTurnId } = parsed.data;
+  const requestedExam =
+    parsed.data.exam ?? (new URL(request.url).searchParams.get('exam')?.trim() || undefined);
   try {
-    const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
-    if (
-      !session ||
-      (learner.isGuest &&
-        (session.sessionKind !== 'lesson' || !isGuestAllowedLessonId(session.lessonId)))
-    ) {
-      return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-    }
+    return await withExamVisibilityCache(async () => {
+      const session = await getTutorSessionForLearner(sessionId, learner.learnerId);
+      if (
+        !session ||
+        (learner.isGuest &&
+          (session.sessionKind !== 'lesson' || !isGuestAllowedLessonId(session.lessonId)))
+      ) {
+        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      }
 
-    const snapshot = getActiveTurnVisibleSnapshot(turnId ?? null, session.id);
+      const pool = await getDbPool();
+      if (session.sessionKind === 'debrief') {
+        if (!session.attemptId) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        const attemptResolution = await examOfAttempt(
+          learner,
+          session.attemptId,
+          pool,
+          { request }
+        );
+        if (!attemptResolution) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+      } else if (session.sessionKind === 'lesson') {
+        if (!session.lessonId) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        const examCtx = await requireExam(
+          learner,
+          { lessonId: session.lessonId, exam: requestedExam },
+          pool,
+          { request }
+        );
+        if (!examCtx) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+      } else if (session.sessionKind === 'recall') {
+        const relRes = await pool.query<{ exam_id: string }>(
+          `SELECT exam_id FROM content_releases WHERE id = $1 LIMIT 1`,
+          [session.pinnedContentReleaseId]
+        );
+        const recallExamId = relRes.rows[0]?.exam_id ?? null;
+        const examCtx = recallExamId
+          ? await requireExam(learner, { exam: recallExamId }, pool, { request })
+          : null;
+        if (!examCtx) {
+          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        }
+        if (requestedExam !== undefined) {
+          const bodyExam = await requireExam(
+            learner,
+            { exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!bodyExam || bodyExam.examCode !== examCtx.examCode) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+        }
+      } else {
+        return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+      }
 
-    const stopped = await stopRunningTutorTurn({
-      sessionId: session.id,
-      learnerId: learner.learnerId,
-      turnId,
-      logicalTurnId,
-      visibleAssistantText: snapshot?.visibleAssistantText ?? null,
-      userMessageJson: snapshot?.userMessageJson ?? null,
-    });
+      const snapshot = getActiveTurnVisibleSnapshot(turnId ?? null, session.id);
 
-    if (stopped) {
-      abortActiveTurnInProcess(stopped.id);
-      await waitForActiveTurnSettlement(stopped.id, 1_500);
+      const stopped = await stopRunningTutorTurn({
+        sessionId: session.id,
+        learnerId: learner.learnerId,
+        turnId,
+        logicalTurnId,
+        visibleAssistantText: snapshot?.visibleAssistantText ?? null,
+        userMessageJson: snapshot?.userMessageJson ?? null,
+      });
+
+      if (stopped) {
+        abortActiveTurnInProcess(stopped.id);
+        await waitForActiveTurnSettlement(stopped.id, 1_500);
+        return NextResponse.json({
+          ok: true,
+          stopped: true,
+          turnId: stopped.id,
+          logicalTurnId: stopped.logicalTurnId,
+          generation: stopped.generation,
+          status: stopped.status,
+          hasVisibleOutput: Boolean(stopped.hasVisibleOutput),
+          partialAssistantText: stopped.partialAssistantText ?? null,
+        });
+      }
+
       return NextResponse.json({
         ok: true,
-        stopped: true,
-        turnId: stopped.id,
-        logicalTurnId: stopped.logicalTurnId,
-        generation: stopped.generation,
-        status: stopped.status,
-        hasVisibleOutput: Boolean(stopped.hasVisibleOutput),
-        partialAssistantText: stopped.partialAssistantText ?? null,
+        stopped: false,
       });
-    }
-
-    return NextResponse.json({
-      ok: true,
-      stopped: false,
     });
   } catch (err) {
     if (isNeonOutageError(err)) {

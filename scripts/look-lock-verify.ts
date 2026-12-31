@@ -3,6 +3,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Pool } from 'pg';
 import {
   evaluateAllowedChanges,
   fetchGitHubIssueRevisionHistory,
@@ -152,6 +154,37 @@ function listCapturedPngs(captureDir: string): Map<string, Buffer> {
   return out;
 }
 
+function resolveLookLockDbUrl(): string {
+  return (
+    process.env.TEST_DATABASE_URL ||
+    process.env.DATABASE_URL ||
+    'postgresql://introspect:introspect@127.0.0.1:5439/introspect_test'
+  );
+}
+
+/**
+ * Deletes any leftover non-Architect `active_release` rows (`singleton_id <> 1`)
+ * before activating the single-course look-lock fixture so earlier multi-exam runs
+ * never pollute single-course screenshots or tests. Safe on unmigrated databases.
+ */
+export async function clearNonArchitectActiveReleases(
+  dbUrl: string = resolveLookLockDbUrl()
+): Promise<number> {
+  const pool = new Pool({ connectionString: dbUrl });
+  try {
+    const tableCheck = await pool.query<{ tbl: string | null }>(
+      `SELECT to_regclass('public.active_release')::text AS tbl`
+    );
+    if (!tableCheck.rows[0]?.tbl) {
+      return 0;
+    }
+    const res = await pool.query(`DELETE FROM active_release WHERE singleton_id <> 1`);
+    return res.rowCount ?? 0;
+  } finally {
+    await pool.end();
+  }
+}
+
 async function runPlaywrightCapture(repoRoot: string, captureDir: string): Promise<void> {
   await fsp.rm(captureDir, { recursive: true, force: true });
   await fsp.mkdir(captureDir, { recursive: true });
@@ -182,6 +215,10 @@ async function main() {
   assertLinuxX64ForScreenshots();
 
   if (!opts.skipCapture) {
+    const removed = await clearNonArchitectActiveReleases();
+    if (removed > 0) {
+      console.log(`Cleared ${removed} non-Architect active_release row(s) before look-lock capture.`);
+    }
     await runPlaywrightCapture(repoRoot, opts.captureDir);
   }
 
@@ -424,7 +461,19 @@ async function main() {
   console.log('Look-lock check PASSED (0 pixel diffs, design tokens locked).');
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+function isDirectEntrypoint(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+  }
+}
+
+if (isDirectEntrypoint()) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}

@@ -468,3 +468,98 @@ describe('SourceCard display-time cleaning & safety', () => {
     expect(unverifiedHtml).not.toContain('https://evil-untrusted.example/hooks');
   });
 });
+
+describe('SourceCard external attribution (#211)', () => {
+  it('renders Credit: <credit> · <license> (with linked licenseUrl) directly above the card footer for approved external URLs (stripping #...) while keeping "Read official docs" unchanged', () => {
+    const externalCases = [
+      {
+        url: 'https://genai.owasp.org/llm-top-10/#llm01-prompt-injection',
+        credit: 'OWASP GenAI Security Project',
+        license: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      },
+      {
+        url: 'https://www.nist.gov/itl/ai-risk-management-framework#core',
+        credit: 'National Institute of Standards and Technology (NIST)',
+        license: 'Public information',
+        licenseUrl: 'https://www.nist.gov/open/license',
+      },
+      {
+        url: 'https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf#page=12',
+        credit: 'National Institute of Standards and Technology (NIST)',
+        license: 'Public information',
+        licenseUrl: 'https://www.nist.gov/open/license',
+      },
+      {
+        url: 'https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=5',
+        credit: 'National Institute of Standards and Technology (NIST)',
+        license: 'Public information',
+        licenseUrl: 'https://www.nist.gov/open/license',
+      },
+      {
+        url: 'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html#pattern',
+        credit: 'Amazon Web Services',
+        license: 'CC BY-SA 4.0 (docs) / MIT-0 (code)',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      },
+      {
+        url: 'https://sre.google/sre-book/handling-overload/#load-shedding',
+        credit: 'Google SRE',
+        license: 'CC BY-NC-ND 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/4.0/',
+      },
+      {
+        url: 'https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker#context',
+        credit: 'Microsoft Learn',
+        license: 'Microsoft Learn Terms of Use',
+        licenseUrl: 'https://learn.microsoft.com/en-us/legal/termsofuse',
+      },
+    ];
+
+    for (const c of externalCases) {
+      const citation = makeCitation({
+        docTitle: 'External Reference',
+        headingPath: 'External Reference > Overview',
+        citationUrl: c.url,
+        excerpt: 'Grounded excerpt for verified reference.',
+      });
+      const html = renderToStaticMarkup(React.createElement(SourceCard, { citation }));
+
+      expect(html, c.url).toContain('data-testid="source-card-attribution"');
+      expect(html, c.url).toContain(`Credit: ${c.credit} · `);
+      expect(html, c.url).toContain(
+        `<a href="${c.licenseUrl}" target="_blank" rel="noopener noreferrer"`
+      );
+      expect(html, c.url).toContain(`>${c.license}</a>`);
+      expect(html, c.url).toContain('Read official docs');
+
+      const attributionIdx = html.indexOf('data-testid="source-card-attribution"');
+      const footerLinkIdx = html.indexOf('Read official docs');
+      expect(attributionIdx, `attribution renders above footer for ${c.url}`).toBeGreaterThan(-1);
+      expect(attributionIdx, `attribution renders above footer for ${c.url}`).toBeLessThan(
+        footerLinkIdx
+      );
+    }
+  });
+
+  it('renders NOTHING extra on Anthropic, MCP, exam-guide, or unapproved external URLs so Architect Foundations cards stay identical', () => {
+    const nonExternalUrls = [
+      'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#handling-stop-reasons',
+      'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+      'https://modelcontextprotocol.io/specification/2025-11-25/server/tools',
+      'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=7',
+      'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161303/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf#page=4',
+      'https://sre.google/sre-book/unlisted-page/',
+    ];
+
+    for (const url of nonExternalUrls) {
+      const html = renderToStaticMarkup(
+        React.createElement(SourceCard, {
+          citation: makeCitation({ citationUrl: url }),
+        })
+      );
+      expect(html, `no attribution on ${url}`).not.toContain('data-testid="source-card-attribution"');
+      expect(html, `no Credit label on ${url}`).not.toContain('Credit:');
+    }
+  });
+});
