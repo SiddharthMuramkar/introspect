@@ -28,7 +28,7 @@ stages:
     title: "Decision 1: Half a sentence"
     prompt_markdown: >
       A customer asks, "Which of your cleaners are dangerous together?" The reply has the status 200
-      and the stop reason `refusal`. Its text is only, "Never use the drain cleaner with". What should
+      and the stop reason `refusal`. Example reply: "Never use the drain cleaner with". What should
       your code do?
     choices:
       - choice_id: show_half

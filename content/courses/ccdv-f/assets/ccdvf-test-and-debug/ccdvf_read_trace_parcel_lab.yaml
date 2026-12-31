@@ -12,16 +12,16 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  One case, four facts, four places where the fault can begin. The first check that fails wins:
-  stop reason, then an unmarked failed lookup, then a result that never reached Claude, and only
-  then Claude's own text. Opening: B is best, and the lookup sentence decides. Round 1 (to D)
+  One case, four facts, four places where a fault can begin. When two checks fail, the first one is
+  fixed first: stop reason, then an unmarked failed lookup, then a result that never reached Claude,
+  and only then Claude's own text. Opening: B is best, and the lookup sentence decides. Round 1 (to D)
   needs the lookup, round 2 (to C) the passed-on result, round 3 is the trick (a surer tone
   changes nothing), round 4 (to A) the stop reason. Don't name the deciding sentence or the fact
   to switch before the Learner has tried. If the code left out only the tool_result and kept the
   tool_use block, the API would answer with status 400. That is why the code here drops both.
 lab:
   form: change_a_fact
-  first_task: "Where did the fault begin? Click the sentence that decides."
+  first_task: "Which fault do you fix first? Click the sentence that decides."
   sentences:
     - id: case_rule
       text: "A shop's chat said that parcel 408 arrived, but it didn't. Check in this order: stop reason, failed lookup, result passed on, Claude's text."
@@ -90,14 +90,14 @@ lab:
         passed: "The lookup worked, but the next request doesn't show it. Claude never saw \"in transit\", so C is best."
         tone: "The tone changes nothing. Claude still had the facts, so D stays the best answer."
     - type: trick
-      task: "Claude's reply now sounds very sure. Where did the fault begin now?"
+      task: "Claude's reply now sounds very sure. Which fault do you fix first now?"
       switches: tone
-      reply: "The same place as before: C. Claude can sound sure without any facts. Its tone never shows where a fault began."
+      reply: "The same one as before: C. Claude can sound sure without any facts. Its tone never shows where a fault began."
     - type: switch
       task: "Change one fact so that A becomes the best answer."
       target: half_answer
       replies:
-        stop: "`max_tokens` means that the answer was cut off. The missing part could be \"to our depot, not to your door\". Your code showed half an answer as a whole one, so A is best."
+        stop: "Now the answer was cut off, and your code showed it as a whole one. That is the first check, so A is best. The result is still missing, too. Fix that next."
         lookup: "Now the lookup failed without a mark. That comes before the missing result, so B becomes the best answer."
         passed: "Now the result reached Claude. It had the facts and said something else, so D becomes the best answer."
         tone: "Claude sounds careful again, but it still never saw the result. C stays the best answer."

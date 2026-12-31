@@ -114,8 +114,8 @@ teaching_beats:
     target_concept: >
       Many faults that look like Claude's begin in the integration layer, your code between the user
       and Claude. Check in this order: the stop reason, a failed tool without `is_error: true`, a
-      result that isn't in the next request, and only then Claude's text. The first check that fails
-      is where the fault began.
+      result that isn't in the next request, and only then Claude's text. When more than one check
+      fails, fix the first one, and then go on with the next.
     exam_traps:
       - "Changing the prompt before looking at the stop reason and the tool results"
       - "Reading an empty tool result as proof that nothing exists"
@@ -140,7 +140,7 @@ teaching_beats:
         3. **Did the result reach Claude?** Look for it in the `messages` list of the next request.
         4. **What did Claude write?** Look at this last.
 
-        The first check that fails is where the fault began.
+        Start with the first check that fails. Then go on with the next.
       try_it: "Click the sentence that decides. Then follow each task and switch one fact at a time. Read why the best answer moves or stays."
       opener: "Take the four checks one at a time for parcel 408. Which one fails first?"
       starters:
@@ -172,9 +172,9 @@ teaching_beats:
     learner:
       title: "When Claude talks but doesn't act"
       explain: |
-        Your code is fine, but the customer still gets nothing. Look at three parts of the trace:
+        Sometimes no tool fails, but the customer still gets nothing. Look at three parts of the trace:
 
-        - **The stop reason.** When a safety check stops an answer, the status is still 200, and the stop reason is `refusal`. The reply holds no text, or only a part. The docs call this a refusal. A polite "Sorry, I can't help with that" in normal text is something else. It ends with `end_turn`, like any other answer.
+        - **The stop reason.** When a safety check stops an answer, the status is still 200, and the stop reason is `refusal`. The reply holds no text, or only a part. This is a safety refusal. Claude can also say no in normal text: "Sorry, I can't help with that." That reply ends with `end_turn`, like any other answer.
         - **Your words.** Claude follows them closely. What exactly did you ask for?
         - **The `tools` list of the request.** Claude can't call a tool that isn't in it.
 
@@ -216,7 +216,7 @@ teaching_beats:
 
         Compare a few runs. What changes?
 
-        - **The shape**: once JSON, once a sentence. Send a schema. Older code starts Claude's reply for it, which is called a *prefill*. Claude 4.6 and later models don't support that.
+        - **The shape**: once JSON, once a sentence. Send a schema. Older code writes the first words of Claude's reply itself, which is called a *prefill*. Claude 4.6 and later models don't support that.
         - **The choice**: the shape is right, but the same ticket gets another label.
 
         Older code also sends `temperature`. This number says how much chance there is: a low number means less.

@@ -51,8 +51,8 @@ server_only:
     opt_b2y6s8fd: "The customer asked for the booking only once. To see this failure, compare several runs of the same request."
   explanation_summary: >
     A hallucination adds a fact, and context loss takes one away. Two more names are easy to mix up:
-    a refusal says "I won't do this", but under-acting sounds willing and still does nothing. Here,
-    keep the address outside the summary, for example in a case facts block.
+    in a refusal, Claude won't do the job, but under-acting sounds willing and still does nothing.
+    Here, keep the address outside the summary, for example in a case facts block.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/context-windows"
