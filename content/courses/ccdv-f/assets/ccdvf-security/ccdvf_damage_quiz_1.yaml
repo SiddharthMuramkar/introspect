@@ -1,0 +1,54 @@
+asset_id: ccdvf_damage_quiz_1
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Quiz 1: The captain's promise"
+check_id: chk_ccdvf_damage_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_what_still_holds
+task_statement_ids:
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  The hook didn't fail: it ran and said yes. Ask who decided. A hook of type prompt puts the
+  question to a model, so a good story can win.
+prompt_markdown: >-
+  A ferry company's agent pays back tickets, up to 100 euros each. A `PreToolUse` hook of type
+  `prompt` asks before each refund: "Is this within our rules?" A guest writes that the captain
+  has already approved 900 euros. The hook runs, answers yes, and the 900 euros are paid. Which
+  change makes the limit hold?
+options:
+  - option_id: opt_g7c2n8v4
+    label: "Add to the hook's question that a guest's story is no reason to pay more than 100 euros"
+  - option_id: opt_w3p9k5b6
+    label: "Use a hook that runs a script, which reads the amount and blocks the call above 100 euros"
+  - option_id: opt_d8t4m2x7
+    label: "Set `onFailure` to `\"block\"` on the hook, so that a crash of the hook stops the refund"
+  - option_id: opt_q6h2z9r3
+    label: "Write the limit into the system prompt too, so that Claude and the hook both know the rule"
+server_only:
+  correct_option_ids:
+    - opt_w3p9k5b6
+  per_option_rationales:
+    opt_g7c2n8v4: >
+      A better question helps, but a model still answers it. The next good story may win again.
+    opt_w3p9k5b6: >
+      A script compares two numbers. The captain's promise isn't one of them, so no story can
+      change the result.
+    opt_d8t4m2x7: >
+      The hook didn't fail. It ran and gave the wrong answer. `onFailure` is for a hook that
+      crashes or can't start, and a hook of type `prompt` doesn't have this setting.
+    opt_q6h2z9r3: >
+      Now two models know the rule, and both can be talked out of it.
+  explanation_summary: >
+    Ask who decides. A hook of type `prompt` or `agent` lets a model decide. For a fixed limit,
+    such as an amount, let a script decide.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#prompt-based-hooks"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#block-the-action-when-a-hook-fails"
+      scope_constraint: standard

@@ -1,0 +1,61 @@
+asset_id: ccdvf_damage_quiz_2_twin
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Twin 2: The empty supplier table"
+check_id: chk_ccdvf_damage_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_command_reach
+twin_of_asset_id: ccdvf_damage_quiz_2
+task_statement_ids:
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/bash-tool"
+    scope_constraint: standard
+tutor_notes: >
+  Here the agent is already in a container, and the damage goes through the database account. That
+  turns the account answer, wrong in the translation office, into the right one.
+prompt_markdown: >-
+  A wine importer runs an agent each night in a container with a copy of one folder. Its job is
+  to read label texts from a database outside the container. It signs in with the admin account.
+  A planted line in a label makes it empty the table with all suppliers. What limits the damage,
+  whatever command the agent sends to the database?
+options:
+  - option_id: opt_u7d4y2f8
+    label: "A virtual machine in place of the container, with the same folder and the same account"
+  - option_id: opt_a6g9s5n3
+    label: "A database account that may read label texts and has no other rights"
+  - option_id: opt_k3t8v7c2
+    label: "A check that refuses each database command with the word `DELETE` or `DROP`"
+  - option_id: opt_h5m2q9w6
+    label: "A Bash sandbox inside the container, which lets commands reach the database"
+server_only:
+  correct_option_ids:
+    - opt_a6g9s5n3
+  per_option_rationales:
+    opt_u7d4y2f8: >
+      A stronger box protects what is outside it from being reached. But this job needs the
+      database, so the way there stays open, and the admin account may do anything.
+    opt_a6g9s5n3: >
+      The database refuses each command that isn't a read of label texts. It doesn't matter how
+      the command is written or who made Claude send it.
+    opt_k3t8v7c2: >
+      A blocklist stops the words on it. `TRUNCATE` and `UPDATE` damage a table too, and they
+      get through.
+    opt_h5m2q9w6: >
+      The sandbox has to let the job reach the database. After that, the rights of the account
+      decide, and an admin may do anything.
+  explanation_summary: >
+    A container limits files and network. It doesn't limit what an account may do in a system
+    that the job is allowed to reach. There, give the account only the rights that the job
+    needs.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#security-boundaries"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/bash-tool#security"
+      scope_constraint: standard

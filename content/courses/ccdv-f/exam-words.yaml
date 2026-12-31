@@ -156,23 +156,23 @@ entries:
   #keys#   step_number: 2
   #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/admin-api-keys
 
-  #damage# - id: ccdvf-data-leakage
-  #damage#   word: "data leakage"
-  #damage#   plain_sentence: "Private data gets out."
-  #damage#   lesson_id: ccdvf-stop-the-damage
-  #damage#   lesson_title: "Limit what a fooled agent can do"
-  #damage#   beat_id: beat_3_close_ways_out
-  #damage#   step_number: 3
-  #damage#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
+  - id: ccdvf-data-leakage
+    word: "data leakage"
+    plain_sentence: "Private data gets out."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_3_close_ways_out
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
 
-  #damage# - id: ccdvf-deterministic-guardrail
-  #damage#   word: "deterministic guardrail"
-  #damage#   plain_sentence: "A limit in code that doesn't depend on what Claude believes."
-  #damage#   lesson_id: ccdvf-stop-the-damage
-  #damage#   lesson_title: "Limit what a fooled agent can do"
-  #damage#   beat_id: beat_1_what_still_holds
-  #damage#   step_number: 1
-  #damage#   doc_url: https://code.claude.com/docs/en/hooks
+  - id: ccdvf-deterministic-guardrail
+    word: "deterministic guardrail"
+    plain_sentence: "A limit in code that doesn't depend on what Claude believes."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_1_what_still_holds
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/hooks
 
   #keys# - id: ccdvf-environment-separation
   #keys#   word: "environment separation"
@@ -183,14 +183,14 @@ entries:
   #keys#   step_number: 2
   #keys#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces
 
-  #damage# - id: ccdvf-guardrail-layering
-  #damage#   word: "guardrail layering"
-  #damage#   plain_sentence: "Several limits, so that one may fail."
-  #damage#   lesson_id: ccdvf-stop-the-damage
-  #damage#   lesson_title: "Limit what a fooled agent can do"
-  #damage#   beat_id: beat_4_stack_the_limits
-  #damage#   step_number: 4
-  #damage#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+  - id: ccdvf-guardrail-layering
+    word: "guardrail layering"
+    plain_sentence: "Several limits, so that one may fail."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_4_stack_the_limits
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
 
   - id: ccdvf-input-sanitization
     word: "input sanitization"
@@ -210,14 +210,14 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
-  #damage# - id: ccdvf-least-privilege
-  #damage#   word: "least privilege"
-  #damage#   plain_sentence: "Give only the rights that the job needs."
-  #damage#   lesson_id: ccdvf-stop-the-damage
-  #damage#   lesson_title: "Limit what a fooled agent can do"
-  #damage#   beat_id: beat_2_command_reach
-  #damage#   step_number: 2
-  #damage#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+  - id: ccdvf-least-privilege
+    word: "least privilege"
+    plain_sentence: "Give only the rights that the job needs."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_2_command_reach
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
 
   - id: ccdvf-prompt-injection
     word: "prompt injection"

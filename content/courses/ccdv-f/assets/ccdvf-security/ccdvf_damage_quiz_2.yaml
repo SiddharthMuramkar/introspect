@@ -1,0 +1,60 @@
+asset_id: ccdvf_damage_quiz_2
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Quiz 2: The changed price list"
+check_id: chk_ccdvf_damage_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_command_reach
+task_statement_ids:
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sandboxing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sandbox-environments"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which tool made the change. The Bash sandbox limits shell commands, and Edit isn't one.
+prompt_markdown: >-
+  A translation office lets Claude Code sort scanned letters each night. It looks up customer
+  names in a database, and nobody approves its calls. The Bash sandbox is on, so shell commands
+  can write only to the `scans` folder. One night, a planted line in a letter makes the `Edit`
+  tool change the price list in another folder. What keeps all of Claude Code's tools away from
+  the price list?
+options:
+  - option_id: opt_s3n6h9k2
+    label: "A database account that may read customer names and has no other rights"
+  - option_id: opt_x8v2c5g7
+    label: "A list of forbidden shell commands, with `mv`, `cp` and `sed` on it"
+  - option_id: opt_j4r7w3m9
+    label: "A tighter Bash sandbox, in which commands can write to one part of `scans`"
+  - option_id: opt_p9b5t8d4
+    label: "A container that holds Claude Code and a copy of the `scans` folder"
+server_only:
+  correct_option_ids:
+    - opt_p9b5t8d4
+  per_option_rationales:
+    opt_s3n6h9k2: >
+      A good idea for the database. But the price list is a file, and `Edit` doesn't need a
+      database account to change it.
+    opt_x8v2c5g7: >
+      `Edit` isn't a shell command, so this list never sees it. And a blocklist misses the
+      commands that nobody thought of.
+    opt_j4r7w3m9: >
+      The Bash sandbox limits shell commands, however tight it is. File tools such as `Edit`
+      run outside it.
+    opt_p9b5t8d4: >
+      Now each tool works inside the box, and the price list isn't in it. The worst that can
+      happen to files is a damaged copy of `scans`.
+  explanation_summary: >
+    Claude Code's Bash sandbox covers shell commands, not file tools, hooks or local MCP
+    servers. For an agent that works unattended, put all of Claude Code into a container or a
+    virtual machine.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sandboxing#tools-and-programs-that-run-outside-the-sandbox"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sandbox-environments#how-isolation-relates-to-permission-modes"
+      scope_constraint: standard

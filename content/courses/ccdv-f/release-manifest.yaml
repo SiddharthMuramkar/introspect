@@ -26,7 +26,7 @@ lessons:
   # ccdvf-outside-text
   - lessons/ccdvf-security/ccdvf-outside-text.yaml
   # ccdvf-stop-the-damage
-  #damage# - lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
+  - lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
   # ccdvf-keep-keys-safe
   #keys# - lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
 widget_assets:
@@ -86,16 +86,16 @@ widget_assets:
   - assets/ccdvf-security/ccdvf_outside_quiz_2_twin.yaml
   - assets/ccdvf-security/ccdvf_outside_quiz_3_twin.yaml
   # ccdvf-stop-the-damage
-  #damage# - assets/ccdvf-security/ccdvf_damage_guard_that_holds.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_command_reach.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_open_fetch.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_layers_lab.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_quiz_1.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_quiz_2.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_quiz_3.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_quiz_1_twin.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_quiz_2_twin.yaml
-  #damage# - assets/ccdvf-security/ccdvf_damage_quiz_3_twin.yaml
+  - assets/ccdvf-security/ccdvf_damage_guard_that_holds.yaml
+  - assets/ccdvf-security/ccdvf_damage_command_reach.yaml
+  - assets/ccdvf-security/ccdvf_damage_open_fetch.yaml
+  - assets/ccdvf-security/ccdvf_damage_layers_lab.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_1.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_2.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_3.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_1_twin.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_2_twin.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_3_twin.yaml
   # ccdvf-keep-keys-safe
   #keys# - assets/ccdvf-security/ccdvf_keys_exposed_line.yaml
   #keys# - assets/ccdvf-security/ccdvf_keys_scope_lab.yaml

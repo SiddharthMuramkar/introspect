@@ -1,0 +1,61 @@
+asset_id: ccdvf_damage_quiz_3_twin
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Twin 3: Phone numbers on the way out"
+check_id: chk_ccdvf_damage_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_stack_the_limits
+twin_of_asset_id: ccdvf_damage_quiz_3
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/web-fetch-tool"
+    scope_constraint: standard
+tutor_notes: >
+  Here the work is fast and the gap is the open network. That turns a limit on websites, wrong at
+  the dance school, into the right answer. Ask where the phone numbers went.
+prompt_markdown: >-
+  A choir's assistant reads singers' mail and opens the websites of three concert halls. It has
+  an input screen, one narrow tool that moves a rehearsal, and a person who approves each move.
+  Lookups run at once, on any website. In a test, a planted email gets past the screen, and the
+  assistant sends the singers' phone numbers to an unknown website. What should the choir
+  change?
+options:
+  - option_id: opt_b3w7m5s8
+    label: "Let the person approve each move of a rehearsal twice"
+  - option_id: opt_n8j4x2v6
+    label: "Tell Claude in the system prompt to keep phone numbers private"
+  - option_id: opt_q5r9f3k7
+    label: "Limit the websites that it may open to the three concert halls"
+  - option_id: opt_z2h6c8t4
+    label: "Send each email through the same input screen a second time"
+server_only:
+  correct_option_ids:
+    - opt_q5r9f3k7
+  per_option_rationales:
+    opt_b3w7m5s8: >
+      No rehearsal was moved in this attack. The person never saw the call that sent the
+      numbers out.
+    opt_n8j4x2v6: >
+      This asks Claude, and Claude is the one who was fooled. A planted email can talk it out of
+      this rule as well.
+    opt_q5r9f3k7: >
+      The unknown website is no longer allowed, so the numbers have no way to it. The three
+      lookups that the choir needs still work.
+    opt_z2h6c8t4: >
+      The screen missed this email once, and the same screen can miss it again.
+  explanation_summary: >
+    When one limit misses, the next one should stand where the damage happens. Here data went
+    out to an unknown website, so limit the websites, and keep those that the work needs.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#limit-the-network"
+      scope_constraint: standard
