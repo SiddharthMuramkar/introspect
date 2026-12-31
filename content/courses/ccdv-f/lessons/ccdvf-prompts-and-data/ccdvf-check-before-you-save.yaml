@@ -1,0 +1,277 @@
+lesson_id: ccdvf-check-before-you-save
+topic_id: ccdvf-prompts-and-data
+title: "Check a messy reply before you save it"
+learner_title: "Check a messy reply before you save it"
+slug: ccdvf-check-before-you-save
+display_order: 5
+is_lab: false
+learning_goal: >
+  Put each rule for a reply in the schema or in code, take data out of a reply that isn't
+  clean JSON, choose the next move from the stop reason, and give Claude's last answer a
+  fixed shape while a strict tool stays in the same request.
+summary: >
+  What a schema can't promise, your own code has to check before anything is saved. Covers the
+  rules that a strict schema refuses or doesn't enforce, defensive parsing of free-text
+  replies, the next move for each stop reason, and a strict tool together with
+  output_config.format.
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+  - ccdvf-prompt-revision
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-schema-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-earlier-models"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-sdk-helpers"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/fine-grained-tool-streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_check_schema_rules
+  - ccdvf_check_parser_lab
+  - ccdvf_check_stop_reason_lab
+  - ccdvf_check_last_answer
+
+quiz_asset_ids:
+  - ccdvf_check_quiz_1
+  - ccdvf_check_quiz_2
+  - ccdvf_check_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_schema_limits
+    title: "Rules for the schema and rules for the code"
+    target_concept: >
+      Strict schema validation (a tool with strict true, or output_config.format) makes the API
+      fit the reply to a JSON Schema. A schema written by hand can't hold every rule. The API
+      returns a 400 error for minimum, maximum, oneOf and minItems above 1, so a few whole
+      numbers become an enum and a wide range goes into code. It accepts minLength and maxLength
+      without enforcing them, so code counts the characters. On Claude 5.5 and earlier (every
+      version number up to 5.5, Haiku 5.5 and Fable 5.2 included), an enum value can come back
+      with other capital letters and no error, so code compares without looking at upper and
+      lower case. Later models match enum values exactly. Most SDK helpers, the PHP one
+      included, take number limits and text lengths out of the schema and check them in the app
+      instead.
+    exam_traps:
+      - "Putting minimum and maximum in a strict schema, which returns a 400 error"
+      - "Trusting maxLength, which the API accepts and doesn't enforce"
+      - "Comparing enum values letter by letter on Claude 5.5 and earlier"
+    check_goal: >
+      Learner replaces the number range in a strict tool with a list of choices, keeps the other
+      rules, and can say what the app still has to check. The check passes with or without
+      maxLength.
+    asset_ids:
+      - ccdvf_check_schema_rules
+    pinned_source_refs:
+      - "platform/structured-outputs-earlier-models#enum-value-capitalization"
+      - "platform/structured-outputs-schema-rules#unsupported-features"
+    learner:
+      title: "Put each rule where it can hold"
+      explain: |
+        **Strict schema validation** means that the API makes a reply fit your JSON Schema. You get it with `strict: true` on a tool, or with `output_config.format`.
+
+        But a schema that you write by hand can't hold every rule:
+
+        - **Number limits** (`minimum`, `maximum`), `oneOf` (one of several shapes) and `minItems` above 1 (at least two items) return a `400` error. Turn a few whole numbers into an `enum`. Check a wide range in your code.
+        - **Text length** (`minLength`, `maxLength`) is accepted, but not enforced. Your code has to count.
+        - **Choices** (`enum`) work. But Claude 5.5 and earlier can send `"Cat Condo"` for `"Cat condo"` without an error. Compare them without looking at upper and lower case.
+      try_it: "Read the notes on the finished form. Then open the broken one, repair it, and press Check my work."
+      opener: "Click through the marked lines of the finished form. Which of its rules does the API hold, and which one is still your job?"
+      starters:
+        - "Does the PHP SDK check these limits for me?"
+        - "What does the 400 error look like?"
+        - "How do I compare two texts in PHP without upper and lower case?"
+
+  - beat_id: beat_2_defensive_parsing
+    title: "Defensive parsing of a free-text reply"
+    target_concept: >
+      Defensive parsing is code that expects a messy reply and survives it. A free-text fallback
+      is plain text that comes where the code expected data, for example from an older prompt
+      with no schema. Code takes the JSON or the labeled lines out of the text, catches parse
+      errors so that one bad reply doesn't stop the job, and then checks required fields and
+      types as it does for a structured reply. A missing value stays missing. It never becomes 0
+      or an empty text. If a reply holds no data, nothing is saved. With fine-grained tool
+      streaming, a tool call can hold input that can't be parsed; the app answers it with a
+      tool_result that has is_error true. That doesn't apply to a strict tool call that was cut
+      off, which the app leaves out. The first choice is still structured outputs, so that free
+      text doesn't happen.
+    exam_traps:
+      - "Letting one reply that can't be parsed stop the whole job"
+      - "Saving JSON because it parses, without a look at its fields and types"
+      - "Filling a missing value with 0 or an empty text"
+    check_goal: >
+      Learner finds the settings that handle all five replies safely, and can say which problem
+      each safeguard stops. Don't name the settings before the learner has run the lab.
+    asset_ids:
+      - ccdvf_check_parser_lab
+    pinned_source_refs:
+      - "platform/fine-grained-tool-streaming#handling-invalid-json-in-tool-responses"
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/structured-outputs-troubleshooting#the-json-is-cut-off"
+      - "platform/structured-outputs-troubleshooting#the-stop-reason-is-schemaenforcementfailed"
+    learner:
+      title: "Get the data out of a chatty reply"
+      explain: |
+        Without a schema, Claude may put its JSON inside a friendly sentence, or send no JSON at all. Plain text that comes where you expected data is a **free-text fallback**.
+
+        **Defensive parsing** is code that expects a messy reply and survives it:
+
+        - It takes the data out of the text: the JSON in the middle, or lines such as `Nights: 3`.
+        - It catches the parse error, so one bad reply doesn't stop the others.
+        - It checks required fields and types. What is missing stays missing: never save `0` or `""` for it.
+
+        A streamed tool call can hold broken JSON too. If you can't parse it, answer with a `tool_result` that has `is_error: true`.
+      try_it: "Five replies go through your parser in one job. Pick a guess, run it, then change the settings until all five are safe."
+      opener: "Read the five replies first. What could go wrong with each one on its way to the database? Pick a guess and run it."
+      starters:
+        - "How do I catch a JSON error in PHP?"
+        - "Why is `0` worse than an empty value?"
+        - "How do I find the JSON inside a sentence?"
+
+  - beat_id: beat_3_stop_reasons
+    title: "The stop reason decides the next move"
+    target_concept: >
+      Response validation means the app's own checks before anything is saved. The first check is
+      stop_reason, before parsing. JSON in the reply is safe to read only at end_turn, and the
+      input of a strict tool call only at tool_use. At max_tokens the reply was cut off, so the
+      app sends the request again with more room, about twice the expected output, thinking
+      included. At refusal the model declined, so the app tries another model. At
+      schema_enforcement_failed, which only models later than Claude 5.5 return, the app throws
+      the reply away, doesn't run its tool calls, keeps it out of the conversation and sends the
+      same request again. If that fails too, the team checks that the prompt and the schema ask
+      for the same keys and values, then logs the case or gives it to a person. Only a finished
+      reply that fails the app's own check, such as a wrong total, gets a repair turn with the
+      exact error.
+    exam_traps:
+      - "Parsing the JSON before reading stop_reason"
+      - "Sending a repair turn after schema_enforcement_failed instead of the same request again"
+      - "Waiting for schema_enforcement_failed on Claude 5.5 or earlier, which never return it"
+      - "Raising max_tokens for a reply that had already finished"
+    check_goal: >
+      Learner picks one next move for each of four invoice replies and can say why the same move
+      doesn't fit all of them. Don't name the moves before the learner has run the lab.
+    asset_ids:
+      - ccdvf_check_stop_reason_lab
+    pinned_source_refs:
+      - "platform/fine-grained-tool-streaming#handling-invalid-json-in-tool-responses"
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/structured-outputs-troubleshooting#the-json-is-cut-off"
+      - "platform/structured-outputs-troubleshooting#the-stop-reason-is-schemaenforcementfailed"
+    learner:
+      title: "Act on the reason it stopped"
+      explain: |
+        **Response validation** means your own checks before anything is saved. Start with `stop_reason`, before you parse. Use the data only when Claude finished: `end_turn` for JSON in the reply, `tool_use` for a strict tool call.
+
+        Any other stop reason means that you can't use the data yet. You know `max_tokens` and `refusal`. There is one more: `schema_enforcement_failed`. In rare cases a reply doesn't fit your schema, and this is how the API tells you. Only models later than Claude 5.5 send it.
+
+        A finished reply can still be wrong. If it fails a check in your code, send one more message with the exact error, so that Claude can repair it. Only a finished reply gets this.
+      try_it: "Four invoice replies each need a next move. Pick a guess, run it, then change the moves until all four are right."
+      opener: "Read the four stop reasons. What does each one tell you about the reply? Pick a guess and run it."
+      starters:
+        - "What does a refusal look like in the reply?"
+        - "What if the second try fails too?"
+        - "Can a reply that fits the schema still be wrong?"
+
+  - beat_id: beat_4_final_answer_format
+    title: "A fixed shape for the last answer"
+    target_concept: >
+      An output constraint is a rule for the shape or length of the answer. A prompt that says
+      what the text should look like works better than one that lists what to avoid, and a word
+      limit still needs a count in code. One Messages API request can hold both a strict tool,
+      for the input of the app's own function, and output_config.format, for Claude's last
+      answer. Claude may call the tool first or answer with the JSON, so code checks each
+      content block's type before it reads the block. A prefill is text that the app writes at
+      the start of Claude's reply, such as an opening brace. Claude 4.6 and later return a 400
+      error for it, and no model allows it together with JSON outputs.
+    exam_traps:
+      - "Removing a strict tool because output_config.format is in the same request"
+      - "Relying on a rule in the prompt for a word limit, with no count in code"
+      - "Starting Claude's reply with an opening brace to force JSON, which returns a 400 error"
+      - "Reading the first content block as text without a look at its type"
+    check_goal: >
+      Learner chooses the change that keeps the tool, shapes the last answer and checks its
+      length, and can say what is wrong with each other option.
+    asset_ids:
+      - ccdvf_check_last_answer
+    pinned_source_refs:
+      - "platform/structured-outputs#considerations"
+      - "platform/structured-outputs#feature-compatibility"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
+      - "platform/working-with-messages#prefilling-claudes-response"
+    learner:
+      title: "Fix the shape of the last answer"
+      explain: |
+        An **output constraint** is a rule for the shape or length of the answer. Say what you want ("two sentences for the front desk"), not what you don't want ("don't chat"). Claude can miss a word limit, so count the words in code.
+
+        One request can hold a strict tool and `output_config.format`. The tool's schema shapes what goes into your function, and the format shapes Claude's last answer. A reply is a list of content blocks, so check the `type` of each one: `tool_use` or `text`.
+
+        Older advice was a **prefill**: you write the start of Claude's reply yourself, such as `{`. Claude 4.6 and later return a `400` error for it, and no model allows it with `output_config.format`.
+      try_it: "Read what is wrong with the hotel's summary, and choose the change you would make."
+      opener: "Read how the hotel's agent works today. Which part has to stay, and what is wrong with the rest?"
+      starters:
+        - "What is in a content block?"
+        - "How do I count words in PHP?"
+        - "What can I use instead of a prefill?"
+
+checked_facts:
+  - id: strict_schema_rule_limits
+    wrong_belief: "A strict schema enforces every rule in it, so a number range or a `maxLength` needs no check in code."
+    fact: "With JSON outputs (`output_config.format`) or a strict tool (`strict: true`), the API returns a `400` error for `minimum`, `maximum`, `oneOf` and `minItems` above 1, accepts `minLength` and `maxLength` without enforcing them, and on Claude 5.5 and earlier can return an `enum` value with other capital letters and no error, so code has to check ranges and text length and compare choices without looking at upper and lower case."
+    sources:
+      - "platform/structured-outputs-earlier-models#enum-value-capitalization"
+      - "platform/structured-outputs-schema-rules#unsupported-features"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules#unsupported-features"
+    steps:
+      - beat_1_schema_limits
+  - id: stop_reason_and_defensive_parsing
+    wrong_belief: "A reply with status 200 holds complete data, and any reply that fails should go back to Claude for a repair."
+    fact: "Read `stop_reason` before you parse: use JSON in the reply only at `end_turn` and a strict tool call only at `tool_use`, raise `max_tokens` after a cut-off, try another model after a `refusal`, throw the reply away and send the same request again at `schema_enforcement_failed` (only models later than Claude 5.5 return it), and answer streamed tool input that can't be parsed with a `tool_result` that has `is_error: true`."
+    sources:
+      - "platform/fine-grained-tool-streaming#handling-invalid-json-in-tool-responses"
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/structured-outputs-troubleshooting#the-json-is-cut-off"
+      - "platform/structured-outputs-troubleshooting#the-stop-reason-is-schemaenforcementfailed"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#schema-enforcement-failed"
+    steps:
+      - beat_2_defensive_parsing
+      - beat_3_stop_reasons
+  - id: strict_tool_plus_output_format
+    wrong_belief: "A request with a strict tool can't also set `output_config.format`, so you have to start Claude's last answer with `{` to get JSON."
+    fact: "One Messages API request can hold both strict tools (`strict: true`) and `output_config.format` for the final answer, so check each content block's `type` before you read it, count words in your own code, and don't prefill the reply, because Claude 4.6 and later return a `400` error for a prefill and no model allows one together with JSON outputs."
+    sources:
+      - "platform/structured-outputs#considerations"
+      - "platform/structured-outputs#feature-compatibility"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
+      - "platform/working-with-messages#prefilling-claudes-response"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs#feature-compatibility"
+    steps:
+      - beat_4_final_answer_format
