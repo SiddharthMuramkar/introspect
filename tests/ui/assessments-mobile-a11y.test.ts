@@ -737,7 +737,8 @@ describe('Slice 3 — Results Views and Attempt Route Pages', () => {
       path.resolve(process.cwd(), 'src/app/attempts/[attemptId]/page.tsx'),
       'utf8'
     );
-    expect(attemptPageSrc).toContain("redirect(attempt.returnUrl || '/course')");
+    // Ticket #220: the fallback keeps the attempt's own exam when 2+ Courses are open, and is '/course' otherwise.
+    expect(attemptPageSrc).toContain('redirect(attempt.returnUrl || fallbackCourseHref)');
   });
 });
 

@@ -43,6 +43,7 @@ import {
   CCAR_F_EXAM_FORMAT,
   CCAR_F_SECTION_17_EXCLUSIONS,
 } from '@/lib/course/blueprint';
+import { DOMAIN_THEMES } from '@/lib/course/domain-theme';
 import { EXAM_DOMAIN_PLAIN_LINES } from '@/lib/course/learner-copy';
 import {
   EXAM_GUIDE_V1_2_PDF_URL,
@@ -412,6 +413,9 @@ describe("Server-only versioned exam contracts — ('ccar-f', '1.2') verbatim ve
         title: d.title,
         weightPercent: d.weightPercent,
         plainLabel: EXAM_DOMAIN_PLAIN_LINES[d.domainId],
+        // #224: the area strip and "Scores by exam area" keep today's preset label and plain line.
+        shortLabel: DOMAIN_THEMES[d.domainId].shortLabel,
+        plainLine: EXAM_DOMAIN_PLAIN_LINES[d.domainId],
         displayOrder: d.displayOrder,
         plannedTopicCount: d.plannedTopicCount,
         taskStatementRange: d.taskStatementRange,
