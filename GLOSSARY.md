@@ -67,7 +67,7 @@ _Learner label_: Exam objective (e.g., `Exam objective 1.1`; never `TS 1.1`) for
 _Avoid_: Objective, sub-topic, learning outcome, competency, skill (avoid bare `skill` in code, database columns, and tickets because Claude Code also has skills)
 
 **Topic**:
-A cohesive concept area within an **Exam Domain** consisting of one or more **Lessons** and one or more **Topic Tests** (by default, one end-of-topic test).
+A cohesive concept area within an **Exam Domain** consisting of one or more **Lessons** and one or more **Topic Tests** (by default, one end-of-topic test). Outside Architect Foundations, a **Topic** may also teach and test **Task Statements** that belong to other **Exam Domains**; it is still listed under the one **Exam Domain** that owns it.
 _Learner label_: Topic
 _Avoid_: Chapter, unit, sub-domain
 
@@ -159,7 +159,7 @@ _Learner label_: Extra practice
 _Avoid_: Practice test, mini-quiz, exercise
 
 **Mastery**:
-A learner's tracked proficiency level per **Topic** and **Exam Domain** (`Not Started`, `Needs Review`, `Developing`, `Mastered`), computed from graded **Topic Test** answers (separate from **Mock Exam** scores, whose misses instead flag weak **Task Statements** for follow-up). Each **Exam** computes and displays its own **Mastery** separately.
+A learner's tracked proficiency level per **Topic** and **Exam Domain** (`Not Started`, `Needs Review`, `Developing`, `Mastered`), computed from graded **Topic Test** answers (separate from **Mock Exam** scores, whose misses instead flag weak **Task Statements** for follow-up). Each graded answer counts for the **Topic** whose test asked it and for the **Exam Domain** that owns the question's **Task Statement**, even when another **Exam Domain** owns that **Topic**. Each **Exam** computes and displays its own **Mastery** separately.
 _Learner label_: Not started, Needs review, Almost there, Mastered (for `Not Started`, `Needs Review`, `Developing`, `Mastered`)
 _Avoid_: Progress, score, readiness
 

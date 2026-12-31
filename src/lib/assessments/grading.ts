@@ -792,14 +792,33 @@ export async function gradeAttemptInTx(
     [ctx.pinnedContentReleaseId]
   );
 
+  // A Task Statement shared by several Topics belongs to the earliest one in `topic_study_order`
+  // (guide `display_order` when the Course has no Study Order).
   const topicTsRes = await client.query<{ topic_id: string; task_statement_id: string }>(
     `SELECT tts.topic_id, tts.task_statement_id
        FROM topic_task_statements tts
        JOIN topics t
          ON t.content_release_id = tts.content_release_id
         AND t.topic_id = tts.topic_id
+       LEFT JOIN exam_domains ed
+         ON ed.content_release_id = t.content_release_id
+        AND ed.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = ed.content_release_id
+        AND c.course_id = ed.course_id
+       LEFT JOIN LATERAL (
+         SELECT MIN(ord.ordinality)::int AS topic_study_rank
+           FROM jsonb_array_elements_text(
+             CASE
+               WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+                 THEN c.metadata_json->'topic_study_order'
+               ELSE '[]'::jsonb
+             END
+           ) WITH ORDINALITY AS ord(topic_id, ordinality)
+          WHERE BTRIM(ord.topic_id) = t.topic_id
+       ) tso ON TRUE
       WHERE tts.content_release_id = $1
-      ORDER BY t.display_order ASC, tts.display_order ASC`,
+      ORDER BY tso.topic_study_rank ASC NULLS LAST, t.display_order ASC, tts.display_order ASC`,
     [ctx.pinnedContentReleaseId]
   );
 
@@ -1311,19 +1330,29 @@ export async function gradeAttemptInTx(
         ? buildMasteryDeltaEntry(ctx.topicId, afterTopic.title, beforeTopic, afterTopic)
         : null;
 
-    const domainId = afterTopic?.domainId ?? beforeTopic?.domainId ?? null;
-    const beforeDomain = domainId ? preMastery.domainsById[domainId] ?? null : null;
-    const afterDomain = domainId ? postMastery.domainsById[domainId] ?? null : null;
-
-    const examDomainDelta =
-      domainId && beforeDomain && afterDomain
-        ? buildMasteryDeltaEntry(domainId, afterDomain.title, beforeDomain, afterDomain)
-        : null;
+    // The graded questions' Task Statements decide which Exam Domains moved, not the Topic's owner.
+    const topicDomainId = afterTopic?.domainId ?? beforeTopic?.domainId ?? null;
+    const gradedDomainIds = topicDomainId
+      ? new Set(
+          [...gradedRows]
+            .sort((a, b) => a.domainDisplayOrder - b.domainDisplayOrder)
+            .map((r) => r.domainId)
+        )
+      : [];
+    const examDomainDeltas = [...gradedDomainIds].flatMap((domainId) => {
+      const beforeDomain = preMastery.domainsById[domainId];
+      const afterDomain = postMastery.domainsById[domainId];
+      return beforeDomain && afterDomain
+        ? [buildMasteryDeltaEntry(domainId, afterDomain.title, beforeDomain, afterDomain)]
+        : [];
+    });
 
     masteryDelta = {
       appliesToMastery: true,
       topic: topicDelta,
-      examDomain: examDomainDelta,
+      examDomain:
+        examDomainDeltas.find((d) => d.id === topicDomainId) ?? examDomainDeltas[0] ?? null,
+      ...(examDomainDeltas.length > 1 ? { examDomains: examDomainDeltas } : {}),
     };
 
     await client.query(

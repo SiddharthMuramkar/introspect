@@ -70,7 +70,10 @@ export interface MasteryDeltaEntryDTO {
 export interface AttemptMasteryDeltaDTO {
   appliesToMastery: boolean;
   topic: MasteryDeltaEntryDTO | null;
+  /** The Topic's own Exam Domain when the attempt tested it, otherwise the first one it did test. */
   examDomain: MasteryDeltaEntryDTO | null;
+  /** Every Exam Domain the attempt tested, in guide order; present only when there is more than one. */
+  examDomains?: MasteryDeltaEntryDTO[];
 }
 
 export function createNotStartedMastery(requiredSlots = 0): MasterySummaryDTO {
