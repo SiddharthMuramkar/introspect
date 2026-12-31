@@ -1,7 +1,7 @@
 # Add each Topic's guide differences under its own comment, in study order.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   #stream# - id: ccdvf-diff-broken-stream
   #stream#   domain_id: ccdvf-d2
@@ -63,35 +63,35 @@ differences: []
   #errors#   doc_slug: platform/server-side-fallback
   #errors#   checked_date: "2026-12-31"
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
-  #where# - id: ccdvf-diff-mobile-surface
-  #where#   domain_id: ccdvf-d3
-  #where#   exam_objective: ccdvf-claude-code-operation
-  #where#   situation: "Working from your phone"
-  #where#   exam_guide_says: "Mobile is one surface."
-  #where#   today_says: "The phone runs no code. It steers a cloud session or, through Remote Control, your computer."
-  #where#   lesson_id: ccdvf-where-claude-code-runs
-  #where#   lesson_title: "Open Claude Code in the right place"
-  #where#   beat_id: beat_1_choose_surface
-  #where#   step_number: 1
-  #where#   doc_title: "Claude Code on mobile"
-  #where#   doc_url: https://code.claude.com/docs/en/mobile
-  #where#   doc_slug: claude-code/mobile
-  #where#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-mobile-surface
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-operation
+    situation: "Working from your phone"
+    exam_guide_says: "Mobile is one surface."
+    today_says: "The phone runs no code. It steers a cloud session or, through Remote Control, your computer."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_1_choose_surface
+    step_number: 1
+    doc_title: "Claude Code on mobile"
+    doc_url: https://code.claude.com/docs/en/mobile
+    doc_slug: claude-code/mobile
+    checked_date: "2026-12-31"
 
-  #where# - id: ccdvf-diff-claude-md-conflict
-  #where#   domain_id: ccdvf-d3
-  #where#   exam_objective: ccdvf-claude-code-operation
-  #where#   situation: "Two CLAUDE.md files disagree"
-  #where#   exam_guide_says: "CLAUDE.md files have a hierarchy and precedence."
-  #where#   today_says: "All of them load, so Claude may follow either line. Strict precedence belongs to settings files."
-  #where#   lesson_id: ccdvf-where-claude-code-runs
-  #where#   lesson_title: "Open Claude Code in the right place"
-  #where#   beat_id: beat_4_inspect_config
-  #where#   step_number: 4
-  #where#   doc_title: "How Claude remembers your project"
-  #where#   doc_url: https://code.claude.com/docs/en/memory
-  #where#   doc_slug: claude-code/memory
-  #where#   checked_date: "2026-12-31"
+  - id: ccdvf-diff-claude-md-conflict
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-operation
+    situation: "Two CLAUDE.md files disagree"
+    exam_guide_says: "CLAUDE.md files have a hierarchy and precedence."
+    today_says: "All of them load, so Claude may follow either line. Strict precedence belongs to settings files."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_4_inspect_config
+    step_number: 4
+    doc_title: "How Claude remembers your project"
+    doc_url: https://code.claude.com/docs/en/memory
+    doc_slug: claude-code/memory
+    checked_date: "2026-12-31"
 
   #team# - id: ccdvf-diff-plugin-role
   #team#   domain_id: ccdvf-d3

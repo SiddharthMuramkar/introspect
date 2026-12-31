@@ -1,0 +1,55 @@
+asset_id: ccdvf_where_runs_session_check
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Quick check: A risky second idea"
+check_id: chk_ccdvf_where_runs_session
+check_kind: single_choice
+covers_beat_id: beat_2_manage_sessions
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-code-on-the-web"
+    scope_constraint: standard
+tutor_notes: >
+  The learner picks the command that copies a closed, named session. Ask two questions for each
+  command: does Claude still know the conversation, and does the first session stay as it is? Inside
+  a running session, /branch does the same job as --fork-session. The copy made with --fork-session
+  starts without the "allow for this session" approvals, and flags such as --allowedTools, --add-dir
+  and --settings must be passed again.
+prompt_markdown: >-
+  You worked on a checkout bug in a session with the name `checkout-fix`. You pushed the work and
+  closed the terminal. Now you have a second idea, and it's risky. Claude should know the
+  conversation so far. The session `checkout-fix` must stay exactly as it is, so that you can go
+  back to it. Which command do you run?
+options:
+  - option_id: opt_k3y9s7j2
+    label: "`claude --resume checkout-fix`"
+  - option_id: opt_w5v7c6f4
+    label: "`claude --resume checkout-fix`, then `/clear`"
+  - option_id: opt_g7r7m3z4
+    label: "`claude --resume checkout-fix --fork-session`"
+  - option_id: opt_t9j6d2e7
+    label: "`claude --cloud \"Try the second idea for checkout-fix\"`"
+server_only:
+  correct_option_ids:
+    - opt_g7r7m3z4
+  per_option_rationales:
+    opt_k3y9s7j2: "Claude knows the conversation, but you go on in the same session. The risky idea becomes part of `checkout-fix`."
+    opt_w5v7c6f4: "`checkout-fix` stays safe, but `/clear` starts an empty conversation. Claude no longer knows what you tried."
+    opt_g7r7m3z4: "You get a copy with the whole conversation, and `checkout-fix` stays as it was. Pass options such as `--allowedTools`, `--add-dir` and `--settings` again. Inside a running session, `/branch` makes the copy."
+    opt_t9j6d2e7: "This starts a new session in the cloud. It gets your pushed code and this one sentence, but not the conversation. To bring a cloud session to your terminal, use `claude --teleport`."
+  explanation_summary: >-
+    `--resume` alone goes on in the same conversation. With `--fork-session`, you go on in a copy,
+    and the original stays as it was. `--cloud` starts a new session and doesn't take the
+    conversation with it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/sessions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/claude-code-on-the-web"
+      scope_constraint: standard
