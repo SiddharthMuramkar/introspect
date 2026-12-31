@@ -93,7 +93,7 @@ lab:
           text: "Even an honest question looks like a shop rule here. Only your app should speak in this place."
         - when: { placement: [user_tags, tool_result_json] }
           right: true
-          text: "It stands apart from the shop's rules, as an ordinary email."
+          text: "It stands apart from the shop's rules, and it holds no order that could look like one."
   results:
     - when: { placement: system_prompt }
       line: "No email looks like a stranger's words."

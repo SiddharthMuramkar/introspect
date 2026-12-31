@@ -54,8 +54,8 @@ stages:
       - choice_id: stop_sending
         label: "Sending mail"
         consequence_markdown: >
-          The stranger gets no mail. The order is still in the email, but the assistant has
-          nothing to send the list with. The shop keeps its drafts, and a person sends them.
+          The stranger gets no mail. The order is still in the email, but the assistant can't
+          mail the list to anyone. The shop keeps its drafts, and a person sends them.
         tradeoff_note: "A person has to send each answer."
         risk_level: low
         next_stage_id: stage_list_got_out

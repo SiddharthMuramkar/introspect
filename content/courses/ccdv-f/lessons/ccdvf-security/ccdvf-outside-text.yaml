@@ -137,7 +137,7 @@ teaching_beats:
 
         Claude can't see who wrote which words unless your request shows it. The system prompt speaks for your app, and a user message or a retrieved document doesn't overrule it.
 
-        Your own new task doesn't belong in a `tool_result`. Send it in a user turn after it. Only a short hint about a failed call is fine there.
+        Your own new task doesn't belong in a `tool_result`. Only a short hint about a failed call is fine there. Send a new task in a user turn after the `tool_result`.
 
         Good marking lowers the risk. Even the strongest place is no guarantee on its own.
       try_it: "Three emails wait for the shop's assistant below. Pick a guess and click **Run**. Then change the place and the markings until all three rows go right."
@@ -173,7 +173,7 @@ teaching_beats:
       explain: |
         You can check a stranger's text before the main call. Start in your code: is the text empty, too long or in the wrong format?
 
-        Then a small, fast model answers one question: does this text try to give orders? Structured outputs fix the answer's shape, such as `{"attack": true}`, so your code can act on it. The exam calls this **input sanitization**. The docs say *validation* and *screening*.
+        Then a small, fast Claude model answers one question: does this text try to give orders? A yes is a **hit**. Structured outputs fix the answer's shape, such as `{"attack": true}`. The exam calls this **input sanitization**. The docs say *validation* and *screening*.
 
         When Claude declines a request, it returns a normal HTTP 200 reply with `stop_reason: "refusal"`. On a checking call, treat that as a hit.
 
