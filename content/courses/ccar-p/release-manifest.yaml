@@ -26,7 +26,7 @@ lessons:
   # Position 3: ccarp-trim-an-agents-tools
   - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
   # Position 4: ccarp-check-who-is-asking
-  #check-who-is-asking# - lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
+  - lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
@@ -85,16 +85,16 @@ widget_assets:
   - assets/ccarp-connections/ccarp_trim_quiz_2_twin.yaml
   - assets/ccarp-connections/ccarp_trim_quiz_3_twin.yaml
   # ccarp-check-who-is-asking
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_request_path.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_hide_key_lab.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_person_lab.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_own_token.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_1.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_2.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_3.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_1_twin.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_2_twin.yaml
-  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_3_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_request_path.yaml
+  - assets/ccarp-connections/ccarp_asking_hide_key_lab.yaml
+  - assets/ccarp-connections/ccarp_asking_person_lab.yaml
+  - assets/ccarp-connections/ccarp_asking_own_token.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_3_twin.yaml
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

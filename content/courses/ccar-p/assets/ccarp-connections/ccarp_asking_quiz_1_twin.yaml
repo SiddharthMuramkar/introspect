@@ -1,0 +1,60 @@
+asset_id: ccarp_asking_quiz_1_twin
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Twin 1: The auction house's lost lots"
+check_id: chk_ccarp_asking_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_hide_the_key
+twin_of_asset_id: ccarp_asking_quiz_1
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is turned around: in the courier question the agent could read the key, and here
+  it can't. Ask what the agent can still do with a key that it never sees. Don't name the fix first.
+prompt_markdown: >-
+  An auction house's agent answers questions about the objects for sale. It calls the firm's catalog
+  API through a gateway, and the gateway adds the API key. In a security test, a hidden order in a
+  seller's email made the agent delete 300 objects from the catalog. Nobody saw the key. The firm
+  wants to be sure that no hidden order can empty the catalog again. What should the team change?
+options:
+  - option_id: opt_y8t3y258
+    label: "Keep the key in a place that the agent can't read"
+  - option_id: opt_c6mvvxzm
+    label: "Use a key that expires after one hour"
+  - option_id: opt_s8gtmwsn
+    label: "Block calls to every address that this job doesn't need"
+  - option_id: opt_k3tm266h
+    label: "Take away the rights that this job doesn't need"
+server_only:
+  correct_option_ids:
+    - opt_k3tm266h
+  per_option_rationales:
+    opt_y8t3y258: >-
+      It's in such a place already: the gateway adds it, and the agent never sees it. The agent could
+      use it all the same.
+    opt_c6mvvxzm: >-
+      A short life helps when somebody steals a key. Nobody stole this one: the agent used it while it
+      was good.
+    opt_s8gtmwsn: >-
+      This stops calls to a stranger's site. But the delete went to the catalog API, and that address
+      must stay open for the job.
+    opt_k3tm266h: >-
+      The agent used a key that it couldn't read. Now the catalog API itself refuses the delete, even
+      when Claude is fooled.
+  explanation_summary: >-
+    A hidden key opens everything that it's allowed to open. Answering questions needs no right to
+    delete, so the key shouldn't have it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-secure-deployment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/secure-deployment"
+      scope_constraint: standard

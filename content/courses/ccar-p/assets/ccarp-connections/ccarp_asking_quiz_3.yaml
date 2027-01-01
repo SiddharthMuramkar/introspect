@@ -1,0 +1,60 @@
+asset_id: ccarp_asking_quiz_3
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Quiz 3: The seating plan that stays closed"
+check_id: chk_ccarp_asking_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_token_for_your_server
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what a 401 says and what a 403 says. Then have the learner rule out reasons: the token hasn't
+  expired, and its scope is wide enough. What else can make a token invalid here? Don't name the line
+  of the token first.
+prompt_markdown: >-
+  A theater has two MCP servers, one for tickets and one for seating plans. An employee signs in, and
+  the theater's app gets an access token and uses it on the ticket server. That works. A minute later,
+  the app sends the same token to the other server to read a plan, and the answer is a 401. The token
+  is good for an hour, and its `scope` lists `tickets:sell` and `plans:read`. What should the app do?
+options:
+  - option_id: opt_tardst2w
+    label: "Ask the sign-in service for a token with more scope"
+  - option_id: opt_mvdka9w3
+    label: "Tell the employee that he has no right to do it"
+  - option_id: opt_tb2yk3pk
+    label: "Ask the server to use its own admin key for this call"
+  - option_id: opt_x5xzk5cg
+    label: "Ask the sign-in service for a token made for this server"
+server_only:
+  correct_option_ids:
+    - opt_x5xzk5cg
+  per_option_rationales:
+    opt_tardst2w: >-
+      The scope is wide enough: `plans:read` is what this call needs. Too little scope would give a 403,
+      not a 401.
+    opt_mvdka9w3: >-
+      That would be a 403. A 401 says nothing about his rights: it says that this server sees no valid
+      token.
+    opt_tb2yk3pk: >-
+      Then the plan opens without any proof of who is asking, and it would open for everyone else in the
+      same way.
+    opt_x5xzk5cg: >-
+      The token hasn't expired, and its scope fits. But it was made for the ticket server, so `aud` names
+      that server, and here the token isn't valid.
+  explanation_summary: >-
+    A 401 says that there is no valid token. A token that works on one server isn't valid on the next
+    one: each server needs a token with its own address in `aud`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-authorization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard
