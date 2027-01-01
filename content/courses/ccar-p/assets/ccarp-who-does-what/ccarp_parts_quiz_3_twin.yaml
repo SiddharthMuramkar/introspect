@@ -1,7 +1,7 @@
 asset_id: ccarp_parts_quiz_3_twin
 lesson_id: ccarp-who-does-each-part
 widget_kind: concept_check
-title: "Twin 3: One hour at the ski school"
+title: "Twin 3: Few free flats"
 check_id: chk_ccarp_parts_quiz_3_twin
 check_kind: single_choice
 covers_beat_id: beat_4_share_out_new_job
@@ -16,40 +16,41 @@ source_refs:
     ref_value: "anthropic-research/trustworthy-agents"
     scope_constraint: standard
 tutor_notes: >
-  Same idea as the town office, but the Learner now shares out one hour. The option with ten from each
-  group tempts, because it sounds fair. Ask what a wrong proposal does to a guest.
+  The numbers of the town office are turned around. There, harmless letters filled the day, so it helped
+  to send them out. Here, the serious letters fill it, and sending out the other ten changes almost
+  nothing. If the Learner picks that, ask how many letters are left for one person.
 prompt_markdown: >-
-  Claude works for a ski school. Each morning, it writes 180 emails about the weather. It also names
-  four guests who should leave their course because they skied dangerously. Such a guest loses a week
-  that he has paid for. Ms. Egli has one hour for all this. How should she use it?
+  A housing company has few free flats. Each day, Claude writes about 290 letters that refuse somebody a
+  flat, and about 10 answers on parking. Ms. Egli knows the rules, and she approves all 300 letters each
+  day. Five colleagues know the rules, too. Last week, three wrong refusals went out with her signature.
+  Which change gives each refusal a real check?
 options:
   - option_id: opt_z4h8s3m9
-    label: "Look at all 184 items for a few seconds each, so that a person has seen them all"
+    label: "Send the answers on parking without her, and give her time for the refusals"
   - option_id: opt_u9w5j6r2
-    label: "Read the four proposals and their reasons, and let the weather emails go out"
+    label: "Share the refusals with her colleagues, so that each person reads about 50"
   - option_id: opt_e3c7v4k8
-    label: "Read two proposals and ten weather emails, so that both groups get a check"
+    label: "Let her read 30 refusals a day with great care, and send the others out"
   - option_id: opt_a6q2x9t5
-    label: "Read the items that Claude marks as unsure, and let all the others go out"
+    label: "Have her write one line about each letter before she clicks yes"
 server_only:
   correct_option_ids:
     - opt_u9w5j6r2
   per_option_rationales:
     opt_z4h8s3m9: >
-      In a few seconds, she can't find out if a guest really skied dangerously. She has seen everything
-      and checked nothing.
+      That takes 10 letters away and leaves 290. Even if she does nothing else all day, she has less than
+      two minutes for each refusal.
     opt_u9w5j6r2: >
-      A wrong weather email does little harm. A wrong proposal costs a guest a paid week. With about 15
-      minutes for each of the four, she can look at the reasons and say no.
+      A wrong refusal costs somebody a flat, so none of them can go out unread. With six people, each one
+      has about ten minutes for a refusal. That's enough to read the reasons and to say no.
     opt_e3c7v4k8: >
-      It sounds fair, but two guests could lose their week and nobody has looked at their case. The ten
-      weather emails didn't need her.
+      These 30 get a real check. But about 260 other people get a refusal that nobody has read.
     opt_a6q2x9t5: >
-      How sure Claude is doesn't say how bad a mistake would be. A wrong proposal that it is sure about
-      would go out unread.
+      It sounds careful, but the line takes time, too. With 300 letters a day, she writes the same line
+      again and again and reads even less.
   explanation_summary: >
-    A person's hour is limited, so spend it where a mistake hurts somebody. Seeing everything for a few
-    seconds isn't a check.
+    Look at what fills the person's day. If it's work where a mistake is small, take that work away. If a
+    mistake hurts somebody in most of it, more people who know the subject have to share it.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/measuring-agent-autonomy#looking-ahead"

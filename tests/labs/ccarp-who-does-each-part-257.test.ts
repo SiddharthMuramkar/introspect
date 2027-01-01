@@ -190,7 +190,7 @@ describe('ccarp-who-does-each-part Step 4 lab (54 combinations)', () => {
     expect(dryRun.played).toHaveLength(54 + 1);
   });
 
-  it('opens with a person on all four parts: no harm, 11 days, letters signed unread', () => {
+  it('opens with a person on all four parts: no harm, 11 days, no reasons written down', () => {
     const player = newPlayer();
     expect(player.draft.settings).toEqual({
       sort: 'person',
@@ -205,7 +205,8 @@ describe('ccarp-who-does-each-part Step 4 lab (54 combinations)', () => {
     expect(run.rows.no_harm.right).toBe(true);
     expect(run.rows.fast_answer).toMatchObject({ right: false });
     expect(run.rows.fast_answer.text).toMatch(/^11 days\./);
-    expect(run.rows.explained.text).toContain('unread');
+    expect(run.rows.explained).toMatchObject({ right: false });
+    expect(run.rows.explained.text).toContain('no reasons');
   });
 
   it('gives the right rows, days, count and goal for each combination', () => {
@@ -242,7 +243,13 @@ describe('ccarp-who-does-each-part Step 4 lab (54 combinations)', () => {
       if (run.goalReached) goals.push(settings);
 
       // The box and the rows tell the same story
-      if (/unread|without reading|no time to read/.test(run.why)) expect(unread, name).toBe(true);
+      const said = [run.why, ...Object.values(run.rows).map((row) => row.text)].join(' ');
+      if (/unread|without reading|no time to read/.test(said)) {
+        expect(unread, name).toBe(true);
+        // She can only sign unread what Claude prepared for her
+        expect([plan, take], name).toContain('shared');
+      }
+      expect(/no reasons/.test(said), name).toBe(plan === 'person' && take === 'person');
       if (/she also spends days/.test(run.why)) {
         expect(sort !== 'claude' || !reminder_group.claude_reminds, name).toBe(true);
       }

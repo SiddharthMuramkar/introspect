@@ -64,9 +64,9 @@ stages:
       - choice_id: summary_only
         label: "The summary"
         consequence_markdown: >
-          Claude sums up, "She wants a better grade." It forgets the last answer. The teacher who decides
-          has the email next to the summary, sees the gap and finds the lost page. The mistake cost five
-          minutes, and Lena gets a new grade.
+          Claude sums up, "She wants a better grade." It forgets the last answer. But the teacher opens
+          the exam before she decides, and the last page is missing. She looks for it and finds it. The
+          mistake cost five minutes, and Lena gets a new grade.
         tradeoff_note: "A mistake in a summary can be found before it hurts anybody."
         risk_level: low
         next_stage_id: stage_second_decision
@@ -82,9 +82,9 @@ stages:
       - choice_id: neither_half
         label: "Nothing"
         consequence_markdown: >
-          A teacher reads all 80 emails from the first word to the last. That takes a full week. The
-          teacher finds the lost page, but Lena's new grade comes four days after the university's last
-          day.
+          A teacher reads 80 long emails between her classes, and that takes a full week. Only then can
+          she decide. She finds the lost page, but Lena's new grade comes four days after the
+          university's last day.
         tradeoff_note: "Keeping everything has a price, too: other people wait."
         risk_level: medium
         next_stage_id: stage_second_decision

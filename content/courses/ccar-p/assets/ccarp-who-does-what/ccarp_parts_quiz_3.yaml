@@ -29,16 +29,17 @@ options:
   - option_id: opt_f2m9k6w4
     label: "Ask a second person in the office to approve the 300 letters after Mr. Haas"
   - option_id: opt_y5r4c7b8
-    label: "Let Claude mark the letters that it isn't sure about, and have him read those"
+    label: "Let Claude mark the refusals that it isn't sure about, and give him time for those"
   - option_id: opt_l8v2t5q3
-    label: "Save each letter with his name and the time, so that the office can find any mistakes"
+    label: "Save each refusal with his name and the time, so that the office can find any mistakes"
 server_only:
   correct_option_ids:
     - opt_p7x3n8d5
   per_option_rationales:
     opt_p7x3n8d5: >
-      A wrong answer on opening hours costs somebody a walk. A wrong refusal can cost a family its home.
-      With 10 letters in place of 300, Mr. Haas has time to read each refusal and to change it.
+      A wrong answer on opening hours costs somebody a walk, and a second letter corrects it. A wrong
+      refusal can cost a family its home. With 10 letters in place of 300, Mr. Haas has time to read each
+      refusal and to change it.
     opt_f2m9k6w4: >
       The second person gets the same pile of 300 letters and has as little time. Two quick signatures
       aren't one real check.

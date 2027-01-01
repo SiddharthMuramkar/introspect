@@ -77,7 +77,7 @@ teaching_beats:
         - **Claude prepares, and a person decides** (*handled collaboratively*).
         - **A person does it** (*retained*).
 
-        Look twice at each part, because one part can hide two. "Check the invoice" sounds like one step. But somebody reads the invoice, and then somebody agrees to pay it. You may want a different choice for each.
+        Look twice at each part, because one part can hide two. "Handle the invoice" sounds like one step. But it can be two, and you may want a different choice for each.
       try_it: "Make the three decisions for the school below. After each one, read what a mistake does to the student."
       opener: "Before you choose, tell me in your own words what somebody has to do when a complaint comes in. How many different things is that?"
       starters:
@@ -108,7 +108,7 @@ teaching_beats:
       explain: |
         How do you choose? For each part, imagine that it goes wrong. Then ask two questions.
 
-        **Can it be undone?** By whom, and what does that cost? The exam calls this **reversibility**. You can throw away a bad draft. You can't call back an email.
+        **Can it be undone?** By whom, and what does that cost? The exam calls this **reversibility**. You can throw away a bad draft. You can't put back a tree that somebody cut down.
 
         **How bad is it, and for whom?** These are the **stakes**: what somebody can lose.
 
@@ -179,21 +179,21 @@ teaching_beats:
     learner:
       title: "Share out a whole new job"
       explain: |
-        Now share out a whole job. A sports center has three halls, and 60 clubs want to use them. Today, Ms. Ortiz does four parts:
+        Now share out a whole job. A sports center has three halls, and 60 clubs want them. Today, Ms. Ortiz does four parts:
 
         - **Sort the requests** by sport, group size and day.
         - **Make the weekly plan:** who gets a hall, and who doesn't.
         - **Take a hall away** from a club that rarely uses it.
         - **Send reminders** the day before.
 
-        She works five days a week. Each part that stays with her takes some of that time, even if Claude prepares it and she only decides.
+        She works five days a week. Each part that she keeps takes some of that time, even if Claude prepares it. The clubs get their answers when she's done.
 
         So ask about each part: can a mistake be undone, how bad is it, and who can explain it? Then look at her week as a whole.
       try_it: "Pick your guess and click Run. Then change one part at a time, until each row has a check mark."
       opener: "Today, a person does all four parts. Take them one at a time: what happens if this one goes wrong?"
       starters:
         - "How do I notice that somebody has stopped reading?"
-        - "When can I give Claude one more part?"
+        - "Which of these parts could normal code do?"
         - "Who should tell a club that the answer is no?"
 
 checked_facts:
@@ -210,7 +210,7 @@ checked_facts:
       - beat_3_name_the_person
   - id: undoing_and_harm_are_two_tests
     wrong_belief: "A decision that can be corrected later is safe for Claude alone."
-    fact: "Whether a mistake can be undone and how much harm it does are two separate tests, because Anthropic's prompting guide has a sample prompt that makes Claude ask before actions that are hard to reverse, while its Usage Policy requires a qualified reviewer where a decision can hurt a person badly, such as on credit, housing or a certificate, and makes no exception for decisions that can be corrected later."
+    fact: "Anthropic's prompting guide has a sample prompt that tells Claude to ask before actions that are hard to reverse, while its Usage Policy requires a qualified reviewer where a decision can hurt a person badly, such as on credit, housing or a certificate, and lists no exception for decisions that can be corrected later."
     sources:
       - "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
       - "anthropic-legal/aup#high-risk-ai-recommendations"

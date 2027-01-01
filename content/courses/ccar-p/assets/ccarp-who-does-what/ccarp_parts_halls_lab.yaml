@@ -15,12 +15,17 @@ source_refs:
     ref_value: "platform/managed-agents-secure-deployment"
     scope_constraint: standard
 tutor_notes: >
-  The lab opens with a person on all four parts. Before the first run, don't say that Ms. Ortiz will
-  sign letters without reading them: the run shows it. Her days of work are: sorting 2 with Claude's
-  help or 3 alone, the plan 1 or 3, taking a hall away 1 or 3, reminders 2. A club waits as many days.
-  With more than 5 days of work, she signs unread. One setting gets three check marks. "Claude
+  The lab opens with a person on all four parts. Before the first run, don't say that Ms. Ortiz
+  has too much work to keep her reasons: the run shows it. Her days of work are: sorting 2 with Claude's
+  help or 3 alone, the plan 1 or 3, taking a hall away 1 or 3, reminders 2. She answers the clubs when all
+  her parts are done, so a club waits as many days. Checking the sorting takes longer than deciding on
+  the plan, because she looks at all 60 requests again. With more than 5 days of work, she signs
+  Claude's proposals unread. If she makes the plan and takes halls away without Claude, she decides in a
+  hurry and keeps no reasons. One setting gets three check marks. "Claude
   prepares" everywhere is the tempting one: it fails on the wait, and with her reminders on top she
-  signs unread. Ask which of her parts would do little harm if it went wrong. Don't name the winning
+  signs unread. Ask which of her parts would do little harm if it went wrong. Nobody can call back a
+  reminder, but a second message corrects it on the same day. If the Learner asks why Claude sends the
+  reminders: normal code could do that, too, and the next Lesson comes to code. Don't name the winning
   settings before the Learner has found them.
 lab:
   form: guess_and_run
@@ -59,7 +64,7 @@ lab:
       ticks:
         - { id: claude_reminds, label: "Claude sends the reminders, not Ms. Ortiz", start: false }
   guess:
-    label: "How many of the three lines will get a check mark?"
+    label: "How many of the three rows will get a check mark?"
     options:
       - { id: all_three, label: "All three" }
       - { id: one_or_two, label: "One or two" }
@@ -86,7 +91,7 @@ lab:
             - { take: shared, plan: person, sort: claude, claude_reminds: false }
             - { take: shared, plan: person, sort: [shared, person] }
           right: false
-          text: "Ms. Ortiz signed unread, and a wheelchair team lost the only hall without stairs."
+          text: "She signed the proposal unread, and a wheelchair team lost the only hall without stairs."
         - when: { take: claude }
           right: false
           text: "Claude decided, and a wheelchair team lost the only hall without stairs."
@@ -95,8 +100,8 @@ lab:
       # Her days of work: sort 0, 2 or 3; plan 0, 1 or 3; take 0, 1 or 3; reminders 0 or 2.
       outcomes:
         - { when: { plan: claude, take: claude, sort: claude, claude_reminds: true }, right: true, text: "The same day. Nothing waits for her." }
-        - { when: { plan: claude, take: claude, sort: claude, claude_reminds: false }, right: true, text: "2 days. Her part of the work takes that long." }
-        - { when: { plan: claude, take: claude, sort: shared, claude_reminds: true }, right: true, text: "2 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: claude, sort: claude, claude_reminds: false }, right: true, text: "2 days. She sends the reminders first, and the answers wait." }
+        - { when: { plan: claude, take: claude, sort: shared, claude_reminds: true }, right: true, text: "2 days. She looks at all 60 requests again." }
         - { when: { plan: claude, take: claude, sort: shared, claude_reminds: false }, right: false, text: "4 days. Her part of the work takes that long." }
         - { when: { plan: claude, take: claude, sort: person, claude_reminds: true }, right: true, text: "3 days. Her part of the work takes that long." }
         - { when: { plan: claude, take: claude, sort: person, claude_reminds: false }, right: false, text: "5 days. Her part of the work takes that long." }
@@ -174,17 +179,20 @@ lab:
             - { take: shared, plan: person, sort: [shared, person] }
             - { take: person, plan: shared, sort: claude, claude_reminds: false }
             - { take: person, plan: shared, sort: [shared, person] }
-            - { take: person, plan: person }
           right: false
-          text: "Ms. Ortiz had no time, so she signed some letters unread."
+          text: "Ms. Ortiz had no time, so she signed Claude's proposals unread."
+        # Claude prepared neither no, so there is nothing to sign: always 6 days or more.
+        - when: { take: person, plan: person }
+          right: false
+          text: "Ms. Ortiz was in a hurry, so she wrote down no reasons."
   results:
     - when: { no_harm: true, fast_answer: true, explained: true }
       line: "Check marks: 3 of 3."
-      why: "Ms. Ortiz decides where a club hears no, and she has time to read each case. Claude does the sorting and the reminders alone, because a mistake there does little harm."
+      why: "Ms. Ortiz decides where a club hears no, and she has time to read each case. Claude does the sorting and the reminders alone, because a mistake there is small and easy to correct."
     # She reads each case, but the clubs wait.
     - when: { no_harm: true, fast_answer: false, explained: true, plan: shared, take: shared }
       line: "Check marks: 2 of 3."
-      why: "Ms. Ortiz can explain each no. But she also spends days on work where a mistake does little harm, and the clubs wait for her."
+      why: "Ms. Ortiz can explain each no. But she also spends days on work where a mistake is small and easy to correct, and the clubs wait for her."
     - when: { no_harm: true, fast_answer: false, explained: true, plan: person, take: shared }
       line: "Check marks: 2 of 3."
       why: "Ms. Ortiz can explain each no. But she makes the whole plan without help, and the clubs wait for her."
@@ -199,9 +207,12 @@ lab:
       line: "Check marks: 1 of 3."
       why: "Ms. Ortiz is busy with other parts. So no person looks at the plan, and it says no to some clubs each week."
     # A person at each no, but more than 5 days of work.
-    - when: { no_harm: true, fast_answer: false, explained: false, plan: [shared, person] }
+    - when: { no_harm: true, fast_answer: false, explained: false, plan: shared }
       line: "Check marks: 1 of 3."
-      why: "There is a person at each no. But Ms. Ortiz has more work than one week has days, so she signs some letters without reading."
+      why: "Claude prepares the plan, and Ms. Ortiz should decide on it. But she has more work than one week has days, so she signs the plan without reading it."
+    - when: { no_harm: true, fast_answer: false, explained: false, plan: person }
+      line: "Check marks: 1 of 3."
+      why: "Ms. Ortiz decides on each no herself. But she has more work than one week has days, so she decides in a hurry. When a club asks later, she can't say why."
     - when: { no_harm: false, take: shared }
       line: "Check marks: 0 of 3."
       why: "Claude proposed to take the hall from a team that used it twice a month. It didn't know that the other halls have stairs. Ms. Ortiz does, but she had no time to read the proposal."

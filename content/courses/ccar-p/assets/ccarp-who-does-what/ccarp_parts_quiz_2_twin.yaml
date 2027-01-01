@@ -29,7 +29,7 @@ options:
   - option_id: opt_t9b4r7n2
     label: "Claude decides alone, because the staff can correct a wrong list at noon"
   - option_id: opt_w5p6h3z8
-    label: "The manager decides alone, because the list tells people what to do"
+    label: "The manager decides alone, because a wrong list leaves one shelf half empty"
 server_only:
   correct_option_ids:
     - opt_t9b4r7n2
@@ -44,8 +44,8 @@ server_only:
       A mistake can be undone at noon, and until then one shelf is half empty. Both questions have a
       harmless answer, so Claude can do this part alone.
     opt_w5p6h3z8: >
-      The list does tell people what to do. But the worst result is a shelf with too few postcards, and
-      the staff can correct that themselves.
+      That is the whole damage: one shelf with too few postcards, for a few hours. It is too small to keep
+      Claude away from the list.
   explanation_summary: >
     "We can correct it later" is a good reason only if nobody is hurt before then. A late injection hurts
     a patient. An empty shelf doesn't.

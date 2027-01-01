@@ -12,9 +12,9 @@ source_refs:
     ref_value: "anthropic-legal/aup"
     scope_constraint: standard
 tutor_notes: >
-  One best answer for each of the 16 combinations. A promised talk needs a person, so C. Without a
-  talk, serious harm or a grade that nobody can change is enough for B, each one alone. Without all
-  three, A. Claude's 97% never changes the answer: it is what Claude says about itself. Do NOT name
+  One best answer for each of the 16 combinations. Before the promised talk, nothing is on paper, so
+  Claude has nothing to prepare: C. Without a talk, serious harm or a grade that nobody can change is
+  enough for B, each one alone. Without all three, A. Claude's 97% never changes the answer: it is what Claude says about itself. Do NOT name
   the deciding sentence or the fact to switch in the current round. Many Learners think that a grade
   that can be corrected is safe for Claude alone. If so, ask what the student has lost by then. The
   practice test matters for the rules, too: the Usage Policy asks for a qualified reviewer when a
@@ -27,14 +27,14 @@ lab:
       text: "A student says that her grade is wrong, and the school has to decide on it again."
       reply: "That's the part that we look at. It doesn't say what a mistake would do, or who has to be there."
     - id: live_talk
-      text: "The school has promised her a face-to-face talk before it decides."
+      text: "Nothing is on paper yet, so the school has promised her a face-to-face talk."
       other: "She doesn't need a talk, because all her answers are on paper."
       decides: true
-      reply: "Somebody has to sit down with her and listen. Claude can't do that for the school, so a person does this part."
+      reply: "Somebody has to sit down with her and listen. Until then, Claude has nothing to read or prepare, so a person does this part."
     - id: serious_harm
       text: "A wrong grade costs her a place at a university."
       other: "It was a practice test, so a wrong grade costs her an hour of homework."
-      reply: "That's a serious harm, so a person has to decide. But Claude could still prepare the decision, and that would be B."
+      reply: "That's a serious harm, so a person has to decide. But harm alone doesn't stop Claude from preparing the decision, and that would be B."
     - id: cant_undo
       text: "The school can change a grade later."
       other: "Once the school has sent a grade, nobody can change it."
@@ -56,10 +56,10 @@ lab:
   results:
     - when: { live_talk: start, serious_harm: start }
       best: person_does
-      why: "The school promised her a talk, and Claude can't hold it for the school. So a person does this part."
+      why: "The school promised her a talk, and Claude has nothing to prepare before it. So a person does this part."
     - when: { live_talk: start, serious_harm: other }
       best: person_does
-      why: "A wrong grade costs only an hour of homework. But the school promised her a talk, and Claude can't hold it for the school."
+      why: "A wrong grade costs only an hour of homework. But the school promised her a talk, and Claude has nothing to prepare before it."
     - when: { live_talk: other, serious_harm: start, cant_undo: start, says_97: start }
       best: claude_prepares
       why: "The school can correct a wrong grade later. But by then, her place at the university is gone. So a person decides first."

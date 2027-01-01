@@ -9,7 +9,7 @@ differences:
     exam_objective: ccarp-delegation-between-claude-and-humans
     situation: "Deciding about a person"
     exam_guide_says: "Justify the split by reversibility, stakes and accountability."
-    today_says: "In high-risk areas, a qualified person who can change the recommendation must review it. Tell the affected person AI was used."
+    today_says: "In high-risk areas, with a few exceptions, a qualified person who can change the recommendation must review it. Tell the affected person AI was used."
     lesson_id: ccarp-who-does-each-part
     lesson_title: "Decide what Claude does and what a person keeps"
     beat_id: beat_3_name_the_person
