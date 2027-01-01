@@ -34,35 +34,35 @@ differences:
     doc_slug: platform/managed-agents-migration
     checked_date: "2027-01-01"
 
-  #keep-a-long-run-small# - id: ccdvp-diff-compaction-before-editing
-  #keep-a-long-run-small#   domain_id: ccdvp-d1
-  #keep-a-long-run-small#   exam_objective: ccdvp-context-and-memory-architecture
-  #keep-a-long-run-small#   situation: "Making room in a long run"
-  #keep-a-long-run-small#   exam_guide_says: "Names compaction and editing side by side."
-  #keep-a-long-run-small#   today_says: "Compaction is the main strategy. Context editing is in beta and gives finer control."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_1_clear_the_window
-  #keep-a-long-run-small#   step_number: 1
-  #keep-a-long-run-small#   doc_title: "Context editing"
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
-  #keep-a-long-run-small#   doc_slug: platform/context-editing
-  #keep-a-long-run-small#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-compaction-before-editing
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-context-and-memory-architecture
+    situation: "Making room in a long run"
+    exam_guide_says: "Names compaction and editing side by side."
+    today_says: "Compaction is the main strategy, and context editing gives finer control. Both are in beta."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2027-01-01"
 
-  #keep-a-long-run-small# - id: ccdvp-diff-changed-prompt-error
-  #keep-a-long-run-small#   domain_id: ccdvp-d1
-  #keep-a-long-run-small#   exam_objective: ccdvp-context-and-memory-architecture
-  #keep-a-long-run-small#   situation: "Changing instructions during a run"
-  #keep-a-long-run-small#   exam_guide_says: "Make the change cache-safe."
-  #keep-a-long-run-small#   today_says: "On the newest models, an edited system prompt can also fail with a 400 error when earlier thinking is sent back."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_3_add_at_the_end
-  #keep-a-long-run-small#   step_number: 3
-  #keep-a-long-run-small#   doc_title: "Preserved thinking prefix checks"
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes
-  #keep-a-long-run-small#   doc_slug: platform/preserved-thinking-prefix-checks
-  #keep-a-long-run-small#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-changed-prompt-error
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-context-and-memory-architecture
+    situation: "Changing instructions during a run"
+    exam_guide_says: "Make the change cache-safe."
+    today_says: "On the newest models, an edited system prompt can also fail with a 400 error when earlier thinking is sent back."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_title: "Preserved thinking prefix checks"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes
+    doc_slug: platform/preserved-thinking-prefix-checks
+    checked_date: "2027-01-01"
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
