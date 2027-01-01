@@ -28,7 +28,7 @@ options:
   - option_id: opt_h3v8q5mz
     label: "In the assistant's replies, because Claude read the numbers before the hook ran"
   - option_id: opt_b7k2x9rd
-    label: "In the chat history, because each new request sends the old tool results again"
+    label: "In the chat history, because each new request sends old tool results again"
   - option_id: opt_w6n4j2tc
     label: "In the trace, because it recorded the tool's result before the hook changed it"
   - option_id: opt_p9f5s3gy
