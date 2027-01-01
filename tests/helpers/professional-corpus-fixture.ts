@@ -14,11 +14,13 @@ import { createInMemoryPineconeAdapter } from '@/lib/testing/adapters';
  * a Topic lands: the page text follows from the exam contract, its golden queries and the section
  * anchors that the Course's Lessons and widgets cite.
  */
-export type ProfessionalExamCode = 'ccar-p';
+export type ProfessionalExamCode = 'ccar-p' | 'ccdv-p';
 
 interface GuideLayout {
   /** The same namespace as in the Course's `release-manifest.yaml`. */
   readonly namespace: string;
+  /** Where section 5 starts. Section 4 is on page 3 of both guides. */
+  readonly outlinePage: number;
   readonly firstSkillPage: number;
   /** The first skill on each later page of the real guide, because guide anchors hold page numbers. */
   readonly laterPagesStartWith: readonly string[];
@@ -29,6 +31,7 @@ interface GuideLayout {
 const GUIDE_LAYOUTS: Readonly<Record<ProfessionalExamCode, GuideLayout>> = {
   'ccar-p': {
     namespace: 'ccar-p-knowledge-v1-1',
+    outlinePage: 4,
     firstSkillPage: 4,
     laterPagesStartWith: [
       'ccarp-end-to-end-architecture-evaluation',
@@ -40,6 +43,19 @@ const GUIDE_LAYOUTS: Readonly<Record<ProfessionalExamCode, GuideLayout>> = {
     ],
     samplesPage: 11,
     scoringPage: 13,
+  },
+  'ccdv-p': {
+    namespace: 'ccdv-p-knowledge-v1-0',
+    outlinePage: 3,
+    firstSkillPage: 4,
+    laterPagesStartWith: [
+      'ccdvp-context-and-memory-architecture',
+      'ccdvp-telemetry-and-instrumentation',
+      'ccdvp-llm-as-judge-engineering',
+      'ccdvp-identity-secrets-and-audit-at-scale',
+    ],
+    samplesPage: 9,
+    scoringPage: 11,
   },
 };
 
@@ -68,18 +84,18 @@ export function buildProfessionalGuideLayoutText(contract: RegisteredExamContrac
     '2. Purpose and Value of the Credential',
     'DROPPED purpose.'
   );
-  pages[layout.firstSkillPage - 2].push(
+  pages[2].push(
     '3. Intended Audience',
     'DROPPED audience.',
     '4. Exam Details at a Glance',
     'Number of items         70, of which 60 are scored and 10 are unscored items',
     'Time limit              120 minutes'
   );
-  let page = layout.firstSkillPage;
-  pages[page - 1].push(
+  pages[layout.outlinePage - 1].push(
     '5. Exam Content Outline (Blueprint)',
     'The blueprint lists the areas and their weights.'
   );
+  let page = layout.firstSkillPage;
   for (const [i, domain] of contract.examDomains.entries()) {
     const skills = contract.taskStatements.filter((ts) => ts.domainId === domain.domainId);
     if (layout.laterPagesStartWith.includes(skills[0].taskStatementId)) page += 1;
@@ -129,8 +145,8 @@ export function buildProfessionalGuideLayoutText(contract: RegisteredExamContrac
 }
 
 /**
- * Every `<doc slug>#<anchor>` that the Course's own files and Shared Lesson copies cite, whether it is
- * the `ref_value` of a source ref or a plain string in a Step's `pinned_source_refs`.
+ * Every `<doc slug>#<anchor>` that the Course's own files and Shared Lesson copies cite, as a
+ * `ref_value` or as a plain string in the `sources` of a checked fact.
  */
 async function citedSectionKeys(examCode: ProfessionalExamCode): Promise<string[]> {
   const loaded = await loadContentRelease({
@@ -138,7 +154,7 @@ async function citedSectionKeys(examCode: ProfessionalExamCode): Promise<string[
     requireApprovals: false,
   });
   const text = JSON.stringify(loaded.lessons);
-  return [...text.matchAll(/"([^"\s#]+#[^"\s]+)"/g)].map((m) => m[1]);
+  return [...text.matchAll(/"([a-z0-9-]+\/[a-z0-9.-]+#[^"\s]+)"/g)].map((m) => m[1]);
 }
 
 function buildDocMarkdown(

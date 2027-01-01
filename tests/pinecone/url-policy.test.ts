@@ -29,6 +29,7 @@ import {
   APPROVED_EXTERNAL_SOURCES,
   AUTHORED_CONTENT_FORBIDDEN_RULE,
   CCAR_P_LINK_ONLY_SOURCES,
+  EXACT_OFFICIAL_PAGES,
   EXAM_GUIDE_V1_2_PDF_URL,
   OUT_OF_SCOPE_SUBTREE_RULES,
   detectOutOfScopeSubtree,
@@ -265,6 +266,167 @@ describe('Help Center articles (support.claude.com, #232)', () => {
     expect(evaluateReferenceUrl(article, 'ccar-f')).toMatchObject({ allowed: false });
     expect(evaluateIndexedCorpusUrl(article, 'ccar-f')).toMatchObject({ allowed: false });
     expect(getDefaultCcarFContract().corpusManifest).toHaveLength(47);
+  });
+});
+
+describe('Exact pages on Anthropic sites (#256, #275)', () => {
+  const exams = ['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p', 'demo-f'];
+  // url, the exams that may use it, its Markdown version, and pages next to it
+  const pages: Array<[string, string[], string | null, string[]]> = [
+    [
+      'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+      ['ccar-p', 'ccdv-p'],
+      null,
+      [
+        'https://alignment.anthropic.com/',
+        'https://alignment.anthropic.com/2025/',
+        'https://alignment.anthropic.com/2025/another-post/',
+        'https://alignment.anthropic.com/2025/bloom-auto-evals',
+      ],
+    ],
+    [
+      'https://claude.com/docs/connectors/building',
+      ['ccdv-p'],
+      'https://claude.com/docs/connectors/building.md',
+      [
+        'https://claude.com/docs',
+        'https://claude.com/docs/connectors',
+        'https://claude.com/docs/connectors/building/index',
+        'https://claude.com/docs/connectors/building/submission',
+      ],
+    ],
+    [
+      'https://claude.com/docs/connectors/building/authentication',
+      ['ccdv-p'],
+      'https://claude.com/docs/connectors/building/authentication.md',
+      ['https://claude.com/docs/connectors/building/testing'],
+    ],
+    [
+      'https://claude.dev/blog/our-prs-doubled-every-45-days/',
+      ['ccar-p', 'ccdv-p'],
+      'https://claude.dev/blog/our-prs-doubled-every-45-days.md',
+      [
+        'https://claude.dev/',
+        'https://claude.dev/blog/',
+        'https://claude.dev/blog/another-post/',
+        'https://claude.dev/blog/our-prs-doubled-every-45-days',
+      ],
+    ],
+    [
+      'https://claude.dev/blog/unhobbling-agent-harnesses/',
+      ['ccdv-p'],
+      'https://claude.dev/blog/unhobbling-agent-harnesses.md',
+      ['https://claude.dev/blog/another-post.md'],
+    ],
+    [
+      'https://claude.dev/champion-kit/',
+      ['ccar-p'],
+      'https://claude.dev/champion-kit.md',
+      ['https://claude.dev/another-kit/', 'https://claude.dev/champion-kit'],
+    ],
+    [
+      'https://code.claude.com/docs/en/approvals',
+      ['ccar-p'],
+      null,
+      [
+        'https://code.claude.com/docs/en/approvals/',
+        'https://code.claude.com/docs/en/approvals/approvals.yaml',
+        'https://code.claude.com/docs/en/%61pprovals',
+        'https://code.claude.com/docs/fr/approvals',
+        'https://platform.claude.com/docs/en/approvals',
+      ],
+    ],
+    [
+      'https://www.anthropic.com/legal/aup',
+      ['ccar-p'],
+      null,
+      ['https://www.anthropic.com/legal', 'https://www.anthropic.com/legal/privacy'],
+    ],
+    [
+      'https://www.anthropic.com/legal/commercial-terms',
+      ['ccar-p'],
+      null,
+      ['https://www.anthropic.com/legal/consumer-terms'],
+    ],
+    [
+      'https://www.anthropic.com/news/challenges-in-red-teaming-ai-systems',
+      ['ccdv-p'],
+      null,
+      ['https://www.anthropic.com/news', 'https://www.anthropic.com/news/another-post'],
+    ],
+    [
+      'https://www.anthropic.com/news/our-framework-for-developing-safe-and-trustworthy-agents',
+      ['ccar-p'],
+      null,
+      ['https://anthropic.com/news/our-framework-for-developing-safe-and-trustworthy-agents'],
+    ],
+  ];
+  const listed = (url: string, sourceUrl: string | null): PolicyManifestEntry[] => [
+    { docSlug: 'made-up/page', sourceUrl: sourceUrl ?? url, canonicalUrl: url, kind: 'markdown' },
+  ];
+
+  it('covers every page on the list', () => {
+    expect(EXACT_OFFICIAL_PAGES.map((page) => page.url)).toEqual(pages.map(([url]) => url));
+  });
+
+  it.each(pages)('accepts %s for %j only', (url, examCodes, sourceUrl) => {
+    const manifest = listed(url, sourceUrl);
+    const fetched = sourceUrl ?? url;
+    for (const address of [url, `${url}#a-heading`, fetched]) {
+      expect(isAllowedOfficialUrl(address), address).toBe(true);
+    }
+    expect(getExternalSourceAttribution(url), 'no license line on an Anthropic page').toBeNull();
+    for (const exam of exams) {
+      const allowed = examCodes.includes(exam);
+      const options = { manifest, docSlug: 'made-up/page' };
+      for (const address of [url, `${url}#a-heading`, fetched]) {
+        expect(isAllowedReferenceUrl(address, exam), `${exam} link ${address}`).toBe(allowed);
+        expect(isAllowedIndexedCorpusUrl(address, exam, options), `${exam} index ${address}`).toBe(
+          allowed
+        );
+      }
+      // Being on the list doesn't index a page. That takes an entry in the exam's own manifest.
+      expect(isAllowedIndexedCorpusUrl(url, exam, { manifest: [] }), exam).toBe(false);
+    }
+  });
+
+  it.each(pages)('still refuses the pages next to %s', (url, _examCodes, _sourceUrl, neighbours) => {
+    const bad = [
+      ...neighbours,
+      `${url.replace(/\/$/, '')}/one-more`,
+      `${url}?utm=1`,
+      url.replace('https:', 'http:'),
+      url.replace('https://', 'https://user:pass@'),
+      url.replace(/^(https:\/\/[^/]+)/, '$1:8443'),
+      url.replace(/^(https:\/\/[^/]+)/, '$1.example.com'),
+    ];
+    for (const address of bad) {
+      expect(isAllowedOfficialUrl(address), address).toBe(false);
+      for (const exam of exams) {
+        expect(isAllowedReferenceUrl(address, exam), `${exam} link ${address}`).toBe(false);
+        expect(
+          isAllowedIndexedCorpusUrl(address, exam, { manifest: listed(address, null) }),
+          `${exam} index ${address}`
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the authored-content rule for slugs and for exam-scoped rules', () => {
+    const url = 'https://code.claude.com/docs/en/approvals';
+    const manifest = [{ ...listed(url, null)[0], docSlug: 'claude-code/approvals' }];
+    expect(
+      evaluateIndexedCorpusUrl(url, 'ccar-p', { manifest, docSlug: 'claude-code/approvals' })
+    ).toMatchObject({ allowed: false, ruleId: 'authored_content_forbidden' });
+    expect(evaluateReferenceUrl(url, 'ccdv-p')).toMatchObject({
+      allowed: false,
+      ruleId: 'authored_content_forbidden',
+    });
+    expect(
+      isAllowedOfficialUrl(url, {
+        rules: [{ ruleId: 'made_up', description: 'Made up', pattern: /\/docs\/en\/approvals$/ }],
+      })
+    ).toBe(false);
   });
 });
 
