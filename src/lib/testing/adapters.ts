@@ -207,6 +207,30 @@ export function createInMemoryPineconeAdapter(
     };
   };
 
+  // A Course has over a thousand chunks and hundreds of queries that share most of their words, so
+  // build each search text once and look for each word in it once.
+  const searchTexts = new WeakMap<RetrievedChunk, string>();
+  const matchesByTerm = new Map<string, WeakMap<RetrievedChunk, boolean>>();
+  const searchTextOf = (chunk: RetrievedChunk): string => {
+    let text = searchTexts.get(chunk);
+    if (text === undefined) {
+      text =
+        `${chunk.docTitle} ${chunk.headingPath} ${chunk.chunkText} ${chunk.symbols.join(' ')}`.toLowerCase();
+      searchTexts.set(chunk, text);
+    }
+    return text;
+  };
+  const matcherFor = (term: string) => {
+    let matches = matchesByTerm.get(term);
+    if (!matches) matchesByTerm.set(term, (matches = new WeakMap()));
+    const known = matches;
+    return (chunk: RetrievedChunk): boolean => {
+      let match = known.get(chunk);
+      if (match === undefined) known.set(chunk, (match = searchTextOf(chunk).includes(term)));
+      return match;
+    };
+  };
+
   return {
     async fetchCoreLessonSources(refs, fetchOpts) {
       const { pool, resolvedNamespace } = resolvePool(fetchOpts?.namespace);
@@ -251,10 +275,10 @@ export function createInMemoryPineconeAdapter(
       const unscopedRetryUsed = hasFilter && filtered.length < 2;
       const pool = unscopedRetryUsed ? nsPool : filtered;
 
+      const matchers = terms.map(matcherFor);
       const scored = pool
         .map((chunk) => {
-          const hay = `${chunk.docTitle} ${chunk.headingPath} ${chunk.chunkText} ${chunk.symbols.join(' ')}`.toLowerCase();
-          const hits = terms.reduce((acc, term) => (hay.includes(term) ? acc + 1 : acc), 0);
+          const hits = matchers.reduce((acc, matches) => (matches(chunk) ? acc + 1 : acc), 0);
           return { chunk, score: hits > 0 ? hits / Math.max(1, terms.length) : 0.05 };
         })
         .sort((a, b) => b.score - a.score)

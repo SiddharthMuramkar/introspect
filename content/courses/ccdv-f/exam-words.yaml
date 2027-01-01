@@ -2,6 +2,24 @@
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
 entries:
+  - id: ccdvf-word-built-in-command
+    word: "built-in command"
+    plain_sentence: "A command that comes with Claude Code, such as /context."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_4_inspect_config
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/debug-your-config
+
+  - id: ccdvf-word-distribution
+    word: "distribution"
+    plain_sentence: "Getting the plugin to the people who need it."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_4_distribute_plugin
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/plugins/publish
+
   - id: ccdvf-word-error-class
     word: "error class"
     plain_sentence: "The kind of error: rate limit, overloaded, invalid request, timeout."
@@ -19,6 +37,15 @@ entries:
     beat_id: beat_2_wait_then_stop
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/api/errors
+
+  - id: ccdvf-word-extension-mechanism
+    word: "extension mechanism"
+    plain_sentence: "The form a team habit takes: rule file, hook, skill, subagent or plugin."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_1_pick_mechanism
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/features-overview
 
   - id: ccdvf-word-fallback
     word: "fallback"
@@ -47,6 +74,24 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
 
+  - id: ccdvf-word-packaging
+    word: "packaging"
+    plain_sentence: "Putting several parts into one plugin folder."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugins/create
+
+  - id: ccdvf-word-permission-mode
+    word: "permission mode"
+    plain_sentence: "The setting for what runs without a question."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_3_permission_modes
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/permission-modes
+
   - id: ccdvf-word-rate-limit
     word: "rate limit"
     plain_sentence: "Too many requests or tokens per minute: status 429."
@@ -64,6 +109,24 @@ entries:
     beat_id: beat_4_handle_a_refusal
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+
+  - id: ccdvf-word-rules-file
+    word: "Rules file"
+    plain_sentence: "Advice in .claude/rules/ that loads for some files only."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_1_pick_mechanism
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/memory
+
+  - id: ccdvf-word-session-management
+    word: "session management"
+    plain_sentence: "Leaving, finding and copying a conversation."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_2_manage_sessions
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/sessions
 
   - id: ccdvf-word-stop-reason
     word: "stop reason"
@@ -91,6 +154,24 @@ entries:
     beat_id: beat_1_stream_events
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+
+  - id: ccdvf-word-subagent
+    word: "subagent"
+    plain_sentence: "A helper with its own file, its own tools and its own chat."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_2_subagent_file
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/sub-agents
+
+  - id: ccdvf-word-surface
+    word: "surface"
+    plain_sentence: "The place where you open Claude Code: terminal, desktop, editor, web or phone."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_1_choose_surface
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/platforms
 
   - id: ccdvf-word-system-prompt
     word: "system prompt"

@@ -207,5 +207,5 @@ describe('Checked facts in the full validator (#156)', () => {
         }
       }
     }
-  });
+  }, 120_000);
 });

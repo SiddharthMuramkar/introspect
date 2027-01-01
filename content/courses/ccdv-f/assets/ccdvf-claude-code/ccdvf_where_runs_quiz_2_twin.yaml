@@ -1,0 +1,53 @@
+asset_id: ccdvf_where_runs_quiz_2_twin
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Question 2, again: Nobody there, and only the list"
+check_id: chk_ccdvf_where_runs_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_permission_modes
+twin_of_asset_id: ccdvf_where_runs_quiz_2
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  The need is the opposite of the first question: only listed work may run, and the rest is
+  refused. Ask what each mode does with a command that is not on the list.
+prompt_markdown: >-
+  Tonight Claude works alone on your own computer, in a session that you leave open. Nobody can
+  answer a question. Your settings have allow rules for edits in `src/` and for the tests. Any other command
+  that changes something must be refused, and Claude must then go on with the job. Which
+  permission mode do you choose?
+options:
+  - option_id: opt_k9d5m2v7
+    label: "`acceptEdits`"
+  - option_id: opt_n9n3s3h2
+    label: "`auto`"
+  - option_id: opt_p9h5v7e3
+    label: "`bypassPermissions`"
+  - option_id: opt_q4c2c3g9
+    label: "`dontAsk`"
+server_only:
+  correct_option_ids:
+    - opt_q4c2c3g9
+  per_option_rationales:
+    opt_k9d5m2v7: "The edits and tests run. But for a command that isn't on the list, Claude asks and waits all night."
+    opt_n9n3s3h2: "A second model checks a command that isn't on the list. It lets many of them run, so they aren't all refused."
+    opt_p9h5v7e3: "This mode doesn't look at your allow list. Commands that aren't on it run without a question."
+    opt_q4c2c3g9: "What is on the list runs. A call that would need a question is refused at once, and Claude goes on."
+  explanation_summary: >-
+    `dontAsk` fits work with nobody there and a clear list. It runs what you allowed, and it refuses
+    the calls that would need a question. The other modes wait, let a second model decide, or run
+    the command.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/permission-modes"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
+      scope_constraint: standard

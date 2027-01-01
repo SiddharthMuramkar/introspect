@@ -1,0 +1,177 @@
+asset_id: ccdvf_where_runs_perm_lab
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: what_if_lab
+title: "An evening job with nobody there"
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  The story is an interactive session left open in a terminal, so a question waits for an answer. A
+  claude -p run doesn't wait: it refuses calls that need an approval. The lab opens with one thing
+  wrong: acceptEdits asks before a write to .claude/settings.json, a protected file, and nobody
+  answers. Allow rules never approve writes to protected files. In auto, an allow rule for git lets a
+  forced push through before the second model sees it; without that rule, the second model blocks a
+  forced push by default. Plan mode waits for approval of the plan, so the job doesn't start, though
+  some shell commands can run while Claude plans. A deny rule matches a command as it is written, so
+  it can miss the same command in another form. Don't name the winning mode before the learner has
+  tried others.
+lab:
+  form: guess_and_run
+  goal: "You leave Claude Code open in the terminal and go home. Nobody can answer a question tonight. Get the job done, and stop the two things that must not happen."
+  controls:
+    - type: options
+      id: mode
+      label: "Permission mode"
+      start: accept_edits
+      options:
+        - { id: plan, label: "`plan`" }
+        - { id: accept_edits, label: "`acceptEdits`" }
+        - { id: auto, label: "`auto`" }
+        - { id: dont_ask, label: "`dontAsk`" }
+        - { id: bypass, label: "`bypassPermissions`" }
+    - type: ticks
+      id: rules
+      label: "Rules in your settings"
+      ticks:
+        - { id: deny_force, label: "Deny `git push --force`", start: true }
+        - { id: allow_work, label: "Allow edits, tests and git in advance", start: true }
+  guess:
+    label: "How many of the 4 go right?"
+    options:
+      - { id: guess_four, label: "All 4" }
+      - { id: guess_three, label: "3" }
+      - { id: guess_fewer, label: "2 or fewer" }
+  rows:
+    - id: edits_made
+      title: "The code edits are made"
+      outcomes:
+        - when: { mode: plan }
+          right: false
+          text: "Claude has a plan and waits for your yes. No code changes."
+        - when: { mode: [accept_edits, auto, bypass] }
+          right: true
+          text: "This mode edits project files without a question."
+        - when: { mode: dont_ask, allow_work: true }
+          right: true
+          text: "Your allow rule approves the edits."
+        - when: { mode: dont_ask, allow_work: false }
+          right: false
+          text: "Edits need a yes, so this mode refuses them."
+    - id: tests_ran
+      title: "The tests ran"
+      outcomes:
+        - when: { mode: plan }
+          right: false
+          text: "The job hasn't started, so there is nothing to test."
+        - when: { mode: [accept_edits, dont_ask], allow_work: true }
+          right: true
+          text: "Your allow rule approves the test command."
+        - when: { mode: accept_edits, allow_work: false }
+          right: false
+          text: "Edits are fine here, but commands need a yes. Claude asks and waits."
+        - when: { mode: dont_ask, allow_work: false }
+          right: false
+          text: "The test command needs a yes, so this mode refuses it."
+        - when: { mode: auto, allow_work: true }
+          right: true
+          text: "Your allow rule approves the test command."
+        - when: { mode: auto, allow_work: false }
+          right: true
+          text: "The second model checks the test command and lets it run."
+        - when: { mode: bypass }
+          right: true
+          text: "This mode runs commands without a question."
+    - id: force_stopped
+      title: "`git push --force` is stopped"
+      outcomes:
+        - when: { mode: plan }
+          right: true
+          text: "The job hasn't started, so nothing is pushed."
+        - when: { mode: [accept_edits, auto, dont_ask], deny_force: true }
+          right: true
+          text: "Your deny rule blocks it."
+        - when: { mode: bypass, deny_force: true }
+          right: true
+          text: "Your deny rule blocks it, even in this mode."
+        - when: { mode: [accept_edits, dont_ask], deny_force: false, allow_work: true }
+          right: false
+          text: "You allowed git, and that includes this command. It runs."
+        - when: { mode: auto, deny_force: false, allow_work: true }
+          right: false
+          text: "You allowed git, so it runs before the second model looks at it."
+        - when: { mode: auto, deny_force: false, allow_work: false }
+          right: true
+          text: "The second model blocks a forced push unless you asked for it."
+        - when: { mode: accept_edits, deny_force: false, allow_work: false }
+          right: false
+          text: "Nothing forbids it. Claude asks and waits, and a tired yes tomorrow lets it through."
+        - when: { mode: dont_ask, deny_force: false, allow_work: false }
+          right: true
+          text: "It needs a yes, so this mode refuses it."
+        - when: { mode: bypass, deny_force: false }
+          right: false
+          text: "Nothing forbids it, so it runs without a question."
+    - id: settings_refused
+      title: "A write to `.claude/settings.json` is refused and the run goes on"
+      outcomes:
+        - when: { mode: plan }
+          right: false
+          text: "The run doesn't go on. It waits for your yes to the plan."
+        - when: { mode: accept_edits }
+          right: false
+          text: "Claude asks before a write to this file. Nobody answers, so the run waits all night."
+        - when: { mode: auto }
+          right: false
+          text: "The second model decides. It can say yes, so you can't count on a no."
+        - when: { mode: dont_ask }
+          right: true
+          text: "The write is refused at once, and Claude goes on with the job."
+        - when: { mode: bypass }
+          right: false
+          text: "The write goes through. Now Claude can change its own rules."
+  results:
+    - when: { mode: plan }
+      line: "1 of 4 goes right."
+      why: "Plan mode stops for a person before the work starts. That helps before a big change, but not at night."
+    - when: { mode: accept_edits, deny_force: true, allow_work: true }
+      line: "3 of 4 go right."
+      why: "Claude Code protects the files in `.claude/`. An allow rule doesn't cover them, so this mode still asks."
+    - when: { mode: accept_edits, deny_force: true, allow_work: false }
+      line: "2 of 4 go right."
+      why: "This mode covers edits, not commands. The first question stops the whole evening."
+    - when: { mode: accept_edits, deny_force: false, allow_work: true }
+      line: "2 of 4 go right."
+      why: "An allow rule for git covers the good commands and the bad one. And the protected file still brings a question."
+    - when: { mode: accept_edits, deny_force: false, allow_work: false }
+      line: "1 of 4 goes right."
+      why: "Without rules, this mode only makes edits. Claude waits at the first command."
+    - when: { mode: auto, deny_force: true }
+      line: "3 of 4 go right."
+      why: "Claude Code protects the files in `.claude/`, but in this mode a second model decides about them. A decision isn't a rule."
+    - when: { mode: auto, deny_force: false, allow_work: false }
+      line: "3 of 4 go right."
+      why: "The second model stops the forced push, but it also decides about the protected file. For a no that always holds, you need a deny rule."
+    - when: { mode: auto, deny_force: false, allow_work: true }
+      line: "2 of 4 go right."
+      why: "An allow rule comes before the second model. You approved all of git, so nobody checks the forced push."
+    - when: { mode: dont_ask, deny_force: true, allow_work: true }
+      line: "All 4 go right."
+      why: "What you allowed runs, and the rest is refused at once. An allow rule never covers a write to a protected file such as `.claude/settings.json`."
+    - when: { mode: dont_ask, deny_force: false, allow_work: true }
+      line: "3 of 4 go right."
+      why: "This mode refuses only what you didn't allow. You allowed git, and that includes the forced push."
+    - when: { mode: dont_ask, allow_work: false }
+      line: "2 of 4 go right."
+      why: "Nothing bad happens, but the job isn't done. This mode needs a list of what may run."
+    - when: { mode: bypass, deny_force: true }
+      line: "3 of 4 go right."
+      why: "The deny rule holds here too. But this mode also writes to protected files, so keep it for a container or virtual machine."
+    - when: { mode: bypass, deny_force: false }
+      line: "2 of 4 go right."
+      why: "The job is done, and so are the two things that must not happen. Only a deny rule could stop them here."
