@@ -1,0 +1,141 @@
+asset_id: ccdvf_effort_max_tokens_lab
+lesson_id: ccdvf-effort-and-limits
+widget_kind: what_if_lab
+title: "Two questions at the tax office"
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Do not name the winning settings before the learner has run the lab. All token numbers are
+  invented examples. Both requests send the same max_tokens. Thinking comes first and can use the
+  whole limit, which leaves an empty page. The two pages need different fixes: one question
+  didn't need the thinking, and the other one did. A page that ends with end_turn is finished,
+  but it can still miss something. After the learner reaches the goal, ask whether a high
+  max_tokens is billed by itself (it isn't: only the tokens Claude writes are).
+lab:
+  form: guess_and_run
+  goal: "Give both people a complete and correct page, and don't pay for thinking that a question doesn't need."
+  controls:
+    - type: options
+      id: easy_effort
+      label: "Effort for the easy question"
+      start: high
+      options:
+        - { id: low, label: "`low`" }
+        - { id: medium, label: "`medium`" }
+        - { id: high, label: "`high`" }
+    - type: options
+      id: hard_effort
+      label: "Effort for the hard question"
+      start: high
+      options:
+        - { id: low, label: "`low`" }
+        - { id: medium, label: "`medium`" }
+        - { id: high, label: "`high`" }
+    - type: options
+      id: max_tokens
+      label: "`max_tokens` for both"
+      start: small
+      options:
+        - { id: small, label: "Small: 1,000" }
+        - { id: medium, label: "Medium: 4,000" }
+        - { id: large, label: "Large: 16,000" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both_good, label: "Both pages are good" }
+      - { id: one_good, label: "Only one page is good" }
+      - { id: none_good, label: "Neither page is good" }
+  rows:
+    - id: easy_page
+      title: "Easy: \"Which form do I use to change my address?\""
+      detail: "Token numbers are invented examples."
+      outcomes:
+        - when: { easy_effort: low }
+          right: true
+          text: "No thinking, 60 answer tokens, `stop_reason: end_turn`. The page names the right form."
+        - when: { easy_effort: medium }
+          right: false
+          text: "400 thinking tokens, 60 answer tokens, `stop_reason: end_turn`. The page is right, but this question didn't need the thinking."
+        - when: { easy_effort: high, max_tokens: small }
+          right: false
+          text: "1,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is empty."
+        - when: { easy_effort: high, max_tokens: [medium, large] }
+          right: false
+          text: "1,200 thinking tokens, 60 answer tokens, `stop_reason: end_turn`. The page is right, but this question didn't need the thinking."
+    - id: hard_page
+      title: "Hard: \"I moved abroad in June and rent out my flat. What do I owe?\""
+      detail: "Token numbers are invented examples."
+      outcomes:
+        - when: { hard_effort: low }
+          right: false
+          text: "200 thinking tokens, 500 answer tokens, `stop_reason: end_turn`. The page is finished, but it forgets the rent."
+        - when: { hard_effort: medium, max_tokens: small }
+          right: false
+          text: "1,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is empty."
+        - when: { hard_effort: medium, max_tokens: [medium, large] }
+          right: false
+          text: "2,000 thinking tokens, 800 answer tokens, `stop_reason: end_turn`. The page is finished, but it forgets the tax already paid abroad."
+        - when: { hard_effort: high, max_tokens: small }
+          right: false
+          text: "1,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is empty."
+        - when: { hard_effort: high, max_tokens: medium }
+          right: false
+          text: "4,000 thinking tokens, no answer tokens, `stop_reason: max_tokens`. The page is empty."
+        - when: { hard_effort: high, max_tokens: large }
+          right: true
+          text: "6,000 thinking tokens, 900 answer tokens, `stop_reason: end_turn`. The page covers the move, the rent and the tax already paid abroad."
+  results:
+    - when: { easy_effort: high, hard_effort: [medium, high], max_tokens: small }
+      line: "Neither page is good."
+      why: "Claude thinks first and answers second. For both questions, the thinking used the whole limit, so neither answer began."
+    - when: { easy_effort: high, hard_effort: low, max_tokens: small }
+      line: "Neither page is good."
+      why: "For the easy question, thinking used the whole limit. For the hard one, Claude thought too little and missed something."
+    - when: { easy_effort: low, hard_effort: low }
+      line: "Only one page is good."
+      why: "The easy question needed no thinking. The hard page had room to go on, but Claude had already finished, so what it lacked was thinking."
+    - when: { easy_effort: low, hard_effort: [medium, high], max_tokens: small }
+      line: "Only one page is good."
+      why: "The easy answer fits easily without thinking. For the hard question, thinking used the whole limit, so the answer never began."
+    - when: { easy_effort: low, hard_effort: medium, max_tokens: [medium, large] }
+      line: "Only one page is good."
+      why: "Both answers fit. The hard question needed more thinking than it got, and more room alone doesn't change that."
+    - when: { easy_effort: low, hard_effort: high, max_tokens: medium }
+      line: "Only one page is good."
+      why: "The easy question is fine. For the hard one, thinking used all 4,000 tokens before the answer began."
+    - when: { easy_effort: low, hard_effort: high, max_tokens: large }
+      line: "Both pages are good."
+      why: "The easy question skips thinking that it didn't need. The hard one gets the thinking it needs, and room for the answer after it."
+      note: "A high limit isn't billed by itself: you pay for the tokens Claude writes."
+    - when: { easy_effort: medium, hard_effort: low }
+      line: "Neither page is good."
+      why: "The effort went to the wrong question: the easy question got more thinking than it needs, and the hard one got too little."
+    - when: { easy_effort: high, hard_effort: low, max_tokens: [medium, large] }
+      line: "Neither page is good."
+      why: "The effort went to the wrong question: the easy question got more thinking than it needs, and the hard one got too little."
+    - when: { easy_effort: medium, hard_effort: [medium, high], max_tokens: small }
+      line: "Neither page is good."
+      why: "The easy answer fits, but it paid for thinking that it didn't need. For the hard question, thinking used the whole limit."
+    - when: { easy_effort: [medium, high], hard_effort: medium, max_tokens: [medium, large] }
+      line: "Neither page is good."
+      why: "Both answers fit. The easy question paid for thinking that it didn't need, and the hard one needed more than it got."
+    - when: { easy_effort: [medium, high], hard_effort: high, max_tokens: medium }
+      line: "Neither page is good."
+      why: "The easy question paid for thinking that it didn't need. For the hard one, thinking used all 4,000 tokens before the answer began."
+    - when: { easy_effort: [medium, high], hard_effort: high, max_tokens: large }
+      line: "Only one page is good."
+      why: "The hard question has room for its thinking and its answer. The easy one still paid for thinking that it didn't need."

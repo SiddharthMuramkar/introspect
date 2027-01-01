@@ -1,0 +1,52 @@
+asset_id: ccdvf_model_quiz_1
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Quiz 1: The Planetarium's Star Guide"
+check_id: chk_ccdvf_model_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_rule_out_limits
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+tutor_notes: >
+  A new no-storage rule is a binding constraint. It removes Opus 5.6 and Fable 5.2 whatever their
+  score is, and neither the prompt nor the effort level can change data retention.
+prompt_markdown: >-
+  A planetarium tests models for an app that answers visitors' questions about stars. Opus 5.6
+  gives the best answers. All four models are fast and cheap enough. Then a new rule arrives:
+  nobody may store the visitors' questions. The planetarium signs a zero data retention
+  agreement, but it doesn't qualify to use every model under it. What should the team do?
+options:
+  - option_id: opt_v5k8t2qm
+    label: 'Keep Opus 5.6, and write "never store anything" in the system prompt'
+  - option_id: opt_b3n7y4xe
+    label: "Move up to Fable 5.2, since a stronger model follows strict rules better"
+  - option_id: opt_r9d2h6wc
+    label: "Go back to the test, and compare the scores of Sonnet 5.6 and Haiku 5.5"
+  - option_id: opt_j4z8p3fu
+    label: "Keep Opus 5.6, and lower its effort level so that there is less text to store"
+server_only:
+  correct_option_ids:
+    - opt_r9d2h6wc
+  per_option_rationales:
+    opt_v5k8t2qm: "A prompt changes what Claude writes. It doesn't change what is stored, so the API refuses requests to Opus 5.6 here."
+    opt_b3n7y4xe: "Fable 5.2 has the same rule as Opus 5.6: it needs 30 days of storage. A stronger model can't change that."
+    opt_r9d2h6wc: "The new rule removes Opus 5.6 and Fable 5.2, because both need 30 days of storage. Sonnet 5.6 and Haiku 5.5 are left, and the test decides between them."
+    opt_j4z8p3fu: "Less effort means less text, but the 30 days stay. The rule is about storing anything, not about how much."
+  explanation_summary: >
+    A stored-data rule is a binding constraint: it removes a model whatever its score is. Opus 5.6
+    and Fable 5.2 need 30 days of storage unless the company qualifies to use them without. So
+    apply the limit first, then compare the models that are left.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard

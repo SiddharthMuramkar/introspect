@@ -1,0 +1,58 @@
+asset_id: ccdvf_effort_quiz_2_twin
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Twin 2: Night shifts that break the rules"
+check_id: chk_ccdvf_effort_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_effort_levels
+twin_of_asset_id: ccdvf_effort_quiz_2
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+tutor_notes: >-
+  In the museum question the content was right and the length was wrong. Here, ask what is
+  wrong and what is fine. Let the learner compare the tokens used with the limit before they
+  rule out an option.
+prompt_markdown: >-
+  A hospital asks Claude to check a monthly work plan against 12 rules about rest between
+  shifts. The request sends `effort: "low"` and `max_tokens: 8000`. The report has the
+  length that the prompt asks for, uses 500 tokens and ends with `stop_reason: "end_turn"`.
+  It misses two nurses who go from a night shift straight to a morning shift. What should
+  the team change first?
+options:
+  - option_id: opt_m8t3k6zc
+    label: "Ask in the prompt for a report with twice as many words about the plan"
+  - option_id: opt_w5f9q2dn
+    label: "Raise the effort level, and check if the two nurses are now in the report"
+  - option_id: opt_h2v7j4rx
+    label: "Raise `max_tokens` to 16,000"
+  - option_id: opt_p6s8b3gy
+    label: "Set `budget_tokens` to 8,000, so that Claude has to think for a fixed number of tokens before it answers"
+server_only:
+  correct_option_ids:
+    - opt_w5f9q2dn
+  per_option_rationales:
+    opt_m8t3k6zc: "More words describe the plan at greater length. They don't make Claude compare more shifts with the rules."
+    opt_w5f9q2dn: "Checking 12 rules against a month of shifts is hard work, and `low` tells Claude to do little of it. The length was never the fault."
+    opt_h2v7j4rx: "Claude used 500 of 8,000 tokens and stopped because it had finished. It didn't run out of room."
+    opt_p6s8b3gy: "Newer models refuse this field with status 400. Even on older ones it was a limit, not an order to think that long."
+  explanation_summary: "A finished reply that misses things is shallow, so raise the effort. Use the prompt when only the length is wrong, and `max_tokens` when the reply was cut off."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-configuration"
+      scope_constraint: standard

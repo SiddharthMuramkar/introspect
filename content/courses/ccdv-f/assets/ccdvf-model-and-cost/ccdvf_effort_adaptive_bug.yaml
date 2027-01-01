@@ -1,0 +1,60 @@
+asset_id: ccdvf_effort_adaptive_bug
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Spot the bug: a request from an old blog post"
+check_id: chk_ccdvf_effort_adaptive_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_1_adaptive_thinking
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+tutor_notes: >
+  The request was written for an older model, and only the model name was changed. Don't point
+  at a line before the learner answers. Ask what each line does, and which of them the Step
+  describes as the older way. Afterwards, separate the three ideas in the wrong options: how
+  large max_tokens is, whether Claude thinks at all, and whether the thinking is shown.
+prompt_markdown: >-
+  Marta copies the request above from an old blog post and changes only the model name, to a
+  newer model. The API sends back status 400 and no answer. Which part of the request causes
+  the error?
+code_language: json
+code_snippet: |
+  {
+    "model": "claude-opus-5-6",
+    "max_tokens": 16000,
+    "thinking": { "type": "enabled", "budget_tokens": 8000 },
+    "messages": [
+      { "role": "user", "content": "What does PDF stand for?" }
+    ]
+  }
+options:
+  - option_id: opt_w4k8r2nz
+    label: "`max_tokens` is twice as large as `budget_tokens`, and the two numbers have to be the same"
+  - option_id: opt_h7c3v9qe
+    label: "The `thinking` line sets a fixed limit, and this model no longer accepts one"
+  - option_id: opt_m2x6t5bj
+    label: "The question is so easy that Claude doesn't need to think, and a reply without a thinking block is an error"
+  - option_id: opt_p9d4y8sf
+    label: "The request doesn't ask to see the thinking, so it can't be billed"
+server_only:
+  correct_option_ids:
+    - opt_h7c3v9qe
+  per_option_rationales:
+    opt_w4k8r2nz: "The two numbers don't have to match. `max_tokens` holds the thinking and the answer together, so it has to be larger than the thinking alone. 16,000 is fine here."
+    opt_h7c3v9qe: "From Claude 4.7 on, `type: \"enabled\"` with `budget_tokens` returns status 400. Send `thinking: { type: \"adaptive\" }`, or leave the line out on this model, and use the effort level to steer how much Claude thinks."
+    opt_m2x6t5bj: "Claude may well skip thinking here. That gives a normal reply with an answer and no thinking block, not an error."
+    opt_p9d4y8sf: "Showing the thinking is a separate choice. The newest models leave its text out by default, and you still pay for it as output tokens."
+  explanation_summary: "The request sets a fixed limit with `budget_tokens`, which models from Claude 4.7 on refuse. Adaptive thinking takes its place: Claude decides if it thinks, so an easy question may bring no thinking block. When Claude does think, you pay for it as output, shown or not."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-configuration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-troubleshooting"
+      scope_constraint: standard

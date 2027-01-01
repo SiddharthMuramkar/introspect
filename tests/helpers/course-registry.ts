@@ -106,6 +106,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-what-reaches-claude',
   // Topic 9: ccdvf-production, position 5
   'ccdvf-pin-versions',
+  // Topic 10: ccdvf-model-and-cost, position 1
+  'ccdvf-effort-and-limits',
+  // Topic 10: ccdvf-model-and-cost, position 2
+  'ccdvf-choose-a-model',
+  // Topic 10: ccdvf-model-and-cost, position 3
+  'ccdvf-find-the-cost',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

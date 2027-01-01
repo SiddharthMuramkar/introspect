@@ -2,6 +2,15 @@
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
 entries:
+  - id: ccdvf-adaptive-thinking
+    word: "adaptive thinking"
+    plain_sentence: "Claude decides for each request if it thinks first."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_1_adaptive_thinking
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+
   - id: ccdvf-word-agentic-architecture
     word: "agentic architecture"
     plain_sentence: "Claude decides the next step."
@@ -47,6 +56,15 @@ entries:
     step_number: 4
     doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
 
+  - id: ccdvf-batch-processing
+    word: "batch processing"
+    plain_sentence: "Many requests at a lower price, with a later answer."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_2_fix_biggest_line
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/pricing
+
   - id: ccdvf-word-behavioral-check
     word: "behavioral check"
     plain_sentence: "A check of what the app did, not of what it said."
@@ -55,6 +73,15 @@ entries:
     beat_id: beat_3_who_marks
     step_number: 3
     doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "A limit that rules a model out, whatever else is good."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_2_rule_out_limits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
   - id: ccdvf-word-breakpoint
     word: "breakpoint"
@@ -146,6 +173,24 @@ entries:
     step_number: 4
     doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
 
+  - id: ccdvf-cost-driver
+    word: "cost driver"
+    plain_sentence: "The line of the bill that costs most."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_1_read_bill_lines
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api
+
+  - id: ccdvf-cost-per-finished-task
+    word: "cost per finished task"
+    plain_sentence: "All tries added up, divided by the jobs that worked."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_3_cost_per_finished_job
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
   - id: ccdvf-word-custom-tool
     word: "custom tool"
     plain_sentence: "A function of your own app that Claude can ask for."
@@ -190,6 +235,15 @@ entries:
     beat_id: beat_4_distribute_plugin
     step_number: 4
     doc_url: https://code.claude.com/docs/en/plugins/publish
+
+  - id: ccdvf-effort-level
+    word: "effort level"
+    plain_sentence: "The setting for how much work Claude puts in."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_2_effort_levels
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
 
   - id: ccdvf-word-error-class
     word: "error class"
@@ -380,6 +434,24 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
 
+  - id: ccdvf-justify-the-selection
+    word: "justify the selection"
+    plain_sentence: "Say why this one passes and why each other one fails."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_4_defend_model_choice
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  - id: ccdvf-latency
+    word: "latency"
+    plain_sentence: "How long the reader waits."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_2_rule_out_limits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+
   - id: ccdvf-word-llm-as-judge
     word: "LLM-as-judge"
     plain_sentence: "Claude marks answers by a clear list of questions."
@@ -424,6 +496,24 @@ entries:
     beat_id: beat_1_request_fields
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-model-options
+    word: "model options"
+    plain_sentence: "The settings that change how Claude answers."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_4_symptom_to_setting
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+
+  - id: ccdvf-model-tier
+    word: "model tier"
+    plain_sentence: "A class of models: Haiku, Sonnet, Opus, Fable."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_1_model_tier_roles
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
   - id: ccdvf-word-model-version-pinning
     word: "model version pinning"
@@ -514,6 +604,15 @@ entries:
     beat_id: beat_2_prompt_version
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/managed-agents/agent-setup
+
+  - id: ccdvf-quantify-the-impact
+    word: "quantify the impact"
+    plain_sentence: "Work out the saving before you build it."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_4_work_out_saving
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/pricing
 
   - id: ccdvf-word-rate-limit
     word: "rate limit"
@@ -775,6 +874,24 @@ entries:
     beat_id: beat_2_terminal_event
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+
+  - id: ccdvf-token-budget
+    word: "token budget"
+    plain_sentence: "How many tokens a run may use."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_3_long_run_budget
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+
+  - id: ccdvf-tokens
+    word: "tokens"
+    plain_sentence: "The pieces of text you pay for, thinking included."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_3_room_for_thinking
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking
 
   - id: ccdvf-word-tool-description
     word: "tool description"

@@ -1,0 +1,223 @@
+asset_id: ccdvf_model_defend_choice_lab
+lesson_id: ccdvf-choose-a-model
+widget_kind: what_if_lab
+title: "Choose a model for the parcel app"
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  All scores, seconds and costs are made-up examples. The token part uses the December 2026 list
+  prices with 2,000 input tokens and 100, 300 or 900 output tokens (thinking included) for `low`,
+  `medium` and `high`. Each wrong answer adds one $2 call to staff, shared over 200 answers. Only
+  one setting keeps all four limits. Before the learner finds it, don't name it: ask which row
+  fails and which of the two controls can change that row. Effort changes the score, the speed and
+  the cost. It never changes the storage rule.
+lab:
+  form: guess_and_run
+  goal: "Keep all four limits. (All numbers are examples.)"
+  controls:
+    - type: options
+      id: model
+      label: "Model"
+      one_row: true
+      start: fable
+      options:
+        - { id: haiku, label: "Haiku" }
+        - { id: sonnet, label: "Sonnet" }
+        - { id: opus, label: "Opus" }
+        - { id: fable, label: "Fable" }
+    - type: options
+      id: effort
+      label: "Effort level"
+      one_row: true
+      start: high
+      options:
+        - { id: low, label: "`low`" }
+        - { id: medium, label: "`medium`" }
+        - { id: high, label: "`high`" }
+  guess:
+    label: "How many of the four limits will hold?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: three, label: "Three" }
+      - { id: two_or_fewer, label: "Two or fewer" }
+  rows:
+    - id: score
+      title: "Right answers in the test"
+      detail: "Limit: at least 190 of 200 cases, and 16 of the 20 hard ones, such as a lost parcel."
+      outcomes:
+        - when: { model: haiku, effort: low }
+          right: false
+          text: "172 of 200 right, and 5 of the 20 hard ones."
+        - when: { model: haiku, effort: medium }
+          right: false
+          text: "183 of 200 right, and 8 of the 20 hard ones."
+        - when: { model: haiku, effort: high }
+          right: false
+          text: "190 of 200 right, and 11 of the 20 hard ones."
+        - when: { model: sonnet, effort: low }
+          right: false
+          text: "189 of 200 right, and 12 of the 20 hard ones."
+        - when: { model: sonnet, effort: medium }
+          right: true
+          text: "196 of 200 right, and 17 of the 20 hard ones."
+        - when: { model: sonnet, effort: high }
+          right: true
+          text: "198 of 200 right, and 18 of the 20 hard ones."
+        - when: { model: opus, effort: low }
+          right: true
+          text: "195 of 200 right, and 16 of the 20 hard ones."
+        - when: { model: opus, effort: medium }
+          right: true
+          text: "197 of 200 right, and 17 of the 20 hard ones."
+        - when: { model: opus, effort: high }
+          right: true
+          text: "198 of 200 right, and 18 of the 20 hard ones."
+        - when: { model: fable, effort: low }
+          right: true
+          text: "197 of 200 right, and 18 of the 20 hard ones."
+        - when: { model: fable, effort: medium }
+          right: true
+          text: "198 of 200 right, and 18 of the 20 hard ones."
+        - when: { model: fable, effort: high }
+          right: true
+          text: "199 of 200 right, and 19 of the 20 hard ones."
+    - id: speed
+      title: "Slowest reply"
+      detail: "Limit: the whole reply within 2 seconds."
+      outcomes:
+        - when: { model: haiku, effort: low }
+          right: true
+          text: "0.7 seconds."
+        - when: { model: haiku, effort: medium }
+          right: true
+          text: "0.9 seconds."
+        - when: { model: haiku, effort: high }
+          right: true
+          text: "1.4 seconds."
+        - when: { model: sonnet, effort: low }
+          right: true
+          text: "1.1 seconds."
+        - when: { model: sonnet, effort: medium }
+          right: true
+          text: "1.7 seconds."
+        - when: { model: sonnet, effort: high }
+          right: false
+          text: "2.8 seconds."
+        - when: { model: opus, effort: low }
+          right: true
+          text: "1.9 seconds."
+        - when: { model: opus, effort: medium }
+          right: false
+          text: "2.7 seconds."
+        - when: { model: opus, effort: high }
+          right: false
+          text: "4.1 seconds."
+        - when: { model: fable, effort: low }
+          right: false
+          text: "2.3 seconds."
+        - when: { model: fable, effort: medium }
+          right: false
+          text: "3.4 seconds."
+        - when: { model: fable, effort: high }
+          right: false
+          text: "5.2 seconds."
+    - id: cost
+      title: "Cost per finished answer"
+      detail: "Limit: $0.08. After a wrong answer, a person finishes the job in a $2 call. All 200 answers share the cost of the calls."
+      outcomes:
+        - when: { model: haiku, effort: low }
+          right: false
+          text: "$0.280: less than $0.001 for tokens, plus $0.28 as the share of 28 calls."
+        - when: { model: haiku, effort: medium }
+          right: false
+          text: "$0.170: less than $0.001 for tokens, plus $0.17 as the share of 17 calls."
+        - when: { model: haiku, effort: high }
+          right: false
+          text: "$0.101: less than $0.001 for tokens, plus $0.10 as the share of 10 calls."
+        - when: { model: sonnet, effort: low }
+          right: false
+          text: "$0.115: $0.005 for tokens, plus $0.11 as the share of 11 calls."
+        - when: { model: sonnet, effort: medium }
+          right: true
+          text: "$0.047: $0.007 for tokens, plus $0.04 as the share of 4 calls."
+        - when: { model: sonnet, effort: high }
+          right: true
+          text: "$0.033: $0.013 for tokens, plus $0.02 as the share of 2 calls."
+        - when: { model: opus, effort: low }
+          right: true
+          text: "$0.060: $0.010 for tokens, plus $0.05 as the share of 5 calls."
+        - when: { model: opus, effort: medium }
+          right: true
+          text: "$0.044: $0.014 for tokens, plus $0.03 as the share of 3 calls."
+        - when: { model: opus, effort: high }
+          right: true
+          text: "$0.046: $0.026 for tokens, plus $0.02 as the share of 2 calls."
+        - when: { model: fable, effort: low }
+          right: true
+          text: "$0.050: $0.020 for tokens, plus $0.03 as the share of 3 calls."
+        - when: { model: fable, effort: medium }
+          right: true
+          text: "$0.048: $0.028 for tokens, plus $0.02 as the share of 2 calls."
+        - when: { model: fable, effort: high }
+          right: true
+          text: "$0.062: $0.052 for tokens, plus $0.01 as the share of 1 call."
+    - id: storage
+      title: "Stored questions"
+      detail: "Limit: nothing may be stored. The company has a zero data retention agreement, with no exception for any model."
+      outcomes:
+        - when: { model: [haiku, sonnet] }
+          right: true
+          text: "Works under the agreement."
+        - when: { model: opus }
+          right: false
+          text: "Opus 5.6 needs 30 days of storage."
+        - when: { model: fable }
+          right: false
+          text: "Fable 5.2 needs 30 days of storage."
+  results:
+    - when: { model: haiku, effort: low }
+      line: "2 of 4 limits hold."
+      why: "These are the cheapest tokens and the most expensive finished answers. 28 wrong answers mean 28 calls."
+    - when: { model: haiku, effort: medium }
+      line: "2 of 4 limits hold."
+      why: "More effort helps: 17 calls, where `low` had 28. But 12 of the 20 hard cases are still wrong."
+    - when: { model: haiku, effort: high }
+      line: "2 of 4 limits hold."
+      why: "190 of 200 is just enough. But 9 of the 10 wrong answers are hard cases, and the good average hides them."
+    - when: { model: sonnet, effort: low }
+      line: "2 of 4 limits hold."
+      why: "Quick, but 8 of the 20 hard cases are wrong, and 11 calls make the answers too expensive."
+    - when: { model: sonnet, effort: medium }
+      line: "All 4 limits hold."
+      why: "You can defend this one. Haiku fails the hard cases, Opus and Fable need 30 days of storage, and Sonnet is too weak at `low` and too slow at `high`."
+    - when: { model: sonnet, effort: high }
+      line: "3 of 4 limits hold."
+      why: "Better and even cheaper per finished answer, but the slowest reply takes 2.8 seconds. That one limit rules this setting out."
+    - when: { model: opus, effort: low }
+      line: "3 of 4 limits hold."
+      why: "Good, quick and cheap enough. But Opus 5.6 needs 30 days of storage, and that one limit rules it out."
+    - when: { model: opus, effort: [medium, high] }
+      line: "2 of 4 limits hold."
+      why: "Less effort can make Opus quicker. No effort level changes the storage rule."
+    - when: { model: fable, effort: [low, medium] }
+      line: "2 of 4 limits hold."
+      why: "Less effort makes Fable quicker, but not quick enough. And no effort level changes the storage rule."
+    - when: { model: fable, effort: high }
+      line: "2 of 4 limits hold."
+      why: "This is the best score of all twelve settings, and it still breaks two limits: too slow, and Fable 5.2 needs 30 days of storage."
