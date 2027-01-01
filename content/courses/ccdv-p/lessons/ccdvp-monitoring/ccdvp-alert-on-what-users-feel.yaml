@@ -232,7 +232,7 @@ checked_facts:
       - "platform/refusals-and-fallback#best-practices"
       - "platform/handling-stop-reasons#quick-reference"
       - "platform/handling-stop-reasons#stop-reasons-versus-errors"
-    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#best-practices"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#common-pitfalls"
     steps:
       - beat_1_good_chat
       - beat_3_page_or_ticket

@@ -61,7 +61,7 @@ stages:
     title: "Decision 2: A number for the director"
     prompt_markdown: >
       The team has decided: the store keeps every failed run and 1 in 100 of the others. Yesterday
-      that made 200 failed runs and 998 good ones. The hotel's director asks, "How often does the
+      that made 200 failed runs and 998 good ones. The site's director asks, "How often does the
       agent fail?" Where should the team take the number from?
     choices:
       - choice_id: from_store

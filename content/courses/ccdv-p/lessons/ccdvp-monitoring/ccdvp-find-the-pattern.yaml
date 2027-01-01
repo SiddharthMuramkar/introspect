@@ -89,9 +89,9 @@ teaching_beats:
 
         The app also has two **counters**: one for all runs, one for the failed ones. A counter is just a number, without details.
 
-        A hotel needs such a rule for its booking agent.
-      try_it: "Make two decisions for the hotel. Each time, imagine what is in the store. Pick one, click **Choose** and read what happens."
-      opener: "Imagine the hotel's store at the end of the day. Which runs would you want to find in it, and why?"
+        A hotel booking site needs a rule for its agent.
+      try_it: "Make two decisions for the booking site. Each time, imagine what is in the store. Pick one, click **Choose** and read what happens."
+      opener: "Imagine the booking site's store at the end of the day. Which runs would you want to find in it, and why?"
       starters:
         - "How do I notice a failed run that gives no error?"
         - "What does it cost to hold every trace until the end?"
