@@ -25,20 +25,20 @@ prompt_markdown: >-
   order is useful. What do Anthropic's rules ask for before the company gives out flats in this way?
 options:
   - option_id: opt_d8w3k6ty
-    label: "A qualified person who repeats the test each month, and a public report about the gap"
+    label: "A qualified person who answers complaints, and a public report about the test"
   - option_id: opt_h5j9c2vp
-    label: "A note to applicants that AI was used, and a person who answers their complaints"
+    label: "A qualified person who answers complaints, and a note to applicants about the AI"
   - option_id: opt_r4z7b8qm
-    label: "A filter that hides names and places, and a test of both groups each month"
+    label: "A qualified person who reviews the order, and a public report about the test"
   - option_id: opt_t6f2x9gn
     label: "A qualified person who reviews the order, and a note to applicants about the AI"
 server_only:
   correct_option_ids:
     - opt_t6f2x9gn
   per_option_rationales:
-    opt_d8w3k6ty: "Testing again is a good habit. But no test replaces the person who must look at the order before a family gets a flat, or doesn't."
+    opt_d8w3k6ty: "The person must look at the order before a family gets a flat, or doesn't. And the applicants themselves must be told that AI was used."
     opt_h5j9c2vp: "The note is right. But the person must come before the decision, and for each applicant, not only for those who complain."
-    opt_r4z7b8qm: "This can help against a gap. But the order would still decide about homes without a qualified person who can change it."
+    opt_r4z7b8qm: "The review is right. But each applicant must be told that AI was used, and a public report about the test doesn't tell them."
     opt_t6f2x9gn: "Who gets a home is a high-risk decision. A qualified person must review the recommendation and be able to change it, and the applicants must be told that AI was used."
   explanation_summary: >-
     For decisions about homes, jobs or loans, a closed gap isn't enough. Anthropic's Usage Policy

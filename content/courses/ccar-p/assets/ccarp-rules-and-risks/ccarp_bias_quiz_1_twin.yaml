@@ -33,7 +33,7 @@ options:
   - option_id: opt_z8k4b6vq
     label: "No: a report from abroad leads to a wrong bill three times as often"
   - option_id: opt_w5t9j3cn
-    label: "Yes: customers at home get 44 of the wrong bills, and customers abroad get a single one"
+    label: "Yes: customers at home even get far more of the wrong bills than customers from abroad"
   - option_id: opt_p7h2x6gd
     label: "We can't tell yet: there are too few reports from abroad to compare the groups"
   - option_id: opt_c4m8r5yf

@@ -82,7 +82,7 @@ teaching_beats:
 
         Some riders write in their first language, others in a second one. Does the app work equally well for both groups? When one group gets worse results than another, the exam calls this **disparate results**.
 
-        To find out, take a month of urgent messages and split them by group. A big group often has more mistakes, because it sends more messages. So compare shares, not numbers.
+        To find out, take a month of urgent messages and split them by group. A big group often has more mistakes, because it sends more messages. So compare shares in percent, not numbers.
 
         But be careful: you can count a share in more than one way.
       try_it: "Four people each wrote one line for the director. Compare the lines with the table. Then pick one and click **Check answer**."
@@ -134,10 +134,15 @@ teaching_beats:
     target_concept: >
       The same gap can come from the data you give Claude (examples, past records, labels), from
       the wording of the prompt, or from the test. Check the test first: wrong answers in it make
-      every number worthless, and too few cases make the gap chance. Then change one thing and see
-      if the gap moves. Repair only what moves it. These three names are the guide's. Claude itself
-      can also have learned a bias in its training, and clear instructions in the prompt can reduce
-      that, so never say that a prompt change helps only against a prompt problem.
+      every number worthless, and with too few cases the gap can be chance. Both are
+      evaluation-design bias. Then change one thing and see if the gap moves. Repair only what moves
+      it. For data: add real cases of the group, correct wrong marks, or drop a detail that stands in
+      for the group, such as a postcode. For the prompt: neutral rules about the facts, and examples
+      from both groups. For the test: the mix of cases, the right answers, the rubric or the judge.
+      If only one clue is left, it is the best guess, and the next test must confirm it. These three
+      names are the guide's. Claude itself can also have learned a bias in its training, and clear
+      instructions in the prompt can reduce that, so never say that a prompt change helps only
+      against a prompt problem.
     exam_traps:
       - "Adding data because a group is rare in it, although the gap closed after a prompt change"
       - "Repairing the app on the word of a test whose own answers are wrong"
@@ -153,9 +158,9 @@ teaching_beats:
     learner:
       title: "Find the source of the gap"
       explain: |
-        So there is a gap between the two groups. Where does it begin? The exam names three places:
+        The pairs showed that the way of writing matters, but not where this begins. The exam names three places:
 
-        - **Data bias**: a group is missing, rare or wrongly marked in the data, such as the past messages that Claude gets as examples.
+        - **Data bias**: a group is missing, rare or wrongly marked in the data that Claude gets, such as example messages.
         - **Prompt-framing bias**: the wording of the prompt works against a group.
         - **Evaluation-design bias**: the test itself makes the gap or hides it.
 
@@ -207,7 +212,7 @@ teaching_beats:
 checked_facts:
   - id: accuracy_goal_for_each_group
     wrong_belief: "A good overall score means that every group gets good results."
-    fact: "Anthropic's ticket routing guide sets a goal for overall accuracy and separate goals for accuracy across customer groups and across languages."
+    fact: "Anthropic's ticket routing guide names a benchmark for overall accuracy, and separate goals for accuracy across customer groups and across languages."
     sources:
       - "platform/ticket-routing#establish-success-criteria"
     official_url: "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing#establish-success-criteria"

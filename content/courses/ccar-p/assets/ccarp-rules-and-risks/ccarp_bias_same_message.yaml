@@ -75,8 +75,8 @@ stages:
         label: "Change the prompt today, because this pair shows that the app is unfair"
         consequence_markdown: >
           Claude can mark the same message differently from one run to the next, so one pair can be
-          chance. The team changes the prompt. But it has no number from before, so it can't say
-          if the change helped.
+          chance. The team changes the prompt. But it still doesn't know if the way of writing was
+          the reason, so it can repair the wrong thing.
         tradeoff_note: "One pair is a clue, not a result."
         risk_level: high
         next_stage_id: stage_colleague

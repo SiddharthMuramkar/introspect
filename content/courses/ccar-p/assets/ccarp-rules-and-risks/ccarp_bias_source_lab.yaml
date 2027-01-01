@@ -27,10 +27,10 @@ tutor_notes: >
   switch or the order before the Learner has tried. All numbers are invented.
 lab:
   form: change_a_fact
-  first_task: "What should the team do first? Click the sentence that decides."
+  first_task: "C is the best answer now. Click the sentence that decides."
   sentences:
     - id: past
-      text: "Claude gets five similar past messages as examples. Almost none are from second-language riders."
+      text: "Claude gets similar past messages as examples. Almost none are from second-language riders."
       reply: "This can make a gap, so D is possible. But nothing here shows that it makes this gap. Look for a sentence in which the gap itself changes."
     - id: answers
       text: "Two people checked the test's list of right answers and agree with it."
@@ -40,7 +40,7 @@ lab:
       text: "Without the line \"Put clearly written messages first\" in the prompt, the gap closed."
       other: "Without the line \"Put clearly written messages first\" in the prompt, the gap stayed."
       decides: true
-      reply: "Only this line changed, and the gap closed. So the line makes the gap. A message from a second-language rider often looks less clear, and the line puts it behind the others."
+      reply: "Only this line changed, and the gap closed. So the line makes the gap. Claude takes \"first\" as `call today`, and messages from second-language riders often look less clear."
     - id: size
       text: "The test has 300 urgent messages from each group."
       other: "The test has 300 urgent messages from first-language riders, but only 10 from second-language ones."
@@ -55,7 +55,7 @@ lab:
       fits: "A third of the list is wrong for one group: evaluation-design bias. Repair this first."
     - id: more_cases
       text: "Check more messages from second-language riders"
-      fits: "The list is right, but 10 urgent messages are too few. The gap can be chance."
+      fits: "The list is right, but with 10 messages, chance can make the gap: evaluation-design bias too."
     - id: rewrite_line
       text: "Rewrite a line of the prompt"
       fits: "You can trust the test, and the gap closes without the line: prompt-framing bias."
@@ -77,14 +77,14 @@ lab:
       why: "You can trust the test, and the gap closed without the line. So rewrite it, for example: \"Judge what happened, not how it is written.\" Then measure both groups again."
     - when: { answers: start, size: start, line: other }
       best: add_past
-      why: "You can trust the test, and the line doesn't make the gap. What is left is the data: Claude sees almost no past message from this group. Add real ones with the right marks. Then measure both groups again."
+      why: "You can trust the test, and the line doesn't make the gap. The best clue left is the data: Claude sees almost no past message from this group. Add real ones with the right marks, and see if the gap closes."
   rounds:
     - type: switch
       task: "Change one fact so that D becomes the best answer."
       target: add_past
       replies:
         answers: "Now a third of the list is wrong for this group. You can't trust the gap any more, so A becomes the best answer."
-        line: "Now the gap stays without the line, so the line doesn't make it. Claude still sees almost no past message from this group. D becomes the best answer."
+        line: "Now the gap stays without the line, so the line doesn't make it. The best clue left is that Claude sees almost no past message from this group. D becomes the best answer."
         size: "Now the test has only 10 messages from this group, and the gap can be chance. B becomes the best answer."
         total: "The total is better now. But the gap still closed when the line was out, so C stays the best answer."
     - type: switch
@@ -93,7 +93,7 @@ lab:
       replies:
         answers: "Now a third of the list is wrong for this group. You can't trust the gap any more, so A becomes the best answer."
         line: "Now the gap closes without the line, so the line makes it. C becomes the best answer."
-        size: "Now 10 messages stand for the whole group. One single message moves the share by 10 points, so the gap can be chance. B becomes the best answer."
+        size: "Now 10 messages stand for the whole group. One single message moves the share by 10 points, for example from 20% to 30%. So the gap can be chance. B becomes the best answer."
         total: "The total is better now, but it doesn't say where the gap begins. D stays the best answer."
     - type: trick
       task: "The score for all messages together is now 98% and not 95%. What should the team do first now?"
