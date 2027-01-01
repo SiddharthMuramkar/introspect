@@ -1,0 +1,52 @@
+asset_id: ccdvp_share_quiz_2_twin
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Twin 2: 9,000 students in one app"
+check_id: chk_ccdvp_share_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_where_share_is_kept
+twin_of_asset_id: ccdvp_share_quiz_2
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: 9,000 small customers instead of four departments, and one
+  app that sees each request. So the count in the code, the tempting wrong answer of the parent, is
+  right here. Ask how many shares are needed and which program sees all the requests.
+prompt_markdown: >
+  A music school has one app for its 9,000 students. The app sends each question to Claude. Before
+  an exam, two students let a script ask thousands of questions, and the others get a 429. New
+  students sign up every day. The school wants each student to have a fair share. What should it do?
+options:
+  - option_id: opt_c6b2r9
+    label: "Count the tokens of each student in the code, and check them before each call."
+  - option_id: opt_y3k8w5
+    label: "Ask Anthropic for a higher limit, so that the other students fit in next to the scripts."
+  - option_id: opt_t9m5d4
+    label: "Give each student an API key of their own in the workspace that the app already uses."
+  - option_id: opt_h4q7x3
+    label: "Give each student a workspace, and set the same lower limit for each one."
+server_only:
+  correct_option_ids:
+    - opt_c6b2r9
+  per_option_rationales:
+    opt_y3k8w5: "The scripts send as fast as they can, so they fill the higher limit too. The other students wait as before."
+    opt_c6b2r9: "All questions go through this one app, so it can count them for each student. A script that has used its share has to wait, and a new student needs no setup."
+    opt_t9m5d4: "A new key in the same workspace brings no limit of its own. The scripts would use the same room as before."
+    opt_h4q7x3: "An organization can have 1,000 workspaces by default, and here it would need 9,000, plus one for each new student."
+  explanation_summary: >
+    Thousands of small customers in one app need a count in this app. Workspaces fit a few big
+    teams that each have their own app.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workspaces#how-workspaces-work"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workspaces#setting-workspace-limits"
+      scope_constraint: standard

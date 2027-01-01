@@ -1,0 +1,54 @@
+asset_id: ccdvp_share_quiz_3_twin
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Twin 3: Six apps of a city"
+check_id: chk_ccdvp_share_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_stop_at_budget
+twin_of_asset_id: ccdvp_share_quiz_3
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: nobody has to be stopped, and the numbers are needed days
+  later. So the report, the tempting wrong answer of the parent, is right here. The apps can't be
+  changed, which rules out a total in their code. Ask what the numbers are for and when they are
+  needed.
+prompt_markdown: >
+  A city runs six apps on the Claude API, each one with its own key. On the fifth day of each month,
+  the finance office wants to know what each app cost in the month before. There is no budget, so
+  nobody has to be stopped. The companies that built the apps don't want to change them. Where
+  should the office get its numbers?
+options:
+  - option_id: opt_w7j3s9
+    label: "From a total that also holds the highest cost of each call that is on its way."
+  - option_id: opt_a4r8m2
+    label: "From the headers of each answer, which show how many tokens are left this minute."
+  - option_id: opt_f9y5k6
+    label: "From the total on the monthly bill, divided by the number of the apps."
+  - option_id: opt_q2v6c7
+    label: "From Anthropic's report on usage and cost, which shows the dollars for each key."
+server_only:
+  correct_option_ids:
+    - opt_q2v6c7
+  per_option_rationales:
+    opt_w7j3s9: "Such a total needs new code in six apps. It's built to stop somebody in time, and here nobody has to be stopped."
+    opt_a4r8m2: "These headers show the room in the limits per minute. They don't show dollars, and the apps would have to save them."
+    opt_f9y5k6: "That gives six times the same number. An app with many users then looks as cheap as an app that hardly anybody opens."
+    opt_q2v6c7: "The report can show the cost of each API key, and no app has to change. Its data can be up to 24 hours late, which doesn't matter on the fifth day."
+  explanation_summary: >
+    To look back, a report that is a few hours late is good enough and needs no code in the apps.
+    To stop somebody in time, it comes too late.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#data-freshness"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#cost-endpoint"
+      scope_constraint: standard

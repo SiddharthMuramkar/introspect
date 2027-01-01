@@ -1,0 +1,53 @@
+asset_id: ccdvp_share_quiz_3
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Quiz 3: $200 for each school"
+check_id: chk_ccdvp_share_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_stop_at_budget
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  28 more calls of $0.50 were on their way when the total reached $200, so the school ended at
+  $214. The total knows about a call just after its answer. The usage report is the tempting wrong
+  answer: it shows each key apart, but hours later. Ask what the total knows while 30 calls
+  are running.
+prompt_markdown: >
+  A homework app gives each school its own API key and a budget of $200 a month. When a lesson
+  begins, 30 students press the button in the same second. The app checks the school's total before
+  each call, and it adds the cost when the answer arrives. Last month, a school ended at $214.
+  Where should the app get the number that stops a school in time?
+options:
+  - option_id: opt_k5w9t3
+    label: "From Anthropic's report on usage and cost, which shows the dollars for each key."
+  - option_id: opt_p8d2v6
+    label: "From the same total, if the app checks it twice with a short break in between."
+  - option_id: opt_e3n7h4
+    label: "From a total that also holds the highest cost of each call that is on its way."
+  - option_id: opt_u6x4q8
+    label: "From the headers of each answer, which show how many tokens are left this minute."
+server_only:
+  correct_option_ids:
+    - opt_e3n7h4
+  per_option_rationales:
+    opt_k5w9t3: "It shows what each key cost, but usually hours later: within 4 hours, and it can take up to 24. By then, the lesson is over and the money is spent."
+    opt_p8d2v6: "Both checks see the same old total, because the other calls are still running. Their cost is missing until their answers arrive."
+    opt_e3n7h4: "Each call reserves its highest cost before it leaves. So the 30 calls see each other, and the app refuses the one that doesn't fit. After the answer, the real cost takes the place of the reservation."
+    opt_u6x4q8: "These headers show the room in the limits per minute for the whole organization or workspace. They know nothing about one school's money."
+  explanation_summary: >
+    A stop needs a number that includes the calls on their way. So reserve before the call, and
+    correct after the answer. A report is for looking back.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#data-freshness"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#response-headers"
+      scope_constraint: standard
