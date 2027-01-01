@@ -13,23 +13,23 @@ entries:
   #find-the-pattern#   step_number: 2
   #find-the-pattern#   doc_url: https://www.anthropic.com/research/clio
 
-  #alert-on-what-users-feel# - id: ccdvp-word-anomalous-usage
-  #alert-on-what-users-feel#   word: "anomalous usage"
-  #alert-on-what-users-feel#   plain_sentence: "Use that is far from the usual level of this key or customer."
-  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
-  #alert-on-what-users-feel#   beat_id: beat_4_split_the_bill
-  #alert-on-what-users-feel#   step_number: 4
-  #alert-on-what-users-feel#   doc_url: https://code.claude.com/docs/en/monitoring-usage
+  - id: ccdvp-word-anomalous-usage
+    word: "anomalous usage"
+    plain_sentence: "Use that is far from the usual level of this key or customer."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_4_split_the_bill
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
 
-  #alert-on-what-users-feel# - id: ccdvp-word-burn-rate
-  #alert-on-what-users-feel#   word: "burn rate"
-  #alert-on-what-users-feel#   plain_sentence: "How fast the allowed misses are used up."
-  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
-  #alert-on-what-users-feel#   beat_id: beat_3_page_or_ticket
-  #alert-on-what-users-feel#   step_number: 3
-  #alert-on-what-users-feel#   doc_url: https://sre.google/workbook/alerting-on-slos/
+  - id: ccdvp-word-burn-rate
+    word: "burn rate"
+    plain_sentence: "How fast the allowed misses are used up."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_3_page_or_ticket
+    step_number: 3
+    doc_url: https://sre.google/workbook/alerting-on-slos/
 
   - id: ccdvp-word-cache-diagnostics
     word: "cache diagnostics"
@@ -58,14 +58,14 @@ entries:
     step_number: 1
     doc_url: https://code.claude.com/docs/en/monitoring-usage
 
-  #alert-on-what-users-feel# - id: ccdvp-word-error-budget
-  #alert-on-what-users-feel#   word: "error budget"
-  #alert-on-what-users-feel#   plain_sentence: "The misses that the goal allows."
-  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
-  #alert-on-what-users-feel#   beat_id: beat_2_goal_and_misses
-  #alert-on-what-users-feel#   step_number: 2
-  #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
+  - id: ccdvp-word-error-budget
+    word: "error budget"
+    plain_sentence: "The misses that the goal allows."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_2_goal_and_misses
+    step_number: 2
+    doc_url: https://sre.google/sre-book/service-level-objectives/
 
   #find-the-pattern# - id: ccdvp-word-failure-cohort
   #find-the-pattern#   word: "failure cohort"
@@ -103,23 +103,23 @@ entries:
   #find-the-pattern#   step_number: 1
   #find-the-pattern#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry/api
 
-  #alert-on-what-users-feel# - id: ccdvp-word-sli
-  #alert-on-what-users-feel#   word: "SLI (service level indicator)"
-  #alert-on-what-users-feel#   plain_sentence: "The number that shows if users got what they came for."
-  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
-  #alert-on-what-users-feel#   beat_id: beat_1_good_chat
-  #alert-on-what-users-feel#   step_number: 1
-  #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
+  - id: ccdvp-word-sli
+    word: "SLI (service level indicator)"
+    plain_sentence: "The number that shows if users got what they came for."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_1_good_chat
+    step_number: 1
+    doc_url: https://sre.google/sre-book/service-level-objectives/
 
-  #alert-on-what-users-feel# - id: ccdvp-word-slo
-  #alert-on-what-users-feel#   word: "SLO (service level objective)"
-  #alert-on-what-users-feel#   plain_sentence: "The goal for that number, for named traffic and a period."
-  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
-  #alert-on-what-users-feel#   beat_id: beat_2_goal_and_misses
-  #alert-on-what-users-feel#   step_number: 2
-  #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
+  - id: ccdvp-word-slo
+    word: "SLO (service level objective)"
+    plain_sentence: "The goal for that number, for named traffic and a period."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_2_goal_and_misses
+    step_number: 2
+    doc_url: https://sre.google/sre-book/service-level-objectives/
 
   - id: ccdvp-word-structured-log-event
     word: "structured log event"

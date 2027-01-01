@@ -1,0 +1,53 @@
+asset_id: ccdvp_alert_quiz_1
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "Quiz 1: A price for a move"
+check_id: chk_ccdvp_alert_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_good_chat
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  The customer came for a price, so a chat is good when the price is there. Each other choice fails
+  on one fact of the story: a complete list can end with "please call us", most customers compare
+  three companies, and most customers without a price never call. The booking is the tempting wrong
+  answer. Ask what the customer came for.
+prompt_markdown: >
+  A moving company has a chat on its website. Customers list their furniture, and Claude should
+  answer with a price. Most customers ask three companies and take the cheapest one. Some answers
+  end normally but say, "Please call us for a price." Most of these customers don't call and go to
+  another company. The team wants to count the good chats. When is a chat good?
+options:
+  - option_id: opt_g5n8w3
+    label: "The customer sends a complete list of furniture."
+  - option_id: opt_b7r2k6
+    label: "The customer books the move at this company."
+  - option_id: opt_x4h9m2
+    label: "The customer reads a price for the whole list."
+  - option_id: opt_p6t3c8
+    label: "The customer doesn't phone the office afterwards."
+server_only:
+  correct_option_ids:
+    - opt_x4h9m2
+  per_option_rationales:
+    opt_g5n8w3: "\"Please call us for a price\" also comes after a complete list. That customer leaves without a price, and your number looks fine."
+    opt_b7r2k6: "Most customers take the cheapest of three companies. If a competitor lowers its prices, this number falls, although the chat works as well as before."
+    opt_x4h9m2: "The customer came for a price, and this counts who got one. Refusals, cut-off answers and \"please call us\" are all misses."
+    opt_p6t3c8: "Most customers who read \"Please call us for a price\" don't call. They go to another company, and you count a good chat."
+  explanation_summary: >
+    Define a good chat by what the user came for. Here it's an answer, so the complete answer is the
+    result. What happens after the chat also depends on prices and competitors.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/develop-tests#define-your-success-criteria"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/handling-stop-reasons#quick-reference"
+      scope_constraint: standard

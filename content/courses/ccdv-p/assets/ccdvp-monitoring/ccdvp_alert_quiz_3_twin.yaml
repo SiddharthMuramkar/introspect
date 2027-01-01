@@ -1,0 +1,52 @@
+asset_id: ccdvp_alert_quiz_3_twin
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "Twin 3: Four shops, four keys"
+check_id: chk_ccdvp_alert_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_split_the_bill
+twin_of_asset_id: ccdvp_alert_quiz_3
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: each shop has its own key, and the log doesn't name the shop.
+  So the usage report by API key, the tempting wrong answer of the parent, is right here.
+prompt_markdown: >
+  A company runs four web shops, and each one answers its customers with the same prompt and the
+  same model. Each shop has its own API key. The app's own log has one line for each request, with
+  the name of the prompt, the time and the HTTP status. This week, the bill is 40% higher. The team
+  wants to know which shop caused it. Where should they look?
+options:
+  - option_id: opt_c9v5k3
+    label: "Anthropic's usage report, split by API key and by day"
+  - option_id: opt_b2n8w7
+    label: "The app's own log, split by name of the prompt and by day"
+  - option_id: opt_x7g4d5
+    label: "Anthropic's usage report, split by kind of token and by day"
+  - option_id: opt_h6p3t9
+    label: "The app's own log, split by HTTP status and by day"
+server_only:
+  correct_option_ids:
+    - opt_c9v5k3
+  per_option_rationales:
+    opt_c9v5k3: "Each shop has its own key, so the report has one line for each shop. Compare each one with its own last week."
+    opt_b2n8w7: "All four shops use the same prompt, so this view has one line for all of them. It doesn't say which shop sent a request."
+    opt_x7g4d5: "This shows if the rise is input, output or cache. But it mixes the four shops, so it can't name one."
+    opt_h6p3t9: "The status doesn't say which shop sent a request. And most requests of all four shops are in the line for 200."
+  explanation_summary: >
+    The deciding fact is where the shops are told apart: here it's the key, not the log. So a key for
+    each shop pays off on the day when the bill rises.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#overview"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#how-results-are-shaped"
+      scope_constraint: standard

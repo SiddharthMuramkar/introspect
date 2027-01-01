@@ -476,6 +476,10 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccdvp-production-monitoring-and-alerting'],
       },
       {
+        docSlug: 'platform/workspaces',
+        taskStatements: ['ccdvp-production-monitoring-and-alerting'],
+      },
+      {
         docSlug: 'platform/spend-limits-api',
         taskStatements: ['ccdvp-production-monitoring-and-alerting'],
         page: {

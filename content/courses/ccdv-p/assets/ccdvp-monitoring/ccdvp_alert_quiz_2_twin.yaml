@@ -1,0 +1,54 @@
+asset_id: ccdvp_alert_quiz_2_twin
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "Twin 2: Bad recipes at 2:00 at night"
+check_id: chk_ccdvp_alert_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_page_or_ticket
+twin_of_asset_id: ccdvp_alert_quiz_2
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The same decision as in the parent quiz, but for a real night and without the rules. 80 and then
+  120 misses are used up, so 1,200 of 1,400 are left. At 60 an hour, they last 20 hours, and the
+  burn rate is about 29. The ticket is the tempting wrong answer, because most of the misses are
+  still left. Ask how long the rest lasts at this speed.
+prompt_markdown: >
+  A cooking website has a chat that answers 5,000 questions a day. Its goal allows 1,400 bad answers
+  in 28 days. After ten days, just 80 of them were used up. Then a new prompt went live at midnight.
+  Since then, 60 answers an hour are bad, without an HTTP error. Now it's 2:00 at night. The
+  developers start at 8:00. What should the alert do?
+options:
+  - option_id: opt_j6x2t5
+    label: "Write a ticket for 8:00"
+  - option_id: opt_w3g8b4
+    label: "Send nothing while the goal still holds"
+  - option_id: opt_n9c4r7
+    label: "Wake a developer at once"
+  - option_id: opt_v7p5k9
+    label: "Wake a developer when half of the 1,400 are used up"
+server_only:
+  correct_option_ids:
+    - opt_n9c4r7
+  per_option_rationales:
+    opt_n9c4r7: "1,200 misses are left. That looks like a lot, but at 60 an hour they are gone in 20 hours. A developer can bring the old prompt back now."
+    opt_j6x2t5: "By 8:00, 360 more answers are bad. Six hours would cost a quarter of the misses for all 28 days."
+    opt_w3g8b4: "It holds for 20 more hours. Then it's broken, with more than two weeks still to go."
+    opt_v7p5k9: "That's the case at about 10:20, after 500 more bad answers. How many are gone says little. The speed tells you when to act."
+  explanation_summary: >
+    Work out how long the rest of the misses lasts at this speed. If it's gone within hours or a few
+    days, somebody has to get up. If it lasts longer, a ticket is enough.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/develop-tests#define-your-success-criteria"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#best-practices"
+      scope_constraint: standard
