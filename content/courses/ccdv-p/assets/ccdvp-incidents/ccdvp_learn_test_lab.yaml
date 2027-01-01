@@ -1,0 +1,146 @@
+asset_id: ccdvp_learn_test_lab
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: what_if_lab
+title: "After the incident: four bad days"
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >
+  The days are invented. The new island test has a fault that nobody sees at first: it only asks if the
+  answer names a harbor, so it also accepts the wrong one. A run on the broken prompt shows this, because
+  the test stays green there. The safe cases check something else, whether the passenger gets a ticket, so
+  they work with both ways of checking. October is about monitoring: no test covers the night boats. A
+  release stops when one saved run fails. Ask the Learner which of the four days a test could stop at all.
+  Don't name the fault of the test or the settings that win before the first run. One of 18 combinations
+  gets all four days right.
+lab:
+  form: guess_and_run
+  goal: "Make all four days end well. That means: a test stops the bad release. In October, no test can, so the team must notice it the same day. The days are invented."
+  controls:
+    - type: options
+      id: saved
+      label: "What the team saves"
+      one_row: true
+      start: example
+      options:
+        - { id: example, label: "The failed chat, as an example in the system prompt" }
+        - { id: one_test, label: "The failed chat, as a test with one run per release" }
+        - { id: many_tests, label: "The chat, similar ones and safe cases, five runs each" }
+    - type: options
+      id: proof
+      label: "How the team checks the island test"
+      start: repaired
+      options:
+        - { id: repaired, label: "Run it on the repaired prompt, just before the release" }
+        - { id: broken_too, label: "Run it on the broken prompt, then on the repaired one" }
+    - type: options
+      id: watch
+      label: "What the team watches in live traffic"
+      one_row: true
+      start: average
+      options:
+        - { id: errors, label: "The number of HTTP errors on each route" }
+        - { id: average, label: "The average quality of all chats together" }
+        - { id: sliced, label: "The quality for each route and release" }
+  guess:
+    label: "How many of the four days will end well?"
+    options:
+      - { id: three_four, label: "Three or four" }
+      - { id: one_two, label: "One or two" }
+      - { id: none, label: "None" }
+  rows:
+    - id: july
+      title: "July: a release brings back the broken line"
+      outcomes:
+        - when: { saved: example }
+          right: false
+          text: "No test runs, so the release goes out. Island passengers go to the wrong harbor."
+        - when: { saved: [one_test, many_tests], proof: repaired }
+          right: false
+          text: "Green. The check only asks if the answer names a harbor, and the wrong one counts, too."
+        - when: { saved: [one_test, many_tests], proof: broken_too }
+          right: true
+          text: "Red. The check wants the right harbor, so the release stops. No passenger sees the line."
+    - id: august
+      title: "August: with a new line, one island answer in five is wrong"
+      outcomes:
+        - when: { saved: example }
+          right: false
+          text: "No test runs, so the release goes out. One island passenger in five goes to the wrong harbor."
+        - when: { saved: one_test, proof: repaired }
+          right: false
+          text: "Green. The check accepts any harbor, so it can't find this mistake."
+        - when: { saved: one_test, proof: broken_too }
+          right: false
+          text: "Green. The test runs once, and this time the answer is right. The release goes out."
+        - when: { saved: many_tests, proof: repaired }
+          right: false
+          text: "Green. Some runs name the wrong harbor, but the check accepts any harbor."
+        - when: { saved: many_tests, proof: broken_too }
+          right: true
+          text: "Red. Most runs are fine, but some name the wrong harbor. The release stops."
+    - id: september
+      title: "September: a strict rule turns mainland passengers away"
+      outcomes:
+        - when: { saved: example }
+          right: false
+          text: "No test runs, so the release goes out. Mainland passengers get no ticket."
+        - when: { saved: one_test }
+          right: false
+          text: "Green. The one test is about an island. Mainland passengers get no ticket."
+        - when: { saved: many_tests }
+          right: true
+          text: "Red. The safe cases get no ticket, so the release stops."
+    - id: october
+      title: "October: night boats get wrong times, and no test covers them"
+      outcomes:
+        - when: { watch: errors }
+          right: false
+          text: "Each answer comes back with status 200. After nine days, a passenger complains."
+        - when: { watch: average }
+          right: false
+          text: "Few people ask about night boats, so the average hardly moves. Nobody looks."
+        - when: { watch: sliced }
+          right: true
+          text: "The number for the night boats falls right after a release. The team sees it the same evening."
+  results:
+    - when: { saved: example, watch: [errors, average] }
+      line: "None of the four days ends well."
+      why: "An example can make Claude's answers better. But it isn't a test. So there is no island test to check, and nothing stops a release. And the number that the team watches looks fine while one route is in trouble."
+    - when: { saved: example, watch: sliced }
+      line: "One of the four days ends well."
+      why: "The team notices trouble on a route, but only after the release. An example can make Claude's answers better. But it isn't a test. So there is no island test to check, and nothing stops a release."
+    - when: { saved: one_test, proof: repaired, watch: [errors, average] }
+      line: "None of the four days ends well."
+      why: "The team has a test now, and it's always green. Nobody has ever seen it fail, so nobody knows what it really checks. And the number that the team watches looks fine while one route is in trouble."
+    - when: { saved: one_test, proof: repaired, watch: sliced }
+      line: "One of the four days ends well."
+      why: "The team has a test now, and it's always green. Nobody has ever seen it fail, so nobody knows what it really checks. Only the live numbers help, and they come after the release."
+    - when: { saved: one_test, proof: broken_too, watch: [errors, average] }
+      line: "One of the four days ends well."
+      why: "On the broken prompt, the island test was green, too. So the team repaired the test. But it's one message and one run. And the number that the team watches looks fine while one route is in trouble."
+    - when: { saved: one_test, proof: broken_too, watch: sliced }
+      line: "Two of the four days end well."
+      why: "On the broken prompt, the island test was green, too. So the team repaired the test. But it's one message and one run. It misses a mistake that comes and goes, and a repair that goes too far."
+    - when: { saved: many_tests, proof: repaired, watch: [errors, average] }
+      line: "One of the four days ends well."
+      why: "More cases and more runs don't help if a test checks the wrong thing. Nobody has ever seen the island tests fail. And the number that the team watches looks fine while one route is in trouble."
+    - when: { saved: many_tests, proof: repaired, watch: sliced }
+      line: "Two of the four days end well."
+      why: "More cases and more runs don't help if a test checks the wrong thing. Nobody has ever seen the island tests fail, so nobody knows that they accept any harbor."
+    - when: { saved: many_tests, proof: broken_too, watch: errors }
+      line: "Three of the four days end well."
+      why: "The tests stop three bad releases. But they can't stop what they don't cover. And a wrong time isn't an HTTP error, so nothing else warns the team."
+    - when: { saved: many_tests, proof: broken_too, watch: average }
+      line: "Three of the four days end well."
+      why: "The tests stop three bad releases. But they can't stop what they don't cover. And in an average, a small route disappears behind all the others."
+    - when: { saved: many_tests, proof: broken_too, watch: sliced }
+      line: "All four days end well."
+      why: "On the broken prompt, the island test was green, too. So the team repaired it, and now it stops the old mistake. Several runs find the one that comes and goes. Safe cases find the strict rule. And the numbers for each route show what no test covers."
+      note: "Only the failed requests must fail on the broken prompt. Safe cases should pass on both."

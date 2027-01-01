@@ -1,0 +1,58 @@
+asset_id: ccdvp_contain_impact
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Quick check: The Ferry Chat at 15:10"
+check_id: chk_ccdvp_contain_impact
+check_kind: single_choice
+covers_beat_id: beat_1_size_the_impact
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are invented. Errors stay at 2 of 1,000, so no limit is full and no model is
+  overloaded. Corrections by hand go from 5 to 20 an hour, four times as many. The prompt of 14:05
+  came five minutes before. That makes it the first place to look, and it isn't proof yet. Let the
+  Learner say what the status page can know and what it can't. Don't name the trap first.
+prompt_markdown: >-
+  A ferry company has a booking assistant. It books tickets and tells passengers which harbor their
+  ferry leaves from. It's 15:10 on a Saturday in July, and the last ferry to the islands leaves at
+  18:00. Your team sees these four facts (example numbers). Which line sums them up?
+code_language: text
+code_snippet: |2
+                             before 14:10    since 14:10
+  API calls with an error    2 of 1,000      2 of 1,000
+  Bookings fixed by staff    5 an hour       20 an hour
+
+  Your last release          14:05, a new system prompt
+  status.claude.com          green, no problem reported
+options:
+  - option_id: opt_r4k8w2nb
+    label: "Calls fail, and it's urgent. First look at the limits and count the 429s."
+  - option_id: opt_h7c3p9vx
+    label: "Bad answers, not urgent, because the page is green. First collect cases until Monday."
+  - option_id: opt_m5t2j6qz
+    label: "Bad answers, and it's urgent. First compare bad bookings with the prompt of 14:05."
+  - option_id: opt_y9f6d3gs
+    label: "Bad answers, and it's urgent. First ask Anthropic if the model has changed."
+server_only:
+  correct_option_ids:
+    - opt_m5t2j6qz
+  per_option_rationales:
+    opt_r4k8w2nb: "Just 2 of 1,000 calls end with an error, the same as before. With a full limit, you would see many 429s. Here the calls work, and the answers in them are wrong."
+    opt_h7c3p9vx: "A green page says that Anthropic reports no problem with its service. It knows nothing about your prompt or your bookings. And people can go to the wrong harbor today, before the last ferry at 18:00."
+    opt_m5t2j6qz: "The calls work, but staff fix four times as many bookings. People can miss a ferry today, so somebody starts now. Your prompt changed five minutes before, and that is the first place to look."
+    opt_y9f6d3gs: "A change at Anthropic is possible. But your own prompt changed five minutes before the trouble. You can check that in a minute, and you can undo it yourself."
+  explanation_summary: >
+    The kind: wrong answers with status 200. Who and since when: people who book, since about 14:10.
+    What changed: your prompt. The times fit, but that isn't proof yet. And you don't need proof for
+    the next Step: first you stop the harm.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/errors#http-errors"
+      scope_constraint: standard

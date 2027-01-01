@@ -1,0 +1,53 @@
+asset_id: ccdvp_contain_quiz_1
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Quiz 1: The Day Before Mother's Day"
+check_id: chk_ccdvp_contain_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_smallest_undoable_move
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >-
+  The calls work, and the last release was nine days ago, so the first two questions of a plan like
+  the ferry team's get a no. One feature is wrong, and it can be switched off. The staff have no time
+  today. Let the Learner say what each move would change for a customer in the next ten minutes.
+prompt_markdown: >-
+  It's the day before Mother's Day. A flower shop's chat promises delivery days that the shop can't
+  keep. A few bad chats are saved. Here is what you know at 9:50. What do you do first?
+code_language: text
+code_snippet: |
+  09:20   first wrong delivery day, from the calendar tool
+  09:40   all calls end with HTTP 200
+  09:45   prices, orders and card texts are all right
+  09:46   all the staff are busy with flowers until six
+  09:48   the last release was nine days ago, a new prompt
+  09:50   nobody can say why the days are wrong
+options:
+  - option_id: opt_q3v8n5kw
+    label: "Move the whole chat to your second model, and leave the main one for later"
+  - option_id: opt_b7x2r9mt
+    label: "Let the staff answer questions about delivery, and leave the rest to Claude"
+  - option_id: opt_z4h6c1pj
+    label: "Bring back the prompt from before the release, and leave the tools as they are"
+  - option_id: opt_g8d5w3fy
+    label: "Go on selling flowers in the chat, and say that the delivery day is still open"
+server_only:
+  correct_option_ids:
+    - opt_g8d5w3fy
+  per_option_rationales:
+    opt_q3v8n5kw: "The main model answers every call, and the wrong days come from the calendar tool. Your second model would get the same wrong days from it."
+    opt_b7x2r9mt: "On a quiet day, this is a good move: customers get true answers. Today, nobody is free until six, so they would wait for hours."
+    opt_z4h6c1pj: "For nine days after the release, the days were right. So this release probably isn't the fault, and the older prompt would get its days from the same calendar tool."
+    opt_g8d5w3fy: "Just one feature is wrong, and you switch it off. The chat says that it can't promise a day now, and it goes on selling flowers. That stops the harm in a minute, and you can undo it. You don't have to know the cause for that."
+  explanation_summary: >-
+    Make the smallest move that stops the harm and can be undone. Here, the calls work, no release
+    came just before, and one tool is wrong. So you switch off this one feature. If the wrong days
+    had begun right after a release, going back would come first.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/errors#http-errors"
+      scope_constraint: standard

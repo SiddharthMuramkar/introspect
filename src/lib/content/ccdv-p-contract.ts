@@ -2522,7 +2522,117 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 7: ccdvp-incidents (#286)
   {
     topicId: 'ccdvp-incidents',
-    docs: [],
+    // The two Google SRE pages and status.claude.com are link-only, so they don't stand here.
+    docs: [
+      // ccdvp-find-the-first-wrong-step
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-incident-response-and-learning-loops',
+        ],
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-incident-response-and-learning-loops',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/multi-agent-research-system',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+      },
+      {
+        docSlug: 'platform/managed-agents-session-observability',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback-troubleshooting',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+      },
+      {
+        docSlug: 'platform/managed-agents-session-threads',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+        page: {
+          docTitle: 'Claude Managed Agents — Session Threads',
+          sourceUrl: 'https://platform.claude.com/docs/en/managed-agents/session-threads.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/managed-agents/session-threads',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/a-postmortem-of-three-recent-issues',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-incident-response-and-learning-loops',
+        ],
+        page: {
+          docTitle: 'Anthropic Research — A Postmortem of Three Recent Issues',
+          sourceUrl: 'https://www.anthropic.com/research/a-postmortem-of-three-recent-issues',
+          canonicalUrl: 'https://www.anthropic.com/research/a-postmortem-of-three-recent-issues',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      { docSlug: 'platform/troubleshooting-tool-use', taskStatements: ['ccdvp-complex-failure-diagnosis'] },
+      {
+        docSlug: 'platform/opentelemetry',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+        page: {
+          docTitle: 'Claude API — OpenTelemetry Tracing',
+          sourceUrl: 'https://platform.claude.com/docs/en/manage-claude/opentelemetry.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/manage-claude/opentelemetry',
+          sourcePortal: 'platform_docs',
+          productArea: 'evals-observability',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback-responses',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+        page: {
+          docTitle: 'Claude API — Refusal Responses',
+          sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      // A helper's spans nest under the span of the call that started it.
+      { docSlug: 'agent-sdk/observability', taskStatements: ['ccdvp-complex-failure-diagnosis'] },
+      // ccdvp-contain-and-roll-back
+      { docSlug: 'platform/errors', taskStatements: ['ccdvp-incident-response-and-learning-loops'] },
+      { docSlug: 'claude-code/model-config', taskStatements: ['ccdvp-incident-response-and-learning-loops'] },
+      {
+        docSlug: 'anthropic-research/april-23-postmortem',
+        taskStatements: ['ccdvp-incident-response-and-learning-loops'],
+        page: {
+          docTitle: 'Anthropic Research — An Update on Recent Claude Code Quality Reports',
+          sourceUrl: 'https://www.anthropic.com/research/april-23-postmortem',
+          canonicalUrl: 'https://www.anthropic.com/research/april-23-postmortem',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      { docSlug: 'platform/rate-limits', taskStatements: ['ccdvp-incident-response-and-learning-loops'] },
+      {
+        docSlug: 'platform/server-side-fallback',
+        taskStatements: ['ccdvp-incident-response-and-learning-loops'],
+      },
+      // Serving changes under one model ID, which no rollback of your own can undo.
+      { docSlug: 'platform/model-ids-and-versions', taskStatements: ['ccdvp-incident-response-and-learning-loops'] },
+      // The first golden query expects this page.
+      {
+        docSlug: 'platform/model-deprecations',
+        taskStatements: ['ccdvp-incident-response-and-learning-loops'],
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccdvp_q07_contain_a_regression',
@@ -2531,6 +2641,30 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedDocSlugs: ['platform/model-deprecations'],
         expectedSectionKeys: ['platform/model-deprecations#migrating-to-replacements'],
         expectedTerm: 'model',
+        taskStatements: ['ccdvp-incident-response-and-learning-loops'],
+      },
+      {
+        id: 'ccdvp_incidents_first_wrong_step',
+        query: 'Why is every later turn of a long conversation declined, and how do I fix it?',
+        category: 'ccdvp_incidents',
+        expectedDocSlugs: ['platform/refusals-and-fallback-troubleshooting', 'platform/refusals-and-fallback-responses'],
+        expectedSectionKeys: [
+          'platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined',
+          'platform/refusals-and-fallback-responses#continuing-after-a-refusal',
+        ],
+        expectedTerm: 'declined',
+        taskStatements: ['ccdvp-complex-failure-diagnosis'],
+      },
+      {
+        id: 'ccdvp_incidents_failure_into_test',
+        query: 'How do I turn a real failure into a regression test that also covers cases where the behavior should not occur?',
+        category: 'ccdvp_incidents',
+        expectedDocSlugs: ['anthropic-research/demystifying-evals-for-ai-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset',
+          'anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals',
+        ],
+        expectedTerm: 'regression',
         taskStatements: ['ccdvp-incident-response-and-learning-loops'],
       },
     ],

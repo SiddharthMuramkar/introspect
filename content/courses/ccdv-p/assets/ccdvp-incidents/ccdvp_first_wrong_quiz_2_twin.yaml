@@ -1,0 +1,54 @@
+asset_id: ccdvp_first_wrong_quiz_2_twin
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: concept_check
+title: "Twin 2: The Sick Fish"
+check_id: chk_ccdvp_first_wrong_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_turn_it_began
+twin_of_asset_id: ccdvp_first_wrong_quiz_2
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the category is `bio`, not `reasoning_extraction`, and the question is refused
+  without the system prompt too. So a harmless question was declined, and another model is a good way
+  out. It can decline too.
+prompt_markdown: >-
+  A customer opens the chat of an aquarium shop and writes: "My fish has white spots. How much of the
+  medicine do I put in the tank?" The log shows status 200, `stop_reason: refusal` and the category
+  `bio`, which is about biology. Other chats work well. You send the same question without your
+  system prompt, and the same refusal comes back. What do you try now to get this customer an
+  answer?
+options:
+  - option_id: opt_t8g5k2xd
+    label: "Change the system prompt that caused the refusal, and ask again"
+  - option_id: opt_c4v1z9jm
+    label: "Take out the older message that caused the refusal, and ask again"
+  - option_id: opt_q7s3w6bh
+    label: "Switch this chat to another Claude model, and ask the question again"
+  - option_id: opt_f2p8n4ry
+    label: "Wait a minute until the API is less busy, and ask the question again"
+server_only:
+  correct_option_ids:
+    - opt_q7s3w6bh
+  per_option_rationales:
+    opt_t8g5k2xd: "Your system prompt didn't cause it: without it, the question gets the same refusal. Changing your own words helps with the category `reasoning_extraction`."
+    opt_c4v1z9jm: "This helps when an old turn sets off one refusal after another. Here, the chat has just begun, and the question itself was declined. There is no older message."
+    opt_q7s3w6bh: "The question is harmless, and a safety check declined it by mistake. Another model may well answer it. Then leave the chat there, because the first model would probably decline it again."
+    opt_f2p8n4ry: "Waiting helps with a 529, when the API is overloaded. This is a 200: the API worked, and a safety check said no. The same request to the same model usually gets another refusal."
+  explanation_summary: >-
+    One fact decides: the category. For `bio`, another model is a good way out, although it can decline
+    too. For `reasoning_extraction`, it isn't: there you have to change your own words.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-responses"
+      scope_constraint: standard

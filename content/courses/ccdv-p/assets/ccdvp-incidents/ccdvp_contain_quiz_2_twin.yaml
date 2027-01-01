@@ -1,0 +1,59 @@
+asset_id: ccdvp_contain_quiz_2_twin
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Twin 2: Wrong Months for Tomatoes"
+check_id: chk_ccdvp_contain_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_roll_back_right_part
+twin_of_asset_id: ccdvp_contain_quiz_2
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: a new prompt went live ten minutes before the trouble. The new prices of 9:00
+  are good and have to stay, the second model fails with the new prompt too, and the staff have
+  little time.
+prompt_markdown: >-
+  A garden shop's chat tells customers when to plant. Since Tuesday afternoon, many months are
+  wrong. What do you do now?
+code_language: text
+code_snippet: |
+  Monday 18:00     last full copy of the app
+  Tuesday 9:00     release: the new prices for spring
+  Tuesday 13:50    release: a new prompt
+  Tuesday 14:00    first wrong month
+  100 test questions, Monday's prompt  94 right
+  100 test questions, new prompt       61 right
+  Second model, new prompt             60 right
+  Staff in the shop                    time for 1 in 10 questions
+options:
+  - option_id: opt_v5m9c2wk
+    label: "Bring back the prompt from Monday, and note in the log when you did it"
+  - option_id: opt_t8q4j7rb
+    label: "Move the chat to your second model, and send Anthropic a few bad answers"
+  - option_id: opt_h1n6y3xf
+    label: "Bring back the full copy from Monday, and check it with test questions"
+  - option_id: opt_p7g2z9ds
+    label: "Let the staff answer questions about months, and leave the rest to Claude"
+server_only:
+  correct_option_ids:
+    - opt_v5m9c2wk
+  per_option_rationales:
+    opt_v5m9c2wk: "The prompt is what changed just before, and the one from Monday gets 94 right. It comes back alone, so the new prices stay."
+    opt_t8q4j7rb: "The second model gets 60 right with the new prompt, so the wrong months go on. Neither model is the fault, and Anthropic can't repair your prompt."
+    opt_h1n6y3xf: "The months are right again. But the release of 9:00 is gone too, and the chat names the old prices."
+    opt_p7g2z9ds: "The staff have time for 1 in 10 of these questions, so most customers would wait. The prompt from Monday is back in a minute, and it gets 94 of 100 right."
+  explanation_summary: >-
+    One fact decides: here, your own release came ten minutes before. So you have something to bring
+    back, and you take just this part. If nothing of yours had changed, no old version would help,
+    and another tested model would be the way out.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+      scope_constraint: standard

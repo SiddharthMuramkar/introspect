@@ -360,6 +360,12 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 6: ccdvp-long-runs
 
   // BEGIN Topic 7: ccdvp-incidents (#286)
+  // Position 1
+  'ccdvp-find-the-first-wrong-step',
+  // Position 2
+  'ccdvp-contain-and-roll-back',
+  // Position 3
+  'ccdvp-learn-from-the-incident',
   // END Topic 7: ccdvp-incidents
 
   // BEGIN Topic 8: ccdvp-cost-and-speed (#287)

@@ -61,6 +61,12 @@ lessons:
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # Position 1: ccdvp-find-the-first-wrong-step
+  - lessons/ccdvp-incidents/ccdvp-find-the-first-wrong-step.yaml
+  # Position 2: ccdvp-contain-and-roll-back
+  - lessons/ccdvp-incidents/ccdvp-contain-and-roll-back.yaml
+  # Position 3: ccdvp-learn-from-the-incident
+  - lessons/ccdvp-incidents/ccdvp-learn-from-the-incident.yaml
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
@@ -272,6 +278,39 @@ widget_assets:
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # ccdvp-find-the-first-wrong-step
+  - assets/ccdvp-incidents/ccdvp_first_wrong_log_line.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_refusals.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_child_span.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_repeat_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3_twin.yaml
+  # ccdvp-contain-and-roll-back
+  - assets/ccdvp-incidents/ccdvp_contain_impact.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_first_move.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_rollback_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_updates.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_3_twin.yaml
+  # ccdvp-learn-from-the-incident
+  - assets/ccdvp-incidents/ccdvp_learn_saved_cases.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_test_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_gaps.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_postmortem.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_3_twin.yaml
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)

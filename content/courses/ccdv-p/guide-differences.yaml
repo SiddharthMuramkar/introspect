@@ -316,6 +316,35 @@ differences:
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  - id: ccdvp-diff-incidents-reasoning-refusal
+    domain_id: ccdvp-d4
+    exam_objective: ccdvp-complex-failure-diagnosis
+    situation: "Recovering from a refusal"
+    exam_guide_says: "Model refusals are a failure class."
+    today_says: "Another model isn't the fix for a reasoning_extraction refusal. Change the wording that asks for Claude's reasoning."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_title: "Refusals and fallback troubleshooting"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+    doc_slug: platform/refusals-and-fallback-troubleshooting
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-incidents-same-model-id
+    domain_id: ccdvp-d4
+    exam_objective: ccdvp-incident-response-and-learning-loops
+    situation: "Rolling back after a quality drop"
+    exam_guide_says: "Rollback is one response option."
+    today_says: "Behavior can also shift under an unchanged model ID, when the systems that serve the model change. Then you have nothing to roll back."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_3_roll_back_right_part
+    step_number: 3
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)

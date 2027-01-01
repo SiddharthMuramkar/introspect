@@ -745,6 +745,113 @@ entries:
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  - id: ccdvp-word-blameless-postmortem
+    word: "blameless postmortem"
+    plain_sentence: "Timeline, impact, root and contributing causes, missed signals, and owned fixes without blaming people."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_4_blameless_postmortem
+    step_number: 4
+    doc_url: https://sre.google/sre-book/postmortem-culture/
+
+  - id: ccdvp-word-detection-gap
+    word: "detection gap"
+    plain_sentence: "Why existing tests and alerts missed a real failure."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_3_close_the_gaps
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+
+  - id: ccdvp-word-incident-communication
+    word: "incident communication"
+    plain_sentence: "Clear updates on impact, workarounds, and next check-in without guessing."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_4_tell_people
+    step_number: 4
+    doc_url: https://sre.google/workbook/incident-response/
+
+  - id: ccdvp-word-mitigation
+    word: "mitigation"
+    plain_sentence: "A move that cuts harm before the cause is known."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_2_smallest_undoable_move
+    step_number: 2
+    doc_url: https://sre.google/workbook/incident-response/
+
+  - id: ccdvp-word-multi-agent-failure
+    word: "multi-agent failure"
+    plain_sentence: "The fault lies with one agent or between two."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_3_follow_child_span
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/session-threads
+
+  - id: ccdvp-word-multi-turn-failure
+    word: "multi-turn failure"
+    plain_sentence: "The fault began many turns before it showed."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+
+  - id: ccdvp-word-non-deterministic-failure
+    word: "non-deterministic failure"
+    plain_sentence: "The same case works sometimes and fails sometimes."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_4_run_twenty_times
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-problem-origin
+    word: "problem origin"
+    plain_sentence: "The place where the fault began: data, tool, harness or model."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_1_where_it_began
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
+
+  - id: ccdvp-word-refusal-as-a-failure-class
+    word: "refusal as a failure class"
+    plain_sentence: "Claude declined: no error, but no full answer for the user."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+
+  - id: ccdvp-word-regression-evaluation
+    word: "regression evaluation"
+    plain_sentence: "Failing requests plus nearby safe cases, saved and run after each change."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_1_save_broken_and_safe
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-targeted-rollback
+    word: "targeted rollback"
+    plain_sentence: "Reverting only the changed prompt, model, tool, or config."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_3_roll_back_right_part
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/april-23-postmortem
+
+  - id: ccdvp-word-triage
+    word: "triage"
+    plain_sentence: "What kind of trouble, who is hit, and since when."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_1_size_the_impact
+    step_number: 1
+    doc_url: https://sre.google/workbook/incident-response/
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)

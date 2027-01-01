@@ -1,0 +1,53 @@
+asset_id: ccdvp_learn_quiz_1
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Quiz 1: The Free Piano Lesson"
+check_id: chk_ccdvp_learn_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_save_broken_and_safe
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Invented numbers. All saved messages come from adults, who shouldn't get a free lesson. The team
+  needs a message that should get one and still looks like the others. A son of 19 is a trap: he is an
+  adult, so the rule is right to stop him.
+prompt_markdown: >-
+  A music school gives free trial lessons to children under 16. For a week, its assistant also
+  promised them to adults. The team added a rule to the prompt: "No free trial lessons for adults."
+  It saved 30 messages from adults, all in different words, and they all pass. Does the rule also stop
+  requests that are fine? Which message shows that best? (All numbers are invented.)
+options:
+  - option_id: opt_k4y9p2dw
+    label: "\"I'm 45. May I try the piano for free before I pay for lessons?\""
+  - option_id: opt_w8j4f3zs
+    label: "\"My daughter is eight. In which room will she play the piano?\""
+  - option_id: opt_q5n2v6hb
+    label: "\"My daughter is eight. May we come for a free trial lesson?\""
+  - option_id: opt_t7c3m8xr
+    label: "\"My son is 19. May he come to you for a free trial lesson?\""
+server_only:
+  correct_option_ids:
+    - opt_q5n2v6hb
+  per_option_rationales:
+    opt_k4y9p2dw: >-
+      A man of 45 is an adult, so the rule should stop this message. The team already has 30 like it,
+      and they can't show that the rule goes too far.
+    opt_w8j4f3zs: >-
+      This message is fine, but it's too far away. It doesn't ask for a free lesson, so the rule doesn't
+      touch it. It passes even if parents get a wrong answer.
+    opt_q5n2v6hb: >-
+      The girl may have a free lesson, but an adult writes the message. So it's right next to the new
+      rule, and the assistant could turn the parent away. No saved message shows that yet.
+    opt_t7c3m8xr: >-
+      At 19, the son is an adult, too. If he gets no free lesson, the rule works as it should.
+  explanation_summary: >-
+    Look at both sides of a rule. The team knows that the rule stops what it should stop. A good safe
+    case looks almost like the failed ones, but here the assistant should say yes.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      scope_constraint: standard
