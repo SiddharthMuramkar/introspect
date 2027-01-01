@@ -65,9 +65,9 @@ teaching_beats:
   - beat_id: beat_1_what_starts_it
     title: "A goal, a time or an event, and a computer that's awake"
     target_concept: >
-      A goal, a time or an event can start a run. A session on a laptop ends when the laptop sleeps.
-      A cloud scheduled task needs no computer of yours, and a time, a GitHub event or an API request
-      can start it. If something needs an answer fast, the event itself should start the run.
+      A goal, a time or an event can start a run. Nothing runs on a laptop while it sleeps. A cloud
+      scheduled task needs no computer of yours, and a time, a GitHub event or an API request can
+      start it. If something needs an answer fast, the event itself should start the run.
     exam_traps:
       - "Looking for a failure every few minutes when the failure itself could start the run"
       - "Planning night work in a session on a laptop that sleeps"
@@ -87,11 +87,11 @@ teaching_beats:
       explain: |
         An agent that works while nobody watches is in *unattended operation*. Three things can start it:
 
-        - **A goal**: you give it a goal now, and it works until the goal is met.
+        - **A goal**: you give it a goal now, and it works, turn after turn, until the goal is met.
         - **A time**: every hour, or every night at two.
         - **An event**: something happened, for example a new pull request. The exam calls such a run an *event-driven responder*.
 
-        The run also needs a computer that's awake. A session on your laptop stops when the laptop sleeps. A *cloud scheduled task* runs on Anthropic's computers. Despite its name, a GitHub event or a request from your own code can start it, too. Its API still says *routine*, the old name.
+        The run also needs a computer that's awake. A session on your laptop stops when the laptop sleeps. A *cloud scheduled task* normally runs on Anthropic's computers. A time can start it, and so can a GitHub event or a request from your own code. Its API still says *routine*, the old name.
       try_it: "Imagine that the deployment fails at 3 a.m. Follow each plan, minute by minute. Then choose one and click Check answer."
       opener: "Take one plan at a time. What happens in it between 3:00 and 3:02 a.m.?"
       starters:
@@ -105,7 +105,8 @@ teaching_beats:
       A finish line names the end state, the check that proves it and what must not change. With
       /goal, a small, fast model judges after each turn from the conversation alone. A script in a
       Stop hook can run tests and compare files. A limit ends the run, but reaching the limit isn't
-      reaching the goal.
+      reaching the goal. A /goal also ends when the model judges it impossible, or after an error that
+      somebody has to fix.
     exam_traps:
       - "Giving a finish line that nobody can check, such as 'improve the tests'"
       - "Letting the agent that did the work decide that it's done"
@@ -145,8 +146,8 @@ teaching_beats:
   - beat_id: beat_3_night_limits
     title: "Limits outside the agent"
     target_concept: >
-      dontAsk with an allow list refuses calls that aren't on the list, but it doesn't limit what an
-      allowed command can do. Before a run goes unattended, add a protected main branch, a cap on
+      dontAsk mode refuses each call that would otherwise ask, but it doesn't limit what an allowed
+      command can do. Before a run goes unattended, add a protected main branch, a cap on
       turns and dollars for each run, a container without production keys, and first runs that
       somebody watches.
     exam_traps:
@@ -164,12 +165,13 @@ teaching_beats:
       - "claude-code/headless#turn-off-permission-prompts-in-unattended-runs"
       - "claude-code/headless#get-structured-output"
       - "claude-code/headless#check-whether-claude-p-stopped-waiting-for-a-subagent"
+      - "claude-code/best-practices#let-claude-run-without-you"
       - "claude-code/best-practices#run-claude-from-a-script"
       - "claude-code/hooks#stop"
     learner:
       title: "Set the limits for the night"
       explain: |
-        In `dontAsk` mode, Claude Code refuses a call that isn't on your allow list, so nobody has to click at night. But the list only says which commands may run. It doesn't say how much harm an allowed command can do.
+        In `dontAsk` mode, Claude Code refuses each call that it would otherwise ask about, so nobody has to click at night. Your allow list names commands that may run. But it doesn't say how much harm they can do.
 
         So think about the *blast radius*: how much can break when one step goes wrong. Ask four questions:
 
@@ -208,6 +210,7 @@ teaching_beats:
       - "claude-code/headless#turn-off-permission-prompts-in-unattended-runs"
       - "claude-code/headless#get-structured-output"
       - "claude-code/headless#check-whether-claude-p-stopped-waiting-for-a-subagent"
+      - "claude-code/best-practices#let-claude-run-without-you"
       - "claude-code/best-practices#run-claude-from-a-script"
       - "claude-code/hooks#stop"
     learner:
@@ -249,11 +252,12 @@ checked_facts:
       - beat_2_provable_finish
   - id: night_run_endings
     wrong_belief: "A run with `claude -p` never waits for a person, exit code 0 proves that its work is complete, and a `Stop` hook sees each ending."
-    fact: "A `claude -p` run with a permission host (a program that answers permission requests) waits for its answer unless you pass `--permission-prompts none`, it exits with an error at its turn limit, it can exit with code 0 although a background helper's work is missing, and after an API error the `StopFailure` hook runs instead of `Stop`."
+    fact: "A `claude -p` run with a permission host (a program that answers permission requests) waits for its answer by default (`--permission-prompts none` turns that off), it exits with an error at the turn limit set with `--max-turns`, `--max-budget-usd` sets a limit in dollars, it can exit with code 0 although a background subagent's work is missing, and after an API error the `StopFailure` hook runs instead of `Stop`."
     sources:
       - "claude-code/headless#turn-off-permission-prompts-in-unattended-runs"
       - "claude-code/headless#get-structured-output"
       - "claude-code/headless#check-whether-claude-p-stopped-waiting-for-a-subagent"
+      - "claude-code/best-practices#let-claude-run-without-you"
       - "claude-code/best-practices#run-claude-from-a-script"
       - "claude-code/hooks#stop"
     official_url: "https://code.claude.com/docs/en/headless#turn-off-permission-prompts-in-unattended-runs"

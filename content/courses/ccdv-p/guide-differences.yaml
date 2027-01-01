@@ -44,7 +44,7 @@ differences:
     lesson_title: "Leave an agent alone overnight"
     beat_id: beat_1_what_starts_it
     step_number: 1
-    doc_title: "Trigger a routine"
+    doc_title: "Trigger a routine through the API"
     doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire#idempotency
     doc_slug: platform/claude-code-routines-fire
     checked_date: "2027-01-01"

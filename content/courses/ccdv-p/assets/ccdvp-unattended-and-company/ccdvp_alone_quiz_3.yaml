@@ -24,7 +24,8 @@ prompt_markdown: >-
   Every night at two, a server of a weather station starts `claude -p`, which writes the page with
   tomorrow's weather. On Monday, the server was down at two, so there was no run. On Tuesday, the
   run ended without an error. Claude wrote, "I'm finished," but there was no new page. Nobody
-  heard about either night. Which two additions would have reported one of these nights each?
+  heard about either night. Each addition below sends a message when it finds a problem. Which two
+  would have reported one of these nights each?
 options:
   - option_id: opt_h6x9c2t4
     label: "A `StopFailure` hook that sends the error text"

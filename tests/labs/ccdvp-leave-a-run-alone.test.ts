@@ -182,7 +182,7 @@ describe('Step 3: four limits for the night (16 combinations)', () => {
       first_runs: 'tonight',
     };
     expect(open(LIMITS_LAB).draft.settings).toEqual(opening);
-    expect(run(LIMITS_LAB, opening, 'guess_all').line).toBe('0 of 4 nights end without harm.');
+    expect(run(LIMITS_LAB, opening, 'guess_all').line).toBe('0 of 4 nights end well.');
   });
 
   it('marks all 16 combinations, and just one reaches the goal', () => {

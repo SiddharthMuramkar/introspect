@@ -17,18 +17,19 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact has changed: here, the proof is in the conversation, and the judge says no for
-  a good reason. One recipe can't be finished, so only a limit ends the run. Reaching the limit
-  isn't reaching the goal.
+  a good reason. One recipe can't be finished. The judge can end a goal that it finds impossible,
+  but it reads only the conversation, and there, Claude promises to try again. So the team can count
+  only on a limit. Reaching the limit isn't reaching the goal.
 prompt_markdown: >-
   A bakery's night run should turn 60 recipes into web pages. The goal says that 60 pages are
   ready, and that Claude shows their number after each turn. At 7 a.m., the run is in turn 310,
-  and the number is 59. The last recipe is a photo that nobody can read. What should the team add
-  to the goal?
+  and the number is 59. The last recipe is a photo that nobody can read, but after each turn,
+  Claude writes only, "59. I'll try the last one again." What should the team add to the goal?
 options:
   - option_id: opt_r6m2x9w5
     label: "The second model counts the new pages itself"
   - option_id: opt_v4k8d3n7
-    label: "Claude may take up to 60 turns for all of its work"
+    label: "Claude works for up to 60 turns and then stops"
   - option_id: opt_b9c5t7h2
     label: "Claude changes none of the old recipe files"
   - option_id: opt_z3q7j4y6
@@ -40,8 +41,8 @@ server_only:
     opt_r6m2x9w5: >
       It can't open the folder. And the number that it reads is right: 59 pages are ready.
     opt_v4k8d3n7: >
-      The last page can't be made tonight, so the run has no end of its own. The limit ends
-      it, and the team sees that one page is open.
+      The last page can't be made tonight, and the second model hasn't noticed that. The limit
+      ends the run anyway, and the team sees that one page is open.
     opt_b9c5t7h2: >
       This protects the old files, and that's often a good idea. But the run would still be in
       turn 310.

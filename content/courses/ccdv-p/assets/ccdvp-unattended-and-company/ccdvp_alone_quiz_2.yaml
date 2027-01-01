@@ -26,7 +26,7 @@ options:
   - option_id: opt_w3h6r9c4
     label: "The second model counts the new files itself"
   - option_id: opt_d5n8k2x7
-    label: "Claude may take up to 60 turns for all of its work"
+    label: "Claude works for up to 60 turns and then stops"
   - option_id: opt_j2b9y6q8
     label: "Claude changes none of the old report files"
   - option_id: opt_g7t4v5m2

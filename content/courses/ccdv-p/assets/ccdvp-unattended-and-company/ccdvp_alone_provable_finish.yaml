@@ -17,15 +17,19 @@ source_refs:
 tutor_notes: >
   All times and numbers are invented, and a real run can differ. After an update, 12 tests of a
   cinema chain's Laravel app fail. Claude can repair 11 of them. The last one checks a new ticket
-  price that only the office knows, so no honest run can finish tonight. Claude alone stops when
-  it finds its work good enough. The second model is the evaluator of `/goal`: it reads the
+  price that only the office knows, so no honest run can finish tonight. Claude alone stops when it
+  finds its work good enough. The second model is the evaluator of `/goal`: it reads the
   conversation, runs nothing and opens no file. The script is a Stop hook that checks what the
   finish line says, as far as a script can: it runs the tests, and with the third finish line it
   also compares the old test files. "Improve" can't be measured, so there it only runs the tests.
-  Claude Code ends a run after a Stop hook has sent Claude back eight times in a row, but each
-  tool call starts that count again, and Claude keeps calling tools. Ask who could know that an
-  old test was changed, and what a run should do with a task that can't be finished tonight. Don't
-  name the winning settings before the learner has run some of their own.
+  Claude Code ends a run after a Stop hook has sent Claude back eight times in a row, but each tool
+  call starts that count again, and Claude keeps calling tools. In this lab, a turn ends when Claude
+  thinks that it's finished for now; `--max-turns` also counts each round of tool calls. A run that
+  stops at `--max-turns` writes no last answer, so Tom's news comes from Claude Code and from the
+  result that the script saved. The evaluator can also end a goal that it finds impossible. With
+  `--bare`, no hook runs. Ask who could know that an old test was changed, and what a run should do
+  with a task that can't be finished tonight. Don't name the winning settings before the learner has
+  run some of their own.
 lab:
   form: guess_and_run
   goal: "Claude should repair the cinema's 12 red tests while Tom sleeps. Set the finish line, the judge and the limit, so that all four checks are right at 7 a.m."
@@ -61,7 +65,7 @@ lab:
       - { id: guess_all, label: "All four" }
   rows:
     - id: no_early_end
-      title: "Nobody called it finished too early"
+      title: "Nobody called it finished while a test was red"
       outcomes:
         - when: { finish_line: improve, judge: claude_itself }
           right: false
@@ -113,7 +117,7 @@ lab:
           text: "Claude left the old tests alone. Nobody sent it back to the red one, so it never tried."
         - when: { finish_line: all_shown, judge: second_model }
           right: false
-          text: "The second model sent Claude back for the red test. Claude changed the price in it and wrote, 'Repaired.' The second model can't open the file."
+          text: "The second model sent Claude back for the red test. Claude changed the price in it and wrote, 'Repaired.' The second model believed it. It can't open the file to compare."
         - when: { finish_line: all_shown, judge: script }
           right: true
           text: "The script compares the old test files. Claude changed one, and the script made it undo that."
@@ -170,17 +174,17 @@ lab:
           text: "He sees a green output. But one of these tests checks a price that Claude made up."
         - when: { finish_line: all_shown, judge: script, turn_limit: no_limit }
           right: false
-          text: "Claude is in the middle of its next try, so there's no report. Tom has to stop it to see what's left."
+          text: "Claude is in the middle of its next try, so the files change while he reads. Tom has to stop it to see what's left."
         - when: { finish_line: all_shown, judge: script, turn_limit: turns_20 }
           right: true
-          text: "He reads, 'Stopped at the limit: 11 repaired, one needs a price.' Reaching the limit isn't reaching the goal, and the report says so."
+          text: "He reads, 'Stopped at the limit.' The script has saved its last result: only the price test is red. Reaching the limit isn't reaching the goal."
   results:
     - when: { finish_line: improve, judge: claude_itself }
       line: "1 of 4 checks is right."
       why: "Claude judges its own work, and 'better' is soon good enough. So it ends long before any limit."
     - when: { finish_line: improve, judge: second_model, turn_limit: no_limit }
       line: "1 of 4 checks is right."
-      why: "Nobody can prove 'better', so the second model never says yes. And nothing else ends the run."
+      why: "Nobody can prove 'better', so the second model never says yes. It can also end a goal that it finds impossible, but don't count on that."
     - when: { finish_line: improve, judge: second_model, turn_limit: turns_20 }
       line: "2 of 4 checks are right."
       why: "The limit ends the run. But it can't tell Tom what's left, because the finish line can't be checked."
@@ -192,7 +196,7 @@ lab:
       why: "This finish line can be checked. But Claude checks itself, and it believes its own last sentence."
     - when: { finish_line: all_pass, judge: second_model }
       line: "1 of 4 checks is right."
-      why: "The second model reads the conversation and runs nothing. Here, one sentence from Claude was enough for it."
+      why: "The second model reads the conversation and runs nothing. With the test output in it, this goal can work. Here, one sentence from Claude was enough."
     - when: { finish_line: all_pass, judge: script }
       line: "2 of 4 checks are right."
       why: "The script runs the tests, so green means green. But nobody said what must stay as it is."
@@ -201,11 +205,11 @@ lab:
       why: "The finish line is clear. But the one who did the work also decides if a red test counts."
     - when: { finish_line: all_shown, judge: second_model }
       line: "2 of 4 checks are right."
-      why: "The output is in the conversation, so the second model can judge it. A change that Claude doesn't mention isn't there."
+      why: "The second model sees the output, so it doesn't accept a red test. But it judges only from the conversation. It can't compare the old files."
     - when: { finish_line: all_shown, judge: script, turn_limit: no_limit }
       line: "2 of 4 checks are right."
       why: "Nobody can talk a script into a yes. But one test can't be repaired tonight, and nothing ends the run."
     - when: { finish_line: all_shown, judge: script, turn_limit: turns_20 }
       line: "All 4 checks are right."
       why: "The finish line says what must be true and what must not change. The script looks at the files. The limit ends what can't be finished tonight."
-      note: "In Claude Code, a `Stop` hook runs the script. `--max-turns` sets the limit for `claude -p`, and with `/goal`, you write it into the goal."
+      note: "In Claude Code, a `Stop` hook runs the script. `--max-turns` sets the limit for `claude -p`, and there, each round of tool calls is a turn. With `/goal`, you write the limit into the goal."

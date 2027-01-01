@@ -17,19 +17,19 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact has changed: an API error ended the turn, so Claude Code runs StopFailure and
-  not Stop. The job runner hides the exit code, so the start script sees only 0.
+  not Stop. The job runner hides the real exit code, so an alert on it sees only 0.
 prompt_markdown: >-
   Every night at one, a job runner starts `claude -p`, which writes a bus company's page with
   tomorrow's roadworks. Last night, the run started on time. After four turns, an API error ended
-  it. The job runner always gives the exit code 0 to the team's scripts, and nobody can change
-  that. Which addition would have reported this night?
+  it. The job runner shows the exit code 0 for every job, and nobody can change that. Each
+  addition below sends a message when it finds a problem. Which one would have reported this night?
 options:
   - option_id: opt_k4t9w6c3
     label: "A `StopFailure` hook that sends the error text"
   - option_id: opt_q8b4y2z7
     label: "A `Stop` hook that looks for the new page"
   - option_id: opt_d3r6m9j5
-    label: "A start script that checks the run's exit code"
+    label: "An alert on the exit code in the job runner"
   - option_id: opt_n7h2x5v8
     label: "A job elsewhere that checks if the run started"
 server_only:
@@ -44,7 +44,7 @@ server_only:
       page.
     opt_d3r6m9j5: >
       Often, this is a good idea: after an API error, the code isn't 0. But this job runner
-      hides the code, so the script sees 0.
+      shows 0 for every job, so the alert stays quiet.
     opt_n7h2x5v8: >
       The run started on time, so this job has nothing to report.
   explanation_summary: >
