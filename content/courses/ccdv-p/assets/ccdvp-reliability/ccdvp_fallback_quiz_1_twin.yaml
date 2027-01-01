@@ -1,0 +1,51 @@
+asset_id: ccdvp_fallback_quiz_1_twin
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Twin 1: Homework Help in Chemistry"
+check_id: chk_ccdvp_fallback_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_which_fallback_runs
+twin_of_asset_id: ccdvp_fallback_quiz_1
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the requests don't fail with an error. A safety check declines them,
+  and that is the job of the API's setting. Code that waits for an error never starts.
+prompt_markdown: >-
+  A school's homework app uses one Claude model through Claude's API. Some harmless chemistry
+  questions come back with HTTP 200 and `stop_reason: "refusal"`. The school tested a second model,
+  and it answers them. What gives the students an answer next time?
+options:
+  - option_id: opt_z3p8h5wk
+    label: "Let the app's code call the second model after an HTTP error"
+  - option_id: opt_d7t4n9xc
+    label: "List the second model in the setting `fallbacks` of each request"
+  - option_id: opt_s2j6q8mv
+    label: "Send the same question to the first model again after a short wait"
+  - option_id: opt_f9b5r3yg
+    label: "Raise `max_tokens` so that the reply isn't cut off"
+server_only:
+  correct_option_ids:
+    - opt_d7t4n9xc
+  per_option_rationales:
+    opt_z3p8h5wk: >
+      A refusal arrives with HTTP 200, so there is no error that could start this code.
+    opt_d7t4n9xc: >
+      A safety check declined these questions. That is when this setting works: the API runs the same
+      request on the second model.
+    opt_s2j6q8mv: >
+      Time doesn't clear a refusal. Waiting helps after an overload, but here the same check looks at
+      the same question.
+    opt_f9b5r3yg: >
+      A reply that was cut off has the stop reason `max_tokens`. This one is `refusal`.
+  explanation_summary: >
+    The API's `fallbacks` setting runs another model when a safety check declines a request. An error
+    such as a 529 needs code in the app, but a refusal isn't an error.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/server-side-fallback#what-server-side-fallback-does"
+      scope_constraint: standard

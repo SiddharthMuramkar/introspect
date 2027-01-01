@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -55,32 +55,32 @@ entries: []
   #stop-calling-a-dead-service#   step_number: 1
   #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#model-context-window-exceeded
 
-  #pick-a-fallback# - id: ccdvp-word-cross-model-fallback
-  #pick-a-fallback#   word: "cross-model fallback"
-  #pick-a-fallback#   plain_sentence: "Another Claude model answers when the first one can't."
-  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
-  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
-  #pick-a-fallback#   beat_id: beat_1_which_fallback_runs
-  #pick-a-fallback#   step_number: 1
-  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+  - id: ccdvp-word-cross-model-fallback
+    word: "cross-model fallback"
+    plain_sentence: "Another Claude model answers when the first one can't."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_1_which_fallback_runs
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
 
-  #pick-a-fallback# - id: ccdvp-word-cross-platform-fallback
-  #pick-a-fallback#   word: "cross-platform fallback"
-  #pick-a-fallback#   plain_sentence: "The request goes to Claude through another provider."
-  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
-  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
-  #pick-a-fallback#   beat_id: beat_2_what_they_share
-  #pick-a-fallback#   step_number: 2
-  #pick-a-fallback#   doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#multiple-upstreams
+  - id: ccdvp-word-cross-platform-fallback
+    word: "cross-platform fallback"
+    plain_sentence: "The request goes to Claude through another provider."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_2_what_they_share
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#multiple-upstreams
 
-  #pick-a-fallback# - id: ccdvp-word-cross-region-fallback
-  #pick-a-fallback#   word: "cross-region fallback"
-  #pick-a-fallback#   plain_sentence: "The request runs in another part of the world."
-  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
-  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
-  #pick-a-fallback#   beat_id: beat_2_what_they_share
-  #pick-a-fallback#   step_number: 2
-  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints
+  - id: ccdvp-word-cross-region-fallback
+    word: "cross-region fallback"
+    plain_sentence: "The request runs in another part of the world."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_2_what_they_share
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints
 
   #stop-calling-a-dead-service# - id: ccdvp-word-exponential-backoff
   #stop-calling-a-dead-service#   word: "exponential backoff"
@@ -91,23 +91,23 @@ entries: []
   #stop-calling-a-dead-service#   step_number: 2
   #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/api/errors#retries
 
-  #pick-a-fallback# - id: ccdvp-word-feature-parity
-  #pick-a-fallback#   word: "feature parity"
-  #pick-a-fallback#   plain_sentence: "The same features work in both places."
-  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
-  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
-  #pick-a-fallback#   beat_id: beat_3_check_features
-  #pick-a-fallback#   step_number: 3
-  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#features-not-supported
+  - id: ccdvp-word-feature-parity
+    word: "feature parity"
+    plain_sentence: "The same features work in both places."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_3_check_features
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#features-not-supported
 
-  #pick-a-fallback# - id: ccdvp-word-gateway
-  #pick-a-fallback#   word: "gateway"
-  #pick-a-fallback#   plain_sentence: "One address that passes your requests on."
-  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
-  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
-  #pick-a-fallback#   beat_id: beat_4_gateway_drops
-  #pick-a-fallback#   step_number: 4
-  #pick-a-fallback#   doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#upstreams
+  - id: ccdvp-word-gateway
+    word: "gateway"
+    plain_sentence: "One address that passes your requests on."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_4_gateway_drops
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#upstreams
 
   #stop-calling-a-dead-service# - id: ccdvp-word-graceful-degradation
   #stop-calling-a-dead-service#   word: "graceful degradation"

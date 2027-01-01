@@ -1,0 +1,135 @@
+asset_id: ccdvp_fallback_gateway_drops
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: what_if_lab
+title: "A furniture shop with two platforms"
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/llm-gateway-protocol"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-apps-gateway-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with three things wrong: the gateway drops cache_control, the model ID is the one of
+  Claude's API, and the request uses the MCP connector. Two of them fail on Bedrock, so they show up
+  in an outage. The dropped cache mark gives no error and costs money every day on Claude's API. Just
+  one of the 12 combinations makes all four parts work. Each row looks at its own part, even if
+  another part fails. Without a gateway nothing is dropped, but each app has its own logins and bills.
+  Don't say what a dropped field does before the first run. Running more than one copy of the gateway
+  is general practice, not a rule from an official page. Claude Opus 5.6 has another ID form on
+  Bedrock, `global.anthropic.claude-opus-5-6`, at a different endpoint.
+lab:
+  form: guess_and_run
+  goal: "Requests go to Claude's API, and in an outage to Amazon Bedrock. Make all four parts work."
+  controls:
+    - type: options
+      id: between
+      label: "Between the apps and the platforms"
+      start: known_fields
+      options:
+        - { id: nothing, label: "Nothing" }
+        - { id: known_fields, label: "Gateway, passes on the fields it knows" }
+        - { id: all_fields, label: "Gateway, passes on all fields" }
+    - type: options
+      id: model_id
+      label: "Model ID sent to Bedrock"
+      start: same_id
+      options:
+        - { id: same_id, label: "`claude-opus-5-5`" }
+        - { id: bedrock_id, label: "`anthropic.claude-opus-5-5`" }
+    - type: options
+      id: tools
+      label: "Who calls the shop's MCP server in an outage"
+      start: connector
+      options:
+        - { id: connector, label: "The MCP connector" }
+        - { id: own_code, label: "The app's own code" }
+  guess:
+    label: "How many of the 4 parts work?"
+    options:
+      - { id: guess_four, label: "All 4" }
+      - { id: guess_middle, label: "2 or 3" }
+      - { id: guess_few, label: "1 or none" }
+  rows:
+    - id: caching
+      title: "Caching on Claude's API"
+      outcomes:
+        - when: { between: nothing }
+          right: true
+          text: "The cache marks arrive, and the fixed text is read from the cache."
+        - when: { between: known_fields }
+          right: false
+          text: "No error, but this gateway doesn't know `cache_control` and drops it. You pay the full input price each time."
+        - when: { between: all_fields }
+          right: true
+          text: "The gateway passes the cache marks on, and the fixed text is read from the cache."
+    - id: model_name
+      title: "The model on Bedrock"
+      outcomes:
+        - when: { model_id: same_id }
+          right: false
+          text: "Bedrock doesn't know this ID, so no model answers."
+        - when: { model_id: bedrock_id }
+          right: true
+          text: "Bedrock knows this ID."
+    - id: mcp_tools
+      title: "The MCP tools on Bedrock"
+      outcomes:
+        - when: { tools: connector }
+          right: false
+          text: "Bedrock has no MCP connector, so nobody calls the server."
+        - when: { tools: own_code }
+          right: true
+          text: "The app's code calls the server itself. Bedrock supports tools like that."
+    - id: one_place
+      title: "One place for logins and costs"
+      outcomes:
+        - when: { between: nothing }
+          right: false
+          text: "Each app has its own logins for both platforms, and nobody sees all costs together."
+        - when: { between: [known_fields, all_fields] }
+          right: true
+          text: "All apps use one address, so the shop counts the costs there."
+  results:
+    - when: { between: known_fields, model_id: same_id, tools: connector }
+      line: "1 of 4 parts works."
+      why: "You would notice two of the problems in an outage. The third one costs money every day, and no error tells you."
+    - when: { between: known_fields, model_id: bedrock_id, tools: connector }
+      line: "2 of 4 parts work."
+      why: "A model answers on Bedrock, but without the shop's tools. And caching has stopped on Claude's API, which only `usage` shows."
+    - when: { between: known_fields, model_id: same_id, tools: own_code }
+      line: "2 of 4 parts work."
+      why: "The tools are ready, but no model on Bedrock uses them. And caching has stopped on Claude's API, which only `usage` shows."
+    - when: { between: known_fields, model_id: bedrock_id, tools: own_code }
+      line: "3 of 4 parts work."
+      why: "The fallback works. But on all other days, the shop pays too much. In `usage`, the input tokens are high and nothing is read from the cache."
+    - when: { between: nothing, model_id: same_id, tools: connector }
+      line: "1 of 4 parts works."
+      why: "Nothing in the middle means that nothing gets lost. But each app must know both platforms, and this one sends Bedrock a request for Claude's API."
+    - when: { between: nothing, model_id: bedrock_id, tools: connector }
+      line: "2 of 4 parts work."
+      why: "A model answers on Bedrock, but without the shop's tools. And each app has to do this work again for itself."
+    - when: { between: nothing, model_id: same_id, tools: own_code }
+      line: "2 of 4 parts work."
+      why: "The tools are ready, but no model on Bedrock uses them. And each app has to do this work again for itself."
+    - when: { between: nothing, model_id: bedrock_id, tools: own_code }
+      line: "3 of 4 parts work."
+      why: "For one app, this is a good setup. With several apps, each one needs both logins, and the shop can't see all costs in one place."
+    - when: { between: all_fields, model_id: same_id, tools: connector }
+      line: "2 of 4 parts work."
+      why: "On a normal day, all is well. In an outage, Bedrock gets a request that was written for Claude's API."
+    - when: { between: all_fields, model_id: bedrock_id, tools: connector }
+      line: "3 of 4 parts work."
+      why: "A gateway passes the MCP connector's fields on, but it can't add a feature that the platform doesn't have."
+    - when: { between: all_fields, model_id: same_id, tools: own_code }
+      line: "3 of 4 parts work."
+      why: "Each platform has its own model IDs. The gateway or the app must change the ID before the request goes to Bedrock."
+    - when: { between: all_fields, model_id: bedrock_id, tools: own_code }
+      line: "All 4 parts work."
+      why: "The gateway passes on what it doesn't know, so it can't break a feature in silence. The request to Bedrock has Bedrock's ID and needs no MCP connector."
+      note: "Both platforms now depend on the gateway. If it's down, nothing answers, so run more than one copy of it."

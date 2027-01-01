@@ -1,0 +1,62 @@
+asset_id: ccdvp_fallback_which_fallback_runs
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Quick check: One Hour Without Answers"
+check_id: chk_ccdvp_fallback_which_fallback_runs
+check_kind: single_choice
+covers_beat_id: beat_1_which_fallback_runs
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The line of 08:47 proves that the setting works and that the second model's name is
+  right. The other app proves that the second model wasn't overloaded. So the cause is the kind of
+  failure. Let the Learner ask what was different at 08:47. Don't say that the setting reacts to a
+  refusal before they answer. Afterwards, name who can react to a 529: the app's own code, and
+  Claude Code's list inside Claude Code.
+prompt_markdown: >-
+  Each request of an insurance chat has the setting `fallbacks` with `claude-opus-5-5` in it. This is
+  the chat's log from one morning. From 9 to 10, another app of the company used `claude-opus-5-5`
+  without a problem. Why did no other model step in for the chat?
+code_language: text
+code_snippet: |
+  time   asked for        answered by      status
+  08:12  claude-opus-5-6  claude-opus-5-6  200
+  08:47  claude-opus-5-6  claude-opus-5-5  200
+  09:00  claude-opus-5-6  nobody           529
+  ...    the same for each request until 09:59
+options:
+  - option_id: opt_k7m3x9vd
+    label: "The second model was overloaded too, during the same hour"
+  - option_id: opt_r2t8q4hn
+    label: "The setting reacts when Claude declines a request, not to a 529"
+  - option_id: opt_w5c9j6bz
+    label: "The setting starts after several tries in a row, not after one 529"
+  - option_id: opt_p4f7n2ys
+    label: "The setting was used up by the request at 08:47"
+server_only:
+  correct_option_ids:
+    - opt_r2t8q4hn
+  per_option_rationales:
+    opt_k7m3x9vd: "Another app used that model in the same hour without a problem. Nobody asked it to answer for the chat."
+    opt_r2t8q4hn: "At 08:47, a safety check declined the request, so the API ran it on the second model. A 529 comes back to you as usual. For an overload, your own code must call the other model. Claude Code's list does react to overloads and server errors, but not to a 429, and it works only inside Claude Code."
+    opt_w5c9j6bz: "The chat failed for a whole hour, so there were many tries in a row. The number of tries doesn't matter to this setting."
+    opt_p4f7n2ys: "The setting is part of each request, so it can't be used up. Each new request brings its own list."
+  explanation_summary: >
+    Each fallback has its own job. The API's `fallbacks` setting is for a request that a safety check
+    declined. Your own code can react to any failure, also to a 529. Claude Code's list is for
+    overloads and server errors in Claude Code. And the log shows who answered: at 08:47 it was the
+    second model.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/server-side-fallback#what-server-side-fallback-does"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/model-config#fallback-model-chains"
+      scope_constraint: standard

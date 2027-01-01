@@ -1,0 +1,54 @@
+asset_id: ccdvp_fallback_quiz_3
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Quiz 3: A Higher Bill at the Animal Clinic"
+check_id: chk_ccdvp_fallback_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_gateway_drops
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/llm-gateway-protocol"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts are that the app sends the same requests as before and that the gateway passes
+  on fields from a fixed list. So the cache marks get lost on the way, without an error.
+prompt_markdown: >-
+  An animal clinic's app now calls Claude through a gateway, which passes on the fields from a fixed
+  list. The app sends the same requests as before, with the same cache marks. The answers are good,
+  and there are no errors. But the bill is higher, and `usage` shows no tokens written to the cache
+  or read from it. What repairs the cause?
+options:
+  - option_id: opt_r6h2y9xn
+    label: "Move the text that changes behind the fixed text"
+  - option_id: opt_k4v7p3cw
+    label: "Let the gateway also pass on fields that it doesn't know"
+  - option_id: opt_j8b5s2tq
+    label: "Send the requests to a smaller model with a lower price per token"
+  - option_id: opt_z9f3m6dk
+    label: "Let the gateway send a failed request a second time"
+server_only:
+  correct_option_ids:
+    - opt_k4v7p3cw
+  per_option_rationales:
+    opt_r6h2y9xn: >
+      That helps when a changing text stands in front of the fixed text. But these requests are the
+      same as before, and then the cache worked.
+    opt_k4v7p3cw: >
+      `cache_control` isn't on the gateway's list, so it gets lost on the way. Claude answers without
+      the cache, and no error appears. If the gateway passes on what it doesn't know, the marks arrive.
+    opt_j8b5s2tq: >
+      The bill would go down, but the cache would stay unused. The cause is on the way to Claude.
+    opt_z9f3m6dk: >
+      No request failed, so there is nothing to send a second time.
+  explanation_summary: >
+    A gateway that drops a field can change the bill without an error. After each change in the
+    middle, compare the cache numbers in `usage`, and let the gateway pass on what it doesn't know.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/llm-gateway-protocol#beta-header-and-body-field-pairs"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/llm-gateway-protocol#forward-as-open-lists"
+      scope_constraint: standard

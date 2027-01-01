@@ -1,0 +1,253 @@
+lesson_id: ccdvp-pick-a-fallback
+topic_id: ccdvp-reliability
+title: "Fallbacks: cross-model, cross-region and cross-platform, feature parity and routing gateways"
+learner_title: "Send the call elsewhere and know that it works"
+slug: ccdvp-pick-a-fallback
+display_order: 2
+is_lab: false
+learning_goal: >
+  Know which fallback reacts to which failure, pick one that doesn't need the part that failed,
+  check that the request works in the other place, and find out what a gateway leaves out.
+summary: >
+  A fallback helps only if it doesn't share what failed, your data may go there, and your request
+  works there too.
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+  - ccdvp-production-mcp-and-change-management
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-fallback-models"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/client-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-microsoft-foundry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-apps-gateway-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/llm-gateway-protocol"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_fallback_which_fallback_runs
+  - ccdvp_fallback_what_they_share
+  - ccdvp_fallback_check_features
+  - ccdvp_fallback_gateway_drops
+
+quiz_asset_ids:
+  - ccdvp_fallback_quiz_1
+  - ccdvp_fallback_quiz_2
+  - ccdvp_fallback_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_which_fallback_runs
+    title: "Cross-model fallback: the API's setting, your own code and Claude Code's list"
+    target_concept: >
+      Each fallback reacts to its own failures. The API's `fallbacks` setting runs another model
+      after a safety check declined the request. A rate limit, an overload or a server error comes
+      back as usual. For those, the app's own code must call another model. Claude Code has a list of
+      up to three models for an overload or a server error, but not for a rate limit. The `model`
+      field of the reply names the model that answered. Log it, or a change in cost and quality stays
+      hidden.
+    exam_traps:
+      - "Expecting the API's `fallbacks` setting to help during an overload"
+      - "Expecting Claude Code's list to help after a 429"
+      - "Switching models without a record of which one answered"
+    check_goal: >
+      Learner reads the app's log and says why no other model stepped in during an hour of 529
+      errors. Don't say which failure each fallback reacts to before they answer.
+    asset_ids:
+      - ccdvp_fallback_which_fallback_runs
+    pinned_source_refs:
+      - "platform/server-side-fallback#what-server-side-fallback-does"
+      - "claude-code/model-config#fallback-model-chains"
+    learner:
+      title: "Know which fallback runs when"
+      explain: |
+        You know the idea of a **fallback**: something else does the job when the first choice can't. When another Claude model answers, that is a **cross-model fallback**.
+
+        Three things can start one:
+
+        - the API, if your request has the setting `fallbacks`, a list of other models
+        - your own code, which sends the request to another model
+        - Claude Code, which has its own list of up to three models
+
+        They don't all react to the same failures.
+
+        Each reply names its model in the field `model`. Write it to your log. Another model can have other prices and give weaker answers. Without the log, nobody knows why the bill or the quality changed.
+      try_it: "Read the log of an insurance chat. Say why no other model stepped in. Then click **Check answer**."
+      opener: "An insurance chat has a second model in its settings, but for one hour nobody got an answer. What would you look at first?"
+      starters:
+        - "How do I switch on the fallbacks setting?"
+        - "How do I switch models in my own PHP code?"
+        - "What does a request cost if a second model answers?"
+
+  - beat_id: beat_2_what_they_share
+    title: "Cross-region and cross-platform fallback: shared causes, data rules and contracts"
+    target_concept: >
+      A fallback fails too if it needs the part that failed. Another model on the same platform helps
+      if just one model is overloaded. An address that covers more regions helps if one region is down
+      and the data may leave it. Another platform helps if there is a contract for it and the data may
+      go there. Without any of these, the app gives less and says so. All regions of Claude's API
+      share the same rate limits, so another region doesn't help against a 429.
+    exam_traps:
+      - "Trying another region of Claude's API after a 429"
+      - "Sending data out of its region because that region is down"
+      - "Planning a second platform that nobody has a contract for"
+    check_goal: >
+      Learner changes one fact at a time and sees how the best fallback for the insurance chat
+      changes. Don't name the fact to change in the current round.
+    asset_ids:
+      - ccdvp_fallback_what_they_share
+    learner:
+      title: "Ask what the two have in common"
+      explain: |
+        Another model is not the only other place for a request. Big providers have computers in many **regions**, such as Europe or the US. And you can reach Claude on several platforms: Anthropic's own API, Amazon Bedrock, Google Cloud and others.
+
+        - **Cross-region fallback**: the request runs in another part of the world.
+        - **Cross-platform fallback**: the request goes to Claude through another provider.
+
+        Before you pick one, ask what it has in common with the place that failed. For example, all regions of Claude's API share your rate limits. So if a limit is full, another region doesn't help.
+
+        Then ask two more questions. May your data go there? And do you have a contract?
+      try_it: "Find the sentence that decides which answer is best. Then change the facts, one at a time, as each task asks."
+      opener: "If you could send a failed request to one other place, how would you know that it doesn't fail there too?"
+      starters:
+        - "What is a region?"
+        - "Why would data have to stay in Europe?"
+        - "Which platforms offer Claude?"
+
+  - beat_id: beat_3_check_features
+    title: "Feature parity: what the request uses and what the other platform has"
+    target_concept: >
+      Two platforms have feature parity if the same features work in both. Before the team names a
+      second platform, it lists what the request uses: batches, uploaded files, tools that run at
+      Anthropic, the MCP connector and the `fallbacks` setting. Claude in Amazon Bedrock has none of
+      these five, but prompt caching and the app's own tools work there. For each missing feature,
+      the team chooses another platform or keeps a tested request that does without it.
+    exam_traps:
+      - "Sending the same request to another platform because it has the same models"
+      - "Sending a file ID to a platform without the Files API"
+      - "Expecting the `fallbacks` setting to replace missing features"
+    check_goal: >
+      Learner reads a travel app's request and picks the two changes it needs for a platform without
+      the Files API and without tools that run at Anthropic. Don't connect a line of the request to a
+      missing feature before they answer.
+    asset_ids:
+      - ccdvp_fallback_check_features
+    pinned_source_refs:
+      - "platform/claude-in-amazon-bedrock#features-not-supported"
+    learner:
+      title: "Check that your request works there"
+      explain: |
+        A second platform can have the same models, but not the same features. When the same features work in both places, they have **feature parity**.
+
+        So look at your request before you choose, and write down what it uses:
+
+        - batches
+        - uploaded files
+        - tools that run at Anthropic, such as web search
+        - the MCP connector, with which Claude's API calls your MCP server itself
+        - the setting `fallbacks`
+
+        Then open the official page about Claude on that platform. It tells you which features are missing there. For each one on your list, your plan needs a change. Find this out on a quiet day, not on the day of the outage.
+      try_it: "Compare the travel app's request with what is missing. Tick two changes. Then click **Check answer**."
+      opener: "Your second platform has the same Claude model. What in your request could still fail there?"
+      starters:
+        - "Where do I find the features of each platform?"
+        - "How do I test the second platform without an outage?"
+        - "Which platform is closest to Claude's own API?"
+
+  - beat_id: beat_4_gateway_drops
+    title: "Routing gateways: fields, model IDs and tools on the way to each platform"
+    target_concept: >
+      A gateway is one address in front of one or more platforms. It gives the company one place for
+      logins, rules and costs. It must pass on headers and fields that it doesn't know. If it drops
+      `cache_control`, no error appears: the input is billed without the cache. Each platform has its
+      own model IDs, so the ID must change on the way. Amazon Bedrock has no MCP connector, so there
+      the app's own code must call the MCP server. The gateway is now something that both platforms
+      share, so it needs more than one copy.
+    exam_traps:
+      - "Trusting a gateway because no error appears"
+      - "A gateway that passes on just the fields from a fixed list"
+      - "Sending the model ID of Claude's API to another platform"
+    check_goal: >
+      Learner finds the setup in which all four parts work for a furniture shop. Don't say what a
+      dropped field does, or what the gateway should do with unknown fields, before the first run.
+    asset_ids:
+      - ccdvp_fallback_gateway_drops
+    pinned_source_refs:
+      - "platform/claude-in-amazon-bedrock#features-not-supported"
+      - "claude-code/llm-gateway-protocol#beta-header-and-body-field-pairs"
+    learner:
+      title: "Watch what a gateway leaves out"
+      explain: |
+        With several apps and two platforms, many companies put a **gateway** in the middle. It's one address that passes your requests on. The apps know just this address, and the gateway knows the platforms.
+
+        But a gateway is also a program that reads your request. Does everything in it arrive at the other end?
+
+        A furniture shop uses Claude's API, with Amazon Bedrock as its fallback. Two things are different on Bedrock:
+
+        - Its model IDs look different, for example `anthropic.claude-opus-5-5`.
+        - There is no MCP connector.
+
+        Not every problem gives an error. So also compare the token numbers in `usage` before and after you add a gateway.
+      try_it: "Guess how many parts work, then click **Run**. Change the setup until all four parts work."
+      opener: "What can go wrong with a request when another program stands between your app and Claude?"
+      starters:
+        - "Why would a company want a gateway?"
+        - "Which numbers in usage should I compare?"
+        - "What happens if the gateway itself is down?"
+
+checked_facts:
+  - id: each_fallback_has_its_own_failures
+    wrong_belief: "If a request has the `fallbacks` setting, another model answers whenever the first one can't."
+    fact: "The API's `fallbacks` setting runs another model only after a safety check declined the request, while a rate limit, an overload or a server error comes back as usual, and Claude Code's own list of up to three models reacts to an overload or a server error, but not to a rate limit."
+    sources:
+      - "platform/server-side-fallback#what-server-side-fallback-does"
+      - "claude-code/model-config#fallback-model-chains"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback#what-server-side-fallback-does"
+    steps:
+      - beat_1_which_fallback_runs
+  - id: bedrock_lacks_five_features
+    wrong_belief: "A platform with the same Claude models runs the same requests."
+    fact: "Claude in Amazon Bedrock has no Files API, no tools that run at Anthropic such as web search, no MCP connector, no Message Batches and no `fallbacks` setting, so a request that uses one of them needs another form there."
+    sources:
+      - "platform/claude-in-amazon-bedrock#features-not-supported"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#features-not-supported"
+    steps:
+      - beat_3_check_features
+      - beat_4_gateway_drops
+  - id: dropped_cache_mark_gives_no_error
+    wrong_belief: "If a gateway leaves something out of a request, an error tells you."
+    fact: "If a gateway removes `cache_control` from a request, no error appears and the input is billed as uncached on every turn, which you see as many `input_tokens` with little or no cache activity in `usage`."
+    sources:
+      - "claude-code/llm-gateway-protocol#beta-header-and-body-field-pairs"
+    official_url: "https://code.claude.com/docs/en/llm-gateway-protocol#beta-header-and-body-field-pairs"
+    steps:
+      - beat_4_gateway_drops

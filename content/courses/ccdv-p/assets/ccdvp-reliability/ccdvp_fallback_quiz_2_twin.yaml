@@ -1,0 +1,51 @@
+asset_id: ccdvp_fallback_quiz_2_twin
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Twin 2: Letters on a Quiet Day"
+check_id: chk_ccdvp_fallback_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_what_they_share
+twin_of_asset_id: ccdvp_fallback_quiz_2
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: no limit is full, but one region is down. Other regions don't share
+  that failure, and the letters may go there. The second platform has no contract yet.
+prompt_markdown: >-
+  A bank's app writes letters with Claude on Google Cloud, at the address for one region. Today this
+  region is down for all models, and the other regions work. No limit is full. The letters may be
+  processed in any country. The bank talks with a second platform, but nothing is signed. What gets
+  today's letters out?
+options:
+  - option_id: opt_e5k9v3rw
+    label: "Send the rest of the requests to the second platform"
+  - option_id: opt_t8c2n6jh
+    label: "Let the requests run in all regions of the same platform"
+  - option_id: opt_w7q4z9mf
+    label: "Use another Claude model at the address of the same region"
+  - option_id: opt_b3x6d8gy
+    label: "Send each failed request again at once until it works"
+server_only:
+  correct_option_ids:
+    - opt_t8c2n6jh
+  per_option_rationales:
+    opt_e5k9v3rw: >
+      Without a contract, the bank must not send its letters there, and it has no login.
+    opt_t8c2n6jh: >
+      The other regions don't need the part that failed, the letters may go there, and the contract
+      covers the platform.
+    opt_w7q4z9mf: >
+      The region is down for all models. Another model at the same address shares the failure.
+    opt_b3x6d8gy: >
+      The region is down, so each new try fails as well and adds more calls.
+  explanation_summary: >
+    Here the failed part is one region. An address for all regions sends the request to a place that
+    works, if the data may go there. Against a full limit on Claude's API, other regions don't help.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/claude-models-on-google-cloud-google-managed#global-multi-region-and-regional-endpoints"
+      scope_constraint: standard

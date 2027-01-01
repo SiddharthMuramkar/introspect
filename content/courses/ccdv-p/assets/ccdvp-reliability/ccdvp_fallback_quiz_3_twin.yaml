@@ -1,0 +1,53 @@
+asset_id: ccdvp_fallback_quiz_3_twin
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Twin 3: A New Version at the Animal Clinic"
+check_id: chk_ccdvp_fallback_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_gateway_drops
+twin_of_asset_id: ccdvp_fallback_quiz_3
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/llm-gateway-protocol"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the gateway passes everything on, and the app's own request is new.
+  Tokens are written to the cache each time, so the marks arrive. But the start of the request is
+  never the same.
+prompt_markdown: >-
+  An animal clinic's app calls Claude through a gateway, which passes on all fields. Since the app's
+  new version, the system prompt starts with the time of the request in seconds, and the rules
+  follow. The bill is higher. `usage` shows that each request writes tokens to the cache, but none
+  reads from it. What repairs the cause?
+options:
+  - option_id: opt_p5t8w3jb
+    label: "Let the gateway also pass on fields that it doesn't know"
+  - option_id: opt_y2n6k9hz
+    label: "Put the cache mark on each message, and not just on the rules"
+  - option_id: opt_c7d4q8xs
+    label: "Move the time from the start to the end of the request"
+  - option_id: opt_m3g9v5rf
+    label: "Call Claude's API without the gateway"
+server_only:
+  correct_option_ids:
+    - opt_c7d4q8xs
+  per_option_rationales:
+    opt_p5t8w3jb: >
+      It does that already. Tokens are written to the cache, so the cache marks arrive at Claude.
+    opt_y2n6k9hz: >
+      More marks don't help. Each request starts with another time, so the text before each mark is
+      new.
+    opt_c7d4q8xs: >
+      The cache compares the request from its start. With the rules first and the time at the end, the
+      next request can read the rules from the cache.
+    opt_m3g9v5rf: >
+      The gateway changes nothing here. The app would send the same changing start without it.
+  explanation_summary: >
+    The numbers in `usage` tell you where to look. Nothing written and nothing read: the marks don't
+    arrive. Written but never read: the start of the request changes each time.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/llm-gateway-protocol#beta-header-and-body-field-pairs"
+      scope_constraint: standard

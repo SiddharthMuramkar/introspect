@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -25,20 +25,20 @@ differences: []
   #stop-calling-a-dead-service#   doc_slug: platform/rate-limits
   #stop-calling-a-dead-service#   checked_date: "2027-01-01"
 
-  #pick-a-fallback# - id: ccdvp-diff-overload-fallback
-  #pick-a-fallback#   domain_id: ccdvp-d2
-  #pick-a-fallback#   exam_objective: ccdvp-reliability-engineering-for-claude-services
-  #pick-a-fallback#   situation: "Switching models during an overload"
-  #pick-a-fallback#   exam_guide_says: "Use a cross-model fallback."
-  #pick-a-fallback#   today_says: "The API's fallbacks setting runs only after a refusal. For an overload, your own code must switch."
-  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
-  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
-  #pick-a-fallback#   beat_id: beat_1_which_fallback_runs
-  #pick-a-fallback#   step_number: 1
-  #pick-a-fallback#   doc_title: "Server-side fallback"
-  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
-  #pick-a-fallback#   doc_slug: platform/server-side-fallback
-  #pick-a-fallback#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-overload-fallback
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-reliability-engineering-for-claude-services
+    situation: "Switching models during an overload"
+    exam_guide_says: "Use a cross-model fallback."
+    today_says: "The API's fallbacks setting runs only after a refusal. For an overload, your own code must switch."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_1_which_fallback_runs
+    step_number: 1
+    doc_title: "Server-side fallback"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+    doc_slug: platform/server-side-fallback
+    checked_date: "2027-01-01"
 
   #find-the-full-limit# - id: ccdvp-diff-ramp-limit
   #find-the-full-limit#   domain_id: ccdvp-d2

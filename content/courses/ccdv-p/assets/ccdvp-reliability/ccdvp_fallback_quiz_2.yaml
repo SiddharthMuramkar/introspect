@@ -1,0 +1,57 @@
+asset_id: ccdvp_fallback_quiz_2
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Quiz 2: Letters at the End of the Month"
+check_id: chk_ccdvp_fallback_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_what_they_share
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is the 429 on Claude's API. All its regions and all keys of the company share the
+  limit, so just the other platform doesn't need the part that is full.
+prompt_markdown: >-
+  A bank's app writes letters through Claude's API, with the region set to the US. At the end of the
+  month, many requests get a 429, because the bank's limit for input tokens is full. The letters may
+  be processed in any country. The bank also has a contract with Google Cloud, and the same request
+  was tested with Claude there. What gets the rest of today's letters out?
+options:
+  - option_id: opt_n4w8c2kt
+    label: "Let the requests run in all regions of the same platform"
+  - option_id: opt_h9r5x7bq
+    label: "Use a second API key of the bank for half of the letters"
+  - option_id: opt_q6m3j8vz
+    label: "Send the rest of the requests to the second platform"
+  - option_id: opt_x2g7t4pd
+    label: "Send failed requests again at once until they work"
+server_only:
+  correct_option_ids:
+    - opt_q6m3j8vz
+  per_option_rationales:
+    opt_n4w8c2kt: >
+      All regions of Claude's API share the bank's rate limits. The limit is full, so it's full for
+      each region.
+    opt_h9r5x7bq: >
+      The limits belong to the whole organization, not to one key. Both keys use up the same limit.
+    opt_q6m3j8vz: >
+      Google Cloud has limits of its own, so it doesn't share the part that is full. The contract is
+      there, and the request was tested.
+    opt_x2g7t4pd: >
+      More calls don't make room in a full limit. They just get more 429s.
+  explanation_summary: >
+    Ask what the fallback has in common with the place that failed. Regions and keys of Claude's API
+    share one limit. Another platform has its own, if you have a contract and your request works there.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#limits-by-model-and-tier"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard

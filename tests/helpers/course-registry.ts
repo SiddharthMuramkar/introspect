@@ -247,7 +247,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 1
   //#stop-calling-a-dead-service# 'ccdvp-stop-calling-a-dead-service',
   // Position 2
-  //#pick-a-fallback# 'ccdvp-pick-a-fallback',
+  'ccdvp-pick-a-fallback',
   // Position 3
   //#find-the-full-limit# 'ccdvp-find-the-full-limit',
   // END Topic 3: ccdvp-reliability

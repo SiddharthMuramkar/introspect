@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -18,7 +18,7 @@ lessons: []
   # ccdvp-stop-calling-a-dead-service
   #stop-calling-a-dead-service# - lessons/ccdvp-reliability/ccdvp-stop-calling-a-dead-service.yaml
   # ccdvp-pick-a-fallback
-  #pick-a-fallback# - lessons/ccdvp-reliability/ccdvp-pick-a-fallback.yaml
+  - lessons/ccdvp-reliability/ccdvp-pick-a-fallback.yaml
   # ccdvp-find-the-full-limit
   #find-the-full-limit# - lessons/ccdvp-reliability/ccdvp-find-the-full-limit.yaml
   # END Topic 3: ccdvp-reliability
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -68,16 +68,16 @@ widget_assets: []
   #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_2_twin.yaml
   #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_3_twin.yaml
   # ccdvp-pick-a-fallback
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_which_fallback_runs.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_what_they_share.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_check_features.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_gateway_drops.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_quiz_1.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_quiz_2.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_quiz_3.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_quiz_1_twin.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_quiz_2_twin.yaml
-  #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_quiz_3_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_which_fallback_runs.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_what_they_share.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_check_features.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_gateway_drops.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_1.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_2.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_3.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_1_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_2_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_3_twin.yaml
   # ccdvp-find-the-full-limit
   #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_read_the_limit.yaml
   #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_cure_that_fits.yaml
