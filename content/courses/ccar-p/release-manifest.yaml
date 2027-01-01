@@ -15,6 +15,12 @@ lessons: []
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  # Position 2: ccarp-test-what-matters
+  #test-what-matters# - lessons/ccarp-test-before-launch/ccarp-test-what-matters.yaml
+  # Position 3: ccarp-check-the-judge
+  #check-the-judge# - lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml
+  # Position 4: ccarp-compare-two-versions
+  #compare-two-versions# - lessons/ccarp-test-before-launch/ccarp-compare-two-versions.yaml
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
@@ -50,6 +56,39 @@ widget_assets: []
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  # ccarp-test-what-matters
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_scope_walk.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_pass_mark_lab.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_dimensions_walk.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_plan_check.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1_twin.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2_twin.yaml
+  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3_twin.yaml
+  # ccarp-check-the-judge
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_labels_walk.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_bias_lab.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_fault_check.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_drift_lab.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_1.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_2.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_3.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_1_twin.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_2_twin.yaml
+  #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_3_twin.yaml
+  # ccarp-compare-two-versions
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_second_change_check.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_baseline_walk.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_budget_lab.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_verdict_check.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1_twin.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2_twin.yaml
+  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3_twin.yaml
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
@@ -80,5 +119,5 @@ topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
-# shared_lessons: shared-lessons.yaml
+shared_lessons: shared-lessons.yaml
 approvals: private:approvals/ccar-p/approvals.yaml

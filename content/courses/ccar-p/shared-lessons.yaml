@@ -3,7 +3,7 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -12,6 +12,15 @@ shared_lessons: []
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  # Neither the Home Lesson nor its widgets name an exam, so nothing needs other wording here.
+  - lesson_id: ccdvf-measure-your-app
+    topic_id: ccarp-test-before-launch
+    display_order: 1
+    skills:
+      - ccarp-evaluation-coverage-gaps
+      - ccarp-deriving-evaluations-from-business-processes
+      - ccarp-llm-as-judge-design-and-bias
+    sentences: []
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)

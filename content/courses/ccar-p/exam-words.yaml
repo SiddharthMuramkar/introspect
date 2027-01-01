@@ -10,6 +10,131 @@ entries: []
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  #test-what-matters# - id: ccarp-word-95th-percentile
+  #test-what-matters#   word: "95th percentile"
+  #test-what-matters#   plain_sentence: "95 of 100 replies are at least this fast."
+  #test-what-matters#   lesson_id: ccarp-test-what-matters
+  #test-what-matters#   lesson_title: "Test what a mistake really costs"
+  #test-what-matters#   beat_id: beat_3_six_dimensions
+  #test-what-matters#   step_number: 3
+  #test-what-matters#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  #test-what-matters# - id: ccarp-word-a-b-test
+  #test-what-matters#   word: "A/B test"
+  #test-what-matters#   plain_sentence: "Two groups of users get two versions, and you compare them."
+  #test-what-matters#   lesson_id: ccarp-test-what-matters
+  #test-what-matters#   lesson_title: "Test what a mistake really costs"
+  #test-what-matters#   beat_id: beat_4_job_for_each_test
+  #test-what-matters#   step_number: 4
+  #test-what-matters#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #compare-two-versions# - id: ccarp-word-baseline
+  #compare-two-versions#   word: "baseline"
+  #compare-two-versions#   plain_sentence: "The version you compare with, usually the one that is live."
+  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
+  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
+  #compare-two-versions#   beat_id: beat_2_old_against_itself
+  #compare-two-versions#   step_number: 2
+  #compare-two-versions#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  #test-what-matters# - id: ccarp-word-groundedness
+  #test-what-matters#   word: "groundedness"
+  #test-what-matters#   plain_sentence: "How many of the claims are backed by the source Claude was given."
+  #test-what-matters#   lesson_id: ccarp-test-what-matters
+  #test-what-matters#   lesson_title: "Test what a mistake really costs"
+  #test-what-matters#   beat_id: beat_3_six_dimensions
+  #test-what-matters#   step_number: 3
+  #test-what-matters#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #check-the-judge# - id: ccarp-word-judge-drift
+  #check-the-judge#   word: "judge drift"
+  #check-the-judge#   plain_sentence: "The judge's marks move although the answers didn't."
+  #check-the-judge#   lesson_id: ccarp-check-the-judge
+  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
+  #check-the-judge#   beat_id: beat_4_who_moved
+  #check-the-judge#   step_number: 4
+  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  #check-the-judge# - id: ccarp-word-llm-as-judge
+  #check-the-judge#   word: "LLM-as-judge"
+  #check-the-judge#   plain_sentence: "Claude marks the answers of another Claude call."
+  #check-the-judge#   lesson_id: ccarp-check-the-judge
+  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
+  #check-the-judge#   beat_id: beat_1_blind_human_labels
+  #check-the-judge#   step_number: 1
+  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  #check-the-judge# - id: ccarp-word-position-bias
+  #check-the-judge#   word: "position bias"
+  #check-the-judge#   plain_sentence: "The judge prefers an answer because of its place."
+  #check-the-judge#   lesson_id: ccarp-check-the-judge
+  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
+  #check-the-judge#   beat_id: beat_2_three_unfair_habits
+  #check-the-judge#   step_number: 2
+  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  #compare-two-versions# - id: ccarp-word-regression
+  #compare-two-versions#   word: "regression"
+  #compare-two-versions#   plain_sentence: "Something that used to work and now doesn't."
+  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
+  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
+  #compare-two-versions#   beat_id: beat_4_say_what_it_shows
+  #compare-two-versions#   step_number: 4
+  #compare-two-versions#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #test-what-matters# - id: ccarp-word-release-gate
+  #test-what-matters#   word: "release gate"
+  #test-what-matters#   plain_sentence: "A test that a version has to pass before it goes live."
+  #test-what-matters#   lesson_id: ccarp-test-what-matters
+  #test-what-matters#   lesson_title: "Test what a mistake really costs"
+  #test-what-matters#   beat_id: beat_2_pass_mark_from_cost
+  #test-what-matters#   step_number: 2
+  #test-what-matters#   doc_url: https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents
+
+  #compare-two-versions# - id: ccarp-word-run-to-run-variance
+  #compare-two-versions#   word: "run-to-run variance"
+  #compare-two-versions#   plain_sentence: "How much one version's score moves by itself."
+  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
+  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
+  #compare-two-versions#   beat_id: beat_2_old_against_itself
+  #compare-two-versions#   step_number: 2
+  #compare-two-versions#   doc_url: https://code.claude.com/docs/en/eval-builder
+
+  #check-the-judge# - id: ccarp-word-self-preference
+  #check-the-judge#   word: "self-preference"
+  #check-the-judge#   plain_sentence: "The judge prefers text from its own model."
+  #check-the-judge#   lesson_id: ccarp-check-the-judge
+  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
+  #check-the-judge#   beat_id: beat_2_three_unfair_habits
+  #check-the-judge#   step_number: 2
+  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  #test-what-matters# - id: ccarp-word-success-criterion
+  #test-what-matters#   word: "success criterion"
+  #test-what-matters#   plain_sentence: "The number a version must reach before it goes live."
+  #test-what-matters#   lesson_id: ccarp-test-what-matters
+  #test-what-matters#   lesson_title: "Test what a mistake really costs"
+  #test-what-matters#   beat_id: beat_2_pass_mark_from_cost
+  #test-what-matters#   step_number: 2
+  #test-what-matters#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  #compare-two-versions# - id: ccarp-word-trial
+  #compare-two-versions#   word: "trial"
+  #compare-two-versions#   plain_sentence: "One run of one case."
+  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
+  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
+  #compare-two-versions#   beat_id: beat_3_test_you_can_pay
+  #compare-two-versions#   step_number: 3
+  #compare-two-versions#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  #check-the-judge# - id: ccarp-word-verbosity-bias
+  #check-the-judge#   word: "verbosity bias"
+  #check-the-judge#   plain_sentence: "The judge prefers the longer answer."
+  #check-the-judge#   lesson_id: ccarp-check-the-judge
+  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
+  #check-the-judge#   beat_id: beat_2_three_unfair_habits
+  #check-the-judge#   step_number: 2
+  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)

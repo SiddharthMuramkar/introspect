@@ -324,7 +324,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-stop-misuse`: *(none yet)*
 
-- `ccarp-test-before-launch`: *(none yet)*
+- `ccarp-test-before-launch`: `platform/develop-tests`, `anthropic-research/demystifying-evals-for-ai-agents`, `claude-code/eval-builder`, `anthropic-research/statistical-approach-to-model-evals`, `claude-code/plugin-evals`, `anthropic-research/multi-agent-research-system`, `platform/customer-support-chat`, `platform/reduce-latency`, `platform/optimizing-for-cost-and-intelligence`, `anthropic-articles/the-anatomy-of-effective-commerce-agents`, `anthropic-research/a-postmortem-of-three-recent-issues`, `anthropic-research/april-23-postmortem`, `platform/ticket-routing`, `platform/model-ids-and-versions`, `anthropic-research/building-strong-safety-evaluations`, `platform/managed-agents-define-outcomes`, `anthropic-alignment/bloom-auto-evals`, `platform/choosing-a-model`, `platform/glossary`, `platform/batch-processing`, `anthropic-research/infrastructure-noise`
 
 - `ccarp-model-and-request`: *(none yet)*
 

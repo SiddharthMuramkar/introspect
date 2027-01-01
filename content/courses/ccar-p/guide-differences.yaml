@@ -10,6 +10,50 @@ differences: []
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  #test-what-matters# - id: ccarp-diff-test-dimensions
+  #test-what-matters#   domain_id: ccarp-d4
+  #test-what-matters#   exam_objective: ccarp-evaluation-coverage-gaps
+  #test-what-matters#   situation: "Naming what a test measures"
+  #test-what-matters#   exam_guide_says: "A test can miss accuracy, groundedness, latency, cost, safety or security."
+  #test-what-matters#   today_says: "The docs list eight criteria under other names, such as task fidelity and privacy preservation."
+  #test-what-matters#   lesson_id: ccarp-test-what-matters
+  #test-what-matters#   lesson_title: "Test what a mistake really costs"
+  #test-what-matters#   beat_id: beat_3_six_dimensions
+  #test-what-matters#   step_number: 3
+  #test-what-matters#   doc_title: "Define success criteria and build evaluations"
+  #test-what-matters#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  #test-what-matters#   doc_slug: platform/develop-tests
+  #test-what-matters#   checked_date: "2027-01-01"
+
+  #check-the-judge# - id: ccarp-diff-judge-drift
+  #check-the-judge#   domain_id: ccarp-d4
+  #check-the-judge#   exam_objective: ccarp-llm-as-judge-design-and-bias
+  #check-the-judge#   situation: "A judge's marks that move"
+  #check-the-judge#   exam_guide_says: "Judge drift is a bias to correct."
+  #check-the-judge#   today_says: "A full model ID never moves to another model. So look for a changed model, alias or rubric."
+  #check-the-judge#   lesson_id: ccarp-check-the-judge
+  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
+  #check-the-judge#   beat_id: beat_4_who_moved
+  #check-the-judge#   step_number: 4
+  #check-the-judge#   doc_title: "Model IDs and versioning"
+  #check-the-judge#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  #check-the-judge#   doc_slug: platform/model-ids-and-versions
+  #check-the-judge#   checked_date: "2027-01-01"
+
+  #compare-two-versions# - id: ccarp-diff-trials-per-case
+  #compare-two-versions#   domain_id: ccarp-d4
+  #compare-two-versions#   exam_objective: ccarp-experimental-design-for-configuration-comparison
+  #compare-two-versions#   situation: "Runs for each test case"
+  #compare-two-versions#   exam_guide_says: "Choose the number of trials per case that the comparison needs."
+  #compare-two-versions#   today_says: "No page gives one number for every test. Plugin evals run each case three times by default."
+  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
+  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
+  #compare-two-versions#   beat_id: beat_3_test_you_can_pay
+  #compare-two-versions#   step_number: 3
+  #compare-two-versions#   doc_title: "Plugin evals"
+  #compare-two-versions#   doc_url: https://code.claude.com/docs/en/plugin-evals
+  #compare-two-versions#   doc_slug: claude-code/plugin-evals
+  #compare-two-versions#   checked_date: "2027-01-01"
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
