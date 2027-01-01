@@ -48,7 +48,7 @@ server_only:
   per_option_rationales:
     opt_q7c3w9kd: >
       This closes the list of permission rules. But Ada didn't write a rule. Her flag starts a mode in
-      which Claude hardly ever asks, with or without rules.
+      which Claude hardly ever asks, and it needs no allow rule for that.
     opt_n2y6r4tb: >
       Ada can call her server `timetable`, and the name fits. She can't give it the address of the
       company's server.
@@ -57,7 +57,7 @@ server_only:
       `permissions.disableBypassPermissionsMode` set to `disable`, Claude Code ignores the flag and
       starts in another mode.
     opt_v9k4p7zf: >
-      This is set already, in the last line. It keeps Ada from adding to the list. But she didn't add
+      This is set already, below the list. It keeps Ada from adding to the list. But she didn't add
       anything. She used a name that is on it.
   explanation_summary: >
     Each lock closes only its own hole. So look at what the developer did, and find the setting that it

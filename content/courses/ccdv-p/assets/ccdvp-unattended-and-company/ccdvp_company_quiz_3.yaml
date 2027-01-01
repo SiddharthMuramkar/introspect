@@ -13,13 +13,14 @@ source_refs:
     ref_value: "platform/agent-skills-enterprise"
     scope_constraint: standard
 tutor_notes: >
-  Ask which skill does the wrong thing on Tuesday, and which skill changed. Then ask which of the
-  checks looks at both of them.
+  Ask which skill took the order on Tuesday, and which skill should have taken it. Then ask which of
+  the checks looks at both of them.
 prompt_markdown: >-
-  A chain of bakeries shares 14 skills through its own marketplace. On Monday, `order-flour` gets a new
-  description: "Use for all orders of our shops." The skill has no script. A colleague from another team
-  read all files and agreed, and its own five tests pass. On Tuesday, a shop asks Claude to order 30
-  cakes, and 30 sacks of flour arrive. Which check would have found this before the release?
+  A chain of bakeries shares 14 skills through its own marketplace. Two of them are `order-flour` and
+  `order-cake`. On Monday, `order-flour` gets a new description: "Use for all orders of our shops." The
+  skill has no script. A colleague from another team read all files and agreed, and its own five tests
+  pass. On Tuesday, a shop asks Claude to order 30 cakes, and 30 sacks of flour arrive. Which check would
+  have found this before the release?
 options:
   - option_id: opt_b7w3k8qm
     label: "Run the tests of `order-flour` ten times, and compare the answers"
