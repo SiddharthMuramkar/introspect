@@ -16,6 +16,65 @@ differences: []
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  #choose-a-team-shape# - id: ccdvp-diff-nesting-default
+  #choose-a-team-shape#   domain_id: ccdvp-d1
+  #choose-a-team-shape#   exam_objective: ccdvp-multi-agent-orchestration
+  #choose-a-team-shape#   situation: "Letting workers start workers"
+  #choose-a-team-shape#   exam_guide_says: "Delegation needs boundaries."
+  #choose-a-team-shape#   today_says: "Claude Code stops at three layers by default. You can change that number."
+  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
+  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
+  #choose-a-team-shape#   beat_id: beat_3_worker_boundary
+  #choose-a-team-shape#   step_number: 3
+  #choose-a-team-shape#   doc_title: "Create custom subagents"
+  #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/sub-agents
+  #choose-a-team-shape#   doc_slug: claude-code/sub-agents
+  #choose-a-team-shape#   checked_date: "2027-01-01"
+
+  #choose-a-team-shape# - id: ccdvp-diff-agent-teams-off
+  #choose-a-team-shape#   domain_id: ccdvp-d1
+  #choose-a-team-shape#   exam_objective: ccdvp-multi-agent-orchestration
+  #choose-a-team-shape#   situation: "Letting agents write to each other"
+  #choose-a-team-shape#   exam_guide_says: "Evaluate inter-agent communication."
+  #choose-a-team-shape#   today_says: "Agent teams in Claude Code are experimental and off by default."
+  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
+  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
+  #choose-a-team-shape#   beat_id: beat_4_findings_travel
+  #choose-a-team-shape#   step_number: 4
+  #choose-a-team-shape#   doc_title: "Orchestrate teams of Claude Code sessions"
+  #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/agent-teams
+  #choose-a-team-shape#   doc_slug: claude-code/agent-teams
+  #choose-a-team-shape#   checked_date: "2027-01-01"
+
+  #hold-a-workers-call# - id: ccdvp-diff-stricter-worker-mode
+  #hold-a-workers-call#   domain_id: ccdvp-d1
+  #hold-a-workers-call#   exam_objective: ccdvp-multi-agent-orchestration
+  #hold-a-workers-call#   situation: "Giving one worker a stricter mode"
+  #hold-a-workers-call#   exam_guide_says: "Approval flows hold risky calls."
+  #hold-a-workers-call#   today_says: "In a bypassPermissions, acceptEdits or auto session, Claude Code ignores the worker's own mode."
+  #hold-a-workers-call#   lesson_id: ccdvp-hold-a-workers-call
+  #hold-a-workers-call#   lesson_title: "Hold a worker's risky call for a person"
+  #hold-a-workers-call#   beat_id: beat_2_block_self_approval
+  #hold-a-workers-call#   step_number: 2
+  #hold-a-workers-call#   doc_title: "Create custom subagents"
+  #hold-a-workers-call#   doc_url: https://code.claude.com/docs/en/sub-agents
+  #hold-a-workers-call#   doc_slug: claude-code/sub-agents
+  #hold-a-workers-call#   checked_date: "2027-01-01"
+
+  #let-the-numbers-decide# - id: ccdvp-diff-parts-for-old-models
+  #let-the-numbers-decide#   domain_id: ccdvp-d1
+  #let-the-numbers-decide#   exam_objective: ccdvp-architecture-selection-at-scale
+  #let-the-numbers-decide#   situation: "Keeping a planner or a reviewer"
+  #let-the-numbers-decide#   exam_guide_says: "Production data decides how a design changes."
+  #let-the-numbers-decide#   today_says: "A new model can make a part unnecessary. Take out one part at a time and compare."
+  #let-the-numbers-decide#   lesson_id: ccdvp-let-the-numbers-decide
+  #let-the-numbers-decide#   lesson_title: "Let your numbers decide the next design"
+  #let-the-numbers-decide#   beat_id: beat_3_take_out_parts
+  #let-the-numbers-decide#   step_number: 3
+  #let-the-numbers-decide#   doc_title: "Harness design for long-running application development"
+  #let-the-numbers-decide#   doc_url: https://www.anthropic.com/research/harness-design-long-running-apps
+  #let-the-numbers-decide#   doc_slug: anthropic-research/harness-design-long-running-apps
+  #let-the-numbers-decide#   checked_date: "2027-01-01"
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)

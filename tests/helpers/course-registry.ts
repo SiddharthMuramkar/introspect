@@ -250,6 +250,12 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
+  // Position 1
+  //#choose-a-team-shape# 'ccdvp-choose-a-team-shape',
+  // Position 4. Positions 2 and 3 are Shared Lessons.
+  //#hold-a-workers-call# 'ccdvp-hold-a-workers-call',
+  // Position 5
+  //#let-the-numbers-decide# 'ccdvp-let-the-numbers-decide',
   // END Topic 5: ccdvp-agent-teams
 
   // BEGIN Topic 6: ccdvp-long-runs (#281)
@@ -286,6 +292,10 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
+  // Position 2
+  'topic-5-2-lesson-2',
+  // Position 3, as soon as #257 is merged
+  //#check-a-team-of-agents# 'ccarp-check-a-team-of-agents',
   // END Topic 5: ccdvp-agent-teams
 
   // BEGIN Topic 6: ccdvp-long-runs (#281)

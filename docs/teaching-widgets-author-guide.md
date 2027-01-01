@@ -427,7 +427,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-releases-and-search`: *(none yet)*
 
-- `ccdvp-agent-teams`: *(none yet)*
+- `ccdvp-agent-teams`: `anthropic-articles/multi-agent-coordination-patterns`, `anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them`, `anthropic-research/multi-agent-research-system`, `agent-sdk/subagents`, `claude-code/workflows`, `claude-code/sub-agents`, `claude-code/agent-teams`, `platform/managed-agents-multiagent-orchestration`, `agent-sdk/observability`, `agent-sdk/sessions`, `claude-code/best-practices`, `platform/handle-tool-calls`, `mcp/spec-server-tools`, `platform/managed-agents-session-threads`, `platform/managed-agents-permission-policies`, `platform/managed-agents-async-tools-safety`, `platform/managed-agents-secure-deployment`, `claude-code/hooks`, `claude-code/permission-modes`, `agent-sdk/user-input`, `agent-sdk/permissions`, `platform/optimizing-for-cost-and-intelligence`, `anthropic-research/demystifying-evals-for-ai-agents`, `anthropic-research/building-effective-agents`, `anthropic-research/harness-design-long-running-apps`, `claude-dev/unhobbling-agent-harnesses`, `anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop`, `anthropic-articles/common-workflow-patterns-for-ai-agents-and-when-to-use-them`, `agent-sdk/overview`, `agent-sdk/hosting`, `platform/managed-agents-overview`
 
 - `ccdvp-long-runs`: *(none yet)*
 
