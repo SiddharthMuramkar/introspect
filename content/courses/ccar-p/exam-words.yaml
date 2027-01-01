@@ -46,32 +46,32 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns
 
-  #find-where-bias-begins# - id: ccarp-word-data-bias
-  #find-where-bias-begins#   word: "data bias"
-  #find-where-bias-begins#   plain_sentence: "A group is missing, rare or wrongly marked in the data."
-  #find-where-bias-begins#   lesson_id: ccarp-find-where-bias-begins
-  #find-where-bias-begins#   lesson_title: "Find out why one group gets worse answers"
-  #find-where-bias-begins#   beat_id: beat_3_source_of_the_gap
-  #find-where-bias-begins#   step_number: 3
-  #find-where-bias-begins#   doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=40
+  - id: ccarp-word-data-bias
+    word: "data bias"
+    plain_sentence: "A group is missing, rare or wrongly marked in the data."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=40
 
-  #find-where-bias-begins# - id: ccarp-word-disparate-results
-  #find-where-bias-begins#   word: "disparate results"
-  #find-where-bias-begins#   plain_sentence: "One group gets worse results than another."
-  #find-where-bias-begins#   lesson_id: ccarp-find-where-bias-begins
-  #find-where-bias-begins#   lesson_title: "Find out why one group gets worse answers"
-  #find-where-bias-begins#   beat_id: beat_1_shares_not_numbers
-  #find-where-bias-begins#   step_number: 1
-  #find-where-bias-begins#   doc_url: https://platform.claude.com/docs/en/build-with-claude/multilingual-support
+  - id: ccarp-word-disparate-results
+    word: "disparate results"
+    plain_sentence: "One group gets worse results than another."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_1_shares_not_numbers
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/multilingual-support
 
-  #find-where-bias-begins# - id: ccarp-word-evaluation-design-bias
-  #find-where-bias-begins#   word: "evaluation-design bias"
-  #find-where-bias-begins#   plain_sentence: "The test itself makes the gap or hides it."
-  #find-where-bias-begins#   lesson_id: ccarp-find-where-bias-begins
-  #find-where-bias-begins#   lesson_title: "Find out why one group gets worse answers"
-  #find-where-bias-begins#   beat_id: beat_3_source_of_the_gap
-  #find-where-bias-begins#   step_number: 3
-  #find-where-bias-begins#   doc_url: https://www.anthropic.com/research/evaluating-ai-systems
+  - id: ccarp-word-evaluation-design-bias
+    word: "evaluation-design bias"
+    plain_sentence: "The test itself makes the gap or hides it."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/evaluating-ai-systems
 
   - id: ccarp-word-evidence
     word: "evidence"
@@ -109,14 +109,14 @@ entries:
     step_number: 1
     doc_url: https://www.anthropic.com/research/code-execution-with-mcp
 
-  #find-where-bias-begins# - id: ccarp-word-prompt-framing-bias
-  #find-where-bias-begins#   word: "prompt-framing bias"
-  #find-where-bias-begins#   plain_sentence: "The wording of the prompt works against a group."
-  #find-where-bias-begins#   lesson_id: ccarp-find-where-bias-begins
-  #find-where-bias-begins#   lesson_title: "Find out why one group gets worse answers"
-  #find-where-bias-begins#   beat_id: beat_3_source_of_the_gap
-  #find-where-bias-begins#   step_number: 3
-  #find-where-bias-begins#   doc_url: https://www.anthropic.com/research/political-even-handedness
+  - id: ccarp-word-prompt-framing-bias
+    word: "prompt-framing bias"
+    plain_sentence: "The wording of the prompt works against a group."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/political-even-handedness
 
   - id: ccarp-word-quota-exhaustion
     word: "quota exhaustion"

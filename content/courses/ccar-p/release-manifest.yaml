@@ -38,7 +38,7 @@ lessons:
   # Position 2: ccarp-rank-the-risks
   - lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
   # Position 3: ccarp-find-where-bias-begins
-  #find-where-bias-begins# - lessons/ccarp-rules-and-risks/ccarp-find-where-bias-begins.yaml
+  - lessons/ccarp-rules-and-risks/ccarp-find-where-bias-begins.yaml
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
@@ -97,16 +97,16 @@ widget_assets:
   - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2_twin.yaml
   - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3_twin.yaml
   # Position 3: ccarp-find-where-bias-begins
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_shares.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_same_message.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_source_lab.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_measure_again.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1_twin.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2_twin.yaml
-  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_shares.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_same_message.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_source_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_measure_again.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3_twin.yaml
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)

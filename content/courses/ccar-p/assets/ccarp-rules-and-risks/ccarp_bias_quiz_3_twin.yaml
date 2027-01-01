@@ -1,0 +1,50 @@
+asset_id: ccarp_bias_quiz_3_twin
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Twin 3: Forty Flats for Rent"
+check_id: chk_ccarp_bias_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_measure_both_again
+twin_of_asset_id: ccarp_bias_quiz_3
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the app helps to decide who gets a home. Then good numbers aren't enough, and
+  the review by a person, which was too much in the quiz, is required.
+prompt_markdown: >-
+  A housing company has 40 flats to rent and gets 300 applications. Claude puts them in order, and
+  the best ones should get the flats. After a repair, the app works equally well for families from
+  abroad and for local families. The team checked each group on its own, with enough cases, and the
+  order is useful. What do Anthropic's rules ask for before the company gives out flats in this way?
+options:
+  - option_id: opt_d8w3k6ty
+    label: "A qualified person who answers complaints, and a public report about the test"
+  - option_id: opt_h5j9c2vp
+    label: "A qualified person who answers complaints, and a note to applicants about the AI"
+  - option_id: opt_r4z7b8qm
+    label: "A qualified person who reviews the order, and a public report about the test"
+  - option_id: opt_t6f2x9gn
+    label: "A qualified person who reviews the order, and a note to applicants about the AI"
+server_only:
+  correct_option_ids:
+    - opt_t6f2x9gn
+  per_option_rationales:
+    opt_d8w3k6ty: "The person must look at the order before a family gets a flat, or doesn't. And the applicants themselves must be told that AI was used."
+    opt_h5j9c2vp: "The note is right. But the person must come before the decision, and for each applicant, not only for those who complain."
+    opt_r4z7b8qm: "The review is right. But each applicant must be told that AI was used, and a public report about the test doesn't tell them."
+    opt_t6f2x9gn: "Who gets a home is a high-risk decision. A qualified person must review the recommendation and be able to change it, and the applicants must be told that AI was used."
+  explanation_summary: >-
+    For decisions about homes, jobs or loans, a closed gap isn't enough. Anthropic's Usage Policy
+    asks for two things: a qualified person who reviews the recommendation before it counts, and a
+    clear note to the person concerned that AI was used.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-legal/aup"
+      scope_constraint: standard
