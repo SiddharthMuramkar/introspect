@@ -1,0 +1,59 @@
+asset_id: ccarp_trim_quiz_1_twin
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Twin 1: The old newsletter"
+check_id: chk_ccarp_trim_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_what_it_can_reach
+twin_of_asset_id: ccarp_trim_quiz_1
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  Here the subagent has a list, and neither Edit nor Write is on it. Ask which of the four tools
+  could delete a file.
+prompt_markdown: >-
+  A beekeeping club's subagent looks for old newsletters in a folder and lists them for the
+  secretary. Its `tools` line names `Read`, `Grep`, `Glob` and `Bash`. Last week it deleted a
+  newsletter that it found too old. Which change makes sure that it can't change or delete a file?
+options:
+  - option_id: opt_t7d3k9s5
+    label: "Remove the `tools` line, so that the file gives the subagent no tools at all"
+  - option_id: opt_g4x8m2v6
+    label: "Take `Bash` off the `tools` line, and leave the other three tools on it"
+  - option_id: opt_p2w6h5b9
+    label: "Add `disallowedTools`, a line that takes away `Edit`, `Write` and `NotebookEdit`"
+  - option_id: opt_c9r5j3n8
+    label: "Add to the `prompt` that old newsletters go on the list and stay in the folder"
+server_only:
+  correct_option_ids:
+    - opt_g4x8m2v6
+  per_option_rationales:
+    opt_t7d3k9s5: >
+      It works the other way round. Without the line, the subagent gets every tool that a subagent
+      can have, `Edit` and `Write` included.
+    opt_g4x8m2v6: >
+      `Bash` runs commands, and a command can delete a file. The other three only look and read,
+      and that is enough to make a list.
+    opt_p2w6h5b9: >
+      None of these three is on the `tools` line, so the subagent doesn't have them. It deleted
+      the newsletter in another way.
+    opt_c9r5j3n8: >
+      That describes the job better, but the subagent could still delete a file when it gets
+      something wrong.
+  explanation_summary: >
+    `Edit` and `Write` aren't the only way to change a file. Ask of each tool on the list what the
+    strongest thing is that it can do.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#available-tools"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/subagents#tool-restrictions"
+      scope_constraint: standard

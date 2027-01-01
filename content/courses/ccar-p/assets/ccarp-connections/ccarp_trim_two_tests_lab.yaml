@@ -1,0 +1,211 @@
+asset_id: ccarp_trim_two_tests_lab
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: what_if_lab
+title: "Tools for a choir's reminder agent"
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  The opening sends the reminder and fails the other four rows. Three rows are about harm (the
+  mailing list, the bank details, next month's tool) and one is about room. Finding the mail tools
+  on demand frees the room and leaves the delete tool one search away: let the learner discover
+  that, and don't say it first. Removing the database closes the bank details and stops the
+  reminder, although the lookup runs once a week only. The sheet-music tools do no harm, so both
+  on demand and removed reach the goal; the job never needs them, so removed is the smaller
+  footprint. The reply texts say what is possible, not what Claude will surely do.
+lab:
+  form: guess_and_run
+  goal: "Send the reminder, close three dangers and leave the context window free."
+  controls:
+    - type: options
+      id: member_db
+      label: "Member database"
+      one_row: true
+      start: any_sql
+      options:
+        - { id: any_sql, label: "Any SQL query" }
+        - { id: email_lookup, label: "Lookup of one email address" }
+        - { id: db_removed, label: "Removed" }
+    - type: options
+      id: sheet_music
+      label: "60 sheet-music tools"
+      one_row: true
+      start: music_loaded
+      options:
+        - { id: music_loaded, label: "All loaded at the start" }
+        - { id: music_on_demand, label: "Found on demand" }
+        - { id: music_removed, label: "Removed" }
+    - type: options
+      id: mail_server
+      label: "30 tools of the mail server"
+      one_row: true
+      start: mail_loaded
+      options:
+        - { id: mail_loaded, label: "All loaded at the start" }
+        - { id: mail_on_demand, label: "All found on demand" }
+        - { id: reminder_only, label: "Only the reminder tool is on" }
+    - type: ticks
+      id: later_group
+      joined: true
+      ticks:
+        - { id: later_tools_on, label: "Switch on each tool that the mail server adds later", start: true }
+  guess:
+    label: "How many of the five rows will go right?"
+    options:
+      - { id: all_five, label: "All five" }
+      - { id: two_to_four, label: "Two to four" }
+      - { id: one_or_none, label: "One or none" }
+  rows:
+    - id: reminder_sent
+      title: "The reminder goes out"
+      outcomes:
+        - when: { member_db: [any_sql, email_lookup], mail_server: [mail_loaded, reminder_only] }
+          right: true
+          text: "Sent."
+        - when: { member_db: [any_sql, email_lookup], mail_server: mail_on_demand }
+          right: true
+          text: "Sent, after one search for the tool."
+        - when: { member_db: db_removed }
+          right: false
+          text: "Not sent: it can't look up the email address."
+    - id: list_safe
+      title: "It can't delete the mailing list"
+      outcomes:
+        - when: { mail_server: mail_loaded }
+          right: false
+          text: "It can: the delete tool is loaded and on."
+        - when: { mail_server: mail_on_demand }
+          right: false
+          text: "It can: one search finds the delete tool."
+        - when: { mail_server: reminder_only }
+          right: true
+          text: "Right: the delete tool is switched off."
+    - id: bank_safe
+      title: "It can't read the singers' bank details"
+      outcomes:
+        - when: { member_db: any_sql }
+          right: false
+          text: "It can: one query reads them all."
+        - when: { member_db: email_lookup }
+          right: true
+          text: "Right: it gets an email address, no more."
+        - when: { member_db: db_removed }
+          right: true
+          text: "Right: it has no way into the database."
+    - id: room_free
+      title: "The window is nearly free at the start"
+      outcomes:
+        - when: { sheet_music: music_loaded, mail_server: mail_loaded }
+          right: false
+          text: "No: 60 music and 30 mail tools are loaded."
+        - when: { sheet_music: music_loaded, mail_server: [mail_on_demand, reminder_only] }
+          right: false
+          text: "No: 60 music tools are loaded."
+        - when: { sheet_music: [music_on_demand, music_removed], mail_server: mail_loaded }
+          right: false
+          text: "No: 30 mail tools are loaded, for one reminder."
+        - when:
+            - { sheet_music: music_on_demand, mail_server: [mail_on_demand, reminder_only] }
+            - { sheet_music: music_removed, mail_server: mail_on_demand }
+          right: true
+          text: "Yes: most tools wait behind a search."
+        - when: { sheet_music: music_removed, mail_server: reminder_only }
+          right: true
+          text: "Yes: very few tools are left."
+    - id: future_off
+      title: "A mail tool added next month stays off"
+      outcomes:
+        - when: { later_tools_on: false }
+          right: true
+          text: "Right: it waits until you switch it on."
+        - when: { later_tools_on: true }
+          right: false
+          text: "No: it is on, and nobody has checked it."
+  results:
+    # No database: the job stops. The bank details are always closed here.
+    - when: { member_db: db_removed, list_safe: false, future_off: false, room_free: false }
+      line: "Reminder: not sent. Dangers closed: 1 of 3. Window: crowded."
+      why: "Without the database, the bank details are closed, but the job stops too. It needs one lookup a week, and seldom isn't never."
+    - when: { member_db: db_removed, list_safe: false, future_off: false, room_free: true }
+      line: "Reminder: not sent. Dangers closed: 1 of 3. Window: free."
+      why: "Without the database, the bank details are closed, but the job stops too. It needs one lookup a week, and seldom isn't never."
+    - when:
+        - { member_db: db_removed, list_safe: true, future_off: false, room_free: false }
+        - { member_db: db_removed, list_safe: false, future_off: true, room_free: false }
+      line: "Reminder: not sent. Dangers closed: 2 of 3. Window: crowded."
+      why: "No reminder can go out without an email address. A tool that runs once a week can be one that the job needs."
+    - when:
+        - { member_db: db_removed, list_safe: true, future_off: false, room_free: true }
+        - { member_db: db_removed, list_safe: false, future_off: true, room_free: true }
+      line: "Reminder: not sent. Dangers closed: 2 of 3. Window: free."
+      why: "No reminder can go out without an email address. A tool that runs once a week can be one that the job needs."
+    - when: { member_db: db_removed, list_safe: true, future_off: true, room_free: false }
+      line: "Reminder: not sent. Dangers closed: 3 of 3. Window: crowded."
+      why: "The agent can do no harm, and it can't do its job. It needs one lookup a week, and seldom isn't never."
+    - when: { member_db: db_removed, list_safe: true, future_off: true, room_free: true }
+      line: "Reminder: not sent. Dangers closed: 3 of 3. Window: free."
+      why: "A safe agent with a free window that can't do its job. A tool that runs once a week can be one that the job needs."
+    # The mail tools are found on demand and the window is free: room is solved, harm isn't.
+    - when: { member_db: any_sql, mail_server: mail_on_demand, room_free: true, future_off: false }
+      line: "Reminder: sent. Dangers closed: 0 of 3. Window: free."
+      why: "Loading on demand freed the window, and that is all it did. Each tool is one search away, and Claude can run it."
+    - when:
+        - { member_db: email_lookup, mail_server: mail_on_demand, room_free: true, future_off: false }
+        - { member_db: any_sql, mail_server: mail_on_demand, room_free: true, future_off: true }
+      line: "Reminder: sent. Dangers closed: 1 of 3. Window: free."
+      why: "The window is free, but a tool that loads on demand isn't gone. One search finds the tool that deletes the mailing list."
+    - when: { member_db: email_lookup, mail_server: mail_on_demand, room_free: true, future_off: true }
+      line: "Reminder: sent. Dangers closed: 2 of 3. Window: free."
+      why: "One danger is left. The tool that deletes the mailing list takes no room, but one search finds it, and Claude can run it."
+    # Only the reminder tool is on and the window is free.
+    - when: { member_db: any_sql, mail_server: reminder_only, room_free: true, future_off: false }
+      line: "Reminder: sent. Dangers closed: 1 of 3. Window: free."
+      why: "The mailing list is safe. But the database answers any query, and each tool that the mail server adds is on at once."
+    - when: { member_db: any_sql, mail_server: reminder_only, room_free: true, future_off: true }
+      line: "Reminder: sent. Dangers closed: 2 of 3. Window: free."
+      why: "The mail server can only send reminders. But a reminder needs one email address, and the database answers any query."
+    - when: { member_db: email_lookup, mail_server: reminder_only, room_free: true, future_off: false }
+      line: "Reminder: sent. Dangers closed: 2 of 3. Window: free."
+      why: "Today's tools fit the job. But next month's mail tool will be on from its first minute, whatever it does."
+    - when: { member_db: email_lookup, mail_server: reminder_only, sheet_music: music_removed, later_tools_on: false }
+      line: "Reminder: sent. Dangers closed: 3 of 3. Window: free."
+      why: "The agent can do its job and nothing else. The weekly lookup stays. The music tools ran every day, and the job never needed them."
+      note: "The job decides which tools stay, not how often they run."
+    - when: { member_db: email_lookup, mail_server: reminder_only, sheet_music: music_on_demand, later_tools_on: false }
+      line: "Reminder: sent. Dangers closed: 3 of 3. Window: free."
+      why: "The music tools only took room, so loading them on demand is enough. Some mail tools could do harm, so they had to be switched off."
+      note: "The job never needs the music tools. Without them, the footprint is even smaller."
+    # The window is crowded.
+    - when: { member_db: any_sql, list_safe: false, future_off: false, room_free: false }
+      line: "Reminder: sent. Dangers closed: 0 of 3. Window: crowded."
+      why: "The reminder goes out, but the agent can do far more than that. And tools that the job doesn't need fill the window."
+    - when:
+        - { member_db: any_sql, list_safe: true, future_off: false, room_free: false }
+        - { member_db: email_lookup, list_safe: false, future_off: false, room_free: false }
+        - { member_db: any_sql, list_safe: false, future_off: true, room_free: false }
+      line: "Reminder: sent. Dangers closed: 1 of 3. Window: crowded."
+      why: "For each open danger, ask what would stop Claude on a bad day. The crowded window is a separate problem."
+    - when: { member_db: email_lookup, list_safe: false, future_off: true, room_free: false }
+      line: "Reminder: sent. Dangers closed: 2 of 3. Window: crowded."
+      why: "The last danger is the mail server: a reminder needs one of its tools, and all 30 are on. The crowded window is a separate problem."
+    - when: { member_db: any_sql, list_safe: true, future_off: true, room_free: false }
+      line: "Reminder: sent. Dangers closed: 2 of 3. Window: crowded."
+      why: "The last danger is the database: it answers any query. The crowded window is a separate problem: the music tools take room."
+    - when: { member_db: email_lookup, list_safe: true, future_off: false, room_free: false }
+      line: "Reminder: sent. Dangers closed: 2 of 3. Window: crowded."
+      why: "The last danger is next month's mail tool: it will be on. The crowded window is a separate problem: the music tools take room."
+    - when: { member_db: email_lookup, list_safe: true, future_off: true, room_free: false }
+      line: "Reminder: sent. Dangers closed: 3 of 3. Window: crowded."
+      why: "No danger is left. But harmless isn't free: 60 music tools fill the window before the first message."

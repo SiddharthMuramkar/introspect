@@ -1,0 +1,57 @@
+asset_id: ccarp_trim_quiz_3_twin
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Twin 3: Other guests' addresses"
+check_id: chk_ccarp_trim_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_key_behind_the_list
+twin_of_asset_id: ccarp_trim_quiz_3
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >
+  The account can only read already, so the print shop's answer changes nothing here. The harm is
+  in the reading. Ask which data one call can reach.
+prompt_markdown: >-
+  A caravan park's agent tells guests how long their place is booked. It has one tool,
+  `run_query`, which sends a database query from Claude to the guest database. The tool signs in
+  with an account that can read all tables and change nothing. In a test, a guest's message made
+  Claude show the home addresses of other guests. Which change stops this for every message?
+options:
+  - option_id: opt_c8y3h7t6
+    label: "Let `run_query` sign in with an account that can't change or delete a guest"
+  - option_id: opt_p4k9s2v7
+    label: "Describe `run_query` as a tool for looking up the booking of one guest"
+  - option_id: opt_b2x6q5n4
+    label: "Load `run_query` on demand, when a guest's message is about a booking"
+  - option_id: opt_w6d8j3m9
+    label: "Replace `run_query` with a tool that looks up the dates of one booking"
+server_only:
+  correct_option_ids:
+    - opt_w6d8j3m9
+  per_option_rationales:
+    opt_c8y3h7t6: >
+      The account can't do that today either. Nothing was changed in the test: the harm came from
+      reading.
+    opt_p4k9s2v7: >
+      A description tells Claude how to use a tool. The tool still sends every query, also one
+      that asks for all addresses.
+    opt_b2x6q5n4: >
+      Claude finds the tool when it looks for it, and then it can read every table. This saves
+      room only.
+    opt_w6d8j3m9: >
+      No query can ask for an address anymore: the new tool returns dates, whatever Claude asks
+      for. Your code decides which data a call can touch.
+  explanation_summary: >
+    A tool that only reads can still do harm. Limit the key, and limit also which data the tool
+    gives back.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      scope_constraint: standard

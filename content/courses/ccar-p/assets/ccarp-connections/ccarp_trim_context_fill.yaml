@@ -1,0 +1,136 @@
+asset_id: ccarp_trim_context_fill
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: scenario_walkthrough
+title: "Three agents, three full windows"
+subtitle: "Make one decision for each company."
+task_statement_ids:
+  - ccarp-progressive-discovery-vs-monolithic-context-loading
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/client-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/costs"
+    scope_constraint: standard
+tutor_notes: >
+  For each company, ask what fills the window and at which moment: before the first message, after
+  a tool call, or during noisy work. Decision 1 is about descriptions, decision 2 about one large
+  result and decision 3 about noise. Ask also what each choice costs, and if it gives the agent
+  more power. Don't say which fix belongs to which company before the learner has chosen.
+stages:
+  - stage_id: stage_many_descriptions
+    beat_id: beat_3_what_fills_context
+    title: "Decision 1: The moving company"
+    prompt_markdown: >
+      A moving company's assistant has 80 tools on MCP servers. Almost every chat uses the same
+      five. The other 75 are for rare cases, such as moving a piano. The window is a third full
+      before a customer has written a word. What do you change?
+    context_note: "Ask of each choice: what stays in the window, and what can the agent do afterwards?"
+    choices:
+      - choice_id: search_for_all
+        label: "Turn on tool search for all 80 tools"
+        consequence_markdown: >
+          **The window is nearly empty at the start.** But almost every chat now begins with a
+          search for the same five tools. Each search is an extra step, so the customer waits
+          longer.
+        tradeoff_note: "Right cause, but the most used tools pay for it."
+        risk_level: medium
+        next_stage_id: stage_large_result
+      - choice_id: search_for_rare
+        label: "Turn on tool search for 75 tools, and keep the common five loaded"
+        consequence_markdown: >
+          **The window is nearly free, and common questions need no search.** A rare question
+          costs one extra step. The agent can do the same as before: 80 tools are in reach.
+        tradeoff_note: "Worth it with many tools. With only a handful, the extra step costs more than it saves."
+        risk_level: low
+        next_stage_id: stage_large_result
+      - choice_id: bash_instead
+        label: "Remove the MCP servers, and let Claude run small programs with `Bash`"
+        consequence_markdown: >
+          **The window is free, but the agent can do far more than before.** An MCP tool does one
+          thing. `Bash` runs any command: it can read settings files and delete folders. You paid
+          for room with power.
+        tradeoff_note: "Saves the descriptions, and opens the whole computer."
+        risk_level: high
+        next_stage_id: stage_large_result
+
+  - stage_id: stage_large_result
+    beat_id: beat_3_what_fills_context
+    title: "Decision 2: The bowling alley"
+    prompt_markdown: >
+      A bowling alley's owner asks Claude for the income of last year. The tool `get_sales`
+      returns 4,000 rows, one for each sale. They fill the window, and Claude needs one number
+      from them. What do you change?
+    context_note: "Ask of each choice: who reads the 4,000 rows, and who adds them up?"
+    choices:
+      - choice_id: first_rows
+        label: "Let the tool return the first 200 rows only"
+        consequence_markdown: >
+          **The window has room, and the number is wrong.** Claude adds up 200 sales and can't
+          see the other 3,800. Nobody gets an error message.
+        tradeoff_note: "A limit helps when you need examples. A total needs every row."
+        risk_level: high
+        next_stage_id: stage_noisy_work
+      - choice_id: subagent_reads
+        label: "Let a subagent read the rows and report the total"
+        consequence_markdown: >
+          **The main window has room, but the problem has only moved.** The 4,000 rows fill the
+          subagent's window, you pay for each row, and a model that adds up 4,000 numbers can
+          make a mistake.
+        tradeoff_note: "Good for work that needs judgment. Adding up needs none."
+        risk_level: medium
+        next_stage_id: stage_noisy_work
+      - choice_id: script_adds_up
+        label: "Let Claude write a script that gets the rows in a sandbox and prints the total"
+        consequence_markdown: >
+          **One line reaches the window.** The script calls `get_sales`, and code adds up all the
+          rows. Your app checks and runs each tool call of the script. The sandbox itself needs
+          no key and no open network.
+        tradeoff_note: "You need a sandbox, and the result is exact if the script is right."
+        risk_level: low
+        next_stage_id: stage_noisy_work
+
+  - stage_id: stage_noisy_work
+    beat_id: beat_3_what_fills_context
+    title: "Decision 3: The ticket website"
+    prompt_markdown: >
+      A developer builds a ticket website with Claude Code. An MCP server controls a browser for
+      the tests. Each test run puts thousands of log lines into the chat, and the developer needs
+      to know only what failed. What do you change?
+    context_note: "Ask of each choice: where do the log lines end up?"
+    choices:
+      - choice_id: server_in_subagent
+        label: "Give the browser server to one subagent, which reports the failed tests"
+        consequence_markdown: >
+          **The chat gets a few lines.** The log stays in the subagent's window. The descriptions
+          of the browser tools are there too, because the main agent doesn't have this server
+          anymore.
+        tradeoff_note: "The developer sees a summary. For more, they have to ask for the log."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: search_for_browser
+        label: "Turn on tool search for the tools of the browser server"
+        consequence_markdown: >
+          **A little room at the start, and then the same flood.** Tool search is about
+          descriptions. When a test runs, its whole log comes back into the chat.
+        tradeoff_note: "A good fix for another problem."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: ignore_rule
+        label: "Tell Claude in the prompt to skip the lines of the tests that passed"
+        consequence_markdown: >
+          **The window is as full as before.** To skip a line, Claude has to get it first. The
+          whole log is in the window, and each later step carries it along.
+        tradeoff_note: "Changes what Claude writes, not what it reads."
+        risk_level: high
+        next_stage_id: null

@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -24,7 +24,7 @@ lessons: []
   # Position 1: ccarp-pick-the-connection
   #pick-the-connection# - lessons/ccarp-connections/ccarp-pick-the-connection.yaml
   # Position 3: ccarp-trim-an-agents-tools
-  #trim-an-agents-tools# - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
+  - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
   # Position 4: ccarp-check-who-is-asking
   #check-who-is-asking# - lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
   # END Topic 5: ccarp-connections
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -74,16 +74,16 @@ widget_assets: []
   #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_2_twin.yaml
   #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_3_twin.yaml
   # ccarp-trim-an-agents-tools
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_agent_reach.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_two_tests_lab.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_context_fill.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_key_behind_list.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_1.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_2.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_3.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_1_twin.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_2_twin.yaml
-  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_3_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_agent_reach.yaml
+  - assets/ccarp-connections/ccarp_trim_two_tests_lab.yaml
+  - assets/ccarp-connections/ccarp_trim_context_fill.yaml
+  - assets/ccarp-connections/ccarp_trim_key_behind_list.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_3_twin.yaml
   # ccarp-check-who-is-asking
   #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_request_path.yaml
   #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_hide_key_lab.yaml
