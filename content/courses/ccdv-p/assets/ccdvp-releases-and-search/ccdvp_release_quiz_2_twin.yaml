@@ -13,7 +13,7 @@ source_refs:
     ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/managed-agents-sessions"
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
 tutor_notes: >
   Flipped fact: here the question is if the answers are right, and one wrong answer can hurt
@@ -47,7 +47,7 @@ server_only:
     next.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/managed-agents-sessions#creating-a-session"
+      ref_value: "platform/optimizing-for-cost-and-intelligence#measure-on-your-own-workload"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback#overview"

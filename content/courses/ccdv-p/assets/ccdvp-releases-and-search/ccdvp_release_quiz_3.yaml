@@ -23,7 +23,7 @@ prompt_markdown: >
   A recording studio's app books rooms in a chat. After each chat, it writes a short note about the
   customer, and the next chat with this customer reads that note first. On Monday, release 31 came
   with last year's prices. On Wednesday, the team went back to release 30. By then, release 31 had
-  booked 60 rooms, and 15 customers had a new note. All chats that began on it are over. Which two
+  booked 15 rooms, and 60 customers had a new note. All chats that began on it are over. Which two
   jobs are left?
 options:
   - option_id: opt_y8f3q5
@@ -39,7 +39,7 @@ server_only:
     - opt_y8f3q5
     - opt_u3c7t4
   per_option_rationales:
-    opt_y8f3q5: "Going back changes only the next bookings. These 60 customers still plan with last year's price."
+    opt_y8f3q5: "Going back changes only the next bookings. These 15 customers still plan with last year's price."
     opt_e4w9m7: "That's the way while such chats are open. All of these are over, so there's nothing to start again."
     opt_p6k2r8: "Release 30 has the same prompt, model and tools as before Monday. So its old test result still counts."
     opt_u3c7t4: "The next chat with these customers reads the note first. Then release 30 repeats a price that release 31 wrote down."

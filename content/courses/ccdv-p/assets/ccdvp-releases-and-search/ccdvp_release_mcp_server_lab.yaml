@@ -95,7 +95,7 @@ lab:
       outcomes:
         - when: { headers: open }
           right: false
-          text: "She only opened the site. Then the site's name suddenly led to her laptop, and it could read the test copy."
+          text: "She only opened the site. Then the site's name suddenly led to her laptop, so the site could read the test copy."
         - when: { headers: listed }
           right: true
           text: "The site's name isn't on your list, so the server refuses the call."

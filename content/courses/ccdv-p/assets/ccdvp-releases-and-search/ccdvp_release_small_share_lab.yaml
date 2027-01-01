@@ -77,7 +77,7 @@ lab:
       right: true
       text: 'The first evening shows it: cats fell from 90% to 60%.'
   - id: few_harmed
-    title: At most 20 cat owners get a wrong answer from the new prompt
+    title: Before the repair, the new prompt is wrong for at most 20 cat owners
     outcomes:
     - when:
         stop: each_kind
@@ -121,7 +121,7 @@ lab:
     - when:
         open_chats: switch
       right: false
-      text: Error 400. The app sends Claude's earlier thinking along, and it belongs to the old prompt.
+      text: Error 400. The app also sends Claude's earlier thinking, made with the old prompt.
     - when:
         open_chats: stay
         old: keep
@@ -145,14 +145,14 @@ lab:
         - each_kind
         old: 'off'
       right: false
-      text: All claims get worse, and your rule says stop. But the old version takes 3 hours to set up again.
+      text: All claims get worse. Your rule says stop. Setting up the old version takes 3 hours.
     - when:
         stop:
         - average
         - each_kind
         old: keep
       right: true
-      text: All claims get worse, and your rule says stop. One minute later, the old version answers again.
+      text: All claims get worse. Your rule says stop. A minute later, the old version is back.
   - id: give_up
     title: You can tell if more customers give up halfway
     outcomes:
