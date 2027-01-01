@@ -1,0 +1,56 @@
+asset_id: ccdvp_learn_quiz_2
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Quiz 2: The Forgotten Deposit"
+check_id: chk_ccdvp_learn_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_prove_the_test
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >-
+  Invented numbers. The prompt from the incident forgets the deposit every time, and the test is green
+  there. So the test can't find the mistake, and its green runs on the repaired prompt say nothing.
+prompt_markdown: >-
+  A camera rental shop's assistant forgot the deposit in every offer. The team repaired the prompt and
+  wrote a new test. It ran the test twenty times on the prompt from the incident and twenty times on
+  the repaired prompt. All 40 runs were green. What should the team do next? (All numbers are
+  invented.)
+options:
+  - option_id: opt_n6f2j9wq
+    label: "Repair the prompt again, and run the test on it twenty more times"
+  - option_id: opt_y4p8t3kc
+    label: "Repair the test, and run it on each of the two prompts again"
+  - option_id: opt_r5z7b2mx
+    label: "Save more offers as cases, and run each of them five times"
+  - option_id: opt_a8v3g6hd
+    label: "Let two developers read the new prompt, and then release it"
+server_only:
+  correct_option_ids:
+    - opt_y4p8t3kc
+  per_option_rationales:
+    opt_n6f2j9wq: >-
+      Maybe the prompt is fine already. Nobody knows, because this test is green with the mistake, too.
+      Twenty more green runs wouldn't tell the team anything.
+    opt_y4p8t3kc: >-
+      The prompt from the incident forgets the deposit every time, so a good test is red there. This one
+      is green, so it checks the wrong thing. After the repair, the two prompts should give two colors.
+    opt_r5z7b2mx: >-
+      More cases and more runs help when a test can find the mistake. This one can't, so all the new
+      runs would be green, too.
+    opt_a8v3g6hd: >-
+      Two people can miss the same mistake. And the team still wouldn't have a test that finds it after
+      the next change.
+  explanation_summary: >-
+    A test that is green on the broken version can't find the mistake. So repair the test first. It
+    should be red on the broken prompt and green on the repaired one.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
+      scope_constraint: standard

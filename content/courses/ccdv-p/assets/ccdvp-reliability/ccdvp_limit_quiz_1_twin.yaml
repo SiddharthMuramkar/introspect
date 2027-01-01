@@ -1,0 +1,56 @@
+asset_id: ccdvp_limit_quiz_1_twin
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Twin 1: A chess club's app"
+check_id: chk_ccdvp_limit_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_cure_that_fits
+twin_of_asset_id: ccdvp_limit_quiz_1
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: the requests are full, not the tokens out. So the higher limit
+  on requests, a wrong answer of the parent, is right here. 1,000 x 1,200 = 1,200,000 tokens in and
+  1,000 x 150 = 150,000 tokens out. For all 1,300 questions it would be 1,560,000 and 195,000, so
+  both have room. Ask which of the three numbers is at its limit.
+prompt_markdown: >
+  A chess club's app answers short questions about moves. In the busiest minute, 1,300 questions
+  arrive: 1,000 get an answer, and 300 get a 429. The limits per minute are 1,000 requests,
+  2,000,000 tokens in and 400,000 tokens out. The 1,000 answered questions use 1,200,000 tokens in
+  and 150,000 tokens out. Each request starts with the same 1,100 tokens of chess rules. Which
+  change gets more questions answered per minute?
+options:
+  - option_id: opt_x6y4j9dg
+    label: "Try the failed questions again after a longer wait."
+  - option_id: opt_c3w8r5mz
+    label: "Cache the chess rules that each request starts with."
+  - option_id: opt_t7h2q5kv
+    label: "Ask for a higher limit on requests per minute."
+  - option_id: opt_n4b9s6xe
+    label: "Tell Claude to write shorter answers."
+server_only:
+  correct_option_ids:
+    - opt_t7h2q5kv
+  per_option_rationales:
+    opt_x6y4j9dg: "A new try is one more request, and this limit is full. The questions get an answer later, but no more of them per minute."
+    opt_c3w8r5mz: "The tokens in are at 60%, so they have room already. With the cache, a question counts for fewer tokens in, but it's still one request."
+    opt_t7h2q5kv: "1,000 of 1,000 requests get through, so this limit is full. All 1,300 questions would need 1,560,000 tokens in and 195,000 tokens out. Both fit."
+    opt_n4b9s6xe: "The tokens out are at 150,000 of 400,000, so they have a lot of room. Shorter answers let no extra question through."
+  explanation_summary: >
+    The deciding fact is which limit is full. Here it's the requests. The cache and shorter answers
+    make a request smaller, but it still counts as one. If the tokens out were full, shorter answers
+    would help.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#cache-aware-itpm"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#requesting-higher-limits"
+      scope_constraint: standard

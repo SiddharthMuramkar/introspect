@@ -1,0 +1,126 @@
+asset_id: ccdvp_company_gateway_and_telemetry
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: what_if_lab
+title: "Forty teams, one gateway"
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/gateways"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/admin-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-apps-gateway"
+    scope_constraint: standard
+tutor_notes: >
+  At the start none of the four wishes comes true. Events make two of them possible: a hook that
+  blocks (`hook_execution_complete` with `num_blocking`) and a failed request (`api_error` with
+  `status_code`, and `request_id` if the response carried one). The gateway's own log then shows if
+  the gateway or the provider failed. Managed settings plus a firewall rule
+  keep requests on the gateway. A gateway key on the laptop makes a change of provider possible in
+  one place. Before the Learner has run it, don't say which setting helps which wish. Ask where the
+  thing that has to change, or has to be seen, is kept. Prompt text stays out in every setting here.
+  400 laptops and 40 teams are invented numbers.
+lab:
+  form: guess_and_run
+  goal: "A bank has 40 teams (400 laptops, invented) and a gateway. Meet all four wishes while keeping prompt text out."
+  controls:
+    - type: options
+      id: sent_data
+      label: "What each session sends to the bank"
+      start: numbers_only
+      options:
+        - { id: numbers_only, label: "Numbers: sessions, tokens, cost" }
+        - { id: with_events, label: "Numbers plus tool, hook & request events" }
+    - type: options
+      id: gateway_rule
+      label: "Where the address of the gateway is set"
+      start: shell_variable
+      options:
+        - { id: managed_rule, label: "Managed settings + firewall rule" }
+        - { id: shell_variable, label: "Developer's shell variable" }
+    - type: options
+      id: laptop_key
+      label: "The key on each laptop"
+      start: provider_key
+      options:
+        - { id: provider_key, label: "Model provider key" }
+        - { id: gateway_key, label: "Gateway key with team budget" }
+  guess:
+    label: "How many of the four wishes come true?"
+    options:
+      - { id: guess_none, label: "None" }
+      - { id: guess_some, label: "One or two" }
+      - { id: guess_most, label: "Three or four" }
+  rows:
+    - id: blocked_hooks
+      title: "Security sees when hooks suddenly block many more calls"
+      outcomes:
+        - when: { sent_data: numbers_only }
+          right: false
+          text: "It sees more sessions and a higher cost. None of these numbers counts blocked calls."
+        - when: { sent_data: with_events }
+          right: true
+          text: "An event counts the hooks that blocked. From a prompt, only the length is sent."
+    - id: private_key
+      title: "Tom can't go around the gateway with his private Anthropic key"
+      outcomes:
+        - when: { gateway_rule: shell_variable }
+          right: false
+          text: "He deletes the variable and uses his key. His requests go straight to Anthropic."
+        - when: { gateway_rule: managed_rule }
+          right: true
+          text: "The managed settings allow only the gateway (`allowedProviders`), and the firewall stops other tools."
+    - id: change_provider
+      title: "The bank changes the model provider and touches no laptop"
+      outcomes:
+        - when: { laptop_key: provider_key }
+          right: false
+          text: "All 400 laptops need a new key on the same day."
+        - when: { laptop_key: gateway_key }
+          right: true
+          text: "The provider's key is only in the gateway. One key changes there."
+    - id: failed_request
+      title: "A request fails with status 502. Somebody finds out where"
+      outcomes:
+        - when: { sent_data: numbers_only }
+          right: false
+          text: "The numbers only add up what was used. A single failed request isn't in them."
+        - when: { sent_data: with_events }
+          right: true
+          text: "An event has the status, the time and any request ID. With these, the gateway's log shows where it failed."
+  results:
+    - when: { sent_data: numbers_only, gateway_rule: shell_variable, laptop_key: provider_key }
+      line: "None of the four comes true."
+      why: "The gateway works, but nothing keeps people on it. The laptops hold the important keys, and the numbers only say how much was used."
+    - when: { sent_data: numbers_only, gateway_rule: shell_variable, laptop_key: gateway_key }
+      line: "1 of 4 comes true."
+      why: "The provider's key left the laptops. But Tom has a private key, and nothing stops him. And a sum doesn't say what happened."
+      note: "The team's budget is in the gateway too. Requests that go around it don't count."
+    - when: { sent_data: numbers_only, gateway_rule: managed_rule, laptop_key: provider_key }
+      line: "1 of 4 comes true."
+      why: "All requests go through the gateway. But each laptop brings its own key from the provider, so the gateway is just one more stop on the way."
+      note: "Two managed settings do this. `env` holds the address, and `allowedProviders` lists the places that Claude Code may send requests to."
+    - when: { sent_data: with_events, gateway_rule: shell_variable, laptop_key: provider_key }
+      line: "2 of 4 come true."
+      why: "Events say what happened, so blocked calls and failed requests show up. But seeing isn't stopping: Tom can leave the gateway at any time."
+      note: "The cost in the numbers is an estimate. The exact sum is on the provider's bill."
+    - when: { sent_data: numbers_only, gateway_rule: managed_rule, laptop_key: gateway_key }
+      line: "2 of 4 come true."
+      why: "The way out and the keys are under control. But if something goes wrong on that way, the bank sees only how much was used."
+    - when: { sent_data: with_events, gateway_rule: shell_variable, laptop_key: gateway_key }
+      line: "3 of 4 come true."
+      why: "One variable in a shell decides if a request goes through the gateway, and Tom can change his own shell."
+      note: "The variable has a second effect. If it's set in the shell, Claude Code doesn't fetch the rules from the admin page on claude.ai."
+    - when: { sent_data: with_events, gateway_rule: managed_rule, laptop_key: provider_key }
+      line: "3 of 4 come true."
+      why: "The bank sees everything that it asked for, and nobody goes around the gateway. But the provider's key is in 400 places, not in one."
+    - when: { sent_data: with_events, gateway_rule: managed_rule, laptop_key: gateway_key }
+      line: "All four come true."
+      why: "Events report what happened, managed settings and firewall enforce the gateway, and provider keys stay on the gateway."
+      note: "If the firewall blocks Anthropic's server, admin-page rules can't sync; deliver them by file or MDM instead."

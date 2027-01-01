@@ -1,0 +1,56 @@
+asset_id: ccdvp_live_quality_quiz_1
+lesson_id: ccdvp-measure-live-quality
+widget_kind: concept_check
+title: "Quiz 1: A Bus Company and Its 99.5%"
+check_id: chk_ccdvp_live_quality_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_grade_a_sample
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+tutor_notes: >-
+  150 thumbs-down in 30,000 answers say that few people clicked, not that 99.5% of the answers are
+  right. The team reports one number for all 400, so chance has to pick all 400. In the mix, the
+  flagged answers count too much, and with 100 of each kind, the small kinds do. Both plans are fine
+  if the team keeps the parts apart, or weights them, but this team doesn't. Let the Learner ask of
+  each option: which answers are in it far more often than in a normal week?
+prompt_markdown: >-
+  A bus company's chat gives 30,000 answers a week. Customers ask four kinds of questions, and most
+  of them are about departure times. Last week, 150 answers got a thumbs-down. "So 99.5% of our
+  answers are right," says the boss. The team wants to know the real share for last week. It can
+  grade 400 answers, and it will report one number: how many of these 400 are right. Which 400 should
+  it grade?
+options:
+  - option_id: opt_r5k2w8hd
+    label: "All 150 with a thumbs-down, and 250 picked by chance"
+  - option_id: opt_b9x4m7qc
+    label: "400 picked by chance from all the answers of last week"
+  - option_id: opt_t3j6v2np
+    label: "The answers of the live version to its 400 saved cases"
+  - option_id: opt_g8z5c4ks
+    label: "100 picked by chance from each of the four kinds of questions"
+server_only:
+  correct_option_ids:
+    - opt_b9x4m7qc
+  per_option_rationales:
+    opt_r5k2w8hd: "Answers with a thumbs-down are wrong far more often than others. They are more than a third of this mix, but only 0.5% of all answers. So the share looks too low."
+    opt_b9x4m7qc: "Each answer had the same chance to be picked. So the share of right answers among these 400 is close to the share among all 30,000."
+    opt_t3j6v2np: "This shows that the version still handles the cases that you know. Last week's customers asked other things, too."
+    opt_g8z5c4ks: "Most answers are about departure times, but here they are only a quarter. The three smaller kinds count too much, so the number can be far from the real share."
+  explanation_summary: >-
+    Few clicks don't mean few mistakes: most customers say nothing. If you report one number for all
+    answers, let chance pick all of the ones that you count. You can also grade the thumbs-down to
+    see what to repair, but count them separately.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/customer-support-chat"
+      scope_constraint: standard

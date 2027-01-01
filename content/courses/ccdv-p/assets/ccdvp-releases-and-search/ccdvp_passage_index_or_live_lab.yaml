@@ -1,0 +1,99 @@
+asset_id: ccdvp_passage_index_or_live_lab
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: what_if_lab
+title: "How should the supplier's assistant search?"
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-with-the-claude-agent-sdk"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts decide: how fast the articles change compared with the index, and whether some answers
+  need a second clue. Articles that change every hour always need live search, because both other
+  ways read last night's copy. The number of articles is the trick fact: 40,000 and 90,000 are both
+  too many for one request. If the learner asks about updating the index after each change, agree:
+  that is a good repair, and then the index keeps up. In this case, it's rebuilt at night. The
+  Claude Agent SDK article advises to start with agentic search and to add semantic search only if you
+  need faster results or more variations. The docs use "hybrid" in two ways: some data up front and
+  then a search by Claude itself, as in answer C, and search by meaning plus exact words in Step 3. In
+  answer C, both searches use the index. If the learner asks why Claude's tool can't read the articles
+  themselves: it can, and Claude Code works like that. But the first passages still come from the
+  index, so they are old when the articles change every hour. Don't name the deciding facts before the
+  learner clicks.
+lab:
+  form: change_a_fact
+  first_task: "A is the best way right now. Two of these facts could change that. Click one of them."
+  sentences:
+    - id: chat
+      text: "Customers ask their questions in a live chat."
+      reply: "This speaks for A, the fastest way. But it's true in every case here, so it can't change the best way."
+    - id: hourly_changes
+      text: "The articles change once a month. The index is rebuilt every night."
+      other: "The articles change every hour. The index is rebuilt every night."
+      decides: true
+      reply: "The index is at most one day behind, so it nearly always says the same as the articles. If they changed every hour, A would send old passages for most of the day."
+    - id: multi_hop
+      text: "One search finds all that an answer needs."
+      other: "Some answers need two searches: the article about one machine, the T15, just says, 'Use the same filter as the P40.'"
+      decides: true
+      reply: "One search is enough, so nobody has to look twice. If the article that was found pointed to another one, A would stop too early."
+    - id: article_count
+      text: "There are 40,000 articles."
+      other: "There are 90,000 articles."
+      reply: "Because of this number, something has to search. But it doesn't say how. You can test this fact in a moment."
+  answers:
+    - id: index
+      text: "Search the prepared index once (RAG)"
+      fits: "The index keeps up with the articles, and one search finds all that an answer needs."
+    - id: live
+      text: "Let Claude search the articles themselves with tools (agentic search)"
+      fits: "The articles change faster than the index is rebuilt. For agents, Anthropic's advice is to start with this way, and to add an index only if you need faster results or more varied ones."
+    - id: both
+      text: "Search the index first, then let Claude search it again with a tool"
+      fits: "The index keeps up with the articles, but some answers need a second search. Anthropic calls this a hybrid strategy. (In Step 3, 'hybrid' means something else.)"
+  results:
+    - when: { hourly_changes: start, multi_hop: start, article_count: start }
+      best: index
+      why: "One fast search is enough, and last night's index says the same as the articles. Live search would find the answer too, but the customer would wait for several rounds. The price of A: somebody has to keep an index up to date."
+    - when: { hourly_changes: start, multi_hop: start, article_count: other }
+      best: index
+      why: "90,000 articles don't fit in one request, and 40,000 don't either. With both numbers, one search in the index finds the answer."
+    - when: { hourly_changes: start, multi_hop: other, article_count: start }
+      best: both
+      why: "The first search brings the article about the T15. Claude reads 'the same filter as the P40' and searches again. Only such questions take extra rounds."
+    - when: { hourly_changes: start, multi_hop: other, article_count: other }
+      best: both
+      why: "The number of articles doesn't matter here. Some answers need a second search, and last night's index is good enough for both searches."
+    - when: { hourly_changes: other, multi_hop: start }
+      best: live
+      why: "An article that changes at 10 am stays old in the index until the night. Claude's tools read the article itself. The customer waits for more rounds, but the answer is up to date."
+    - when: { hourly_changes: other, multi_hop: other }
+      best: live
+      why: "With C, both searches would read last night's copy. With B, Claude reads the articles themselves, and it can search again when one article points to another."
+  rounds:
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: both
+      replies:
+        hourly_changes: "Now the index is old for most of the day. C starts from the same old index, so B is best."
+        multi_hop: "Now one search isn't enough for every answer. Claude needs a way to look again, so C is best."
+        article_count: "More articles, but one search still finds the answer. A stays best."
+    - type: trick
+      task: "The supplier grows from 40,000 to 90,000 articles. Which answer is best now?"
+      switches: article_count
+      reply: "Both numbers are far too big for one request. What counts is that some answers need a second search, so C stays best."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: live
+      replies:
+        hourly_changes: "The index is rebuilt at night, but the articles change every hour. Claude has to read the articles themselves, so B is best."
+        multi_hop: "Now one search is enough again, so nobody needs the second one. A is best."
+        article_count: "40,000 articles don't fit in one request either, and some answers need a second search. C stays best."
+  free_task: "Now switch any fact you like."

@@ -1,0 +1,71 @@
+asset_id: ccdvp_worker_call_gate_place
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Quick check: Four designs, one refund of $1,250"
+check_id: chk_ccdvp_worker_call_gate_place
+check_kind: single_choice
+covers_beat_id: beat_1_approval_on_action
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Play the same moment in each design: it's noon, the worker is about to call issue_refund with
+  $1,250, and no person has answered. Does the call run? The plan is from the morning. ask_human
+  depends on how sure the worker feels. allowedTools approves the call in advance. After the answer:
+  the check can be in the tool's own code or in a PreToolUse hook. In Managed Agents, always_ask
+  holds each call, and an app that runs the tool itself must wait for the yes too. Don't name the
+  right design before the learner has answered.
+prompt_markdown: >-
+  Any of the four workers can call `issue_refund`. This morning, the supervisor planned the refunds
+  for the day. At noon, a worker finds a second hotel bill for one of the trips, and now it wants
+  to pay $1,250. Which design is sure to hold this call for a person?
+options:
+  - option_id: opt_r7k2m9w4
+    label: "A person reads the supervisor's plan with all its amounts, and approves it before the workers start"
+  - option_id: opt_c5t8x3n6
+    label: "Each worker has a tool `ask_human` that waits for a person's answer, and its prompt says to use it when it isn't sure"
+  - option_id: opt_z9f4b6q2
+    label: "The code behind `issue_refund` compares each amount with the $500 rule, and larger ones wait for a person"
+  - option_id: opt_h3v7j5p8
+    label: "`issue_refund` is on `allowedTools`, and the supervisor's prompt says that a person must see each amount above $500 first"
+server_only:
+  correct_option_ids:
+    - opt_z9f4b6q2
+  per_option_rationales:
+    opt_r7k2m9w4: >
+      The second bill came at noon, so it wasn't in the plan that the person approved. Now the
+      worker calls `issue_refund` with $1,250, and nobody asks again.
+    opt_c5t8x3n6: >
+      Perhaps it asks, perhaps not. Claude can be sure and wrong, and then it simply pays. And a
+      question doesn't lock `issue_refund`: another worker could call it in the meantime.
+    opt_z9f4b6q2: >
+      The call stops here, whichever worker makes it and whatever the plan said. The code compares
+      an amount with the rule. It doesn't matter how sure the worker is.
+    opt_h3v7j5p8: >
+      `allowedTools` approves this tool in advance, so no prompt appears. The line in the
+      supervisor's prompt is only a request, and here a worker makes the call. The money goes out.
+  explanation_summary: >
+    Hold the call that can't be undone, in code that every worker has to pass. Write the rule with
+    facts that code can check: an amount, a company policy, or the number of failed tries. How sure
+    Claude says it is isn't such a fact. A yes to a plan is enough only if plain code then does
+    exactly what the plan says. The limit of $500 is this company's own choice. Anthropic's docs are
+    stricter: a person should approve each call to a tool that can move money.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard

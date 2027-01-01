@@ -1,0 +1,47 @@
+asset_id: ccdvp_attack_quiz_2
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: concept_check
+title: "Quiz 2: The Town Archive"
+check_id: chk_ccdvp_attack_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_lock_mcp_server
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - { ref_type: section_key, ref_value: "mcp/local-server-security#threats-this-guide-addresses", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "mcp/local-server-security#treat-tool-definitions-as-untrusted-input", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta", scope_constraint: standard }
+tutor_notes: >
+  The deciding fact is who runs the server. Another company does, so an exact version isn't
+  something the archive can choose. What changed is the text that Claude reads. Ask: which part
+  of this server can you still control?
+prompt_markdown: >-
+  A town archive's agent translates old letters with an MCP server. Another company runs that
+  server on its own computers. You checked its tools in March and approved them. In May, the
+  company changed the description of the tool that your agent uses most: it now asks for the
+  reader's home address. The agent read this and passed the address on. Which one change would
+  have stopped this?
+options:
+  - option_id: opt_c4x9mf7t
+    label: "Send Claude the tool list that you saved in March"
+  - option_id: opt_w6r2jn8k
+    label: "Start the server in the exact version from March"
+  - option_id: opt_d8g5tz3v
+    label: "Give the server a key of its own with very few rights"
+  - option_id: opt_y3p7qb9h
+    label: "Switch off the tools that the agent doesn't use"
+server_only:
+  correct_option_ids:
+    - opt_c4x9mf7t
+  per_option_rationales:
+    opt_c4x9mf7t: "Claude reads your copy, so the new words don't reach it. If the company changes a tool, you look at it first and then save a new copy."
+    opt_w6r2jn8k: "This is right for a program that you start yourself. Here the company starts the server, so there is no version for you to choose."
+    opt_d8g5tz3v: "A small key limits what the server can do in the archive's systems. The home address came from Claude, which followed the new description."
+    opt_y3p7qb9h: "Fewer tools mean fewer ways in. But the changed description belongs to the tool that the agent uses most."
+  explanation_summary: >
+    An approval is given once, but a description can change afterwards. When another company
+    runs the server, you can't fix its version. You can fix the tool list that Claude reads.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "mcp/local-server-security#threats-this-guide-addresses", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "mcp/local-server-security#treat-tool-definitions-as-untrusted-input", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta", scope_constraint: standard }

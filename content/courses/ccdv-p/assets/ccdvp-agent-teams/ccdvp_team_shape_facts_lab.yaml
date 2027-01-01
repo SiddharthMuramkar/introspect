@@ -1,0 +1,123 @@
+asset_id: ccdvp_team_shape_facts_lab
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: what_if_lab
+title: "Who checks the paintings?"
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+tutor_notes: >
+  Three questions in this order give one best answer for each of the 16 combinations. Must every
+  painting go through the same checks in the same order? Then D. Does everything fit in one context
+  window? Then A. Does a finding about one painting change the search for the others during the work?
+  Then C. Otherwise B. The names of the agents never change the answer. At the start two sentences decide
+  together, and finding one is enough. Do NOT name a deciding sentence or the fact to switch in the
+  current round. The exhibition is six months away, so speed doesn't decide either. Many Learners pick B
+  because 40 paintings sound like a lot. If so, ask what one agent couldn't read.
+lab:
+  form: change_a_fact
+  first_task: "A is the best answer now. Click a sentence that decides this."
+  sentences:
+    - id: the_job
+      text: "A museum checks the papers of 40 paintings for an exhibition in six months."
+      reply: "That's the job. 40 sounds like a lot, but the number alone doesn't decide, and nobody is in a hurry. Look at how much there is to read."
+    - id: fit
+      text: "All the papers fit in one context window, with room to spare."
+      other: "The papers would fill many context windows."
+      decides: true
+      reply: "One agent can read everything and see how it fits together. If the papers were too much for one window, A would not be enough."
+    - id: finds
+      text: "What turns up about one painting doesn't matter for the others."
+      other: "What turns up about one painting often changes the search for the others."
+      reply: "This would matter for a team. One agent sees all the papers anyway, so it doesn't decide now."
+    - id: fixed_order
+      text: "The insurer leaves the order of the checks to the museum."
+      other: "The insurer wants the same checks in the same order for every painting."
+      decides: true
+      reply: "Nobody asks for a fixed path, so the agent may plan the work itself. With a fixed order, A would not be the best answer."
+    - id: names
+      text: "The director leaves the choice of agents to the team."
+      other: "The director wants a “historian”, a “lawyer” and a “shipper”, all with the same tools."
+      reply: "What an agent is called doesn't change what it can read or do, so this doesn't decide."
+  answers:
+    - id: one_agent
+      text: "One agent"
+      fits: "No fixed order is asked for, everything fits in one context window, and nobody is in a hurry."
+    - id: supervisor
+      text: "A supervisor that gives parts to workers"
+      fits: "No fixed order is asked for, it's too much for one window, and the parts don't need each other."
+    - id: talking_team
+      text: "A team of agents that write to each other"
+      fits: "No fixed order is asked for, it's too much for one window, and the parts need each other's findings during the work."
+    - id: script
+      text: "A script that holds the plan and starts the agents"
+      fits: "Every painting must go through the same checks in the same order."
+  results:
+    - when: { fit: start, finds: start, fixed_order: start }
+      best: one_agent
+      why: "One agent reads everything and sees how it fits together. A team might be faster, but nobody is in a hurry, and it would cost more."
+    - when: { fit: start, finds: start, fixed_order: other }
+      best: script
+      why: "One agent could read it all. But only a script runs the same checks in the same order for every painting, every time."
+    - when: { fit: start, finds: other, fixed_order: start }
+      best: one_agent
+      why: "One finding changes the search for the next, and one agent has them all in view. That speaks for one window, not for a team."
+    - when: { fit: start, finds: other, fixed_order: other }
+      best: script
+      why: "The fixed order comes first. Between two checks, the script can hand over what turned up."
+    - when: { fit: other, finds: start, fixed_order: start, names: start }
+      best: supervisor
+      why: "Each worker reads the papers of a few paintings and sends back a short report. The parts don't need each other."
+    - when: { fit: other, finds: start, fixed_order: start, names: other }
+      best: supervisor
+      why: "Names don't change the parts. Each worker still gets whole paintings, whatever it's called."
+    - when: { fit: other, finds: start, fixed_order: other }
+      best: script
+      why: "The script starts an agent for each painting and runs the same checks in the same order. No agent can leave one out."
+    - when: { fit: other, finds: other, fixed_order: start }
+      best: talking_team
+      why: "A finding in one agent's papers changes what another one should look for. On the way through a supervisor it comes late or gets lost."
+    - when: { fit: other, finds: other, fixed_order: other }
+      best: script
+      why: "The fixed order comes first. The script collects the findings after each check and gives them to the next one."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: supervisor
+      replies:
+        fit: "Now no agent can read it all. Each worker reads a few paintings, and the supervisor puts the reports together. B is the best answer."
+        finds: "One finding matters for the next one now, but one agent still has them all in view. A stays the best answer."
+        fixed_order: "Now every painting has to go through the same checks. A script holds that plan, so D becomes the best answer, not B."
+        names: "New names, same papers, same tools. A stays the best answer."
+    - type: trick
+      task: "The director wants a “historian”, a “lawyer” and a “shipper”, all with the same tools. Which answer is best now?"
+      switches: names
+      reply: "Split the work by what an agent has to read, not by job title. The papers of one painting belong together, so B stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: talking_team
+      replies:
+        fit: "Now everything fits in one window again. A becomes the best answer, not C."
+        finds: "Now a finding has to reach the others during the work. Through a supervisor, it would come too late, so C is the best answer. The price: more tokens, and it's harder to see who told whom what."
+        fixed_order: "Now the order is fixed, and a script holds it. D becomes the best answer, not C."
+        names: "Other names, same parts. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: script
+      replies:
+        fit: "Everything fits in one window again, so one agent sees every finding. A becomes the best answer, not D."
+        finds: "Now the paintings don't need each other any more. B becomes the best answer, not D."
+        fixed_order: "The same checks in the same order, every time: that's what a script does. D is the best answer."
+        names: "Other names, same work. C stays the best answer."
+  free_task: "Now switch any fact you like."

@@ -1,0 +1,56 @@
+asset_id: ccdvp_split_quiz_2_twin
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 2, again: The same message four times"
+check_id: chk_ccdvp_split_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_own_folder
+twin_of_asset_id: ccdvp_split_quiz_2
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/worktrees"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  A class is missing here too, as in the first question. But this one is a colleague's, and it is in
+  main on the server. New worktrees start from the copy of that main that your folder got last.
+  Claude Code gets a new one by itself only when the last time was more than 24 hours ago. Ask where
+  the missing commit is, and what the setting "head" would bring into each new folder.
+prompt_markdown: >-
+  Four agents build a brewery's shop. Claude Code makes a new worktree for each one. All four stop
+  and write: "We have `.env` and all packages, but no class `BeerBox`." A colleague merged it into
+  `main` on the server an hour ago. You got the newest `main` this morning, and Claude Code itself
+  gets it at most once a day. Your last commit is half-finished, and no agent should build on it.
+  You delete the worktrees. What do you do next?
+options:
+  - option_id: opt_m7d3b6xw
+    label: "Tell each agent to run `composer install` at the start"
+  - option_id: opt_q2k9v4hz
+    label: "Run `git fetch` in your folder before they start"
+  - option_id: opt_s8n5t7cy
+    label: "Set `worktree.baseRef` to `\"head\"` in the settings"
+  - option_id: opt_x4g6j2rp
+    label: "List the `.env` file in `.worktreeinclude`"
+server_only:
+  correct_option_ids:
+    - opt_q2k9v4hz
+  per_option_rationales:
+    opt_m7d3b6xw: "The agents have all packages already. Your colleague's class is part of the app, not of a package."
+    opt_q2k9v4hz: "This brings your colleague's commit into your repository. The new worktrees then start from the newest `main`, and the class `BeerBox` is in it."
+    opt_s8n5t7cy: "The worktrees would start from your last commit, with the half-finished idea in it. And your colleague's class isn't in that commit."
+    opt_x4g6j2rp: "The agents have the `.env` file already. It holds settings, and what is missing is a class."
+  explanation_summary: >-
+    By default, a new worktree starts from `main` as your repository last got it from the server.
+    Here that was this morning, and the class is newer. So get the new commits first. The setting
+    `"head"` helps when the missing commit is your own and you haven't pushed it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/worktrees#copy-gitignored-files-into-worktrees"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/worktrees#choose-the-base-branch"
+      scope_constraint: standard

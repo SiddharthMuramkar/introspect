@@ -1,0 +1,46 @@
+asset_id: ccdvp_record_quiz_2_twin
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Twin 2: Four Messages from a Florist's Agent"
+check_id: chk_ccdvp_record_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_count_tokens_once
+twin_of_asset_id: ccdvp_record_quiz_2
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/cost-tracking"
+    scope_constraint: standard
+tutor_notes: >-
+  Here, two messages show the same number but have different IDs, so they are two replies. The same
+  number is no sign of a repeat: the ID decides. Ask how many different IDs the log has.
+prompt_markdown: >-
+  A florist's agent runs on the Agent SDK. The log of one hour has four messages from Claude. Two of
+  them share one `message.id`, and the `usage` of each shows 15,000 input tokens. The other two each
+  have an ID of their own, and each shows 24,000. How many input tokens did the agent use in this hour?
+options:
+  - option_id: opt_d6w2r5zb
+    label: "63,000"
+  - option_id: opt_v3m9h7kq
+    label: "39,000"
+  - option_id: opt_g8c4n1xt
+    label: "78,000"
+  - option_id: opt_s1j8y4pf
+    label: "24,000"
+server_only:
+  correct_option_ids:
+    - opt_d6w2r5zb
+  per_option_rationales:
+    opt_d6w2r5zb: "Three different IDs mean three replies: 15,000 + 24,000 + 24,000. The two messages that share an ID count once."
+    opt_v3m9h7kq: "This counts the 24,000 once. But these two messages have different IDs, so they are two replies with the same number."
+    opt_g8c4n1xt: "This adds up all four messages. Two of them share an ID, so they are one reply, and its 15,000 tokens count twice here."
+    opt_s1j8y4pf: "This counts one reply. A `usage` shows just its own reply, not the replies before it."
+  explanation_summary: >-
+    The ID decides, not the number. Messages with different IDs are different replies, even if their
+    numbers are equal. Just messages that share one ID repeat the same usage.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/cost-tracking#understand-token-usage"
+      scope_constraint: standard

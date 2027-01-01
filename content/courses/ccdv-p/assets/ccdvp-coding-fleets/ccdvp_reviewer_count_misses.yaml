@@ -1,0 +1,153 @@
+asset_id: ccdvp_reviewer_count_misses
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: what_if_lab
+title: "A report on 400 changes"
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are made up. 400 changes, 40 real bugs, one per change at most: 20 missing login
+  checks and 20 wrong prices. People commented on 14 + 5 = 19, and 6 + 15 = 21 came out after the
+  merge. The reviewer said "bug" 32 times: 18 + 4 = 22 real bugs, and 2 + 8 = 10 false alarms. It
+  missed 2 + 16 = 18, so it was right about 372 of 400, or 93%. Against the comments alone, it
+  matched 13 of 14 login bugs and 4 of 5 price bugs, and its 5 other login finds look like false
+  alarms (7, not 2). It agrees with people on 383 of 400 there, about 96%. A reviewer that always
+  says "fine" gets 381 (95%) or 360 (90%). Three settings have to change, and one plan wins. Ask the
+  Learner what the report would look like if the reviewer were bad at one kind of bug. Don't name a
+  setting before they have run it.
+lab:
+  form: guess_and_run
+  goal: "Write a report that shows how good the reviewer really is, and let it block where that helps."
+  controls:
+    - type: options
+      id: counted
+      label: "What does your report count?"
+      start: agreement
+      options:
+        - { id: agreement, label: "How often the reviewer was right" }
+        - { id: one_total, label: "Caught, missed and false alarms, in one total" }
+        - { id: each_kind, label: "Caught, missed and false alarms, for each kind of bug" }
+    - type: options
+      id: real_bugs
+      label: "What counts as a real bug?"
+      start: comments
+      options:
+        - { id: comments, label: "What people wrote in their reviews" }
+        - { id: and_later, label: "That, and bugs that came out later" }
+    - type: options
+      id: gate
+      label: "Where may the reviewer block?"
+      start: everywhere
+      options:
+        - { id: everywhere, label: "Wherever it says \"bug\"" }
+        - { id: logins_only, label: "Missing login checks" }
+        - { id: nowhere, label: "Nowhere yet, it only watches" }
+  guess:
+    label: "How many of the three will go right?"
+    options:
+      - { id: guess_none, label: "None" }
+      - { id: guess_some, label: "1 or 2" }
+      - { id: guess_all, label: "All 3" }
+  rows:
+    - id: report
+      title: "Your report to the boss"
+      outcomes:
+        - when: { counted: agreement, real_bugs: comments }
+          right: false
+          text: "\"The reviewer agrees with people on 96% of the changes.\" The boss is happy, but asks what it missed. Your report doesn't say."
+        - when: { counted: agreement, real_bugs: and_later }
+          right: false
+          text: "\"The reviewer was right about 93% of the changes.\" The boss is happy, but asks what it missed. Your report doesn't say."
+        - when: { counted: one_total, real_bugs: comments }
+          right: false
+          text: "\"It caught 17 of 19 bugs and raised 15 false alarms.\" It seems to miss very little."
+        - when: { counted: one_total, real_bugs: and_later }
+          right: false
+          text: "\"It caught 22 of 40 bugs and raised 10 false alarms.\" The boss asks if it's equally good at both kinds. Your report doesn't say."
+        - when: { counted: each_kind, real_bugs: comments }
+          right: false
+          text: "\"Logins: 13 caught, 1 missed, 7 false alarms. Prices: 4 caught, 1 missed, 8 false alarms.\" It seems to miss very little."
+        - when: { counted: each_kind, real_bugs: and_later }
+          right: true
+          text: "\"Logins: 18 caught, 2 missed, 2 false alarms. Prices: 4 caught, 16 missed, 8 false alarms.\" Everybody sees the difference."
+    - id: prices
+      title: "Next month: wrong prices"
+      outcomes:
+        - when: { gate: everywhere }
+          right: false
+          text: "It blocks 12 changes, but 8 of them are fine. And 16 wrong prices get a green check."
+        - when: { gate: [logins_only, nowhere] }
+          right: true
+          text: "People decide, as before, and find 5 of 20 bugs. A gate here would find no other bug, and it would stop 8 good changes."
+    - id: logins
+      title: "Next month: missing login checks"
+      outcomes:
+        - when: { gate: [everywhere, logins_only] }
+          right: true
+          text: "It blocks 20 changes, and 18 of them have a real bug. People alone had found 14."
+        - when: { gate: nowhere }
+          right: false
+          text: "It blocks nothing. People find 14 of 20 bugs, and 6 open pages reach customers."
+  results:
+    # Opening
+    - when: { counted: agreement, real_bugs: comments, gate: everywhere }
+      line: "1 of 3 went right."
+      why: "In 381 of the 400 changes, people found no bug. A reviewer that always says \"fine\" would agree with them on 95%. So 96% says very little. And with prices, the gate stops more good changes than bad ones."
+    - when: { counted: agreement, real_bugs: comments, gate: logins_only }
+      line: "2 of 3 went right."
+      why: "In 381 of the 400 changes, people found no bug. A reviewer that always says \"fine\" would agree with them on 95%. So your 96% doesn't explain why it may block at logins, but not at prices. That was luck."
+    - when: { counted: agreement, real_bugs: comments, gate: nowhere }
+      line: "1 of 3 went right."
+      why: "In 381 of the 400 changes, people found no bug. A reviewer that always says \"fine\" would agree with them on 95%. So 96% says very little. And without a gate, nobody uses what it does well."
+    - when: { counted: agreement, real_bugs: and_later, gate: everywhere }
+      line: "1 of 3 went right."
+      why: "360 of the 400 changes had no bug. A reviewer that always says \"fine\" would be right about 90%. So 93% says very little. And with prices, the gate stops more good changes than bad ones."
+    - when: { counted: agreement, real_bugs: and_later, gate: logins_only }
+      line: "2 of 3 went right."
+      why: "360 of the 400 changes had no bug. A reviewer that always says \"fine\" would be right about 90%. So your 93% doesn't explain why it may block at logins, but not at prices. That was luck."
+    - when: { counted: agreement, real_bugs: and_later, gate: nowhere }
+      line: "1 of 3 went right."
+      why: "360 of the 400 changes had no bug. A reviewer that always says \"fine\" would be right about 90%. So 93% says very little. And without a gate, nobody uses what it does well."
+    - when: { counted: one_total, real_bugs: comments, gate: everywhere }
+      line: "1 of 3 went right."
+      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them. And with prices, the gate stops more good changes than bad ones."
+    - when: { counted: one_total, real_bugs: comments, gate: logins_only }
+      line: "2 of 3 went right."
+      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them. And one total can't explain why it may block at logins, but not at prices."
+    - when: { counted: one_total, real_bugs: comments, gate: nowhere }
+      line: "1 of 3 went right."
+      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them. And without a gate, nobody uses what the reviewer does well."
+    - when: { counted: one_total, real_bugs: and_later, gate: everywhere }
+      line: "1 of 3 went right."
+      why: "Now all 40 bugs are in your report. But 22 of 40 mixes one kind that it finds well with one that it nearly always misses. So nobody sees that the gate for prices does harm."
+    - when: { counted: one_total, real_bugs: and_later, gate: logins_only }
+      line: "2 of 3 went right."
+      why: "Now all 40 bugs are in your report. But 22 of 40 mixes one kind that it finds well with one that it nearly always misses. So the boss can't see why it may block at logins, but not at prices."
+    - when: { counted: one_total, real_bugs: and_later, gate: nowhere }
+      line: "1 of 3 went right."
+      why: "Now all 40 bugs are in your report. But 22 of 40 mixes one kind that it finds well with one that it nearly always misses. So nobody sees where a gate would help."
+    - when: { counted: each_kind, real_bugs: comments, gate: everywhere }
+      line: "1 of 3 went right."
+      why: "4 of 5 wrong prices looks good. But people had found only 5 of 20, and the other 15 came out later. People had missed login checks too: 5 of the 7 \"false alarms\" there were real bugs."
+    - when: { counted: each_kind, real_bugs: comments, gate: logins_only }
+      line: "2 of 3 went right."
+      why: "Your gate is right, but your report says 4 of 5 for prices. People had found only 5 of 20 wrong prices, and the other 15 came out later. So the boss thinks that the reviewer misses very little there."
+    - when: { counted: each_kind, real_bugs: comments, gate: nowhere }
+      line: "1 of 3 went right."
+      why: "4 of 5 wrong prices looks good. But people had found only 5 of 20, and the other 15 came out later. And 5 of the 7 \"false alarms\" about logins were real bugs, so there the reviewer is better than your report says."
+    - when: { counted: each_kind, real_bugs: and_later, gate: everywhere }
+      line: "2 of 3 went right."
+      why: "Your report shows that it missed 16 of 20 wrong prices. But your gate trusts it with prices anyway. It stops more good changes than bad ones there."
+    - when: { counted: each_kind, real_bugs: and_later, gate: nowhere }
+      line: "2 of 3 went right."
+      why: "Your report shows that it caught 18 of 20 missing login checks, with 2 false alarms. That's better than people alone. But without a gate, a change with such a bug can be merged."
+    - when: { counted: each_kind, real_bugs: and_later, gate: logins_only }
+      line: "All 3 went right."
+      why: "At logins, the reviewer is better than people alone, so it may block there. At prices, it missed 16 of 20, so there it only watches."
+      note: "Anthropic did something similar for its own reviews. It's hard to build a test on comments, so it used incidents and changes that had to be taken back. One more thing: people found only 5 of 20 wrong prices. So prices also need good tests."

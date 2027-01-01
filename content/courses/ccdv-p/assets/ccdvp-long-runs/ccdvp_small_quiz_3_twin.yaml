@@ -1,0 +1,64 @@
+asset_id: ccdvp_small_quiz_3_twin
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Twin 3: Three months without Hall 4"
+check_id: chk_ccdvp_small_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_add_at_the_end
+twin_of_asset_id: ccdvp_small_quiz_3
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: tonight's chat hasn't started, and the rule holds for all new
+  chats. Ask what a change at the start costs now. Then ask which nights each option covers, and
+  how many changes it takes.
+prompt_markdown: >-
+  A museum's agent plans the tours of the night guards. Each evening, it starts a new chat with
+  the same system prompt. It's 6 pm, and tonight's chat starts in an hour. The museum has just
+  closed Hall 4 for three months. In all chats from tonight on, no tour goes through it,
+  whatever a guard writes. The developer has time for just one change before her holiday. The
+  model accepts `system` messages in the chat. Which change fits best?
+options:
+  - option_id: opt_p4w7c9k2
+    label: "Change the system prompt for tonight, and keep it for the next nights"
+  - option_id: opt_d8m3x6t5
+    label: "Put the rule in each guard message tonight, and in the system prompt after that"
+  - option_id: opt_n2f9v5r7
+    label: "Add a `system` message tonight, and change the system prompt for the next nights"
+  - option_id: opt_j7h4b3z8
+    label: "Add a `system` message tonight, and change nothing for the next nights"
+server_only:
+  correct_option_ids:
+    - opt_p4w7c9k2
+  per_option_rationales:
+    opt_p4w7c9k2: >
+      One change is enough: the rule counts from the start of each new chat. No chat is
+      running, so there's no cached talk to lose. The first request of a chat saves the new
+      start, and the next ones read it.
+    opt_d8m3x6t5: >
+      Claude takes all text in a `user` message for the words of a guard, so tonight, a
+      guard can ask for something else. Also, this takes a second change after tonight.
+    opt_n2f9v5r7: >
+      That's right if a long chat is running already. But tonight's chat hasn't started, so
+      there's no cached talk to protect. This takes two changes, and one change to the system
+      prompt covers tonight, too.
+    opt_j7h4b3z8: >
+      That's right for a rule that arrives in a long chat and holds for one night. But Hall
+      4 is closed for three months, and the next chats would start without the rule.
+  explanation_summary: >
+    A rule that holds from the start of each chat belongs in the system prompt. A `system`
+    message at the end is for a rule that arrives while a long chat is running.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mid-conversation-system-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

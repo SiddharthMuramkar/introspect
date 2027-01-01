@@ -1,0 +1,75 @@
+asset_id: ccdvp_trust_source_bug
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Quick check: A Garage and Two Passages"
+check_id: chk_ccdvp_trust_source_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_1_source_with_passage
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >
+  The second result names the whole database as its source, so its citation leads to no page. The API
+  accepts that, because any text is allowed as `source`. Before the learner answers, ask what the
+  clerk gets back with each citation, and what he can do with it. Don't compare the two sources for
+  the learner. Afterwards, add that the pointer of a citation is always real, but a claim can come
+  without any citation, so code has to look for that, too.
+prompt_markdown: >-
+  A visitor asks, "How high may my garage be, and what does the permit cost?" Your code sends the two
+  search results above, and the reply cites both of them. Later, a clerk wants to look up the page
+  behind each claim. For one claim, he can't find it. Which line is the reason?
+code_language: php
+code_snippet: |
+  $results = [
+    ['type' => 'search_result', 'source' => 'rules://garages',
+     'title' => 'Building rules, May 2026',
+     'content' => [['type' => 'text', 'text' => 'At most 4 meters high.'],
+                   ['type' => 'text', 'text' => 'Measure up to the top of the roof.']],
+     'citations' => ['enabled' => true]],
+    ['type' => 'search_result', 'source' => 'database',
+     'title' => 'Building rules, May 2026',
+     'content' => [['type' => 'text', 'text' => 'A garage permit costs 60 dollars.']],
+     'citations' => ['enabled' => true]],
+  ];
+options:
+  - option_id: opt_v3k8r2mq
+    label: "`'source' => 'rules://garages'`, because this isn't a web address"
+  - option_id: opt_d7x4n9tw
+    label: "`'title' => 'Building rules, May 2026'`, because the date needs a field of its own"
+  - option_id: opt_h2p6c5zj
+    label: "`'source' => 'database'`, because this is where all the rules are kept"
+  - option_id: opt_q9b3w7fs
+    label: "`'content' => …` in the first result, because its text is in two blocks"
+server_only:
+  correct_option_ids:
+    - opt_h2p6c5zj
+  per_option_rationales:
+    opt_v3k8r2mq: >
+      A web address is fine, but so is an ID of your own. It only has to stay the same, and your code
+      has to know which page it stands for.
+    opt_d7x4n9tw: >
+      The block has no field for a date. In the title, it comes back with each citation, so the clerk
+      sees at once how old the rule is.
+    opt_h2p6c5zj: >
+      The citation brings back exactly this word. All 300 pages of the rules are in the database, so
+      the clerk has to search them for the sentence. Send the address of the page, or a fixed ID.
+    opt_q9b3w7fs: >
+      Two short blocks help him. A citation covers whole blocks, so it can now point to the height
+      alone, without the sentence about the roof.
+  explanation_summary: >
+    Any text works as `source`, and each citation gives it back. So write down what leads to one page.
+    Each citation points to a passage that you really sent. But a claim can also come without a citation,
+    and the API doesn't warn you. So let your code look for such claims.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/search-results"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard

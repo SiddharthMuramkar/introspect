@@ -1,0 +1,67 @@
+asset_id: ccdvp_numbers_quiz_2
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Quiz 2: The Kart Track Without Its Planner"
+check_id: chk_ccdvp_numbers_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_take_out_parts
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/harness-design-long-running-apps"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which kind of email got worse without the planner, and not only which kind is the weakest. Company
+  events are weak with and without it, so the planner isn't the reason.
+prompt_markdown: >-
+  At a kart track, an agent answers emails about bookings. A planner writes down the steps for it first.
+  The track moves to a new model and tests the agent with and without the planner. Both designs get the
+  same 40 emails, five times each. All numbers are invented. Which design should the track choose? It
+  tests its choice once more before customers get the answers.
+code_language: text
+code_snippet: |
+  40 emails, 5 runs each        With planner   Without
+  Right answers, all (of 200)            171       177
+    Races (of 150)                       135       148
+    Birthday parties (of 25)              25        18
+    Company events (of 25)                11        11
+  Cost of one right answer             $0.09     $0.06
+options:
+  - option_id: opt_m3d8j5b7
+    label: "The planner for company events only"
+  - option_id: opt_w7r4p9v2
+    label: "No planner for any email"
+  - option_id: opt_q5t2h8x6
+    label: "The planner for every email, as before"
+  - option_id: opt_f9k6n3c4
+    label: "The planner for birthday parties only"
+server_only:
+  correct_option_ids:
+    - opt_f9k6n3c4
+  per_option_rationales:
+    opt_m3d8j5b7: >
+      They are the weakest group, with 11 of 25. But it's 11 with the planner and 11 without it. So the
+      planner doesn't help there, and the cause is somewhere else.
+    opt_w7r4p9v2: >
+      More answers are right, 177 to 171, and each one costs less. But birthday parties fell from 25 to 18.
+      Families whose emails were always answered well would get wrong answers now.
+    opt_q5t2h8x6: >
+      The parties work again. But each email pays for the planner, and races go worse with it: 135 right
+      answers, and not 148.
+    opt_f9k6n3c4: >
+      Only here, a job that always worked fails now: 25 right answers before, and 18 without the planner. So
+      the planner stays for the parties, and all other emails get the simpler design.
+  explanation_summary: >
+    A better average can hide a job that used to work and fails now. Look for such jobs, and keep the
+    helper only for them.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/harness-design-long-running-apps"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard

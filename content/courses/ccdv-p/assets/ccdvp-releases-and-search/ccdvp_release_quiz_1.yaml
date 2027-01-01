@@ -1,0 +1,57 @@
+asset_id: ccdvp_release_quiz_1
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Quiz 1: The rowing club after one hour"
+check_id: chk_ccdvp_release_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_version_mcp_server
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+tutor_notes: >
+  All four options are true facts from the story, but only one explains why Claude doesn't get the
+  next token. The tempting wrong answer is the one hour: it explains why the first token stopped
+  working, not why no new one came. In claude.ai and Claude Code, Claude gets the next token. With
+  the MCP connector of the Messages API, the app has to get it and send it. Ask: "Who sends the
+  token here?"
+prompt_markdown: >
+  A rowing club has its own web app. The app calls the Messages API, and through the MCP connector,
+  Claude reads each member's training plan from an MCP server on the club's own computer. Each
+  member signs in to that server once, in the morning. A token is good for one hour, and the sign-in
+  service can renew it without the member. After the first hour, the server answers every call with
+  a 401. The developer has read that Claude gets the next token by itself. Why doesn't that happen
+  here?
+options:
+  - option_id: opt_v3k8t6
+    label: "Because each member signs in to the server only once a day."
+  - option_id: opt_d9w2m5
+    label: "Because the club runs the MCP server on a computer of its own."
+  - option_id: opt_h6p4x7
+    label: "Because the members write to Claude in the club's own web app."
+  - option_id: opt_b5r7c2
+    label: "Because a token from this sign-in service is good for one hour."
+server_only:
+  correct_option_ids:
+    - opt_h6p4x7
+  per_option_rationales:
+    opt_v3k8t6: "One sign-in is enough here, because the sign-in service can renew the token without the member. Somebody only has to ask it for the next one."
+    opt_d9w2m5: "That matters when Claude can't reach a server at all. This server answered for one hour, and it still answers. It only says that the token is too old."
+    opt_h6p4x7: "Claude gets the next token in claude.ai and Claude Code. With the MCP connector in the Messages API, it uses the token that your app sends. So the app has to get the next one, and send that."
+    opt_b5r7c2: "That's why the first token stopped working. But it doesn't explain why no new one came. In claude.ai, Claude would get the next one."
+  explanation_summary: >
+    401 after one hour means that the access token is too old. With the MCP connector in the
+    Messages API, your app gets the new token and sends it. In claude.ai and Claude Code, Claude
+    does this.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#api-support"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-docs/connectors-building-authentication#token-refresh"
+      scope_constraint: standard

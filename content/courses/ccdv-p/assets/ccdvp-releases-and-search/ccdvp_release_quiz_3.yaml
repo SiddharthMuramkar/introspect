@@ -1,0 +1,57 @@
+asset_id: ccdvp_release_quiz_3
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Quiz 3: Old prices at a recording studio"
+check_id: chk_ccdvp_release_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_what_stays_changed
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+tutor_notes: >
+  The bookings are the easy one. The notes are the surprise: release 30 is right, but it reads what
+  release 31 wrote. The option about the open chats is tempting, because it was right in the last
+  Step. Here, no such chat is open any more. More saved cases are a good idea for the next release,
+  but they change nothing for the customers of this week.
+prompt_markdown: >
+  A recording studio's app books rooms in a chat. It saves the price in each booking, and the
+  customer pays that price at the desk. After each chat, the app also saves a short note about the
+  customer, and the next chat with this customer reads that note first. On Monday, release 31 came
+  with last year's prices. On Wednesday, the team went back to release 30, which has the right ones.
+  All chats that began on release 31 are over. But on Friday, some customers still get last year's
+  price. Which two jobs stop that?
+options:
+  - option_id: opt_y8f3q5
+    label: "Go through the bookings that release 31 saved, and change the old prices."
+  - option_id: opt_e4w9m7
+    label: "Go through the open chats, and start each one again with checked facts only."
+  - option_id: opt_p6k2r8
+    label: "Add cases about prices to the saved cases, and run them before each release."
+  - option_id: opt_u3c7t4
+    label: "Go through the notes that release 31 saved, and change the old prices."
+server_only:
+  correct_option_ids:
+    - opt_y8f3q5
+    - opt_u3c7t4
+  per_option_rationales:
+    opt_y8f3q5: "Going back changes only the next bookings. In these, last year's price is still saved, and the desk asks for it. Tell the customers too, before they come."
+    opt_e4w9m7: "That's the way while chats with a wrong price are open. All of these are over, so there's nothing to start again."
+    opt_p6k2r8: "That helps the team to find such a mistake before the next release. But it changes nothing that release 31 has already saved."
+    opt_u3c7t4: "The next chat with these customers reads the note first. Then release 30 can repeat a price that release 31 wrote down."
+  explanation_summary: >
+    Going back changes only what comes next. So look for what the bad release left behind: here,
+    bookings with a wrong price, and notes that later chats read.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-agent-setup#overview"
+      scope_constraint: standard

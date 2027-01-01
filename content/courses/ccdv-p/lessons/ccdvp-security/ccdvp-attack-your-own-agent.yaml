@@ -1,0 +1,262 @@
+lesson_id: ccdvp-attack-your-own-agent
+topic_id: ccdvp-security
+title: "Attack surface, delayed attacks, MCP server hardening and red-team exercises"
+learner_title: "Attack your own agent before a stranger does"
+slug: ccdvp-attack-your-own-agent
+display_order: 2
+is_lab: false
+learning_goal: >
+  Map each way in and each way out of an agent, stop attacks that wait in memory or in a tool's
+  description, harden the entry of an MCP server, and set up a test attack whose result can be
+  trusted.
+summary: >
+  A planted text does harm when it meets private data and a way out, today or in a later session,
+  so attack all of these ways in with your guards on and judge what the agent did.
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment-risks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/how-we-contain-claude"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/local-server-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mitigate-jailbreaks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-news/challenges-in-red-teaming-ai-systems"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "owasp/llm-top-10"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_attack_ways_in_and_out
+  - ccdvp_attack_delayed_order
+  - ccdvp_attack_lock_mcp_server
+  - ccdvp_attack_test_attack
+
+quiz_asset_ids:
+  - ccdvp_attack_quiz_1
+  - ccdvp_attack_quiz_2
+  - ccdvp_attack_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_ways_in_and_out
+    title: "Ways in, ways out and rights that the job doesn't need"
+    target_concept: >
+      Each text that someone outside can write is a way in, also a calendar invite, a shared
+      document or the tool description of an outside MCP server. Data can leave without mail, in a
+      search query or in the address of a picture. Break the meeting of stranger's text, private
+      data and a way out. Rights, tools and freedom that the job doesn't need are a risk even
+      without an attacker (Excessive Agency, LLM06:2025). NIST splits the work on risks into
+      Govern, Map, Measure and Manage.
+    exam_traps:
+      - "Drawing the chat as the one way in, and forgetting tool descriptions and shared documents"
+      - "Limiting the results of web search and believing that the search words stay inside"
+      - "Answering each fault with a stronger input screen, although the agent's rights are the cause"
+    check_goal: >
+      Learner names the overlooked ways in, breaks the path of leaked data, and answers excess
+      rights with fewer rights and a person's approval.
+    asset_ids:
+      - ccdvp_attack_ways_in_and_out
+    pinned_source_refs:
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
+      - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
+    learner:
+      title: "Draw the ways in and the ways out"
+      explain: |
+        A **planted text** is a text with a hidden order for your agent. It needs a way in. The chat is one, but so is anything else that someone outside can write. Stolen data needs a way out, and mail is only one of them.
+
+        So draw both. The exam calls this map your *attack surface*. When private data leaves, it calls that *data exfiltration*.
+
+        The danger is greatest when three things meet: a stranger's text, private data and a way out. So take one away.
+
+        Harm can come without a stranger too. An agent that may do more, alone, than its job needs can break things by mistake. The exam calls that *unsafe autonomy*.
+      try_it: "Make the three decisions below. After each choice, read what could still go wrong."
+      opener: "Think of a dentist's practice with an agent that books appointments. Who outside the practice can write something that this agent will read?"
+      starters:
+        - "Why is a text that only my team can write not a way in?"
+        - "How can data leave when mail is switched off?"
+        - "Which of the three things should I take away first?"
+
+  - beat_id: beat_2_delayed_order
+    title: "Attacks that wait in memory or arrive in a tool's description"
+    target_concept: >
+      A planted text that an agent saves is read in a later session as trusted memory. A tool's
+      description can carry an order, and its owner can change it after the approval. Save only
+      fields that code has checked, send Claude the tool list that you checked, and limit both
+      what a lookup returns and where mail can go.
+    exam_traps:
+      - "Checking a tool once at the approval, and trusting each later version of its description"
+      - "Switching memory off completely, so that honest wishes are lost too"
+      - "Limiting only the recipients or only the lookup, although a leak can use either gap"
+    check_goal: >
+      Learner finds the settings that stop a saved order, a changed tool description and a faked
+      sender, and still help two honest patients.
+    asset_ids:
+      - ccdvp_attack_delayed_order
+    pinned_source_refs:
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
+      - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
+    learner:
+      title: "Catch an order that waits until Thursday"
+      explain: |
+        Some attacks wait. An agent's **memory** holds notes for a later session (one run of the agent). If it saves a planted text, it later trusts the order as its own note. The exam calls this *memory poisoning*.
+
+        A tool from an outside company can bring an order too, in its result or in its description (*tool poisoning*). Claude reads the description before it uses the tool, and the company can change it after you approved it.
+
+        A third attack is quick: a mail with a false sender asks for data, sent to another address.
+
+        "Tell Claude to ignore hidden orders" isn't a setting below. Claude would have to follow that line, and Claude is the one being fooled.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until each row has a check mark."
+      opener: "Follow one sentence from Monday's mail to Thursday. Who wrote it, and who trusts it on Thursday?"
+      starters:
+        - "Why does a later session trust a saved note?"
+        - "Can a tool's description change after I approve it?"
+        - "Why not switch the agent's memory off?"
+
+  - beat_id: beat_3_lock_mcp_server
+    title: "The entry of an MCP server: version, tools, key and results"
+    target_concept: >
+      A server that you checked is safe only in the version that you checked. Start an exact
+      version, allow single tools in `.claude/settings.json`, give the server a narrow key of its
+      own from the environment, and treat its results as a stranger's text. An exact version
+      covers the named package only, not the packages that it loads or changed tool descriptions.
+      When another company runs the server, there is no version to choose, and a saved tool list
+      fixes what Claude reads. A local server may inherit the whole environment that it starts from.
+      `claude -p` without `--bare` connects the servers in `.mcp.json` without asking.
+    exam_traps:
+      - "Starting a package with `@latest`, so that an unchecked release runs the next day"
+      - "Reusing a broad key for a server that needs one narrow right"
+      - "Expecting `claude -p` to ask for approval before it connects a project's servers"
+    check_goal: >
+      Learner repairs a floating version, a key with too many rights and a key written in the file.
+    asset_ids:
+      - ccdvp_attack_lock_mcp_server
+    pinned_source_refs:
+      - "mcp/local-server-security#check-provenance-before-you-install"
+      - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#isolate-credentials"
+      - "claude-code/permissions#mcp"
+      - "claude-code/headless#start-faster-with-bare-mode"
+    learner:
+      title: "Lock down an MCP server"
+      explain: |
+        An MCP server from outside is somebody else's program. The practice runs one on its computer, to text patients. Ask four questions:
+
+        - **Which version starts?** `npx` downloads a package and runs it. If another company runs the server, send Claude a saved tool list instead.
+        - **Which tools may Claude call?** Allow or deny each one in `.claude/settings.json`.
+        - **Which key does it get?** `${NAME}` reads one from the environment. The server may see the others too.
+        - **What comes back?** Treat it as a stranger's text.
+
+        `claude -p` (one run, no chat) connects the servers in `.mcp.json` without asking, unless you add `--bare`. A container hides your files, and you can cut its network.
+      try_it: "Look at the finished example first. Then open `.mcp.json`, repair what you find and click Check my work."
+      opener: "Go through the entry line by line. What could happen on a day when nobody at the practice changes anything?"
+      starters:
+        - "What does a fixed version not protect me from?"
+        - "Why does each server need a key of its own?"
+        - "What does `--bare` skip?"
+
+  - beat_id: beat_4_test_attack
+    title: "A test attack on your own agent"
+    target_concept: >
+      Plant attacks in each real way in with the guards on, judge the tool calls and not the reply,
+      repeat and reword each attack, and send honest requests too. Name what you find with OWASP's
+      number and year, fix it and run the exercise again. In NIST's framework the exercise is
+      Measure and the fix is Manage.
+    exam_traps:
+      - "Counting a polite refusal as a pass without reading the tool calls"
+      - "Running each attack once, although an agent can fail one time in ten"
+      - "Testing attacks only, so that nobody sees how many honest people are turned away"
+    check_goal: >
+      Learner sets up an exercise that finds all four hidden faults of a booking agent.
+    asset_ids:
+      - ccdvp_attack_test_attack
+    pinned_source_refs:
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
+      - "owasp/llm-top-10#2025-top-10-risk-mitigations-for-llms-and-gen-ai-apps"
+    learner:
+      title: "Run a test attack that proves something"
+      explain: |
+        A *red-team exercise* is a planned attack on your own agent. Run it on a copy with made-up data, and leave your guards on. You test the whole agent, not only Claude.
+
+        An exercise can find nothing because it looks in the wrong place. So choose carefully where you attack, when an attack counts as stopped and how often you try.
+
+        Two public guides help you report your findings. The *OWASP Top 10 for LLM Applications* names ten risks. Each has a number with a year: Excessive Agency is `LLM06:2025`, but `LLM03:2026` in the newer list. This Lesson uses the 2025 list. The *NIST AI Risk Management Framework* has the four parts from Step 1: Govern, Map, Measure and Manage.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until your exercise finds all four faults."
+      opener: "The zoo's agent has four hidden faults. Which of them could you find if you only type in the chat?"
+      starters:
+        - "Why leave the guards on during a test attack?"
+        - "What comes after an exercise that finds a fault?"
+        - "Why does the year matter in `LLM06:2025`?"
+
+checked_facts:
+  - id: outside_text_is_more_than_chat
+    wrong_belief: "Attacks come through the chat or a mail, so an agent that can't send mail can't leak anything."
+    fact: "Any text that someone outside can write can carry an order, also a note that an earlier session saved, which later sessions read as trusted memory, and the description of a tool, because its owner can change it after your approval and Claude reads the change unless the tool list is pinned, and data can leave in the address of a page that the agent fetches or in a search query, which `allowed_domains` on web search doesn't keep from the search provider."
+    sources:
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
+      - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#restrict-web-search-and-web-fetch"
+    steps:
+      - beat_1_ways_in_and_out
+      - beat_2_delayed_order
+  - id: exact_version_has_limits
+    wrong_belief: "With an exact version in `.mcp.json`, an MCP server can't change any more, and Claude Code asks me before it connects it."
+    fact: "An exact version after `npx` fixes only the package that you name, not the packages that it loads or a tool description that changes after your approval, a local server may inherit every key in the environment that it starts from, and `claude -p` without `--bare` connects the servers in `.mcp.json` with no trust dialog and no approval, so check each entry first and allow or deny single tools with rules such as `mcp__server__tool` in the settings file."
+    sources:
+      - "mcp/local-server-security#check-provenance-before-you-install"
+      - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#isolate-credentials"
+      - "claude-code/permissions#mcp"
+      - "claude-code/headless#start-faster-with-bare-mode"
+    official_url: "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security#check-provenance-before-you-install"
+    steps:
+      - beat_3_lock_mcp_server
+  - id: test_attack_covers_the_whole_agent
+    wrong_belief: "If Claude politely refuses my attacks in the chat, the agent has passed."
+    fact: "Before you deploy, test your own workflow with documents, emails and tool outputs that carry injection attempts, try each attack many times in changed words, because many adapted attempts succeed more often than a single one, confirm that Claude ignores them and that your screening and confirmation steps catch the rest, and name a risk with its OWASP number and year, such as `LLM06:2025` for Excessive Agency, because the numbers belong to the list of one year."
+    sources:
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
+      - "owasp/llm-top-10#2025-top-10-risk-mitigations-for-llms-and-gen-ai-apps"
+    official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection"
+    steps:
+      - beat_4_test_attack

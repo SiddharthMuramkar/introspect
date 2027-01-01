@@ -1,0 +1,266 @@
+lesson_id: ccdvp-leave-a-run-alone
+topic_id: ccdvp-unattended-and-company
+title: "Leave a Run Alone: What Starts It, a Finish Line It Can Prove, Limits Outside the Agent and the Call at Night"
+learner_title: "Leave an agent alone overnight"
+slug: ccdvp-leave-a-run-alone
+display_order: 1
+is_lab: false
+learning_goal: >
+  Decide what starts an unattended run, give it a finish line that it can prove and limits that it
+  can't pass, and plan who hears about each ending.
+summary: >
+  Compares a goal, a time and an event as the start of a run, shows why a finish line needs a judge
+  that looks at the files, adds limits outside the agent to an allow list, and plans which ending
+  rings a phone and who is called next.
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/routines"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-code-routines-fire"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/goal"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-define-outcomes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-events-and-streaming"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_alone_what_starts_it
+  - ccdvp_alone_provable_finish
+  - ccdvp_alone_night_limits
+  - ccdvp_alone_who_gets_called
+
+quiz_asset_ids:
+  - ccdvp_alone_quiz_1
+  - ccdvp_alone_quiz_2
+  - ccdvp_alone_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_what_starts_it
+    title: "A goal, a time or an event, and a computer that's awake"
+    target_concept: >
+      A goal, a time or an event can start a run. Nothing runs on a laptop while it sleeps. A cloud
+      scheduled task needs no computer of yours, and a time, a GitHub event or an API request can
+      start it. If something needs an answer fast, the event itself should start the run.
+    exam_traps:
+      - "Looking for a failure every few minutes when the failure itself could start the run"
+      - "Planning night work in a session on a laptop that sleeps"
+      - "Giving an agent a goal that is already met, so that it ends at once"
+      - "Assuming that a repeated start request is recognized as a repeat"
+    check_goal: >
+      Learner picks the start and the place that bring somebody to a failed deployment within two
+      minutes at night, and can say when each other plan is right.
+    asset_ids:
+      - ccdvp_alone_what_starts_it
+    pinned_source_refs:
+      - "claude-code/scheduled-tasks#compare-scheduling-options"
+      - "claude-code/routines#automate-work-with-scheduled-tasks"
+      - "platform/claude-code-routines-fire#authentication"
+    learner:
+      title: "Decide what starts the run"
+      explain: |
+        An agent that works while nobody watches is in *unattended operation*. Three things can start it:
+
+        - **A goal**: you give it a goal now, and it works, turn after turn, until the goal is met.
+        - **A time**: every hour, or every night at two.
+        - **An event**: something happened, for example a new pull request. The exam calls such a run an *event-driven responder*.
+
+        The run also needs a computer that's awake. A session on your laptop stops when the laptop sleeps. A *cloud scheduled task* normally runs on Anthropic's computers. A time can start it, and so can a GitHub event or a request from your own code. Its API still says *routine*, the old name.
+      try_it: "Imagine that the deployment fails at 3 a.m. Follow each plan, minute by minute. Then choose one and click Check answer."
+      opener: "Take one plan at a time. What happens in it between 3:00 and 3:02 a.m.?"
+      starters:
+        - "When is a session on my own laptop good enough?"
+        - "What can start a cloud scheduled task?"
+        - "What happens when a start request is sent twice?"
+
+  - beat_id: beat_2_provable_finish
+    title: "A finish line, a judge and a limit"
+    target_concept: >
+      A finish line names the end state, the check that proves it and what must not change. With
+      /goal, a small, fast model judges after each turn from the conversation alone. A script in a
+      Stop hook can run tests and compare files. A limit ends the run, but reaching the limit isn't
+      reaching the goal. A /goal also ends when the model judges it impossible, or after an error that
+      somebody has to fix.
+    exam_traps:
+      - "Giving a finish line that nobody can check, such as 'improve the tests'"
+      - "Letting the agent that did the work decide that it's done"
+      - "Expecting the /goal evaluator to run commands or open files"
+      - "Reading a stop at the limit as finished work"
+    check_goal: >
+      Learner finds the finish line, the judge and the limit with which the night run stays honest,
+      leaves the old tests alone and ends before breakfast.
+    asset_ids:
+      - ccdvp_alone_provable_finish
+    pinned_source_refs:
+      - "claude-code/goal#write-an-effective-condition"
+      - "claude-code/goal#how-evaluation-works"
+    learner:
+      title: "Give it a finish line it can prove"
+      explain: |
+        A run that nobody watches needs a finish line: what must be true at the end, and how the agent shows it. In a *goal-driven run*, the agent works until that end is proved. In Claude Code, `/goal` sets it:
+
+        ```text
+        /goal `npm run build` ends without an error, or stop after 10 turns
+        ```
+
+        After each turn, who judges if it's done?
+
+        - **Claude itself**: that's the default.
+        - **A second model**: with `/goal`, a small one reads the conversation.
+        - **A script** in a `Stop` hook: it can run tests and compare files.
+
+        A cinema chain's Laravel app has 12 red tests after an update. One of them needs a price that only the office knows.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until all four checks are right."
+      opener: "Look at the finish line first. How could somebody prove at 7 a.m. that it was reached?"
+      starters:
+        - "What does a good finish line contain?"
+        - "What does the second model get after each turn?"
+        - "What happens when a goal reaches its limit?"
+
+  - beat_id: beat_3_night_limits
+    title: "Limits outside the agent"
+    target_concept: >
+      dontAsk mode refuses each call that would otherwise ask, but it doesn't limit what an allowed
+      command can do. Before a run goes unattended, add a protected main branch, a cap on
+      turns and dollars for each run, a container without production keys, and first runs that
+      somebody watches.
+    exam_traps:
+      - "Treating an allow list as a limit on what an allowed command can reach"
+      - "Trusting a sentence in the prompt to protect the main branch"
+      - "Using a budget alert as if it stopped the run"
+      - "Going unattended before anybody has watched a full run"
+      - "Forgetting that a run with a permission host waits for an answer"
+    check_goal: >
+      Learner adds the four limits to a run in dontAsk mode and can say which bad night each of them
+      stops.
+    asset_ids:
+      - ccdvp_alone_night_limits
+    pinned_source_refs:
+      - "claude-code/headless#turn-off-permission-prompts-in-unattended-runs"
+      - "claude-code/headless#get-structured-output"
+      - "claude-code/headless#check-whether-claude-p-stopped-waiting-for-a-subagent"
+      - "claude-code/best-practices#let-claude-run-without-you"
+      - "claude-code/best-practices#run-claude-from-a-script"
+      - "claude-code/hooks#stop"
+    learner:
+      title: "Set the limits for the night"
+      explain: |
+        In `dontAsk` mode, Claude Code refuses each call that it would otherwise ask about, so nobody has to click at night. Your allow list names commands that may run. But it doesn't say how much harm they can do.
+
+        So think about the *blast radius*: how much can break when one step goes wrong. Ask four questions:
+
+        - Where may its work go?
+        - What ends a run that goes in circles?
+        - What can its computer reach?
+        - Who has already watched a run like this?
+
+        From tonight, the cinema's agent works alone at 3 a.m. Its list allows it to edit files, run Composer and the tests, and push to GitHub.
+      try_it: "Pick your guess and click Run. Then change one limit at a time, until all four nights end well."
+      opener: "Pick one of the four bad nights. Which computer, account or person could stop it?"
+      starters:
+        - "What can an allowed command still do?"
+        - "What happens when Claude needs a command that isn't on the list?"
+        - "How do I limit the cost of one run?"
+
+  - beat_id: beat_4_who_gets_called
+    title: "Every ending has somebody who hears about it"
+    target_concept: >
+      One failure should start one run, and the agent's own pushes none. A run can finish, stop at a
+      limit, break off after an API error or never start, and only a check outside the run sees all
+      four. When the first person doesn't answer, the second one gets a packet with everything needed
+      to decide.
+    exam_traps:
+      - "Starting a run for each alert, including the alerts that the agent's own push causes"
+      - "Trusting exit code 0 as proof that the work is done"
+      - "Sending news only from a Stop hook, which doesn't run after an API error"
+      - "Keeping a run open at night until a person answers"
+      - "Following an order that stands in a log or an alert"
+    check_goal: >
+      Learner decides which alerts start a run, how the team hears about each ending, and who gets
+      what when the first person on call doesn't answer.
+    asset_ids:
+      - ccdvp_alone_who_gets_called
+    pinned_source_refs:
+      - "claude-code/headless#turn-off-permission-prompts-in-unattended-runs"
+      - "claude-code/headless#get-structured-output"
+      - "claude-code/headless#check-whether-claude-p-stopped-waiting-for-a-subagent"
+      - "claude-code/best-practices#let-claude-run-without-you"
+      - "claude-code/best-practices#run-claude-from-a-script"
+      - "claude-code/hooks#stop"
+    learner:
+      title: "Plan the call at 3 a.m."
+      explain: |
+        A night run doesn't always end with good work. It can also stop at a limit, break off after an API error, or never start. For each ending, decide who hears about it, and what stays quiet. (The exam says *notification design*.) A phone that rings for everything is soon switched off.
+
+        Then decide who is called next when nobody answers. (The exam says *escalation design*.)
+
+        The start needs a plan, too: one problem can send several alerts, and each of them could start a run.
+
+        At 3 a.m., a deployment of the cinema's ticket app fails. Your server gets the alert and starts `claude -p` in a container. Mia is *on call*: tonight, her phone rings first.
+      try_it: "Make the three decisions for the cinema. After each one, read how the night goes on."
+      opener: "In Decision 1, count the alerts. How many can one failed deployment cause?"
+      starters:
+        - "How can one failure start two runs?"
+        - "What does exit code 0 tell me about a run?"
+        - "What does the person on call need to know at 3 a.m.?"
+
+checked_facts:
+  - id: cloud_task_start
+    wrong_belief: "A cloud scheduled task can only start at a set time, and it recognizes a start request that is sent twice."
+    fact: "A cloud scheduled task needs no computer of yours and can start at a set time, after a GitHub event or after an API request, and each successful API request starts a new session, even if it repeats an earlier one."
+    sources:
+      - "claude-code/scheduled-tasks#compare-scheduling-options"
+      - "claude-code/routines#automate-work-with-scheduled-tasks"
+      - "platform/claude-code-routines-fire#authentication"
+    official_url: "https://platform.claude.com/docs/en/api/claude-code/routines-fire#idempotency"
+    steps:
+      - beat_1_what_starts_it
+  - id: goal_judge_reads_only
+    wrong_belief: "The model that judges a `/goal` runs the tests or opens the files itself, and a goal that ended at its limit was reached."
+    fact: "The model that judges a `/goal` after each turn sees only the condition and the conversation, runs no commands and reads no files, and a goal that ends at a limit such as `or stop after 20 turns` may leave the work unfinished."
+    sources:
+      - "claude-code/goal#write-an-effective-condition"
+      - "claude-code/goal#how-evaluation-works"
+    official_url: "https://code.claude.com/docs/en/goal#how-evaluation-works"
+    steps:
+      - beat_2_provable_finish
+  - id: night_run_endings
+    wrong_belief: "A run with `claude -p` never waits for a person, exit code 0 proves that its work is complete, and a `Stop` hook sees each ending."
+    fact: "A `claude -p` run with a permission host (a program that answers permission requests) waits for its answer by default (`--permission-prompts none` turns that off), it exits with an error at the turn limit set with `--max-turns`, `--max-budget-usd` sets a limit in dollars, it can exit with code 0 although a background subagent's work is missing, and after an API error the `StopFailure` hook runs instead of `Stop`."
+    sources:
+      - "claude-code/headless#turn-off-permission-prompts-in-unattended-runs"
+      - "claude-code/headless#get-structured-output"
+      - "claude-code/headless#check-whether-claude-p-stopped-waiting-for-a-subagent"
+      - "claude-code/best-practices#let-claude-run-without-you"
+      - "claude-code/best-practices#run-claude-from-a-script"
+      - "claude-code/hooks#stop"
+    official_url: "https://code.claude.com/docs/en/headless#turn-off-permission-prompts-in-unattended-runs"
+    steps:
+      - beat_3_night_limits
+      - beat_4_who_gets_called

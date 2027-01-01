@@ -1,0 +1,61 @@
+asset_id: ccdvp_team_shape_quiz_3_twin
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Twin 3: Seventy pages of broken lamps"
+check_id: chk_ccdvp_team_shape_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_findings_travel
+twin_of_asset_id: ccdvp_team_shape_quiz_3
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts have changed: the result is long, and the planner can open files. The planner
+  needs each place exactly, and the supervisor needs almost nothing. Ask through whose window the 70
+  pages travel in each option.
+prompt_markdown: >-
+  A train company has a team of agents. The checker goes through the photos of 300 small stations.
+  Its result has 70 pages: each broken lamp and its exact place. Then the planner starts. It plans
+  the repairs and needs all of these places. The supervisor only wants to know if the planning can
+  start. All three can open files in the same folder. How should the result get to the planner?
+options:
+  - option_id: opt_g6h3y8n5
+    label: "The checker reports how many lamps each region needs, and the supervisor puts that into the planner's brief"
+  - option_id: opt_s4m9f6c7
+    label: "The checker sends each broken lamp to the planner in a message while it's still going through the photos"
+  - option_id: opt_p2d7t4k9
+    label: "The checker saves its result as a file, and the supervisor puts the path to it into the planner's brief"
+  - option_id: opt_z8x5b3q6
+    label: "The checker puts its full result into its report, and the supervisor copies it into the planner's brief"
+server_only:
+  correct_option_ids:
+    - opt_p2d7t4k9
+  per_option_rationales:
+    opt_g6h3y8n5: >
+      That's enough to order new lamps. But the planner has to send somebody to each lamp, and the
+      places are missing.
+    opt_s4m9f6c7: >
+      The planner starts after the checker, so nobody is there yet to read these messages. They pay
+      when both work at the same time and the news changes what the other one does.
+    opt_p2d7t4k9: >
+      The planner gets each place exactly as the checker wrote it down. The supervisor passes on one
+      line, and its window stays free.
+    opt_z8x5b3q6: >
+      All places arrive, but the supervisor has to read 70 pages and write them again. It needs none
+      of them, they fill its window, and it can make a mistake in such a long copy.
+  explanation_summary: >
+    Ask who really needs the details. A long result that only one other worker needs goes into a
+    file. Its path and a few lines are enough for everyone else.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

@@ -1,0 +1,45 @@
+asset_id: ccdvp_record_quiz_1
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Quiz 1: Two Traces for One Ferry Booking"
+check_id: chk_ccdvp_record_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_one_run_id
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner say what the API knows about the app's run when a request arrives. An ID of the
+  user or of the request helps a person to search, but it doesn't put two traces into one.
+prompt_markdown: >-
+  A ferry company's agent books trips. The app records each of its own steps as a span. The Claude
+  API sends its spans to the same tracing tool. But there, each booking shows up as two traces: one
+  from the app and one from the API. What must the app add, so that the tool shows one trace for each
+  booking?
+options:
+  - option_id: opt_c3v8n5kw
+    label: "The user's UUID in a field on each span of the app"
+  - option_id: opt_p9d2g7xr
+    label: "The request ID of each API call in a log line of its own"
+  - option_id: opt_w6j4s1hz
+    label: "The full prompts in the spans of the app"
+  - option_id: opt_m8b5y3tq
+    label: "The `traceparent` header on every request to the API"
+server_only:
+  correct_option_ids:
+    - opt_m8b5y3tq
+  per_option_rationales:
+    opt_c3v8n5kw: "The UUID helps you to find all runs of one user in the app's spans. It isn't on the API's spans, and it joins no traces."
+    opt_p9d2g7xr: "With the request ID, a person can look up the matching call by hand. The tool shows two traces as before."
+    opt_w6j4s1hz: "Full prompts help you to explain an answer. They don't tell the API which run the request belongs to."
+    opt_m8b5y3tq: "By default, the API's spans are in a trace of their own. The header carries the ID of the app's run, so the API's spans join that trace."
+  explanation_summary: >-
+    The API can't guess which run a request belongs to. The app has to send the ID of its run, in the
+    `traceparent` header. Other IDs help people to search, but they don't join traces.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry-api#4-connect-api-spans-to-your-own-traces"
+      scope_constraint: standard

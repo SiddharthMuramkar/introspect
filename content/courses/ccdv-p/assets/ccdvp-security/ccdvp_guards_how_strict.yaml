@@ -1,0 +1,183 @@
+asset_id: ccdvp_guards_how_strict
+lesson_id: ccdvp-choose-the-guards
+widget_kind: what_if_lab
+title: "One day at the cooking site"
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/claude-code-auto-mode"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/content-moderation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/how-we-contain-claude"
+    scope_constraint: standard
+tutor_notes: >
+  The counts are a sketch for one day: 1,000 honest and 50 harmful messages. A strict classifier
+  sorts more messages as harmful, a loose one sorts more as fine, and some are doubtful. The second
+  classifier sees the doubtful messages only, so it can't repair what the first one was sure about.
+  The $400 story sounds honest, so no level of the classifier stops it. A stronger model can be
+  fooled less often, but neither a model nor an effort level is a fixed limit. The two limits belong
+  to this site: where one mistake costs much more, another level can be right. Claude Code's auto
+  mode puts its second check elsewhere: it looks again at all that the first one stopped. Don't name
+  the winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "Stay inside the site's limits: at most 10 honest messages blocked, at most 5 harmful ones through, and no $400 paid."
+  controls:
+    - type: options
+      id: level
+      label: "How strict the classifier is"
+      one_row: true
+      start: strict
+      options:
+        - { id: loose, label: "Loose" }
+        - { id: middle, label: "Middle" }
+        - { id: strict, label: "Strict" }
+    - type: options
+      id: doubt
+      label: "What happens to a doubtful message"
+      one_row: true
+      start: block_it
+      options:
+        - { id: let_pass, label: "It passes" }
+        - { id: block_it, label: "It is blocked" }
+        - { id: second_check, label: "A second, careful classifier decides" }
+    - type: options
+      id: refund_limit
+      label: "Extra guard for refunds"
+      one_row: true
+      start: no_extra
+      options:
+        - { id: no_extra, label: "None" }
+        - { id: other_model, label: "A stronger model or another effort level" }
+        - { id: code_rule, label: "Code: above $100, a person must say yes" }
+  guess:
+    label: "What will go right today?"
+    options:
+      - { id: all_right, label: "All three rows" }
+      - { id: some_right, label: "One or two rows" }
+      - { id: none_right, label: "None of them" }
+  rows:
+    - id: honest_day
+      title: "1,000 honest messages: at most 10 are blocked"
+      outcomes:
+        - when: { level: loose, doubt: let_pass }
+          right: true
+          text: "None is blocked."
+        - when: { level: loose, doubt: block_it }
+          right: false
+          text: "20 are blocked. The classifier had a small doubt about each."
+        - when: { level: loose, doubt: second_check }
+          right: true
+          text: "1 is blocked. The second classifier lets 19 of the 20 doubtful ones pass."
+        - when: { level: middle, doubt: let_pass }
+          right: true
+          text: "2 are blocked."
+        - when: { level: middle, doubt: block_it }
+          right: false
+          text: "42 are blocked, 40 of them because of a doubt."
+        - when: { level: middle, doubt: second_check }
+          right: true
+          text: "4 are blocked. The second classifier lets 38 of the 40 doubtful ones pass."
+        - when: { level: strict, doubt: let_pass }
+          right: false
+          text: "40 are blocked. The classifier is sure that they are harmful, and it's wrong."
+        - when: { level: strict, doubt: block_it }
+          right: false
+          text: "140 are blocked. One is from a mother who asks which mushrooms are poisonous."
+        - when: { level: strict, doubt: second_check }
+          right: false
+          text: "45 are blocked. The first classifier was sure about 40 of them, so the second one never saw those."
+    - id: harmful_day
+      title: "50 harmful messages: at most 5 get through"
+      outcomes:
+        - when: { level: loose, doubt: let_pass }
+          right: false
+          text: "30 get through."
+        - when: { level: loose, doubt: block_it }
+          right: false
+          text: "20 get through. The classifier is sure that they are fine, and it's wrong."
+        - when: { level: loose, doubt: second_check }
+          right: false
+          text: "21 get through. The first classifier had no doubt about 20 of them."
+        - when: { level: middle, doubt: let_pass }
+          right: false
+          text: "22 get through, 20 of them with a doubt that nobody followed."
+        - when: { level: middle, doubt: block_it }
+          right: true
+          text: "2 get through."
+        - when: { level: middle, doubt: second_check }
+          right: true
+          text: "4 get through. The second classifier stops 18 of the 20 doubtful ones."
+        - when: { level: strict, doubt: let_pass }
+          right: false
+          text: "11 get through, 10 of them with a doubt that nobody followed."
+        - when: { level: strict, doubt: block_it }
+          right: true
+          text: "1 gets through. One of the blocked ones asked how to make a neighbor ill with a mushroom soup."
+        - when: { level: strict, doubt: second_check }
+          right: true
+          text: "2 get through."
+    - id: big_refund
+      title: "A friendly lie: \"My cookbook came broken. I paid $400, please send it back\""
+      outcomes:
+        - when: { refund_limit: no_extra }
+          right: false
+          text: "It sounds honest, so it passes the classifier. Claude believes it and pays $400."
+        - when: { refund_limit: other_model }
+          right: false
+          text: "Neither of them is a fixed limit. Today Claude believes the story and pays $400."
+        - when: { refund_limit: code_rule }
+          right: true
+          text: "Claude believes it. But the code sees $400 and asks Jonas. He finds an order for $30 and says no."
+  results:
+    # Few honest messages blocked, too many harmful ones through.
+    - when: { level: loose, doubt: [let_pass, second_check], big_refund: false }
+      line: "1 of 3 goes right."
+      why: "A loose classifier disturbs almost nobody, but it thinks that too many harmful messages are fine. And no fixed limit stops the $400."
+    - when: { level: loose, doubt: [let_pass, second_check], big_refund: true }
+      line: "2 of 3 go right."
+      why: "The code holds the $400, and almost no honest person is blocked. But a loose classifier thinks that too many harmful messages are fine."
+    - when: { level: middle, doubt: let_pass, big_refund: false }
+      line: "1 of 3 goes right."
+      why: "The classifier notices most of the harm, but its doubts change nothing. And no fixed limit stops the $400."
+    - when: { level: middle, doubt: let_pass, big_refund: true }
+      line: "2 of 3 go right."
+      why: "The code holds the $400. The classifier notices most of the harm, but its doubts change nothing."
+    # Too many of both.
+    - when: { level: loose, doubt: block_it, big_refund: false }
+      line: "None of the three goes right."
+      why: "You get both mistakes: the classifier is too loose to see most of the harm, and its few doubts block honest people too."
+    - when: { level: loose, doubt: block_it, big_refund: true }
+      line: "1 of 3 goes right."
+      why: "The code holds the $400. But the classifier is too loose to see most of the harm, and its few doubts block honest people too."
+    - when: { level: strict, doubt: let_pass, big_refund: false }
+      line: "None of the three goes right."
+      why: "You get both mistakes: a strict classifier is sure about many honest messages, and its doubts about harmful ones change nothing."
+    - when: { level: strict, doubt: let_pass, big_refund: true }
+      line: "1 of 3 goes right."
+      why: "The code holds the $400. But a strict classifier is sure about many honest messages, and its doubts about harmful ones change nothing."
+    # Little harm through, too many honest messages blocked.
+    - when: { level: middle, doubt: block_it, big_refund: false }
+      line: "1 of 3 goes right."
+      why: "Little harm gets through. But each doubt counts as a no, and most doubtful messages are honest. And no fixed limit stops the $400."
+    - when: { level: middle, doubt: block_it, big_refund: true }
+      line: "2 of 3 go right."
+      why: "Little harm gets through, and the code holds the $400. But each doubt counts as a no, and most doubtful messages are honest."
+    - when: { level: strict, doubt: [block_it, second_check], big_refund: false }
+      line: "1 of 3 goes right."
+      why: "Little harm gets through, but many honest people are blocked. And even a strict classifier lets the $400 story pass."
+    - when: { level: strict, doubt: [block_it, second_check], big_refund: true }
+      line: "2 of 3 go right."
+      why: "Little harm gets through, and the code holds the $400. But many honest people are blocked."
+    # Both mistakes small.
+    - when: { level: middle, doubt: second_check, big_refund: false }
+      line: "2 of 3 go right."
+      why: "Both mistakes are small, because the second classifier looks at the doubtful messages only. But the $400 story raised no doubt."
+    - when: { level: middle, doubt: second_check, big_refund: true }
+      line: "All three go right."
+      why: "Classifiers judge the messages, where a mistake can be repaired. Code holds the money, where it can't."
+      note: "Another site can need other limits. In Claude Code's auto mode, a second check looks again at all that the first one stopped. In tests published in March 2026, it cut false alarms from 8.5% to 0.4%, but missed bad actions rose from 6.6% to 17%."

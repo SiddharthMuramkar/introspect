@@ -1,0 +1,68 @@
+asset_id: ccdvp_numbers_quiz_2_twin
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Twin 2: The Riding School Without Its Reviewer"
+check_id: chk_ccdvp_numbers_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_take_out_parts
+twin_of_asset_id: ccdvp_numbers_quiz_2
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/harness-design-long-running-apps"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: no kind of booking got worse, so the simpler design does as well. Ask what
+  the reviewer changed for the groups and for the holiday camps.
+prompt_markdown: >-
+  At a riding school, an agent plans the lessons. A reviewer reads each plan before it goes out. The
+  school moves to a new model and tests the agent with and without the reviewer. Both designs get the
+  same 40 bookings, five times each. No booking is right less often without the reviewer. All numbers
+  are invented. Which design should the school choose? It tests its choice once more before riders get
+  the plans.
+code_language: text
+code_snippet: |
+  40 bookings, 5 runs each      With reviewer  Without
+  Right plans, all (of 200)               181      186
+    Single lessons (of 150)               141      146
+    Groups (of 25)                         15       15
+    Holiday camps (of 25)                  25       25
+  Cost of one right plan                $0.12    $0.07
+options:
+  - option_id: opt_g2n7x4k9
+    label: "The reviewer for groups only"
+  - option_id: opt_v6p3d8j5
+    label: "No reviewer for any plan"
+  - option_id: opt_t8c5m3w6
+    label: "The reviewer for every plan, as before"
+  - option_id: opt_z4h9r6q2
+    label: "The reviewer for holiday camps only"
+server_only:
+  correct_option_ids:
+    - opt_v6p3d8j5
+  per_option_rationales:
+    opt_g2n7x4k9: >
+      Groups are the weakest, with 15 of 25. But it's 15 with the reviewer and 15 without it. The cause of
+      those mistakes is somewhere else.
+    opt_v6p3d8j5: >
+      More plans are right, each one costs less, and nothing that used to work fails now. So the simpler
+      design does the job, and the school can stop paying for the reviewer.
+    opt_t8c5m3w6: >
+      It costs $0.05 more for each right plan. For that money, no kind of lesson goes better, and single
+      lessons go worse.
+    opt_z4h9r6q2: >
+      The camps are right every time, and they are right every time without the reviewer, too. So it has
+      nothing to do there.
+  explanation_summary: >
+    Keep the simpler design unless it does worse. Here, no job got worse, so the reviewer can go.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/harness-design-long-running-apps"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard

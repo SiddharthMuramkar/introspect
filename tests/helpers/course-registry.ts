@@ -310,36 +310,94 @@ export const CCAR_P_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
 /** Every own Lesson of `ccdv-p` in study order. Each one has 4 Steps and 3 recall twins. */
 export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // BEGIN Topic 1: ccdvp-monitoring (#276)
+  // Position 1: ccdvp-record-a-run
+  'ccdvp-record-a-run',
+  // Position 2: ccdvp-alert-on-what-users-feel
+  'ccdvp-alert-on-what-users-feel',
+  // Position 3: ccdvp-find-the-pattern
+  'ccdvp-find-the-pattern',
   // END Topic 1: ccdvp-monitoring
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)
+  // Topic 2, position 1
+  'ccdvp-write-the-release-rule',
+  // Topic 2, position 4
+  'ccdvp-measure-live-quality',
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)
+  // Position 1
+  'ccdvp-stop-calling-a-dead-service',
+  // Position 2
+  'ccdvp-pick-a-fallback',
+  // Position 3
+  'ccdvp-find-the-full-limit',
   // END Topic 3: ccdvp-reliability
 
   // BEGIN Topic 4: ccdvp-releases-and-search (#279)
+  // Position 1
+  'ccdvp-release-and-roll-back',
+  // Position 2
+  'ccdvp-find-the-lost-passage',
+  // Position 4
+  'ccdvp-show-how-sure-you-are',
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
+  // Position 1
+  'ccdvp-choose-a-team-shape',
+  // Position 4. Positions 2 and 3 are Shared Lessons.
+  'ccdvp-hold-a-workers-call',
+  // Position 5
+  'ccdvp-let-the-numbers-decide',
   // END Topic 5: ccdvp-agent-teams
 
   // BEGIN Topic 6: ccdvp-long-runs (#281)
+  // Position 1
+  'ccdvp-survive-a-restart',
+  // Position 2
+  'ccdvp-keep-a-long-run-small',
   // END Topic 6: ccdvp-long-runs
 
   // BEGIN Topic 7: ccdvp-incidents (#286)
+  // Position 1
+  'ccdvp-find-the-first-wrong-step',
+  // Position 2
+  'ccdvp-contain-and-roll-back',
+  // Position 3
+  'ccdvp-learn-from-the-incident',
   // END Topic 7: ccdvp-incidents
 
   // BEGIN Topic 8: ccdvp-cost-and-speed (#287)
+  // Position 1
+  'ccdvp-forecast-the-bill',
+  // Position 2
+  'ccdvp-share-limits-fairly',
+  // Position 3
+  'ccdvp-make-it-faster',
   // END Topic 8: ccdvp-cost-and-speed
 
   // BEGIN Topic 9: ccdvp-security (#288)
+  // Position 1
+  'ccdvp-choose-the-guards',
+  // Position 2
+  'ccdvp-attack-your-own-agent',
+  // Position 3
+  'ccdvp-give-agents-an-identity',
   // END Topic 9: ccdvp-security
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)
+  // Position 1
+  'ccdvp-split-work-across-agents',
+  // Position 3
+  'ccdvp-let-a-reviewer-earn-the-gate',
   // END Topic 10: ccdvp-coding-fleets
 
   // BEGIN Topic 11: ccdvp-unattended-and-company (#290)
+  // Position 1
+  'ccdvp-leave-a-run-alone',
+  // Position 2
+  'ccdvp-set-rules-for-the-company',
   // END Topic 11: ccdvp-unattended-and-company
 ];
 
@@ -349,15 +407,22 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 1: ccdvp-monitoring
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)
+  'topic-5-3-lesson-1',
+  'ccarp-check-the-judge',
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)
   // END Topic 3: ccdvp-reliability
 
   // BEGIN Topic 4: ccdvp-releases-and-search (#279)
+  'topic-5-3-lesson-2',
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
+  // Position 2
+  'topic-5-2-lesson-2',
+  // Position 3
+  'ccarp-check-a-team-of-agents',
   // END Topic 5: ccdvp-agent-teams
 
   // BEGIN Topic 6: ccdvp-long-runs (#281)
@@ -373,6 +438,8 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 9: ccdvp-security
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)
+  // Position 2: 3.4.2
+  'topic-3-4-lesson-2',
   // END Topic 10: ccdvp-coding-fleets
 
   // BEGIN Topic 11: ccdvp-unattended-and-company (#290)

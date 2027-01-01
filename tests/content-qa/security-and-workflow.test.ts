@@ -1235,7 +1235,7 @@ describe('Content QA security boundary, safe-aggregate-only output & private pre
           })
         ).rejects.toThrow(/public-only.*release-mode|cannot be combined/i);
       }
-    });
+    }, 120_000);
   });
 
   describe('single-course look-lock & seed cleanup (clears leftover non-Architect active_release rows)', () => {

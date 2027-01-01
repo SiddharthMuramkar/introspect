@@ -1,0 +1,70 @@
+asset_id: ccdvp_identity_quiz_1
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Quiz 1: Reports from the mountain"
+check_id: chk_ccdvp_identity_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_who_it_acts_as
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact: each call is for one signed-in member, and the members have different rights.
+  An account of the agent's own gives a clear name, but the same wide rights for everybody. Ask who
+  knows what this member may read: the report store, if it sees the member's token.
+prompt_markdown: >-
+  A mountain rescue service has four groups. Its agent answers questions from signed-in members
+  about past missions. Each member also has an account at the report store, and it opens only the
+  reports of the member's own group. The agent opens reports with a service account that can read
+  all four groups, and a line in the prompt names the member's group. Yesterday, a member was shown
+  a report of another group. Which account should the agent use when it opens a report?
+options:
+  - option_id: opt_f5k9w3t7
+    label: "Its own account, with the right to read and nothing else"
+  - option_id: opt_x2m6r8c4
+    label: "The member's account, with all rights of this member"
+  - option_id: opt_d4b8z2p6
+    label: "The same account as now, with a new token each time"
+  - option_id: opt_q7v3h9n5
+    label: "The account of its operator, with a name for the log"
+server_only:
+  correct_option_ids:
+    - opt_x2m6r8c4
+  per_option_rationales:
+    opt_f5k9w3t7: >
+      This gives the agent a clear name in the log, and it can't change a report. But the account
+      must still read all four groups, so the next mix-up shows the wrong report again. It would be
+      right for a job that runs without a user.
+    opt_x2m6r8c4: >
+      The member signs in to the report store, and the store gives the agent a token for that
+      member. Now the store sees who is asking, and it refuses the reports of the other groups. That
+      holds even when Claude mixes up the groups.
+    opt_d4b8z2p6: >
+      A new token each time limits how long a copy works, not what it can open. The account still
+      reads all four groups.
+    opt_q7v3h9n5: >
+      One person runs the agent, but many members ask. Each of them would see what this one person
+      may see, and the log would name the wrong person.
+  explanation_summary: >
+    Ask for whom the agent works. If it answers one signed-in user, it acts with a token for that
+    user, and the other system checks that user's rights. If it works alone, it gets a service
+    account of its own.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-docs/connectors-building-authentication#authentication-for-connectors"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workload-identity-federation#service-accounts"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/api-keys#key-types"
+      scope_constraint: standard

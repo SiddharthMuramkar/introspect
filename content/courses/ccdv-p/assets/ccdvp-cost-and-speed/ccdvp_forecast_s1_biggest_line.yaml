@@ -1,0 +1,68 @@
+asset_id: ccdvp_forecast_s1_biggest_line
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Four apps of one bike shop"
+check_id: chk_ccdvp_forecast_s1_biggest_line
+check_kind: single_choice
+covers_beat_id: beat_1_biggest_line
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  The shop and its counts are made up. The prices are the list prices of Claude Sonnet 5.6. Review
+  filter: 1,000,000 x $0.002 = $2,000. Shop chat: 200,000 x $0.07 = $14,000. Product texts: 60,000 x
+  $0.05 = $3,000. Supplier reports: 500 x $9.00 = $4,500. One chat question has 30,000 input tokens
+  ($0.06) and 1,000 output tokens ($0.01). Of the input, 27,000 tokens are the same each time: $0.054
+  as normal input and $0.0027 from the cache. A question comes about every 13 seconds, so a
+  five-minute cache doesn't expire. Help with one line at a time and don't name the biggest line
+  before the learner answers.
+prompt_markdown: >-
+  A bike shop runs four apps with Claude Sonnet 5.6. The table shows one month, with example
+  numbers. Each question in the shop chat starts with the same 27,000 tokens of rules and product
+  data. Nobody waits for the product texts. The shop hasn't tested a smaller model yet, and the
+  answers must stay as good as they are. Which change should it try first?
+code_language: markdown
+code_snippet: |
+  | App              | Tasks     | Cost per task | Most of the cost |
+  | ---------------- | --------- | ------------- | ---------------- |
+  | Review filter    | 1,000,000 | $0.002        | uncached input   |
+  | Shop chat        | 200,000   | $0.07         | uncached input   |
+  | Product texts    | 60,000    | $0.05         | output           |
+  | Supplier reports | 500       | $9.00         | output           |
+options:
+  - option_id: opt_d4k8w2
+    label: "Ask for shorter supplier reports, because no other task costs as much."
+  - option_id: opt_m7r3q9
+    label: "Send the product texts as a batch, because nobody waits for them."
+  - option_id: opt_b9n6c4
+    label: "Move the shop chat to a smaller model, because its prices are lower."
+  - option_id: opt_t5x2h6
+    label: "Cache the start of the shop chat, because each question repeats it."
+server_only:
+  correct_option_ids:
+    - opt_t5x2h6
+  per_option_rationales:
+    opt_d4k8w2: "One report costs $9.00, but there are just 500 of them: $4,500 in the month. Even if the reports were half as long, the shop would save $2,250 at most."
+    opt_m7r3q9: "A good change, because a batch takes half off and doesn't change the texts. But it saves $1,500 of $3,000, far less than the chat can save. Do it next."
+    opt_b9n6c4: "This is the biggest line, and lower prices could cut it even more. But nobody knows yet if the answers stay good. The cache saves most of this line without that risk, so test the smaller model later."
+    opt_t5x2h6: "The chat costs most: 200,000 × $0.07 = $14,000. From the cache, the 27,000 repeated tokens cost about $0.003 per question instead of $0.054. That saves about $10,000 a month, and the answers stay the same."
+  explanation_summary: >
+    Multiply before you choose: $2,000 for the review filter, $14,000 for the chat, $3,000 for the
+    texts and $4,500 for the reports. The most tasks and the most expensive task are both somewhere
+    else. Then take a change that fits this line and keeps the answers good.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/pricing#model-pricing"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard

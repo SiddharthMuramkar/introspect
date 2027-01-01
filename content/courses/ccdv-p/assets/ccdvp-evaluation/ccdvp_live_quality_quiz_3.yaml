@@ -1,0 +1,52 @@
+asset_id: ccdvp_live_quality_quiz_3
+lesson_id: ccdvp-measure-live-quality
+widget_kind: concept_check
+title: "Quiz 3: A Truck at the Wrong House"
+check_id: chk_ccdvp_live_quality_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_measure_by_job
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  The app reads facts from a text, so each field has one right value. An average, or one grade for the
+  whole order, hides which field goes wrong. Let the Learner ask what the team would repair after
+  reading each number. Field by field is good practice, not a rule from an official page.
+prompt_markdown: >-
+  A moving company's app reads customers' emails and fills in an order form with five fields: name,
+  old address, new address, floor and date. In a check of 200 orders, 97% of all fields were right.
+  Still, every week, a truck goes to the wrong house or comes on the wrong day. Which number helps
+  the team most to decide what to repair?
+options:
+  - option_id: opt_m8t4c6vx
+    label: "How often each single field is right"
+  - option_id: opt_w3p7z2kh
+    label: "How often all five fields of an order are right"
+  - option_id: opt_k6n9b5fd
+    label: "How often an order has no empty field and no wrong format"
+  - option_id: opt_x2s5g8rj
+    label: "How often customers confirm the order without a change"
+server_only:
+  correct_option_ids:
+    - opt_m8t4c6vx
+  per_option_rationales:
+    opt_m8t4c6vx: "It shows the weak field. With 97% on average, the name can always be right, and the new address still wrong in 1 of 10 orders."
+    opt_w3p7z2kh: "This shows how many orders have a mistake. But is it an address, the floor or the date? The team still doesn't know where to start."
+    opt_k6n9b5fd: "A wrong address can have the right format, and the field isn't empty. So this number counts it as fine."
+    opt_x2s5g8rj: "Even a low number doesn't say which field was wrong. And if a customer confirms without reading, a wrong address counts as fine."
+  explanation_summary: >-
+    This app reads facts from a text, so each field has one right value. Compare field by field with
+    the email. One average, or one grade for the whole order, hides which field goes wrong.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

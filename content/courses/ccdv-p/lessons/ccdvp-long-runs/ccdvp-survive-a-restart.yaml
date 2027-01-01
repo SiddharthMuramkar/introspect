@@ -1,0 +1,253 @@
+lesson_id: ccdvp-survive-a-restart
+topic_id: ccdvp-long-runs
+title: "Topic 6 · Lesson 1: Checkpointing, Memory Architecture and Resumability for Long Agent Runs"
+learner_title: "Let an agent go on after a restart"
+slug: ccdvp-survive-a-restart
+display_order: 1
+is_lab: false
+learning_goal: >
+  Save each kind of thing that a long run needs in its own place outside the process, check what
+  changed before a stopped run goes on, and move a running agent to a new model.
+summary: >
+  After a restart, an agent has only what was saved outside its process. So save each kind of thing
+  in its own place, and check what changed before the run goes on.
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+  - ccdvp-unattended-and-event-driven-agent-operations
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/effective-harnesses-for-long-running-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/desktop-scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_restart_save_each_piece
+  - ccdvp_restart_home_for_notes
+  - ccdvp_restart_what_changed
+  - ccdvp_restart_move_to_new_model
+
+quiz_asset_ids:
+  - ccdvp_restart_quiz_1
+  - ccdvp_restart_quiz_2
+  - ccdvp_restart_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_save_each_piece
+    title: "Checkpointing after each verified piece of work, outside the container"
+    target_concept: >
+      After a restart, a run has only what was saved outside the process. The conversation goes to a
+      session store, changed files go to a remote git repo or a volume, and a progress file gets one
+      entry after each piece that has passed its checks. The next run starts with this file and a quick
+      test. A commit inside a container is lost with its disk, and SessionStore copies the conversation
+      only. This kind of checkpoint is saved progress, not the pause where an agent waits for a
+      person. Don't name the settings that solve the lab.
+    exam_traps:
+      - "Writing progress once at the end, so that a crash leaves no list at all"
+      - "Marking a piece as finished before its checks have passed"
+      - "Treating a local git commit in a throwaway container as a saved copy"
+      - "Resuming from the old conversation alone and trusting its last message"
+    check_goal: >
+      Learner finds the one setting out of 24 that turns all four rows green. In the opening, the pages
+      and the conversation are safe, but there is no list, and the next run skips page 24. Don't name
+      the setting to change.
+    asset_ids:
+      - ccdvp_restart_save_each_piece
+    pinned_source_refs:
+      - "agent-sdk/hosting#state-that-lives-on-local-disk"
+      - "agent-sdk/hosting#session-and-state-persistence"
+    learner:
+      title: "Save what a restart would take away"
+      explain: |
+        A garden shop's agent changes 40 product pages each night and checks each one. It runs in a container. The server can restart this container at any time, and the new one begins with a fresh disk.
+
+        **Durable execution** means: the work goes on after the process has died. That needs **checkpointing**: saving progress so that a restart can go on from there. (The *checkpoint* where an agent waits for a person is something else.)
+
+        This agent has three things to save: the conversation, the changed pages and a list of the finished pages. The next run remembers nothing of the night. So for each thing, decide where it goes. And decide when a page goes on the list.
+      try_it: "Pick the page where you think the next run starts, and click **Run**. Then change the settings until all four rows are green."
+      opener: "The container restarts in the middle of page 24. What does the next run need to know?"
+      starters:
+        - "What is on a container's disk?"
+        - "What does a session store copy?"
+        - "What could a quick test check here?"
+
+  - beat_id: beat_2_home_for_notes
+    title: "Memory architecture: one home for each kind of note"
+    target_concept: >
+      Each kind of note has its own home: the conversation in a session store, progress in a file, the
+      work itself in a remote git repo, standing rules in CLAUDE.md or the system prompt, and lessons
+      for later runs in memory. What a new run does wrong shows which note is missing. CLAUDE.md on a
+      container's own disk is lost in a restart like any other file. Don't say which note is missing
+      before the learner answers.
+    exam_traps:
+      - "Keeping a standing rule only in the conversation, where a fresh session never sees it"
+      - "Expecting a session store to bring back CLAUDE.md or the changed files"
+      - "Putting everything in one place, so that rules, progress and lessons get mixed up"
+    check_goal: >
+      Learner reads what a new run does after a restart, and says which note it didn't get and where
+      that note belongs. Don't name the note.
+    asset_ids:
+      - ccdvp_restart_home_for_notes
+    pinned_source_refs:
+      - "agent-sdk/hosting#state-that-lives-on-local-disk"
+      - "agent-sdk/hosting#session-and-state-persistence"
+    learner:
+      title: "Give each kind of note its own home"
+      explain: |
+        A long run makes more notes than a list of finished pages. **Memory architecture** means: which kind of note is kept where. You know these homes already:
+
+        - A **session store** keeps a copy of the conversation.
+        - A **file in the project** can hold a list, such as `progress.json`.
+        - A **remote git repo** keeps the work itself.
+        - `CLAUDE.md` and the **system prompt** are there from the first word of each session.
+        - **Memory** holds facts that one run writes down for later runs.
+
+        When a note is lost, you often get no error. The next run just does something wrong. So look at what it does, and ask: which note would have told it?
+      try_it: "Read what the new run does after the restart. Pick the note that would have prevented its mistake, and click **Check answer**."
+      opener: "Look at the three things that the new run does. Which of them goes wrong?"
+      starters:
+        - "Who writes to memory, and when?"
+        - "Why not keep all notes in one file?"
+        - "Is CLAUDE.md safe in a container?"
+
+  - beat_id: beat_3_what_changed
+    title: "Resumability: what changed while the run was away"
+    target_concept: >
+      Before a stopped run goes on, check what changed: the prompt and tools, the business data, actions
+      without an answer, and other runs. A conversation with Claude's thinking keeps the system prompt
+      and tools it began with, because models such as Opus 5.6 answer a change with a 400. Old facts
+      call for a new session with a summary. Before repeating an uncertain write, ask the other system,
+      use an idempotency key, and don't trust idempotentHint from an untrusted MCP server. A second run
+      ends by itself while the first one works. Don't name the better choice before the learner decides.
+    exam_traps:
+      - "Sending a new system prompt or tool list with a conversation that is already running"
+      - "Repeating a write after a lost answer because the tool says idempotentHint: true"
+      - "Resuming a week-old conversation whose prices are out of date"
+      - "Letting a scheduled run work on the same files as last night's run"
+    check_goal: >
+      Learner makes three decisions for the garden shop: a run that stopped before a release, a run that
+      was paused with an open order, and two runs on one night.
+    asset_ids:
+      - ccdvp_restart_what_changed
+    pinned_source_refs:
+      - "platform/preserved-thinking-prefix-checks#what-each-model-does-when-the-prefix-check-fails"
+    learner:
+      title: "Ask what changed while it was away"
+      explain: |
+        **Resumability** means: a stopped run can be picked up again. But while it was away, other things went on. Ask four questions first:
+
+        - Did you release a new prompt or new tools?
+        - Are the facts in the conversation still true?
+        - Is there an action without an answer?
+        - Is another run working right now?
+
+        Two words help with the third question. An *idempotency key* is an ID that your code sends with an action. If the other system supports such keys, it acts just once, even if the same ID comes twice. And an MCP tool can carry the label `idempotentHint: true`. With it, the server says: a second call with the same input changes nothing more.
+      try_it: "Read the first decision. Pick what you would do, and see what happens. Then try the other choices, too."
+      opener: "Read the first decision. What is different on Tuesday night from Monday night?"
+      starters:
+        - "When can a second call do harm?"
+        - "How does a run notice another run?"
+        - "When is a fresh session the safer way?"
+
+  - beat_id: beat_4_move_to_new_model
+    title: "Moving a running agent to a new model"
+    target_concept: >
+      If a run ends before its model is retired, let it finish. Otherwise, code that keeps the
+      conversation itself can send all of it to the new model, which reads it once without the old cache
+      and may not be able to use the old model's thinking. A Managed Agents session can't change its model:
+      update the agent and start a new session from the saved progress. A lower price of the new model
+      changes none of this. Don't name the best answer for the current facts.
+    exam_traps:
+      - "Waiting for a Managed Agents session to move to the new model by itself"
+      - "Moving a run that would have ended before its model is retired"
+      - "Expecting the new model to use the cache of the old one"
+    check_goal: >
+      Learner finds the sentence that decides, then changes one fact at a time until each of the three
+      ways has been the best answer, with one trick round about the price.
+    asset_ids:
+      - ccdvp_restart_move_to_new_model
+    pinned_source_refs:
+      - "platform/managed-agents-migration#when-a-model-is-retired"
+    learner:
+      title: "Move a running agent to a new model"
+      explain: |
+        When a model is retired, each new request to it fails. A run of many weeks can meet that day in the middle of its work. Anthropic announces the date at least 60 days before, so there is time to plan.
+
+        There are three ways out. The run can finish on the old model. Or you send its whole conversation to the new model. Or you start a new session on the new model, and it goes on from the saved progress.
+
+        Ask two questions, in this order:
+
+        1. Does the run end before its model is retired?
+        2. If not, who keeps the conversation: your own code, or Anthropic in a Managed Agents session?
+      try_it: "Click the sentence that decides. Then follow the task above the facts, and change one fact at a time."
+      opener: "Read the case about the old letters. What will happen to this model soon?"
+      starters:
+        - "Where do I find the date for my model?"
+        - "Does Anthropic move my agent for me?"
+        - "How do I test the new model before the move?"
+
+checked_facts:
+  - id: session_store_copies_the_conversation_only
+    wrong_belief: "A session store saves everything that an agent needs after its container restarts."
+    fact: "A session store of the Agent SDK copies only the conversation, so `CLAUDE.md` and changed files on a container's disk are lost in a restart unless you save them in another place."
+    sources:
+      - "agent-sdk/hosting#state-that-lives-on-local-disk"
+      - "agent-sdk/hosting#session-and-state-persistence"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/hosting#session-and-state-persistence"
+    steps:
+      - beat_1_save_each_piece
+      - beat_2_home_for_notes
+  - id: running_conversation_keeps_its_prompt_and_tools
+    wrong_belief: "As soon as you release a new system prompt or a changed tool, you can send it with the conversations that are already running."
+    fact: "If a request sends Claude's earlier thinking back with a changed system prompt or tool list, models such as Opus 5.6, Sonnet 5.6 and Fable 5.2 answer with a 400 error by default, and Opus 5.5, Sonnet 5.5 and Haiku 5.5 may do so."
+    sources:
+      - "platform/preserved-thinking-prefix-checks#what-each-model-does-when-the-prefix-check-fails"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes"
+    steps:
+      - beat_3_what_changed
+  - id: managed_session_cannot_change_its_model
+    wrong_belief: "A Managed Agents session moves to a newer model by itself when its model is retired."
+    fact: "A Managed Agents session can't change its model, so after the model is retired each new turn fails, and you have to update the agent and create a new session."
+    sources:
+      - "platform/managed-agents-migration#when-a-model-is-retired"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired"
+    steps:
+      - beat_4_move_to_new_model

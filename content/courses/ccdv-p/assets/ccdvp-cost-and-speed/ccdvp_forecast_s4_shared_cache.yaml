@@ -1,0 +1,143 @@
+asset_id: ccdvp_forecast_s4_shared_cache
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: scenario_walkthrough
+title: "Thirty garden centers and one app"
+subtitle: "Make three decisions. Each result shows the sum. The company is made up, and the prices are those of Claude Sonnet 5.6."
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cache-diagnostics"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  List prices of Claude Sonnet 5.6 for a million tokens: $2.00 input, $2.50 five-minute write, $4.00
+  one-hour write, $0.10 read, $10.00 output, and half of each in a batch. Decision 1: 30 writes x
+  $0.025 = $0.75, against one write and 29 reads x $0.001 = $0.054. Separate caches for each
+  workspace are the rule on the Claude API, Claude Platform on AWS and Microsoft Foundry. Two of the
+  choices share the cache: the count in the app is there at once and fits any number of customers,
+  and the keys need no counting code. The cost report can group by workspace and by API key. Its
+  data is usually up to 4 hours old, and at most 24. Decision 2, for 30 questions a day: 30 x $0.025
+  = $0.75 with five minutes, 30 x $0.02 = $0.60 without a cache, $0.04 + 29 x $0.001 = $0.069 with
+  one hour. Decision 3, for 1,000 texts: today about $8. In a batch, one read of the guide costs
+  $0.0025, one write $0.0625 and the rest of a text $0.0015. With 98% reads: $2.45 + $1.25 + $1.50 =
+  $5.20. With 30% reads: $0.75 + $43.75 + $1.50 = $46. The batch wins above about 93% reads, or about
+  96% with one-hour writes. Cache diagnostics work on the Claude API and on Google Cloud (Anthropic
+  managed), and they can compare two requests only for a short time. Don't name the cheapest choice
+  before the learner picks one.
+stages:
+  - stage_id: stage_one_or_thirty
+    beat_id: beat_4_share_cache_and_batch
+    title: "Decision 1: One Workspace or Thirty?"
+    prompt_markdown: >
+      A company runs one app for its 30 garden centers, on Claude's API. Each request starts with the
+      same 10,000 tokens of plant rules. Now the company wants to know what each center costs. How
+      should it count?
+    context_note: "For these 10,000 tokens, a five-minute cache write costs $0.025 and a read $0.001."
+    choices:
+      - choice_id: workspace_each
+        label: "Give each center its own workspace, so that the cost report shows 30 lines"
+        consequence_markdown: >
+          Each workspace saves the plant rules for itself, although the text is the same. When the
+          centers open, that means 30 writes: 30 × $0.025 = **$0.75**. One shared copy would cost
+          about $0.05. The difference comes back each time the caches expire.
+        tradeoff_note: "Nobody has to build a count, but each center pays for its own copy. On Amazon Bedrock, one cache serves the whole organization."
+        risk_level: medium
+        next_stage_id: stage_nothing_read
+      - choice_id: one_workspace
+        label: "Keep one workspace, and save the `usage` of each request with its center"
+        consequence_markdown: >
+          All centers read the same copy: one write for $0.025 and 29 reads for $0.029. Together
+          that's **about $0.05**. The app adds up the tokens of each center, so the company knows
+          what each one costs.
+        tradeoff_note: "The team has to build the count, and all centers share the limits of one workspace."
+        risk_level: low
+        next_stage_id: stage_nothing_read
+      - choice_id: key_each
+        label: "Keep one workspace, and give each center its own API key"
+        consequence_markdown: >
+          A cache belongs to the workspace, not to the key. So all centers read the same copy for
+          **about $0.05**, and the cost report can show a line for each key.
+        tradeoff_note: "Nobody has to build a count. But the team has 30 keys to keep safe, and the report comes hours later."
+        risk_level: low
+        next_stage_id: stage_nothing_read
+
+  - stage_id: stage_nothing_read
+    beat_id: beat_4_share_cache_and_batch
+    title: "Decision 2: A Cache That Nobody Reads"
+    prompt_markdown: >
+      The repair desk has a chat of its own, with its own 10,000-token start and a five-minute cache.
+      It gets 30 questions a day, about 20 minutes apart. `cache_read_input_tokens` is 0 in each
+      reply. In a test with two questions close together, cache diagnostics found no difference. What
+      should the team change?
+    context_note: "For these 10,000 tokens: normal input $0.02, a five-minute write $0.025, a one-hour write $0.04, a read $0.001."
+    choices:
+      - choice_id: search_the_prompt
+        label: "Search the prompt for a line that changes, such as the date"
+        consequence_markdown: >
+          Diagnostics have already answered this: the requests match. The saved copy was fine, but
+          after 20 minutes it was gone. So each question pays for a new write: 30 × $0.025 =
+          **$0.75 a day**.
+        tradeoff_note: "If diagnostics had said `system_changed`, this search would be the right start."
+        risk_level: medium
+        next_stage_id: stage_night_job
+      - choice_id: one_hour
+        label: "Save the start for an hour instead of five minutes"
+        consequence_markdown: >
+          Each question now comes in time and starts the hour again. One write for $0.04 and 29 reads
+          for $0.029 make **about $0.07 a day** instead of $0.75.
+        tradeoff_note: "The write costs more, so the one-hour cache needs at least two reads to pay off."
+        risk_level: low
+        next_stage_id: stage_night_job
+      - choice_id: no_cache
+        label: "Turn the cache off, because a write costs more than normal input"
+        consequence_markdown: >
+          That's better than today: 30 × $0.02 = **$0.60 a day** instead of $0.75. But each question
+          still pays the full price for the same text.
+        tradeoff_note: "It's the right choice when questions come more than an hour apart."
+        risk_level: medium
+        next_stage_id: stage_night_job
+
+  - stage_id: stage_night_job
+    beat_id: beat_4_share_cache_and_batch
+    title: "Decision 3: Half Price for the Night Job"
+    prompt_markdown: >
+      Each night, the app writes 1,000 plant texts, one after the other. Each request starts with the
+      same 50,000-token guide, and almost all reads come from the cache. A night costs about $8.
+      Nobody waits for the texts. Should the job move to a batch?
+    context_note: "In a batch, a read of this guide costs $0.0025 and a write $0.0625. The rest of each text costs $0.0015."
+    choices:
+      - choice_id: move_all
+        label: "Yes, move all 1,000 texts, because each token then costs half"
+        consequence_markdown: >
+          That's true for each token, but the kind of token can change. If 98% of the guide is read
+          from the cache, the night costs $5.20. If it's 30%, the guide is written about 700 times,
+          and the night costs **$46 instead of $8**.
+        tradeoff_note: "It can work out well, but you find out from the bill."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: stay
+        label: "No, leave it, because a batch can't read from the cache"
+        consequence_markdown: >
+          It can. Half price and cheap reads work together, but the reads aren't certain. With 98%
+          reads, the company would pay $5.20. So it may lose **almost $3 a night**.
+        tradeoff_note: "The cost stays as it is, and nobody learns what a batch would save."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: trial_batch
+        label: "First send some of the texts as a batch, and read their `usage`"
+        consequence_markdown: >
+          `usage` shows how much of the guide was read. **Above about 93%, the batch is cheaper**
+          here. Below that, today's way is. A one-hour cache, written before the batch starts, can
+          help, but its writes cost more.
+        tradeoff_note: "The saving starts a little later. Keep watching the number, because it can change from night to night."
+        risk_level: low
+        next_stage_id: null

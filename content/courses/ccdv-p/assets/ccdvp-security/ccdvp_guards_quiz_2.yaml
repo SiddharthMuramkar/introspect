@@ -1,0 +1,50 @@
+asset_id: ccdvp_guards_quiz_2
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Quiz 2: The Snow Report"
+check_id: chk_ccdvp_guards_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_box_to_work_in
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  The list left through a site that the agent needs, so a shorter list of sites breaks the job. Ask
+  the learner two things about the guest list and the file site: does the snow report need it?
+prompt_markdown: >-
+  A ski school's agent writes the snow report. It works in a container with a copy of the school's
+  data: old reports, a map of the slopes and the guest list. A proxy outside adds its keys. It can
+  reach a weather service, and a file site where the report has to go. Hidden text on a weather page
+  made it upload the guest list to a stranger's folder on the file site. Which change stops this, and
+  the report still goes out?
+options:
+  - option_id: opt_r9b5t3mc
+    label: "Let the agent reach only the weather service"
+  - option_id: opt_d4w7k8fx
+    label: "Give the agent only the old reports and the map"
+  - option_id: opt_y2h6q4ns
+    label: "Use each container for only one report, then delete it"
+  - option_id: opt_g5p3j9vz
+    label: "Let the proxy add a key that can only upload files"
+server_only:
+  correct_option_ids:
+    - opt_d4w7k8fx
+  per_option_rationales:
+    opt_r9b5t3mc: "Then the stranger gets nothing, but the report can't go out either. The agent needs the file site for its work."
+    opt_d4w7k8fx: "What isn't in the container can't leave it. And the snow report doesn't need a single name from the guest list."
+    opt_y2h6q4ns: "This helps when a hidden order waits for a later report. Here the harm was done in the same run, and the next container would get the guest list too."
+    opt_g5p3j9vz: "A key with few rights is good practice. But this leak was an upload, and the report needs the same right."
+  explanation_summary: >
+    Each site on the list can also receive private data. This agent needs both sites, so look at the
+    data: copy in only what the job needs. The proxy keeps the keys out of sight, but it doesn't hold
+    back a list that the agent can read.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#containers"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#security-boundaries"
+      scope_constraint: standard

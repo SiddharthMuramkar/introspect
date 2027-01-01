@@ -1,0 +1,52 @@
+asset_id: ccdvp_dead_quiz_2_twin
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Twin 2: Reminders from the swimming club"
+check_id: chk_ccdvp_dead_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_count_real_calls
+twin_of_asset_id: ccdvp_dead_quiz_2
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: maxRetries is 0, so the SDK sends each request once.
+prompt_markdown: >-
+  A swimming club writes reminders with Claude. Each reminder is one job in a queue. The job
+  calls Claude once, through the SDK with its own retries turned off (`maxRetries: 0`). In
+  an outage, the API should get no more than 6 requests for one reminder. How many runs may
+  the queue give one job at most, with the first run included?
+options:
+  - option_id: opt_f9k3s6m5
+    label: "2 runs"
+  - option_id: opt_q7g4j9c3
+    label: "4 runs"
+  - option_id: opt_n2z6d8h4
+    label: "3 runs"
+  - option_id: opt_b5t8x2v7
+    label: "6 runs"
+server_only:
+  correct_option_ids:
+    - opt_b5t8x2v7
+  per_option_rationales:
+    opt_f9k3s6m5: >
+      This is right with the SDK's default settings, when each run can send 3 requests.
+      Here, its retries are off.
+    opt_q7g4j9c3: >
+      4 runs send only 4 requests here. The SDK adds none, so two more runs are possible.
+    opt_n2z6d8h4: >
+      3 runs send only 3 requests here. Each run sends 1 request, so the queue may run the
+      job more often.
+    opt_b5t8x2v7: >
+      With `maxRetries: 0`, the SDK doesn't send a failed request again. 6 runs x 1 attempt
+      = 6 requests.
+  explanation_summary: >
+    `maxRetries: 0` turns the SDK's retries off. Then only the queue retries, and its number
+    of runs is the number of requests.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

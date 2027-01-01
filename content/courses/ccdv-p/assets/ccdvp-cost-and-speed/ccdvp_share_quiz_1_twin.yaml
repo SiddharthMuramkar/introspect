@@ -1,0 +1,51 @@
+asset_id: ccdvp_share_quiz_1_twin
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Twin 1: Late questions at a law firm"
+check_id: chk_ccdvp_share_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_queue_between
+twin_of_asset_id: ccdvp_share_quiz_1
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: there is one customer, and people ask questions. So their
+  questions have to go first, which means that the uploads wait. In the parent, such a rule changes
+  nothing. Turns for each customer are the tempting wrong answer, but they separate nothing here.
+  Ask how many customers there are, and whose work stands in front.
+prompt_markdown: >
+  An app for contracts has one customer so far, a law firm. At 6 p.m., the firm uploads 8,000 old
+  contracts, and it needs the summaries next week. The app puts all its jobs into one queue, first
+  come, first served, and its workers send as fast as the limits allow. Some lawyers work late and
+  ask the app about a clause. The answer comes an hour later. Which new rule helps them?
+options:
+  - option_id: opt_z4d7p3
+    label: "The customers take turns, and each one gets the same number of calls."
+  - option_id: opt_g8w5j9
+    label: "A refused call waits for as long as its `retry-after` header says."
+  - option_id: opt_s2k6v4
+    label: "The queue says \"full\" as soon as it has 20,000 jobs."
+  - option_id: opt_n9f3y6
+    label: "The uploads wait for as long as anything else is in the queue."
+server_only:
+  correct_option_ids:
+    - opt_n9f3y6
+  per_option_rationales:
+    opt_z4d7p3: "The firm is the only customer, so each turn is its own. Its questions stand behind its contracts as before."
+    opt_g8w5j9: "A good rule for refused calls. But the workers stay within the limits, so hardly any call is refused. A question waits in the queue, behind thousands of contracts."
+    opt_s2k6v4: "8,000 contracts don't fill 20,000 places, so this rule changes nothing. A question gets the last place in the queue, as before."
+    opt_n9f3y6: "A question then leaves before the next contract does. The contracts are done a few minutes later, and nobody needs them before next week."
+  explanation_summary: >
+    Ask who blocks whom. Here, work that can wait blocks people who can't. So the order has to
+    change. A share for each customer helps when one customer blocks another one.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#response-headers"
+      scope_constraint: standard

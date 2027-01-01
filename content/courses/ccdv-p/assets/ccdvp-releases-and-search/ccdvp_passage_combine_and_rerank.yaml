@@ -1,0 +1,145 @@
+asset_id: ccdvp_passage_combine_and_rerank
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A Code, a Cold Engine and a Long Line"
+subtitle: "Make three decisions about the supplier's search."
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+tutor_notes: >
+  1: the passage isn't in the list at all, so neither a longer list nor a reranker helps. A code needs
+  a search for exact words. 2: the passage is in the list, but too low. A reranker sorts the best 150,
+  and 20 go to Claude. Sending 70 passages also answers this one question, but it makes every question
+  bigger. 3: the two searches still work, so their merged order is a good second choice. The log has
+  to say that a part was skipped. Anthropic's article: a reranker adds a small amount of latency, so
+  measure the wait and the cost for your own questions. Let the learner choose before you explain.
+stages:
+  - stage_id: stage_fault_code
+    beat_id: beat_3_combine_and_rerank
+    title: "Decision 1: Fault Code E18"
+    prompt_markdown: >
+      A machine shows E18, and its owner asks what that means. One passage in the index explains E18.
+      The app searches by meaning and sends the best 20 passages. All 20 are general advice about
+      faults, and none of them names E18. What do you change?
+    choices:
+      - choice_id: hundred_passages
+        label: "Send the best 100 passages to Claude instead of the best 20"
+        consequence_markdown: >
+          Claude gets 100 passages with general advice. To a search by meaning, one fault code looks
+          much like another, and there are hundreds of passages about faults. **E18 isn't among the
+          100.**
+        tradeoff_note: "A longer list helps when the right passage is just below the cut. Nothing says that it is."
+        risk_level: medium
+        next_stage_id: stage_place_64
+      - choice_id: exact_words
+        label: "Add a search for exact words, and merge its list with the first one"
+        consequence_markdown: >
+          The new search finds the one passage with "E18" and puts it first in its list. After the
+          merge, it's among the best 20. **The owner reads that the air filter is blocked.**
+        tradeoff_note: "You now keep a second index up to date. In return, codes and part numbers are found."
+        risk_level: low
+        next_stage_id: stage_place_64
+      - choice_id: sort_twenty
+        label: "Let a reranker sort the 20 passages before Claude gets them"
+        consequence_markdown: >
+          The 20 passages change places. **The one about E18 isn't among them, so the owner gets
+          general advice.**
+        tradeoff_note: "A reranker sorts what a search has found. It doesn't search."
+        risk_level: medium
+        next_stage_id: stage_place_64
+      - choice_id: own_knowledge
+        label: "Let Claude explain E18 from its general knowledge"
+        consequence_markdown: >
+          Claude writes that E18 often means low oil pressure. On this machine, it means a blocked air
+          filter. **The owner orders the wrong part.**
+        tradeoff_note: "Each maker gives its codes its own meaning. Claude can't know this one."
+        risk_level: high
+        next_stage_id: stage_place_64
+
+  - stage_id: stage_place_64
+    beat_id: beat_3_combine_and_rerank
+    title: "Decision 2: Place 64"
+    prompt_markdown: >
+      The app now uses both searches and merges their lists. A customer writes, "In the morning, my
+      mower hardly starts." The right passage is about a "cold engine that doesn't run". It's in the
+      merged list, but in place 64. The best 20 go to Claude. What do you change?
+    choices:
+      - choice_id: sort_150
+        label: "Take the best 150, let a reranker sort them, and send the best 20"
+        consequence_markdown: >
+          The reranker reads the customer's question with each of the 150 passages. The right one gets
+          many points and moves to place 3. **The customer reads what to do with a cold engine.**
+        tradeoff_note: "Every question now waits a little longer and costs a little more. With fewer than 150, the reranker is faster and cheaper, but it can miss the right passage. Measure it on your own questions."
+        risk_level: low
+        next_stage_id: stage_slow_reranker
+      - choice_id: seventy_passages
+        label: "Send the best 70 passages to Claude instead of the best 20"
+        consequence_markdown: >
+          This customer gets the right answer. **But now every question sends more than three times as
+          much text**, and most of it has nothing to do with the question. Tomorrow, a right passage
+          is in place 90.
+        tradeoff_note: "With more passages, the right one is there more often, but the others distract Claude. Anthropic tested 5, 10 and 20, and 20 worked best. Test it before you send 70."
+        risk_level: medium
+        next_stage_id: stage_slow_reranker
+      - choice_id: words_only
+        label: "Turn off the search by meaning, and keep the one for exact words"
+        consequence_markdown: >
+          The customer wrote "hardly starts". The passage says "cold engine that doesn't run". **They
+          have no important word in common, so the passage isn't found at all.**
+        tradeoff_note: "Customers often use other words than your articles. The search by meaning is there for them."
+        risk_level: high
+        next_stage_id: stage_slow_reranker
+      - choice_id: look_harder
+        label: "Tell Claude in the prompt to look through the passages more carefully"
+        consequence_markdown: >
+          Claude reads the 20 passages more carefully. **The right one isn't among them.**
+        tradeoff_note: "Claude sees only what your code sends."
+        risk_level: medium
+        next_stage_id: stage_slow_reranker
+
+  - stage_id: stage_slow_reranker
+    beat_id: beat_3_combine_and_rerank
+    title: "Decision 3: The Long Line at the Service Desk"
+    prompt_markdown: >
+      The app now has a reranker. The people at the service desk use the app too. Customers stand in
+      line there, so an answer has to come within 3 seconds. For ten minutes now, the reranker has
+      needed 20 seconds or hasn't answered at all. Both searches work. What does the app do at the
+      desk?
+    choices:
+      - choice_id: wait_for_it
+        label: "Ask the reranker a second time, because many failures are over in a moment"
+        consequence_markdown: >
+          The second try reaches the same slow service. **The answer comes too late, and the line gets
+          longer.**
+        tradeoff_note: "A second try helps after a short failure. This one has lasted for ten minutes."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: no_passages
+        label: "Let Claude answer without passages for now, and log each of these answers"
+        consequence_markdown: >
+          The answers come fast, but from general knowledge. **A customer fills in the wrong oil.**
+        tradeoff_note: "The reranker is down, but the right passages are there. Claude just doesn't get them."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: merged_order
+        label: "Send the best 20 of the merged list, and log that the reranker was skipped"
+        consequence_markdown: >
+          The answers come in time. A few are worse, because a right passage stands too low. **The log
+          shows which answers came without the reranker, so the team can check them later.**
+        tradeoff_note: "This is called *degraded mode*: the app goes on without one part, and it says so."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: remove_it
+        label: "Take the reranker out of the app for everybody, so that this can't happen again"
+        consequence_markdown: >
+          The desk is fast. But in the chat, one second more was no problem. **There, the passage about
+          the cold engine goes back to place 64.**
+        tradeoff_note: "Ten bad minutes are no reason to lose the better order on all other days."
+        risk_level: medium
+        next_stage_id: null

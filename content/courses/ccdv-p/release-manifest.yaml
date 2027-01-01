@@ -6,79 +6,458 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  # Position 1: ccdvp-record-a-run
+  - lessons/ccdvp-monitoring/ccdvp-record-a-run.yaml
+  # Position 2: ccdvp-alert-on-what-users-feel
+  - lessons/ccdvp-monitoring/ccdvp-alert-on-what-users-feel.yaml
+  # Position 3: ccdvp-find-the-pattern
+  - lessons/ccdvp-monitoring/ccdvp-find-the-pattern.yaml
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  # Position 1: ccdvp-write-the-release-rule
+  - lessons/ccdvp-evaluation/ccdvp-write-the-release-rule.yaml
+  # Position 4: ccdvp-measure-live-quality
+  - lessons/ccdvp-evaluation/ccdvp-measure-live-quality.yaml
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  # ccdvp-stop-calling-a-dead-service
+  - lessons/ccdvp-reliability/ccdvp-stop-calling-a-dead-service.yaml
+  # ccdvp-pick-a-fallback
+  - lessons/ccdvp-reliability/ccdvp-pick-a-fallback.yaml
+  # ccdvp-find-the-full-limit
+  - lessons/ccdvp-reliability/ccdvp-find-the-full-limit.yaml
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # ccdvp-release-and-roll-back
+  - lessons/ccdvp-releases-and-search/ccdvp-release-and-roll-back.yaml
+  # ccdvp-find-the-lost-passage
+  - lessons/ccdvp-releases-and-search/ccdvp-find-the-lost-passage.yaml
+  # ccdvp-show-how-sure-you-are
+  - lessons/ccdvp-releases-and-search/ccdvp-show-how-sure-you-are.yaml
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # Position 1: ccdvp-choose-a-team-shape
+  - lessons/ccdvp-agent-teams/ccdvp-choose-a-team-shape.yaml
+  # Position 2: topic-5-2-lesson-2, in shared-lessons.yaml
+  # Position 3: ccarp-check-a-team-of-agents, in shared-lessons.yaml
+  # Position 4: ccdvp-hold-a-workers-call
+  - lessons/ccdvp-agent-teams/ccdvp-hold-a-workers-call.yaml
+  # Position 5: ccdvp-let-the-numbers-decide
+  - lessons/ccdvp-agent-teams/ccdvp-let-the-numbers-decide.yaml
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # ccdvp-survive-a-restart
+  - lessons/ccdvp-long-runs/ccdvp-survive-a-restart.yaml
+  # ccdvp-keep-a-long-run-small
+  - lessons/ccdvp-long-runs/ccdvp-keep-a-long-run-small.yaml
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # Position 1: ccdvp-find-the-first-wrong-step
+  - lessons/ccdvp-incidents/ccdvp-find-the-first-wrong-step.yaml
+  # Position 2: ccdvp-contain-and-roll-back
+  - lessons/ccdvp-incidents/ccdvp-contain-and-roll-back.yaml
+  # Position 3: ccdvp-learn-from-the-incident
+  - lessons/ccdvp-incidents/ccdvp-learn-from-the-incident.yaml
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # Position 1: ccdvp-forecast-the-bill
+  - lessons/ccdvp-cost-and-speed/ccdvp-forecast-the-bill.yaml
+  # Position 2: ccdvp-share-limits-fairly
+  - lessons/ccdvp-cost-and-speed/ccdvp-share-limits-fairly.yaml
+  # Position 3: ccdvp-make-it-faster
+  - lessons/ccdvp-cost-and-speed/ccdvp-make-it-faster.yaml
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  # ccdvp-choose-the-guards
+  - lessons/ccdvp-security/ccdvp-choose-the-guards.yaml
+  # ccdvp-attack-your-own-agent
+  - lessons/ccdvp-security/ccdvp-attack-your-own-agent.yaml
+  # ccdvp-give-agents-an-identity
+  - lessons/ccdvp-security/ccdvp-give-agents-an-identity.yaml
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # ccdvp-split-work-across-agents
+  - lessons/ccdvp-coding-fleets/ccdvp-split-work-across-agents.yaml
+  # ccdvp-let-a-reviewer-earn-the-gate
+  - lessons/ccdvp-coding-fleets/ccdvp-let-a-reviewer-earn-the-gate.yaml
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # Position 1: ccdvp-leave-a-run-alone
+  - lessons/ccdvp-unattended-and-company/ccdvp-leave-a-run-alone.yaml
+  # Position 2: ccdvp-set-rules-for-the-company
+  - lessons/ccdvp-unattended-and-company/ccdvp-set-rules-for-the-company.yaml
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  # Position 1: ccdvp-record-a-run
+  - assets/ccdvp-monitoring/ccdvp_record_run_id_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_log_line_check.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_tokens_cache_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_clinic_text_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_quiz_1.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_quiz_2.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_quiz_3.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_quiz_1_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_quiz_2_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_record_quiz_3_twin.yaml
+  # Position 2: ccdvp-alert-on-what-users-feel
+  - assets/ccdvp-monitoring/ccdvp_alert_good_chat_check.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_goal_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_page_or_ticket_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_split_bill_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_1.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_2.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_3.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_1_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_2_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_3_twin.yaml
+  # Position 3: ccdvp-find-the-pattern
+  - assets/ccdvp-monitoring/ccdvp_pattern_runs_to_keep_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_failure_rate_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiet_decline_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_fix_first_check.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_1.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_2.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_3.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_1_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_2_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_3_twin.yaml
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  # ccdvp-write-the-release-rule
+  - assets/ccdvp-evaluation/ccdvp_release_rule_case_lists_walk.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_isolation_check.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_gate_lab.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_decay_lab.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_1.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_1_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3_twin.yaml
+  # ccdvp-measure-live-quality
+  - assets/ccdvp-evaluation/ccdvp_live_quality_method_check.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_sample_walk.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_split_lab.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_job_walk.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_1.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_2.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_3.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_1_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_2_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_3_twin.yaml
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  # ccdvp-stop-calling-a-dead-service
+  - assets/ccdvp-reliability/ccdvp_dead_path_per_cause.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_count_real_calls.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_circuit_breaker.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_give_less.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_1.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_2.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_3.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_1_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_2_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_3_twin.yaml
+  # ccdvp-pick-a-fallback
+  - assets/ccdvp-reliability/ccdvp_fallback_which_fallback_runs.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_what_they_share.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_check_features.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_gateway_drops.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_1.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_2.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_3.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_1_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_2_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_fallback_quiz_3_twin.yaml
+  # ccdvp-find-the-full-limit
+  - assets/ccdvp-reliability/ccdvp_limit_read_the_limit.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_cure_that_fits.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_batch_limits.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_read_every_row.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_1.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_2.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_3.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_1_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_2_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_3_twin.yaml
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # ccdvp-release-and-roll-back
+  - assets/ccdvp-releases-and-search/ccdvp_release_mcp_server_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_one_version.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_small_share_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_what_stays.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3_twin.yaml
+  # ccdvp-find-the-lost-passage
+  - assets/ccdvp-releases-and-search/ccdvp_passage_index_or_live_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_split_and_embed.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_combine_and_rerank.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_lost_passage_stages_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_3_twin.yaml
+  # ccdvp-show-how-sure-you-are
+  - assets/ccdvp-releases-and-search/ccdvp_trust_source_bug.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_say_what_is_missing.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_signs_of_trust_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_score_apart.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3_twin.yaml
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # ccdvp-choose-a-team-shape
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_split_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_facts_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_worker_bug.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_findings_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3_twin.yaml
+  # ccdvp-hold-a-workers-call
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_place.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_packet_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_wait_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3_twin.yaml
+  # ccdvp-let-the-numbers-decide
+  - assets/ccdvp-agent-teams/ccdvp_numbers_cost_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_direction_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_take_out_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_harness_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_3_twin.yaml
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # ccdvp-survive-a-restart
+  - assets/ccdvp-long-runs/ccdvp_restart_save_each_piece.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_home_for_notes.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_what_changed.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_move_to_new_model.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_quiz_1.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_quiz_2.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_quiz_3.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_quiz_1_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_quiz_2_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_restart_quiz_3_twin.yaml
+  # ccdvp-keep-a-long-run-small
+  - assets/ccdvp-long-runs/ccdvp_small_clear_the_window.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_memory_design.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_add_at_the_end.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_check_the_summary.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_1.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_2.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_3.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_1_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_2_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_3_twin.yaml
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # ccdvp-find-the-first-wrong-step
+  - assets/ccdvp-incidents/ccdvp_first_wrong_log_line.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_refusals.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_child_span.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_repeat_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3_twin.yaml
+  # ccdvp-contain-and-roll-back
+  - assets/ccdvp-incidents/ccdvp_contain_impact.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_first_move.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_rollback_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_updates.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_3_twin.yaml
+  # ccdvp-learn-from-the-incident
+  - assets/ccdvp-incidents/ccdvp_learn_saved_cases.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_test_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_gaps.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_postmortem.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_learn_quiz_3_twin.yaml
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # Position 1: ccdvp-forecast-the-bill
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s1_biggest_line.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s2_bill_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s3_cascade_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s4_shared_cache.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3_twin.yaml
+  # Position 2: ccdvp-share-limits-fairly
+  - assets/ccdvp-cost-and-speed/ccdvp_share_s1_queue_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_s2_where_share_is_kept.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_s3_budget_stop.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_s4_busiest_minute.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_1.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_1_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_2.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_2_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_3.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_3_twin.yaml
+  # Position 3: ccdvp-make-it-faster
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_s1_read_the_waits.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_s2_side_by_side.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_s3_cache_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_s4_fix_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_1.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_1_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_2.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_2_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_3.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_3_twin.yaml
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  # ccdvp-choose-the-guards
+  - assets/ccdvp-security/ccdvp_guards_missing_guard.yaml
+  - assets/ccdvp-security/ccdvp_guards_take_out_private_data.yaml
+  - assets/ccdvp-security/ccdvp_guards_box_to_work_in.yaml
+  - assets/ccdvp-security/ccdvp_guards_how_strict.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_1.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_2.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_3.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_1_twin.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_2_twin.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_3_twin.yaml
+  # ccdvp-attack-your-own-agent
+  - assets/ccdvp-security/ccdvp_attack_ways_in_and_out.yaml
+  - assets/ccdvp-security/ccdvp_attack_delayed_order.yaml
+  - assets/ccdvp-security/ccdvp_attack_lock_mcp_server.yaml
+  - assets/ccdvp-security/ccdvp_attack_test_attack.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_1.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_2.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_3.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_1_twin.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_2_twin.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_3_twin.yaml
+  # ccdvp-give-agents-an-identity
+  - assets/ccdvp-security/ccdvp_identity_who_it_acts_as.yaml
+  - assets/ccdvp-security/ccdvp_identity_short_lived_pass.yaml
+  - assets/ccdvp-security/ccdvp_identity_keys_out_of_reach.yaml
+  - assets/ccdvp-security/ccdvp_identity_useful_record.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_1.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_2.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_3.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_1_twin.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_2_twin.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_3_twin.yaml
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # ccdvp-split-work-across-agents
+  - assets/ccdvp-coding-fleets/ccdvp_split_pieces_stand_alone.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_own_folder.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_settle_a_clash.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_one_run_or_all.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3_twin.yaml
+  # ccdvp-let-a-reviewer-earn-the-gate
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_checking_is_slow.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_watch_first.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_count_misses.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_block_where_good.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_1.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_2.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_3.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_1_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_2_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_3_twin.yaml
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # Position 1: ccdvp-leave-a-run-alone
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_what_starts_it.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_provable_finish.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_night_limits.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_who_gets_called.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3_twin.yaml
+  # Position 2: ccdvp-set-rules-for-the-company
+  - assets/ccdvp-unattended-and-company/ccdvp_company_rule_arrived.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_close_the_holes.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_gateway_and_telemetry.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_share_a_skill.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_1.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_2.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_3.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_1_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_2_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_3_twin.yaml
   # END Topic 11: ccdvp-unattended-and-company
 
 topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
-# shared_lessons: shared-lessons.yaml
+shared_lessons: shared-lessons.yaml
 approvals: private:approvals/ccdv-p/approvals.yaml

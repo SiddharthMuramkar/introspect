@@ -1,0 +1,55 @@
+asset_id: ccdvp_limit_quiz_3_twin
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Twin 3: Trails of a hiking club"
+check_id: chk_ccdvp_limit_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_read_every_row
+twin_of_asset_id: ccdvp_limit_quiz_3
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: `stop_reason` is `refusal`, not `max_tokens`. So another model,
+  a wrong answer of the parent, is right here, and a higher `max_tokens` is wrong. Ask why Claude
+  stopped writing in these 20 rows.
+prompt_markdown: >
+  A hiking club lets a batch describe 2,000 trails. The batch ends on Monday at noon, and all 2,000
+  rows are `succeeded`. In 20 of them, `stop_reason` is `refusal`, and the text is missing. All
+  texts go online on Wednesday at noon. Which step is most likely to get the 20 missing texts?
+options:
+  - option_id: opt_g8v2n6ym
+    label: "Send the 20 rows again as live requests."
+  - option_id: opt_w4d9f5sz
+    label: "Send the 20 rows again in a new batch."
+  - option_id: opt_q3j7x9ht
+    label: "Send the 20 rows again with a higher `max_tokens`."
+  - option_id: opt_a5r8c3wk
+    label: "Send the 20 rows again to another Claude model."
+server_only:
+  correct_option_ids:
+    - opt_a5r8c3wk
+  per_option_rationales:
+    opt_g8v2n6ym: "The same model usually declines the same request again, live or in a batch. Live requests help when the time is short."
+    opt_w4d9f5sz: "There is enough time for a new batch. But the same model usually declines the same request again."
+    opt_q3j7x9ht: "This helps when a text was cut off. Then `stop_reason` is `max_tokens`. Here, Claude declined, and more room doesn't change that."
+    opt_a5r8c3wk: "Each model has its own safeguards, so another one can usually answer. If it declines too, a person can write these texts."
+  explanation_summary: >
+    The deciding fact is why Claude stopped writing. `refusal` means that it declined, so try another
+    model. With `max_tokens`, the text was cut off, and a higher limit would help.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback-responses#batch-requests"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#what-to-do"
+      scope_constraint: standard

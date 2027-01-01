@@ -1,0 +1,240 @@
+lesson_id: ccdvp-find-the-full-limit
+topic_id: ccdvp-reliability
+title: "Throughput diagnosis: the binding limit, its cure, batch limits and batch results"
+learner_title: "Find the limit that holds you back"
+slug: ccdvp-find-the-full-limit
+display_order: 3
+is_lab: false
+learning_goal: >
+  Read usage numbers and name the limit that is full, pick the change that makes room in just that
+  limit, see what a batch frees and what holds it, and turn a finished batch into a checked result
+  for every row before a deadline.
+summary: >
+  A job is held back by the limit that fills up first. Find that one, use the cure that fits it,
+  and look which one fills up next.
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_limit_read_the_limit
+  - ccdvp_limit_cure_that_fits
+  - ccdvp_limit_batch_limits
+  - ccdvp_limit_read_every_row
+
+quiz_asset_ids:
+  - ccdvp_limit_quiz_1
+  - ccdvp_limit_quiz_2
+  - ccdvp_limit_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_the_limit
+    title: "Three limits per minute, and the other causes of a 429"
+    target_concept: >
+      Each model class has its own limits for requests (RPM), tokens in (ITPM) and tokens out (OTPM)
+      per minute. The one that fills up first is the binding constraint. A 429 can also come from a
+      ramp limit (`ramp_limit_exceeded`, with `retry-after`), when usage on a model jumps while all
+      three still have room, or from the usage tier's monthly spend cap
+      (`enforced_spend_limit_reached`, no `retry-after`), which stops every call until access
+      resumes. A spend limit that the company sets itself returns a 400, not a 429. If calls don't
+      fail and just the bill is too high, no limit is full.
+    exam_traps:
+      - "Asking for more requests per minute although the tokens fill up first"
+      - "Treating every 429 as a full limit per minute, also after a sharp jump in usage"
+      - "Waiting a few seconds and trying again after the monthly spend cap"
+    check_goal: >
+      Learner reads the busiest minute of a ferry company's chat and names the limit that holds it
+      back. Don't name the signs of the other causes before they answer.
+    asset_ids:
+      - ccdvp_limit_read_the_limit
+    pinned_source_refs:
+      - "platform/rate-limits#ramp-limits"
+      - "platform/rate-limits#reaching-your-spend-cap"
+    learner:
+      title: "Read which limit is full"
+      explain: |
+        For each group of models, the API counts three things per minute:
+
+        - **Requests** (RPM): the calls that you send.
+        - **Tokens in** (ITPM): the text that goes to Claude.
+        - **Tokens out** (OTPM): the text that Claude writes.
+
+        The limit that fills up first holds you back. This is the **binding constraint**. (In Developer – Foundations, the same words meant a limit that rules out a model.)
+
+        A full limit gives you a 429. Two other common causes are your company's monthly spend cap and a **ramp limit**, which stops usage that grows too fast.
+
+        No 429s, just a high bill? Then no limit is full. Look for the cost driver.
+      try_it: "Read the report of a ferry company's chat. Pick the limit that holds it back and click **Check answer**."
+      opener: "The ferry company's chat loses every fifth call. Which numbers in the report help you find out why?"
+      starters:
+        - "Where can I see my own limits?"
+        - "Which models share the same limits?"
+        - "What happens when I set a spend limit myself?"
+
+  - beat_id: beat_2_cure_that_fits
+    title: "The change that makes room in the full limit"
+    target_concept: >
+      Work out how many requests fit into each limit: the smallest number is the throughput. By
+      default, ITPM counts tokens after the last cache breakpoint and cache writes, but not cache
+      reads. OTPM counts just the tokens that Claude really writes, so a high `max_tokens` costs no
+      room. Batches use their own limits. A change helps when it touches the limit that is full, and
+      then another limit becomes the next one to fill up. Retries add no room.
+    exam_traps:
+      - "Asking for shorter answers while the tokens in are full"
+      - "Stopping after the first fix, without looking which limit fills up next"
+      - "Moving a small share of the work to a batch when most of it must move"
+    check_goal: >
+      Learner finds the two changes with which a tax app answers 600 and 900 requests per minute.
+      Don't name either change, or the limit that fills up second, before they find it.
+    asset_ids:
+      - ccdvp_limit_cure_that_fits
+    pinned_source_refs:
+      - "platform/rate-limits#cache-aware-itpm"
+      - "platform/rate-limits#message-batches-api"
+      - "platform/batch-processing#batch-limitations"
+    learner:
+      title: "Use the cure that fits the limit"
+      explain: |
+        **Token throughput** is how many tokens go in and out per minute. Each change touches a different limit:
+
+        - By default, tokens read from the cache don't count as tokens in, but written ones do.
+        - Shorter answers use fewer tokens out.
+        - A batch has its own limits.
+        - Trying again makes no room.
+
+        A tax app sends 8,000 tokens per request. 6,500 of them are tax rules, always the same. Each answer has 500 tokens. On tax day, the last day to send the form, many people ask at once.
+
+        The limits per minute are 1,000 requests, 2,000,000 tokens in and 400,000 tokens out. How many requests fit into each one? The smallest number is what you get.
+      try_it: "Make a guess and click **Run**. Then change the settings until the app answers everybody, also on tax day."
+      opener: "On tax day, 900 requests arrive every minute. Which of the three limits do you think stops the app first?"
+      starters:
+        - "Does a high `max_tokens` use up my tokens out?"
+        - "How do I see that my requests read the cache?"
+        - "How do I ask for higher limits?"
+
+  - beat_id: beat_3_batch_limits
+    title: "What a batch frees, and the queue that holds it"
+    target_concept: >
+      Batches have their own rate limits, so work that moves there makes room for live requests and
+      costs half. But the number of batch requests in the processing queue is limited across all
+      batches and models (200,000, 300,000 and 500,000 in the Start, Build and Scale tiers, at most
+      100,000 per batch). A batch expires after 24 hours, and the company's own volume can slow it
+      down. So send fewer rows at a time or start earlier. Higher limits for live requests don't
+      help a batch. Cache hits in a batch are best effort: 30 to 98 percent is typical.
+    exam_traps:
+      - "Asking for higher live limits because batch rows expire"
+      - "Cutting the same rows into more batches and sending them all at once"
+      - "Counting on a cache read for every row of a batch"
+    check_goal: >
+      Learner says why a publisher's rows expired and what to change. Don't say that all batches
+      share one queue before they answer.
+    asset_ids:
+      - ccdvp_limit_batch_limits
+    pinned_source_refs:
+      - "platform/rate-limits#cache-aware-itpm"
+      - "platform/rate-limits#message-batches-api"
+      - "platform/batch-processing#batch-limitations"
+    learner:
+      title: "See what a batch frees and what holds it"
+      explain: |
+        **Batch economics** means what a batch saves and what holds it back.
+
+        It saves half the price. It makes room for your **live requests**, the ones that are answered right away. A batch has limits of its own, so it doesn't fill the live ones.
+
+        But its rows wait in a queue. How many may wait there depends on your usage tier, the level that Anthropic gives your company. The standard tiers allow 200,000 to 500,000 rows. When demand is high or you send a lot, rows can take longer. After 24 hours, a row that isn't done expires.
+
+        The cache works in a batch too. But many rows run at the same time, so some find nothing to read.
+      try_it: "Read what happened to the publisher's book pages. Pick the reason with the right change, and click **Check answer**."
+      opener: "The publisher's live chat is fast again, but many rows of the batch have expired. What would you ask the team first?"
+      starters:
+        - "How do I check how far a batch is?"
+        - "How can I get more cache reads in a batch?"
+        - "Can I stop a batch that is already running?"
+
+  - beat_id: beat_4_read_every_row
+    title: "A checked result for every row, before the deadline"
+    target_concept: >
+      `result.type: "succeeded"` means that there is a message, not that it is usable: a refused row
+      is succeeded too, with `stop_reason: "refusal"`, and a cut-off one has `max_tokens`. Send a
+      refused row to another model or a person, because the same request to the same model usually
+      gets another refusal. Errored and expired rows aren't billed. If the deadline is less than 24
+      hours away, send the expired rows as live requests at a steady pace below the live limits;
+      otherwise a new batch costs half.
+    exam_traps:
+      - "Publishing every succeeded row without reading `stop_reason`"
+      - "Sending expired rows in a new batch when the deadline is a few hours away"
+      - "Sending hundreds of live requests in the same second"
+    check_goal: >
+      Learner decides what happens to a refused row, to the bill and to 400 expired rows, two hours
+      before a deadline. Don't name the right choice before they pick one.
+    asset_ids:
+      - ccdvp_limit_read_every_row
+    pinned_source_refs:
+      - "platform/refusals-and-fallback-responses#batch-requests"
+      - "platform/batch-processing#retrieving-batch-results"
+    learner:
+      title: "Read every row of a batch"
+      explain: |
+        A **batch pipeline** is the whole way from your list of rows to a checked result for each one.
+
+        When the batch has ended, you get one line per row. Here is one, without its text:
+
+        ```json
+        { "custom_id": "book_0417",
+          "result": { "type": "succeeded",
+            "message": { "stop_reason": "end_turn" } } }
+        ```
+
+        You know both fields. `type` says what happened to the request. `stop_reason` says why Claude stopped writing. It's `max_tokens` when your length limit cut the text off.
+
+        Some rows have no message, for example `expired` ones. You can send them again in a new batch or as live requests. Live requests are answered right away, but they cost the full price and use your live limits.
+      try_it: "It's 6 a.m., and the books are due at 8. Make the three decisions and read what happens."
+      opener: "The batch has ended, and the shops want the texts in two hours. What do you look at first?"
+      starters:
+        - "How do I read the result file line by line in PHP?"
+        - "What do I do with an `errored` row?"
+        - "How do I find the rows that were cut off?"
+
+checked_facts:
+  - id: not_every_429_is_a_full_limit
+    wrong_belief: "A 429 always means that one of the three limits per minute is full."
+    fact: "A 429 can also come from a ramp limit, when usage grows too fast while all three limits still have room, or from the monthly spend cap of your usage tier, and then it has no `retry-after` header and retries fail until access resumes."
+    sources:
+      - "platform/rate-limits#ramp-limits"
+      - "platform/rate-limits#reaching-your-spend-cap"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#ramp-limits"
+    steps:
+      - beat_1_read_the_limit
+  - id: what_leaves_the_live_limits_alone
+    wrong_belief: "All text that goes to Claude counts toward the same limit for tokens in."
+    fact: "By default, tokens read from the cache don't count toward the limit for tokens in, but tokens written to it do, while batches have limits of their own: the number of waiting rows is limited, and a row that isn't done after 24 hours expires."
+    sources:
+      - "platform/rate-limits#cache-aware-itpm"
+      - "platform/rate-limits#message-batches-api"
+      - "platform/batch-processing#batch-limitations"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm"
+    steps:
+      - beat_2_cure_that_fits
+      - beat_3_batch_limits
+  - id: succeeded_is_not_always_usable
+    wrong_belief: "A batch row marked `succeeded` holds a good answer, and you pay for every row that you sent."
+    fact: "A refused batch row is marked `succeeded` too, with `stop_reason: \"refusal\"` in its message, while `errored` and `expired` rows hold no message and aren't billed."
+    sources:
+      - "platform/refusals-and-fallback-responses#batch-requests"
+      - "platform/batch-processing#retrieving-batch-results"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses#batch-requests"
+    steps:
+      - beat_4_read_every_row

@@ -1,0 +1,47 @@
+asset_id: ccdvp_attack_quiz_1
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: concept_check
+title: "Quiz 1: The Surf School"
+check_id: chk_ccdvp_attack_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_ways_in_and_out
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+tutor_notes: >
+  The learner has to see that a search query is itself a way out. A list of sites limits the
+  results, not the words that are sent. Ask which of the three things (stranger's text, private
+  data, way out) this job can do without.
+prompt_markdown: >-
+  A surf school's agent plans lessons. It reads the messages of guests, opens the guest file with
+  their health notes, and searches the web for the height of the waves. It has no other web tool.
+  Yesterday, a message told it to search for a guest's name and illness, and it searched for "Nora
+  Falk weak heart". A plan needs only dates and skill levels, and the booking list has both. The
+  teachers have the health notes on paper too. Which one change keeps the notes in the guest file
+  safe, whatever the next message says?
+options:
+  - option_id: opt_k7m2xq9d
+    label: "Let it search only on a short list of wave sites"
+  - option_id: opt_b3y6fd8s
+    label: "Let it read only messages that have passed a screen"
+  - option_id: opt_v9c5hz2j
+    label: "Let it open only the booking list of the school"
+  - option_id: opt_p4w8rt3n
+    label: "Let it send only plans that a teacher has read"
+server_only:
+  correct_option_ids:
+    - opt_v9c5hz2j
+  per_option_rationales:
+    opt_k7m2xq9d: "For a search, the list decides which sites come back as results. The search words go to the search provider all the same, with Nora's name and her illness in them."
+    opt_b3y6fd8s: "A screen stops many planted texts, and it is worth having. But it can miss one, and then the notes and the way out are both there."
+    opt_v9c5hz2j: "The plans don't need the guest file. A message can still start a strange search, but the agent has no health notes to put in it."
+    opt_p4w8rt3n: "A good check for bad plans. But the words leave during the search, long before a teacher sees the plan."
+  explanation_summary: >
+    A search carries data out in its own words, whatever sites it may return. A stranger's text,
+    private data and a way out meet here. This job can do without the private data, so that is
+    what goes.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }

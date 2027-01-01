@@ -1,37 +1,552 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  - id: ccdvp-diff-zero-data-retention
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-telemetry-and-instrumentation
+    situation: "Recording text under zero data retention"
+    exam_guide_says: "Content capture follows privacy rules such as zero data retention."
+    today_says: "It limits what Anthropic stores, not your own logs. Message Batches, the Files API and Managed Agents hosted by Anthropic are outside it."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_title: "API and data retention"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+    doc_slug: platform/api-and-data-retention
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-thinking-text
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-telemetry-and-instrumentation
+    situation: "Reading Claude's reasoning"
+    exam_guide_says: "Reasoning must be traceable."
+    today_says: 'Newer models return empty thinking text. Set display: "summarized" to get a summary.'
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_title: "Thinking configuration"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+    doc_slug: platform/thinking-configuration
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-model-drift
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-production-monitoring-and-alerting
+    situation: "Drift after a model update"
+    exam_guide_says: "Quality can drift after model updates."
+    today_says: "A model ID keeps its weights. Look for a new ID, your own changes or an infrastructure update."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_3_quiet_decline
+    step_number: 3
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  - id: ccdvp-diff-tool-order
+    domain_id: ccdvp-d5
+    exam_objective: ccdvp-evaluation-system-design
+    situation: "Checking what an agent did"
+    exam_guide_says: "Test agents with behavioral checks."
+    today_says: "It's often better to check what the agent produced. A test of one fixed tool order can fail runs that are right."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_2_isolate_and_forbid
+    step_number: 2
+    doc_title: "Demystifying evals for AI agents"
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+    doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-suite-at-100
+    domain_id: ccdvp-d5
+    exam_objective: ccdvp-evaluation-system-design
+    situation: "A suite that always passes"
+    exam_guide_says: "Keep the suite valid against saturation."
+    today_says: "At 100%, it still finds what broke, but it can't show if you got better."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_title: "Demystifying evals for AI agents"
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+    doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-a-b-test-time
+    domain_id: ccdvp-d5
+    exam_objective: ccdvp-online-quality-measurement
+    situation: "Comparing two versions on live traffic"
+    exam_guide_says: "A/B testing is one way to measure live quality."
+    today_says: "An A/B test can take weeks and needs enough traffic. To find the reason, you also have to read the chats."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_3_split_by_chance
+    step_number: 3
+    doc_title: "Demystifying evals for AI agents"
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+    doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+    checked_date: "2027-01-01"
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  - id: ccdvp-diff-spend-cap-429
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-reliability-engineering-for-claude-services
+    situation: "Retrying a 429"
+    exam_guide_says: "Design retries with backoff."
+    today_says: "Your tier's monthly spend cap also returns a 429. Retries fail until access resumes."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_1_path_per_cause
+    step_number: 1
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-overload-fallback
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-reliability-engineering-for-claude-services
+    situation: "Switching to another model"
+    exam_guide_says: "Design fallbacks that tell rate limits and refusals apart."
+    today_says: "The API's fallbacks setting runs only after a refusal. For an overload, your own code must switch."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_1_which_fallback_runs
+    step_number: 1
+    doc_title: "Server-side fallback"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+    doc_slug: platform/server-side-fallback
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-ramp-limit
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-scale-and-throughput-management
+    situation: "Finding the full limit"
+    exam_guide_says: "It is rate limits, token throughput, or batch economics."
+    today_says: "A sharp rise in usage can return a 429 below your rate limits."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_1_read_the_limit
+    step_number: 1
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  - id: ccdvp-diff-mcp-token-refresh
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-production-mcp-and-change-management
+    situation: "Refreshing access tokens for an MCP server"
+    exam_guide_says: "Apply remote MCP authentication."
+    today_says: "Claude's apps do it for you. With the Messages API's MCP connector, your app must do it."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_1_version_mcp_server
+    step_number: 1
+    doc_title: "MCP connector"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#authentication
+    doc_slug: platform/mcp-connector
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-fixed-model-id
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-production-mcp-and-change-management
+    situation: "Moving to a new model version"
+    exam_guide_says: "Apply model version migrations."
+    today_says: "From Claude 4.6 on, a model ID never moves to a newer model."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_2_one_release_version
+    step_number: 2
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions#dateless-ids-are-pinned-snapshots
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-prompt-in-open-chat
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-production-mcp-and-change-management
+    situation: "Updating the prompt of an open chat"
+    exam_guide_says: "Apply progressive rollout."
+    today_says: "On newer models, changing the system prompt mid-chat can return a 400 error."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_3_start_small
+    step_number: 3
+    doc_title: "Prefix checks on thinking blocks"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+    doc_slug: platform/preserved-thinking-prefix-checks
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-no-embedding-model
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-retrieval-and-knowledge-grounding-at-scale
+    situation: "Choosing an embedding model"
+    exam_guide_says: "Evaluate the embedding strategy."
+    today_says: "Anthropic has none of its own. Its docs use Voyage AI."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_title: "Embeddings"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic
+    doc_slug: platform/embeddings
+    checked_date: "2027-01-01"
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  - id: ccdvp-diff-nesting-default
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-multi-agent-orchestration
+    situation: "Letting workers start workers"
+    exam_guide_says: "Delegation needs boundaries."
+    today_says: "Claude Code stops at three layers by default. You can change that number."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_title: "Create custom subagents"
+    doc_url: https://code.claude.com/docs/en/sub-agents
+    doc_slug: claude-code/sub-agents
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-agent-teams-off
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-multi-agent-orchestration
+    situation: "Letting agents write to each other"
+    exam_guide_says: "Evaluate inter-agent communication."
+    today_says: "Agent teams in Claude Code are experimental and off by default. Subagents can send messages without them."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_4_findings_travel
+    step_number: 4
+    doc_title: "Orchestrate teams of Claude Code sessions"
+    doc_url: https://code.claude.com/docs/en/agent-teams
+    doc_slug: claude-code/agent-teams
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-stricter-worker-mode
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-multi-agent-orchestration
+    situation: "Giving one worker a stricter mode"
+    exam_guide_says: "Evaluate human-in-the-loop and approval flows."
+    today_says: "In a bypassPermissions, acceptEdits or auto session, Claude Code ignores the worker's own mode."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_2_block_self_approval
+    step_number: 2
+    doc_title: "Create custom subagents"
+    doc_url: https://code.claude.com/docs/en/sub-agents
+    doc_slug: claude-code/sub-agents
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-parts-for-old-models
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-architecture-selection-at-scale
+    situation: "Keeping a planner or a reviewer"
+    exam_guide_says: "Production data decides how a design changes."
+    today_says: "A new model can make a part unnecessary. Take out one part at a time and compare."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_3_take_out_parts
+    step_number: 3
+    doc_title: "Harness design for long-running application development"
+    doc_url: https://www.anthropic.com/research/harness-design-long-running-apps
+    doc_slug: anthropic-research/harness-design-long-running-apps
+    checked_date: "2027-01-01"
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  - id: ccdvp-diff-session-keeps-its-model
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-durable-execution-and-state-management
+    situation: "Moving a running agent to a new model"
+    exam_guide_says: "A long run must survive a model version change."
+    today_says: "A Managed Agents session can't change its model. Update the agent, then start a new session from the saved progress."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_4_move_to_new_model
+    step_number: 4
+    doc_title: "Managed Agents migration"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired
+    doc_slug: platform/managed-agents-migration
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-compaction-before-editing
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-context-and-memory-architecture
+    situation: "Making room in a long run"
+    exam_guide_says: "Names compaction and editing side by side."
+    today_says: "Compaction is the main strategy, and context editing gives finer control. Both are in beta."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-changed-prompt-error
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-context-and-memory-architecture
+    situation: "Changing instructions during a run"
+    exam_guide_says: "Make the change cache-safe."
+    today_says: "On the newest models, an edited system prompt can also fail with a 400 error when earlier thinking is sent back."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_title: "Preserved thinking prefix checks"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes
+    doc_slug: platform/preserved-thinking-prefix-checks
+    checked_date: "2027-01-01"
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  - id: ccdvp-diff-incidents-reasoning-refusal
+    domain_id: ccdvp-d4
+    exam_objective: ccdvp-complex-failure-diagnosis
+    situation: "Recovering from a refusal"
+    exam_guide_says: "Model refusals are a failure class."
+    today_says: "Another model isn't the fix for a reasoning_extraction refusal. Change the wording that asks for Claude's reasoning."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_title: "Refusals and fallback troubleshooting"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+    doc_slug: platform/refusals-and-fallback-troubleshooting
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-incidents-same-model-id
+    domain_id: ccdvp-d4
+    exam_objective: ccdvp-incident-response-and-learning-loops
+    situation: "Rolling back after a quality drop"
+    exam_guide_says: "Rollback is one response option."
+    today_says: "Behavior can also shift under an unchanged model ID, when the systems that serve the model change. Then you have nothing to roll back."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_3_roll_back_right_part
+    step_number: 3
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  - id: ccdvp-diff-effort-before-cascade
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-cost-architecture-at-scale
+    situation: "Adding a cheaper model"
+    exam_guide_says: "Use model routing and cascades."
+    today_says: "First test one model at lower effort, and re-run only failures at higher effort."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_title: "Optimizing for cost and intelligence"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+    doc_slug: platform/optimizing-for-cost-and-intelligence
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-customer-budget-in-code
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-cost-architecture-at-scale
+    situation: "Stopping one customer's spending"
+    exam_guide_says: "Enforce a budget per tenant."
+    today_says: "API spend limits cover an organization or workspace. Count each customer's spending in your own code."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_3_stop_at_budget
+    step_number: 3
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-plan-for-a-rush
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-scale-and-throughput-management
+    situation: "Planning for a rush"
+    exam_guide_says: "Plan capacity against rate limits."
+    today_says: "Fast growth can return 429 even under your limits. Raise traffic step by step."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_4_busiest_minute
+    step_number: 4
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-effort-keeps-cache
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-latency-engineering
+    situation: "Lowering effort during a chat"
+    exam_guide_says: "Tune the effort level."
+    today_says: "A new top-level effort can break the cache. Per-message effort keeps it on models that support it."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_4_one_change_that_fits
+    step_number: 4
+    doc_title: "Effort"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#change-effort-mid-conversation
+    doc_slug: platform/effort
+    checked_date: "2027-01-01"
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  - id: ccdvp-diff-shell-sandbox-gaps
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-runtime-guardrail-systems
+    situation: "Trusting a sandbox"
+    exam_guide_says: "Sandboxing gives tool and web access without exposing production systems."
+    today_says: "Claude Code's sandbox holds shell commands only. Hooks, local MCP servers and file tools run outside it. A container or VM can hold them all."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_3_box_to_work_in
+    step_number: 3
+    doc_title: "Bash sandboxing overview"
+    doc_url: https://code.claude.com/docs/en/sandboxing#tools-and-programs-that-run-outside-the-sandbox
+    doc_slug: claude-code/sandboxing
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-owasp-year
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+    situation: "Naming an OWASP risk"
+    exam_guide_says: "Draw on the OWASP Top 10 for LLM Applications."
+    today_says: "OWASP now also has a 2026 list with other numbers. Say the year: Excessive Agency is LLM06:2025."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_4_test_attack
+    step_number: 4
+    doc_title: "OWASP 2025 Top 10 for LLMs"
+    doc_url: https://genai.owasp.org/llm-top-10/
+    doc_slug: owasp/llm-top-10
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-leftover-key
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-identity-secrets-and-audit-at-scale
+    situation: "Replacing a static key"
+    exam_guide_says: "Workload identity federation replaces static API keys."
+    today_says: "A leftover ANTHROPIC_API_KEY still wins. Remove it everywhere, then delete the key."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_2_short_lived_pass
+    step_number: 2
+    doc_title: "Workload Identity Federation"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#credential-precedence
+    doc_slug: platform/workload-identity-federation
+    checked_date: "2027-01-01"
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # Step 2 of ccdvp-split-work-across-agents
+  - id: ccdvp-diff-agent-team-folders
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+    situation: "Agents that work as a team"
+    exam_guide_says: "Parallel agents work on isolated worktrees."
+    today_says: "Claude Code's agent teams don't give each teammate a worktree. Give each one its own files."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_title: "Run agents in parallel"
+    doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
+    doc_slug: claude-code/agents
+    checked_date: "2027-01-01"
+  # Step 2 of ccdvp-split-work-across-agents
+  - id: ccdvp-diff-worktree-start
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+    situation: "What a new worktree holds"
+    exam_guide_says: "Parallel agents work on isolated worktrees."
+    today_says: "It starts from the default branch on the remote, without your unpushed commits or your .env file."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_title: "Run parallel sessions with worktrees"
+    doc_url: https://code.claude.com/docs/en/worktrees#choose-the-base-branch
+    doc_slug: claude-code/worktrees
+    checked_date: "2027-01-01"
+  # Step 3 of ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-diff-calibrate-on-outcomes
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-verification-and-ai-code-review-operations
+    situation: "Checking an AI reviewer"
+    exam_guide_says: "Calibrate it against human review."
+    today_says: "Still right, but people miss bugs too. Anthropic built its test from past incidents and reverts."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_3_count_misses
+    step_number: 3
+    doc_title: "Our PRs doubled every 45 days"
+    doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+    doc_slug: claude-dev/our-prs-doubled-every-45-days
+    checked_date: "2027-01-01"
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  - id: ccdvp-diff-repeated-event
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-unattended-and-event-driven-agent-operations
+    situation: "Starting a run from an event"
+    exam_guide_says: "Agents can run as event-driven responders."
+    today_says: "The address that starts a cloud task can't recognize a repeated request. Each one starts another session."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_title: "Trigger a routine through the API"
+    doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire#idempotency
+    doc_slug: platform/claude-code-routines-fire
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-managed-defaults
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-organization-wide-coding-agent-configuration
+    situation: "Setting rules for every developer"
+    exam_guide_says: "Company configuration includes managed settings and policies."
+    today_says: "Some managed settings are only a start value. A developer can still change the model unless another managed key limits it."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_title: "Deploy managed settings"
+    doc_url: https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change
+    doc_slug: claude-code/managed-settings
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-server-names
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-organization-wide-coding-agent-configuration
+    situation: "Limiting MCP servers"
+    exam_guide_says: "Company configuration includes MCP allowlists."
+    today_says: "A server name is only a label that the user picks. Match the address or the command."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_title: "Control MCP server access for your organization"
+    doc_url: https://code.claude.com/docs/en/managed-mcp#how-servername-entries-match
+    doc_slug: claude-code/managed-mcp
+    checked_date: "2027-01-01"
   # END Topic 11: ccdvp-unattended-and-company

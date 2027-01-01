@@ -1,0 +1,133 @@
+asset_id: ccdvp_release_what_stays
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: scenario_walkthrough
+title: "One hour after going back"
+subtitle: "Three decisions for the insurance company, and what a customer sees tomorrow."
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  The story and all numbers are invented. Decision 1: a rollback changes the next answers, not the
+  letters that are out. Decision 2 is the trap: in the last Step, open chats stayed on the version
+  that they began with. That was right because the old version was good. These chats began on the
+  bad one. Here the model changes too. The older model can't read the newer one's thinking blocks,
+  so the API leaves them out, and no error comes. In the last Step only the prompt changed, and that
+  gave the 400 error. The history keeps the wrong sentence in every case. Decision 3: requests to a
+  retired model fail, and an old prompt with a new model is a combination that nobody has tested.
+  Don't name a choice before the learner picks.
+stages:
+  - stage_id: stage_letters
+    beat_id: beat_4_what_stays_changed
+    title: "Decision 1: 40 letters"
+    prompt_markdown: >
+      The company's app also writes letters that say how much money a customer gets. While the bad
+      version was live, 40 letters with a wrong amount went out. What happens with them?
+    context_note: "For each letter, the app saved the release number that wrote it."
+    choices:
+      - choice_id: wait_for_calls
+        label: "Leave them, because new letters are right, and answer the customers who call"
+        consequence_markdown: >
+          Mrs. Okoye's letter says 640 euros. The right amount is 460. Tomorrow she pays the vet and
+          waits for 640. **Going back changed the app. It didn't change her letter.**
+        tradeoff_note: "No work today, but each of the 40 finds the mistake alone, and some find it late."
+        risk_level: high
+        next_stage_id: stage_open_chats
+      - choice_id: find_and_correct
+        label: "Find them by release number, check each amount, and write to these customers"
+        consequence_markdown: >
+          Tomorrow Mrs. Okoye reads: "Our letter of Tuesday was wrong. You get 460 euros, not 640."
+          She isn't happy, but she knows the right amount before she pays. **The saved number turned
+          a search through all letters into a list of 40.**
+        tradeoff_note: "A few hours of work for the team, and 40 customers who can trust the next letter."
+        risk_level: low
+        next_stage_id: stage_open_chats
+      - choice_id: write_again
+        label: "Let the old version write all 40 again, and send them out the same evening"
+        consequence_markdown: >
+          Tomorrow Mrs. Okoye has two letters from the same company, one with 640 euros and one with
+          460. **Nothing says which one counts, so she has to call.** And nobody has checked the new
+          letters.
+        tradeoff_note: "Fast, and the new amounts are probably right. But the first letter still looks real."
+        risk_level: medium
+        next_stage_id: stage_open_chats
+
+  - stage_id: stage_open_chats
+    beat_id: beat_4_what_stays_changed
+    title: "Decision 2: Twelve open chats"
+    prompt_markdown: >
+      Twelve customers are in the middle of a chat that began on the bad version. The app keeps each
+      chat itself and sends all of it with every request, Claude's thinking blocks too. What happens
+      with these chats?
+    context_note: "In one of them, Claude wrote: \"We pay for the whole operation.\" The company pays 80%."
+    choices:
+      - choice_id: swap_back
+        label: "Give them the old version from the next message on, and keep each chat as it is"
+        consequence_markdown: >
+          No error comes this time. The model changes too, and the API leaves out thinking that the
+          older model can't read. But the sentence about the whole operation is still in the chat.
+          **Tomorrow the old version reads it, and builds on it.**
+        tradeoff_note: "The customer doesn't notice a change. The wrong sentence stays as well."
+        risk_level: medium
+        next_stage_id: stage_nine_days
+      - choice_id: let_them_finish
+        label: "Let them finish on the version that they began with, and switch it off after that"
+        consequence_markdown: >
+          Tomorrow twelve customers get more answers from a version that was stopped because its
+          answers are wrong. **This rule is for a version that you trust.** In the last Step, the
+          chats began on the good one.
+        tradeoff_note: "No error and no break in the chat, but the harm goes on for twelve people."
+        risk_level: high
+        next_stage_id: stage_nine_days
+      - choice_id: start_again
+        label: "Start a new chat for each on the old version, and take only checked facts along"
+        consequence_markdown: >
+          Tomorrow the customer reads: "One of our answers was wrong, so we started again. We have
+          your claim and your two bills here." **The wrong sentence isn't in the new chat, so no
+          answer can build on it.**
+        tradeoff_note: "Somebody has to check the facts of twelve chats, and some customers repeat a question."
+        risk_level: low
+        next_stage_id: stage_nine_days
+
+  - stage_id: stage_nine_days
+    beat_id: beat_4_what_stays_changed
+    title: "Decision 3: Nine days"
+    prompt_markdown: >
+      The old version works. But its model retires in nine days. Anthropic announced that two months
+      ago. The bad version has the newer model. What does the team do this week?
+    context_note: "On the newer model, only one thing is known to be wrong: the amounts."
+    choices:
+      - choice_id: repair_now
+        label: "Repair the newer version, test it, and give it to a few customers before the rest"
+        consequence_markdown: >
+          Tomorrow customers see the old version, and their answers are right. On day four, 1 in 20
+          gets the repaired one. On day eight, everybody has it. **The old version won the time for
+          the repair. It was never a place to stay.**
+        tradeoff_note: "A busy week, but each step is tested, and there is a way back until day nine."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: stay_old
+        label: "Stay on the old version, which customers trust, and plan the repair for next month"
+        consequence_markdown: >
+          Tomorrow nobody sees a problem. On day ten, every request to the old model fails, and every
+          customer reads an error. **A way back works only until its model retires.**
+        tradeoff_note: "A quiet week, and then the whole chat stops on one morning."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: change_id_only
+        label: "Keep the old prompt, which is known to work, and put the newer model ID in today"
+        consequence_markdown: >
+          The old prompt never ran with this model. Maybe the model refuses an old setting with error
+          400. Maybe it only answers differently. **Tomorrow the customers find out, because nobody
+          tested it.**
+        tradeoff_note: "One line of code, and the date is no problem any more. But it's a new, untested version."
+        risk_level: medium
+        next_stage_id: null

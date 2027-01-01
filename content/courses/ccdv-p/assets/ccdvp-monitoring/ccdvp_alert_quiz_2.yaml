@@ -1,0 +1,56 @@
+asset_id: ccdvp_alert_quiz_2
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "Quiz 2: Two rules for an airport's chat"
+check_id: chk_ccdvp_alert_quiz_2
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_3_page_or_ticket
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  The allowed 1,400 in 28 days are 50 a day and 150 in three days. 30 in one hour is a burn rate of
+  14.4, and the misses last about two days. 6 in one hour is a burn rate of 2.9, and they last almost
+  ten days. 160 in three days is a burn rate just above 1. A limit of 400 in three days hides a
+  decline of 100 a day. Ask how many bad answers the goal allows in three days, and how long the
+  misses last at each speed.
+prompt_markdown: >
+  An airport's chat answers 2,500 questions a day. Its goal allows 1,400 bad answers in 28 days.
+  On a normal day, 10 are bad. When the chat breaks, somebody should act at once. A slow decline
+  should become a ticket before it breaks the goal. But nobody should get up for something that can
+  wait for the next day. Which two rules does the team need?
+options:
+  - option_id: opt_e6k2w9
+    label: "Wake somebody at 6 bad answers within one hour"
+  - option_id: opt_u4n7r3
+    label: "Wake somebody at 30 bad answers within one hour"
+  - option_id: opt_a8c5h2
+    label: "Write a ticket at 400 bad answers within three days"
+  - option_id: opt_l3v9p6
+    label: "Write a ticket at 160 bad answers within three days"
+server_only:
+  correct_option_ids:
+    - opt_u4n7r3
+    - opt_l3v9p6
+  per_option_rationales:
+    opt_e6k2w9: "At 6 an hour, the 1,400 misses last almost ten days. That's too fast, but it can wait for the next day. Nobody has to get up."
+    opt_u4n7r3: "At 30 an hour, the 1,400 misses last about two days. That's a broken chat, and it needs a person now."
+    opt_a8c5h2: "The goal allows 150 in three days. With 100 bad answers a day, this rule stays silent, and all 1,400 misses are gone after 14 days."
+    opt_l3v9p6: "The goal allows 150 in three days, and this is just above it. At this speed, the 1,400 misses last almost four weeks, so somebody can look for the cause in the next days."
+  explanation_summary: >
+    Work out how long the allowed misses last at each speed. If they're gone within hours or a few
+    days, somebody has to get up. If they last longer, a ticket is enough. A chat needs both rules.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/develop-tests#define-your-success-criteria"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#best-practices"
+      scope_constraint: standard

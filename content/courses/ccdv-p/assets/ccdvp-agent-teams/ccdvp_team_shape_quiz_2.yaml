@@ -1,0 +1,70 @@
+asset_id: ccdvp_team_shape_quiz_2
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Quiz 2: Dead fish in the lake"
+check_id: chk_ccdvp_team_shape_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_pick_the_shape
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+tutor_notes: >
+  It's too much for one window, no fixed order is asked for, and each finding changes what the
+  others should look for. So the agents have to reach each other during the search. Ask what the
+  agent with the water tests should do when the farmers' lists show something new.
+prompt_markdown: >-
+  A town wants to know why fish die in its lake. There are four kinds of papers: the water tests,
+  the farmers' lists, the weather data and the letters of the boat club. Each kind fills most of a
+  context window. What turns up in one of them changes what to look for in the others. A new spray
+  in a farmer's list, for example, makes one week in the water tests important. Which setup is the
+  best?
+options:
+  - option_id: opt_t4g9k2w7
+    label: "A supervisor that divides the papers and collects a report from each worker"
+  - option_id: opt_m8r3d6x5
+    label: "One agent that reads all the papers itself and plans its own next steps"
+  - option_id: opt_c2v7h5n9
+    label: "A script that starts an agent for each part and tells it the next steps"
+  - option_id: opt_y5b8q4j3
+    label: "A team of agents that divide the papers and write to each other on the way"
+server_only:
+  correct_option_ids:
+    - opt_y5b8q4j3
+  per_option_rationales:
+    opt_t4g9k2w7: >
+      Each worker finishes its papers without the findings of the others. The supervisor hears about
+      the spray only in the reports. Then somebody has to read the water tests again with the new
+      question.
+    opt_m8r3d6x5: >
+      Together, the four kinds of papers are far too much for one window. When the agent comes to
+      the last kind, it has only a short version of the first one.
+    opt_c2v7h5n9: >
+      A script is right when the steps are known. Here, the next question depends on the last
+      finding, so nobody can write the steps down in advance.
+    opt_y5b8q4j3: >
+      The agent with the farmers' lists tells the others about the new spray at once. They can look
+      at that week while they are still reading. The messages cost extra, but here they save a
+      second search.
+  explanation_summary: >
+    Ask when a finding has to reach the others. If it changes their search, it has to reach them
+    during the work, so the agents write to each other. If it only belongs in the final report, a
+    supervisor is simpler.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/agent-teams"
+      scope_constraint: standard

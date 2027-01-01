@@ -1,0 +1,63 @@
+asset_id: ccdvp_small_quiz_3
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Quiz 3: Water in Hall 4"
+check_id: chk_ccdvp_small_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_add_at_the_end
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Ask two questions about each option: what stands after the place that changes, and which chats
+  does the rule reach?
+prompt_markdown: >-
+  A museum's agent plans the tours of the night guards. Each evening, it starts a new chat with
+  the same system prompt. Tonight, it has worked for five hours and still needs every detail of
+  its chat. To save money, each request reads this chat from the cache. At 1 am, a pipe breaks
+  in Hall 4. Until the morning, no tour goes through this hall, whatever a guard writes. From
+  the next night on, all halls are open again. The model accepts `system` messages in the chat.
+  Which change fits best?
+options:
+  - option_id: opt_c8n4t6w3
+    label: "Compact the chat tonight, and add a `system` message after the summary"
+  - option_id: opt_s5k9r2f7
+    label: "Change the system prompt for tonight, and leave all the messages as they are"
+  - option_id: opt_y3b7h8m5
+    label: "Add a `system` message tonight, and change the system prompt for the next nights"
+  - option_id: opt_q6v2j4x9
+    label: "Add a `system` message tonight, and change nothing for the next nights"
+server_only:
+  correct_option_ids:
+    - opt_q6v2j4x9
+  per_option_rationales:
+    opt_c8n4t6w3: >
+      That's right when the window is nearly full. Here, a summary can leave out details
+      that Claude still needs, and the new start has to be saved, too.
+    opt_s5k9r2f7: >
+      Claude would follow it. But the system prompt stands before the chat, so Claude would
+      have to save five hours of chat again.
+    opt_y3b7h8m5: >
+      That's right if the hall stays closed for weeks. But it opens again in the morning,
+      and the plans for the next nights would leave it out.
+    opt_q6v2j4x9: >
+      Nothing before the message changes, so the chat still comes from the cache. Claude
+      takes it for the museum's words, which count more than a guard's wish. The next chat
+      starts without it.
+  explanation_summary: >
+    A rule that arrives in the middle of a run goes to the end, as a `system` message. The
+    cached start stays useful, and the rule counts more than what users write. It reaches just
+    this chat.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mid-conversation-system-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

@@ -1,0 +1,59 @@
+asset_id: ccdvp_contain_quiz_3
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Quiz 3: Garbage on the Wrong Day"
+check_id: chk_ccdvp_contain_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_tell_people
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  Two sentences are known: the start at 7:30 with the streets that are hit, and the right answers
+  for all 40 streets at 8:28. 8:10 is the first complaint, not the start. The import is a guess. The
+  calendar on the website has the same wrong days, so nobody should be sent there. Let the Learner
+  find the line in the log behind each sentence.
+prompt_markdown: >-
+  A town's chat tells people when their garbage is picked up. This is the team's log. It's 8:30, and
+  the first public message goes out. Which two sentences belong in it?
+code_language: text
+code_snippet: |
+  07:30   first wrong day in the traces, just streets in the north
+  08:10   first complaint, from a street in the north
+  08:15   the calendar on the town's website has the same wrong days
+  08:20   the old list of days is live again in the chat
+  08:25   a developer thinks that an import at 7:15 was the fault
+  08:28   the chat names the right day for all 40 streets in the north
+options:
+  - option_id: opt_k9t3b6wv
+    label: "From 8:10 on, our chat gave some wrong days for streets in the north."
+  - option_id: opt_r5x8d2qh
+    label: "From 7:30 on, our chat gave some wrong days for streets in the north."
+  - option_id: opt_m7c4j9ny
+    label: "For all the streets in the north, the chat gives the right days again."
+  - option_id: opt_z2f6p8gs
+    label: "Until our next message at 9:00, please use the calendar on our website."
+  - option_id: opt_w6h1v5kt
+    label: "A faulty import at 7:15 mixed up the days for streets in the north."
+server_only:
+  correct_option_ids:
+    - opt_r5x8d2qh
+    - opt_m7c4j9ny
+  per_option_rationales:
+    opt_k9t3b6wv: "At 8:10, somebody complained for the first time. The chat was wrong before that. If you asked at 7:45, this sentence tells you that your day is right."
+    opt_r5x8d2qh: "You know this from the traces. Everybody can see if they were affected: which streets, and since when."
+    opt_m7c4j9ny: "Somebody asked the chat about all 40 streets after the change, and each day was right. So you know this, and people can use the chat again."
+    opt_z2f6p8gs: "It sounds helpful, but the calendar still has the same wrong days. You would send people from a chat that is right to a page that is wrong."
+    opt_w6h1v5kt: "One developer thinks so, and nobody has checked it. A cause can wait until you know it."
+  explanation_summary: >-
+    A message says what was wrong, since when, and what people can do now. Each sentence needs a line
+    in the log behind it. "Right again" has one here, because somebody tested all 40 streets. What
+    you think stays inside the team until somebody has checked it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+      scope_constraint: standard

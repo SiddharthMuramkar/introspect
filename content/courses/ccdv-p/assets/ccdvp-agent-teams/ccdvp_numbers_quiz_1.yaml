@@ -1,0 +1,70 @@
+asset_id: ccdvp_numbers_quiz_1
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Quiz 1: Lunch for Forty Schools"
+check_id: chk_ccdvp_numbers_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_cost_per_finished_task
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what makes a school leave, and which column of the table counts exactly that. Each wrong design
+  wins somewhere or looks strong: the reviewer design has the most right lunches, the single agent has
+  the cheapest one, and the team is the biggest. One right lunch costs $0.05 with one agent ($8.80 / 176),
+  $0.06 with fixed steps ($10.20 / 170), $0.11 with the reviewer ($20.24 / 184) and $0.20 with the team
+  ($36.00 / 180).
+prompt_markdown: >-
+  A kitchen cooks lunch for 40 schools. Every morning, a program reads the email of each school and
+  works out how many meals it needs. A school leaves the kitchen if this goes wrong once in a week.
+  The kitchen tests four designs with the same 40 schools for five days. All numbers are invented.
+  Which design should it choose?
+code_language: text
+code_snippet: |
+  40 schools, 5 days each   Right lunches   Schools right    Cost of
+                                 (of 200)   on all 5 days   all runs
+  A team of three agents              180              30     $36.00
+  Fixed steps in code                 170              33     $10.20
+  An agent and a reviewer             184              27     $20.24
+  One agent on its own                176              22      $8.80
+options:
+  - option_id: opt_h4m9c2t7
+    label: "A team of three agents"
+  - option_id: opt_p2j7w4n9
+    label: "Fixed steps in code"
+  - option_id: opt_r8x3v6k5
+    label: "An agent and a reviewer"
+  - option_id: opt_d6q5b8z3
+    label: "One agent on its own"
+server_only:
+  correct_option_ids:
+    - opt_p2j7w4n9
+  per_option_rationales:
+    opt_h4m9c2t7: >
+      More of its lunches are right than with fixed steps, 180 to 170. But 10 schools had at least one
+      bad day, not 7. And it's the most expensive design, with $0.20 for one right lunch.
+    opt_p2j7w4n9: >
+      One bad day in a week is enough to lose a school. So count the schools that were right on all five
+      days. With fixed steps, it's 33 of 40, more than with any other design.
+    opt_r8x3v6k5: >
+      It has the most right lunches, 184 of 200. But its 16 mistakes are spread over 13 schools. Each of
+      these schools had at least one bad day, so each of them leaves.
+    opt_d6q5b8z3: >
+      One right lunch costs the least with it, $0.05. But that doesn't bring back the 18 schools that had
+      a bad day.
+  explanation_summary: >
+    When the same customer needs a right answer every time, count the cases that work in every run. An
+    average over single runs hides how many customers had a bad day.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard

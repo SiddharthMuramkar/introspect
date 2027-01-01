@@ -1,0 +1,107 @@
+asset_id: ccdvp_faster_s4_fix_lab
+lesson_id: ccdvp-make-it-faster
+widget_kind: what_if_lab
+title: "24 seconds for one answer"
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  All times are invented. At the start: lookups 12 seconds, reading 6, thinking 3, writing 3, so 24
+  in all. What each change saves: side by side 9 (12 become 3), the cache 4.5 (6 become 1.5),
+  streaming 3 and only for a person who reads along, lower effort about 2. The biggest saving wins,
+  so check in this order: lookups, manual, reader, and lower effort if nothing else is left. The name
+  of the price field never matters. Lower effort needs a test first. Per-message effort is a system
+  message inside messages with an effort level. It is in beta, needs the beta header
+  mid-conversation-output-config-2026-07-01 and works on Claude Opus 5 and later Opus models, Sonnet
+  5.5 and 5.6, Haiku 5.5 and Fable 5.1 and 5.2. On Opus 5.6, a new top-level effort keeps the saved
+  tools and system prompt, but saved messages can be lost. On Opus 5 and earlier, all of it can. Don't
+  name the deciding sentence, and don't say which fact to switch.
+lab:
+  form: change_a_fact
+  first_task: "An airline's app takes 24 seconds for one answer (invented times). Click the sentence that decides which change saves the most."
+  sentences:
+    - id: manual
+      text: "Claude replies three times, reading a 150,000-token manual each time (2s each)."
+      other: "Claude replies three times; the 150,000-token manual is cached (0.5s each)."
+      reply: "True, that's 6 seconds. A cache mark (B) would cut them to 1.5, because other passengers keep the manual saved. But another part is longer."
+    - id: thinking
+      text: "Before it answers, Claude thinks for 3 seconds, or about 1 with a lower effort."
+      reply: "True, and a lower effort (D) would save about 2 seconds. But that's a small part of the 24."
+    - id: lookups
+      text: "Your code runs four lookups one after another, 3 seconds each. None needs the result of another."
+      other: "Your code runs just one lookup. It takes 1 second."
+      decides: true
+      reply: "Half of the 24 seconds are lookups. Side by side (A), they take 3 seconds instead of 12. No other change saves 9 seconds."
+    - id: reader
+      text: "A passenger reads the answer in a chat. It takes 3 seconds to write and appears when it's complete."
+      other: "A program prints the answer on a form. It takes 3 seconds to write, and the form needs all of it."
+      reply: "True, and streaming (C) would show the first words sooner. But they would still come after 21 seconds."
+    - id: field_name
+      text: "The airline's system calls the ticket price `fare`."
+      other: "The airline's system calls the ticket price `price`."
+      reply: "That's just a name in the data. It takes no time."
+  answers:
+    - id: side_by_side
+      text: "Run the lookups side by side"
+      fits: "Independent lookups, one after another, are the longest part."
+    - id: cache_mark
+      text: "Put a cache mark after the manual"
+      fits: "The same long start is read again and again before the first words."
+    - id: stream_answer
+      text: "Stream the answer"
+      fits: "A person waits, and could start to read before the answer is complete."
+    - id: lower_effort
+      text: "Lower the effort, after a test"
+      fits: "The complete answer counts, and thinking is the longest part that you can still cut."
+  results:
+    - when: { lookups: start }
+      best: side_by_side
+      why: "Side by side, the four lookups take 3 seconds instead of 12. That saves 9 seconds, more than any other change."
+    - when: { lookups: other, manual: start }
+      best: cache_mark
+      why: "From the cache, the manual takes 1.5 seconds instead of 6, because other passengers keep it saved. That saves 4.5 seconds, and the answer stays the same."
+    - when: { lookups: other, manual: other, reader: start }
+      best: stream_answer
+      why: "Streaming shows the first words 3 seconds sooner. Lower effort would save about 2, and it could change the answer."
+    - when: { lookups: other, manual: other, reader: other }
+      best: lower_effort
+      why: "A, B and C save nothing here. Lower effort can cut the thinking from 3 seconds to about 1. Keep it only if your tests still pass."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: cache_mark
+      replies:
+        manual: "Now the manual comes from the cache already. The four lookups still take 12 seconds, so A stays the best answer."
+        lookups: "One lookup has no other lookup to run beside. Now the manual is the longest part, and the cache cuts it from 6 seconds to 1.5. So B is best."
+        reader: "The program waits for the four lookups just like a person does, so A stays the best answer."
+        field_name: "The four lookups still take 12 seconds, whatever the field is called. A stays the best answer."
+    - type: trick
+      task: "The airline renames the field from `fare` to `price`. Which answer is best now?"
+      switches: field_name
+      reply: "B stays the best answer. A name in the data takes no time. It would be different if you changed your list of tools: then Claude can't use anything that it saved."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: stream_answer
+      replies:
+        manual: "Now thinking and writing take 3 seconds each. Streaming shows the first words 3 seconds sooner. Lower effort would save about 2, and it could change the answer. So C is best."
+        lookups: "Four lookups run one after another again and take 12 seconds, so A becomes the best answer."
+        reader: "Claude still reads the manual three times before the answer comes, so B stays the best answer."
+        field_name: "The old name is back, and nothing gets faster. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: lower_effort
+      replies:
+        manual: "Claude reads the manual three times again, which takes 6 seconds. B becomes the best answer."
+        lookups: "Four lookups run one after another again and take 12 seconds, so A becomes the best answer."
+        reader: "The program needs the full answer, so streaming saves nothing. Thinking is what you can still cut: D. Set effort inside `messages` where supported so cached prefix text still matches; a top-level change can break the cache."
+        field_name: "The name still takes no time, and a passenger still waits. C stays the best answer."
+  free_task: "Now switch any fact you like."

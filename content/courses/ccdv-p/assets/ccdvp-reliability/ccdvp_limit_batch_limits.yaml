@@ -1,0 +1,57 @@
+asset_id: ccdvp_limit_batch_limits
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "A Million Book Pages (example numbers)"
+check_id: chk_ccdvp_limit_batch_limits
+check_kind: single_choice
+covers_beat_id: beat_3_batch_limits
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The publisher and its counts are made up. 500,000 waiting batch requests is the real limit of the
+  Scale tier, for all batches and models together, and one batch takes at most 100,000. The docs say
+  that processing can slow down with current demand and with your own request volume, and that more
+  requests may then expire. Sending fewer rows at a time follows from that; it isn't a rule on the
+  page. Before they answer, ask what a row needs so that it doesn't expire. Don't say that all
+  batches share one queue.
+prompt_markdown: >-
+  A publisher wants Claude to sort a million book pages by topic. So far, this work ran beside the
+  live chat and made it slow. On Sunday at 8 a.m., the team moves the first half to batches: 500,000
+  rows at once, as many as its queue takes. The live chat is fast again. On Monday at 8 a.m.,
+  380,000 rows are done and 120,000 have expired. What held them back, and what should the team
+  change for the second half?
+options:
+  - option_id: opt_g6w3k8rt
+    label: "The live chat took their tokens. Ask for higher limits for live requests."
+  - option_id: opt_m2x9d5vh
+    label: "Each batch was too big. Send the rows on one day, in 500 small batches."
+  - option_id: opt_q8c4n7jz
+    label: "Too many rows waited at once. Send fewer a day, and plan more days."
+  - option_id: opt_y3p6t9bf
+    label: "Those pages had mistakes in them. Correct them before you send them again."
+server_only:
+  correct_option_ids:
+    - opt_q8c4n7jz
+  per_option_rationales:
+    opt_g6w3k8rt: "The batch and the chat have separate limits. That's why the chat got fast. Higher live limits would help the chat, but the rows would wait just as long."
+    opt_m2x9d5vh: "The docs do say that a big batch can take longer. But all batches of a company share one queue. In 500 small batches, 500,000 rows would still wait at the same time."
+    opt_q8c4n7jz: "A row expires if it isn't done within 24 hours. The docs say that high demand and your own volume can slow your batches down. You can't change the demand, but you can send fewer rows at a time. Then each one has a better chance to be done in time. The work takes more days, so it must start earlier."
+    opt_y3p6t9bf: "An expired row never reached Claude. Its time just ran out. A row with a mistake in the request gets another type: `errored`."
+  explanation_summary: >
+    Batches take work away from the live limits, but they have a limit of their own: the rows that
+    wait in the queue. So plan two things: how many rows wait at the same time, and how many days
+    the whole job needs.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#batch-limitations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#message-batches-api"
+      scope_constraint: standard

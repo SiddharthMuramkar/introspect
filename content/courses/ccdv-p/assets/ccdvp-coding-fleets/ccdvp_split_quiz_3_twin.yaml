@@ -1,0 +1,55 @@
+asset_id: ccdvp_split_quiz_3_twin
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 3, again: 14 agents stop before lunch"
+check_id: chk_ccdvp_split_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_one_run_or_all
+twin_of_asset_id: ccdvp_split_quiz_3
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-projects"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The agents share something else than in the first question: no file, but the connections of one
+  test database. 20 agents need up to 200, and there are 50. Ask what happens after one agent has
+  run well and all the others start again.
+prompt_markdown: >-
+  20 agents build pages for a city map, one page each. Each agent works in its own worktree and in
+  files of its own. By noon, 6 pages are merged, and 14 agents have stopped. All 14 report that the
+  test database has no free connection. All agents must use this one database. It allows 50
+  connections, one agent needs up to 10, and you can't raise the limit. Tomorrow, 40 more pages
+  follow. What do you do?
+options:
+  - option_id: opt_d4x9f2wj
+    label: "Cut the work again, so that no two agents change the same file"
+  - option_id: opt_i2r6n4hv
+    label: "Repair the shared setup once and try one agent, then start the rest"
+  - option_id: opt_o7b5k8ty
+    label: "Run five agents at the same time, and start the next five later"
+  - option_id: opt_w8q3s5zc
+    label: "Let each agent bring in the new `main` after every merge"
+server_only:
+  correct_option_ids:
+    - opt_o7b5k8ty
+  per_option_rationales:
+    opt_d4x9f2wj: "Each agent has its own files already, so the work was cut well. The agents stopped because of the database."
+    opt_i2r6n4hv: "The setup has no gap. One agent alone runs well, but when the rest start, the 50 connections are full again."
+    opt_o7b5k8ty: "Five agents need at most 50 connections, and the database has 50. All agents share this limit, so fewer may run at the same time."
+    opt_w8q3s5zc: "That helps when branches drift apart. Here no branch has a conflict, and a newer `main` doesn't bring more connections."
+  explanation_summary: >-
+    When many agents stop in the same way, look for the one thing that they share. Here it is a
+    limit that you can't raise, not a file and not a gap in the setup. So run only as many agents
+    at the same time as the limit allows.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+      scope_constraint: standard

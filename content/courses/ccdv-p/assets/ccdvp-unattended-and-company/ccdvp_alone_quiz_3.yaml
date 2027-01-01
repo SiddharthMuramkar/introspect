@@ -1,0 +1,65 @@
+asset_id: ccdvp_alone_quiz_3
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Quiz 3: Two bad nights at a weather station"
+check_id: chk_ccdvp_alone_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_who_gets_called
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >
+  Two nights, two kinds of ending. On Monday, no run started, so nothing inside a run could report
+  it. On Tuesday, Claude ended its turn normally, so the exit code is 0 and there is no API error.
+  The old page stayed online, so it looked fine from outside. Ask for each addition on which of
+  the two nights it would have run at all, and what it would have seen.
+prompt_markdown: >-
+  Every night at two, a server of a weather station starts `claude -p`. Claude writes tomorrow's
+  weather and the date on a page. On Monday, the server was down, so there was no run and no log.
+  On Tuesday, there was a log, and the run ended without an error. Claude wrote, "I'm finished,"
+  but the page still had the old date. The website is on another server, so it showed the old page
+  both times. Nobody heard about either night. Each addition below sends a message when it finds a
+  problem. Which two would have reported one of these nights each?
+options:
+  - option_id: opt_h6x9c2t4
+    label: "A `StopFailure` hook that sends the error text"
+  - option_id: opt_m8w3k5r2
+    label: "A `Stop` hook that reads the date on the page"
+  - option_id: opt_p2v7n4d9
+    label: "A job elsewhere that checks if the page opens"
+  - option_id: opt_y5j3b8q6
+    label: "A job elsewhere that waits for each night's log"
+server_only:
+  correct_option_ids:
+    - opt_m8w3k5r2
+    - opt_y5j3b8q6
+  per_option_rationales:
+    opt_h6x9c2t4: >
+      Claude Code runs this hook after an API error. On Monday there was no run, and on
+      Tuesday there was no error.
+    opt_m8w3k5r2: >
+      On Tuesday, Claude ended its turn normally, so this hook runs. It finds the old date and
+      sends a message.
+    opt_p2v7n4d9: >
+      The old page opened on both nights, so this job finds no problem. It's right when the
+      website itself may be down.
+    opt_y5j3b8q6: >
+      It doesn't need the server that was down. On Monday, no log came, so this job sends a
+      message. On Tuesday, there was a log.
+  explanation_summary: >
+    Go through the endings one by one. A run that never started can only be noticed from
+    outside. And a run without an error can still have done nothing, so look at the result.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#stop"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#stopfailure-input"
+      scope_constraint: standard

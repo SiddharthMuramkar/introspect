@@ -1,0 +1,69 @@
+asset_id: ccdvp_worker_call_quiz_3
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Quiz 3: A truck for a giraffe"
+check_id: chk_ccdvp_worker_call_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_survive_the_wait
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  All four changes are good ideas. Go through the plan line by line and mark which of them it
+  already has. Then ask what the nightly restart does to the open question, and what the truck
+  costs when the yes arrives.
+prompt_markdown: >-
+  A zoo moves a giraffe. One worker calls `book_truck`, and the director has to say yes to the
+  price. The price is a new one every day. This is the plan. The app waits in `canUseTool` for her
+  answer, and the other workers prepare papers and food. After her yes, `book_truck` books at the
+  price of that day. If she hasn't answered after two days, her deputy is asked. The zoo's servers
+  restart every night. Which two changes does this plan need?
+options:
+  - option_id: opt_s7w3k9d5
+    label: "Ask a second person when the first one doesn't answer in time"
+  - option_id: opt_y4m8c2p6
+    label: "Save the open request and its session ID in the database"
+  - option_id: opt_a6t5z7q9
+    label: "Let the other workers go on while this call waits"
+  - option_id: opt_e3h9v4n8
+    label: "Compare the price with the one that she saw before you book"
+server_only:
+  correct_option_ids:
+    - opt_y4m8c2p6
+    - opt_e3h9v4n8
+  per_option_rationales:
+    opt_s7w3k9d5: >
+      The plan already does that: after two days, the deputy gets the question.
+    opt_y4m8c2p6: >
+      The first restart ends the app, and the question that waits in `canUseTool` is gone.
+      With a saved request, `defer` and a session of its own for this worker, the app can go on after
+      a restart.
+    opt_a6t5z7q9: >
+      They already go on. They prepare papers and food while the truck waits for a yes.
+    opt_e3h9v4n8: >
+      The director says yes to Monday's price. On Wednesday, the truck can cost much more, and
+      nobody has approved that. If the price is different, ask her again.
+  explanation_summary: >
+    A long wait has four risks: others stand still, a restart wipes out the request, the values
+    change, and nobody answers. Check a plan for each of them. This one has no answer to the
+    restart and to the new price.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/user-input#detect-when-claude-needs-input"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#defer-a-tool-call-for-later"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"
+      scope_constraint: standard

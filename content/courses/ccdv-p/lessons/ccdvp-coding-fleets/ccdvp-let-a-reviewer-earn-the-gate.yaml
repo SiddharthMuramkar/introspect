@@ -1,0 +1,249 @@
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+topic_id: ccdvp-coding-fleets
+title: "Verification bottlenecks, shadow mode, calibration and merge gates for AI code review"
+learner_title: "Let an AI reviewer earn the right to block"
+slug: ccdvp-let-a-reviewer-earn-the-gate
+display_order: 3
+is_lab: false
+learning_goal: >
+  Put tests, a fresh AI reviewer and people in the right places when agents write code faster than
+  people can read it, run a new reviewer in shadow mode, count what it caught, missed and wrongly
+  reported for each kind of bug, and let it block merges only where it did well.
+summary: >
+  Covers the verification bottleneck and what each check can see, shadow mode with saved verdicts,
+  calibration against bugs from reviews and from production, merge gating for one kind of bug,
+  missing verdicts with a break-glass rule, independent human approval and what to do after the
+  reviewer changes.
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropic-secures-its-ai-native-software-development-lifecycle"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/code-review"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-pull-requests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_reviewer_checking_is_slow
+  - ccdvp_reviewer_watch_first
+  - ccdvp_reviewer_count_misses
+  - ccdvp_reviewer_block_where_good
+
+quiz_asset_ids:
+  - ccdvp_reviewer_quiz_1
+  - ccdvp_reviewer_quiz_2
+  - ccdvp_reviewer_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_checking_is_slow
+    title: "Verification bottleneck and layered checks"
+    target_concept: >
+      When agents write changes faster than people can read them, checking is the slow part. Teams
+      then approve without reading or build up weeks of waiting changes. Layer the checks, because
+      each one sees other bugs: tests first, then an AI reviewer in a new session, then people's
+      full attention where a mistake costs most. No findings never proves that a change has no
+      bugs.
+    exam_traps:
+      - "Letting the session that wrote the code be its only reviewer"
+      - "Merging whenever the tests and an untested AI reviewer report nothing"
+      - "Spreading people's time evenly over all changes"
+    check_goal: >
+      Learner picks the two steps that shorten the queue and still catch most bugs, and sees which
+      check finds which kind of bug. Don't name the right steps before they answer.
+    asset_ids:
+      - ccdvp_reviewer_checking_is_slow
+    pinned_source_refs:
+      - "claude-code/code-review#code-review"
+      - "claude-code/code-review-pull-requests#read-the-result-from-a-script"
+    learner:
+      title: "When checking is the slow part"
+      explain: |
+        A tour company sells its trips through a Laravel app. Its coding agents now write changes faster than the team can read them. This is the **verification bottleneck**: writing is fast, and checking is slow.
+
+        Some teams then approve changes without really reading them. Others read every line, and changes wait for weeks.
+
+        A better plan starts with a question: what can each check see?
+
+        - **Tests** run the code. But they only notice what somebody wrote a test for.
+        - An **AI reviewer** reads the change and the code around it. It can find a bug that has no test.
+        - **People** know what a mistake would cost the company. But they have the least time.
+      try_it: "Ask about each idea: does it save reading time, and which bugs could get through? Pick two, and click **Check answer**."
+      opener: "Imagine that you join this team on Monday, and 240 changes are waiting. What would you do first?"
+      starters:
+        - "How do I find out where my team waits longest?"
+        - "Can an AI reviewer run the code too?"
+        - "How does Anthropic check so many changes?"
+
+  - beat_id: beat_2_watch_first
+    title: "Shadow mode with saved verdicts"
+    target_concept: >
+      In shadow mode, a new reviewer gives its verdicts on real changes, and nothing depends on
+      them. People go on reviewing everything, and both verdicts are saved. If people decide before
+      they see its verdict, the count also shows what the reviewer missed. Claude Approvals calls
+      this observe mode. A policy file without a mode line is enforced.
+    exam_traps:
+      - "Letting people skip the changes that the new reviewer calls fine, so that nobody sees its misses"
+      - "Trusting a count from people who read its comments before they checked the change"
+      - "Leaving out the mode line and thinking that the policy only watches"
+    check_goal: >
+      Learner finds the plan after which the team can say what the reviewer finds and what it
+      misses. Don't list the conditions of a good month before they answer.
+    asset_ids:
+      - ccdvp_reviewer_watch_first
+    pinned_source_refs:
+      - "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
+      - "claude-code/approvals-setup#switch-from-observe-mode-to-enforcement"
+    learner:
+      title: "Let it watch before it decides"
+      explain: |
+        The tour company has a new AI reviewer. For each change, it says "bug" or "fine". That's its **verdict**. But nobody knows yet how often it's right.
+
+        In **shadow mode**, a reviewer gives its verdicts on real changes, and nothing depends on them. Some tools have a setting for this. *Claude Approvals* (beta) checks a pull request against your rules for who must approve it. With this line in its file, it only shows what it would decide:
+
+        ```yaml
+        # .claude/approvals.yml
+        mode: observe
+        ```
+
+        Careful: without the line, it can block merges at once.
+
+        But a month of watching can also teach you nothing. At the end, the boss will ask one thing: how good is our reviewer?
+      try_it: "For each plan, imagine the last day of the month. What could you tell the boss? Pick one plan, and click **Check answer**."
+      opener: "How do you find out if a new colleague reviews code well? What would you do in the first month?"
+      starters:
+        - "When can shadow mode end?"
+        - "Does Claude Approvals cost money while it only watches?"
+        - "Can I test a reviewer on old pull requests?"
+
+  - beat_id: beat_3_count_misses
+    title: "Calibration for each kind of bug, with bugs from production"
+    target_concept: >
+      Most changes have no bug, so high agreement says little. Count caught bugs, missed bugs and
+      false alarms for each kind of bug, because a total can hide a weak kind. Count the bugs that
+      came out after the merge too. People miss bugs as well, so their comments alone make a weak
+      reviewer look good and call some of its real finds false alarms.
+    exam_traps:
+      - "Reading 96% agreement as proof that the reviewer finds bugs"
+      - "Taking people's review comments as the full list of real bugs"
+      - "Giving the reviewer a gate for all bugs because its total looks good"
+    check_goal: >
+      Learner finds the report that shows the weak kind of bug and the gate that fits it. Don't
+      name a setting, and don't say that people miss bugs too, before they have run it.
+    asset_ids:
+      - ccdvp_reviewer_count_misses
+    pinned_source_refs:
+      - "claude-dev/our-prs-doubled-every-45-days#identifying-safe-changes-by-looking-at-outcomes"
+    learner:
+      title: "Count what it missed"
+      explain: |
+        Two months later, the tour company compares the 400 verdicts of that first month with the real bugs. This is **calibration against human review**. Three results matter:
+
+        - The reviewer **caught** a bug.
+        - It **missed** a bug: it said "fine", but there was one.
+        - It raised a **false alarm**: it said "bug", but there was none.
+
+        The company looks for two kinds of bugs: missing login checks and wrong prices. No change had more than one bug.
+
+        You write the report for the boss. Then you decide where the reviewer may block a merge. Elsewhere, it only watches, and people decide as before. Assume that next month brings the same numbers. (They're made up.)
+      try_it: "Pick your guess and click **Run**. Read the three results. Then change one setting at a time, until all three go right."
+      opener: "You have 400 saved verdicts. Which number would you show the boss first, and what could it hide?"
+      starters:
+        - "How many bugs do I need for a fair count?"
+        - "Which is worse: a missed bug or a false alarm?"
+        - "What if people and the reviewer don't agree?"
+
+  - beat_id: beat_4_block_where_good
+    title: "Merge gating and human oversight design"
+    target_concept: >
+      Set the bar before you count, and open the gate only for the kind of bug that reached it. A
+      missing verdict stops the merge, and named people can open the gate by hand with a written
+      reason. Payments and logins keep a person who didn't write the change, whatever its text
+      says, and people read a part of the rest anyway. A new model, new rules or bugs that got
+      through send the reviewer back to comments until it reaches the bar again.
+    exam_traps:
+      - "Reading a missing verdict as zero findings"
+      - "Believing an approval that stands only in the text of the change"
+      - "Keeping the gate after the reviewer's model has changed"
+    check_goal: >
+      Learner makes three decisions about the gate and sees what each one leads to. Don't name the
+      safe choice before they decide.
+    asset_ids:
+      - ccdvp_reviewer_block_where_good
+    pinned_source_refs:
+      - "claude-code/code-review#code-review"
+      - "claude-code/code-review-pull-requests#read-the-result-from-a-script"
+      - "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
+      - "claude-code/approvals-setup#switch-from-observe-mode-to-enforcement"
+    learner:
+      title: "Let it block where it did well"
+      explain: |
+        You know **merge gating** from the last Lesson: a change can't be merged until the check has passed. But you don't have to give the reviewer a gate for everything. You can open it for one kind of bug. For the rest, it only comments.
+
+        Set the bar *before* you count. Otherwise, you'll find a reason why 12 of 20 is enough. The tour company had set this bar: catch at least 17 of 20 bugs, and at most 2 in 10 alarms may be false. The reviewer reached it for logins. For prices, it needs better review rules first.
+
+        A gate needs people too. Who must read a change, and who can stop the reviewer? That's **human oversight design**.
+      try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what happens next."
+      opener: "The gate goes live today, and tomorrow you leave for two weeks. What could go wrong while you're away?"
+      starters:
+        - "How do I make a check required in GitHub?"
+        - "What is a good bar for a reviewer?"
+        - "What if the reviewer blocks a good change?"
+
+checked_facts:
+  - id: no_findings_or_no_result_is_no_proof
+    wrong_belief: "A review without findings proves that a change has no bugs, and a missing result counts as zero findings."
+    fact: "A review with no findings doesn't mean that the code is free of errors or secure, and when the line with Code Review's counts is missing, a script must not read that as zero findings."
+    sources:
+      - "claude-code/code-review#code-review"
+      - "claude-code/code-review-pull-requests#read-the-result-from-a-script"
+    official_url: "https://code.claude.com/docs/en/code-review"
+    steps:
+      - beat_1_checking_is_slow
+      - beat_4_block_where_good
+  - id: shadow_mode_first_and_test_again
+    wrong_belief: "A good AI reviewer can block merges from its first day, keeps that right after a model change, and a Claude Approvals file only watches until you turn it on."
+    fact: "Anthropic starts new AI reviewers in shadow mode and advises running the eval set again after a new rule, skill or model, and a Claude Approvals file only watches while it says `mode: observe`, because a file with no mode line is enforced."
+    sources:
+      - "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
+      - "claude-code/approvals-setup#switch-from-observe-mode-to-enforcement"
+    official_url: "https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    steps:
+      - beat_2_watch_first
+      - beat_4_block_where_good
+  - id: count_outcomes_not_only_comments
+    wrong_belief: "An AI reviewer that agrees with people's review comments finds the bugs that matter."
+    fact: "Anthropic found that review comments can be subjective and inconsistent, which makes it hard to build a test on them, so it collected outcomes instead, such as incidents, reverts and changes that repaired an earlier change."
+    sources:
+      - "claude-dev/our-prs-doubled-every-45-days#identifying-safe-changes-by-looking-at-outcomes"
+    official_url: "https://claude.dev/blog/our-prs-doubled-every-45-days/"
+    steps:
+      - beat_3_count_misses

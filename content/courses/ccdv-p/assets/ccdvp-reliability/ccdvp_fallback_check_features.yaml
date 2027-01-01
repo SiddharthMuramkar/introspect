@@ -1,0 +1,67 @@
+asset_id: ccdvp_fallback_check_features
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Quick check: A Travel App's Second Platform"
+check_id: chk_ccdvp_fallback_check_features
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_3_check_features
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. Two lines of the request need something that Bedrock doesn't have: the file ID
+  points to a file stored at Anthropic, and the web search runs at Anthropic. The cache mark and the
+  text work there. Let the Learner go through the request line by line and ask where the work happens.
+  Don't connect a line to a missing feature before they answer. The app already handles the address,
+  the login and the model ID. Bedrock accepts a PDF as base64 inside the request, not as a link.
+prompt_markdown: >-
+  A travel app sends this request to Claude's API. In an outage, it will call Claude on Amazon
+  Bedrock. The code for the other address, login and model ID is ready. Bedrock has no Files API,
+  no batches, no MCP connector and no tools that run at Anthropic. Which two changes does the request
+  need there?
+code_language: json
+code_snippet: |
+  {
+    "model": "claude-opus-5-5",
+    "max_tokens": 2000,
+    "system": [{ "type": "text", "text": "You help travelers...",
+      "cache_control": { "type": "ephemeral" } }],
+    "tools": [{ "type": "web_search_20250305", "name": "web_search" }],
+    "messages": [{ "role": "user", "content": [
+      { "type": "document", "source": { "type": "file", "file_id": "file_81" } },
+      { "type": "text", "text": "Is there a strike on my travel day?" }] }]
+  }
+options:
+  - option_id: opt_b6v2m8qk
+    label: "Remove the cache mark, and send the fixed text in full"
+  - option_id: opt_t9h4c7wx
+    label: "Put the PDF itself into the request, in place of its ID"
+  - option_id: opt_j3n8z5rf
+    label: "Add `fallbacks`, so that the API replaces what is missing"
+  - option_id: opt_y7d2k6gp
+    label: "Search the web with a tool that the app's own code runs"
+server_only:
+  correct_option_ids:
+    - opt_t9h4c7wx
+    - opt_y7d2k6gp
+  per_option_rationales:
+    opt_b6v2m8qk: "Prompt caching works on Bedrock. Without the mark, you would pay the full price for the fixed text each time."
+    opt_t9h4c7wx: "The ID belongs to a file that is stored at Anthropic. Bedrock can't open it. As base64 inside the request, the PDF travels with it."
+    opt_j3n8z5rf: "That setting names other models for a declined request. It doesn't add features, and Bedrock doesn't have it."
+    opt_y7d2k6gp: "This web search runs at Anthropic, so it's missing on Bedrock. Your own tools work there, because your code does the search and sends back the result."
+  explanation_summary: >
+    Ask for each line of the request where the work happens. A file ID and a web search need
+    Anthropic's computers. A cache mark and your own tools work on Bedrock too. Keep this second form
+    of the request ready and test it. The same request with a new address would fail on the day when
+    you need it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/claude-in-amazon-bedrock#features-not-supported"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/claude-in-amazon-bedrock#supported-feature-highlights"
+      scope_constraint: standard

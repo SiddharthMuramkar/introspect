@@ -1,0 +1,59 @@
+asset_id: ccdvp_reviewer_watch_first
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Quick check: Four plans for the first month"
+check_id: chk_ccdvp_reviewer_watch_first
+check_kind: single_choice
+covers_beat_id: beat_2_watch_first
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropic-secures-its-ai-native-software-development-lifecycle"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-setup"
+    scope_constraint: standard
+tutor_notes: >
+  In shadow mode, nothing depends on the reviewer, people look at every change, and both verdicts
+  are saved. The best plan adds one thing: people decide before they see its verdict, so the count is
+  cleaner. Shadow mode doesn't need that: Anthropic's own new reviewers post comments that a person
+  approves. But such comments don't show well what people would have found on their own. The most
+  tempting wrong plan lets people skip what the reviewer calls fine: then its false alarms show, and
+  its misses never do. Let the Learner say for each plan what the team could count at the end. Don't
+  list these points before they answer.
+prompt_markdown: >-
+  The tour company plans the reviewer's first month. About 400 changes will come in. At the end, the
+  team wants to know how many bugs the reviewer finds and how many it misses. Which plan shows
+  this best?
+options:
+  - option_id: opt_k8d3w6rn
+    label: "People check the changes where it says \"bug\", skip the others, and save the results"
+  - option_id: opt_v2m7j4hc
+    label: "It approves small changes, and people check the large ones and save its mistakes"
+  - option_id: opt_g9t5x3qb
+    label: "People check each change as they do now, and see its saved verdicts only afterwards"
+  - option_id: opt_n6z8f2yk
+    label: "It comments on each change first, then people read its comments and check the change"
+server_only:
+  correct_option_ids:
+    - opt_g9t5x3qb
+  per_option_rationales:
+    opt_k8d3w6rn: "This saves the most time, and you learn how many alarms were false. But nobody looks at the changes that it called fine. So you never see the bugs that it missed."
+    opt_v2m7j4hc: "Nobody checks the small changes. If it misses a bug there, a customer finds it. And it decides from the first day, before anybody has tested it."
+    opt_g9t5x3qb: "Now each change has two verdicts. People decided without the reviewer's one, and both are saved. So you can compare them. And if the reviewer is bad, it does no harm. The price is time: in this month, the team needs help to check everything."
+    opt_n6z8f2yk: "This is shadow mode too: it blocks nothing, and its comments may help. But people who read its comments first tend to follow them. A bug that it missed is then easily missed twice, and your count looks too good."
+  explanation_summary: >-
+    In shadow mode, nothing depends on the reviewer, people check each change, and both verdicts are
+    saved. If people decide before they see its verdict, the count also shows the bugs that the
+    reviewer missed. It saves no time in this month. But then you know how good your reviewer is.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-articles/how-anthropic-secures-its-ai-native-software-development-lifecycle#governance"
+      scope_constraint: standard

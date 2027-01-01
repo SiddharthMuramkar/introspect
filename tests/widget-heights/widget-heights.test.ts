@@ -350,6 +350,7 @@ describe('Ticket #210: per-course widget-heights merging, CLI --exam forwarding,
       'ccar-f',
       'ccdv-f',
       'ccar-p',
+      'ccdv-p',
       'demo-f',
     ]);
 
@@ -366,7 +367,7 @@ describe('Ticket #210: per-course widget-heights merging, CLI --exam forwarding,
     const updateAllOpts = parseWidgetHeightsCliArgs(['node', 'script', '--mode', 'update'], devEnv);
     const updateAllPlan = resolveWidgetHeightsRunPlan(updateAllOpts, devEnv);
     expect(updateAllPlan.childEnv.WIDGET_HEIGHTS_EXCLUDE_TEST_ONLY).toBe('1');
-    expect(updateAllPlan.courses.map((c) => c.examCode)).toEqual(['ccar-f', 'ccdv-f', 'ccar-p']);
+    expect(updateAllPlan.courses.map((c) => c.examCode)).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p']);
 
     // Explicit --mode update --exam demo-f fails closed
     const updateDemoOpts = parseWidgetHeightsCliArgs(
@@ -386,7 +387,7 @@ describe('Ticket #210: per-course widget-heights merging, CLI --exam forwarding,
       const prodPlan = resolveWidgetHeightsRunPlan(checkAllOpts, lockedEnv);
       expect(prodPlan.testAdaptersEnabled).toBe(false);
       expect(prodPlan.childEnv.INTROSPECT_TEST_ADAPTERS).toBeUndefined();
-      expect(prodPlan.courses.map((c) => c.examCode)).toEqual(['ccar-f', 'ccdv-f', 'ccar-p']);
+      expect(prodPlan.courses.map((c) => c.examCode)).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p']);
       expect(() => resolveWidgetHeightsRunPlan(checkDemoOpts, lockedEnv)).toThrow(
         /Unknown or unregistered sweep exam code/
       );

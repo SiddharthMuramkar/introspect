@@ -3,21 +3,115 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccdv-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  - lesson_id: topic-5-3-lesson-1
+    topic_id: ccdvp-evaluation
+    display_order: 2
+    skills:
+      - ccdvp-evaluation-system-design
+      - ccdvp-llm-as-judge-engineering
+      - ccdvp-online-quality-measurement
+      - ccdvp-runtime-guardrail-systems
+    sentences:
+      - step: beat_1_uncalibrated_confidence_trap
+        home_says: "Matching scores to real accuracy is **calibration**."
+        this_exam_says: "Matching scores to real accuracy is one kind of **calibration**."
+      - step: beat_3_stratified_human_sampling
+        home_says: "That routine slice tracks ongoing error rates and catches new kinds of mistakes, even when the model sounds sure."
+        this_exam_says: "That routine slice tracks ongoing error rates inside the routine group and catches new kinds of mistakes, even when the model sounds sure; combine group rates by their true traffic shares for an overall rate."
+      - step: beat_4_targeted_audit_queues
+        home_says: "Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through."
+        this_exam_says: "Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through, except on high-stakes paths where policy always requires a person."
+      - step: beat_4_targeted_audit_queues
+        home_says: "If a county redesigns its property deed form, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples whenever accuracy shifts."
+        this_exam_says: "If a county redesigns its property deed form, a provider serving update shifts outputs under the same model ID, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples before a planned prompt or model change, and whenever accuracy shifts."
+
+  - lesson_id: ccarp-check-the-judge
+    topic_id: ccdvp-evaluation
+    display_order: 3
+    skills:
+      - ccdvp-llm-as-judge-engineering
+    sentences:
+      - step: beat_1_blind_human_labels
+        home_says: "Before you trust its marks, compare them with marks from people, called **human labels**."
+        this_exam_says: "Before you trust its marks, compare them with marks from people, called **human labels**. That's **calibration** too."
+      - step: beat_1_blind_human_labels
+        home_says: "A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*."
+        this_exam_says: "How well two markers agree is **inter-rater reliability**. *Cohen's kappa* measures it with luck taken away, called **chance-corrected agreement**."
+      - step: beat_2_three_unfair_habits
+        home_says: "- **Position bias**: the judge prefers an answer because of its place, often the first one."
+        this_exam_says: "- **Position bias**, also called **position effect**: the judge prefers an answer because of its place, often the first one."
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  - lesson_id: topic-5-3-lesson-2
+    topic_id: ccdvp-releases-and-search
+    display_order: 3
+    skills:
+      - ccdvp-retrieval-and-knowledge-grounding-at-scale
+      - ccdvp-context-and-memory-architecture
+      - ccdvp-multi-agent-orchestration
+    sentences:
+      - step: beat_1_claim_level_attribution
+        home_says: "In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim."
+        this_exam_says: "In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations to the claims that Claude took from a document."
+      - step: beat_4_provenance_across_subagents
+        home_says: "pass structured records between agents, and send the source documents in the separate citations request."
+        this_exam_says: "pass structured records between agents, and when you want built-in citations, send the sources in a separate request."
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  - lesson_id: topic-5-2-lesson-2
+    topic_id: ccdvp-agent-teams
+    display_order: 2
+    skills:
+      - ccdvp-multi-agent-orchestration
+      - ccdvp-complex-failure-diagnosis
+      - ccdvp-durable-execution-and-state-management
+      - ccdvp-incident-response-and-learning-loops
+      - ccdvp-parallel-agent-orchestration-for-engineering-work
+    sentences:
+      - step: beat_2_empty_vs_error
+        home_says: "Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`."
+        this_exam_says: "Temporary errors such as **HTTP 503**, **529** (overloaded), and **429** (rate or ramp limit) usually clear shortly, so mark them `isRetryable: true`. A 429 from an exhausted budget doesn't."
+      - step: beat_3_preserving_partial_successes
+        home_says: "The exam guide says subagents keep the window from filling up. Today most models hold 1M tokens, and subagents cost extra."
+        this_exam_says: "Subagents keep long search results out of the main window. But most models hold 1M tokens today, and subagents cost extra."
+      - step: beat_3_preserving_partial_successes
+        home_says: "Because the Messages API keeps nothing by itself (the Agent SDK saves sessions, by default only on that computer), durable runs write findings to files with a **manifest** — a file your program writes and loads: who has finished and where the findings are."
+        this_exam_says: "Because the Messages API keeps no conversation history between requests (the Agent SDK saves sessions, by default only on that computer), durable runs write findings to files with a **manifest** — a file your program writes and loads: who has finished and where the findings are."
+      - step: beat_3_preserving_partial_successes
+        field: target_concept
+        home_says: "Note the current-docs update: while the exam guide says subagents keep the window from filling up, today most models hold 1M tokens and subagents cost extra."
+        this_exam_says: "Subagents keep long search results out of the main window, but most models hold 1M tokens today and subagents cost extra."
+      - fact: one_failed_subagent_does_not_cancel_the_rest
+        this_exam_says: "After capped retries on a temporary error, keep finished peers' results and name what is missing; because the Messages API keeps no conversation history between requests (and the Agent SDK saves sessions only on that computer by default), write findings to files with a manifest and summarize them in the next group's brief."
+  - lesson_id: ccarp-check-a-team-of-agents
+    topic_id: ccdvp-agent-teams
+    display_order: 3
+    skills:
+      - ccdvp-multi-agent-orchestration
+    sentences:
+      - step: beat_1_read_the_plan
+        home_says: "The **orchestrator** hands out the work and puts the results together. If Claude does that, you also know it as the *coordinator*."
+        this_exam_says: "The supervisor hands out the work and puts the results together. The plan below says *orchestrator*, and you also know the name *coordinator*."
+      - step: beat_1_read_the_plan
+        home_says: "The line where one job ends and the next one begins is the **task boundary**."
+        this_exam_says: "It has to be clear where one job ends and the next begins: that line is the task boundary."
+      - step: beat_3_what_the_record_tells
+        home_says: "Being able to see afterwards what each part did is called **observability**."
+        this_exam_says: "You already know traces and spans from Topic 1. Here, several agents share one run. Being able to see afterwards what each part did is called observability."
+      - step: beat_4_replace_silent_worker
+        home_says: "Going on after a failure without losing or repeating work is called **error recovery**."
+        this_exam_says: "Now the team has to go on without losing or repeating work."
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
@@ -33,6 +127,26 @@ shared_lessons: []
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # 3.4.2: how an AI review runs in CI, severity levels, and review rules from the main branch
+  - lesson_id: topic-3-4-lesson-2
+    topic_id: ccdvp-coding-fleets
+    display_order: 2
+    skills:
+      - ccdvp-verification-and-ai-code-review-operations
+    sentences:
+      # This guide names neither CLAUDE.md nor REVIEW.md.
+      - step: beat_1_review_md_purpose
+        home_says: 'The exam guide puts review rules for a CI job in `CLAUDE.md`. Today `claude -p` loads that file,'
+        this_exam_says: 'Review rules for a CI job can also stand in `CLAUDE.md`: `claude -p` loads that file,'
+      # Here a reviewer blocks merges only after it has been checked in shadow mode.
+      - step: beat_2_severity_and_scope_boundaries
+        home_says: 'The last line of its Details text holds counts like `{"nit":1,"normal":2,"pre_existing":0}` (`normal` means Important), so CI fails when `normal` is above zero.'
+        this_exam_says: 'The last line of its Details text holds counts like `{"nit":1,"normal":2,"pre_existing":0}` (`normal` means Important), so once the reviewer is verified against human reviews in shadow mode, CI can fail when `normal` is above zero.'
+      - fact: where_ci_review_rules_go
+        this_exam_says: 'Review rules for a CI job can stand in CLAUDE.md, because claude -p loads CLAUDE.md unless --bare is set and reads REVIEW.md only if the prompt names it or runs /code-review, while Anthropic''s managed Code Review reads REVIEW.md from the default or base branch, never from the PR''s unmerged edits.'
+      # Same content as at home, in one sentence, because each checked fact is one sentence.
+      - fact: missing_count_line_and_list_output
+        this_exam_says: 'If Code Review''s line of counts is missing, there is no verdict, not zero; in a claude -p review job, plain text puts findings into one comment and gives CI no count to stop the merge, while a structured list with file, line, severity, and message lets CI comment on each line and gate the merge.'
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)

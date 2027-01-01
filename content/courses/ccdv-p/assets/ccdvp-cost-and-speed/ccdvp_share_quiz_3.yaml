@@ -1,0 +1,55 @@
+asset_id: ccdvp_share_quiz_3
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Quiz 3: $200 for each school"
+check_id: chk_ccdvp_share_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_stop_at_budget
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+tutor_notes: >
+  $2 are left. If each call reserves its highest cost of $0.50, 4 calls fit. The usual cost of $0.25
+  gives 8 calls, and the input alone gives 20. If the app adds each cost after the answer, all 30
+  start. The 8 calls are the tempting wrong answer, because they fit at the usual cost. Ask what the
+  app knows for sure about a call before it starts.
+prompt_markdown: >
+  In a homework app, each school has a budget of $200 a month and must never pay more. The app keeps
+  a total for each school. One school's total is at $198, and none of its calls is running. Then a
+  lesson begins, and 30 students press the button in the same second. With the `max_tokens` of this
+  app, a call costs $0.50 at most. Most calls cost about $0.25, and $0.10 of it is the input. What
+  should the app do in this second?
+options:
+  - option_id: opt_k5w9t3
+    label: "Start 8 calls, and let the other 22 wait."
+  - option_id: opt_p8d2v6
+    label: "Start all 30 calls, and let no call wait."
+  - option_id: opt_e3n7h4
+    label: "Start 4 calls, and let the other 26 wait."
+  - option_id: opt_u6x4q8
+    label: "Start 20 calls, and let the other 10 wait."
+server_only:
+  correct_option_ids:
+    - opt_e3n7h4
+  per_option_rationales:
+    opt_k5w9t3: "8 calls fit if each one costs the usual $0.25. But some answers are longer. If all 8 cost $0.50, the school ends at $202."
+    opt_p8d2v6: "This happens when an app adds each cost after the answer: all 30 calls see a total of $198. At the usual $0.25, the school ends at $205.50."
+    opt_e3n7h4: "Each call reserves its highest cost, $0.50. So 4 calls fit into the last $2, and the school can't go over $200. After each answer, the real cost takes the place of the highest one. A waiting call starts if there is room for it."
+    opt_u6x4q8: "This counts just the input, because the app can count it before the call. But Claude also writes an answer. At the usual $0.25, 20 calls cost $5, and the school ends at $203."
+  explanation_summary: >
+    A stop needs a number that includes the calls on their way. So reserve the highest cost before
+    the call, and correct it after the answer. Anthropic's cost report comes hours later. It's for
+    looking back.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#data-freshness"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#tokens-max-tokens-and-a-task-budget"
+      scope_constraint: standard

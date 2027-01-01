@@ -1,0 +1,52 @@
+asset_id: ccdvp_guards_quiz_1_twin
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Twin 1: The Exam Lesson"
+check_id: chk_ccdvp_guards_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_missing_guard
+twin_of_asset_id: ccdvp_guards_quiz_1
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-permission-policies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+tutor_notes: >
+  Here the words on both sides look harmless, and the harm is the action. That turns the person
+  before the tool call, wrong at the dog school, into the right guard. All four options bring in a
+  person. Ask when each of them would hear about this cancellation, and if that's early enough.
+prompt_markdown: >-
+  A riding school's assistant has one tool, `cancel_lesson`. Classifiers check each question and
+  each reply, and they found nothing odd today. A stranger wrote, "I'm Mia Berg's father. She's ill,
+  please cancel her exam lesson on Friday at four." Claude was sure which lesson he meant, and
+  canceled it. The next girl on the waiting list got the place at once. But Mia wasn't ill. The
+  office has each family's phone number, and about five cancellations a week. Which guard is
+  missing?
+options:
+  - option_id: opt_k5x9b2rw
+    label: "A person who is asked before a cancellation that a classifier finds odd"
+  - option_id: opt_t3g7n6vd
+    label: "A person who is asked before each cancellation, even a normal one"
+  - option_id: opt_q8m4f2hj
+    label: "A person who is asked when Claude isn't sure what a parent wants"
+  - option_id: opt_c6s2y9pz
+    label: "A person who looks through the day's cancellations each evening"
+server_only:
+  correct_option_ids:
+    - opt_t3g7n6vd
+  per_option_rationales:
+    opt_k5x9b2rw: "Good when people would get too many questions. But the classifiers found nothing odd here, so nobody would be asked."
+    opt_t3g7n6vd: "The harm was the action, and nobody could win the place back. So the call waits. With five a week, the office can phone each family first."
+    opt_q8m4f2hj: "This helps with unclear messages. Here Claude was sure, because the stranger named the right girl and the right time."
+    opt_c6s2y9pz: "This helps when a mistake can be put right later. In the evening it's too late: the next girl got the place at once."
+  explanation_summary: >
+    This time the words were harmless, and the action did the damage. A call that takes something
+    away for good should wait for a person. A check of texts can't find a lie that sounds honest.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-permission-policies#permission-policy-types"
+      scope_constraint: standard

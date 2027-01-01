@@ -1,0 +1,61 @@
+asset_id: ccdvp_trust_quiz_1_twin
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Twin 1: A New Belt for a Sewing Machine"
+check_id: chk_ccdvp_trust_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_say_what_is_missing
+twin_of_asset_id: ccdvp_trust_quiz_1
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: the passage itself says that its steps hold for the other
+  machine, too. So the documents do answer the question.
+prompt_markdown: >-
+  A sewing machine shop's website answers from the makers' manuals. A customer asks how to
+  change the belt of his Stella 300. The search works and finds one passage. It comes from the
+  manual of the Stella 200. Its first line says, "These steps are the same for the Stella 300."
+  What should the answer give him?
+options:
+  - option_id: opt_c8n4x7vk
+    label: "A note that no passage covers the Stella 300, and the address of the service desk"
+  - option_id: opt_r3h9d5mw
+    label: "A note that the search is down at the moment, and the advice to try again"
+  - option_id: opt_y6q2k8tb
+    label: "The steps that most machines share, with a warning that his may differ"
+  - option_id: opt_f5j7p3zg
+    label: "The steps for the Stella 200, with a citation that leads to the passage"
+server_only:
+  correct_option_ids:
+    - opt_f5j7p3zg
+  per_option_rationales:
+    opt_c8n4x7vk: >-
+      One passage does cover it, in its first line. This note would hide a good answer from
+      him.
+    opt_r3h9d5mw: >-
+      The search worked and brought what he needs. This note isn't true, and he waits for
+      nothing.
+    opt_y6q2k8tb: >-
+      The manual has the exact steps. General steps are less sure, and he can't check them
+      anywhere.
+    opt_f5j7p3zg: >-
+      The manual says that these steps hold for his machine. He can open the passage and
+      read this line himself.
+  explanation_summary: >-
+    Don't decide by the name on the manual. Read what the passage says about the case in the
+    question. Here, its first line names the Stella 300, so the documents answer the question.
+    Give the steps and the source.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/search-results"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

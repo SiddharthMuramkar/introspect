@@ -1,0 +1,73 @@
+asset_id: ccdvp_learn_postmortem
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Quick check: The Draft"
+check_id: chk_ccdvp_learn_postmortem
+check_kind: spot_the_bug
+covers_beat_id: beat_4_blameless_postmortem
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >-
+  The draft and its numbers are invented. It has three weak places. The timeline jumps from 9:05 to
+  13:10, so nobody sees the missed sign. The cause is a person. The fix is a signature, and a tired
+  manager can miss the same line. All four new endings have a cause and a fix. One blames the whole
+  team, one repairs just this line, and one teaches people. Let the Learner ask of each ending: what
+  would this change for the next bad line? Don't name the weak lines before they answer.
+prompt_markdown: >-
+  This is the ferry company's draft. The team wants to rewrite the last two parts. Which new ending
+  does most to stop a repeat? (All numbers are invented.)
+code_language: text
+code_snippet: |
+  Impact    212 passengers went to the wrong harbor.
+  Timeline   9:05  A bad line in the prompt goes live
+            13:10  A passenger calls
+            13:20  Rollback
+  Cause     A developer read the new line too fast.
+  Fix       From Monday on, a manager signs each
+            change to the prompt.
+options:
+  - option_id: opt_x7r2k9vm
+    label: "Cause: the team read the new line too fast. Fix: from Monday on, two managers sign each change."
+  - option_id: opt_g3w8b5tn
+    label: "Cause: the new line named the wrong harbor. Fix: Cem writes a better line by 10 June."
+  - option_id: opt_z6q4h2jc
+    label: "Cause: no test for island trips, and no alert on corrections. Fix: Ana adds both by 10 June."
+  - option_id: opt_d9f5s3yk
+    label: "Cause: some developers know little about prompts. Fix: Ben gives all of them a course by 10 June."
+server_only:
+  correct_option_ids:
+    - opt_z6q4h2jc
+  per_option_rationales:
+    opt_x7r2k9vm: >-
+      Now the draft names no single person, but the cause is still about people. And two managers can
+      read too fast, too. A signature doesn't test anything, and it doesn't warn anybody.
+    opt_g3w8b5tn: >-
+      That's the root cause, and it belongs in the report. But this fix repairs one line. Nobody asks
+      why no test stopped it, and why the team knew nothing for four hours. The next bad line gets
+      through in the same way.
+    opt_z6q4h2jc: >-
+      These are the contributing causes. They're in the system, so nobody is guilty. The fix has an
+      owner and a date, so somebody can check if it's done. The timeline needs a new line, too: from
+      9:10 on, staff corrected bookings by hand. That was the missed sign.
+    opt_d9f5s3yk: >-
+      A course helps people to write better prompts. But good developers make mistakes, too, and new
+      ones join. Nothing in the system would stop or show the next bad line.
+  explanation_summary: >-
+    A mistake like this will happen again, to somebody else. So change what lets it through. A good
+    postmortem has a full timeline with the missed signs, the impact, the root cause, the contributing
+    causes and fixes with an owner and a date. Anthropic's report of April 2026 also ends with
+    changes to the system, such as a broad set of tests for each change of the system prompt.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#going-forward"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
+      scope_constraint: standard

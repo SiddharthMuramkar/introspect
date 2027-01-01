@@ -1,37 +1,1350 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  - id: ccdvp-word-aggregation
+    word: "aggregation"
+    plain_sentence: "Adding up many runs to see what one run hides."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_2_what_failures_share
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/clio
+
+  - id: ccdvp-word-anomalous-usage
+    word: "anomalous usage"
+    plain_sentence: "Use that is far from the usual level of this key or customer."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_4_split_the_bill
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
+
+  - id: ccdvp-word-burn-rate
+    word: "burn rate"
+    plain_sentence: "How fast the allowed misses are used up."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_3_page_or_ticket
+    step_number: 3
+    doc_url: https://sre.google/workbook/alerting-on-slos/
+
+  - id: ccdvp-word-cache-diagnostics
+    word: "cache diagnostics"
+    plain_sentence: "The API's answer to: what changed since my last request?"
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_3_count_tokens_once
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics
+
+  - id: ccdvp-word-content-capture
+    word: "content capture"
+    plain_sentence: "How much of the text your records keep."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  - id: ccdvp-word-distributed-trace
+    word: "distributed trace"
+    plain_sentence: "All steps of one run under one ID, also those on other servers."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_1_one_run_id
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
+
+  - id: ccdvp-word-error-budget
+    word: "error budget"
+    plain_sentence: "The misses that the goal allows."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_2_goal_and_misses
+    step_number: 2
+    doc_url: https://sre.google/sre-book/service-level-objectives/
+
+  - id: ccdvp-word-failure-cohort
+    word: "failure cohort"
+    plain_sentence: "A group of failed runs with something in common."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_2_what_failures_share
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+
+  - id: ccdvp-word-grounding-and-reasoning-traceability
+    word: "grounding and reasoning traceability"
+    plain_sentence: "You can follow an answer back to its passage and its steps."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+
+  - id: ccdvp-word-quality-drift
+    word: "quality drift"
+    plain_sentence: "Answers get worse while nothing fails."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_3_quiet_decline
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/april-23-postmortem
+
+  - id: ccdvp-word-sampling-strategy
+    word: "sampling strategy"
+    plain_sentence: "The rule that says which runs you keep."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_1_runs_to_keep
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry/api
+
+  - id: ccdvp-word-sli
+    word: "SLI (service level indicator)"
+    plain_sentence: "The number that shows if users got what they came for."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_1_good_chat
+    step_number: 1
+    doc_url: https://sre.google/sre-book/service-level-objectives/
+
+  - id: ccdvp-word-slo
+    word: "SLO (service level objective)"
+    plain_sentence: "The goal for that number, for named traffic and a period."
+    lesson_id: ccdvp-alert-on-what-users-feel
+    lesson_title: "Set an alert that rings for the right thing"
+    beat_id: beat_2_goal_and_misses
+    step_number: 2
+    doc_url: https://sre.google/sre-book/service-level-objectives/
+
+  - id: ccdvp-word-structured-log-event
+    word: "structured log event"
+    plain_sentence: "One line with fixed fields that software can search."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_2_searchable_log
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  - id: ccdvp-word-systemic-issue
+    word: "systemic issue"
+    plain_sentence: "A fault that sits in many runs, not in one."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_4_fix_worst_first
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+
+  - id: ccdvp-word-zero-data-retention
+    word: "zero data retention"
+    plain_sentence: "An agreement about what Anthropic stores, not about your own copies."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  - id: ccdvp-word-a-b-test
+    word: "A/B test"
+    plain_sentence: "Two versions at the same time, customers split by chance."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_3_split_by_chance
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-behavioral-check
+    word: "behavioral check"
+    plain_sentence: "A check of what the agent did, not of what it said."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_2_isolate_and_forbid
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-contamination
+    word: "contamination"
+    plain_sentence: "The right answers leaked into the prompt or the tuning."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/eval-awareness-browsecomp
+
+  - id: ccdvp-word-coverage-gap
+    word: "coverage gap"
+    plain_sentence: "Something users do that no case tests."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-evaluation-gate
+    word: "evaluation gate"
+    plain_sentence: "A step in the pipeline that can stop a release."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_3_pipeline_gate
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugin-evals
+
+  - id: ccdvp-word-feedback-loop
+    word: "feedback loop"
+    plain_sentence: "From a complaint to a fix, a saved case and a new look."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_4_measure_by_job
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-live-traffic-sampling
+    word: "live-traffic sampling"
+    plain_sentence: "Grading some live answers that were picked by a rule."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_2_grade_a_sample
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-online-evaluation
+    word: "online evaluation"
+    plain_sentence: "Measuring quality on live traffic, not on saved cases."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_1_pick_the_method
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-regression-suite
+    word: "regression suite"
+    plain_sentence: "Cases that must go on passing after each change."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_1_two_case_lists
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-release-criteria
+    word: "release criteria"
+    plain_sentence: "The rule for a release, written before the results."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_3_pipeline_gate
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  - id: ccdvp-word-saturation
+    word: "saturation"
+    plain_sentence: "The cases are too easy to tell two versions apart."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  - id: ccdvp-word-batch-economics
+    word: "batch economics"
+    plain_sentence: "What a batch saves and what holds it back."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_3_batch_limits
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+
+  - id: ccdvp-word-batch-pipeline
+    word: "batch pipeline"
+    plain_sentence: "From the list of rows to a checked result for each one."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_4_read_every_row
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results
+
+  - id: ccdvp-word-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "The limit that fills up first."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_1_read_the_limit
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+
+  - id: ccdvp-word-circuit-breaker
+    word: "circuit breaker"
+    plain_sentence: "A switch that stops calls to a service that keeps failing."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_3_circuit_breaker
+    step_number: 3
+    doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
+
+  - id: ccdvp-word-context-window-stop
+    word: "context-window stop"
+    plain_sentence: "Claude stopped because the window was full."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_1_path_per_cause
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#model-context-window-exceeded
+
+  - id: ccdvp-word-cross-model-fallback
+    word: "cross-model fallback"
+    plain_sentence: "Another Claude model answers when the first one can't."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_1_which_fallback_runs
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+
+  - id: ccdvp-word-cross-platform-fallback
+    word: "cross-platform fallback"
+    plain_sentence: "The request goes to Claude through another provider."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_2_what_they_share
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#multiple-upstreams
+
+  - id: ccdvp-word-cross-region-fallback
+    word: "cross-region fallback"
+    plain_sentence: "The request runs in another part of the world."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_2_what_they_share
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints
+
+  - id: ccdvp-word-exponential-backoff
+    word: "exponential backoff"
+    plain_sentence: "Each wait is longer than the last."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_2_count_real_calls
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/errors#retries
+
+  - id: ccdvp-word-feature-parity
+    word: "feature parity"
+    plain_sentence: "The same features work in both places."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_3_check_features
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#features-not-supported
+
+  - id: ccdvp-word-gateway
+    word: "gateway"
+    plain_sentence: "One address that passes your requests on."
+    lesson_id: ccdvp-pick-a-fallback
+    lesson_title: "Send the call elsewhere and know that it works"
+    beat_id: beat_4_gateway_drops
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#upstreams
+
+  - id: ccdvp-word-graceful-degradation
+    word: "graceful degradation"
+    plain_sentence: "The app does less, says so, and keeps its main job going."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_4_give_less
+    step_number: 4
+    doc_url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+
+  - id: ccdvp-word-refusal-handling
+    word: "refusal handling"
+    plain_sentence: "A path of its own for a request that Claude declined."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_1_path_per_cause
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+
+  - id: ccdvp-word-token-throughput
+    word: "token throughput"
+    plain_sentence: "How many tokens go in and out per minute."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_2_cure_that_fits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  - id: ccdvp-word-agentic-search
+    word: "agentic search"
+    plain_sentence: "Letting Claude call search tools itself step by step."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_1_index_or_live
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk
+
+  - id: ccdvp-word-chunking
+    word: "chunking"
+    plain_sentence: "Splitting long documents into pieces that fit in a search index."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+
+  - id: ccdvp-word-confidence-signal
+    word: "confidence signal"
+    plain_sentence: "A sign of trust that your code can check."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_3_sign_to_check
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#advanced-techniques
+
+  - id: ccdvp-word-embedding
+    word: "embedding"
+    plain_sentence: "Turning a piece of text into numbers so a search can match by meaning."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings
+
+  - id: ccdvp-word-groundedness
+    word: "groundedness"
+    plain_sentence: "The share of claims with a passage behind them."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_4_score_apart
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents#evaluating-research-agents
+
+  - id: ccdvp-word-hybrid-search
+    word: "hybrid search"
+    plain_sentence: "Running meaning search and exact-word search together and merging their ranks."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_3_combine_and_rerank
+    step_number: 3
+    doc_url: https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide#contextual-bm-25-hybrid-search
+
+  - id: ccdvp-word-model-version-migration
+    word: "model version migration"
+    plain_sentence: "A planned move to another model, tested first."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_2_one_release_version
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  - id: ccdvp-word-origin-and-host-validation
+    word: "Origin and Host validation"
+    plain_sentence: "Checking request headers so a browser page cannot hijack a Streamable HTTP MCP server."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_1_version_mcp_server
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization#deploying-beyond-localhost
+
+  - id: ccdvp-word-progressive-rollout
+    word: "progressive rollout"
+    plain_sentence: "A few users first, then more."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_3_start_small
+    step_number: 3
+    doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+
+  - id: ccdvp-word-prompt-versioning
+    word: "prompt versioning"
+    plain_sentence: "The live app asks for one exact version of its prompt."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_2_one_release_version
+    step_number: 2
+    doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+
+  - id: ccdvp-word-rag
+    word: "RAG"
+    plain_sentence: "Searching a prepared index once before asking Claude."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_1_index_or_live
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+
+  - id: ccdvp-word-reranking
+    word: "reranking"
+    plain_sentence: "Fetching a wide candidate list and having a second model sort the best pieces to the top."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_3_combine_and_rerank
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/contextual-retrieval#further-boosting-performance-with-reranking
+
+  - id: ccdvp-word-retrieval-precision
+    word: "retrieval precision"
+    plain_sentence: "The share of found passages that were needed."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_4_score_apart
+    step_number: 4
+    doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
+
+  - id: ccdvp-word-rollback
+    word: "rollback"
+    plain_sentence: "Back to the last version that worked."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_4_what_stays_changed
+    step_number: 4
+    doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+
+  - id: ccdvp-word-source-citation
+    word: "source citation"
+    plain_sentence: "Each claim points to the passage behind it."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_1_source_with_passage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/search-results#how-it-works
+
+  - id: ccdvp-word-tool-and-schema-versioning
+    word: "tool and schema versioning"
+    plain_sentence: "A changed tool comes beside the old one."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_1_version_mcp_server
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#pin-mcp-tool-list
+
+  - id: ccdvp-word-uncertainty-declaration
+    word: "uncertainty declaration"
+    plain_sentence: "The app says what its documents don't answer."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_2_say_what_is_missing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#basic-hallucination-minimization-strategies
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  - id: ccdvp-word-agent-harness
+    word: "agent harness"
+    plain_sentence: "The program around Claude that runs the loop and the tools."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_4_sdk_or_framework
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  - id: ccdvp-word-approval-flow
+    word: "approval flow"
+    plain_sentence: "How a risky tool call is held, shown to a person with its real values, and resumed or rejected."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_2_block_self_approval
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/user-input
+
+  - id: ccdvp-word-checkpoint
+    word: "checkpoint"
+    plain_sentence: "The point where work pauses for a person and records what they need to decide."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_3_review_packet
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvp-word-context-isolation
+    word: "context isolation"
+    plain_sentence: "A worker sees only what it was given."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/subagents
+
+  - id: ccdvp-word-cost-per-finished-task
+    word: "cost per finished task"
+    plain_sentence: "All tries paid, divided by the jobs that worked."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_1_cost_per_finished_task
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccdvp-word-delegation-boundary
+    word: "delegation boundary"
+    plain_sentence: "What a worker may do and what it hands back."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
+
+  - id: ccdvp-word-framework
+    word: "framework"
+    plain_sentence: "A library that builds the agent for you, and may hide the prompt."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_4_sdk_or_framework
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvp-word-human-in-the-loop
+    word: "human-in-the-loop"
+    plain_sentence: "Stopping for a person to say yes before an agent takes a high-stakes step."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_1_approval_on_action
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccdvp-word-inter-agent-communication
+    word: "inter-agent communication"
+    plain_sentence: "How one agent's findings reach another."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_4_findings_travel
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-teams
+
+  - id: ccdvp-word-irreversible
+    word: "irreversible"
+    plain_sentence: "An action that cannot be undone once it runs."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_1_approval_on_action
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccdvp-word-orchestration-pattern
+    word: "orchestration pattern"
+    plain_sentence: "The way the agents are put together."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_2_pick_the_shape
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
+
+  - id: ccdvp-word-supervisor-and-worker
+    word: "supervisor and worker"
+    plain_sentence: "One agent holds the plan and hands out jobs."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_2_pick_the_shape
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
+
+  - id: ccdvp-word-workflow-versus-agentic-pattern
+    word: "workflow versus agentic pattern"
+    plain_sentence: "Your code sets the path, or Claude does."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_2_numbers_to_direction
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  - id: ccdvp-word-cache-safe-instruction-change
+    word: "cache-safe instruction change"
+    plain_sentence: "A new rule at the end, so that the start stays saved."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#combining-with-prompt-caching
+
+  - id: ccdvp-word-checkpointing
+    word: "checkpointing"
+    plain_sentence: "Saving progress so that a restart can go on from there."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_1_save_each_piece
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
+
+  - id: ccdvp-word-compaction
+    word: "compaction"
+    plain_sentence: "The talk so far is replaced by a summary."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction#choose-how-to-compact
+
+  - id: ccdvp-word-context-editing
+    word: "context editing"
+    plain_sentence: "Old tool results and old thinking are cleared, the talk stays."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing#server-side-strategies
+
+  - id: ccdvp-word-durable-execution
+    word: "durable execution"
+    plain_sentence: "The work goes on after the process has died."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_1_save_each_piece
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
+
+  - id: ccdvp-word-memory-architecture
+    word: "memory architecture"
+    plain_sentence: "Which kind of note is kept where."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_2_home_for_notes
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting#session-and-state-persistence
+
+  - id: ccdvp-word-persistent-memory
+    word: "persistent memory"
+    plain_sentence: "Notes that outlive the session."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_2_memory_design
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool#how-it-works
+
+  - id: ccdvp-word-programmatic-tool-calling
+    word: "programmatic tool calling"
+    plain_sentence: "One script runs many tool calls so large intermediate outputs stay outside the context window."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_4_check_the_summary
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context#programmatic-tool-calling
+
+  - id: ccdvp-word-resumability
+    word: "resumability"
+    plain_sentence: "A stopped run can be picked up again."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_3_what_changed
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id
+
+  - id: ccdvp-word-tool-search
+    word: "tool search"
+    plain_sentence: "Claude looks for a tool when it needs one."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#how-tool-search-works
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  - id: ccdvp-word-blameless-postmortem
+    word: "blameless postmortem"
+    plain_sentence: "Timeline, impact, root and contributing causes, missed signals, and owned fixes without blaming people."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_4_blameless_postmortem
+    step_number: 4
+    doc_url: https://sre.google/sre-book/postmortem-culture/
+
+  - id: ccdvp-word-detection-gap
+    word: "detection gap"
+    plain_sentence: "Why existing tests and alerts missed a real failure."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_3_close_the_gaps
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+
+  - id: ccdvp-word-incident-communication
+    word: "incident communication"
+    plain_sentence: "Clear updates on impact, workarounds, and next check-in without guessing."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_4_tell_people
+    step_number: 4
+    doc_url: https://sre.google/workbook/incident-response/
+
+  - id: ccdvp-word-mitigation
+    word: "mitigation"
+    plain_sentence: "A move that cuts harm before the cause is known."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_2_smallest_undoable_move
+    step_number: 2
+    doc_url: https://sre.google/workbook/incident-response/
+
+  - id: ccdvp-word-multi-agent-failure
+    word: "multi-agent failure"
+    plain_sentence: "The fault lies with one agent or between two."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_3_follow_child_span
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/session-threads
+
+  - id: ccdvp-word-multi-turn-failure
+    word: "multi-turn failure"
+    plain_sentence: "The fault began many turns before it showed."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+
+  - id: ccdvp-word-non-deterministic-failure
+    word: "non-deterministic failure"
+    plain_sentence: "The same case works sometimes and fails sometimes."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_4_run_twenty_times
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-problem-origin
+    word: "problem origin"
+    plain_sentence: "The place where the fault began: data, tool, harness or model."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_1_where_it_began
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
+
+  - id: ccdvp-word-refusal-as-a-failure-class
+    word: "refusal as a failure class"
+    plain_sentence: "Claude declined: no error, but no full answer for the user."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+
+  - id: ccdvp-word-regression-evaluation
+    word: "regression evaluation"
+    plain_sentence: "Failing requests plus nearby safe cases, saved and run after each change."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_1_save_broken_and_safe
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvp-word-targeted-rollback
+    word: "targeted rollback"
+    plain_sentence: "Reverting only the changed prompt, model, tool, or config."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_3_roll_back_right_part
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/april-23-postmortem
+
+  - id: ccdvp-word-triage
+    word: "triage"
+    plain_sentence: "What kind of trouble, who is hit, and since when."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_1_size_the_impact
+    step_number: 1
+    doc_url: https://sre.google/workbook/incident-response/
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  - id: ccdvp-word-backpressure
+    word: "backpressure"
+    plain_sentence: "A full queue tells the sender to slow down."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_1_queue_between
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccdvp-word-batch-versus-realtime
+    word: "batch versus realtime"
+    plain_sentence: "Half the price later, or the full price now."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_4_share_cache_and_batch
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+
+  - id: ccdvp-word-cache-checkpoint
+    word: "cache checkpointing"
+    plain_sentence: "The guide's word for placing marks up to which a start is saved."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_3_place_cache_marks
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  - id: ccdvp-word-capacity-planning
+    word: "capacity planning"
+    plain_sentence: "Compare the busiest minute with the limits before launch."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_4_busiest_minute
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+
+  - id: ccdvp-word-cost-modeling
+    word: "cost modeling"
+    plain_sentence: "Tasks times cost per task, for each kind of token."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_2_forecast_from_tasks
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccdvp-word-effort-level-tuning
+    word: "effort-level tuning"
+    plain_sentence: "Less work per answer where tests still pass."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_4_one_change_that_fits
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+
+  - id: ccdvp-word-model-cascade
+    word: "model cascade"
+    plain_sentence: "The cheap model tries first, failures go up."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task
+
+  - id: ccdvp-word-model-routing
+    word: "model routing"
+    plain_sentence: "Each request is sent to the model that fits it."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvp-word-multi-tenant-quota
+    word: "multi-tenant quota"
+    plain_sentence: "A fixed share for each customer."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_2_where_share_is_kept
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  - id: ccdvp-word-parallel-tool-execution
+    word: "parallel tool execution"
+    plain_sentence: "Your code runs independent tools at the same time."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_2_side_by_side
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+
+  - id: ccdvp-word-per-tenant-budget
+    word: "per-tenant budget"
+    plain_sentence: "A money limit for each customer that holds."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_3_stop_at_budget
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  - id: ccdvp-word-tenant-isolation
+    word: "tenant isolation"
+    plain_sentence: "One customer's rush doesn't touch the others."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_2_where_share_is_kept
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  - id: ccdvp-word-time-to-first-token
+    word: "time to first token"
+    plain_sentence: "The wait until the first piece of the answer."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_1_read_the_waits
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary#ttft-time-to-first-token
+
+  - id: ccdvp-word-total-latency
+    word: "total latency"
+    plain_sentence: "The wait until the answer is complete."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_1_read_the_waits
+    step_number: 1
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  - id: ccdvp-word-agent-identity
+    word: "agent identity"
+    plain_sentence: "The name under which an agent acts."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_1_who_it_acts_as
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude#looking-ahead
+
+  - id: ccdvp-word-approval-gate
+    word: "approval gate"
+    plain_sentence: "A call that waits for a person."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_1_missing_guard
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/permission-policies#permission-policy-types
+
+  - id: ccdvp-word-attack-surface
+    word: "attack surface"
+    plain_sentence: "Every way in for a stranger, and every way out."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_1_ways_in_and_out
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude#trusting-what-the-agent-reads
+
+  - id: ccdvp-word-audit-logging
+    word: "audit logging"
+    plain_sentence: "A record of who did what, for whom, and who allowed it."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_4_useful_record
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage#audit-security-events
+
+  - id: ccdvp-word-data-exfiltration
+    word: "data exfiltration"
+    plain_sentence: "Private data leaves through one of the ways out."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_1_ways_in_and_out
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude#risk-we-missed-exfiltration-through-an-approved-domain
+
+  - id: ccdvp-word-deterministic-enforcement
+    word: "deterministic enforcement"
+    plain_sentence: "A rule in code that holds whatever Claude believes."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_4_how_strict
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated
+
+  - id: ccdvp-word-false-positive-and-false-negative
+    word: "false positive and false negative"
+    plain_sentence: "Honest work blocked, and harm let through."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_4_how_strict
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/claude-code-auto-mode#results
+
+  - id: ccdvp-word-input-and-output-filtering
+    word: "input and output filtering"
+    plain_sentence: "A check before Claude reads and one before people read."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_1_missing_guard
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat#strengthen-input-and-output-guardrails
+
+  - id: ccdvp-word-least-privilege-tool-permissioning
+    word: "least-privilege tool permissioning"
+    plain_sentence: "Only the tools and rights that the job needs."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_3_keys_out_of_reach
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment#give-the-agent-the-smallest-tool-set
+
+  - id: ccdvp-word-memory-poisoning
+    word: "memory poisoning"
+    plain_sentence: "A planted text is saved and trusted later."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_2_delayed_order
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment#keep-untrusted-input-away-from-powerful-tools
+
+  - id: ccdvp-word-nist-ai-risk-management-framework
+    word: "NIST AI Risk Management Framework"
+    plain_sentence: "Govern, Map, Measure, Manage: four parts of the work on risks."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_4_test_attack
+    step_number: 4
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=5
+
+  - id: ccdvp-word-owasp-top-10-for-llm-applications
+    word: "OWASP Top 10 for LLM Applications"
+    plain_sentence: "A public list of ten risks, each with a number."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_4_test_attack
+    step_number: 4
+    doc_url: https://genai.owasp.org/llm-top-10/
+
+  - id: ccdvp-word-pii-redaction
+    word: "PII redaction"
+    plain_sentence: "Taking names, numbers and addresses out in code."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_2_take_out_private_data
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/hooks#posttooluse-decision-control
+
+  - id: ccdvp-word-red-team-exercise
+    word: "red-team exercise"
+    plain_sentence: "A planned attack on your own agent."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_4_test_attack
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection
+
+  - id: ccdvp-word-sandboxing
+    word: "sandboxing"
+    plain_sentence: "A closed-off place where commands can do little harm."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_3_box_to_work_in
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sandboxing
+
+  - id: ccdvp-word-secrets-management
+    word: "secrets management"
+    plain_sentence: "Where keys live, who can read them and when they end."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_3_keys_out_of_reach
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#keep-a-key-safe
+
+  - id: ccdvp-word-service-account
+    word: "service account"
+    plain_sentence: "An account for a program, not for a person."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_1_who_it_acts_as
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#service-accounts
+
+  - id: ccdvp-word-tool-poisoning
+    word: "tool poisoning"
+    plain_sentence: "A tool's description or result carries an order."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_2_delayed_order
+    step_number: 2
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security#threats-this-guide-addresses
+
+  - id: ccdvp-word-unsafe-autonomy
+    word: "unsafe autonomy"
+    plain_sentence: "The agent may do more, alone, than its job needs."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_1_ways_in_and_out
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment#least-privilege
+
+  - id: ccdvp-word-workload-identity-federation
+    word: "workload identity federation"
+    plain_sentence: "The platform vouches for the job, so no key is stored."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_2_short_lived_pass
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#how-it-works
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # calibration against human review: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-calibration-against-human-review
+    word: "calibration against human review"
+    plain_sentence: "Comparing its verdicts with real bugs, kind by kind."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_3_count_misses
+    step_number: 3
+    doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+  # fleet telemetry: ccdvp-split-work-across-agents
+  - id: ccdvp-word-fleet-telemetry
+    word: "fleet telemetry"
+    plain_sentence: "The numbers of all agents side by side."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_4_one_run_or_all
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
+  # human oversight design: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-human-oversight-design
+    word: "human oversight design"
+    plain_sentence: "Which changes a person must read, and who can stop the reviewer."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_4_block_where_good
+    step_number: 4
+    doc_url: https://claude.com/resources/articles/how-anthropic-secures-its-ai-native-software-development-lifecycle#governance
+  # isolated worktree: ccdvp-split-work-across-agents
+  - id: ccdvp-word-isolated-worktree
+    word: "isolated worktree"
+    plain_sentence: "A folder and a branch of its own for each agent."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/worktrees
+  # merge and conflict strategy: ccdvp-split-work-across-agents
+  - id: ccdvp-word-merge-and-conflict-strategy
+    word: "merge and conflict strategy"
+    plain_sentence: "The order of merges, and how a clash is settled."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_3_settle_a_clash
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-c-compiler#running-claude-in-parallel
+  # merge gating: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-merge-gating
+    word: "merge gating"
+    plain_sentence: "A change can't be merged until the check has passed."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_4_block_where_good
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/approvals-setup#enforce-your-policy-and-require-claude-approvals
+  # parallel fan-out: ccdvp-split-work-across-agents
+  - id: ccdvp-word-parallel-fan-out
+    word: "parallel fan-out"
+    plain_sentence: "Many agents start on pieces of one job."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_1_pieces_stand_alone
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/workflows#audit-many-files-for-the-same-issue
+  # shadow mode: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-shadow-mode
+    word: "shadow mode"
+    plain_sentence: "The reviewer gives verdicts, and nothing depends on them."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_2_watch_first
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#step-3-fix-the-bottleneck-you-picked
+  # task decomposition: ccdvp-split-work-across-agents
+  - id: ccdvp-word-task-decomposition
+    word: "task decomposition"
+    plain_sentence: "Cutting a job into pieces that stand alone."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_1_pieces_stand_alone
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them#context-centric-decomposition
+  # verification bottleneck: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-verification-bottleneck
+    word: "verification bottleneck"
+    plain_sentence: "Changes come faster than people can check them."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_1_checking_is_slow
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/code-review#managing-the-review-bottleneck
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  - id: ccdvp-word-escalation-design
+    word: "escalation design"
+    plain_sentence: "Who is called next when nobody answers."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_4_who_gets_called
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
+
+  - id: ccdvp-word-event-driven-responder
+    word: "event-driven responder"
+    plain_sentence: "A run that is started by something that happened."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/routines#configure-triggers
+
+  - id: ccdvp-word-gateway-routing
+    word: "gateway routing"
+    plain_sentence: "All requests leave through one address of the company."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_3_gateway_and_telemetry
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/gateways#how-a-gateway-works
+
+  - id: ccdvp-word-goal-driven-run
+    word: "goal-driven run"
+    plain_sentence: "The agent works until a stated end is proved."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_2_provable_finish
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/goal#write-an-effective-condition
+
+  - id: ccdvp-word-managed-settings
+    word: "managed settings"
+    plain_sentence: "Settings from the company that come before a developer's own settings files."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_1_rule_arrived
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change
+
+  - id: ccdvp-word-mcp-allowlist
+    word: "MCP allowlist"
+    plain_sentence: "The list of servers that may be used."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/managed-mcp#policy-based-control-with-allowlists-and-denylists
+
+  - id: ccdvp-word-notification-design
+    word: "notification design"
+    plain_sentence: "Which ending tells whom, and what stays quiet."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_4_who_gets_called
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
+
+  - id: ccdvp-word-quality-and-safety-bar
+    word: "quality and safety bar"
+    plain_sentence: "What a shared Skill, prompt or server must pass."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_4_share_a_skill
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise#review-checklist
+
+  - id: ccdvp-word-telemetry
+    word: "telemetry"
+    plain_sentence: "Numbers and events from every session, sent to one place."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_3_gateway_and_telemetry
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/monitoring-usage#administrator-configuration
+
+  - id: ccdvp-word-unattended-operation
+    word: "unattended operation"
+    plain_sentence: "An agent works while nobody watches."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/best-practices#let-claude-run-without-you
   # END Topic 11: ccdvp-unattended-and-company

@@ -1,0 +1,63 @@
+asset_id: ccdvp_worker_call_quiz_1
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Quiz 1: The city's trees"
+check_id: chk_ccdvp_worker_call_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_approval_on_action
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions: which effect can nobody undo, and who can cause it? The names of the tools
+  mislead on purpose: delete_tree sounds worse than mark_tree. Ask what each call changes in the
+  real world.
+prompt_markdown: >-
+  A city's team of agents looks after its trees. Any of its five workers can call two tools.
+  `delete_tree` takes a tree off the city's map, and one click brings the old map back.
+  `mark_tree` sends a tree's number to the crew, and the crew cuts the tree down within the hour.
+  Last week, the newest worker used both tools by mistake. The other four haven't made a mistake
+  in a year. The city has one rule: no tree is cut without a forester's yes. She has no time for
+  other questions. Which calls should your code hold for her?
+options:
+  - option_id: opt_g4n8w2k7
+    label: "The calls of `delete_tree` from each of the five workers"
+  - option_id: opt_t6c3z9m5
+    label: "The calls of `mark_tree` from the newest worker"
+  - option_id: opt_k2v7q5x8
+    label: "The calls of `delete_tree` from the newest worker"
+  - option_id: opt_b9h5r3j6
+    label: "The calls of `mark_tree` from each of the five workers"
+server_only:
+  correct_option_ids:
+    - opt_b9h5r3j6
+  per_option_rationales:
+    opt_g4n8w2k7: >
+      `delete_tree` sounds dangerous, but it changes only the map, and one click brings the
+      old map back. The forester would answer questions that nobody needs, and trees would
+      still be cut without her.
+    opt_t6c3z9m5: >
+      Four other workers can send a tree to the crew without a yes. A year without a mistake
+      isn't a rule that stops a call.
+    opt_k2v7q5x8: >
+      This worker made a mistake with the map, and one click puts that right. Its calls of
+      `mark_tree` still reach the crew without a yes.
+    opt_b9h5r3j6: >
+      A cut tree can't come back, so this is the call to hold. And the code behind the tool
+      holds it for each worker, also for the four that seem safe.
+  explanation_summary: >
+    Look at what a call changes, not at the name of its tool or at the worker that makes it.
+    Hold the irreversible call in the code that runs it, and let the other calls go on.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

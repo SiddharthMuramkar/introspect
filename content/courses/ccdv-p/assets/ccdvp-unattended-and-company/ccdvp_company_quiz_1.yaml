@@ -1,0 +1,59 @@
+asset_id: ccdvp_company_quiz_1
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: concept_check
+title: "Quiz 1: The Payroll Folder"
+check_id: chk_ccdvp_company_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_rule_arrived
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/server-managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what `(remote)` in the line from `/status` means, and how many places hold rules for these
+  laptops. Then ask for each change which place it touches, and if Claude Code uses this place.
+  Don't say before the answer that the file is skipped.
+prompt_markdown: >-
+  A shipyard keeps its Claude Code rules on the admin page on claude.ai. IT wants one more rule
+  for the payroll team: Claude must not read the folder `salaries/`. Only this team's laptops have
+  the folder, so IT puts a managed settings file with the rule on them. Everybody on the team logs
+  in with the shipyard's claude.ai account. But Claude reads the folder. `/status` says
+  `Enterprise managed settings (remote)`. Which change makes the new rule hold?
+options:
+  - option_id: opt_t5x8k3wn
+    label: "Write the admin page's rules into the file, too"
+  - option_id: opt_c2g7q9vb
+    label: "Write the file's rule on the admin page, too"
+  - option_id: opt_m8d4y6hr
+    label: "Log in with the company's account again"
+  - option_id: opt_j3z9f5pk
+    label: "Stop Claude Code when it can't fetch the rules"
+server_only:
+  correct_option_ids:
+    - opt_c2g7q9vb
+  per_option_rationales:
+    opt_t5x8k3wn: >
+      The file then has all rules, but Claude Code still doesn't use them. By default, only the
+      highest place counts, and the admin page is above the file.
+    opt_c2g7q9vb: >
+      `(remote)` means the rules from the admin page. By default, only the highest place counts,
+      and the admin page is above the file. On the admin page, the new rule counts like the
+      others. IT could also turn on merging, so that both places count.
+    opt_m8d4y6hr: >
+      The team uses this account already, and `(remote)` shows that the rules from the admin
+      page arrived. The new rule isn't one of them.
+    opt_j3z9f5pk: >
+      This helps when the rules don't arrive. Here they arrived, as `(remote)` shows. But the
+      new rule is only in the file.
+  explanation_summary: >
+    Rules in two places aren't added together by default. `/status` names the place that counts, so look
+    there before you change the rule itself.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/managed-settings"
+      scope_constraint: standard

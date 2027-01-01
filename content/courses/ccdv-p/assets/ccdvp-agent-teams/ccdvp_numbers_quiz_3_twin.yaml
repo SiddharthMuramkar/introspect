@@ -1,0 +1,62 @@
+asset_id: ccdvp_numbers_quiz_3_twin
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Twin 3: The Wrong Car Wash"
+check_id: chk_ccdvp_numbers_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_sdk_or_framework
+twin_of_asset_id: ccdvp_numbers_quiz_3
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the framework with ready-made agents keeps its prompt hidden, so only the
+  team's own loop shows all three things. There is also enough time for it. Ask how the team would find a
+  wrong line in a prompt that it can't see.
+prompt_markdown: >-
+  A company with 12 car washes will sell its tickets with an agent. For each wrong ticket, the team must be
+  able to find the cause. It runs the same job in four harnesses and opens each log. In the table, *off now*
+  means that one setting switches it on, and *no* means that it stays hidden. The agent has to start in two
+  months. All results are invented. Which harness should the team choose?
+code_language: text
+code_snippet: |
+  What the log shows                    Prompt   Tools    Retries  Ready in
+  A cloud service from another company  yes      no       yes         1 day
+  A framework with a visual editor      yes      yes      no         5 days
+  A framework with ready-made agents    no       off now  off now    2 days
+  A loop on the Messages API            yes      yes      yes       30 days
+options:
+  - option_id: opt_n4b3z8d5
+    label: "A cloud service from another company"
+  - option_id: opt_x2k9v4m7
+    label: "A framework with a visual editor"
+  - option_id: opt_j6w7h2q9
+    label: "A framework with ready-made agents"
+  - option_id: opt_p8t5c3r6
+    label: "A loop on the Messages API"
+server_only:
+  correct_option_ids:
+    - opt_p8t5c3r6
+  per_option_rationales:
+    opt_n4b3z8d5: >
+      It's ready first, and the prompt is there. But the team can't see how the tools are described to Claude.
+      If one description is wrong, Claude picks the wrong car wash, and nobody knows why.
+    opt_x2k9v4m7: >
+      It shows two of the three. But the log leaves out the retries, so nobody sees what happened after an
+      error.
+    opt_j6w7h2q9: >
+      One setting shows the tools and the retries. But the prompt stays hidden. If the framework adds a wrong
+      line to it, the team can't see that line.
+    opt_p8t5c3r6: >
+      The team writes this log itself, so it can show the prompt, the tools and the retries. It takes 30 days,
+      and there is enough time. So here, the work is worth it.
+  explanation_summary: >
+    You can't repair what you can't see. If no framework shows the prompt, the tools and the retries, a small
+    loop of your own is worth the work.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

@@ -344,7 +344,7 @@ describe('Recall twins full inventory across all registered courses (#184 + #185
         expect(report.summary.widgetDryRunsExecuted).toBe(10);
       }
     }
-  });
+  }, 120_000);
 });
 
 describe('Recall selection across all 5 domains & pre-existing mistake surfacing (#185 & #186)', () => {

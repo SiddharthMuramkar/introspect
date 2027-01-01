@@ -1,0 +1,55 @@
+asset_id: ccdvp_contain_quiz_1_twin
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Twin 1: Friday Evening at the Cinema"
+check_id: chk_ccdvp_contain_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_smallest_undoable_move
+twin_of_asset_id: ccdvp_contain_quiz_1
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the calls end with HTTP 529, with the old prompt too. So the release five
+  minutes before was chance, and the tested second model is the first move.
+prompt_markdown: >-
+  It's Friday evening, and a cinema's chat answers nobody. A few failed calls are saved. Here is
+  what you know at 18:50. What do you do first?
+code_language: text
+code_snippet: |
+  18:30   a new prompt goes live, yesterday's prompt is saved
+  18:35   all calls to the main model end with HTTP 529
+  18:40   a test call with yesterday's prompt: HTTP 529, too
+  18:45   your second model, tested last week: HTTP 200
+  18:50   nobody can say how long this will last
+options:
+  - option_id: opt_n6k2t8rx
+    label: "Bring back the prompt from before the release, and leave the model as it is"
+  - option_id: opt_w1j7f4vb
+    label: "Go on selling tickets in the chat, and leave the tips for films out of it"
+  - option_id: opt_s8y4q6gz
+    label: "Move the whole chat to your second model, and leave the main one for later"
+  - option_id: opt_c5p9m3hd
+    label: "Let the staff answer questions about seats, and leave the rest to Claude"
+server_only:
+  correct_option_ids:
+    - opt_s8y4q6gz
+  per_option_rationales:
+    opt_n6k2t8rx: "It looks like your release, because the times are so close. But yesterday's prompt gets a 529 too, so going back changes nothing."
+    opt_w1j7f4vb: "No single feature is at fault here. Every call to the main model fails, so the chat can't sell a ticket either."
+    opt_s8y4q6gz: "The main model is overloaded, and the second one answers. Your own code makes this switch, and you can go back at any time."
+    opt_c5p9m3hd: "The rest would still get no answer, because every call to the main model fails. A tested model is ready, and it can take all the questions."
+  explanation_summary: >-
+    One fact decides: the calls fail with a 529, whichever prompt they use. So the release was just a
+    coincidence. If the calls worked, no release came just before and one tool gave wrong results,
+    you would switch that feature off.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/errors#http-errors"
+      scope_constraint: standard

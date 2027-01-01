@@ -1,0 +1,140 @@
+asset_id: ccdvp_company_share_a_skill
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: scenario_walkthrough
+title: "One refund skill for 40 teams"
+subtitle: "Decide three times for the bank: let it in, share it, and repair Monday. The numbers are invented."
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: the folder has a script that calls an unknown address, no tests, and its author
+  as the only reviewer, so it goes back. 2: one plugin with an owner and a version in the bank's own
+  marketplace beats copied text and one agent per team, which nobody owns as a whole. 3: go back to
+  the last good version first, then add the missing test next to the other skills. With
+  `autoUpdate: false` on the managed marketplace, a new version doesn't arrive by itself. Laptops take
+  an update if its version number differs from theirs. Here the old files get a new number, because
+  each release should have its own. Let the Learner choose before you explain any of this.
+stages:
+  - stage_id: stage_let_it_in
+    beat_id: beat_4_share_a_skill
+    title: "Decision 1: Do you let it in?"
+    prompt_markdown: |
+      Jana's team offers its refund skill to all 40 teams of the bank. You open the folder:
+
+      - `SKILL.md` starts with "Handles refunds."
+      - `refund.php` sends each refund to `https://api.refund-sync.example`.
+      - There are no tests.
+      - A note says: "Written by Jana. Reviewed by Jana."
+
+      What do you answer?
+    choices:
+      - choice_id: let_it_in
+        label: "Yes. All teams get it today, and Jana's team sends the tests next week"
+        consequence_markdown: >
+          On Wednesday, somebody asks who owns this address. Jana doesn't know. She copied the script
+          from a blog. By then, names and amounts of the bank's customers went there from 40 teams.
+        tradeoff_note: "Jana read her own work and saw what she expected to see."
+        risk_level: high
+        next_stage_id: stage_how_to_share
+      - choice_id: drop_script
+        label: "Yes, but without the script. All teams get the rest of the skill today"
+        consequence_markdown: >
+          No data leaves the bank. But `SKILL.md` tells Claude to run a script that isn't there, so
+          Claude finds its own way to do a refund. Nobody has tested that, and each team sees
+          something different.
+        tradeoff_note: "The address was one problem. Missing tests were another."
+        risk_level: medium
+        next_stage_id: stage_how_to_share
+      - choice_id: send_it_back
+        label: "Not yet. Another team reads it all, and runs the script in a sandbox"
+        consequence_markdown: >
+          In the sandbox, the script sends a test customer to the address. Jana didn't know: she copied
+          it from a blog. Now it calls the bank's own API. Her team also adds five test questions. Two
+          of them are cases in which Claude must not use the skill.
+        tradeoff_note: "It costs three days, once. A skill is checked like any program that you install."
+        risk_level: low
+        next_stage_id: stage_how_to_share
+
+  - stage_id: stage_how_to_share
+    beat_id: beat_4_share_a_skill
+    title: "Decision 2: How do 40 teams get it?"
+    prompt_markdown: >
+      The refund skill passed the checks. All 40 teams want it by Monday. The rules for refunds change
+      every few weeks, so there will be new versions. How do you share it?
+    choices:
+      - choice_id: copy_folder
+        label: "Send the folder to each team, and they commit it to their own repositories"
+        consequence_markdown: >
+          On Monday, everybody has it. After the third change, there are 40 copies of four different
+          ages. A customer gets two different answers about one refund, and nobody can say which team
+          has an old copy.
+        tradeoff_note: "The first day is easy. Each change costs the same work 40 times."
+        risk_level: medium
+        next_stage_id: stage_bad_monday
+      - choice_id: agent_per_team
+        label: "Build a refund agent for each team, with the text of the skill in its prompt"
+        consequence_markdown: >
+          Each team improves its own agent. After a month, there are 40 agents, and no two are the same.
+          Each one is fine for its team. But nobody looks after the result for the whole bank.
+        tradeoff_note: "A skill shares knowledge. 40 agents are 40 more things to look after."
+        risk_level: high
+        next_stage_id: stage_bad_monday
+      - choice_id: one_plugin
+        label: "Put it into one plugin in the bank's own marketplace, with a version and an owner"
+        consequence_markdown: >
+          The bank's managed settings install the plugin on all laptops. If the rules change, Jana's
+          team changes one place and raises the version. The bank's list of skills names Jana's team as the
+          owner, so everybody knows whom to ask.
+        tradeoff_note: "One place to change, one version to talk about, one team to call."
+        risk_level: low
+        next_stage_id: stage_bad_monday
+
+  - stage_id: stage_bad_monday
+    beat_id: beat_4_share_a_skill
+    title: "Decision 3: What do you do on Monday?"
+    prompt_markdown: >
+      The skill is in the bank's marketplace. On Friday, version 3 comes out. Its description says: "Use
+      for all questions about money." Its own five tests pass. On Monday, Claude picks it for questions
+      about loans too. The skill `loan-check`, which did this job well, isn't picked. What do you do
+      first?
+    context_note: "Automatic updates are on for this marketplace, so version 3 is on all laptops."
+    choices:
+      - choice_id: stronger_description
+        label: "Keep version 3, and write a stronger description for `loan-check` too"
+        consequence_markdown: >
+          On Tuesday, loans work. On Wednesday, the skill for credit cards isn't picked. Each new
+          description takes questions from another skill, and you find out from the teams.
+        tradeoff_note: "You repair one skill after the other, while all teams work with the problem."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: old_version_back
+        label: "Offer version 2 again, and then test version 3 next to the other skills"
+        consequence_markdown: >
+          The files of version 2 go out under a new version number. So all laptops take the update, and
+          loan questions go to `loan-check` again. Then you run the test questions of all skills, with all
+          of them installed. Version 3 fails until its description says "Use for
+          refunds." This test should have run before Friday, so it becomes part of the bar.
+        tradeoff_note: "Better next time: the laptops stay on a fixed version, and one team tries the new one from a second marketplace."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: start_by_hand
+        label: "Ask all teams to start `loan-check` by hand until version 4 is ready"
+        consequence_markdown: >
+          Half of the teams read your message. The others get steps for a refund when they ask about a
+          loan, and it looks right at first. A version that worked was there the whole time.
+        tradeoff_note: "A message doesn't repair a tool. 400 people have to remember it."
+        risk_level: high
+        next_stage_id: null

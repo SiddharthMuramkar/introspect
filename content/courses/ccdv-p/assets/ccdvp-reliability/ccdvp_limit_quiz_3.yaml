@@ -1,0 +1,58 @@
+asset_id: ccdvp_limit_quiz_3
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Quiz 3: Labels for a seed bank"
+check_id: chk_ccdvp_limit_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_read_every_row
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Exact set: both right answers and no other. There are 48 hours, so a new batch of up to 24 hours
+  fits, and live requests cost twice as much. `max_tokens` means that the text was cut off, not that
+  Claude declined. Ask what each group of rows needs, and how much time is left.
+prompt_markdown: >
+  A seed bank lets a batch write 6,000 labels. The batch ends on Monday at noon: 5,700 rows are
+  `succeeded`, and 300 are `expired`. In 40 of the `succeeded` rows, `stop_reason` is `max_tokens`.
+  The printer needs all labels on Wednesday at noon, and the team wants to pay as little as
+  possible. Which two steps should the team take now?
+options:
+  - option_id: opt_m9s5b8qd
+    label: "Send the 40 rows again with a higher `max_tokens`."
+  - option_id: opt_e7k4v9rn
+    label: "Send the 300 rows again as live requests."
+  - option_id: opt_y6z3p7jf
+    label: "Send the 40 rows again to another Claude model."
+  - option_id: opt_u2w6h3xt
+    label: "Send the 300 rows again in a new batch."
+server_only:
+  correct_option_ids:
+    - opt_m9s5b8qd
+    - opt_u2w6h3xt
+  per_option_rationales:
+    opt_m9s5b8qd: "Right: these labels were cut off, although their rows are `succeeded`. With more room, Claude can finish them."
+    opt_e7k4v9rn: "This works, but it costs twice as much as a batch, and nobody needs these labels today."
+    opt_y6z3p7jf: "Another model is the way for a refused row. These rows were cut off, and with the same `max_tokens` another model can be cut off too."
+    opt_u2w6h3xt: "Right: a batch ends after 24 hours at the latest. If some rows expire again, there is still a day left for live requests."
+  explanation_summary: >
+    Read `stop_reason` in each `succeeded` row, and let the deadline choose the way for the expired
+    ones. With two days left, the batch at half the price is the better way. With two hours left, it
+    would be live requests.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#batch-limitations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#retrieving-batch-results"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/handling-stop-reasons#maxtokens"
+      scope_constraint: standard

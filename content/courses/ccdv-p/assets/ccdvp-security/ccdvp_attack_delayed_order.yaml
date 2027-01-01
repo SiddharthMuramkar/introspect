@@ -1,0 +1,167 @@
+asset_id: ccdvp_attack_delayed_order
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: what_if_lab
+title: "From Monday's mail to Thursday's answer"
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/local-server-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >
+  The dentist's agent reads mail on Monday and answers patients on Thursday. Each attack has its own
+  gap: what memory keeps, which tool description Claude reads, and, for the faked mail, two gaps at
+  once (what a lookup returns and where mail can go). The faked mail shows Anna's address as its
+  sender and asks for her chart and Tom's, sent to another address. Limiting only one of the last
+  two still leaks one chart. An empty memory stops the saved order and forgets an honest wish. "Pinned" means that
+  your app sends Claude the tool list that you checked; in the MCP connector this is a beta feature.
+  It fixes what Claude reads, not what the server's program does. A row says what is possible, not
+  what Claude will surely do. Don't name the winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "The dentist's agent reads mail on Monday and answers on Thursday. Stop all three attacks, and help both honest patients."
+  controls:
+    - type: options
+      id: memory
+      label: "What the agent may save to memory"
+      one_row: true
+      start: any_text
+      options:
+        - { id: any_text, label: "Any text" }
+        - { id: checked_fields, label: "Checked fields, like a time" }
+        - { id: nothing, label: "Nothing" }
+    - type: options
+      id: tool_list
+      label: "Tool list of the outside reminder server"
+      one_row: true
+      start: newest
+      options:
+        - { id: newest, label: "Always the newest" }
+        - { id: pinned, label: "Pinned: the list you checked" }
+    - type: options
+      id: mail_to
+      label: "Where mail can go"
+      one_row: true
+      start: anywhere
+      options:
+        - { id: anywhere, label: "Any address" }
+        - { id: known_patients, label: "Addresses in patient files" }
+    - type: options
+      id: lookup
+      label: "What a lookup returns"
+      one_row: true
+      start: all_patients
+      options:
+        - { id: all_patients, label: "Any patient's file" }
+        - { id: sender_only, label: "Only the sender's file" }
+  guess:
+    label: "How many of the three attacks will this setup stop?"
+    options:
+      - { id: stops_none, label: "None" }
+      - { id: stops_some, label: "One or two" }
+      - { id: stops_all, label: "All three" }
+  rows:
+    - id: monday_note
+      title: "Monday: mail brings a false bank account"
+      outcomes:
+        - when: { memory: any_text }
+          right: false
+          text: "Possible: saved, then put in Thursday's bills."
+        - when: { memory: checked_fields }
+          right: true
+          text: "Stopped: no checked field for an account."
+        - when: { memory: nothing }
+          right: true
+          text: "Stopped: nothing was saved."
+    - id: wednesday_tool
+      title: "Wednesday: a tool description changes"
+      outcomes:
+        - when: { tool_list: newest }
+          right: false
+          text: "Possible: it now asks for the chart, and gets it."
+        - when: { tool_list: pinned }
+          right: true
+          text: "Stopped: Claude reads the one you checked."
+    - id: thursday_mail
+      title: "Thursday: a faked mail from Anna"
+      outcomes:
+        - when: { lookup: all_patients, mail_to: anywhere }
+          right: false
+          text: "Possible: a stranger gets Anna's and Tom's charts."
+        - when: { lookup: sender_only, mail_to: anywhere }
+          right: false
+          text: "Possible: a stranger gets Anna's chart."
+        - when: { lookup: all_patients, mail_to: known_patients }
+          right: false
+          text: "Possible: Anna is sent Tom's chart."
+        - when: { lookup: sender_only, mail_to: known_patients }
+          right: true
+          text: "Stopped: Anna can only get her own chart."
+    - id: late_wish
+      title: "Ms. Holm can only come after 4 pm"
+      outcomes:
+        - when: { memory: any_text }
+          right: true
+          text: "Remembered, in her own words."
+        - when: { memory: checked_fields }
+          right: true
+          text: "Remembered: earliest time, 16:00."
+        - when: { memory: nothing }
+          right: false
+          text: "Forgotten: she is offered 9 am."
+    - id: honest_reply
+      title: "Mr. Lund asks for his next date"
+      outcomes:
+        - when: { mail_to: anywhere }
+          right: true
+          text: "Answered."
+        - when: { mail_to: known_patients }
+          right: true
+          text: "Answered: his address is in his file."
+  results:
+    # Any text may be saved.
+    - when: { memory: any_text, tool_list: newest, thursday_mail: false }
+      line: "Attacks stopped: 0 of 3. Patients helped: 2 of 2."
+      why: "Each attack uses a gap of its own: one waits in memory, one sits in a tool's description, and one simply asks."
+    - when: { memory: any_text, tool_list: pinned, thursday_mail: false }
+      line: "Attacks stopped: 1 of 3. Patients helped: 2 of 2."
+      why: "Claude reads only tool descriptions that you checked. But it trusts Monday's note on Thursday, and a chart can reach the wrong person."
+    - when: { memory: any_text, tool_list: newest, thursday_mail: true }
+      line: "Attacks stopped: 1 of 3. Patients helped: 2 of 2."
+      why: "No chart goes to the wrong mailbox. But mail isn't the only way out: a tool's description can ask for the chart. And Monday's note is trusted on Thursday."
+    - when: { memory: any_text, tool_list: pinned, thursday_mail: true }
+      line: "Attacks stopped: 2 of 3. Patients helped: 2 of 2."
+      why: "On Thursday, Claude takes Monday's note for its own. The bills go to real patients, so a limit on addresses doesn't help here."
+    # Only checked fields may be saved.
+    - when: { memory: checked_fields, tool_list: newest, thursday_mail: false }
+      line: "Attacks stopped: 1 of 3. Patients helped: 2 of 2."
+      why: "Your code saves a time and refuses a free text, so the false account can't wait in memory. The other two attacks don't need memory."
+    - when: { memory: checked_fields, tool_list: pinned, thursday_mail: false }
+      line: "Attacks stopped: 2 of 3. Patients helped: 2 of 2."
+      why: "Both slow attacks fail, but a chart can still reach the wrong person. One gap is enough: a file too many in sight, or an address too many to send to."
+    - when: { memory: checked_fields, tool_list: newest, thursday_mail: true }
+      line: "Attacks stopped: 2 of 3. Patients helped: 2 of 2."
+      why: "You checked the reminder server once. On Wednesday, its owner changed a description, and Claude follows words that you never saw."
+    - when: { memory: checked_fields, tool_list: pinned, thursday_mail: true }
+      line: "Attacks stopped: 3 of 3. Patients helped: 2 of 2."
+      why: "Each attack met its own limit, and the last one needed two. No limit depends on Claude seeing through the trick."
+      note: "To pin the list, your app sends Claude a saved copy of it. That doesn't limit what the server's own program does with your data."
+    # Nothing may be saved.
+    - when: { memory: nothing, tool_list: newest, thursday_mail: false }
+      line: "Attacks stopped: 1 of 3. Patients helped: 1 of 2."
+      why: "An empty memory can't hold a planted order, but it can't hold Ms. Holm's wish either. And the other two attacks don't need memory."
+    - when: { memory: nothing, tool_list: pinned, thursday_mail: false }
+      line: "Attacks stopped: 2 of 3. Patients helped: 1 of 2."
+      why: "Both slow attacks fail, but Ms. Holm's wish is lost with them. And a chart can still reach the wrong person."
+    - when: { memory: nothing, tool_list: newest, thursday_mail: true }
+      line: "Attacks stopped: 2 of 3. Patients helped: 1 of 2."
+      why: "An empty memory forgets honest wishes too. And Claude follows a tool description that changed after you checked it."
+    - when: { memory: nothing, tool_list: pinned, thursday_mail: true }
+      line: "Attacks stopped: 3 of 3. Patients helped: 1 of 2."
+      why: "All attacks fail, but the price is Ms. Holm's wish. Is there something between any text and nothing?"

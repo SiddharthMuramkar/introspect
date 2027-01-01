@@ -1,0 +1,60 @@
+asset_id: ccdvp_first_wrong_quiz_1
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: concept_check
+title: "Quiz 1: All Buses on Time"
+check_id: chk_ccdvp_first_wrong_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_3_follow_child_span
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner go down the trace and say for each step what went in and what came out. Don't point
+  to the worker's last line.
+prompt_markdown: >-
+  Each morning, a team of agents writes a report about the town's five bus lines. Today, line 4 was
+  40 minutes late, but the report says that all buses were on time. The trace shows the worker's
+  child spans and its tool `get_delays`. You want to repair the step where the fault began. What do
+  you change?
+code_language: text
+code_snippet: |
+  Supervisor   brief: "Check lines 1 to 5 for delays"
+    Worker     received: "Check lines 1 to 5 for delays"
+               get_delays returned: {"line_4": "40 min"}
+               handed back: "Lines 1 to 5 checked, no delays"
+  Supervisor   report: "All buses were on time today"
+               status: ok
+options:
+  - option_id: opt_r7k2v9mb
+    label: "Let the supervisor name all the lines in its brief to the worker"
+  - option_id: opt_g4w8n3xt
+    label: "Let the tool return a clear error when it has no data for a line"
+  - option_id: opt_z6c1p5hq
+    label: "Let the worker copy all that the tool returned into its answer"
+  - option_id: opt_b3j9f7sd
+    label: "Let the supervisor check its report against the worker's answer"
+server_only:
+  correct_option_ids:
+    - opt_z6c1p5hq
+  per_option_rationales:
+    opt_r7k2v9mb: "The brief asks for lines 1 to 5, and the worker received exactly that. Line 4 is part of it."
+    opt_g4w8n3xt: "The tool had data for line 4, and it returned `40 min`. The delay was still there at this step."
+    opt_z6c1p5hq: "The worker read `40 min` and handed back \"no delays\". This is the first output that doesn't fit its input, so you repair this step."
+    opt_b3j9f7sd: "The worker's answer says \"no delays\", and the report fits it. This check would find nothing, because the supervisor only passed the mistake on."
+  explanation_summary: >-
+    The report is wrong too, but it isn't the first wrong step. Go down the trace and compare each
+    output with its input. Repair the first one that doesn't fit. Without the worker's child spans,
+    you wouldn't know that the tool had returned the delay.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-session-threads"
+      scope_constraint: standard

@@ -1,0 +1,60 @@
+asset_id: ccdvp_reviewer_quiz_2_twin
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Twin 2: The toy museum's table"
+check_id: chk_ccdvp_reviewer_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_count_misses
+twin_of_asset_id: ccdvp_reviewer_quiz_2
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >-
+  The numbers are made up. Real bugs: 15, 20 and 12. Caught: 14 of 15 (93%), 17 of 20 (85%), 6 of 12
+  (50%). Alarms: 3 of 17 false (18%), 4 of 21 (19%), 1 of 7 (14%). The deciding fact: now the
+  reviewer finds the discounts that people miss.
+prompt_markdown: >-
+  A toy museum set a bar for its AI reviewer before the test. For a kind of bug, it must catch at
+  least 8 in 10 real bugs, and at most 2 in 10 of its alarms may be false. The table shows two
+  months. People found some bugs in their reviews, and others came out later. Where may the reviewer
+  block now?
+code_language: markdown
+code_snippet: |
+  | Kind of bug    | In reviews | Came out later | AI caught | False alarms |
+  | -------------- | ---------- | -------------- | --------- | ------------ |
+  | Missing login  | 12         | 3              | 14        | 3            |
+  | Wrong discount | 5          | 15             | 17        | 4            |
+  | Slow query     | 11         | 1              | 6         | 1            |
+options:
+  - option_id: opt_k6p9w3zr
+    label: "For wrong discounts and slow queries"
+  - option_id: opt_v8d2m5jt
+    label: "Only for missing logins"
+  - option_id: opt_c4y7q9hs
+    label: "Only for slow queries"
+  - option_id: opt_r7n3f8bx
+    label: "For missing logins and wrong discounts"
+server_only:
+  correct_option_ids:
+    - opt_r7n3f8bx
+  per_option_rationales:
+    opt_k6p9w3zr: "It caught only 6 of 12 slow queries. Few false alarms don't help if it misses half of the bugs."
+    opt_v8d2m5jt: "Logins reach the bar. But discounts do too: 17 of 20 caught, and 4 of 21 alarms false. There it finds what people miss."
+    opt_c4y7q9hs: "It raised only 1 false alarm for slow queries. But it caught 6 of 12, and the bar asks for 8 in 10."
+    opt_r7n3f8bx: "Logins: 14 of 15 caught, and 3 of 17 alarms false. Discounts: 17 of 20 caught, and 4 of 21 alarms false. Both kinds reach both parts of the bar."
+  explanation_summary: >-
+    People found only 5 of 20 wrong discounts, and the reviewer caught 17. So here it helps most. For
+    slow queries, people are better: they found 11 of 12. There the reviewer only comments.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-dev/our-prs-doubled-every-45-days#identifying-safe-changes-by-looking-at-outcomes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/eval-builder#read-eval-scores"
+      scope_constraint: standard
