@@ -18,12 +18,11 @@ tutor_notes: >
   takes the newest version each time. So a fixed version helps, and a list of tools doesn't: the
   three tools look the same as before.
 prompt_markdown: >-
-  An observatory's agent draws star charts with an MCP server. The server is an npm package that
-  runs on the observatory's own computer. The start command is `npx star-charts@latest`, so each
-  start loads the newest version. In March, the team read the code of the package. In May, the
-  package gets a new owner. After the next start, the three tools have the same descriptions and
-  work as before, but the code also sends the visitor list away. What would
-  have prevented this?
+  An observatory's agent draws star charts with an MCP server. The server is an npm package on the
+  observatory's own computer. The start command is `npx star-charts@latest`, so each start loads the
+  newest version. In March, the team read the code of the package. In May, the package gets a new
+  owner. After the next start, the three tools have the same descriptions and work as before, but
+  the code also sends the visitor list away. What would have prevented this?
 options:
   - option_id: opt_v8d3w6kn
     label: "A list of the three checked tools as the only ones that Claude gets"
