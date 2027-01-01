@@ -28,6 +28,80 @@ differences: []
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  #keep-each-data-rule# - id: ccarp-diff-own-access-log
+  #keep-each-data-rule#   domain_id: ccarp-d5
+  #keep-each-data-rule#   exam_objective: ccarp-architectural-controls-for-compliance-obligations
+  #keep-each-data-rule#   situation: "Showing who opened a record"
+  #keep-each-data-rule#   exam_guide_says: "Audit logging is one control."
+  #keep-each-data-rule#   today_says: "Anthropic's log has no API-key prompts or replies unless flagged. Log access yourself."
+  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
+  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
+  #keep-each-data-rule#   beat_id: beat_1_follow_one_person
+  #keep-each-data-rule#   step_number: 1
+  #keep-each-data-rule#   doc_title: "Design your compliance integration"
+  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns
+  #keep-each-data-rule#   doc_slug: platform/compliance-integration-patterns
+  #keep-each-data-rule#   checked_date: "2027-01-01"
+
+  #keep-each-data-rule# - id: ccarp-diff-two-region-settings
+  #keep-each-data-rule#   domain_id: ccarp-d5
+  #keep-each-data-rule#   exam_objective: ccarp-architectural-controls-for-compliance-obligations
+  #keep-each-data-rule#   situation: "Keeping data in one region"
+  #keep-each-data-rule#   exam_guide_says: "Data residency is one control."
+  #keep-each-data-rule#   today_says: "Two settings: where the model runs, where data is stored."
+  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
+  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
+  #keep-each-data-rule#   beat_id: beat_2_clause_to_control
+  #keep-each-data-rule#   step_number: 2
+  #keep-each-data-rule#   doc_title: "Data residency"
+  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+  #keep-each-data-rule#   doc_slug: platform/data-residency
+  #keep-each-data-rule#   checked_date: "2027-01-01"
+
+  #keep-each-data-rule# - id: ccarp-diff-zero-data-retention
+  #keep-each-data-rule#   domain_id: ccarp-d5
+  #keep-each-data-rule#   exam_objective: ccarp-architectural-controls-for-compliance-obligations
+  #keep-each-data-rule#   situation: "Getting zero data retention"
+  #keep-each-data-rule#   exam_guide_says: "It is a configuration."
+  #keep-each-data-rule#   today_says: "Anthropic enables it per organization. Batches and uploads are still kept."
+  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
+  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
+  #keep-each-data-rule#   beat_id: beat_3_every_kept_copy
+  #keep-each-data-rule#   step_number: 3
+  #keep-each-data-rule#   doc_title: "API and data retention"
+  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  #keep-each-data-rule#   doc_slug: platform/api-and-data-retention
+  #keep-each-data-rule#   checked_date: "2027-01-01"
+
+  #keep-each-data-rule# - id: ccarp-diff-covered-models
+  #keep-each-data-rule#   domain_id: ccarp-d5
+  #keep-each-data-rule#   exam_objective: ccarp-architectural-controls-for-compliance-obligations
+  #keep-each-data-rule#   situation: "Zero retention on Opus 5.6"
+  #keep-each-data-rule#   exam_guide_says: "It names no model."
+  #keep-each-data-rule#   today_says: "Opus 5.6 needs 30-day retention unless you qualify."
+  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
+  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
+  #keep-each-data-rule#   beat_id: beat_3_every_kept_copy
+  #keep-each-data-rule#   step_number: 3
+  #keep-each-data-rule#   doc_title: "API and data retention"
+  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  #keep-each-data-rule#   doc_slug: platform/api-and-data-retention
+  #keep-each-data-rule#   checked_date: "2027-01-01"
+
+  #rank-the-risks# - id: ccarp-diff-limits-that-refill
+  #rank-the-risks#   domain_id: ccarp-d5
+  #rank-the-risks#   exam_objective: ccarp-assess-and-rank-risks
+  #rank-the-risks#   situation: "Running out of quota"
+  #rank-the-risks#   exam_guide_says: "Quota exhaustion is one risk."
+  #rank-the-risks#   today_says: "Per-minute limits refill. A spend cap can block you until next month."
+  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
+  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
+  #rank-the-risks#   beat_id: beat_2_share_one_limit
+  #rank-the-risks#   step_number: 2
+  #rank-the-risks#   doc_title: "Rate limits"
+  #rank-the-risks#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+  #rank-the-risks#   doc_slug: platform/rate-limits
+  #rank-the-risks#   checked_date: "2027-01-01"
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)

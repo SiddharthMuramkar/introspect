@@ -336,7 +336,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-fix-a-live-app`: *(none yet)*
 
-- `ccarp-rules-and-risks`: *(none yet)*
+- `ccarp-rules-and-risks`: `platform/api-and-data-retention`, `platform/data-residency`, `platform/compliance-integration-patterns`, `platform/compliance-faq`, `platform/claude-platform-on-aws`, `platform/claude-in-amazon-bedrock`, `agent-sdk/hosting`, `claude-code/hooks`, `anthropic-research/code-execution-with-mcp`, `platform/workspaces`, `platform/managed-agents-secure-deployment-risks`, `platform/managed-agents-secure-deployment`, `platform/errors`, `platform/rate-limits`, `platform/model-deprecations`, `platform/mcp-connector`, `platform/agent-skills-overview`, `platform/agent-skills-enterprise`, `mcp/local-server-security`, `mcp/specification`, `anthropic-research/how-we-contain-claude`, `anthropic-articles/ciso-guide-to-agentic-ai`, `anthropic-legal/aup`, `platform/claude-prompting-best-practices`, `platform/ticket-routing`, `platform/multilingual-support`, `anthropic-research/demystifying-evals-for-ai-agents`, `anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions`, `anthropic-research/political-even-handedness`, `anthropic-research/evaluating-ai-systems`
 
 - `ccarp-claude-code-for-teams`: *(none yet)*
 

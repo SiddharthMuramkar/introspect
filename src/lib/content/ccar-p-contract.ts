@@ -569,7 +569,294 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 9: ccarp-rules-and-risks (#269)
   {
     topicId: 'ccarp-rules-and-risks',
-    docs: [],
+    docs: [
+      {
+        docSlug: 'platform/api-and-data-retention',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        docSlug: 'platform/data-residency',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+        page: {
+          docTitle: 'Claude API — Data Residency',
+          sourceUrl: 'https://platform.claude.com/docs/en/manage-claude/data-residency.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/manage-claude/data-residency',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/compliance-integration-patterns',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+        page: {
+          docTitle: 'Claude API — Design Your Compliance Integration',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns',
+          sourcePortal: 'platform_docs',
+          productArea: 'security-governance',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/compliance-faq',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+        page: {
+          docTitle: 'Claude API — Compliance API FAQ',
+          sourceUrl: 'https://platform.claude.com/docs/en/manage-claude/compliance-faq.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/manage-claude/compliance-faq',
+          sourcePortal: 'platform_docs',
+          productArea: 'security-governance',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-platform-on-aws',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+        page: {
+          docTitle: 'Claude API — Claude Platform on AWS',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-in-amazon-bedrock',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+        page: {
+          docTitle: 'Claude API — Claude in Amazon Bedrock',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'agent-sdk/hosting',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        docSlug: 'claude-code/hooks',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        docSlug: 'anthropic-research/code-execution-with-mcp',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+        page: {
+          docTitle: 'Anthropic Research — Code Execution with MCP',
+          sourceUrl: 'https://www.anthropic.com/research/code-execution-with-mcp',
+          canonicalUrl: 'https://www.anthropic.com/research/code-execution-with-mcp',
+          sourcePortal: 'anthropic_research',
+          productArea: 'mcp',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/workspaces',
+        taskStatements: [
+          'ccarp-assess-and-rank-risks',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+      },
+      {
+        docSlug: 'platform/managed-agents-secure-deployment-risks',
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      {
+        docSlug: 'platform/managed-agents-secure-deployment',
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      { docSlug: 'platform/errors', taskStatements: ['ccarp-assess-and-rank-risks'] },
+      { docSlug: 'platform/rate-limits', taskStatements: ['ccarp-assess-and-rank-risks'] },
+      { docSlug: 'platform/model-deprecations', taskStatements: ['ccarp-assess-and-rank-risks'] },
+      {
+        docSlug: 'platform/mcp-connector',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+      },
+      {
+        docSlug: 'platform/agent-skills-overview',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+      },
+      {
+        docSlug: 'platform/agent-skills-enterprise',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+        page: {
+          docTitle: 'Claude API — Agent Skills for Enterprise',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'mcp/local-server-security',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+        page: {
+          docTitle: 'MCP — Local Server Security',
+          sourceUrl:
+            'https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security.md',
+          canonicalUrl:
+            'https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security',
+          sourcePortal: 'mcp_spec',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'mcp/specification',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+        page: {
+          docTitle: 'MCP Specification (2026-07-28) — Overview',
+          sourceUrl: 'https://modelcontextprotocol.io/specification/2026-07-28.md',
+          canonicalUrl: 'https://modelcontextprotocol.io/specification/2026-07-28',
+          sourcePortal: 'mcp_spec',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/how-we-contain-claude',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+        page: {
+          docTitle: 'Anthropic Research — How We Contain Claude Across Products',
+          sourceUrl: 'https://www.anthropic.com/research/how-we-contain-claude',
+          canonicalUrl: 'https://www.anthropic.com/research/how-we-contain-claude',
+          sourcePortal: 'anthropic_research',
+          productArea: 'security-governance',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-articles/ciso-guide-to-agentic-ai',
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+        page: {
+          docTitle: "Anthropic — A CISO's Guide to Agentic AI",
+          sourceUrl: 'https://claude.com/resources/articles/ciso-guide-to-agentic-ai',
+          canonicalUrl: 'https://claude.com/resources/articles/ciso-guide-to-agentic-ai',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'security-governance',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-legal/aup',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+        page: {
+          docTitle: 'Anthropic — Usage Policy',
+          sourceUrl: 'https://www.anthropic.com/legal/aup',
+          canonicalUrl: 'https://www.anthropic.com/legal/aup',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'security-governance',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/claude-prompting-best-practices',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        docSlug: 'platform/ticket-routing',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+        page: {
+          docTitle: 'Claude API — Ticket Routing',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/multilingual-support',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+        page: {
+          docTitle: 'Claude API — Multilingual Support',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/multilingual-support.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/multilingual-support',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        docSlug:
+          'anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+        page: {
+          docTitle:
+            'Anthropic Research — Evaluating and Mitigating Discrimination in Language Model Decisions',
+          sourceUrl:
+            'https://www.anthropic.com/research/evaluating-and-mitigating-discrimination-in-language-model-decisions',
+          canonicalUrl:
+            'https://www.anthropic.com/research/evaluating-and-mitigating-discrimination-in-language-model-decisions',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/political-even-handedness',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+        page: {
+          docTitle: 'Anthropic Research — Measuring Political Bias in Claude',
+          sourceUrl: 'https://www.anthropic.com/research/political-even-handedness',
+          canonicalUrl: 'https://www.anthropic.com/research/political-even-handedness',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/evaluating-ai-systems',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+        page: {
+          docTitle: 'Anthropic Research — Challenges in Evaluating AI Systems',
+          sourceUrl: 'https://www.anthropic.com/research/evaluating-ai-systems',
+          canonicalUrl: 'https://www.anthropic.com/research/evaluating-ai-systems',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccarp_q09_rank_a_risk',
@@ -578,6 +865,196 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedDocSlugs: ['exam-guide/ccar-p-v1.1'],
         expectedTerm: 'Risk Assessment and Ranking',
         taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      {
+        id: 'ccarp_q09_runs_and_rests',
+        query: 'What is the difference between inference geo and workspace geo?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/data-residency'],
+        expectedTerm: 'inference_geo',
+        expectedSectionKeys: [
+          'platform/data-residency#inference-geo',
+          'platform/data-residency#workspace-geo',
+        ],
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_zero_retention_gaps',
+        query: 'Which features are not eligible for a zero data retention arrangement?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/api-and-data-retention'],
+        expectedTerm: 'ZDR',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_keep_own_record',
+        query:
+          'Why must an app keep its own record of API key workloads next to the Compliance API?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/compliance-integration-patterns', 'platform/compliance-faq'],
+        expectedTerm: 'Compliance API',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_who_operates_the_stack',
+        query: 'Who operates the stack and processes inference data on AWS?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/claude-platform-on-aws'],
+        expectedTerm: 'Bedrock',
+        expectedSectionKeys: [
+          'platform/claude-platform-on-aws#claude-platform-on-aws-versus-amazon-bedrock',
+        ],
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_bedrock_data_handling',
+        query: 'Who governs data handling for Claude in Amazon Bedrock?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/claude-in-amazon-bedrock'],
+        expectedTerm: 'Amazon Bedrock',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_personal_data_placeholders',
+        query: 'How can an MCP client tokenize personal data before it reaches the model?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['anthropic-research/code-execution-with-mcp'],
+        expectedTerm: 'tokenize',
+        expectedSectionKeys: [
+          'anthropic-research/code-execution-with-mcp#privacy-preserving-operations',
+        ],
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_tenants_in_one_container',
+        query: 'How do you isolate tenants that share one container?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['agent-sdk/hosting'],
+        expectedTerm: 'tenant',
+        expectedSectionKeys: ['agent-sdk/hosting#multi-tenant-isolation'],
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
+        id: 'ccarp_q09_shared_limit',
+        query: 'Which limits still apply when workspace limits add up to more?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/workspaces', 'platform/rate-limits'],
+        expectedTerm: 'limits',
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      {
+        id: 'ccarp_q09_spend_cap',
+        query: 'What happens to requests when an organization reaches its monthly spend cap?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/rate-limits'],
+        expectedTerm: '429',
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      {
+        id: 'ccarp_q09_three_risk_types',
+        query: 'What are the three types of security risk for an agent?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['anthropic-research/how-we-contain-claude'],
+        expectedTerm: 'External attackers',
+        expectedSectionKeys: [
+          'anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense',
+        ],
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      {
+        id: 'ccarp_q09_blast_radius',
+        query: 'Which four questions assess the risk of an agent and its blast radius?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['anthropic-articles/ciso-guide-to-agentic-ai'],
+        expectedTerm: 'blast radius',
+        taskStatements: ['ccarp-assess-and-rank-risks'],
+      },
+      {
+        id: 'ccarp_q09_vet_a_skill',
+        query: 'What do you check before you deploy a Skill from a third party?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/agent-skills-enterprise'],
+        expectedTerm: 'Skill',
+        expectedSectionKeys: ['platform/agent-skills-enterprise#review-checklist'],
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+      },
+      {
+        id: 'ccarp_q09_pin_a_local_server',
+        query: 'Why pin the version of a local MCP server before you install it?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['mcp/local-server-security'],
+        expectedTerm: 'Pin the version',
+        expectedSectionKeys: ['mcp/local-server-security#check-provenance-before-you-install'],
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+      },
+      {
+        id: 'ccarp_q09_untrusted_tool_text',
+        query: 'Which tool descriptions does the MCP specification call untrusted?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['mcp/specification'],
+        expectedTerm: 'untrusted',
+        taskStatements: [
+          'ccarp-prompt-injection-surface-and-controls',
+          'ccarp-assess-and-rank-risks',
+        ],
+      },
+      {
+        id: 'ccarp_q09_high_risk_recommendation',
+        query: 'Which high-risk AI recommendations need a qualified person to review them?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['anthropic-legal/aup'],
+        expectedTerm: 'qualified person',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        id: 'ccarp_q09_routing_across_languages',
+        query: 'How much may ticket routing accuracy drop across different languages?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/ticket-routing'],
+        expectedTerm: 'languages',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        id: 'ccarp_q09_scores_by_language',
+        query: 'How do scores in other languages compare with the English score of the same model?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['platform/multilingual-support'],
+        expectedTerm: 'English',
+        expectedSectionKeys: ['platform/multilingual-support#performance-data'],
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        id: 'ccarp_q09_vary_the_person',
+        query: 'How do you vary demographic information in a prompt to measure discrimination?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: [
+          'anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions',
+        ],
+        expectedTerm: 'demographic information',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        id: 'ccarp_q09_paired_prompts',
+        query: 'How do paired prompts show that a model treats two sides differently?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['anthropic-research/political-even-handedness'],
+        expectedTerm: 'Paired Prompts',
+        expectedSectionKeys: ['anthropic-research/political-even-handedness#method'],
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
+      },
+      {
+        id: 'ccarp_q09_score_that_misleads',
+        query: 'Why can a bias score of 0 mislead you about a model?',
+        category: 'ccarp_rules_and_risks',
+        expectedDocSlugs: ['anthropic-research/evaluating-ai-systems'],
+        expectedTerm: 'bias score',
+        taskStatements: ['ccarp-bias-source-identification-and-mitigation'],
       },
     ],
   },

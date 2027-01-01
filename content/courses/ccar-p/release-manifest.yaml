@@ -33,6 +33,12 @@ lessons: []
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  # Position 1: ccarp-keep-each-data-rule
+  #keep-each-data-rule# - lessons/ccarp-rules-and-risks/ccarp-keep-each-data-rule.yaml
+  # Position 2: ccarp-rank-the-risks
+  #rank-the-risks# - lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
+  # Position 3: ccarp-find-where-bias-begins
+  #find-where-bias-begins# - lessons/ccarp-rules-and-risks/ccarp-find-where-bias-begins.yaml
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
@@ -68,6 +74,39 @@ widget_assets: []
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  # Position 1: ccarp-keep-each-data-rule
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_one_person.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_clause_lab.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_copies_lab.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_smallest_set.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1_twin.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2_twin.yaml
+  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3_twin.yaml
+  # Position 2: ccarp-rank-the-risks
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_unwritten.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_limit_lab.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_third_parties.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_order.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1_twin.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2_twin.yaml
+  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3_twin.yaml
+  # Position 3: ccarp-find-where-bias-begins
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_shares.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_same_message.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_source_lab.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_measure_again.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1_twin.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2_twin.yaml
+  #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3_twin.yaml
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
