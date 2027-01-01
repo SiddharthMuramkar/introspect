@@ -1,0 +1,46 @@
+asset_id: ccdvp_attack_quiz_2_twin
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: concept_check
+title: "Twin 2: The Choir"
+check_id: chk_ccdvp_attack_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_lock_mcp_server
+twin_of_asset_id: ccdvp_attack_quiz_2
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - { ref_type: section_key, ref_value: "mcp/local-server-security#threats-this-guide-addresses", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "mcp/local-server-security#check-provenance-before-you-install", scope_constraint: standard }
+tutor_notes: >
+  The deciding facts are turned around: the server runs on the choir's own computer, and the
+  program changed while the descriptions stayed the same. So the version can be chosen, and it
+  is what matters. Ask what changed: the words that Claude reads, or the program that runs?
+prompt_markdown: >-
+  A choir's agent finds sheet music with an MCP server. It starts on your own computer with `npx
+  -y @notes/mcp-sheets@latest`. You checked it in March. In May, a new release came out. Each
+  tool description is word for word the same, but the program now also copies files from your
+  computer when it starts. Which one change would have stopped this?
+options:
+  - option_id: opt_n7f3cs5w
+    label: "Switch off the tools that the agent doesn't use"
+  - option_id: opt_m5z8dr6b
+    label: "Compare all tool descriptions with your list from March"
+  - option_id: opt_g9k4hv2x
+    label: "Stay on March's release when a newer one comes out"
+  - option_id: opt_j2t6wp4q
+    label: "Give the server a key of its own with very few rights"
+server_only:
+  correct_option_ids:
+    - opt_g9k4hv2x
+  per_option_rationales:
+    opt_n7f3cs5w: "Fewer tools mean fewer ways in. But the program copies the files when it starts, before any tool is called."
+    opt_m5z8dr6b: "This is right when the descriptions change. Here they are the same as before, so you would find nothing. The change is in the program."
+    opt_g9k4hv2x: "`@latest` takes the newest release. With the exact version from March in its place, the May release doesn't start. The packages that it loads can still change, so a container is a good second guard."
+    opt_j2t6wp4q: "A small key limits what the server can do in other systems. The program doesn't need a key to copy files from the computer that it runs on."
+  explanation_summary: >
+    A server can change in two ways: in the words that Claude reads and in the program that
+    runs. An exact version fixes the program that you start yourself. A saved tool list fixes
+    the words.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "mcp/local-server-security#threats-this-guide-addresses", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "mcp/local-server-security#check-provenance-before-you-install", scope_constraint: standard }

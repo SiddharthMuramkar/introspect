@@ -378,6 +378,12 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 8: ccdvp-cost-and-speed
 
   // BEGIN Topic 9: ccdvp-security (#288)
+  // Position 1
+  'ccdvp-choose-the-guards',
+  // Position 2
+  'ccdvp-attack-your-own-agent',
+  // Position 3
+  'ccdvp-give-agents-an-identity',
   // END Topic 9: ccdvp-security
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)

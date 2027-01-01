@@ -410,6 +410,50 @@ differences:
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  - id: ccdvp-diff-shell-sandbox-gaps
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-runtime-guardrail-systems
+    situation: "Trusting a sandbox"
+    exam_guide_says: "Sandboxing gives tool and web access without exposing production systems."
+    today_says: "Claude Code's sandbox holds shell commands only. Hooks, local MCP servers and file tools run outside it. A container or VM can hold them all."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_3_box_to_work_in
+    step_number: 3
+    doc_title: "Bash sandboxing overview"
+    doc_url: https://code.claude.com/docs/en/sandboxing#tools-and-programs-that-run-outside-the-sandbox
+    doc_slug: claude-code/sandboxing
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-owasp-year
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+    situation: "Naming an OWASP risk"
+    exam_guide_says: "Draw on the OWASP Top 10 for LLM Applications."
+    today_says: "OWASP now also has a 2026 list with other numbers. Say the year: Excessive Agency is LLM06:2025."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_4_test_attack
+    step_number: 4
+    doc_title: "OWASP 2025 Top 10 for LLMs"
+    doc_url: https://genai.owasp.org/llm-top-10/
+    doc_slug: owasp/llm-top-10
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-leftover-key
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-identity-secrets-and-audit-at-scale
+    situation: "Replacing a static key"
+    exam_guide_says: "Workload identity federation replaces static API keys."
+    today_says: "A leftover ANTHROPIC_API_KEY still wins. Remove it everywhere, then delete the key."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_2_short_lived_pass
+    step_number: 2
+    doc_title: "Workload Identity Federation"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#credential-precedence
+    doc_slug: platform/workload-identity-federation
+    checked_date: "2027-01-01"
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)

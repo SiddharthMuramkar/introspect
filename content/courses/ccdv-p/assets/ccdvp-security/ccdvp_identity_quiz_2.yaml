@@ -1,0 +1,58 @@
+asset_id: ccdvp_identity_quiz_2
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Quiz 2: The last step of the night"
+check_id: chk_ccdvp_identity_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_short_lived_pass
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/wif-reference"
+    scope_constraint: standard
+tutor_notes: >
+  The old key is gone, the calls to Claude work under the service account, and one step gets a 403.
+  So the pass is good, and a right is missing. Ask what the job would show if it had no pass at all.
+prompt_markdown: >-
+  A puppet theater's CI job writes the program for each evening with Claude. The old API key is
+  deleted, and all of the job's calls to Claude work under its service account. Since yesterday, a
+  last step stores the program with Anthropic's Files API. This step ends with a 403 each time. What
+  explains this?
+options:
+  - option_id: opt_p4x8c6w2
+    label: "The old API key is still set where the job runs"
+  - option_id: opt_g9k3t7m5
+    label: "The federation rule names another branch than the job's"
+  - option_id: opt_b2z6n4r8
+    label: "The scope of the pass is too narrow for the call"
+  - option_id: opt_j7h5v9q3
+    label: "The pass ends before the job has finished"
+server_only:
+  correct_option_ids:
+    - opt_b2z6n4r8
+  per_option_rationales:
+    opt_p4x8c6w2: >
+      A deleted key that is still set would break each call, also the ones to Claude. But those
+      work, under the service account.
+    opt_g9k3t7m5: >
+      Then there would be a 401 in place of a pass, and the calls to Claude would fail, too.
+    opt_b2z6n4r8: >
+      A 403 means that the pass is good, but has no right to do this. A scope that only calls Claude
+      doesn't include files. The team can choose a wider scope, or store the program somewhere else.
+    opt_j7h5v9q3: >
+      A pass that has ended gives a 401, not a 403. And a longer life wouldn't add the missing
+      right.
+  explanation_summary: >
+    A 401 in place of a pass means that Anthropic refused the note. A 403 afterwards means that the
+    pass is good, but its scope doesn't cover this call.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/wif-reference#oauth-scopes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/wif-reference#common-sdk-side-failures"
+      scope_constraint: standard

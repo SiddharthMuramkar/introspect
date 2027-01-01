@@ -1,0 +1,48 @@
+asset_id: ccdvp_guards_quiz_1
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Quiz 1: Treats for a Dog"
+check_id: chk_ccdvp_guards_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_missing_guard
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  The harm is a sentence in the reply. No tool ran, and the question was harmless, so the guards
+  on tools and on questions have nothing to catch. Ask where the harm first becomes visible.
+prompt_markdown: >-
+  A dog school's site has an assistant with one tool, `book_class`. A hook checks each booking,
+  and a classifier checks each question before Claude reads it. Yesterday, an owner asked for a
+  healthy treat. "Grapes," wrote Claude. Grapes can poison a dog. Which guard is missing?
+options:
+  - option_id: opt_n4c8w2kt
+    label: "A person who says yes before `book_class` takes a booking"
+  - option_id: opt_f7r3m9xb
+    label: "A hook that reads the result after `book_class` has run"
+  - option_id: opt_j2v6h5qs
+    label: "A check by the app on each reply before the owner reads it"
+  - option_id: opt_z8d4p3gy
+    label: "A stricter classifier for the questions that owners write to the assistant"
+server_only:
+  correct_option_ids:
+    - opt_j2v6h5qs
+  per_option_rationales:
+    opt_n4c8w2kt: "Nobody booked anything. The harm was a sentence, and this person would only see bookings."
+    opt_f7r3m9xb: "The tool didn't run, so this hook wouldn't run either. It can't see what Claude writes to the owner."
+    opt_j2v6h5qs: "The harm is in the reply, so check the reply. Your app starts the check, and a classifier can tell a dangerous tip from a good one."
+    opt_z8d4p3gy: "The question was harmless. A stricter check would block more honest owners, and this answer would still go out."
+  explanation_summary: >
+    Ask where the harm shows. Here it's in the words of the reply, so neither a guard on tools
+    nor a check of the question sees it. The app needs a check between Claude's reply and the
+    owner.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/customer-support-chat#strengthen-input-and-output-guardrails"
+      scope_constraint: standard

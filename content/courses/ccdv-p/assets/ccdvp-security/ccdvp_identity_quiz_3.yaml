@@ -1,0 +1,62 @@
+asset_id: ccdvp_identity_quiz_3
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Quiz 3: The zoo's parcels"
+check_id: chk_ccdvp_identity_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_3_keys_out_of_reach
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >
+  Two wishes, one change for each. Match each option with a wish: who can read the key, and how long
+  does a copy work? Narrow rights and an approval are good practice, too, but they answer other
+  questions.
+prompt_markdown: >-
+  A zoo's agent orders parcels from a delivery company, which accepts only a fixed key. The key is
+  in an environment variable, and the agent can run commands. In March, a planted text made the
+  agent print the key. In June, a stranger still ordered parcels with it. Now the zoo has a new key
+  and two wishes. First, no text can make the agent read the key. Second, if a copy gets out in some
+  other way, it's useless after a month at the latest. Which two changes does the zoo need?
+options:
+  - option_id: opt_k5d9f3s7
+    label: "Let a keeper approve each order before the agent sends it out"
+  - option_id: opt_w8p2j6y4
+    label: "Let a proxy outside of the sandbox add the key"
+  - option_id: opt_r3v7t5b9
+    label: "Let the delivery company limit the key to orders"
+  - option_id: opt_m6x4g8c2
+    label: "Let the zoo change the key each month and stop the old one"
+server_only:
+  correct_option_ids:
+    - opt_w8p2j6y4
+    - opt_m6x4g8c2
+  per_option_rationales:
+    opt_k5d9f3s7: >
+      A keeper can stop a strange order from the agent. But the agent can still print the key, and a
+      stranger with a copy doesn't ask the keeper.
+    opt_w8p2j6y4: >
+      This is for the first wish. The key isn't in the sandbox anymore, so no command and no script
+      can read it there.
+    opt_r3v7t5b9: >
+      Then a copy can do less. But it can do that for years, and the agent can still read the key.
+    opt_m6x4g8c2: >
+      This is for the second wish. A copy works until the next change, and that's a month at most.
+  explanation_summary: >
+    Ask three questions about each key. Who can read it? A proxy keeps it away from the agent. When
+    does it end? A regular change stops old copies. What can it do? Narrow rights limit the harm,
+    but this zoo asked for the first two.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#the-proxy-pattern"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/api-keys#keep-a-key-safe"
+      scope_constraint: standard
