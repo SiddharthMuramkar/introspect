@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -28,20 +28,20 @@ differences: []
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
-  #choose-the-guards# - id: ccdvp-diff-shell-sandbox-gaps
-  #choose-the-guards#   domain_id: ccdvp-d7
-  #choose-the-guards#   exam_objective: ccdvp-runtime-guardrail-systems
-  #choose-the-guards#   situation: "Trusting a sandbox"
-  #choose-the-guards#   exam_guide_says: "Sandboxing gives tool and web access without exposing production systems."
-  #choose-the-guards#   today_says: "Claude Code's sandbox holds shell commands only. Hooks, local MCP servers and file tools run outside it. A container or VM can hold them all."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_3_box_to_work_in
-  #choose-the-guards#   step_number: 3
-  #choose-the-guards#   doc_title: "Bash sandboxing overview"
-  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/sandboxing#tools-and-programs-that-run-outside-the-sandbox
-  #choose-the-guards#   doc_slug: claude-code/sandboxing
-  #choose-the-guards#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-shell-sandbox-gaps
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-runtime-guardrail-systems
+    situation: "Trusting a sandbox"
+    exam_guide_says: "Sandboxing gives tool and web access without exposing production systems."
+    today_says: "Claude Code's sandbox holds shell commands only. Hooks, local MCP servers and file tools run outside it. A container or VM can hold them all."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_3_box_to_work_in
+    step_number: 3
+    doc_title: "Bash sandboxing overview"
+    doc_url: https://code.claude.com/docs/en/sandboxing#tools-and-programs-that-run-outside-the-sandbox
+    doc_slug: claude-code/sandboxing
+    checked_date: "2027-01-01"
 
   #attack-your-own-agent# - id: ccdvp-diff-owasp-year
   #attack-your-own-agent#   domain_id: ccdvp-d7

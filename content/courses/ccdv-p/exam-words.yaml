@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -37,14 +37,14 @@ entries: []
   #give-agents-an-identity#   step_number: 1
   #give-agents-an-identity#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#looking-ahead
 
-  #choose-the-guards# - id: ccdvp-word-approval-gate
-  #choose-the-guards#   word: "approval gate"
-  #choose-the-guards#   plain_sentence: "A call that waits for a person."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_1_missing_guard
-  #choose-the-guards#   step_number: 1
-  #choose-the-guards#   doc_url: https://platform.claude.com/docs/en/managed-agents/permission-policies#permission-policy-types
+  - id: ccdvp-word-approval-gate
+    word: "approval gate"
+    plain_sentence: "A call that waits for a person."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_1_missing_guard
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/permission-policies#permission-policy-types
 
   #attack-your-own-agent# - id: ccdvp-word-attack-surface
   #attack-your-own-agent#   word: "attack surface"
@@ -73,32 +73,32 @@ entries: []
   #attack-your-own-agent#   step_number: 1
   #attack-your-own-agent#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#risk-we-missed-exfiltration-through-an-approved-domain
 
-  #choose-the-guards# - id: ccdvp-word-deterministic-enforcement
-  #choose-the-guards#   word: "deterministic enforcement"
-  #choose-the-guards#   plain_sentence: "A rule in code that holds whatever Claude believes."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_4_how_strict
-  #choose-the-guards#   step_number: 4
-  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated
+  - id: ccdvp-word-deterministic-enforcement
+    word: "deterministic enforcement"
+    plain_sentence: "A rule in code that holds whatever Claude believes."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_4_how_strict
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated
 
-  #choose-the-guards# - id: ccdvp-word-false-positive-and-false-negative
-  #choose-the-guards#   word: "false positive and false negative"
-  #choose-the-guards#   plain_sentence: "Honest work blocked, and harm let through."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_4_how_strict
-  #choose-the-guards#   step_number: 4
-  #choose-the-guards#   doc_url: https://www.anthropic.com/research/claude-code-auto-mode#results
+  - id: ccdvp-word-false-positive-and-false-negative
+    word: "false positive and false negative"
+    plain_sentence: "Honest work blocked, and harm let through."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_4_how_strict
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/claude-code-auto-mode#results
 
-  #choose-the-guards# - id: ccdvp-word-input-and-output-filtering
-  #choose-the-guards#   word: "input and output filtering"
-  #choose-the-guards#   plain_sentence: "A check before Claude reads and one before people read."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_1_missing_guard
-  #choose-the-guards#   step_number: 1
-  #choose-the-guards#   doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat#strengthen-input-and-output-guardrails
+  - id: ccdvp-word-input-and-output-filtering
+    word: "input and output filtering"
+    plain_sentence: "A check before Claude reads and one before people read."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_1_missing_guard
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat#strengthen-input-and-output-guardrails
 
   #give-agents-an-identity# - id: ccdvp-word-least-privilege-tool-permissioning
   #give-agents-an-identity#   word: "least-privilege tool permissioning"
@@ -136,14 +136,14 @@ entries: []
   #attack-your-own-agent#   step_number: 4
   #attack-your-own-agent#   doc_url: https://genai.owasp.org/llm-top-10/
 
-  #choose-the-guards# - id: ccdvp-word-pii-redaction
-  #choose-the-guards#   word: "PII redaction"
-  #choose-the-guards#   plain_sentence: "Taking names, numbers and addresses out in code."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_2_take_out_private_data
-  #choose-the-guards#   step_number: 2
-  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/hooks#posttooluse-decision-control
+  - id: ccdvp-word-pii-redaction
+    word: "PII redaction"
+    plain_sentence: "Taking names, numbers and addresses out in code."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_2_take_out_private_data
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/hooks#posttooluse-decision-control
 
   #attack-your-own-agent# - id: ccdvp-word-red-team-exercise
   #attack-your-own-agent#   word: "red-team exercise"
@@ -154,14 +154,14 @@ entries: []
   #attack-your-own-agent#   step_number: 4
   #attack-your-own-agent#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection
 
-  #choose-the-guards# - id: ccdvp-word-sandboxing
-  #choose-the-guards#   word: "sandboxing"
-  #choose-the-guards#   plain_sentence: "A closed-off place where commands can do little harm."
-  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
-  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
-  #choose-the-guards#   beat_id: beat_3_box_to_work_in
-  #choose-the-guards#   step_number: 3
-  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/sandboxing
+  - id: ccdvp-word-sandboxing
+    word: "sandboxing"
+    plain_sentence: "A closed-off place where commands can do little harm."
+    lesson_id: ccdvp-choose-the-guards
+    lesson_title: "Choose guards that fit the harm"
+    beat_id: beat_3_box_to_work_in
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sandboxing
 
   #give-agents-an-identity# - id: ccdvp-word-secrets-management
   #give-agents-an-identity#   word: "secrets management"

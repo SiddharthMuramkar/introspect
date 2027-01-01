@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -34,7 +34,7 @@ lessons: []
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
   # ccdvp-choose-the-guards
-  #choose-the-guards# - lessons/ccdvp-security/ccdvp-choose-the-guards.yaml
+  - lessons/ccdvp-security/ccdvp-choose-the-guards.yaml
   # ccdvp-attack-your-own-agent
   #attack-your-own-agent# - lessons/ccdvp-security/ccdvp-attack-your-own-agent.yaml
   # ccdvp-give-agents-an-identity
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -75,16 +75,16 @@ widget_assets: []
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
   # ccdvp-choose-the-guards
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_missing_guard.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_take_out_private_data.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_box_to_work_in.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_how_strict.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_1.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_2.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_3.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_1_twin.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_2_twin.yaml
-  #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_3_twin.yaml
+  - assets/ccdvp-security/ccdvp_guards_missing_guard.yaml
+  - assets/ccdvp-security/ccdvp_guards_take_out_private_data.yaml
+  - assets/ccdvp-security/ccdvp_guards_box_to_work_in.yaml
+  - assets/ccdvp-security/ccdvp_guards_how_strict.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_1.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_2.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_3.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_1_twin.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_2_twin.yaml
+  - assets/ccdvp-security/ccdvp_guards_quiz_3_twin.yaml
   # ccdvp-attack-your-own-agent
   #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_ways_in_and_out.yaml
   #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_delayed_order.yaml

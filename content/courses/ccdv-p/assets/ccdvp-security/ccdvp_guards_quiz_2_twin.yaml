@@ -1,0 +1,47 @@
+asset_id: ccdvp_guards_quiz_2_twin
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Twin 2: The Guest List"
+check_id: chk_ccdvp_guards_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_box_to_work_in
+twin_of_asset_id: ccdvp_guards_quiz_2
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  The key is already outside. This time the agent needs the private data for its work, and the
+  open network is the gap. That turns the short list of sites, wrong at the ski school, into the
+  right answer.
+prompt_markdown: >-
+  A diving school's agent plans the boats. It works in a container, and a proxy outside adds the
+  key for the booking system. It can reach all websites. Hidden text on a weather page told it to
+  send the guest list to a stranger's site. It did, with a normal web request. Which change stops
+  this?
+options:
+  - option_id: opt_m7f2x5kd
+    label: "Let it reach only the two sites that its work needs"
+  - option_id: opt_b3n9w6ht
+    label: "Let the proxy add a new key for the booking system each day"
+  - option_id: opt_v8q4c7rj
+    label: "Let it work in a virtual machine instead"
+  - option_id: opt_s2k6z3py
+    label: "Let a hook stop each command that has the word `curl` in it"
+server_only:
+  correct_option_ids:
+    - opt_m7f2x5kd
+  per_option_rationales:
+    opt_m7f2x5kd: "The stranger's site isn't one of them, so the request fails. The agent can still send data to these two sites, so choose them with care."
+    opt_b3n9w6ht: "The key was never the problem. The agent may read the guest list for its work, and it sent the list, not the key."
+    opt_v8q4c7rj: "This gives it a thicker wall around its files. But the network is as open as before, and the list leaves by the network."
+    opt_s2k6z3py: "A few lines of Python can send the list too, without that word. A list of forbidden words misses the next way."
+  explanation_summary: >
+    The agent needs the guest list, so you can't hide it. What you can limit is where it goes.
+    Let the agent reach the two sites of its work, and remember that even those can receive data.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#containers"
+      scope_constraint: standard

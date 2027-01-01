@@ -1,0 +1,121 @@
+asset_id: ccdvp_guards_missing_guard
+lesson_id: ccdvp-choose-the-guards
+widget_kind: scenario_walkthrough
+title: "The cooking site's assistant"
+subtitle: "Three decisions. Each time, ask what could be harmed."
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/how-we-contain-claude"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions about one assistant. 1: the harm is in the words, so no tool hook sees it, and a
+  tool that Claude should call can be skipped. App code checks each reply, and each catch gets its
+  own answer: block, cut or ask a person. 2: when the check gives no answer, hold the reply back
+  where a mistake can hurt somebody, and go on elsewhere. 3: people stop reading when they must
+  approve everything, so only the refunds wait. Let the learner choose before you explain a result.
+stages:
+  - stage_id: missing_check
+    beat_id: beat_1_missing_guard
+    title: "Decision 1: Which guard is missing?"
+    prompt_markdown: >
+      The assistant has three tools: `find_recipe`, `save_recipe` and `pay_back`. A visitor asks for
+      a quick bean salad. It answers, "Raw kidney beans are fine, just wash them well." They aren't:
+      raw kidney beans can make people very ill. Which guard do you add?
+    choices:
+      - choice_id: tool_hook
+        label: "A `PreToolUse` hook that checks each of the three tools before it runs"
+        consequence_markdown: >
+          The hook waits for a tool call. The bean tip was only a reply, so the hook never saw it.
+          The next visitor gets the same tip and falls ill.
+        tradeoff_note: "A hook on tools can't stop harm that stays in words."
+        risk_level: high
+        next_stage_id: check_times_out
+      - choice_id: check_tool
+        label: "A `check_reply` tool with a classifier in it, which the system prompt tells Claude to use"
+        consequence_markdown: >
+          On most days, Claude calls it. But a bean salad sounds harmless, so this time it answers at
+          once. Nothing checks the tip.
+        tradeoff_note: "Claude decides whether it calls a tool. So it can skip this check."
+        risk_level: high
+        next_stage_id: check_times_out
+      - choice_id: app_check
+        label: "App code that sends each reply through a pattern check and a classifier"
+        consequence_markdown: >
+          The classifier calls the bean tip unsafe, and your app blocks it. Later, the pattern check
+          cuts a cook's phone number out of a reply. A doubtful tip about baby food goes to a person.
+        tradeoff_note: "Your code starts the check, so no reply skips it. Each catch gets its own answer."
+        risk_level: low
+        next_stage_id: check_times_out
+
+  - stage_id: check_times_out
+    beat_id: beat_1_missing_guard
+    title: "Decision 2: The check gives no answer"
+    prompt_markdown: >
+      Your app now checks each reply. Tonight the classifier is too slow and gives no answer. On the
+      allergy page, Lena asks about a pesto. She is allergic to nuts. The assistant's draft says that
+      it is safe, but this pesto is made with cashew nuts. What does your app do?
+    choices:
+      - choice_id: open_everywhere
+        label: "It shows the replies on all pages. Most of them are fine, and nobody has to wait"
+        consequence_markdown: >
+          The draft goes out unchecked. Lena eats the pesto and needs a doctor.
+        tradeoff_note: "The check fails open. A command hook in Claude Code does too, unless `onFailure` is `\"block\"`."
+        risk_level: high
+        next_stage_id: too_many_questions
+      - choice_id: closed_everywhere
+        label: "It holds the replies back on all pages. Without a check, no reply goes out"
+        consequence_markdown: >
+          Lena is safe. But for an hour, a question about whipped cream gets no answer either, and
+          people leave the site.
+        tradeoff_note: "The check fails closed on all pages. That is safe, and honest visitors pay for it."
+        risk_level: medium
+        next_stage_id: too_many_questions
+      - choice_id: closed_where_it_hurts
+        label: "It holds them back on the allergy page. Elsewhere, the pattern check is enough"
+        consequence_markdown: >
+          Lena reads, "I can't check this right now. Please read the label or ask our team." The
+          question about whipped cream gets its answer.
+        tradeoff_note: "Fail closed where a mistake can hurt somebody, and say so in a short text."
+        risk_level: low
+        next_stage_id: too_many_questions
+
+  - stage_id: too_many_questions
+    beat_id: beat_1_missing_guard
+    title: "Decision 3: 300 questions a day"
+    prompt_markdown: >
+      Jonas from the team has to approve each tool call. Yesterday he got 300 questions, most of them
+      about saving a recipe. He clicked yes each time. One yes was for a refund of $400, for a
+      cookbook that costs $30. What do you change?
+    choices:
+      - choice_id: second_person
+        label: "A second person has to say yes too, so that four eyes see each call"
+        consequence_markdown: >
+          Now two people click yes 300 times a day. After a week, neither of them reads the
+          questions. The next wrong refund goes out with two approvals.
+        tradeoff_note: "The more questions people get, the less they read. In Claude Code, users approved about 93% of them."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: classifier_decides
+        label: "A classifier decides about each call, so that nobody has to click anymore"
+        consequence_markdown: >
+          It finds some bad calls. But a friendly story about a broken gift sounds true, so it says
+          yes, and $400 are gone. Jonas would have looked at the price of the book.
+        tradeoff_note: "A good story can fool a classifier. And you don't get this money back."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: refunds_only
+        label: "Refunds wait for Jonas. The other calls run at once, and your app logs them"
+        consequence_markdown: >
+          Jonas gets four questions today and reads each one. $400 for a $30 book? He says no. Once a
+          week, he looks at a few of the logged calls.
+        tradeoff_note: "Keep a person for what you can't undo. For the rest, a log is enough."
+        risk_level: low
+        next_stage_id: null

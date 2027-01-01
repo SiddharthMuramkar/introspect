@@ -1,0 +1,51 @@
+asset_id: ccdvp_guards_take_out_private_data
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Quick check: The Auditor at the Letting Agency"
+check_id: chk_ccdvp_guards_take_out_private_data
+check_kind: single_choice
+covers_beat_id: beat_2_take_out_private_data
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  The order decides: the tool runs, telemetry records the original output, the hook replaces it,
+  and then Claude reads. Ask the learner to put these in order before they pick. The option about
+  typed questions describes a real gap, but these twelve tenants never wrote.
+prompt_markdown: >-
+  A letting agency rents out flats. Its assistant runs on the Agent SDK. The tool `read_tenant`
+  returns a tenant's file, and a `PostToolUse` hook replaces each phone number with `[phone]`. The
+  SDK also sends a trace of each run, with the tool results, to the agency's log system. An auditor,
+  a person who checks how the agency handles data, finds the real numbers of 12 tenants. None of the
+  12 has ever used the chat. Where did she find them?
+options:
+  - option_id: opt_h3v8q5mz
+    label: "In the assistant's replies, because Claude read the numbers before the hook ran"
+  - option_id: opt_b7k2x9rd
+    label: "In the chat history, because each new request sends the old tool results again"
+  - option_id: opt_w6n4j2tc
+    label: "In the trace, because it recorded the tool's result before the hook changed it"
+  - option_id: opt_p9f5s3gy
+    label: "In the questions, because the hook doesn't look at what people type in the chat"
+server_only:
+  correct_option_ids:
+    - opt_w6n4j2tc
+  per_option_rationales:
+    opt_h3v8q5mz: "The hook runs after the tool, but before Claude reads the result. Claude saw `[phone]`, so it had no number to repeat."
+    opt_b7k2x9rd: "The old results go along again, that's true. But they say `[phone]`, because that is what the chat got."
+    opt_w6n4j2tc: "The hook changes what Claude sees. The trace already has the tool's original result by then. So the trace needs its own step: take the numbers out there too, or don't record tool results."
+    opt_p9f5s3gy: "This gap is real: a number that a tenant types goes to Claude as it is. But these 12 never wrote, so the numbers came from somewhere else."
+  explanation_summary: >
+    Put the steps in order: the tool runs, the trace records, the hook replaces, Claude reads. Code
+    that cleans one copy leaves the others as they were. And code finds phone numbers well, but a
+    search for names in free text misses some.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#posttooluse-decision-control"
+      scope_constraint: standard

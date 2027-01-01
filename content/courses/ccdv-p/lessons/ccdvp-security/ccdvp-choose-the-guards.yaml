@@ -1,0 +1,249 @@
+lesson_id: ccdvp-choose-the-guards
+topic_id: ccdvp-security
+title: "Choose guards that fit the harm"
+learner_title: "Choose guards that fit the harm"
+slug: ccdvp-choose-the-guards
+display_order: 1
+is_lab: false
+learning_goal: >
+  Start from what an agent can harm, use guards that judge where a mistake can be repaired, and
+  put a hard limit where it can't.
+summary: >
+  Finds the guard that is missing for a harm, follows private data through its four copies, gives
+  an agent a closed-off place to work in, and sets how strict a guard is by counting both kinds of
+  mistakes.
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/content-moderation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mitigate-jailbreaks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-permission-policies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sandboxing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/how-we-contain-claude"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/claude-code-auto-mode"
+    scope_constraint: standard
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_guards_missing_guard
+  - ccdvp_guards_take_out_private_data
+  - ccdvp_guards_box_to_work_in
+  - ccdvp_guards_how_strict
+
+quiz_asset_ids:
+  - ccdvp_guards_quiz_1
+  - ccdvp_guards_quiz_2
+  - ccdvp_guards_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_missing_guard
+    title: "The guard that fits the harm"
+    target_concept: >
+      Harm that stays in words never reaches a tool hook, so your app checks the text itself: a
+      pattern check in code for fixed patterns and a separate classifier for meaning, never a tool
+      that Claude can skip. Decide what happens after a catch and when the check gives no answer,
+      and keep people for the few calls that can't be undone.
+    exam_traps:
+      - "Guarding each tool call when the harm is in the reply"
+      - "Giving Claude a check as a tool, which it can skip"
+      - "Letting everything pass when a check times out on a page where a mistake can hurt somebody"
+      - "Asking a person about each call, until nobody reads the questions anymore"
+    check_goal: >
+      Learner picks the guard, the way it fails and the calls that wait by asking what could be
+      harmed.
+    asset_ids:
+      - ccdvp_guards_missing_guard
+    pinned_source_refs:
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "anthropic-research/claude-code-auto-mode#results"
+    learner:
+      title: "Find the guard that is missing"
+      explain: |
+        Ask first: what harm can this agent do? An **action**, such as a wrong refund? Or **words**, such as bad advice?
+
+        You can check words before Claude reads them and before people read the reply (the exam says *input and output filtering*). Code finds fixed patterns, such as phone numbers. For meaning, use a **classifier**: a small model that sorts texts into safe and unsafe. What it catches, you block, cut, rewrite or show to a person.
+
+        A check can also break. If all texts pass then, it **fails open**. If none pass, it **fails closed**.
+
+        A call that waits for a person is an *approval gate*. An earlier Lesson showed how it waits. Here you choose which calls wait.
+      try_it: "Make the three decisions below. After each choice, read what happens on the cooking site."
+      opener: "Take the first decision. What exactly did the harm there: an action, or words?"
+      starters:
+        - "When is a pattern check enough?"
+        - "What can a classifier get wrong?"
+        - "When should a check fail open?"
+
+  - beat_id: beat_2_take_out_private_data
+    title: "Four copies of one phone number"
+    target_concept: >
+      The request, the tool result, the reply and your own records are four copies. Code that
+      replaces private data in one copy leaves the others as they are. A PostToolUse hook changes
+      what Claude sees, while telemetry has already recorded the tool's original output.
+    exam_traps:
+      - "Assuming that a hook on the tool result also cleans the trace"
+      - "Looking only at what Claude reads and writes, and forgetting your own records"
+      - "Trusting a search for names in free text to find each one"
+    check_goal: >
+      Learner says which copy still holds the real numbers by asking when each copy is written.
+    asset_ids:
+      - ccdvp_guards_take_out_private_data
+    pinned_source_refs:
+      - "claude-code/hooks#posttooluse-decision-control"
+    learner:
+      title: "Take private data out in every copy"
+      explain: |
+        **PII** is data that points to one person: a name, a phone number, an address.
+
+        Claude often doesn't need the real value. Your code can put a **placeholder** there instead:
+
+        ```text
+        Tool result:   Call 555-0142 about the heating.
+        Claude reads:  Call [phone_1] about the heating.
+        ```
+
+        Your code remembers the real number and puts it back where somebody needs it. The exam says *PII redaction*.
+
+        But one chat leaves four copies of a text: the request, the tool result, the reply and your own records of the run. A change in one copy doesn't change the others. So ask two things about each copy. When is it written? Does your code change the text before that?
+      try_it: "Read how the agency hides phone numbers. Pick the place where the auditor found them, and click **Check answer**."
+      opener: "Follow one phone number from the tenant's file to each place where it is stored. What happens first, and what happens next?"
+      starters:
+        - "How does a placeholder become a number again?"
+        - "Which private data is hard to find with code?"
+        - "When does Claude need the real value?"
+
+  - beat_id: beat_3_box_to_work_in
+    title: "Where programs run, what they reach and what they can read"
+    target_concept: >
+      Limit files and network together, and keep keys outside. Claude Code's sandbox covers shell
+      commands and catches mistakes, but hooks, local MCP servers and file tools run outside it, so
+      a container or a virtual machine has to hold the whole agent. Data can still be sent to a
+      site on the list.
+    exam_traps:
+      - "Relying on the sandbox for shell commands to hold a local MCP server"
+      - "Limiting the sites but leaving the key where the agent can read it"
+      - "Assuming that an allowed site can't receive private data"
+      - "Believing that bypassPermissions also skips deny rules and ask rules"
+    check_goal: >
+      Learner finds the place, the sites and the spot for the key that stop three dangers and still
+      get the honest job done.
+    asset_ids:
+      - ccdvp_guards_box_to_work_in
+    pinned_source_refs:
+      - "claude-code/sandboxing#bash-sandboxing-overview"
+      - "claude-code/sandboxing#tools-and-programs-that-run-outside-the-sandbox"
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+      - "agent-sdk/secure-deployment#containers"
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+    learner:
+      title: "Give the agent a box to work in"
+      explain: |
+        Two kinds of rules hold even in `bypassPermissions`, the mode that skips other permission questions. A **deny rule** forbids a call. An **ask rule** demands a person's yes. If your app starts `claude -p`, a hook can also answer `defer`: the run pauses until your app brings the decision.
+
+        But an allowed call can still do damage. So give the agent a closed-off place (the exam says *sandboxing*). Ask three questions:
+
+        - Where do its programs run? A **container** is a part of a computer with its own files.
+        - Which sites can they reach?
+        - Which keys can they read? A **proxy**, a small server that requests pass through, can add a key on the way out.
+      try_it: "Pick your guess and click **Run**. Then change one setting at a time until all four rows have a check mark."
+      opener: "Look at the three dangers one by one. What does each of them need to do its damage?"
+      starters:
+        - "What is the difference between a sandbox and a container?"
+        - "How does a proxy add a key?"
+        - "When would I use `defer`?"
+
+  - beat_id: beat_4_how_strict
+    title: "Two kinds of mistakes, and a limit in code"
+    target_concept: >
+      A classifier blocks some honest work and lets some harm through, and making it stricter trades
+      one mistake for the other. Run it in shadow mode, count both, and let the worse mistake decide.
+      Another model or effort level changes how often a guard is fooled, not whether, so a costly
+      action also gets a limit in code.
+    exam_traps:
+      - "Setting a guard to its strictest level without counting the honest people it blocks"
+      - "Treating a stronger model or another effort level as a security boundary"
+      - "Letting a classifier alone decide about an action that nobody can undo"
+    check_goal: >
+      Learner finds the settings that keep both mistakes small and hold the refund whatever Claude
+      believes.
+    asset_ids:
+      - ccdvp_guards_how_strict
+    pinned_source_refs:
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "anthropic-research/claude-code-auto-mode#results"
+    learner:
+      title: "Set how strict a guard is"
+      explain: |
+        A classifier makes two kinds of mistakes. It blocks honest work (a *false positive*), or it lets harm through (a *false negative*). When you make it stricter, you usually get fewer of one kind and more of the other.
+
+        So run it in **shadow mode** first. It judges real messages but stops none of them. You only write down what it would do. Then count both kinds of mistakes, and ask which one costs you more.
+
+        A classifier is *probabilistic*: it is often right, but you can't be sure each time. A rule in your own code gives the same answer each time, whatever Claude believes (the exam says *deterministic enforcement*).
+      try_it: "The numbers are made up. Pick your guess and click **Run**. Then change one setting at a time until all three rows have a check mark."
+      opener: "A strict guard blocks a lot. Who gets blocked by mistake on a cooking site? Pick your guess and run the day."
+      starters:
+        - "How do I run a guard in shadow mode?"
+        - "How do I find out which mistake costs more?"
+        - "How often is Claude Code's auto mode wrong?"
+
+checked_facts:
+  - id: judging_guards_make_two_mistakes
+    wrong_belief: "A guard that asks a good model catches all harm, and a guard that crashes stops the action."
+    fact: "Guards that ask a model make both kinds of mistakes (in Anthropic's tests, Claude Code's auto mode blocked about 0.4% of harmless actions and missed about 17% of actions that went further than the user wanted), and on most events a command hook that fails or times out lets the action go ahead unless `onFailure` is `\"block\"`."
+    sources:
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "anthropic-research/claude-code-auto-mode#results"
+    official_url: "https://www.anthropic.com/research/claude-code-auto-mode#results"
+    steps:
+      - beat_1_missing_guard
+      - beat_4_how_strict
+  - id: hook_changes_only_what_claude_sees
+    wrong_belief: "When a hook takes a phone number out of a tool result, the number is gone everywhere."
+    fact: "A `PostToolUse` hook's `updatedToolOutput` changes only what Claude sees, because the tool has already run and telemetry such as OpenTelemetry tool spans captures the original output before the hook runs, so your records need their own step that removes private data."
+    sources:
+      - "claude-code/hooks#posttooluse-decision-control"
+    official_url: "https://code.claude.com/docs/en/hooks#posttooluse-decision-control"
+    steps:
+      - beat_2_take_out_private_data
+  - id: shell_sandbox_is_not_the_whole_box
+    wrong_belief: "With Claude Code's sandbox on, nothing that the agent starts can touch the rest of the computer."
+    fact: "Claude Code's sandbox limits shell commands and isn't a security boundary, while file tools, command hooks and local MCP servers run outside it, so hold the whole agent in a container or a virtual machine, let a proxy outside add the keys, and allow only the sites it needs, because it can send data to any allowed site, and remember that deny rules and ask rules hold even in `bypassPermissions`."
+    sources:
+      - "claude-code/sandboxing#bash-sandboxing-overview"
+      - "claude-code/sandboxing#tools-and-programs-that-run-outside-the-sandbox"
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+      - "agent-sdk/secure-deployment#containers"
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+    official_url: "https://code.claude.com/docs/en/sandboxing#tools-and-programs-that-run-outside-the-sandbox"
+    steps:
+      - beat_3_box_to_work_in
