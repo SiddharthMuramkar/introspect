@@ -1,3 +1,5 @@
+6b1ee10c4e367c99c3343c582fbc087d6d51c51a31c9cf9976ce404b3e4a2edb  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
+d63ca13313830ab996991083b8c7be9e2b6db54124bccd7287a0d8224bd9fa59  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
