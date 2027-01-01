@@ -1,0 +1,134 @@
+asset_id: ccdvp_limit_read_every_row
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: scenario_walkthrough
+title: "Walkthrough: 20,000 Book Texts, Due at 8 a.m."
+subtitle: "Make three decisions. The batch has just ended, and the book shops wait for the texts."
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The publisher and its counts are made up, and they add up: 19,550 + 50 + 400 = 20,000, and 400
+  requests at 10 a minute take 40 minutes. From the docs: a refused batch row is `succeeded` with
+  `stop_reason: "refusal"`; the same request to the same model usually gets another refusal; errored
+  and expired rows aren't billed; a refusal partway through the answer is billed, and in some
+  categories also a refusal before any text; a burst within a few seconds can count as a sharp rise
+  and return a 429. Ten a minute is an example, not a rule.
+  Let the learner choose before you explain anything.
+stages:
+  - stage_id: stage_refused_row
+    beat_id: beat_4_read_every_row
+    title: "Decision 1: The Crime Novel"
+    prompt_markdown: >
+      A publisher lets Claude write a short text about each of its 20,000 books. The batch started
+      yesterday at 6 a.m. Now it has ended: 19,550 rows are `succeeded`, 50 are `errored` and 400
+      are `expired`. One of the `succeeded` rows is about a crime novel. Its message has
+      `stop_reason: "refusal"`. What should happen to this book?
+    choices:
+      - choice_id: publish_it
+        label: "Send the row to the shops with the other 19,549, because its type is `succeeded`"
+        consequence_markdown: >
+          At 8 a.m., the page of the crime novel is blank. `succeeded` just says that there is a
+          message. This one has no text, because Claude declined to answer. No error was raised, so
+          nothing in the log warned the team.
+        tradeoff_note: "Reading one field is quick, but this field doesn't know if the text is there."
+        risk_level: high
+        next_stage_id: stage_bill
+      - choice_id: same_request_again
+        label: "Send the same request to the same model again, this time as a live request"
+        consequence_markdown: >
+          Claude declines again. The same request to the same model usually gets the same result,
+          in a batch or live. The team has lost a few minutes, and the book still has no text.
+        tradeoff_note: "A second try helps when a server was busy. Here, the request itself is the cause."
+        risk_level: medium
+        next_stage_id: stage_bill
+      - choice_id: other_way
+        label: "Keep the row out, and let another model or an editor write the text"
+        consequence_markdown: >
+          Another Claude model writes the text, and an editor reads it before it goes out. The team
+          also starts to count such rows in every batch, and rows with `max_tokens` too, because the
+          number of errors shows neither.
+        tradeoff_note: "This path takes some work to build, but no blank page reaches a shop."
+        risk_level: low
+        next_stage_id: stage_bill
+
+  - stage_id: stage_bill
+    beat_id: beat_4_read_every_row
+    title: "Decision 2: A Question from Finance"
+    prompt_markdown: >
+      Finance has seen the numbers of this batch and asks, "What do the 50 `errored` and the 400
+      `expired` rows cost us?" What is the right answer?
+    choices:
+      - choice_id: half_price
+        label: "Half of the normal price, as for all rows of a batch"
+        consequence_markdown: >
+          Finance writes down a cost that isn't on the bill. Half price is right for the rows with a
+          finished text. These 450 rows don't even have a message, so there is nothing to bill.
+        tradeoff_note: "The discount applies to the tokens that were used. Here, there were none to pay for."
+        risk_level: medium
+        next_stage_id: stage_deadline
+      - choice_id: input_only
+        label: "The tokens in, because the team sent the text of these rows"
+        consequence_markdown: >
+          That sounds fair, but it isn't the rule. The expired rows never reached Claude. And for an
+          errored row, no message was created. Anthropic bills neither of the two.
+        tradeoff_note: "You can be billed for rows that have a message, not for every row that you send."
+        risk_level: medium
+        next_stage_id: stage_deadline
+      - choice_id: free_rows
+        label: "They cost nothing, but the work on these books isn't finished"
+        consequence_markdown: >
+          That's right. Be careful with refused rows, though. If Claude declines in the middle of an
+          answer, you pay for the tokens in and for what it wrote so far. Sometimes you pay even when
+          the text is empty. And read the errors of the 50 rows: an invalid request fails again until
+          you correct it.
+        tradeoff_note: "The bill is small, but 450 books still have no text."
+        risk_level: low
+        next_stage_id: stage_deadline
+
+  - stage_id: stage_deadline
+    beat_id: beat_4_read_every_row
+    title: "Decision 3: 400 Books and Two Hours"
+    prompt_markdown: >
+      It's 6:10 a.m. A colleague is correcting the 50 `errored` rows. The 400 expired rows still
+      need a text too, and the shops load the file at 8 a.m.
+      The publisher's live chat uses the same model and needs about half of the live limits at this
+      hour. How should the team get the 400 texts?
+    choices:
+      - choice_id: new_batch
+        label: "As a new batch, because most batches are done within an hour"
+        consequence_markdown: >
+          Most are, but nobody promises it. These very rows have just waited 24 hours for nothing.
+          At 8 a.m., the new batch is still running, and 400 books are missing in the shops.
+        tradeoff_note: "Half the price is good when you have a day. Here, you have less than two hours."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: all_at_once
+        label: "As 400 live requests in the same second, so that the editors have the most time to check them"
+        consequence_markdown: >
+          Many of them come back with a 429. So many calls in one second can count as a jump in
+          usage, and then the ramp limit stops them. The live chat gets 429s too, because it shares
+          the limits. Then the team starts again, at a slower pace.
+        tradeoff_note: "All at once isn't the fastest way. A limit per minute can also stop a burst of a few seconds."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: steady_pace
+        label: "As live requests, 10 a minute, although that takes 40 minutes"
+        consequence_markdown: >
+          At 6:50 a.m., all 400 texts are there, and the editors have an hour to check them. The chat
+          didn't notice anything, because 10 requests a minute need just a small part of the free
+          limits. These texts cost the full price, not half.
+        tradeoff_note: "You pay twice as much for these 400 rows, but the shops get them in time."
+        risk_level: low
+        next_stage_id: null

@@ -20,7 +20,7 @@ lessons:
   # ccdvp-pick-a-fallback
   - lessons/ccdvp-reliability/ccdvp-pick-a-fallback.yaml
   # ccdvp-find-the-full-limit
-  #find-the-full-limit# - lessons/ccdvp-reliability/ccdvp-find-the-full-limit.yaml
+  - lessons/ccdvp-reliability/ccdvp-find-the-full-limit.yaml
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
@@ -79,16 +79,16 @@ widget_assets:
   - assets/ccdvp-reliability/ccdvp_fallback_quiz_2_twin.yaml
   - assets/ccdvp-reliability/ccdvp_fallback_quiz_3_twin.yaml
   # ccdvp-find-the-full-limit
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_read_the_limit.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_cure_that_fits.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_batch_limits.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_read_every_row.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_quiz_1.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_quiz_2.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_quiz_3.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_quiz_1_twin.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_quiz_2_twin.yaml
-  #find-the-full-limit# - assets/ccdvp-reliability/ccdvp_limit_quiz_3_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_read_the_limit.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_cure_that_fits.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_batch_limits.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_read_every_row.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_1.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_2.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_3.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_1_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_2_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_limit_quiz_3_twin.yaml
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)

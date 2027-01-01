@@ -10,32 +10,32 @@ entries:
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
-  #find-the-full-limit# - id: ccdvp-word-batch-economics
-  #find-the-full-limit#   word: "batch economics"
-  #find-the-full-limit#   plain_sentence: "What a batch saves and what holds it back."
-  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
-  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
-  #find-the-full-limit#   beat_id: beat_3_batch_limits
-  #find-the-full-limit#   step_number: 3
-  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+  - id: ccdvp-word-batch-economics
+    word: "batch economics"
+    plain_sentence: "What a batch saves and what holds it back."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_3_batch_limits
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
 
-  #find-the-full-limit# - id: ccdvp-word-batch-pipeline
-  #find-the-full-limit#   word: "batch pipeline"
-  #find-the-full-limit#   plain_sentence: "From the list of rows to a checked result for each one."
-  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
-  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
-  #find-the-full-limit#   beat_id: beat_4_read_every_row
-  #find-the-full-limit#   step_number: 4
-  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results
+  - id: ccdvp-word-batch-pipeline
+    word: "batch pipeline"
+    plain_sentence: "From the list of rows to a checked result for each one."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_4_read_every_row
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results
 
-  #find-the-full-limit# - id: ccdvp-word-binding-constraint
-  #find-the-full-limit#   word: "binding constraint"
-  #find-the-full-limit#   plain_sentence: "The limit that fills up first."
-  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
-  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
-  #find-the-full-limit#   beat_id: beat_1_read_the_limit
-  #find-the-full-limit#   step_number: 1
-  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+  - id: ccdvp-word-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "The limit that fills up first."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_1_read_the_limit
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
 
   - id: ccdvp-word-circuit-breaker
     word: "circuit breaker"
@@ -127,14 +127,14 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
 
-  #find-the-full-limit# - id: ccdvp-word-token-throughput
-  #find-the-full-limit#   word: "token throughput"
-  #find-the-full-limit#   plain_sentence: "How many tokens go in and out per minute."
-  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
-  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
-  #find-the-full-limit#   beat_id: beat_2_cure_that_fits
-  #find-the-full-limit#   step_number: 2
-  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm
+  - id: ccdvp-word-token-throughput
+    word: "token throughput"
+    plain_sentence: "How many tokens go in and out per minute."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_2_cure_that_fits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
