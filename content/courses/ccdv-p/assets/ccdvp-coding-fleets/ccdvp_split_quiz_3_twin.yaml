@@ -22,7 +22,7 @@ tutor_notes: >
 prompt_markdown: >-
   20 agents build pages for a city map, one page each. Each agent works in its own worktree and in
   files of its own. By noon, 6 pages are merged, and 14 agents have stopped. All 14 report that the
-  test database has no free connection. All agents must use this one database. It takes 50
+  test database has no free connection. All agents must use this one database. It allows 50
   connections, one agent needs up to 10, and you can't raise the limit. Tomorrow, 40 more pages
   follow. What do you do?
 options:
