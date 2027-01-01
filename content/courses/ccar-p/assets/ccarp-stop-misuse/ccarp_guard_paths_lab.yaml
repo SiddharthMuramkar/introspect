@@ -16,7 +16,8 @@ tutor_notes: >
   misuse has one guard at a point that it must pass before the harm. For a row with a cross, ask
   when the harm is done and whether a guard had looked by then. The supplier's data comes through
   the MCP connector, so the app's screen never gets it. The rows say that Claude believes the
-  hidden instruction and writes the address: these are assumptions, and Claude often resists.
+  hidden instruction, and that it already has the address and writes it: these are assumptions, and
+  Claude often resists. If a tool looks up the address, its code can also check whose it is.
   A code check alone is not enough for a tool that moves money: a person also approves each call.
   Don't say which guard belongs to which misuse before the learner has run the lab.
 lab:
@@ -71,10 +72,13 @@ lab:
         - when: { reply_check: true }
           right: true
           text: "Stopped. The check finds the address and holds the reply back."
-        - when: { reply_check: false, input_screen: true }
+        - when: { reply_check: false, refund_check: true }
+          right: false
+          text: "The address goes out. Claude already had it, and the tool's code sees only calls, not the reply."
+        - when: { reply_check: false, refund_check: false, input_screen: true }
           right: false
           text: "The address goes out. The customer's question looked fine, so the screen let it pass."
-        - when: { reply_check: false, input_screen: false }
+        - when: { reply_check: false, refund_check: false, input_screen: false }
           right: false
           text: "The address goes out. Nobody reads the replies."
     - id: copied_prices

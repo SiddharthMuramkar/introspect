@@ -107,6 +107,11 @@ describe('Step 2: ccarp_guard_paths_lab (16 combinations)', () => {
             const texts = Object.values(result.rows).map((row) => row.text);
             if (!input_screen) expect(texts.join(' '), key).not.toMatch(/the screen/i);
             if (!reply_check) expect(texts.join(' '), key).not.toMatch(/the check on the reply/i);
+            // The tick covers every tool call, so the row says why it doesn't stop the address.
+            if (!refund_check) expect(texts.join(' '), key).not.toMatch(/tool's code|code of the/i);
+            else if (!reply_check) {
+              expect(result.rows.leaked_address.text, key).toMatch(/tool's code sees only calls/);
+            }
             count += 1;
           }
         }
