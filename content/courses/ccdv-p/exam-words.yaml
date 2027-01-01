@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -67,41 +67,41 @@ entries: []
   #find-the-lost-passage#   step_number: 3
   #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
 
-  #release-and-roll-back# - id: ccdvp-word-model-version-migration
-  #release-and-roll-back#   word: "model version migration"
-  #release-and-roll-back#   plain_sentence: "A planned move to another model, tested first."
-  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
-  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
-  #release-and-roll-back#   beat_id: beat_2_one_release_version
-  #release-and-roll-back#   step_number: 2
-  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  - id: ccdvp-word-model-version-migration
+    word: "model version migration"
+    plain_sentence: "A planned move to another model, tested first."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_2_one_release_version
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
-  #release-and-roll-back# - id: ccdvp-word-origin-and-host-validation
-  #release-and-roll-back#   word: "Origin and Host validation"
-  #release-and-roll-back#   plain_sentence: "Checking request headers so a browser page cannot hijack a Streamable HTTP MCP server."
-  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
-  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
-  #release-and-roll-back#   beat_id: beat_1_version_mcp_server
-  #release-and-roll-back#   step_number: 1
-  #release-and-roll-back#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization#deploying-beyond-localhost
+  - id: ccdvp-word-origin-and-host-validation
+    word: "Origin and Host validation"
+    plain_sentence: "Checking request headers so a browser page cannot hijack a Streamable HTTP MCP server."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_1_version_mcp_server
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization#deploying-beyond-localhost
 
-  #release-and-roll-back# - id: ccdvp-word-progressive-rollout
-  #release-and-roll-back#   word: "progressive rollout"
-  #release-and-roll-back#   plain_sentence: "A few users first, then more."
-  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
-  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
-  #release-and-roll-back#   beat_id: beat_3_start_small
-  #release-and-roll-back#   step_number: 3
-  #release-and-roll-back#   doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+  - id: ccdvp-word-progressive-rollout
+    word: "progressive rollout"
+    plain_sentence: "A few users first, then more."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_3_start_small
+    step_number: 3
+    doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
 
-  #release-and-roll-back# - id: ccdvp-word-prompt-versioning
-  #release-and-roll-back#   word: "prompt versioning"
-  #release-and-roll-back#   plain_sentence: "The live app asks for one exact version of its prompt."
-  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
-  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
-  #release-and-roll-back#   beat_id: beat_2_one_release_version
-  #release-and-roll-back#   step_number: 2
-  #release-and-roll-back#   doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+  - id: ccdvp-word-prompt-versioning
+    word: "prompt versioning"
+    plain_sentence: "The live app asks for one exact version of its prompt."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_2_one_release_version
+    step_number: 2
+    doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
 
   #find-the-lost-passage# - id: ccdvp-word-rag
   #find-the-lost-passage#   word: "RAG"
@@ -130,14 +130,14 @@ entries: []
   #show-how-sure-you-are#   step_number: 4
   #show-how-sure-you-are#   doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
 
-  #release-and-roll-back# - id: ccdvp-word-rollback
-  #release-and-roll-back#   word: "rollback"
-  #release-and-roll-back#   plain_sentence: "Back to the last version that worked."
-  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
-  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
-  #release-and-roll-back#   beat_id: beat_4_what_stays_changed
-  #release-and-roll-back#   step_number: 4
-  #release-and-roll-back#   doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+  - id: ccdvp-word-rollback
+    word: "rollback"
+    plain_sentence: "Back to the last version that worked."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_4_what_stays_changed
+    step_number: 4
+    doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
 
   #show-how-sure-you-are# - id: ccdvp-word-source-citation
   #show-how-sure-you-are#   word: "source citation"
@@ -148,14 +148,14 @@ entries: []
   #show-how-sure-you-are#   step_number: 1
   #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/build-with-claude/search-results#how-it-works
 
-  #release-and-roll-back# - id: ccdvp-word-tool-and-schema-versioning
-  #release-and-roll-back#   word: "tool and schema versioning"
-  #release-and-roll-back#   plain_sentence: "A changed tool comes beside the old one."
-  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
-  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
-  #release-and-roll-back#   beat_id: beat_1_version_mcp_server
-  #release-and-roll-back#   step_number: 1
-  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#pin-mcp-tool-list
+  - id: ccdvp-word-tool-and-schema-versioning
+    word: "tool and schema versioning"
+    plain_sentence: "A changed tool comes beside the old one."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_1_version_mcp_server
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#pin-mcp-tool-list
 
   #show-how-sure-you-are# - id: ccdvp-word-uncertainty-declaration
   #show-how-sure-you-are#   word: "uncertainty declaration"

@@ -1,0 +1,233 @@
+asset_id: ccdvp_release_small_share_lab
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: what_if_lab
+title: Release day at a pet insurance company
+tutor_notes: 'The new prompt gets 97 of 100 answers right for most animals, but only 60 of 100 for cats. The old one gets 90 of 100 for all. So the average goes up, from 90% to 93.3%, while one kind of claim gets much worse. All numbers are invented. The app uses Claude Sonnet 5.6, calls the Messages API itself and sends the thinking blocks back, so a chat whose system prompt is swapped halfway ends with error 400. An open chat needs two things: it stays on the old prompt, and the old prompt is still there. Ask who would notice, when, and how many customers that costs. Don''t say before the first run that the average hides the cats, and don''t name the winning settings before the learner has found them.'
+lab:
+  form: guess_and_run
+  goal: Choose how the new prompt goes out. Make all five checks pass.
+  controls:
+  - type: options
+    id: who
+    label: Who gets the new prompt first
+    one_row: true
+    start: behind
+    options:
+    - id: everyone
+      label: All customers
+    - id: share
+      label: 1 in 20 customers
+    - id: behind
+      label: 'Nobody: background run'
+  - type: options
+    id: stop
+    label: Stop the release when
+    one_row: true
+    start: average
+    options:
+    - id: no_rule
+      label: 'No rule yet: look and decide'
+    - id: each_kind
+      label: Any one kind of claim gets worse
+    - id: average
+      label: The average gets worse
+  - type: options
+    id: open_chats
+    label: Chats that are already open
+    one_row: true
+    start: switch
+    options:
+    - id: stay
+      label: Finish on the old prompt
+    - id: switch
+      label: Swap their prompt for the new one
+  - type: options
+    id: old
+    label: Old version, once everyone has moved
+    one_row: true
+    start: 'off'
+    options:
+    - id: keep
+      label: Keep it running for a while
+    - id: 'off'
+      label: Switch it off
+  guess:
+    label: How many of the five checks will pass?
+    options:
+    - id: all_five
+      label: All 5
+    - id: three_four
+      label: 3 or 4
+    - id: two_less
+      label: 2 or fewer
+  rows:
+  - id: cats_seen
+    title: 'Week 1: you see it if one kind of claim gets worse'
+    outcomes:
+    - when:
+        stop: no_rule
+      right: false
+      text: Nobody asked about cats. The average went up, so the team was happy.
+    - when:
+        stop: average
+      right: false
+      text: The average rose from 90% to 93.3%, so your rule lets it pass.
+    - when:
+        stop: each_kind
+      right: true
+      text: 'The first evening shows it: cats fell from 90% to 60%.'
+  - id: few_harmed
+    title: Before the repair, the new prompt is wrong for at most 20 cat owners
+    outcomes:
+    - when:
+        stop: each_kind
+        who: behind
+      right: true
+      text: None. No customer ever saw these answers.
+    - when:
+        stop: each_kind
+        who: share
+      right: true
+      text: 8 on the first day. Then your rule stops it.
+    - when:
+        stop: each_kind
+        who: everyone
+      right: false
+      text: 160 on the first day, before anyone reads the numbers.
+    - when:
+        stop:
+        - no_rule
+        - average
+        who: behind
+      right: false
+      text: 'None in week 1. Then everyone gets it: 160 a day.'
+    - when:
+        stop:
+        - no_rule
+        - average
+        who: share
+      right: false
+      text: '56 in week 1. Then everyone gets it: 160 a day.'
+    - when:
+        stop:
+        - no_rule
+        - average
+        who: everyone
+      right: false
+      text: 160 a day, from the first day on.
+  - id: half_done
+    title: A claim that was half done can still be finished
+    outcomes:
+    - when:
+        open_chats: switch
+      right: false
+      text: Error 400. The app also sends Claude's earlier thinking, made with the old prompt.
+    - when:
+        open_chats: stay
+        old: keep
+      right: true
+      text: It ends on the old prompt, which is still running.
+    - when:
+        open_chats: stay
+        old: 'off'
+      right: false
+      text: It should end on the old prompt. But that one is already switched off.
+  - id: way_back
+    title: 'Week 3: new prices confuse the new prompt. You go back fast'
+    outcomes:
+    - when:
+        stop: no_rule
+      right: false
+      text: The team argues until the next day. Nobody had said when to stop.
+    - when:
+        stop:
+        - average
+        - each_kind
+        old: 'off'
+      right: false
+      text: All claims get worse. Your rule says stop. Setting up the old version takes 3 hours.
+    - when:
+        stop:
+        - average
+        - each_kind
+        old: keep
+      right: true
+      text: All claims get worse. Your rule says stop. A minute later, the old version is back.
+  - id: give_up
+    title: You can tell if more customers give up halfway
+    outcomes:
+    - when:
+        who: everyone
+      right: false
+      text: 35% give up. Is it the new prompt, or just a busy day? Nobody is left to compare.
+    - when:
+        who: share
+      right: true
+      text: 35% give up. On the old prompt, on the same day, it's 20%.
+    - when:
+        who: behind
+      right: false
+      text: Nobody read these answers, so nobody could give up.
+  results:
+  - when:
+      stop: no_rule
+    line: Nobody stopped the release.
+    why: Without a rule, the numbers only start a discussion. Say before the release which number stops it.
+  - when:
+      stop: average
+    line: The average hid the cats.
+    why: 3,600 chats got a little better and 400 got much worse. Together that looks like progress.
+  - when:
+      stop: each_kind
+      who: everyone
+    line: You saw it, but too late for 160 customers.
+    why: The rule is right. But all customers had the new prompt before anyone could read the first numbers.
+  - when:
+      stop: each_kind
+      who: behind
+    line: You saw it before any customer did.
+    why: In the background you can grade every answer. But no customer reads it, so you can't see what customers do.
+  - when:
+      stop: each_kind
+      who: share
+      open_chats: switch
+      old: 'off'
+    line: The harm stayed small, but two things broke.
+    why: A chat that began on the old prompt can't change it halfway. And in week 3 there was no fast way back.
+  - when:
+      stop: each_kind
+      who: share
+      open_chats: switch
+      old: keep
+    line: Only the open chats broke.
+    why: New chats were fine. But a chat that began on the old prompt can't change it halfway.
+  - when:
+      stop: each_kind
+      who: share
+      open_chats: stay
+      old: 'off'
+    line: The old version was gone too early.
+    why: 'The trial went well. But two things still needed the old version: the open chats, and the way back in week 3.'
+  - when:
+      stop: each_kind
+      who: share
+      open_chats: stay
+      old: keep
+    line: All 5 checks passed.
+    why: A few customers, a rule for each kind of claim, open chats left alone, and an old version that still runs.
+    note: 'You also saw that 35% give up. Your rule didn''t ask about that, so add one for it. And you can do both: first the background, then a few customers.'
+task_statement_ids:
+- ccdvp-production-mcp-and-change-management
+source_refs:
+- ref_type: doc_slug
+  ref_value: platform/cookbook-managed-agents-prompt-versioning-and-rollback
+  scope_constraint: standard
+- ref_type: doc_slug
+  ref_value: platform/managed-agents-sessions
+  scope_constraint: standard
+- ref_type: doc_slug
+  ref_value: platform/preserved-thinking-prefix-checks
+  scope_constraint: standard
+- ref_type: doc_slug
+  ref_value: platform/optimizing-for-cost-and-intelligence
+  scope_constraint: standard

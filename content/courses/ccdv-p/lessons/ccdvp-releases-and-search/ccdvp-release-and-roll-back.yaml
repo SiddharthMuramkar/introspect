@@ -1,0 +1,278 @@
+lesson_id: ccdvp-release-and-roll-back
+topic_id: ccdvp-releases-and-search
+title: "Change management for live Claude apps: tool versions, one release number, progressive rollout and rollback"
+learner_title: "Release a new version and keep the way back"
+slug: ccdvp-release-and-roll-back
+display_order: 1
+is_lab: false
+learning_goal: >
+  Change a live MCP server without breaking its callers, know which parts of a release were tested
+  together, choose who gets a new version first and what stops it, and deal with what is left after
+  going back.
+summary: >
+  A live server has old callers, strange visitors and tokens that expire. A prompt, a model and the
+  tools are tested as one combination. A few customers get a new version first, a rule stops it, and
+  the old version stays ready. Going back doesn't undo what has already happened.
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/streamable-http"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_release_mcp_server_lab
+  - ccdvp_release_one_version
+  - ccdvp_release_small_share_lab
+  - ccdvp_release_what_stays
+
+quiz_asset_ids:
+  - ccdvp_release_quiz_1
+  - ccdvp_release_quiz_2
+  - ccdvp_release_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_version_mcp_server
+    title: "A live MCP server: tool versions, header checks, tokens and private systems"
+    target_concept: >
+      A change that breaks old calls (a new required field, a new name, a new meaning of a result)
+      goes into a new tool beside the old one, until nobody calls the old one. An extra optional
+      field doesn't break old calls. But each change to the tool list, also a new tool, can end an
+      open chat with a 400 error if the list isn't pinned. The MCP spec says that a Streamable HTTP
+      server must check `Origin` and answer a wrong one with 403. The MCP authorization tutorial
+      also shows a list of accepted `Host` names. Both checks stop DNS rebinding, where a website's
+      own name suddenly points to somebody's computer, so that the browser lets the site use a
+      server there. Claude's apps and Claude Code refresh access tokens. With the MCP connector of
+      the Messages API, your app gets, refreshes and sends the token. 401 means a missing, bad or
+      expired token, and 403 a missing right. The connector normally needs a public address, so a
+      private system is called by the app's own MCP client. An MCP tunnel, which starts inside the
+      private network, also works with the connector. In the Messages API it's a research preview,
+      and a company has to ask for access.
+    exam_traps:
+      - "Changing the unit or the meaning of a result in place, because the field name stays the same"
+      - "Expecting Claude to refresh the token when the Messages API's MCP connector is used"
+      - "Giving an internal system a public address only to make the connector work"
+      - "Getting a new token after a 403, although the right is missing and not the token"
+    check_goal: >
+      Learner sets four habits for a bus company's MCP server until all four callers end right.
+      Before the first run, don't say that the price is wrong without an error, and don't name a
+      setting that should change.
+    asset_ids:
+      - ccdvp_release_mcp_server_lab
+    pinned_source_refs:
+      - "platform/mcp-connector#api-support"
+      - "claude-docs/connectors-building#choose-how-users-authenticate"
+      - "claude-docs/connectors-building-authentication#token-refresh"
+    learner:
+      title: "Change a live server with care"
+      explain: |
+        Other people's apps call your live MCP server. Four things need care:
+
+        - **Tool and schema versioning:** a plan to change a tool and its fields (its schema), so that old callers still work. You can't update their apps.
+        - **Origin and Host validation:** your server checks two headers of each request, even in a test copy on a laptop. `Origin` names the website that sends it, and MCP requires this check. `Host` names the address that it wants.
+        - **Access tokens:** a token is good for a limited time, such as one hour. Then somebody must get a new one.
+        - **Private systems:** the MCP connector normally needs a public address. But some systems must not have one.
+      try_it: "Guess how many rows go right, and click **Run**. Then change one setting at a time, until all four rows are right."
+      opener: "Read the four rows first. If one of them went wrong, which one would you notice last?"
+      starters:
+        - "Which changes to a tool can hurt old callers?"
+        - "Where do I set which hosts my server accepts?"
+        - "What is the difference between 401 and 403?"
+
+  - beat_id: beat_2_one_release_version
+    title: "One release number for prompt, exact model ID and tool schemas"
+    target_concept: >
+      A test result belongs to one combination of prompt, exact model ID and tool schemas. So save
+      the three under one release number, go live with that number and go back to it, and run the
+      saved cases group by group whenever one of them changes. A new model can refuse an old setting
+      with a 400 error, which everybody sees, or just behave differently, which only the cases show.
+      From Claude 4.6 on, a model ID is one fixed model and never moves to a newer one. In Managed
+      Agents, an agent version already holds the model, the system prompt and the tools together. In
+      a Messages API app, the team builds this itself.
+    exam_traps:
+      - "Going back with the prompt alone while the newer model and the new tool schema stay live"
+      - "Testing the new model with the old prompt once and then changing the prompt without a test"
+      - "Thinking that a model ID without a date moves to a newer model by itself"
+    check_goal: >
+      Learner picks the two rules that would have made going back one safe step for a pet insurance
+      company. Before the answer, don't say that the three parts belong under one number.
+    asset_ids:
+      - ccdvp_release_one_version
+    pinned_source_refs:
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-deprecations#migrating-to-replacements"
+      - "platform/model-deprecations#notifications"
+    learner:
+      title: "Know what was tested together"
+      explain: |
+        You run your saved cases, and 95% pass. What did you test? Not only the prompt. You tested this prompt, with this exact model ID and with these tools.
+
+        All three can change:
+
+        - **Prompt versioning:** your live app asks for one exact version of its prompt. You know this from Developer Foundations.
+        - **Model version migration:** a planned move to another model, tested first.
+        - The tools change too: a new description, or a new required field.
+
+        Often, three people make these changes on three different days. Then the answers get worse, and somebody asks: "What exactly was live last Monday?"
+      try_it: "Read what the company changed in one week. Then choose the two rules that make going back safe."
+      opener: "Three things changed in one week. Can you say what was live on the day before the first change?"
+      starters:
+        - "Where do I keep a release number in a Laravel app?"
+        - "What can go wrong when I change only the model ID?"
+        - "How does Managed Agents count its versions?"
+
+  - beat_id: beat_3_start_small
+    title: "Progressive rollout: who gets it first, what stops it, and the old version"
+    target_concept: >
+      A new version can first answer in the background, where nobody sees it (shadow), and then go
+      to a small share of customers (canary), before everybody gets it. The background shows wrong
+      answers without harm. Real customers show what people do. Before the release, the team says
+      what stops it, and it compares each kind of question and not only the average. An open chat
+      stays on the version that it began with, and the old version keeps running for these chats and
+      as the way back. The numbers in the lab are invented.
+    exam_traps:
+      - "A stop rule on the average, which can go up while one group gets much worse"
+      - "Everybody at once, so that no group on the old version is left to compare with"
+      - "Changing the system prompt inside an open chat"
+      - "Switching the old version off on the day when everybody has moved"
+    check_goal: >
+      Learner finds a way to release a new prompt that passes five checks. Don't say before the
+      first run that the average hides a group, and don't name a winning setting.
+    asset_ids:
+      - ccdvp_release_small_share_lab
+    pinned_source_refs:
+      - "platform/preserved-thinking-prefix-checks#overview"
+      - "platform/preserved-thinking-prefix-checks#what-must-stay-the-same-and-why"
+      - "platform/preserved-thinking-prefix-checks#what-each-model-does-when-the-prefix-check-fails"
+    learner:
+      title: "Start small and watch each group"
+      explain: |
+        A pet insurance company has a new prompt for its chat. About 4,000 customers write each day, 400 of them about cats. The old prompt gets 90 of 100 answers right, for every animal. Each evening, the team grades the day's answers. After one week, the new prompt goes to everyone. If something stops it, the team repairs it first. A claim can stay open for days.
+
+        You can give a new version to a few customers first, then to more: a **progressive rollout**. Or it runs in the background: it answers the same questions, but nobody sees that. Decide beforehand who gets it first, what makes you stop, and what happens to the old version. All numbers are invented.
+      try_it: "Make a guess, click **Run**, and read what happened in week 1 and in week 3. Then change the settings until all five checks pass."
+      opener: "The new prompt is ready. What would you want to know before every customer gets it?"
+      starters:
+        - "How do I choose the customers who get it first?"
+        - "How does a run in the background work?"
+        - "What is a good number for a stop rule?"
+
+  - beat_id: beat_4_what_stays_changed
+    title: "Rollback: what it brings back, and what it can't undo"
+    target_concept: >
+      A rollback brings back the last version that worked, by naming its release number again. It
+      changes only the answers that come next. Messages that were sent stay sent, so find them by
+      the release number that was saved with them and correct them. Chats that began on the bad
+      version hold its words, and the old version reads them too, so start a new chat and take only
+      checked facts along. The old version works only until its model retires: then requests fail.
+      Anthropic announces that at least 60 days before, for publicly released models. So repair and
+      test the new version in time.
+    exam_traps:
+      - "Ending the work when the old version is live again"
+      - "Letting chats finish on a version that was stopped because it is wrong"
+      - "Giving the old version the whole history of a chat with wrong answers in it"
+      - "Treating the old version as safe forever, although its model retires"
+    check_goal: >
+      Learner decides about 40 wrong letters, twelve open chats and a model that retires in nine
+      days. Don't name a choice before they pick.
+    asset_ids:
+      - ccdvp_release_what_stays
+    pinned_source_refs:
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-deprecations#migrating-to-replacements"
+      - "platform/model-deprecations#notifications"
+      - "platform/preserved-thinking-prefix-checks#overview"
+      - "platform/preserved-thinking-prefix-checks#what-must-stay-the-same-and-why"
+      - "platform/preserved-thinking-prefix-checks#what-each-model-does-when-the-prefix-check-fails"
+    learner:
+      title: "Know what going back can't undo"
+      explain: |
+        A **rollback** brings back the last version that worked. If that version is still running, it takes a minute: your app names the old release number again.
+
+        But a rollback changes only the answers that come next. So ask three questions afterwards:
+
+        - What did the bad version already do outside the chat?
+        - Which chats began on it and are still open?
+        - How long will the old version work? Every model retires one day, and then requests to it fail. For public models, Anthropic announces this at least 60 days before.
+
+        Some months later, the insurance company tries a new prompt together with a newer model. It goes wrong. One hour ago, the team went back.
+      try_it: "Make three decisions for the insurance company. After each one, read what a customer sees tomorrow."
+      opener: "The old version is live again. What could the bad version have left behind?"
+      starters:
+        - "How do I find everything that one version did?"
+        - "How do I know when my model retires?"
+        - "When is a repair better than going back?"
+
+checked_facts:
+  - id: app_refreshes_connector_token
+    wrong_belief: "Claude always refreshes the access token of an MCP server, also when my app uses the MCP connector in the Messages API."
+    fact: "In claude.ai and Claude Code, Claude refreshes the access token of an MCP server, but with the MCP connector in the Messages API, your app gets and refreshes the token itself and sends it as `authorization_token`."
+    sources:
+      - "platform/mcp-connector#api-support"
+      - "claude-docs/connectors-building#choose-how-users-authenticate"
+      - "claude-docs/connectors-building-authentication#token-refresh"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#authentication"
+    steps:
+      - beat_1_version_mcp_server
+  - id: fixed_model_id_works_until_retirement
+    wrong_belief: "An old release with an exact model ID is a way back that works forever, or its model ID moves to a newer model by itself."
+    fact: "From Claude 4.6 on, a model ID means one fixed model and never moves to a newer one, but requests to it fail once the model has retired, which Anthropic announces at least 60 days before for publicly released models."
+    sources:
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-deprecations#migrating-to-replacements"
+      - "platform/model-deprecations#notifications"
+    official_url: "https://platform.claude.com/docs/en/about-claude/model-deprecations#migrating-to-replacements"
+    steps:
+      - beat_2_one_release_version
+      - beat_4_what_stays_changed
+  - id: open_chat_keeps_its_prompt
+    wrong_belief: "I can change the system prompt or the tools of an open chat, and the next answer simply follows the new version."
+    fact: "If your app sends Claude's thinking blocks back after the system prompt or the tools of a chat have changed, Claude Sonnet 5.6 and Claude Opus 5.6 return a 400 error by default, so build both once for each chat and keep them."
+    sources:
+      - "platform/preserved-thinking-prefix-checks#overview"
+      - "platform/preserved-thinking-prefix-checks#what-must-stay-the-same-and-why"
+      - "platform/preserved-thinking-prefix-checks#what-each-model-does-when-the-prefix-check-fails"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks"
+    steps:
+      - beat_3_start_small
+      - beat_4_what_stays_changed
