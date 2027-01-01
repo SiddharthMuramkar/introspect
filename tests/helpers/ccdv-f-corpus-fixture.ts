@@ -434,6 +434,10 @@ Claude Code checks deny permission rules first, then ask, then allow.
 ## Rules in an untrusted folder
 
 Committed \`permissions.allow\` rules do not apply in a folder that was never trusted. The deny rules still hold there.
+
+## What a Bash rule doesn’t match
+
+A Bash deny rule such as \`Bash(rm *)\` matches the command text. It is not a security boundary around the program.
 `,
   'claude-code/hooks': `# Hooks
 
@@ -444,6 +448,10 @@ Exit code 2 in a PreToolUse hook stops the tool call. In a PostToolUse hook the 
 ## Stop input
 
 The \`stop_hook_active\` field tells a Stop hook that Claude is already continuing because of a stop hook. An 8-consecutive-continuation cap ends the turn.
+
+## Block the action when a hook fails
+
+When a \`PreToolUse\` hook fails or times out, the call can go ahead. Set \`onFailure\` to \`block\` to stop it.
 `,
   'claude-code/hooks-guide': `# Hooks guide
 
@@ -948,6 +956,10 @@ With a self-hosted sandbox, the conversation history and tool results still go t
 ## Security boundaries
 
 For an agent that you host, keep credentials outside its security boundary. A proxy adds them to each request.
+
+## The proxy pattern
+
+Run a proxy outside the agent. The proxy injects the credential, and the agent never sees it.
 `,
   'anthropic-research/multi-agent-research-system': `# How we built a multi-agent research system
 
@@ -1052,6 +1064,10 @@ Your \`canUseTool\` callback answers a tool approval request with allow, or with
 Good success criteria are specific, measurable, achievable and relevant. Write down the number to reach on a held-out test set before you build evaluations.
 
 Define measurable success criteria first, then build an evaluation from your own cases before you choose a model.
+
+## Eval design principles
+
+Set success criteria, then build evaluations that test the app with edge cases before launch.
 `,
   'anthropic-research/demystifying-evals-for-ai-agents': `# Demystifying evals for AI agents
 
@@ -1138,6 +1154,10 @@ Message Batches expire after 24 hours. Batch results can come back in any order,
 ## Add an operator instruction later
 
 Add an operator instruction mid-conversation with a message whose role is \`system\`.
+
+## Limitations
+
+Keep untrusted content out of a mid-conversation system message, because Claude reads that message with operator authority.
 `,
   'platform/system-prompts-release-notes': `# System prompts
 
@@ -1265,6 +1285,109 @@ A task budget is an advisory hint across the full agentic loop, not a hard cap.
 ## When a session reaches its budget
 
 A Managed Agents session budget is a hard dollar cap. The session stops with \`budget_reached\`.
+`,
+  // Topic 11: ccdvf-security (#251)
+  'platform/mitigate-jailbreaks': `# Mitigate jailbreaks and prompt injections
+
+## Indirect prompt injection
+
+Hand untrusted content, such as an inbound email, to Claude as a JSON-encoded string in a \`tool_result\` block.
+`,
+  'platform/managed-agents-secure-deployment': `# Secure your Managed Agents deployment
+
+## Keep untrusted input away from powerful tools
+
+Three designs let a managed agent read untrusted input and still act: split reading from acting, give it one narrow custom tool, or require a person’s approval on the powerful tools.
+`,
+  'platform/managed-agents-secure-deployment-risks': `# Security risks and sandbox boundaries
+
+## Why this matters
+
+Hidden instructions can steer a managed agent. The sandbox cannot stop everything that can go wrong: the agent can still put data in its own reply.
+`,
+  'platform/web-fetch-tool': `# Web fetch tool
+
+## URL validation
+
+To limit data exfiltration through the web fetch tool, list the sites it may reach in \`allowed_domains\`. URL validation refuses an address that appears only in Claude’s own output.
+`,
+  'platform/prompting-claude-sonnet-5-6': `# Prompting Claude Sonnet 5.6
+
+## Reinforce system prompt rules
+
+If the system prompt has confidential information, wrap the user text in JSON, so that Claude Sonnet 5.6 can tell it apart from your rules.
+`,
+  'platform/reduce-prompt-leak': `# Reduce prompt leak
+
+## Before you try to reduce prompt leak
+
+Try output screening first. Leak-resistant prompt engineering can reduce prompt leak, but it can also make the task harder.
+`,
+  'claude-code/sandboxing': `# Bash sandboxing overview
+
+## Commands that Bash sandboxing covers
+
+Bash sandboxing covers shell commands only. File tools, hooks and local MCP servers run outside the sandbox.
+`,
+  'claude-code/sandbox-environments': `# Choose a sandbox environment
+
+## Choose an approach
+
+Isolate an unattended Claude Code session in a sandbox environment such as a dev container or a virtual machine.
+`,
+  'platform/bash-tool': `# Bash tool
+
+## Security
+
+Validate the commands of the bash tool with an allowlist rather than a blocklist, because a blocklist misses the commands that nobody thought of.
+`,
+  'platform/usage-cost-api': `# Usage and Cost API (legacy)
+
+## Filter usage by API keys and workspaces
+
+Filter the usage report by \`api_key_ids\` and \`workspace_ids\` to see one key or one workspace.
+`,
+  'help-center/compromised-api-key': `If you suspect that your API key has been compromised, first revoke the key at once. Then create a new one.
+`,
+  'help-center/api-key-best-practices': `## 3. Handle API keys securely with environment variables and secrets {#h_b568d214ca}
+
+Add your .env file to .gitignore, and use separate API keys for development, testing and production.
+`,
+  'platform/authentication': `# Authentication
+
+## Requests sent from a browser
+
+A browser-based application calls its own back end, and the back end calls the Claude API.
+`,
+  'platform/api-keys': `# Developer API keys
+
+## Keep a key safe
+
+For a leaked Developer API key, Disable can be undone and Delete is permanent.
+`,
+  'platform/admin-api-keys': `# Admin API keys and tokens
+
+## Claude Console organizations
+
+An Admin API key manages an organization. It cannot call Claude.
+`,
+  'platform/workspaces': `# Workspaces
+
+## API keys and resource scoping
+
+Files, message batches and skills are isolated resources: each one belongs to one workspace.
+`,
+  'platform/typescript-sdk': `# TypeScript SDK
+
+## Browser usage
+
+The option \`dangerouslyAllowBrowser\` turns on browser support in the TypeScript SDK. Do not use it on a live page, even for an internal tool.
+`,
+  'platform/get-api-key': `# Get your Claude API key
+
+## Create a Developer API key
+
+Click Create key. The Console shows the full key only once, so copy it to a safe place.
 `,
 };
 
@@ -1573,6 +1696,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Settings precedence',
     'Project allow rules and workspace trust',
     'What runs before you trust a folder',
+    'Permission system',
+    'Extend permissions with hooks',
+    'How permissions interact with sandboxing',
   ],
   'claude-code/hooks': [
     'Exit code output',
@@ -1589,6 +1715,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Stop decision control',
     'Prompt-based hooks',
     'Agent-based hooks',
+    'Prompt and agent hook fields',
+    'Timeouts',
+    'PreToolUse',
   ],
   'claude-code/hooks-guide': [
     'What you can automate',
@@ -2033,6 +2162,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Security principles',
     'Isolation technologies',
     'The proxy pattern',
+    'Security boundaries',
+    'Containers',
+    'Virtual machines',
   ],
   'agent-sdk/subagents': [
     'Benefits of using subagents',
@@ -2143,6 +2275,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Example evals',
     'Grade your evaluations',
     'Tips for LLM-based grading',
+    'Define your success criteria',
   ],
   'anthropic-research/demystifying-evals-for-ai-agents': [
     'Introduction',
@@ -2225,6 +2358,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'How it works',
     'Combining with prompt caching',
     'Limitations',
+    'Placement after tool results',
   ],
   'claude-code/headless': [
     'Basic usage',
@@ -2338,6 +2472,72 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Resume a session at its budget',
     'Monitor spend',
   ],
+  // Topic 11: ccdvf-security (#251)
+  'platform/mitigate-jailbreaks': [
+    'Jailbreaks and direct prompt injection',
+    'Continuous monitoring',
+    'Advanced: Chain safeguards',
+  ],
+  'platform/managed-agents-secure-deployment': [
+    'Limit the network',
+    'Keep credentials in vaults',
+    'Restrict web search and web fetch',
+    'Approve risky actions',
+    'Give the agent the smallest tool set',
+  ],
+  'platform/managed-agents-secure-deployment-risks': ['What the sandbox can and cannot do'],
+  'platform/web-fetch-tool': [
+    'How web fetch works',
+    'Tool definition',
+    'Domain filtering',
+    'URL sources',
+  ],
+  'platform/reduce-prompt-leak': ['Strategies to reduce prompt leak'],
+  'claude-code/sandboxing': [
+    'When to use Bash sandboxing',
+    'Tools and programs that run outside the sandbox',
+    'How permissions and sandboxing work together',
+  ],
+  'claude-code/sandbox-environments': [
+    'Compare sandboxing approaches',
+    'How isolation relates to permission modes',
+    'Sandboxed Bash tool',
+    'Custom container',
+    'Virtual machine',
+  ],
+  'platform/bash-tool': ['Implement the bash tool'],
+  'platform/usage-cost-api': ['Which API do you need?', 'Common use cases'],
+  'help-center/api-key-best-practices': [
+    '1. Never share your API key {#h_256252cfe7}',
+    '2. Monitor usage and logs closely {#h_ec31d23364}',
+    '4. Rotate API keys regularly {#h_6f66ef1259}',
+    '6. Scan repositories for secrets {#h_6c353d2beb}',
+    'Anthropic’s partnership with GitHub for API key protection {#h_a84ee1789f}',
+    'What should I do if I suspect my API key has been compromised? {#h_aaca5e7a72}',
+  ],
+  'platform/authentication': [
+    'Choose your path',
+    'Sign in with the CLI',
+    'Workload Identity Federation',
+    'API keys',
+  ],
+  'platform/api-keys': [
+    'Key types',
+    'Scope',
+    'Key expiration',
+    'Create and use a key',
+    'Replace a workspace key',
+  ],
+  'platform/admin-api-keys': ['What a Console Admin API key works with'],
+  'platform/workspaces': [
+    'How workspaces work',
+    'Workspace limits',
+    'Setting workspace limits',
+    'Usage and cost tracking',
+    'Environment separation',
+    'Best practices',
+  ],
+  'platform/get-api-key': ['Use your Developer API key'],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */

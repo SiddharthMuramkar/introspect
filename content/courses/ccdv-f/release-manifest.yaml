@@ -65,6 +65,12 @@ lessons:
   # Position 3: ccdvf-find-the-cost
   - lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
+  # ccdvf-outside-text
+  - lessons/ccdvf-security/ccdvf-outside-text.yaml
+  # ccdvf-stop-the-damage
+  - lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
+  # ccdvf-keep-keys-safe
+  - lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
 widget_assets:
   # Topic 1: ccdvf-requests (Talking to Claude from your code)
   # ccdvf-build-a-request
@@ -341,6 +347,39 @@ widget_assets:
   - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_2_twin.yaml
   - assets/ccdvf-model-and-cost/ccdvf_cost_quiz_3_twin.yaml
   # Topic 11: ccdvf-security (Keeping an app safe)
+  # ccdvf-outside-text
+  - assets/ccdvf-security/ccdvf_outside_who_attacks.yaml
+  - assets/ccdvf-security/ccdvf_outside_way_in_way_out.yaml
+  - assets/ccdvf-security/ccdvf_outside_data_lab.yaml
+  - assets/ccdvf-security/ccdvf_outside_screen_lab.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_1.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_2.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_3.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_1_twin.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_2_twin.yaml
+  - assets/ccdvf-security/ccdvf_outside_quiz_3_twin.yaml
+  # ccdvf-stop-the-damage
+  - assets/ccdvf-security/ccdvf_damage_guard_that_holds.yaml
+  - assets/ccdvf-security/ccdvf_damage_command_reach.yaml
+  - assets/ccdvf-security/ccdvf_damage_open_fetch.yaml
+  - assets/ccdvf-security/ccdvf_damage_layers_lab.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_1.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_2.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_3.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_1_twin.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_2_twin.yaml
+  - assets/ccdvf-security/ccdvf_damage_quiz_3_twin.yaml
+  # ccdvf-keep-keys-safe
+  - assets/ccdvf-security/ccdvf_keys_exposed_line.yaml
+  - assets/ccdvf-security/ccdvf_keys_scope_lab.yaml
+  - assets/ccdvf-security/ccdvf_keys_rotation_lab.yaml
+  - assets/ccdvf-security/ccdvf_keys_night_calls.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_1.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_2.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_3.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_1_twin.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_2_twin.yaml
+  - assets/ccdvf-security/ccdvf_keys_quiz_3_twin.yaml
 shared_lessons: shared-lessons.yaml
 topic_tests: []
 mock_exams: []

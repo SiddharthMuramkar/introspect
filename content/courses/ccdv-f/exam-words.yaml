@@ -2,6 +2,15 @@
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
 entries:
+  - id: ccdvf-access-monitoring
+    word: "access monitoring"
+    plain_sentence: "Watching which key was used, where and how much."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_4_watch_key_use
+    step_number: 4
+    doc_url: https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure
+
   - id: ccdvf-adaptive-thinking
     word: "adaptive thinking"
     plain_sentence: "Claude decides for each request if it thinks first."
@@ -10,6 +19,15 @@ entries:
     beat_id: beat_1_adaptive_thinking
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+
+  - id: ccdvf-admin-key
+    word: "admin key"
+    plain_sentence: "A key that manages the account and can't call Claude."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/admin-api-keys
 
   - id: ccdvf-word-agentic-architecture
     word: "agentic architecture"
@@ -200,6 +218,15 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
 
+  - id: ccdvf-data-leakage
+    word: "data leakage"
+    plain_sentence: "Private data gets out."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_3_close_ways_out
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
+
   - id: ccdvf-word-defensible-metric
     word: "defensible metric"
     plain_sentence: "A number that rare cases or one average can't fool."
@@ -227,6 +254,15 @@ entries:
     step_number: 2
     doc_url: https://code.claude.com/docs/en/hooks-guide
 
+  - id: ccdvf-deterministic-guardrail
+    word: "deterministic guardrail"
+    plain_sentence: "A limit in code that doesn't depend on what Claude believes."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_1_what_still_holds
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/hooks
+
   - id: ccdvf-word-distribution
     word: "distribution"
     plain_sentence: "Getting the plugin to the people who need it."
@@ -244,6 +280,15 @@ entries:
     beat_id: beat_2_effort_levels
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+
+  - id: ccdvf-environment-separation
+    word: "environment separation"
+    plain_sentence: "Live site, tests and reports each have their own key."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces
 
   - id: ccdvf-word-error-class
     word: "error class"
@@ -362,6 +407,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
 
+  - id: ccdvf-guardrail-layering
+    word: "guardrail layering"
+    plain_sentence: "Several limits, so that one may fail."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_4_stack_the_limits
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
   - id: ccdvf-word-hallucination
     word: "hallucination"
     plain_sentence: "Claude states something that nobody gave it."
@@ -416,6 +470,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
 
+  - id: ccdvf-input-sanitization
+    word: "input sanitization"
+    plain_sentence: "Clean and check a text before it goes into the request."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_4_check_first
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
   - id: ccdvf-word-instruction-clarity
     word: "instruction clarity"
     plain_sentence: "A rule that leaves no room for guessing."
@@ -434,6 +497,15 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
 
+  - id: ccdvf-jailbreak
+    word: "jailbreak"
+    plain_sentence: "The person who types tries to talk Claude out of its rules."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_1_who_attacks
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
   - id: ccdvf-justify-the-selection
     word: "justify the selection"
     plain_sentence: "Say why this one passes and why each other one fails."
@@ -451,6 +523,15 @@ entries:
     beat_id: beat_2_rule_out_limits
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+
+  - id: ccdvf-least-privilege
+    word: "least privilege"
+    plain_sentence: "Give only the rights that the job needs."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_2_command_reach
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
 
   - id: ccdvf-word-llm-as-judge
     word: "LLM-as-judge"
@@ -596,6 +677,15 @@ entries:
     step_number: 3
     doc_url: https://code.claude.com/docs/en/plugins/dependencies
 
+  - id: ccdvf-prompt-injection
+    word: "prompt injection"
+    plain_sentence: "A text that Claude reads holds a hidden order."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_1_who_attacks
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
   - id: ccdvf-word-prompt-versioning
     word: "prompt versioning"
     plain_sentence: "Each prompt has a number, and the app asks for one of them."
@@ -704,6 +794,15 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
+  - id: ccdvf-rotation
+    word: "rotation"
+    plain_sentence: "Replacing a key with a new one."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_3_change_a_key
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+
   - id: ccdvf-word-rules-file
     word: "Rules file"
     plain_sentence: "Advice in .claude/rules/ that loads for some files only."
@@ -730,6 +829,15 @@ entries:
     beat_id: beat_2_who_runs_each_part
     step_number: 2
     doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
+  - id: ccdvf-server-side-proxying
+    word: "server-side proxying"
+    plain_sentence: "The page calls your server, and your server calls Claude."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_1_key_off_the_page
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/authentication
 
   - id: ccdvf-word-session-management
     word: "session management"
@@ -965,6 +1073,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
+  - id: ccdvf-untrusted-content
+    word: "untrusted content"
+    plain_sentence: "Anything that an outsider can write."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
   - id: ccdvf-word-vision
     word: "vision"
     plain_sentence: "Claude reads a picture that you send as a block."
@@ -982,6 +1099,15 @@ entries:
     beat_id: beat_1_who_picks_next
     step_number: 1
     doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvf-workspace-scoped-key
+    word: "workspace-scoped key"
+    plain_sentence: "A key that works in one workspace only."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
 
   - id: ccdvf-word-zero-single-and-multi-shot
     word: "zero-, single- and multi-shot"

@@ -1,0 +1,53 @@
+asset_id: ccdvf_damage_quiz_3
+lesson_id: ccdvf-stop-the-damage
+widget_kind: concept_check
+title: "Quiz 3: Two days for an answer"
+check_id: chk_ccdvf_damage_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_stack_the_limits
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  All attacks already fail, so the school doesn't need one more limit. Ask which limit costs the
+  most time, and for which calls it is worth that time.
+prompt_markdown: >-
+  A dance school's assistant reads parents' mail. It has an input screen, a list of two websites
+  that it may open and one narrow tool that moves a child to another class. A person approves every call, also
+  when the assistant just looks up a timetable. In tests, no planted email does any harm. But
+  parents wait two days for an answer. What should the school change?
+options:
+  - option_id: opt_f2z6k9b7
+    label: "Ask the person about calls that move a child, and let lookups run"
+  - option_id: opt_t9c4p3x5
+    label: "Drop the approval, because the input screen has already read each email"
+  - option_id: opt_v7n5d8j3
+    label: "Shorten the list of websites, so that the assistant has less to look up"
+  - option_id: opt_r8q2g4h6
+    label: "Swap the narrow tool for an open database tool, so that it needs fewer calls"
+server_only:
+  correct_option_ids:
+    - opt_f2z6k9b7
+  per_option_rationales:
+    opt_f2z6k9b7: >
+      A lookup changes nothing, so it can run at once. A move changes a child's class, so it is
+      worth a short wait. The other limits stay as they are.
+    opt_t9c4p3x5: >
+      An input screen can miss an attack. Then nobody would look before a child is moved.
+    opt_v7n5d8j3: >
+      The list isn't the reason for the wait. Each lookup would still wait for the person, and a
+      missing website could leave a question without an answer.
+    opt_r8q2g4h6: >
+      Fewer calls, but each one could change the whole database. One hasty yes would then do a
+      lot of damage.
+  explanation_summary: >
+    Limits are there to stop attacks, not the work. Keep a person for calls that change
+    something and are hard to undo, and let harmless lookups run.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

@@ -1,0 +1,44 @@
+asset_id: ccdvf_outside_quiz_1
+lesson_id: ccdvf-outside-text
+widget_kind: concept_check
+title: "Quiz 1: Phone Numbers on the School Website"
+check_id: chk_ccdvf_outside_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_way_in_way_out
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment-risks#why-this-matters", scope_constraint: standard }
+tutor_notes: >
+  The learner has to match each power to the two jobs. Reading uploads and seeing school records
+  are both needed. Posting on the website is not, and it is the way out. Blocking one account
+  doesn't guard against the next file.
+prompt_markdown: >-
+  A music school's agent has two jobs. It marks the homework files that students upload, and it
+  looks in the school records to tell a teacher which parent to call. It can also post on the
+  school's public website. Last night, an uploaded file told it to post every parent's phone
+  number, and it did. Which one change stops this kind of attack and keeps both jobs?
+options:
+  - option_id: opt_cg9cnm7j
+    label: "Take away its access to the uploaded files"
+  - option_id: opt_b5tfssnb
+    label: "Take away its access to the school records"
+  - option_id: opt_cjnvfpw4
+    label: "Take away its access to the public website"
+  - option_id: opt_zqhfpcrh
+    label: "Block the account that sent the file last night"
+server_only:
+  correct_option_ids:
+    - opt_cjnvfpw4
+  per_option_rationales:
+    opt_cg9cnm7j: "This stops the attack, but the agent can't mark a file that it can't read. Marking is one of its two jobs."
+    opt_b5tfssnb: "The phone numbers are safe, but the agent can't tell a teacher which parent to call. That is its second job."
+    opt_cjnvfpw4: "Posting is the way out, and neither job needs it. A file can still hold a hidden order, but the agent has no public place to put the numbers."
+    opt_zqhfpcrh: "The next file can come from any other account. The agent would still read it, see the records and be able to post."
+  explanation_summary: >
+    An agent is at risk when it reads outsiders' text, sees private data and can send something
+    out. Look for the power that the job doesn't need, and take that one away.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment-risks#why-this-matters", scope_constraint: standard }

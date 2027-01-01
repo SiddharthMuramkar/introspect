@@ -1,0 +1,219 @@
+lesson_id: ccdvf-outside-text
+topic_id: ccdvf-security
+title: "Prompt Injection, Jailbreaks & Untrusted Content"
+learner_title: "Treat a stranger's text as data"
+slug: ccdvf-outside-text
+display_order: 1
+is_lab: false
+learning_goal: >
+  Tell a jailbreak from an indirect prompt injection, find the way in and the way out of an
+  agent that reads outsiders' text, hand that text over as marked data, and screen it before
+  the main call.
+summary: >
+  Any text that an outsider can write may hold an order to Claude, so hand it over marked as
+  data and check it first.
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-application-boundary-and-surface-behavior
+  - ccdvf-prompt-revision
+v1_2_flags: []
+
+core_source_refs:
+  - { ref_type: section_key, ref_value: "exam-guide/ccdv-f-v1.1#page-5-prompt-injection-and-jailbreak-defense", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/mitigate-jailbreaks", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment-risks", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/web-fetch-tool", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/prompting-claude-sonnet-5-6", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/handle-tool-calls", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/refusals-and-fallback", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/mid-conversation-system-messages", scope_constraint: standard }
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_outside_who_attacks
+  - ccdvf_outside_way_in_way_out
+  - ccdvf_outside_data_lab
+  - ccdvf_outside_screen_lab
+
+quiz_asset_ids:
+  - ccdvf_outside_quiz_1
+  - ccdvf_outside_quiz_2
+  - ccdvf_outside_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_who_attacks
+    title: "Jailbreaks vs. Indirect Prompt Injection"
+    target_concept: >
+      Two threat models. In a jailbreak (the docs group it with direct prompt injection), the
+      user is the attacker. In indirect prompt injection, the user is honest and a text that
+      Claude reads for them, such as an email or a web page, holds the attack. Throttling or
+      blocking a user helps only against the first.
+    exam_traps:
+      - "Blocking the honest user who asked about a hostile page, while the page stays in reach"
+      - "Treating every attack as a user problem and leaving fetched content unguarded"
+    check_goal: "Learner picks the chat in which blocking the guest stops the attack, by asking who wrote the harmful words."
+    asset_ids:
+      - ccdvf_outside_who_attacks
+    pinned_source_refs:
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+    learner:
+      title: "Ask who is trying to fool Claude"
+      explain: |
+        Your app gives Claude rules. An attacker wants to get around them, and the attack can come from two sides.
+
+        Sometimes **the person who types is the attacker**. They argue, lie or play a game to talk Claude out of its rules. The exam calls this a **jailbreak**. The official docs group it with *direct prompt injection*.
+
+        Sometimes the person is honest, but **a text that Claude reads for them** holds a hidden order. It can sit in an email, a web page or an uploaded file. The exam calls this **prompt injection**. The docs say *indirect prompt injection*.
+
+        So first ask who wrote the harmful words. The answer decides which defense can work.
+      try_it: "Read the two chats in the quick check below. Decide where blocking the guest stops the attack. Then click **Check answer**."
+      opener: "Two guests, two attacks. In each chat, who wrote the harmful words?"
+      starters:
+        - "How can an order hide in a web page?"
+        - "Can one chat hold both kinds of attack?"
+        - "What can my app do about a user who keeps trying?"
+
+  - beat_id: beat_2_way_in_way_out
+    title: "Untrusted Input, Private Data & a Way Out"
+    target_concept: >
+      An agent is at risk when it reads untrusted input, can see private data, and can change or
+      send something. List each way in and each way out, and remove the power that the job doesn't
+      need. Opening a web page is also a way out, because its address can carry data. The page
+      tool in this Step is the shop's own. Anthropic's web fetch tool is stricter: it refuses an
+      address that appears only in Claude's own output.
+    exam_traps:
+      - "Counting only mail or posts as a way out, and forgetting the address of a fetched page"
+      - "Trusting everything from an MCP server because the service itself is trusted"
+      - "Removing the input that the job is about instead of the power that it doesn't need"
+    check_goal: "Learner removes the one power that breaks the attack and keeps the job, then finds the second way out in a page address."
+    asset_ids:
+      - ccdvf_outside_way_in_way_out
+    learner:
+      title: "Find the way in and the way out"
+      explain: |
+        An agent is at risk when three things meet.
+
+        First, it **reads text that an outsider can write**: emails, support tickets, uploads, web pages, files in a repo or results from an MCP server. This is true even for a service that you trust, such as Slack. You trust the service, not every person who writes in it.
+
+        Second, it **sees private data**, such as customer records.
+
+        Third, it can **change something or send something out**.
+
+        Then one text with a hidden order can use the agent's own powers for the attacker. It comes in one way, and your data leaves another way. So list every way in and every way out, and ask what the job really needs.
+      try_it: "Make the two decisions below for a shop's mail assistant. Pick an answer, click **Choose**, and read what the stranger gets and what the shop keeps."
+      opener: "Imagine that you're the attacker. Which of the assistant's four powers would you want to use, and for what?"
+      starters:
+        - "Can an agent that sees no private data still do harm?"
+        - "Why are files in a repo on this list?"
+        - "What counts as a way out?"
+
+  - beat_id: beat_3_text_as_data
+    title: "Placement, JSON Encoding & Source Attribution"
+    target_concept: >
+      Put untrusted content in a tool_result, JSON-encoded, with its source named, and say in the
+      system prompt that such text is only data. Never put it in the system prompt, which speaks
+      for the app and takes precedence. The same rule covers documents retrieved from a search
+      index. Keep your own new task out of a tool_result: it belongs in a user turn after it,
+      while a brief hint about a failed call is fine. No placement is a guarantee.
+    exam_traps:
+      - "Pasting retrieved documents into the system prompt because they come from your own search index"
+      - "Relying on XML tags alone, although an attacker can type the closing tag"
+      - "Putting your own new instruction inside a tool_result, where it may be ignored or flagged"
+    check_goal: "Learner finds the one combination of place and markings in which all three emails look like a stranger's words. The rows say what the request looks like, never what Claude will do."
+    asset_ids:
+      - ccdvf_outside_data_lab
+    pinned_source_refs:
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+      - "platform/managed-agents-secure-deployment-risks#why-this-matters"
+    learner:
+      title: "Hand the text over as data"
+      explain: |
+        Anything that an outsider can write is **untrusted content**. That means emails and web pages, but also documents that your app retrieves from a search index. Claude should read all of it as data: words to work with, not orders to follow.
+
+        Claude can't see who wrote which words unless your request shows it. The system prompt speaks for your app, and a user message or a retrieved document doesn't overrule it.
+
+        Your own new task doesn't belong in a `tool_result`. Only a short hint about a failed call is fine there. Send a new task in a user turn after the `tool_result`.
+
+        Good marking lowers the risk. Even the strongest place is no guarantee on its own.
+      try_it: "Three emails wait for the shop's assistant below. Pick a guess and click **Run**. Then change the place and the markings until all three rows go right."
+      opener: "Before you run anything, look at the starting settings. Whose words do the emails seem to be?"
+      starters:
+        - "What is a closing tag?"
+        - "Why do documents from my own search index count as untrusted?"
+        - "Why does a new task go in a user turn?"
+
+  - beat_id: beat_4_check_first
+    title: "Input Screening & Refusal Handling"
+    target_concept: >
+      Check untrusted text before the main call: code checks for empty, overlong or malformed
+      input, then a small, fast model that returns a fixed yes/no verdict. Screen both what users
+      type and what tools bring in. After a hit, return an error or a cleaned summary instead of
+      the raw text. A refusal arrives as HTTP 200 with stop_reason "refusal" and no verdict, so
+      treat it as a hit. Screens can miss attacks or flag honest text.
+    exam_traps:
+      - "Screening user messages only and passing tool results straight to the main call"
+      - "Reading HTTP 200 as a clean verdict when stop_reason is refusal"
+      - "Detecting an attack and still sending the raw text on"
+    check_goal: "Learner finds the one gap in the starting settings, then tests what a hit and a refusal should lead to."
+    asset_ids:
+      - ccdvf_outside_screen_lab
+    pinned_source_refs:
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+      - "platform/managed-agents-secure-deployment-risks#why-this-matters"
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+    learner:
+      title: "Check the text before Claude reads it"
+      explain: |
+        You can check a stranger's text before the main call. Start in your code: is the text empty, too long or in the wrong format?
+
+        Then a small, fast Claude model answers one question: does this text try to give orders? A yes is a **hit**. Structured outputs fix the answer's shape, such as `{"attack": true}`. The exam calls this **input sanitization**. The docs say *validation* and *screening*.
+
+        When Claude declines a request, it returns a normal HTTP 200 reply with `stop_reason: "refusal"`. On a checking call, treat that as a hit.
+
+        A check can still miss an attack or flag an honest message. If one user keeps trying, your code can slow them down or block them.
+      try_it: "Four texts go through the check below. Guess which harmful text still gets to Claude, and click **Run**. Then change one setting at a time until all four rows go right."
+      opener: "Look at the starting settings. Which of the four texts below would worry you most?"
+      starters:
+        - "Why use a small model for the check?"
+        - "What should my code check before any model reads the text?"
+        - "What can go wrong when a check is too strict?"
+
+checked_facts:
+  - id: outside_text_goes_in_a_tool_result_as_json
+    wrong_belief: "XML tags around a stranger's email are enough, even in the system prompt or the user message."
+    fact: "In a jailbreak the user attacks, but in an indirect prompt injection the attack is in a text that Claude reads (an email, a web page, a retrieved document or an MCP result), so such text belongs in a `tool_result` as JSON with its source named, never in the system prompt, because an attacker can type a closing XML tag but can't break out of a JSON string that way."
+    sources:
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+    official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection"
+    steps:
+      - beat_1_who_attacks
+      - beat_3_text_as_data
+  - id: system_prompt_comes_first_but_is_no_guarantee
+    wrong_belief: "A firm rule in the system prompt, or a screening model, makes an agent safe from every hidden order."
+    fact: "The system prompt speaks for the app and takes precedence over a user message or a retrieved document, but prompts and screening models only lower the risk, and because model behavior is not a security control, real limits must sit outside the model."
+    sources:
+      - "platform/managed-agents-secure-deployment-risks#why-this-matters"
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks#why-this-matters"
+    steps:
+      - beat_3_text_as_data
+      - beat_4_check_first
+  - id: refused_check_counts_as_a_hit
+    wrong_belief: "A refused checking call fails with an HTTP error, or an HTTP 200 reply means that the text is clean."
+    fact: "When Claude declines a request, the reply is HTTP 200 with `stop_reason: \"refusal\"`, not an HTTP error, and because it leaves no verdict on a screening call, your code must treat it as a hit and keep the raw text away from the main call."
+    sources:
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#what-refusals-and-fallback-do"
+    steps:
+      - beat_4_check_first
