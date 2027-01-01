@@ -28,6 +28,185 @@ entries: []
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  #give-agents-an-identity# - id: ccdvp-word-agent-identity
+  #give-agents-an-identity#   word: "agent identity"
+  #give-agents-an-identity#   plain_sentence: "The name under which an agent acts."
+  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
+  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
+  #give-agents-an-identity#   beat_id: beat_1_who_it_acts_as
+  #give-agents-an-identity#   step_number: 1
+  #give-agents-an-identity#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#looking-ahead
+
+  #choose-the-guards# - id: ccdvp-word-approval-gate
+  #choose-the-guards#   word: "approval gate"
+  #choose-the-guards#   plain_sentence: "A call that waits for a person."
+  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
+  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
+  #choose-the-guards#   beat_id: beat_1_missing_guard
+  #choose-the-guards#   step_number: 1
+  #choose-the-guards#   doc_url: https://platform.claude.com/docs/en/managed-agents/permission-policies#permission-policy-types
+
+  #attack-your-own-agent# - id: ccdvp-word-attack-surface
+  #attack-your-own-agent#   word: "attack surface"
+  #attack-your-own-agent#   plain_sentence: "Every way in for a stranger, and every way out."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_1_ways_in_and_out
+  #attack-your-own-agent#   step_number: 1
+  #attack-your-own-agent#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#trusting-what-the-agent-reads
+
+  #give-agents-an-identity# - id: ccdvp-word-audit-logging
+  #give-agents-an-identity#   word: "audit logging"
+  #give-agents-an-identity#   plain_sentence: "A record of who did what, for whom, and who allowed it."
+  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
+  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
+  #give-agents-an-identity#   beat_id: beat_4_useful_record
+  #give-agents-an-identity#   step_number: 4
+  #give-agents-an-identity#   doc_url: https://code.claude.com/docs/en/monitoring-usage#audit-security-events
+
+  #attack-your-own-agent# - id: ccdvp-word-data-exfiltration
+  #attack-your-own-agent#   word: "data exfiltration"
+  #attack-your-own-agent#   plain_sentence: "Private data leaves through one of the ways out."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_1_ways_in_and_out
+  #attack-your-own-agent#   step_number: 1
+  #attack-your-own-agent#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#risk-we-missed-exfiltration-through-an-approved-domain
+
+  #choose-the-guards# - id: ccdvp-word-deterministic-enforcement
+  #choose-the-guards#   word: "deterministic enforcement"
+  #choose-the-guards#   plain_sentence: "A rule in code that holds whatever Claude believes."
+  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
+  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
+  #choose-the-guards#   beat_id: beat_4_how_strict
+  #choose-the-guards#   step_number: 4
+  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated
+
+  #choose-the-guards# - id: ccdvp-word-false-positive-and-false-negative
+  #choose-the-guards#   word: "false positive and false negative"
+  #choose-the-guards#   plain_sentence: "Honest work blocked, and harm let through."
+  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
+  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
+  #choose-the-guards#   beat_id: beat_4_how_strict
+  #choose-the-guards#   step_number: 4
+  #choose-the-guards#   doc_url: https://www.anthropic.com/research/claude-code-auto-mode#results
+
+  #choose-the-guards# - id: ccdvp-word-input-and-output-filtering
+  #choose-the-guards#   word: "input and output filtering"
+  #choose-the-guards#   plain_sentence: "A check before Claude reads and one before people read."
+  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
+  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
+  #choose-the-guards#   beat_id: beat_1_missing_guard
+  #choose-the-guards#   step_number: 1
+  #choose-the-guards#   doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat#strengthen-input-and-output-guardrails
+
+  #give-agents-an-identity# - id: ccdvp-word-least-privilege-tool-permissioning
+  #give-agents-an-identity#   word: "least-privilege tool permissioning"
+  #give-agents-an-identity#   plain_sentence: "Only the tools and rights that the job needs."
+  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
+  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
+  #give-agents-an-identity#   beat_id: beat_3_keys_out_of_reach
+  #give-agents-an-identity#   step_number: 3
+  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment#give-the-agent-the-smallest-tool-set
+
+  #attack-your-own-agent# - id: ccdvp-word-memory-poisoning
+  #attack-your-own-agent#   word: "memory poisoning"
+  #attack-your-own-agent#   plain_sentence: "A planted text is saved and trusted later."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_2_delayed_order
+  #attack-your-own-agent#   step_number: 2
+  #attack-your-own-agent#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment#keep-untrusted-input-away-from-powerful-tools
+
+  #attack-your-own-agent# - id: ccdvp-word-nist-ai-risk-management-framework
+  #attack-your-own-agent#   word: "NIST AI Risk Management Framework"
+  #attack-your-own-agent#   plain_sentence: "Govern, Map, Measure, Manage: four parts of the work on risks."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_4_test_attack
+  #attack-your-own-agent#   step_number: 4
+  #attack-your-own-agent#   doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=5
+
+  #attack-your-own-agent# - id: ccdvp-word-owasp-top-10-for-llm-applications
+  #attack-your-own-agent#   word: "OWASP Top 10 for LLM Applications"
+  #attack-your-own-agent#   plain_sentence: "A public list of ten risks, each with a number."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_4_test_attack
+  #attack-your-own-agent#   step_number: 4
+  #attack-your-own-agent#   doc_url: https://genai.owasp.org/llm-top-10/
+
+  #choose-the-guards# - id: ccdvp-word-pii-redaction
+  #choose-the-guards#   word: "PII redaction"
+  #choose-the-guards#   plain_sentence: "Taking names, numbers and addresses out in code."
+  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
+  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
+  #choose-the-guards#   beat_id: beat_2_take_out_private_data
+  #choose-the-guards#   step_number: 2
+  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/hooks#posttooluse-decision-control
+
+  #attack-your-own-agent# - id: ccdvp-word-red-team-exercise
+  #attack-your-own-agent#   word: "red-team exercise"
+  #attack-your-own-agent#   plain_sentence: "A planned attack on your own agent."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_4_test_attack
+  #attack-your-own-agent#   step_number: 4
+  #attack-your-own-agent#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection
+
+  #choose-the-guards# - id: ccdvp-word-sandboxing
+  #choose-the-guards#   word: "sandboxing"
+  #choose-the-guards#   plain_sentence: "A closed-off place where commands can do little harm."
+  #choose-the-guards#   lesson_id: ccdvp-choose-the-guards
+  #choose-the-guards#   lesson_title: "Choose guards that fit the harm"
+  #choose-the-guards#   beat_id: beat_3_box_to_work_in
+  #choose-the-guards#   step_number: 3
+  #choose-the-guards#   doc_url: https://code.claude.com/docs/en/sandboxing
+
+  #give-agents-an-identity# - id: ccdvp-word-secrets-management
+  #give-agents-an-identity#   word: "secrets management"
+  #give-agents-an-identity#   plain_sentence: "Where keys live, who can read them and when they end."
+  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
+  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
+  #give-agents-an-identity#   beat_id: beat_3_keys_out_of_reach
+  #give-agents-an-identity#   step_number: 3
+  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#keep-a-key-safe
+
+  #give-agents-an-identity# - id: ccdvp-word-service-account
+  #give-agents-an-identity#   word: "service account"
+  #give-agents-an-identity#   plain_sentence: "An account for a program, not for a person."
+  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
+  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
+  #give-agents-an-identity#   beat_id: beat_1_who_it_acts_as
+  #give-agents-an-identity#   step_number: 1
+  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#service-accounts
+
+  #attack-your-own-agent# - id: ccdvp-word-tool-poisoning
+  #attack-your-own-agent#   word: "tool poisoning"
+  #attack-your-own-agent#   plain_sentence: "A tool's description or result carries an order."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_2_delayed_order
+  #attack-your-own-agent#   step_number: 2
+  #attack-your-own-agent#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security#threats-this-guide-addresses
+
+  #attack-your-own-agent# - id: ccdvp-word-unsafe-autonomy
+  #attack-your-own-agent#   word: "unsafe autonomy"
+  #attack-your-own-agent#   plain_sentence: "The agent may do more, alone, than its job needs."
+  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
+  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
+  #attack-your-own-agent#   beat_id: beat_1_ways_in_and_out
+  #attack-your-own-agent#   step_number: 1
+  #attack-your-own-agent#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment#least-privilege
+
+  #give-agents-an-identity# - id: ccdvp-word-workload-identity-federation
+  #give-agents-an-identity#   word: "workload identity federation"
+  #give-agents-an-identity#   plain_sentence: "The platform vouches for the job, so no key is stored."
+  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
+  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
+  #give-agents-an-identity#   beat_id: beat_2_short_lived_pass
+  #give-agents-an-identity#   step_number: 2
+  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#how-it-works
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
