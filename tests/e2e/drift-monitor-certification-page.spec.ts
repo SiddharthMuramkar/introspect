@@ -1,4 +1,7 @@
+import { execFile } from 'node:child_process';
 import http from 'node:http';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import {
   OFFICIAL_CERTIFICATIONS_PAGE_URL,
@@ -22,7 +25,10 @@ const LIVE_CCDV_P_PDF_URL =
  * untracked Associate - Foundations and Japanese rows) and client-side JS hydration
  * (`certGuidesApply` + `certAddToHome`).
  */
-function buildSanitizedSkilljarCertPageHtml(mode: 'hydrated' | 'stale' | 'missing-ccdv-p'): string {
+function buildSanitizedSkilljarCertPageHtml(
+  mode: 'hydrated' | 'stale' | 'missing-ccdv-p',
+  hydrationDelayMs = 35
+): string {
   const hydrationScript =
     mode === 'stale'
       ? `<!-- Hydration disabled: links remain on ${STALE_EXAM_GUIDE_HOST_FRAGMENT} -->`
@@ -64,7 +70,7 @@ setTimeout(function () {
       : ''
   }
   table.setAttribute('data-aa-guides', '');
-}, 35);
+}, ${hydrationDelayMs});
 </script>`;
 
   return `<!doctype html>
@@ -124,6 +130,11 @@ async function startLocalCertFixtureServer(): Promise<{
     if (pathname === '/hydrated') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(buildSanitizedSkilljarCertPageHtml('hydrated'));
+      return;
+    }
+    if (pathname === '/hydrated-late') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(buildSanitizedSkilljarCertPageHtml('hydrated', 1_500));
       return;
     }
     if (pathname === '/stale') {
@@ -211,6 +222,30 @@ test.describe('Issue #222 — Drift monitor Skilljar certification page hydratio
       });
       expect(errorRes.status).toBe(503);
       expect(errorRes.error).toContain('HTTP 503');
+    } finally {
+      await server.close();
+    }
+  });
+
+  test('waits for a late table when run through tsx, as the weekly workflow runs it', async () => {
+    const server = await startLocalCertFixtureServer();
+    try {
+      // tsx compiles the page callback differently from Playwright, so it needs its own run.
+      const script = `
+        import { fetchCertificationPageWithPlaywright } from './src/lib/pinecone/drift';
+        fetchCertificationPageWithPlaywright(process.env.CERT_PAGE_URL, { timeoutMs: 10_000 }).then(
+          (result) => process.stdout.write(JSON.stringify(result))
+        );`;
+      const { stdout } = await promisify(execFile)(
+        path.resolve('node_modules/.bin/tsx'),
+        ['--eval', script],
+        { env: { ...process.env, CERT_PAGE_URL: `${server.baseUrl}/hydrated-late` } }
+      );
+      const result = JSON.parse(stdout) as { error: string | null; html: string };
+      expect(result.error).toBeNull();
+      const parsed = parseExamGuideLinksFromCertificationHtml(result.html);
+      expect(parsed.missingExams).toEqual([]);
+      expect(parsed.staleExams).toEqual([]);
     } finally {
       await server.close();
     }

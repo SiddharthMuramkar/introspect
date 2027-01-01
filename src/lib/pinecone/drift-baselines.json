@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "baselineVersion": "ccar-f-v1.2-2026-12-24",
-  "capturedAt": "2026-12-24T03:22:42.656Z",
+  "baselineVersion": "ccar-f-v1.2-2027-01-01",
+  "capturedAt": "2027-01-01T05:25:57.001Z",
   "llmsTxtManifests": [
     {
       "portal": "code_docs",
@@ -57,7 +57,7 @@
     {
       "portal": "mcp_spec",
       "url": "https://modelcontextprotocol.io/llms.txt",
-      "sha256": "87ccba8222b01edc2e3f052844c75195a517f57366c2643afe01789c0c4f2f40",
+      "sha256": "da659786331d7cac7cc184abb55ba406c93c4005c330b560caba8b7aba03bd02",
       "trackedUrls": [
         "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
         "https://modelcontextprotocol.io/specification/2026-07-28/server/resources.md",
@@ -71,7 +71,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/hooks.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/hooks",
       "sourcePortal": "code_docs",
-      "sha256": "ac7c0b78f3a3cd4b9ade710504c78ed2fd7a9d8113aee8b542ce063f956a068a",
+      "sha256": "5e8e2d73b85668843b4bf52b781994e39b7295e8d7ed97df78aca004a07c370b",
       "exams": ["ccar-f"]
     },
     {
@@ -79,7 +79,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/hooks.md",
       "canonicalUrl": "https://code.claude.com/docs/en/hooks",
       "sourcePortal": "code_docs",
-      "sha256": "d62d210c5d2585ec60a6c1a45f31ddf42a647f67ae46096cbcf06ec16a900a8c",
+      "sha256": "80d52791e3386c353bb98c9abd07e14223451a7aa50bf273e2c4da566f9fd39a",
       "exams": ["ccar-f"]
     },
     {
@@ -87,7 +87,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/hooks-guide.md",
       "canonicalUrl": "https://code.claude.com/docs/en/hooks-guide",
       "sourcePortal": "code_docs",
-      "sha256": "5bfb719d9888387e0eac9440ccc94a733c8f4fbf3cab34a5845cad9502383340",
+      "sha256": "1116ad08513cd9361ca1f28d047d9963ef1aeaebc23cc38dde314d7f6587f86e",
       "exams": ["ccar-f"]
     },
     {
@@ -95,7 +95,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/agent-loop.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/agent-loop",
       "sourcePortal": "code_docs",
-      "sha256": "d0224dc430bcae72fa1e94823b36eb1944208a32237ba417bd18e91fcdf892a7",
+      "sha256": "a1e9f27f363543e326c4027d92a84ea2ad8b23a7e60e276826ad26ccd8048a6d",
       "exams": ["ccar-f"]
     },
     {
@@ -103,7 +103,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/overview.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/overview",
       "sourcePortal": "code_docs",
-      "sha256": "1fd7bc3f6393f38bd64ed4a655c47cc70f01b88284e16beadb104885fe541083",
+      "sha256": "20045893d255f46b203035183801feed9ac42d749c0ab4f67197797391e77ab6",
       "exams": ["ccar-f"]
     },
     {
@@ -111,7 +111,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/permissions.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/permissions",
       "sourcePortal": "code_docs",
-      "sha256": "5d87ff3d3630f84b2df26b753a98a36d079251d80fd935aba9d4a4624aff9350",
+      "sha256": "529df40ee62416267dd7e01b91c33d60223f9b4ca10c2523a3f14a14d8929079",
       "exams": ["ccar-f"]
     },
     {
@@ -119,7 +119,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/user-input.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/user-input",
       "sourcePortal": "code_docs",
-      "sha256": "81f9d5beb37d173540c02702ea826d3cb2743f5ea469d1ace7014db4124d3673",
+      "sha256": "45454678e005ce56ca020286174035c11c070155d033bd9e649b9cdf97f96a6b",
       "exams": ["ccar-f"]
     },
     {
@@ -127,7 +127,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/subagents.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/subagents",
       "sourcePortal": "code_docs",
-      "sha256": "1886d7122a546b34ff6d6cde2b9b74798d677f80e87b6ba4b1c5a6a6e5b648dc",
+      "sha256": "de34a13a4632c79b30086d516379bffa71f2ee32ec9954b1486373d23a8ff59a",
       "exams": ["ccar-f"]
     },
     {
@@ -135,7 +135,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/sub-agents.md",
       "canonicalUrl": "https://code.claude.com/docs/en/sub-agents",
       "sourcePortal": "code_docs",
-      "sha256": "02a5dfd79e92ad89f6c24b9409ac5580075fe1861dcf4522565e7ee8419e03c5",
+      "sha256": "1b612cc21c7646fc7866805043198fab524e9efca1b6cbfeac168f627c06de24",
       "exams": ["ccar-f"]
     },
     {
@@ -143,7 +143,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/agent-sdk/sessions.md",
       "canonicalUrl": "https://code.claude.com/docs/en/agent-sdk/sessions",
       "sourcePortal": "code_docs",
-      "sha256": "22b6f7de4f6d67d04006248e16f9a5fd7f9e1ba83a40c36d0c2b3222fd799a4a",
+      "sha256": "94417a486e05dc6a6ed8cd7d252fc6eec857db98e09e961bdcfeecfdb998345f",
       "exams": ["ccar-f"]
     },
     {
@@ -191,7 +191,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/mcp.md",
       "canonicalUrl": "https://code.claude.com/docs/en/mcp",
       "sourcePortal": "code_docs",
-      "sha256": "b751131fc9e1525de33a9a43650be09287921fac8bdfd8e2822cc798e30fc758",
+      "sha256": "95dbeca5a2f3b37af532be13275ad69159753462ec8816812b57a38de85507c4",
       "exams": ["ccar-f"]
     },
     {
@@ -207,7 +207,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/tools-reference.md",
       "canonicalUrl": "https://code.claude.com/docs/en/tools-reference",
       "sourcePortal": "code_docs",
-      "sha256": "de1a6433e061ed1cd7fb0e5ae48c2083b087713e3082aa753c5a3d8d498f8d08",
+      "sha256": "88c5261f651512b7ae8398b4188f3a9a13164a9bf90dea9341fc406bce8c564a",
       "exams": ["ccar-f"]
     },
     {
@@ -215,7 +215,7 @@
       "sourceUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md",
       "canonicalUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
       "sourcePortal": "mcp_spec",
-      "sha256": "a1a459e753bc50ad10742c5cccddddfc509ba86878f7a7fe2a5b8d8b85797af6",
+      "sha256": "91353397efc94e7cad03f3381d2e2e4b0336d4f737775497749ced76840eec8d",
       "exams": ["ccar-f"]
     },
     {
@@ -239,7 +239,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/memory.md",
       "canonicalUrl": "https://code.claude.com/docs/en/memory",
       "sourcePortal": "code_docs",
-      "sha256": "c2346ef5fafe7e7c6a7db4b319ca75dbdd0ef120f1a3e399211bd32c90a7bd1f",
+      "sha256": "3447c3cbd3c8f3f806ded6bc92bd8ea57ce4daecba19084ad80f2418d2a57afa",
       "exams": ["ccar-f"]
     },
     {
@@ -255,7 +255,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/permissions.md",
       "canonicalUrl": "https://code.claude.com/docs/en/permissions",
       "sourcePortal": "code_docs",
-      "sha256": "7a09d826de9e800e314912667c608cf29618318142df09a105090c8c94d394f4",
+      "sha256": "ca1ee8630f2753d4ac1e8e1f649c5e0d262f234428111e7a7024cb5af0ecfc3c",
       "exams": ["ccar-f"]
     },
     {
@@ -279,7 +279,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/best-practices.md",
       "canonicalUrl": "https://code.claude.com/docs/en/best-practices",
       "sourcePortal": "code_docs",
-      "sha256": "2b83989f23bd8359226aa86bb0ead9d76a23d5109149703b25d963122f68af8b",
+      "sha256": "e2bcb8d2a6a30d6722ec4d7dd8b1862b8eeb8e77bd847c0afd97aa3a62b6f1eb",
       "exams": ["ccar-f"]
     },
     {
@@ -287,7 +287,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/headless.md",
       "canonicalUrl": "https://code.claude.com/docs/en/headless",
       "sourcePortal": "code_docs",
-      "sha256": "fadf6e0572181f2c83f3c1242245b78614bf98dd1c9caefacc16a3b0e3d8a09f",
+      "sha256": "e36e38bc9748e55ad0131226c14cfd7533f3a7b163d4c294479e12605c00c12e",
       "exams": ["ccar-f"]
     },
     {
@@ -391,7 +391,7 @@
       "sourceUrl": "https://code.claude.com/docs/en/context-window.md",
       "canonicalUrl": "https://code.claude.com/docs/en/context-window",
       "sourcePortal": "code_docs",
-      "sha256": "c6dd32d71411a65a631c7a23b7968e3532e951f8fc951a328ee7c0fd707e341d",
+      "sha256": "721e79d458d990d95d24b12da1e7ded2e3826962dd449def48797619567382b2",
       "exams": ["ccar-f"]
     },
     {
@@ -415,7 +415,7 @@
       "sourceUrl": "https://www.anthropic.com/research/building-effective-agents",
       "canonicalUrl": "https://www.anthropic.com/research/building-effective-agents",
       "sourcePortal": "anthropic_research",
-      "sha256": "88159d43cfbb832dfc7f3d85dc18af0bf66093d02e44bb59ca0147c8706e930c",
+      "sha256": "abfda2a077f2595cb1900e62a2d2ad25d1c05f8ff1350de9778a813bb7ab5b62",
       "exams": ["ccar-f"]
     },
     {
@@ -423,7 +423,7 @@
       "sourceUrl": "https://www.anthropic.com/research/multi-agent-research-system",
       "canonicalUrl": "https://www.anthropic.com/research/multi-agent-research-system",
       "sourcePortal": "anthropic_research",
-      "sha256": "441a900a6529720d71a4ecea1b2b3fba9b7386523206db3fc48e3d790123ed58",
+      "sha256": "5a1ed47ce83dc3713b12a7725b04462ccc97aec2cc887ae961411982b5078e0b",
       "exams": ["ccar-f"]
     },
     {
@@ -431,54 +431,54 @@
       "sourceUrl": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
       "canonicalUrl": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
       "sourcePortal": "anthropic_research",
-      "sha256": "9d2b31aeb4b55ca7c1034b6b13dd92f1441eac5c45e21614c93584328d9e5a19",
+      "sha256": "2bb3e5239dd3a9388b5b92f397ced79e456b86f08d66ce36671267b604c0cddb",
       "exams": ["ccar-f"]
     }
   ],
   "examGuidePdf": {
     "docSlug": "exam-guide/ccar-f-v1.2",
-    "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
-    "etag": "\"bd301532b0f39bc1c213851d2d1ea9cd\"",
-    "lastModified": "Thu, 10 Dec 2026 23:07:30 GMT",
-    "contentLength": 382498,
-    "sha256": "61dd1d423343aa63a46ee2a536d9f3fcb7b0ffd7f0753782d24fcf6968608900"
+    "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161298/Claude_Certified_Architect_-_Foundations_Exam_Guide_v1.2.pdf",
+    "etag": "\"a4159891f77017337121e568e128ff4b\"",
+    "lastModified": "Fri, 25 Dec 2026 01:15:00 GMT",
+    "contentLength": 400680,
+    "sha256": "36f39f7089507511dc47219b3bb00dcaed2e048233329c2db4758696b00642dd"
   },
   "examGuidePdfs": [
     {
       "exam": "ccar-f",
       "docSlug": "exam-guide/ccar-f-v1.2",
-      "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf",
-      "etag": "\"bd301532b0f39bc1c213851d2d1ea9cd\"",
-      "lastModified": "Thu, 10 Dec 2026 23:07:30 GMT",
-      "contentLength": 382498,
-      "sha256": "61dd1d423343aa63a46ee2a536d9f3fcb7b0ffd7f0753782d24fcf6968608900"
+      "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161298/Claude_Certified_Architect_-_Foundations_Exam_Guide_v1.2.pdf",
+      "etag": "\"a4159891f77017337121e568e128ff4b\"",
+      "lastModified": "Fri, 25 Dec 2026 01:15:00 GMT",
+      "contentLength": 400680,
+      "sha256": "36f39f7089507511dc47219b3bb00dcaed2e048233329c2db4758696b00642dd"
     },
     {
       "exam": "ccdv-f",
       "docSlug": "exam-guide/ccdv-f-v1.1",
       "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161303/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf",
-      "etag": null,
-      "lastModified": null,
-      "contentLength": null,
-      "sha256": null
+      "etag": "\"e15c66b208218077c7d34e4efbcdbb54\"",
+      "lastModified": "Fri, 25 Dec 2026 01:15:04 GMT",
+      "contentLength": 183591,
+      "sha256": "43308a817f1a9b78d7f5a464544ffdc5099d5e728ffd8a00be0d56a3ef975e8b"
     },
     {
       "exam": "ccar-p",
       "docSlug": "exam-guide/ccar-p-v1.1",
       "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf",
-      "etag": null,
-      "lastModified": null,
-      "contentLength": null,
-      "sha256": null
+      "etag": "\"7a80572a649ef655e5c68394a0bc7188\"",
+      "lastModified": "Fri, 25 Dec 2026 01:15:06 GMT",
+      "contentLength": 200656,
+      "sha256": "c731e82332e66ed839cab1b144382de9675af51cdba6e0611e24423a02a6c820"
     },
     {
       "exam": "ccdv-p",
       "docSlug": "exam-guide/ccdv-p-v1.0",
       "url": "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf",
-      "etag": null,
-      "lastModified": null,
-      "contentLength": null,
-      "sha256": null
+      "etag": "\"c47cfde268f5629c3b9775cac355f2ba\"",
+      "lastModified": "Fri, 25 Dec 2026 01:15:02 GMT",
+      "contentLength": 221468,
+      "sha256": "32bbe5ac1633d0807599b1f57b7a6825125b791c06ef3e1b036355edc456bd78"
     }
   ]
 }
