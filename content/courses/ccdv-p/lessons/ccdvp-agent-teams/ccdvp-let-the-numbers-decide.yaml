@@ -36,6 +36,9 @@ core_source_refs:
     ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-articles/common-workflow-patterns-for-ai-agents-and-when-to-use-them"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -78,8 +81,8 @@ teaching_beats:
       - "Taking the price of one kind of job as a reason for the other kind"
     check_goal: >
       Learner works out the cost of a finished job from a table and sees that neither design should
-      simply get both jobs: the agent costs three times as much for an exchange, and most of its claims
-      failed at least once.
+      simply get both jobs: the agent costs three times as much for an exchange and does better on
+      claims, but most of its claims still failed at least once.
     asset_ids:
       - ccdvp_numbers_cost_check
     pinned_source_refs:
@@ -88,26 +91,26 @@ teaching_beats:
     learner:
       title: "Measure cost and reliability per finished task"
       explain: |
-        In Foundations, you compared two models by **cost per finished task**: all tries paid, divided by the jobs that worked. In a live system, compare whole designs that way: fixed steps in code, one agent, or a team.
+        In Foundations, you compared two models by **cost per finished task**: all tries paid, divided by the jobs that worked. In a live system, compare whole designs too: fixed steps in code, one agent, or a team.
 
-        One good average can hide two things:
+        An average can hide two things:
 
-        - **The kind of job.** Some jobs are easy, others are hard. So count each kind on its own.
-        - **Luck.** The same case can work today and fail tomorrow. So run each case several times, and count the cases that work *every* time.
+        - **The kind of job.** Some are easy, others hard. Count each kind on its own.
+        - **Luck.** The same case can work today and fail tomorrow. So run each case several times, and count those that work *every* time.
 
-        The docs call the second number **pass^k**: how often all *k* runs of a case work. With five runs, a case that worked four times doesn't count.
-      try_it: "Work out what one finished job costs, for exchanges and for claims. Then pick a conclusion and click Check answer."
+        Anthropic calls the second number **pass^k**: how often all *k* runs of a case work. If four of five runs work, the case doesn't count. One good try is enough only when a person picks the best.
+      try_it: "Work out what one finished job costs, for each kind of job. Then pick a conclusion and click Check answer."
       opener: "Take the exchanges first and the claims second. Which design looks better for each job, and which line of the table tells you that?"
       starters:
         - "Why isn't one run per case enough?"
-        - "When is one good try out of five enough?"
+        - "What if a person has to finish the failed jobs?"
         - "How many times should I run each case?"
 
   - beat_id: beat_2_numbers_to_direction
     title: "From last month's numbers to one change, or none"
     target_concept: >
-      Many failures for one reason ask for a better prompt or tool. Cases that fail for a new reason
-      each time ask for more freedom, so an agent takes more of them. The same path nearly every time
+      Many failures for one reason ask for a better prompt or tool. Many failures, each for a new
+      reason, ask for more freedom, so an agent takes more of these cases. The same path nearly every time
       asks for code. If no number shows a problem, change nothing, even when somebody else builds
       something bigger. Change one thing at a time and repair the most harmful problem first.
     exam_traps:
@@ -126,7 +129,7 @@ teaching_beats:
     learner:
       title: "Match the numbers to a direction"
       explain: |
-        Your code sets the path, or Claude does: **workflow versus agentic pattern**. The numbers of a running system show which way to go next. Cases that fail for a new reason each time ask for more freedom. The same path every time asks for code. One missing fact asks for neither, only for a better prompt or tool.
+        Your code sets the path, or Claude does: **workflow versus agentic pattern**. The numbers of a running system show which way to go next. Many failures, each for a new reason, ask for more freedom. The same path every time asks for code. One missing fact asks for neither, only for a better prompt or tool.
 
         A shoe shop's returns desk sends simple returns through fixed steps, and an agent handles the rest. At the end of the month, the team decides what to change next. It changes one thing at a time, so that it can see what helped. Read last month's numbers, and look for a sentence that decides. All numbers here are invented.
       try_it: "Click a sentence that decides. Then follow the tasks, one fact at a time."
@@ -181,7 +184,7 @@ teaching_beats:
       retry, so that somebody can find the cause of a wrong answer. A framework is fine if it shows
       them. It also needs one owner and one copy, so that a new model means one tested update. The
       Agent SDK is a library for Python and TypeScript, and it logs full requests only after you switch
-      that on. Managed Agents is hosted by Anthropic, reachable over an API, and in beta.
+      that on. Managed Agents is an API in beta that Anthropic hosts unless you host it yourself.
     exam_traps:
       - "Choosing the framework that starts fastest although its log shows only the answers"
       - "Rejecting every framework, even one that shows the prompt, the tools and the retries"
@@ -196,15 +199,15 @@ teaching_beats:
       - "agent-sdk/overview#compare-the-agent-sdk-to-other-claude-tools"
       - "agent-sdk/observability#control-sensitive-data-in-exports"
     learner:
-      title: "Choose a harness for several teams"
+      title: "Choose between direct SDK control and a framework"
       explain: |
-        The program around Claude that runs the loop and the tools is the **agent harness**. In Foundations, you compared three: your own loop, the Agent SDK in your own process, and Managed Agents at Anthropic.
+        The program around Claude that runs the loop and the tools is the **agent harness**. In Foundations, you compared three: your own loop, the Agent SDK on your own server, and Managed Agents, hosted by Anthropic.
 
         A **framework** is a library that builds the agent for you, and it may hide the prompt. Anthropic counts its Agent SDK as one. With less code to write, you start faster.
 
         But test a harness before many agents depend on it. Run one job and open the log. Can you read the exact prompt that went to Claude, the tool descriptions, and each retry after an error? If not, you can't explain a wrong answer.
 
-        Below, three teams want to share one harness.
+        Below, three teams look for a harness.
       try_it: "Read the four proposals. Pick the one that fits all three teams, and click Check answer."
       opener: "Imagine the next wrong answer. With each proposal, where would the team look, and what would it find there?"
       starters:
@@ -224,7 +227,7 @@ checked_facts:
       - beat_1_cost_per_finished_task
   - id: one_part_at_a_time
     wrong_belief: "A bigger design is better, and helpers that were useful with an older model should stay when a new model arrives."
-    fact: "Workflows fit well-defined tasks and agents fit tasks that need flexibility, more complexity is worth it only when it's needed, and because each part of a harness stands for something that the model can't do on its own, you can remove one part at a time after a model upgrade, run each task more than once, and look at which tasks changed and not only at the final score."
+    fact: "Workflows fit well-defined tasks and agents fit tasks that need flexibility, more complexity is worth it only when it's needed, and because each part of a harness stands for an assumption about what the model can't do on its own, you can remove one part at a time after a model upgrade, run each task more than once, and look at which tasks changed and not only at the final score."
     sources:
       - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
       - "anthropic-research/harness-design-long-running-apps#iterating-on-the-harness"
@@ -235,7 +238,7 @@ checked_facts:
       - beat_3_take_out_parts
   - id: a_framework_can_hide_the_prompt
     wrong_belief: "A framework always saves work, and the Agent SDK shows every full request in its log from the start."
-    fact: "Frameworks make it easy to start but can hide the underlying prompts and responses and make errors harder to find, so Anthropic suggests starting with the API directly and understanding the code under any framework that you use, and the Agent SDK, a library for Python and TypeScript, exports full requests and responses only after you switch that on."
+    fact: "Frameworks make it easy to start but can hide the underlying prompts and responses and make errors harder to find, so an Anthropic article from December 2024 suggests starting with the API directly and understanding the code under any framework that you use, and the Agent SDK, a library for Python and TypeScript, exports full requests and responses only after you switch that on."
     sources:
       - "anthropic-research/building-effective-agents#when-and-how-to-use-frameworks"
       - "agent-sdk/overview#compare-the-agent-sdk-to-other-claude-tools"

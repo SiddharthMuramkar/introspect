@@ -12,41 +12,48 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Ask what the team can see today and what the framework could show it. Nothing says yet that the
-  framework is the cause.
+  Ask which harnesses can show all three things, now or after one setting. Then look at the time. Many
+  Learners reject the ready-made framework because its log looks empty today.
 prompt_markdown: >-
-  A company sells balloon flights with an agent. The agent runs in a framework from another company.
-  Twice a week, a guest gets a ticket for the wrong flight. The team's log shows only the final answers.
-  The guide of the framework describes a second, longer log. It lists each prompt, each tool call and
-  each retry. The team wants to find the cause. What should it do first?
+  A company will sell balloon flights with an agent. For each wrong ticket, the team must be able to find
+  the cause. It runs the same job in four harnesses and opens each log. In the table, *off now* means that
+  one setting switches it on, and *no* means that it stays hidden. The agent has to start in two weeks. All
+  results are invented. Which harness should the team choose?
+code_language: text
+code_snippet: |
+  What the log shows                    Prompt   Tools    Retries  Ready in
+  A framework with ready-made agents    off now  off now  off now    2 days
+  A loop on the Messages API            yes      yes      yes       30 days
+  A framework with a visual editor      yes      yes      no         5 days
+  A cloud service from another company  no       yes      yes         1 day
 options:
-  - option_id: opt_c7j4t9n2
-    label: "Build the agent again without a framework, so that the team can read each prompt"
-  - option_id: opt_r3m8w5x6
-    label: "Let a stronger model answer the guests, and count the wrong tickets again"
-  - option_id: opt_h9v2k6p4
-    label: "Put a second agent behind the first, so that it checks each ticket once more"
   - option_id: opt_d5q7z3b8
-    label: "Switch the longer log on, and read a run in which a guest got a wrong ticket"
+    label: "A framework with ready-made agents"
+  - option_id: opt_c7j4t9n2
+    label: "A loop on the Messages API"
+  - option_id: opt_r3m8w5x6
+    label: "A framework with a visual editor"
+  - option_id: opt_h9v2k6p4
+    label: "A cloud service from another company"
 server_only:
   correct_option_ids:
     - opt_d5q7z3b8
   per_option_rationales:
-    opt_c7j4t9n2: >
-      That takes weeks, and the prompts can be read today. The same mistake can also come back in the new
-      version, because nobody knows its cause yet.
-    opt_r3m8w5x6: >
-      Perhaps there are fewer wrong tickets then. But if a tool shows the wrong flight, a stronger model
-      reads the same wrong line. The cause is still unknown.
-    opt_h9v2k6p4: >
-      It may catch some wrong tickets, and the team pays for it with every guest. It doesn't say why they
-      are wrong.
     opt_d5q7z3b8: >
-      The framework can show all that the team needs. One run that went wrong shows what Claude was sent,
-      what the tool answered, and if something was tried twice.
+      Its log looks empty today. But one setting shows the prompt, the tools and the retries, and the agent
+      can start in time. So here, a framework is fine.
+    opt_c7j4t9n2: >
+      It shows everything, because the team writes the log itself. But it needs 30 days, and the agent has to
+      start in 14. The framework with ready-made agents shows the same after one setting.
+    opt_r3m8w5x6: >
+      The team can read the prompt and the tools. But if the agent tries something twice after an error, the
+      log doesn't say so. Then nobody can explain why a guest has two tickets.
+    opt_h9v2k6p4: >
+      It's ready first. But the prompt stays hidden. If a wrong line in the prompt sends guests to the wrong
+      flight, nobody can find it.
   explanation_summary: >
-    A framework is a problem when it hides the prompt, the tools and the retries. This one can show them,
-    so read them before you build anything new.
+    A framework is a problem when it hides the prompt, the tools or the retries. If it can show all three, it
+    saves work. So open the log and look for that setting before you build your own loop.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

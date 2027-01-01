@@ -2,7 +2,7 @@ asset_id: ccdvp_numbers_take_out_walkthrough
 lesson_id: ccdvp-let-the-numbers-decide
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Three helpers at the returns desk"
-subtitle: "The shoe shop has moved its agent to a new model. Does it still need all three helpers?"
+subtitle: "The shoe shop has moved its agent to a new model. Does it still need all three helpers? All numbers are invented."
 task_statement_ids:
   - ccdvp-architecture-selection-at-scale
 source_refs:
@@ -39,7 +39,7 @@ stages:
         label: "The planner, because a better model can plan its own steps"
         consequence_markdown: >
           The agent's plans are fine. But nobody tells it that sale shoes can only be exchanged, so it
-          pays the money back for them. A new model knows more about the world. It doesn't know your
+          would pay the money back for them. A new model knows more about the world. It doesn't know your
           shop.
         tradeoff_note: "First put the shop's rules in the agent's prompt. After that, a test without the planner makes sense."
         risk_level: high
@@ -49,7 +49,7 @@ stages:
         consequence_markdown: >
           Most returns work as before, and nobody sends good ones back any more. A finished return costs
           a third less. That's a good first result, but it's only the average.
-        tradeoff_note: "With the new model, this helper did more harm than good on most returns."
+        tradeoff_note: "With the new model, this helper sent back more good work than bad work."
         risk_level: low
         next_stage_id: stage_what_the_test_says
       - choice_id: without_router
@@ -65,14 +65,14 @@ stages:
   - stage_id: stage_what_the_test_says
     beat_id: beat_3_take_out_parts
     title: "Decision 2: A better average, and one job that fails"
-    context_note: "Each design gets the same 40 returns, five times each. With the reviewer, 184 of 200 runs work. Without it, 189 work, and a finished return costs a third less."
+    context_note: "A second test looks closer. Each design gets the same 40 returns, five times each. With the reviewer, 184 of 200 runs work. Without it, 189 work, and a finished return costs a third less."
     prompt_markdown: >
       Suppose the shop takes out the reviewer. The average is better now. But some customers paid with a
       gift card, so their money has to go back to that card. With the reviewer, all five runs of such a
       refund worked. Without it, two of five fail. What do you do?
     choices:
       - choice_id: simpler_for_all
-        label: "Use the simpler desk for every return, because more runs work and each one costs less"
+        label: "Use the simpler design for every return, because more runs work and each one costs less"
         consequence_markdown: >
           All looks good for a week. Then a customer writes that her money went to an old bank card. The
           shop finds 30 more refunds like hers. The average never showed it, because few people pay with
@@ -89,10 +89,10 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: reviewer_for_some
-        label: "Keep the simpler desk, let the reviewer read only gift-card refunds, and test again"
+        label: "Keep the simpler design, let the reviewer read only gift-card refunds, and test again"
         consequence_markdown: >
           In the next test, all five gift-card runs work, and the other returns stay good and cheap. Now
-          the change goes live, but slowly. One in 20 returns goes to the new desk. The old one still
+          the change goes live, but slowly. One in 20 returns goes to the new design. The old one still
           runs and handles the rest. If something new fails, the shop can go back at once.
         tradeoff_note: "A helper isn't all or nothing. Keep it where the test says that it helps."
         risk_level: low

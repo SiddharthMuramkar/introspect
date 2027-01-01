@@ -16,47 +16,49 @@ source_refs:
     ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: no job that used to work fails now, and groups are as good or as bad
-  as before. So the simpler design does as well. Ask what the reviewer changed for the groups.
+  The deciding fact has changed: no kind of booking got worse, so the simpler design does as well. Ask what
+  the reviewer changed for the groups and for the holiday camps.
 prompt_markdown: >-
   At a riding school, an agent plans the lessons. A reviewer reads each plan before it goes out. The
   school moves to a new model and tests the agent with and without the reviewer. Both designs get the
-  same 40 bookings, five times each. Each booking that is right in all five runs with the reviewer is
-  also right in all five without it. All numbers are invented. What should the school do next?
+  same 40 bookings, five times each. No booking is right less often without the reviewer. All numbers
+  are invented. Which design should the school choose? It tests its choice once more before riders get
+  the plans.
 code_language: text
 code_snippet: |
   40 bookings, 5 runs each      With reviewer  Without
-  Right plans (of 200)                    181      186
-  Right plans for groups (of 25)           22       22
+  Right plans, all (of 200)               181      186
+    Single lessons (of 150)               141      146
+    Groups (of 25)                         15       15
+    Holiday camps (of 25)                  25       25
   Cost of one right plan                $0.12    $0.07
 options:
   - option_id: opt_g2n7x4k9
-    label: "Find out what the reviewer did for the groups, and test a fix for those"
-  - option_id: opt_t8c5m3w6
-    label: "Keep the reviewer for all plans: three of the group plans still go wrong"
-  - option_id: opt_z4h9r6q2
-    label: "Add more bookings to the test, and wait until one design gets all of them right"
+    label: "The reviewer for groups only"
   - option_id: opt_v6p3d8j5
-    label: "Take the reviewer out for a few live bookings first, and then for all of them"
+    label: "No reviewer for any plan"
+  - option_id: opt_t8c5m3w6
+    label: "The reviewer for every plan, as before"
+  - option_id: opt_z4h9r6q2
+    label: "The reviewer for holiday camps only"
 server_only:
   correct_option_ids:
     - opt_v6p3d8j5
   per_option_rationales:
     opt_g2n7x4k9: >
-      It did nothing for them that you can see: 22 of 25 with it, and 22 of 25 without it. The cause of
-      those three mistakes is somewhere else.
-    opt_t8c5m3w6: >
-      They go wrong with the reviewer, too. So it costs $0.05 more for each right plan and doesn't help
-      with this problem.
-    opt_z4h9r6q2: >
-      That may never happen, and the school pays for the reviewer all that time. The question is whether
-      the simpler design does as well, and the test has answered it.
+      Groups are the weakest, with 15 of 25. But it's 15 with the reviewer and 15 without it. The cause of
+      those mistakes is somewhere else.
     opt_v6p3d8j5: >
       More plans are right, each one costs less, and nothing that used to work fails now. So the simpler
-      design wins. A small start, with the old design still running, keeps the way back open.
+      design does the job, and the school can stop paying for the reviewer.
+    opt_t8c5m3w6: >
+      It costs $0.05 more for each right plan. For that money, no kind of lesson goes better, and single
+      lessons go worse.
+    opt_z4h9r6q2: >
+      The camps are right every time, and they are right every time without the reviewer, too. So it has
+      nothing to do there.
   explanation_summary: >
-    Keep the simpler design unless it does worse. Here, no job got worse, so it can go live, with a few
-    bookings first.
+    Keep the simpler design unless it does worse. Here, no job got worse, so the reviewer can go.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/harness-design-long-running-apps"

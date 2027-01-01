@@ -1,7 +1,7 @@
 asset_id: ccdvp_numbers_harness_check
 lesson_id: ccdvp-let-the-numbers-decide
 widget_kind: concept_check
-title: "Quick check: One harness for three teams"
+title: "Quick check: A harness for three teams"
 check_id: chk_ccdvp_numbers_harness_check
 check_kind: single_choice
 covers_beat_id: beat_4_sdk_or_framework
@@ -24,14 +24,18 @@ tutor_notes: >
   Two questions decide: can somebody find the cause of a wrong answer, and how many copies have to
   change for a new model? Don't name them before the learner has answered. A framework isn't wrong in
   itself: the open one fails here only because of its three changed copies. Anthropic's article counts
-  the Agent SDK as a framework, too, so it has to pass the same test. It logs full requests and replies
-  only after you set `OTEL_LOG_RAW_API_BODIES`. From PHP, you can call a service that runs the Agent
-  SDK, or run the Claude Code command line with `-p`.
+  the Agent SDK as a framework, too, so it has to pass the same test. To log full requests and replies
+  with it, set `CLAUDE_CODE_ENABLE_TELEMETRY=1`, choose a logs exporter, and set
+  `OTEL_LOG_RAW_API_BODIES`: with `1`, long bodies are cut at 60 KB, and with `file:<dir>` they go to
+  disk in full. From PHP, you can call a service that runs the Agent SDK, or run the Claude Code command
+  line with `-p`. In Managed Agents, the event history has messages, tool results and status updates.
+  You can read the system prompt in its OpenTelemetry export with full content.
 prompt_markdown: >-
   The shoe shop now has three teams with an agent each: returns, repairs and questions. Two teams write
-  PHP, and one writes TypeScript. They want one harness for all three agents. In a first test, an agent
-  gave 30 wrong answers, and nobody could find out why. Also, a new model comes out every few months,
-  and the teams want to use it soon. All four proposals have a good place to run. Which one fits best?
+  PHP, and one writes TypeScript. In a first test, an agent gave many wrong answers, and nobody could
+  find out why. Also, a new model comes out every few months, and the teams want to use it soon. All
+  four proposals would run well on the shop's servers, and any app can call a service there. Which one
+  fits best?
 options:
   - option_id: opt_n5t8c2k7
     label: "A framework with ready-made agents. It runs after one day. Its log shows each answer and its cost."
@@ -62,8 +66,8 @@ server_only:
       good choice, too.
   explanation_summary: >
     What you can see and who looks after it count more than the name. Managed Agents would be possible,
-    too: you can read each session's full history of events, and PHP can call it. But it's in beta, so it
-    can still change.
+    too, because any app can call its API. But its event history shows messages and tool results, not the
+    whole request. And it's in beta, so it can still change.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

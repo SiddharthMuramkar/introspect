@@ -17,10 +17,10 @@ source_refs:
 tutor_notes: >
   The sums: a finished exchange costs $0.04 with fixed steps ($39.20 / 980) and $0.12 with the agent
   ($117.60 / 980). A finished claim costs $0.20 with both ($30.00 / 150 and $42.00 / 210). Over all
-  1,250 runs, 1,130 worked with fixed steps and 1,190 with the agent. 21 of 50 claims fail with fixed
-  steps nearly every time (29 claims x 5 runs are 145 of the 150 good runs). With the agent, 21 of 50
-  were right all five times (pass^5 of 42%), although 84% of its runs worked. All numbers are
-  invented. Before the learner answers, ask for one sum at a time. Don't say which job needs a check.
+  1,250 runs, 1,130 worked with fixed steps and 1,190 with the agent. On the claims, the agent is
+  better on both counts: 210 good runs to 150, and 21 claims right all five times to 12. But 21 of 50
+  is a pass^5 of only 42%, although 84% of its runs worked. All numbers are invented. Before the
+  learner answers, ask for one sum at a time. Don't say which job needs a person.
 prompt_markdown: >-
   A shoe shop gets two jobs every day: **exchanges** (the same shoe in another size) and **claims**
   (a damaged shoe, so the customer wants money back). The shop tests two designs on both jobs: fixed
@@ -29,21 +29,21 @@ prompt_markdown: >-
 code_language: text
 code_snippet: |
   Each case runs 5 times       Fixed steps      Agent
-  Exchanges: 200 cases, 1,000 runs
+  Exchanges (another size): 200 cases, 1,000 runs
     Runs that worked                   980        980
     Cases right all 5 times            192        184
     Cost of all runs                $39.20    $117.60
-  Claims: 50 cases, 250 runs
+  Claims (damaged shoes): 50 cases, 250 runs
     Runs that worked                   150        210
-    Cases right all 5 times             29         21
+    Cases right all 5 times             12         21
     Cost of all runs                $30.00     $42.00
 options:
   - option_id: opt_t6k2w9m4
     label: "Fixed steps get both jobs, because one finished exchange costs only a third as much with them"
   - option_id: opt_c8r5x3h7
-    label: "The agent gets only the claims, with a check on each, because most failed at least once"
+    label: "The agent gets the claims, and a person reads each one, because most failed at least once"
   - option_id: opt_v2p7n4j9
-    label: "The agent gets only the claims, just as it is, because more of its runs worked there"
+    label: "The agent gets the claims, just as it is, because more of its runs worked there"
   - option_id: opt_z9d3b6q5
     label: "The agent gets both jobs, because more of all the 1,250 runs in the test worked with it"
 server_only:
@@ -52,17 +52,18 @@ server_only:
   per_option_rationales:
     opt_t6k2w9m4: >
       The price is right: $0.04 for a finished exchange, and $0.12 with the agent. But look at the
-      claims. With fixed steps, 21 of 50 fail nearly every time. A cheap exchange doesn't help those
-      customers.
+      claims. With fixed steps, only 12 of 50 were right all five times, and with the agent 21. A cheap
+      exchange doesn't help those customers.
     opt_c8r5x3h7: >
       The exchanges work equally often with both designs, and the agent costs three times as much for
-      each finished one. So they stay with the fixed steps. On the claims, the agent solves more, but
-      29 of 50 failed at least once. You can't know which one fails next, so each claim needs a check
-      before money goes out.
+      each finished one. So they stay with the fixed steps. On the claims, the agent is better: 21 of 50
+      were right all five times, not 12, for the same $0.20. But 29 of 50 failed at least once, and you
+      can't know which one fails next. So a person reads each claim before money goes out. That costs
+      extra, but the fixed steps would need it even more.
     opt_v2p7n4j9: >
       84% of its claim runs worked, and a finished claim costs $0.20 with both designs. That sounds
-      good. But only 21 of 50 claims were right all five times. Without a check, the next wrong one
-      goes straight to a customer.
+      good. But only 21 of 50 claims were right all five times. If nobody reads them, the next
+      wrong one goes straight to a customer.
     opt_z9d3b6q5: >
       Over all runs, the agent is ahead: 1,190 to 1,130. That one number hides the exchanges. There,
       both designs are right 980 times, and the agent costs $0.12 for a finished one, not $0.04.

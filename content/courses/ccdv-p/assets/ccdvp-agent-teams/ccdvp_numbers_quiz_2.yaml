@@ -15,46 +15,49 @@ source_refs:
     ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Ask which line of the table got worse, and what the average says about it. The planner may have done
-  one useful thing for birthday parties. Nobody has looked yet.
+  Ask which kind of email got worse without the planner, and not only which kind is the weakest. Company
+  events are weak with and without it, so the planner isn't the reason.
 prompt_markdown: >-
   At a kart track, an agent answers emails about bookings. A planner writes down the steps for it first.
   The track moves to a new model and tests the agent with and without the planner. Both designs get the
-  same 40 emails, five times each. All numbers are invented. What should the track do next?
+  same 40 emails, five times each. All numbers are invented. Which design should the track choose? It
+  tests its choice once more before customers get the answers.
 code_language: text
 code_snippet: |
   40 emails, 5 runs each        With planner   Without
-  Right answers (of 200)                 182       187
-  Right, birthday parties (of 25)         25        18
+  Right answers, all (of 200)            171       177
+    Races (of 150)                       135       148
+    Birthday parties (of 25)              25        18
+    Company events (of 25)                11        11
   Cost of one right answer             $0.09     $0.06
 options:
-  - option_id: opt_q5t2h8x6
-    label: "Keep the planner for all emails: the new model needs it as the old one did"
-  - option_id: opt_f9k6n3c4
-    label: "Find out what the planner did for the parties, and test a fix for those"
-  - option_id: opt_w7r4p9v2
-    label: "Take the planner out for all emails: more are right, and each one costs less"
   - option_id: opt_m3d8j5b7
-    label: "Take out the next helper as well, and then compare the two averages once more"
+    label: "The planner for company events only"
+  - option_id: opt_w7r4p9v2
+    label: "No planner for any email"
+  - option_id: opt_q5t2h8x6
+    label: "The planner for every email, as before"
+  - option_id: opt_f9k6n3c4
+    label: "The planner for birthday parties only"
 server_only:
   correct_option_ids:
     - opt_f9k6n3c4
   per_option_rationales:
-    opt_q5t2h8x6: >
-      The test says something else. Without the planner, the other 175 runs went better: 169 were right,
-      and not 157. Only the birthday parties need something from it.
-    opt_f9k6n3c4: >
-      The planner did something for birthday parties that nobody else does now. When you know what it is,
-      you can put only that back, for example as a line in the prompt, and run the same test again.
-    opt_w7r4p9v2: >
-      Both are true. But birthday parties fell from 25 right answers to 18. The track would send wrong
-      answers to families whose emails were always answered well before.
     opt_m3d8j5b7: >
-      Then two things have changed at once. If parties still go wrong, or something new does, nobody can
-      tell which helper it was.
+      They are the weakest group, with 11 of 25. But it's 11 with the planner and 11 without it. So the
+      planner doesn't help there, and the cause is somewhere else.
+    opt_w7r4p9v2: >
+      More answers are right, 177 to 171, and each one costs less. But birthday parties fell from 25 to 18.
+      Families whose emails were always answered well would get wrong answers now.
+    opt_q5t2h8x6: >
+      The parties work again. But each email pays for the planner, and races go worse with it: 135 right
+      answers, and not 148.
+    opt_f9k6n3c4: >
+      Only here, a job that always worked fails now: 25 right answers before, and 18 without the planner. So
+      the planner stays for the parties, and all other emails get the simpler design.
   explanation_summary: >
-    A better average can hide a job that used to work and fails now. Look for such jobs, find out what
-    the helper did for them, and put back only that.
+    A better average can hide a job that used to work and fails now. Look for such jobs, and keep the
+    helper only for them.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/harness-design-long-running-apps"

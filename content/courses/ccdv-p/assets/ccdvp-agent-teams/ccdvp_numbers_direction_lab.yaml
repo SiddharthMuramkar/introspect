@@ -140,5 +140,8 @@ source_refs:
   ref_value: anthropic-research/harness-design-long-running-apps
   scope_constraint: standard
 - ref_type: doc_slug
+  ref_value: anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them
+  scope_constraint: standard
+- ref_type: doc_slug
   ref_value: anthropic-articles/common-workflow-patterns-for-ai-agents-and-when-to-use-them
   scope_constraint: standard
