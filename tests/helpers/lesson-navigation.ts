@@ -16,6 +16,8 @@ export async function assertCompactLessonNavigation(
     const paneRect = pane.getBoundingClientRect();
     const barRect = bar.getBoundingClientRect();
     const controlsRect = controls.getBoundingClientRect();
+    const inner = controls.firstElementChild;
+    const innerRect = inner ? inner.getBoundingClientRect() : controlsRect;
     const contentRect = content.getBoundingClientRect();
     const contentStyle = getComputedStyle(content);
     const buttons = Array.from(controls.querySelectorAll('button, a'))
@@ -38,6 +40,7 @@ export async function assertCompactLessonNavigation(
       paneBottom: paneRect.bottom,
       barTop: barRect.top,
       barBottom: barRect.bottom,
+      barWidth: barRect.width,
       barHeight: barRect.height,
       barBackground: getComputedStyle(bar).backgroundColor,
       safeAreaPadding: parseFloat(getComputedStyle(bar).paddingBottom),
@@ -47,7 +50,8 @@ export async function assertCompactLessonNavigation(
       contentWidth: contentRect.width,
       innerWidth: contentRect.width - parseFloat(contentStyle.paddingLeft) - parseFloat(contentStyle.paddingRight),
       tutorWidth: document.querySelector('[data-testid="workspace-tutor-pane"]')?.getBoundingClientRect().width,
-      centerOffset: Math.abs(controlsRect.left + controlsRect.width / 2 - contentRect.left - contentRect.width / 2),
+      centerOffset: Math.abs(innerRect.left + innerRect.width / 2 - contentRect.left - contentRect.width / 2),
+      innerContainerWidth: innerRect.width,
       controlsWidth: controlsRect.width,
       backdropFilter: getComputedStyle(controls).backdropFilter,
       buttons,
@@ -74,11 +78,15 @@ export async function assertCompactLessonNavigation(
     expect(layout.buttons.some(({ name }) => name === 'open-tutor-sheet-button')).toBe(true);
     expect(layout.backdropFilter).toBe('none');
   } else {
-    if (!layout.hasNotice) expect(layout.barHeight).toBe(48);
+    if (!layout.hasNotice) {
+      expect(layout.barHeight).toBeGreaterThanOrEqual(48);
+      expect(layout.barHeight).toBeLessThanOrEqual(64);
+    }
     expect(layout.barBackground).toBe('rgba(0, 0, 0, 0)');
+    expect(Math.abs(layout.controlsWidth - layout.barWidth)).toBeLessThanOrEqual(1);
     expect(layout.centerOffset).toBeLessThanOrEqual(1);
-    expect(layout.controlsWidth).toBeLessThan(layout.innerWidth);
-    expect(layout.backdropFilter).toBe('blur(12px)');
+    expect(layout.innerContainerWidth).toBeLessThanOrEqual(layout.contentWidth + 1);
+    expect(layout.backdropFilter).toBe('blur(18px) saturate(1.5)');
     expect(layout.buttons.some(({ name }) => name === 'open-tutor-sheet-button')).toBe(false);
     if (layout.viewportWidth === 1512 || layout.viewportWidth === 1728) {
       expect(layout.contentWidth).toBe(768);

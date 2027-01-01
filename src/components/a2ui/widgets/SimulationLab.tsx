@@ -9,6 +9,7 @@ import {
   ChevronDown,
   CircleDot,
   GitBranch,
+  MessageSquare,
   Play,
   RotateCcw,
   ShieldAlert,
@@ -41,7 +42,9 @@ import {
   TutorNote,
   useDataModelSlice,
   useWidgetCallbacks,
+  WIDGET_SHELL_CLASS,
   WidgetError,
+  WidgetNotesField,
 } from './shared';
 
 const DEFAULT_SIMULATION_DRAFT: SimulationConfigDraft = {
@@ -289,6 +292,25 @@ function getBooleanTone(key: string, value: boolean): string {
   return value
     ? 'text-ink'
     : 'text-ink-muted';
+}
+
+function formatBooleanVariableValue(key: string, value: boolean): string {
+  if (/detected|anti.?pattern|contradiction|violation|overflow|truncated/i.test(key)) {
+    return value ? 'Detected' : 'None';
+  }
+  if (/preserved|intact/i.test(key)) {
+    return value ? 'Preserved' : 'Lost';
+  }
+  if (/valid/i.test(key)) {
+    return value ? 'Valid' : 'Invalid';
+  }
+  if (/enabled|thinking/i.test(key)) {
+    return value ? 'On' : 'Off';
+  }
+  if (/cache.?hit/i.test(key)) {
+    return value ? 'Hit' : 'Miss';
+  }
+  return value ? 'Yes' : 'No';
 }
 
 const CODE_LIKE_VARIABLE_KEY =
@@ -800,12 +822,12 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
           </span>
           <span className="flex flex-wrap items-center gap-1.5 @md:ml-auto">
             {step.hookEvent === 'PreToolUse' && (
-              <span className="font-mono text-note font-medium text-role-hook">
+              <span className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-note font-medium text-role-hook">
                 PreToolUse
               </span>
             )}
             {step.hookEvent === 'PostToolUse' && (
-              <span className="font-mono text-note font-medium text-role-tool">
+              <span className="rounded-md bg-raised px-1.5 py-0.5 font-mono text-note font-medium text-role-tool">
                 PostToolUse
               </span>
             )}
@@ -1442,7 +1464,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       role="region"
       aria-label={hideHeader ? 'Simulation' : undefined}
       aria-labelledby={!hideHeader ? headingId : undefined}
-      className="teaching-widget @container flex min-w-0 flex-col gap-4 bg-surface-pane"
+      className={`${WIDGET_SHELL_CLASS} @container flex min-w-0 flex-col gap-3.5`}
       data-testid="simulation-lab-widget"
     >
       {/* Header */}
@@ -1469,7 +1491,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           ref={machinePanelRef}
           aria-label="Simulation controls"
           data-testid="simulation-machine-panel"
-          className="min-w-0 space-y-3 border-t border-line bg-surface px-3 py-3 sm:px-4"
+          className="min-w-0 space-y-3 border-t border-line pt-3"
         >
           {/* Semantic State Header & Verdict */}
           <div className={`border-l-2 pl-3 ${machinePhaseStyle.railClass}`}>
@@ -1511,7 +1533,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
           {/* Smart State Variables Grid */}
           {displayVariables.length > 0 && (
-            <dl className="grid grid-cols-2 gap-x-4 @md:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-2 @md:grid-cols-3">
               {displayVariables.map((item) => {
                 if (item.kind === 'meter') {
                   const pct = Math.round((item.value / item.cap) * 100);
@@ -1525,20 +1547,25 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                           fillClass: 'bg-bad',
                           textClass: 'text-bad',
                         }
-                      : pct >= 75
+                      : pct >= 75 || (pct >= 100 && isWarnOnlyCapMeter)
                         ? {
                             fillClass: 'bg-warn',
                             textClass: 'text-warn',
                           }
-                        : {
-                            fillClass: 'bg-ink-muted',
-                            textClass: 'text-ink-muted',
-                          };
+                        : machinePhaseKey === 'passed'
+                          ? {
+                              fillClass: 'bg-ok',
+                              textClass: 'text-ok',
+                            }
+                          : {
+                              fillClass: 'bg-accent-fill',
+                              textClass: 'text-ink-muted',
+                            };
 
                   return (
                     <div
                       key={item.key}
-                      className="col-span-full min-w-0 border-t border-line py-2 @md:col-span-2"
+                      className="col-span-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 @md:col-span-2"
                     >
                       <dt className="text-note break-words text-ink-faint">{item.label}</dt>
                       <dd className="mt-1 space-y-1.5">
@@ -1562,10 +1589,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                           aria-valuemin={0}
                           aria-valuemax={item.cap}
                           aria-valuetext={`${item.value.toLocaleString('en-US')} of ${item.cap.toLocaleString('en-US')}${item.value > item.cap ? ' (over limit)' : ''}`}
-                          className="simulation-meter h-1.5 w-full overflow-hidden rounded bg-raised-pressed"
+                          className="simulation-meter h-2 w-full overflow-hidden rounded-full bg-raised"
                         >
                           <span
-                            className={`block h-full ${barTone.fillClass}`}
+                            className={`block h-full rounded-full ${barTone.fillClass}`}
                             style={{ width: `${fillWidth}%` }}
                           />
                         </div>
@@ -1587,10 +1614,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 return (
                   <div
                     key={item.key}
-                    className="min-w-0 border-t border-line py-2"
+                    className="min-w-0 rounded-lg bg-raised px-3 py-2"
                   >
                     <dt className="text-note break-words text-ink-faint">{item.label}</dt>
-                    <dd className="mt-1 min-w-0 text-ui">
+                    <dd className="mt-0.5 min-w-0 text-ui">
                       {typeof v === 'boolean' ? (
                         <span
                           className={`font-medium ${getBooleanTone(
@@ -1598,7 +1625,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                             v
                           )}`}
                         >
-                          {v ? 'true' : 'false'}
+                          {formatBooleanVariableValue(item.key, v)}
                         </span>
                       ) : v === null || v === undefined ? (
                         <span className="text-ink-faint">—</span>
@@ -1665,7 +1692,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           {availableEvents.length > 0 && (
             <fieldset disabled={isStepping} className="min-w-0 pt-1">
               <legend className="text-ui font-medium text-ink">What happens next?</legend>
-              <div className="grid">
+              <div className="mt-2 grid gap-2">
                 {availableEvents.map((ev, idx) => {
                   const eventKind = resolveShownEventKind(ev);
                   const kindStyle = EVENT_KIND_STYLES[eventKind];
@@ -1891,11 +1918,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           <SectionHeadingTag className="text-body font-medium text-ink">
             Configure hook policy rules
           </SectionHeadingTag>
-          <div className="divide-y divide-line border-t border-line bg-surface text-ui">
+          <div className="divide-y divide-line border-t border-line text-ui">
             <Rule
               label="Verify the customer first"
               noteText="PreToolUse"
-              noteTone="font-mono text-role-hook"
+              noteTone="rounded-md bg-raised px-1.5 py-0.5 font-mono text-role-hook"
               effect={
                 <>
                   Blocks <Code>lookup_order</Code> and <Code>process_refund</Code> until{' '}
@@ -1905,12 +1932,12 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               checked={draft.requireIdentityGate}
               disabled={isStepping}
               onSelect={(checked) => applyDraftUpdate({ requireIdentityGate: checked })}
-              className="teaching-target flex cursor-pointer items-start gap-2.5 px-3 py-2"
+              className="teaching-target flex cursor-pointer items-start gap-2.5 py-2.5"
             />
             <Rule
               label="Clean up order data"
               noteText="PostToolUse"
-              noteTone="font-mono text-role-tool"
+              noteTone="rounded-md bg-raised px-1.5 py-0.5 font-mono text-role-tool"
               effect={
                 <>
                   Normalizes raw <Code>created_at: 1766448000</Code> and <Code>status_code: 3</Code>{' '}
@@ -1920,9 +1947,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               checked={draft.postToolUseNormalize}
               disabled={isStepping}
               onSelect={(checked) => applyDraftUpdate({ postToolUseNormalize: checked })}
-              className="teaching-target flex cursor-pointer items-start gap-2.5 px-3 py-2"
+              className="teaching-target flex cursor-pointer items-start gap-2.5 py-2.5"
             />
-            <div className="px-3 py-2">
+            <div className="py-2.5">
               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium">
                 <label htmlFor={`${surfaceId}-threshold`}>When a refund is over $</label>
                 <RefundLimitField
@@ -1934,7 +1961,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               </div>
               <fieldset
                 disabled={isStepping}
-                className="mt-2 grid min-w-0 gap-x-2 @lg:grid-cols-3"
+                className="mt-2 grid min-w-0 gap-2 @lg:grid-cols-3"
               >
                 <legend className="sr-only">
                   When a refund is over {usd(draft.refundThresholdUsd)}
@@ -1959,7 +1986,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 })}
               </fieldset>
             </div>
-            <div className="px-3 py-2">
+            <div className="py-2.5">
               <fieldset disabled={isStepping}>
                 <legend className="font-medium">Send with the handoff</legend>
                 <div className="flex flex-wrap gap-x-5">
@@ -2088,32 +2115,27 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
         </WidgetError>
       )}
 
-      {/* Learner Notes Draft */}
-      <div className="min-w-0">
-        <label htmlFor={`${surfaceId}-notes`} className="text-ui font-medium text-ink">
-          Notes
-        </label>
-        <textarea
-          id={`${surfaceId}-notes`}
-          data-testid="learner-notes"
-          rows={2}
-          maxLength={2000}
-          value={draft.learnerNotes}
-          onChange={(e) => applyDraftUpdate({ learnerNotes: e.target.value })}
-          placeholder="Record your observations, invariants, or questions…"
-          className="field mt-2 block min-h-16 w-full resize-y"
-        />
-        <button
-          ref={reviewTutorBtnRef}
-          type="button"
-          onClick={(e) => handleReviewCheckpoint(e)}
-          aria-disabled={callbacks.isTutorStreaming || undefined}
-          data-testid="sim-review-with-tutor"
-          className={`teaching-target btn-quiet mt-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
-        >
-          Review with tutor
-        </button>
-      </div>
+      {/* Learner Notes Draft (collapsed when empty to protect widget height budget) */}
+      <WidgetNotesField
+        id={`${surfaceId}-notes`}
+        testId="learner-notes"
+        value={draft.learnerNotes}
+        onChange={(nextNotes) => applyDraftUpdate({ learnerNotes: nextNotes })}
+        placeholder="Record your observations, invariants, or questions…"
+        inlineAction={
+          <button
+            ref={reviewTutorBtnRef}
+            type="button"
+            onClick={(e) => handleReviewCheckpoint(e)}
+            aria-disabled={callbacks.isTutorStreaming || undefined}
+            data-testid="sim-review-with-tutor"
+            className={`teaching-target btn-quiet inline-flex items-center gap-1.5 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+          >
+            <MessageSquare aria-hidden="true" className="size-3.5 shrink-0" />
+            Review with tutor
+          </button>
+        }
+      />
 
       <Sources indices={simState?.citations} />
     </div>

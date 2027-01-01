@@ -26,7 +26,16 @@ import {
 } from '@/lib/mastery/types';
 import type { OpenReviewFlagDTO } from '@/lib/mocks/types';
 import { normalizeRecallExamId } from '@/lib/recall/links';
-import { getMasteryTextClass, getScoreTextClass } from '@/lib/ui/score-bands';
+import { getMasteryTextClass } from '@/lib/ui/score-bands';
+
+function getMockScorePillClass(pct: number | null | undefined): string {
+  if (pct === null || pct === undefined || Number.isNaN(pct)) {
+    return 'bg-raised text-ink-muted';
+  }
+  if (pct >= 80) return 'bg-ok-soft text-ok';
+  if (pct >= 65) return 'bg-warn-soft text-warn';
+  return 'bg-bad-soft text-bad';
+}
 
 export interface CourseHomeViewProps {
   data: CourseHomeDTO;
@@ -400,19 +409,36 @@ export function CourseHomeView({
     );
   });
 
-  const mockQuestionCount =
+  const contractMockQuestionCount =
     typeof data.course?.questionsPerMock === 'number' &&
     Number.isFinite(data.course.questionsPerMock) &&
     data.course.questionsPerMock > 0
       ? data.course.questionsPerMock
       : 60;
-  const mockMinutes =
+  const contractMockMinutes =
     typeof data.course?.timeLimitMinutes === 'number' &&
     Number.isFinite(data.course.timeLimitMinutes) &&
     data.course.timeLimitMinutes > 0
       ? data.course.timeLimitMinutes
       : 120;
-  const studyLoopSteps = buildStudyLoopSteps(mockQuestionCount);
+  const isSingleCourseAfParity =
+    !hasMultipleOpenCourses && !effectiveShowExamParam && resolvedExamCode === 'ccar-f';
+  const sampleMock = displayMocks[0];
+  const mockQuestionCount =
+    isSingleCourseAfParity &&
+    sampleMock &&
+    Number.isFinite(sampleMock.itemCount) &&
+    sampleMock.itemCount > 0
+      ? sampleMock.itemCount
+      : contractMockQuestionCount;
+  const mockMinutes =
+    isSingleCourseAfParity &&
+    sampleMock &&
+    Number.isFinite(sampleMock.timeLimitSeconds) &&
+    sampleMock.timeLimitSeconds > 0
+      ? Math.round(sampleMock.timeLimitSeconds / 60)
+      : contractMockMinutes;
+  const studyLoopSteps = buildStudyLoopSteps(contractMockQuestionCount);
 
   const showOnboardingSidebar =
     primaryAction.isBrandNewLearner &&
@@ -429,18 +455,18 @@ export function CourseHomeView({
         openExams={openExams}
       />
 
-      <main id="main-content" tabIndex={-1} className="page flex-1 py-4 sm:py-9 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="page flex-1 py-3 sm:py-8 focus:outline-none">
         <section
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
           data-priority-kind={primaryAction.kind}
-          className={
+          className={`rounded-2xl border border-line bg-surface p-3.5 shadow-card sm:p-7 ${
             showOnboardingSidebar
-              ? 'grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10'
-              : 'max-w-3xl'
-          }
+              ? 'grid gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10'
+              : ''
+          }`}
         >
-          <div className="flex min-w-0 flex-col justify-between">
+          <div className="flex min-w-0 max-w-3xl flex-col justify-between">
             <div>
               <p
                 data-testid="course-home-primary-label"
@@ -471,7 +497,7 @@ export function CourseHomeView({
               </p>
             </div>
 
-            <div className="action-row mt-4 sm:mt-7">
+            <div className="action-row mt-3 sm:mt-6">
               <Link
                 href={primaryAction.ctaHref}
                 data-testid="primary-action-cta"
@@ -504,11 +530,11 @@ export function CourseHomeView({
           {showOnboardingSidebar && (
             <div
               data-testid="course-home-overview-card"
-              className="flex flex-col gap-3 border-t border-line pt-3.5 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line lg:pt-0.5 lg:pl-8"
+              className="flex flex-col gap-1.5 border-t border-line pt-2.5 sm:gap-3 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line lg:pt-0.5 lg:pl-8"
             >
               <p className="text-note font-semibold text-ink">{onboardingHeading}</p>
 
-              <ol className="space-y-2">
+              <ol className="space-y-1 sm:space-y-2">
                 {studyLoopSteps.map((step) => (
                   <li
                     key={step.number}
@@ -542,12 +568,12 @@ export function CourseHomeView({
           <section
             aria-label="Mock exams"
             data-testid="mock-exams-summary"
-            className="mt-4 border-y border-line sm:mt-6"
+            className="mt-3 overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:mt-8"
           >
             <Link
               href={allMocksHref}
               data-testid="course-home-all-mocks-link"
-              className={`group flex min-h-11 px-2 py-3 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-3 ${
+              className={`group flex min-h-11 px-4 py-2.5 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-5 ${
                 startedMocks.length > 0
                   ? 'flex-col gap-2.5'
                   : 'items-center justify-between gap-3'
@@ -567,20 +593,26 @@ export function CourseHomeView({
 
               <span className="flex min-w-0 items-center gap-3 sm:justify-end">
                 {startedMocks.length > 0 ? (
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note font-medium tabular-nums">
+                  <span className="flex flex-wrap items-center gap-2 text-note font-medium tabular-nums">
                     {startedMocks.map((mock, idx) => {
                       const num = mock.displayOrder || idx + 1;
                       const firstScore = mock.firstAttemptScore?.overallAccuracyPct;
                       if (mock.isActiveAttempt) {
                         return (
-                          <span key={mock.formId} className="text-warn">
+                          <span
+                            key={mock.formId}
+                            className="inline-flex items-center rounded-full bg-warn-soft px-2.5 py-0.5 text-warn"
+                          >
                             <span className="sr-only">Mock exam </span>
                             {num} · In progress
                           </span>
                         );
                       }
                       return (
-                        <span key={mock.formId} className={getScoreTextClass(firstScore)}>
+                        <span
+                          key={mock.formId}
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 ${getMockScorePillClass(firstScore)}`}
+                        >
                           <span className="sr-only">Mock exam </span>
                           {num} · {formatAccuracyPct(firstScore)}
                         </span>

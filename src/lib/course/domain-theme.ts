@@ -10,7 +10,7 @@ export interface DomainTheme {
   railBg: string;
   /** Single small equal-luminance indicator dot per domain. */
   dotBg: string;
-  /** Muted equal-luminance segment fill for proportional exam-weight bar. */
+  /** Full-opacity domain role fill for crisp 3–4px proportional exam-weight stripe. */
   barBg: string;
   /** Restrained neutral left border fallback. */
   borderLeftClass: string;
@@ -25,12 +25,12 @@ const NEUTRAL_BADGE = 'border-line bg-raised text-ink-muted';
  * 6: role-human, 7: role-agent, 8: role-tool.
  */
 const SIX_ROLE_CYCLE: ReadonlyArray<{ readonly dotBg: string; readonly barBg: string }> = [
-  { dotBg: 'bg-role-agent', barBg: 'bg-role-agent/75' },
-  { dotBg: 'bg-role-tool', barBg: 'bg-role-tool/75' },
-  { dotBg: 'bg-role-hook', barBg: 'bg-role-hook/75' },
-  { dotBg: 'bg-role-policy', barBg: 'bg-role-policy/75' },
-  { dotBg: 'bg-role-user', barBg: 'bg-role-user/75' },
-  { dotBg: 'bg-role-human', barBg: 'bg-role-human/75' },
+  { dotBg: 'bg-role-agent', barBg: 'bg-role-agent' },
+  { dotBg: 'bg-role-tool', barBg: 'bg-role-tool' },
+  { dotBg: 'bg-role-hook', barBg: 'bg-role-hook' },
+  { dotBg: 'bg-role-policy', barBg: 'bg-role-policy' },
+  { dotBg: 'bg-role-user', barBg: 'bg-role-user' },
+  { dotBg: 'bg-role-human', barBg: 'bg-role-human' },
 ] as const;
 
 export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
@@ -42,7 +42,7 @@ export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
     pillClass: NEUTRAL_BADGE,
     railBg: 'before:bg-line',
     dotBg: 'bg-role-agent',
-    barBg: 'bg-role-agent/75',
+    barBg: 'bg-role-agent',
     borderLeftClass: 'border-l-line-strong',
   },
   d2: {
@@ -53,7 +53,7 @@ export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
     pillClass: NEUTRAL_BADGE,
     railBg: 'before:bg-line',
     dotBg: 'bg-role-tool',
-    barBg: 'bg-role-tool/75',
+    barBg: 'bg-role-tool',
     borderLeftClass: 'border-l-line-strong',
   },
   d3: {
@@ -64,7 +64,7 @@ export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
     pillClass: NEUTRAL_BADGE,
     railBg: 'before:bg-line',
     dotBg: 'bg-role-hook',
-    barBg: 'bg-role-hook/75',
+    barBg: 'bg-role-hook',
     borderLeftClass: 'border-l-line-strong',
   },
   d4: {
@@ -75,7 +75,7 @@ export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
     pillClass: NEUTRAL_BADGE,
     railBg: 'before:bg-line',
     dotBg: 'bg-role-policy',
-    barBg: 'bg-role-policy/75',
+    barBg: 'bg-role-policy',
     borderLeftClass: 'border-l-line-strong',
   },
   d5: {
@@ -86,7 +86,7 @@ export const DOMAIN_THEMES: Readonly<Record<string, DomainTheme>> = {
     pillClass: NEUTRAL_BADGE,
     railBg: 'before:bg-line',
     dotBg: 'bg-role-user',
-    barBg: 'bg-role-user/75',
+    barBg: 'bg-role-user',
     borderLeftClass: 'border-l-line-strong',
   },
 };

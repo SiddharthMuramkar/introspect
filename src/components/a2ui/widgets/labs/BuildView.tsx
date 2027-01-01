@@ -10,6 +10,7 @@ import {
 } from '@/lib/labs/request-lab/build/evaluate';
 import type { BuildAction, BuildDraft, BuildScreen } from '@/lib/labs/request-lab/build/types';
 import { moveItem } from '@/lib/labs/shared/orders';
+import type { WidgetRoleKey } from '../shared';
 import { ApiErrorBox, ClaudeRepliesBox, ProgramSendsBox, type CodePart } from './boxes';
 import { ControlGroup, TickCards } from './controls';
 import {
@@ -29,6 +30,13 @@ interface PendingMoveFocus {
   direction: 'up' | 'down';
   fromPointer: boolean;
   expectedOrder: string;
+}
+
+function messageRoleDot(name: string, code: string): WidgetRoleKey {
+  if (/"type"\s*:\s*"tool_result"/.test(code) || /tool result/i.test(name)) return 'tool';
+  if (/"role"\s*:\s*"assistant"/.test(code) || /claude|assistant/i.test(name)) return 'agent';
+  if (/rule|system|policy/i.test(name)) return 'policy';
+  return 'user';
 }
 
 /** The "build" form on screen (#161): pick pieces for the next message, order them, and send. */
@@ -182,6 +190,7 @@ export function BuildView({ context }: { context: ComponentContext }) {
   const parts: CodePart[] = screen.messages.map((message, idx) => ({
     id: `message-${idx}`,
     name: message.name,
+    roleDot: messageRoleDot(message.name, message.code),
     code: message.code,
   }));
 
@@ -189,6 +198,7 @@ export function BuildView({ context }: { context: ComponentContext }) {
     parts.push({
       id: 'next-message',
       name: screen.nextMessageName,
+      roleDot: 'user',
       code: composeNextMessage(screen.pieces, []),
       followTarget: true,
     });
@@ -196,6 +206,7 @@ export function BuildView({ context }: { context: ComponentContext }) {
     parts.push({
       id: 'next-message-open',
       name: screen.nextMessageName,
+      roleDot: 'user',
       code: '{\n  "role": "user",\n  "content": [',
       followTarget: true,
     });
@@ -203,6 +214,7 @@ export function BuildView({ context }: { context: ComponentContext }) {
       parts.push({
         id: piece.id,
         code: formatBuildPieceCode(piece.code, idx < selectedPieces.length - 1),
+        hoverable: !locked,
         actions: (
           <MoveButtons
             name={plainLabText(piece.label)}
@@ -224,7 +236,10 @@ export function BuildView({ context }: { context: ComponentContext }) {
     <LabFrame lab={lab} testId="request-lab-widget">
       <GoalLine text={screen.goal} />
       <ProgramSendsBox parts={parts} followNewest boxRef={programSendsRef} />
-      <div ref={cardsRef} className="min-w-0">
+      <div
+        ref={cardsRef}
+        className="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-[var(--shadow-card)] forced-colors:border-[ButtonBorder]"
+      >
         <ControlGroup bare label={screen.piecesLabel}>
           <TickCards
             options={screen.pieces}

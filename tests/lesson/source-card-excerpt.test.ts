@@ -403,7 +403,7 @@ describe('SourceCard display-time cleaning & safety', () => {
 
     expect(html).not.toContain('data-testid="source-card-excerpt"');
     expect(html).toContain('Source not available');
-    expect(html).toContain('Unverified URL withheld');
+    expect(html).toContain('Source link unavailable');
   });
 
   it('renders XSS probes strictly as escaped text with zero script/img elements and preserves unallowlisted URL withholding', () => {
@@ -462,7 +462,7 @@ describe('SourceCard display-time cleaning & safety', () => {
       React.createElement(SourceCard, { citation: unverifiedCitation })
     );
 
-    expect(unverifiedHtml).toContain('Unverified URL withheld');
+    expect(unverifiedHtml).toContain('Source link unavailable');
     expect(unverifiedHtml).not.toContain('Read official docs');
     expect(unverifiedHtml).not.toContain('data-testid="source-card-url"');
     expect(unverifiedHtml).not.toContain('https://evil-untrusted.example/hooks');

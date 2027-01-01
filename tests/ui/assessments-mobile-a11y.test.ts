@@ -176,20 +176,74 @@ describe('Slice 1 — offline-buffer guard, client-error sanitizer, globals.css,
     );
     expect(css).not.toMatch(/\.tab\[aria-pressed="true"\]\s*\{/);
 
-    // Check the contrast contract against the current theme values.
-    const luminance = (name: string) => {
-      const match = css.match(new RegExp(`--color-${name}:\\s*#([0-9a-f]{6});`, 'i'));
-      expect(match, name).not.toBeNull();
-      const [red, green, blue] = match![1].match(/../g)!.map((hex) => {
-        const channel = Number.parseInt(hex, 16) / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    // Check the contrast contract against both Light and Dark light-dark() theme branches.
+    type Rgb = [number, number, number];
+    type Rgba = [number, number, number, number];
+    const parseColor = (raw: string): Rgba => {
+      const trimmed = raw.trim();
+      const hex = trimmed.match(/^#([0-9a-f]{6})$/i);
+      if (hex) {
+        const [r, g, b] = hex[1].match(/../g)!.map((h) => Number.parseInt(h, 16));
+        return [r, g, b, 1];
+      }
+      const rgb = trimmed.match(
+        /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[/,]\s*([\d.]+))?\s*\)$/i
+      );
+      expect(rgb, raw).not.toBeNull();
+      return [
+        Number(rgb![1]),
+        Number(rgb![2]),
+        Number(rgb![3]),
+        rgb![4] === undefined ? 1 : Number(rgb![4]),
+      ];
     };
-    const contrast = (color: string, background: string) =>
-      (luminance(color) + 0.05) / (luminance(background) + 0.05);
-    expect(contrast('line-strong', 'canvas')).toBeGreaterThanOrEqual(3);
-    expect(contrast('bad', 'raised-hover')).toBeGreaterThanOrEqual(4.5);
+    const resolveToken = (name: string, scheme: 'light' | 'dark'): Rgba => {
+      const match = css.match(new RegExp(`--color-${name}:\\s*([^;]+);`, 'i'));
+      expect(match, name).not.toBeNull();
+      const value = match![1].trim();
+      const ld = value.match(/^light-dark\((.+)\)$/);
+      if (ld) {
+        let depth = 0;
+        let splitAt = -1;
+        for (let i = 0; i < ld[1].length; i += 1) {
+          const ch = ld[1][i];
+          if (ch === '(') depth += 1;
+          else if (ch === ')') depth -= 1;
+          else if (ch === ',' && depth === 0) {
+            splitAt = i;
+            break;
+          }
+        }
+        expect(splitAt, value).toBeGreaterThan(0);
+        const branch = scheme === 'light' ? ld[1].slice(0, splitAt) : ld[1].slice(splitAt + 1);
+        return parseColor(branch);
+      }
+      return parseColor(value);
+    };
+    const compositeOver = (fg: Rgba, bg: Rgb): Rgb => [
+      fg[0] * fg[3] + bg[0] * (1 - fg[3]),
+      fg[1] * fg[3] + bg[1] * (1 - fg[3]),
+      fg[2] * fg[3] + bg[2] * (1 - fg[3]),
+    ];
+    const relLuminance = ([r, g, b]: Rgb) => {
+      const [rl, gl, bl] = [r, g, b].map((c) => {
+        const ch = c / 255;
+        return ch <= 0.04045 ? ch / 12.92 : ((ch + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * rl + 0.7152 * gl + 0.0722 * bl;
+    };
+    const contrast = (color: string, background: string, scheme: 'light' | 'dark') => {
+      const bgRgba = resolveToken(background, scheme);
+      const bgRgb: Rgb = [bgRgba[0], bgRgba[1], bgRgba[2]];
+      const fgRgb = compositeOver(resolveToken(color, scheme), bgRgb);
+      const l1 = relLuminance(fgRgb);
+      const l2 = relLuminance(bgRgb);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(contrast('line-strong', 'canvas', scheme), `line-strong on canvas (${scheme})`).toBeGreaterThanOrEqual(3);
+      expect(contrast('bad', 'raised-hover', scheme), `bad on raised-hover (${scheme})`).toBeGreaterThanOrEqual(4.5);
+    }
     expect(css).toMatch(/\.field\s*\{[^}]*border:\s*1px solid var\(--color-line-strong\);/s);
     expect(css).toMatch(/\.btn-secondary:hover(?::not\(:disabled\))?\s*\{[^}]*background-color:\s*var\(--color-raised-hover\);/s);
 
@@ -737,7 +791,6 @@ describe('Slice 3 — Results Views and Attempt Route Pages', () => {
       path.resolve(process.cwd(), 'src/app/attempts/[attemptId]/page.tsx'),
       'utf8'
     );
-    // Ticket #220: the fallback keeps the attempt's own exam when 2+ Courses are open, and is '/course' otherwise.
     expect(attemptPageSrc).toContain('redirect(attempt.returnUrl || fallbackCourseHref)');
   });
 });
@@ -1061,7 +1114,9 @@ describe('Slice 4 — Multi-tab runner sync & TopicTestRunner mobile/a11y/error 
     expect(html).toContain('aria-label="Question 2, unanswered"');
     expect(html).not.toContain('aria-label="Flagged"');
     expect(html).toMatch(/data-testid="nav-item-0"[^>]*class="[^"]*min-h-11|class="[^"]*min-h-11[^"]*"[^>]*data-testid="nav-item-0"/);
-    expect(html).toContain('border-dashed');
+    expect(html).toContain('bg-accent-fill');
+    expect(html).toContain('ring-warn');
+    expect(html).toContain('data-testid="question-navigator-legend"');
     // F12: overflow menu button implements the WAI-ARIA Menu Button pattern
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toMatch(/<div[^>]*role="menu"[^>]*popover="auto"/);
@@ -1241,7 +1296,9 @@ describe('Slice 5 — MockExamRunner mobile, a11y, timer isolation, expiry retry
     expect(navItem0).toContain('aria-label="Question 1, answered, flagged"');
     expect(urgentHtml).toContain('aria-label="Question 2, unanswered"');
     expect(urgentHtml).not.toContain('aria-label="Flagged"');
-    expect(urgentHtml).toContain('border-dashed');
+    expect(navItem0).toContain('bg-accent-fill');
+    expect(navItem0).toContain('ring-warn');
+    expect(urgentHtml).toContain('data-testid="question-navigator-legend"');
 
     // accessibility-F11: header min-h-14 (not fixed h-14), mobile tabs not hardcoded top-14
     const headerTag = urgentHtml.match(/<header[^>]*>/)?.[0] ?? '';

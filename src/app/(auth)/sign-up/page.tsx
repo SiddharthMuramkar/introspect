@@ -28,7 +28,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <Heading title="Create account" />
+      <Heading title="Create account">Save your lessons, quizzes, and mock exams.</Heading>
       <SignUpForm returnTo={returnTo} />
       <GoogleButton returnTo={returnTo} />
       <FooterLink prompt="Already have an account?" href={signInHref(returnTo)}>

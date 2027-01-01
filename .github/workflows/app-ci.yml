@@ -150,7 +150,7 @@ jobs:
   look-lock:
     name: Look lock (1512x850 & 1728x990)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       issues: read

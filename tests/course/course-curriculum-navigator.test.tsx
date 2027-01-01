@@ -428,7 +428,7 @@ describe('CourseCurriculumNavigator', () => {
     expect(html).toContain('data-testid="topic-review-flag-topic-2-1"');
     expect(html).toContain('data-testid="lesson-status-topic-1-1-lesson-2"');
 
-    // Fresh learner with 0 completed lessons omits progress bar and renders lesson count;
+    // Fresh learner with 0 completed lessons renders the 0% progress track + lesson count;
     // unpublished domains show the fallback note cleanly
     const freshDomains = examDomains.map((d) =>
       d.domainId === 'd5' ? { ...d, hasPublishedContent: false, topics: [] } : d
@@ -442,7 +442,9 @@ describe('CourseCurriculumNavigator', () => {
       />
     );
     expect(freshHtml).toContain('38 lessons');
-    expect(freshHtml).not.toContain('data-testid="course-progress-bar"');
+    expect(freshHtml).toContain('data-testid="course-progress-bar"');
+    expect(freshHtml).toContain('aria-valuenow="0"');
+    expect(freshHtml).toContain('aria-valuemax="38"');
     expect(freshHtml).toContain('Topics for this area are not yet available.');
   });
 

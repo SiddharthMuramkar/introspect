@@ -7,6 +7,7 @@ import { Check, ChevronDown, ExternalLink, Flag, MessageSquare, X } from 'lucide
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
+import { ScoreMeter } from '@/components/assessments/ScoreMeter';
 import { ResultsBreakdownScore } from './ResultsBreakdownScore';
 import { readAttemptExpiredUnsavedAnswers } from '@/lib/assessments/offline-buffer';
 import { computeResultsExpiredUnsavedDiff } from '@/lib/assessments/offline-save';
@@ -30,6 +31,7 @@ import type {
 import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
 import {
   getScoreBandLabel,
+  getScoreChipClass,
   getScoreTextClass,
 } from '@/lib/ui/score-bands';
 import type { ExamCode } from '@/lib/content/exam-registry';
@@ -361,7 +363,7 @@ function MockQuestionReviewCardImpl({
             </p>
           )}
 
-          <ul className="mt-4 divide-y divide-line border-t border-line">
+          <ul className="mt-4 space-y-2.5">
             {item.options.map((opt) => {
               const isOptCorrect = isMultiResponse
                 ? opt.isCorrect || Boolean(correctLettersSet?.has(opt.displayLetter))
@@ -369,11 +371,11 @@ function MockQuestionReviewCardImpl({
               const isOptSelected = isMultiResponse
                 ? opt.isSelected || Boolean(selectedLettersSet?.has(opt.displayLetter))
                 : opt.isSelected;
-              const railClass = isOptCorrect
-                ? 'border-l-2 border-l-ok'
+              const rowSurfaceClass = isOptCorrect
+                ? 'bg-ok-soft'
                 : isOptSelected
-                  ? 'border-l-2 border-l-bad'
-                  : 'border-l-2 border-l-transparent';
+                  ? 'bg-bad-soft'
+                  : 'border border-line bg-surface';
               const letterToneClass = isOptCorrect
                 ? 'text-ok'
                 : isOptSelected
@@ -386,59 +388,62 @@ function MockQuestionReviewCardImpl({
                   data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
                   data-is-correct={isOptCorrect ? 'true' : 'false'}
                   data-is-selected={isOptSelected ? 'true' : 'false'}
-                  className={`py-3.5 pl-3.5 ${railClass}`}
+                  className={`rounded-xl px-4 py-3.5 ${rowSurfaceClass}`}
                 >
-                  <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                    <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                      <span className={`text-ui font-semibold ${letterToneClass}`}>
-                        {opt.displayLetter}.
-                      </span>
-                      <div className="min-w-0 flex-1 text-ui text-ink">
+                  <div className="flex items-baseline gap-2.5">
+                    <span className={`shrink-0 text-ui font-semibold ${letterToneClass}`}>
+                      {opt.displayLetter}.
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      {(isOptSelected || isOptCorrect) && (
+                        <div className="mb-1 flex flex-wrap items-center gap-1.5 text-note">
+                          {isOptSelected &&
+                            (isMultiResponse ? (
+                              <span
+                                className={`inline-flex items-center gap-1 font-semibold ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                              >
+                                {isOptCorrect ? (
+                                  <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                                ) : (
+                                  <X aria-hidden="true" className="size-3.5 shrink-0" />
+                                )}
+                                Your pick
+                              </span>
+                            ) : (
+                              <span
+                                className={`font-semibold ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
+                              >
+                                Your pick
+                              </span>
+                            ))}
+                          {isOptSelected && isOptCorrect && (
+                            <span aria-hidden="true" className="text-ink-faint">
+                              ·
+                            </span>
+                          )}
+                          {isOptCorrect &&
+                            (isMultiResponse ? (
+                              <span className="inline-flex items-center gap-1 font-semibold text-ok">
+                                <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                                Correct answer
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-ok">Correct answer</span>
+                            ))}
+                        </div>
+                      )}
+                      <div className="text-ui text-ink">
                         <PlainMarkdown text={opt.textMarkdown} />
                       </div>
                     </div>
-
-                    {(isOptSelected || isOptCorrect) && (
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
-                        {isOptSelected &&
-                          (isMultiResponse ? (
-                            <span
-                              className={`inline-flex items-center gap-1 font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
-                            >
-                              {isOptCorrect ? (
-                                <Check aria-hidden="true" className="size-3.5 shrink-0" />
-                              ) : (
-                                <X aria-hidden="true" className="size-3.5 shrink-0" />
-                              )}
-                              Your pick
-                            </span>
-                          ) : (
-                            <span
-                              className={`font-medium ${isOptCorrect ? 'text-ok' : 'text-bad'}`}
-                            >
-                              Your pick
-                            </span>
-                          ))}
-                        {isOptCorrect &&
-                          (isMultiResponse ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-ok">
-                              <Check aria-hidden="true" className="size-3.5 shrink-0" />
-                              Correct answer
-                            </span>
-                          ) : (
-                            <span className="font-medium text-ok">Correct answer</span>
-                          ))}
-                      </div>
-                    )}
                   </div>
 
                   {opt.rationale && (
                     <div
                       data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                      className="mt-2.5 pl-6 text-ui text-ink-muted"
+                      className="mt-2.5 border-t border-line pt-2.5 text-ui text-ink-muted"
                     >
-                      <p className="text-note font-medium text-ink-faint">Rationale</p>
-                      <PlainMarkdown text={opt.rationale} className="mt-1" />
+                      <PlainMarkdown text={opt.rationale} />
                     </div>
                   )}
                 </li>
@@ -856,11 +861,21 @@ export function MockExamResultsView({
     }
     return map;
   }, [results.taskStatementBreakdown]);
+  const totalQuestionsPerMock =
+    typeof mockMeta.questionsPerMock === 'number' && mockMeta.questionsPerMock > 0
+      ? mockMeta.questionsPerMock
+      : 70;
   const passMarkNote =
-    unscoredQuestions === 10
-      ? "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here. In the real exam ten of the 70 don't count. Here all of them do."
+    unscoredQuestions > 0
+      ? `This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here. In the real exam ${numberToWord(unscoredQuestions)} of the ${totalQuestionsPerMock} don't count. Here all of them do.`
       : "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here.";
-  const areaBreakdownSubline = `Percent correct across all ${numberToWord(mockMeta.domainBreakdown.length)} exam areas.`;
+  const examAreaCount =
+    typeof mockMeta.examDomainCount === 'number' && mockMeta.examDomainCount > 0
+      ? mockMeta.examDomainCount
+      : isAf
+        ? 5
+        : mockMeta.domainBreakdown.length;
+  const areaBreakdownSubline = `Percent correct across all ${numberToWord(examAreaCount)} exam areas.`;
   const practiceNoFlagsNote = isAf
     ? 'Practice retakes never add or clear review suggestions. Clear open suggestions by scoring at least 80% on that exam objective in a topic test or a first attempt on another mock exam.'
     : 'Practice retakes never add or clear review suggestions. Clear open suggestions by scoring at least 80% on that exam skill in a topic test or a first attempt on another mock exam.';
@@ -1056,27 +1071,36 @@ export function MockExamResultsView({
 
           <dl
             data-testid="results-score-summary"
-            className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 sm:grid-cols-3 lg:grid-cols-12 lg:items-center"
+            className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:grid-cols-12 lg:items-center"
           >
-            <div className="col-span-2 border-b border-line pb-4 sm:col-span-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+            <div className="col-span-2 border-b border-line pb-4 lg:col-span-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
               <dt className="text-note text-ink-faint">Overall score</dt>
-              <dd
-                data-testid="results-accuracy-pct"
-                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getScoreTextClass(
-                  results.accuracyPct
-                )}`}
-              >
-                {formatAccuracyPct(results.accuracyPct)}
-              </dd>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                <dd
+                  data-testid="results-accuracy-pct"
+                  className="font-display text-display font-semibold leading-none text-ink tabular-nums"
+                >
+                  {formatAccuracyPct(results.accuracyPct)}
+                </dd>
+                <span
+                  data-testid="results-score-band"
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-note font-medium ${getScoreChipClass(
+                    results.accuracyPct
+                  )}`}
+                >
+                  {getScoreBandLabel(results.accuracyPct)}
+                </span>
+              </div>
+              <ScoreMeter accuracyPct={results.accuracyPct} className="mt-3 w-44" />
               <dd
                 data-testid="results-correct-summary"
-                className="mt-1.5 text-note text-ink-muted tabular-nums"
+                className="mt-2 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
               </dd>
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <dt className="text-note text-ink-faint">Elapsed time</dt>
               <dd
                 data-testid="results-elapsed-time"
@@ -1087,7 +1111,7 @@ export function MockExamResultsView({
               <dd className="mt-0.5 text-note text-ink-faint">120:00 limit</dd>
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <dt className="text-note text-ink-faint">Answered</dt>
               <dd
                 data-testid="results-answered-summary"
@@ -1576,7 +1600,7 @@ export function MockExamResultsView({
                       </div>
                       <ResultsBreakdownScore
                         row={row}
-                        label={row.belowThreshold ? 'Below 80%' : 'Strong'}
+                        label={row.belowThreshold ? 'Below 80%' : 'Mastered'}
                       />
                     </li>
                   );

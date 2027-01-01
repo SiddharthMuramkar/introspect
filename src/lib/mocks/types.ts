@@ -68,6 +68,8 @@ export interface MockResultMetadataDTO {
   isPractice: boolean;
   autoSubmittedOnExpiry: boolean;
   unscoredQuestions?: number;
+  questionsPerMock?: number;
+  examDomainCount?: number;
   domainBreakdown: MockDomainBreakdownRowDTO[];
   scenarioBreakdown: MockScenarioBreakdownRowDTO[];
   scenarios: AttemptScenarioDTO[];

@@ -5,6 +5,7 @@ import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { cleanTurnsDraft, listOnScreen } from '@/lib/labs/request-lab/turns/evaluate';
 import type { TurnsAction, TurnsDraft, TurnsScreen } from '@/lib/labs/request-lab/turns/types';
 import { revealElements } from '@/lib/tutor/scroll-helpers';
+import type { WidgetRoleKey } from '../shared';
 import { ClaudeRepliesBox, ProgramSendsBox, type CodePart } from './boxes';
 import { ControlGroup, OptionCards, firstFocusableInput } from './controls';
 import {
@@ -20,6 +21,13 @@ import { useLab } from './use-lab';
 
 function formatMessageCount(count: number): string {
   return `${count} ${count === 1 ? 'message' : 'messages'} sent`;
+}
+
+function turnMessageRoleDot(name: string, code: string): WidgetRoleKey {
+  if (/"type"\s*:\s*"tool_result"/.test(code) || /tool result/i.test(name)) return 'tool';
+  if (/"role"\s*:\s*"assistant"/.test(code) || /claude|assistant/i.test(name)) return 'agent';
+  if (/rule|system|policy/i.test(name)) return 'policy';
+  return 'user';
 }
 
 /** The "turns" form on screen (#160). Built from `useLab`, `LabFrame`, `boxes` and `controls`. */
@@ -66,6 +74,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
         ? `msg_${index + 1}_${draft.cardId}`
         : `msg_${index + 1}`,
     name: message.name,
+    roleDot: turnMessageRoleDot(message.name, message.code),
     code: message.code,
   }));
 
@@ -93,7 +102,10 @@ export function TurnsView({ context }: { context: ComponentContext }) {
         </div>
       )}
       {screen.cards.length > 0 && (
-        <div ref={cardsRef}>
+        <div
+          ref={cardsRef}
+          className="rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-[var(--shadow-card)] forced-colors:border-[ButtonBorder]"
+        >
           <ControlGroup label={choicesLabel} bare>
             <OptionCards
               options={screen.cards}

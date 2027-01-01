@@ -614,6 +614,9 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await expect(msgBox).toContainText(
       'This file is finished. Click a line with a cream number to see what happens without it. Then open your own file and repair it.'
     );
+    const notesToggle = widget.getByTestId('config-inspector-notes-toggle');
+    await expect(notesToggle).toBeVisible();
+    await notesToggle.click();
     await expect(widget.getByTestId('config-inspector-notes')).toBeVisible();
 
     // 2. Click cream-numbered line 3 -> Focus highlight, message updates, polite live announcement fires

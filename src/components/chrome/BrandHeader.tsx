@@ -3,8 +3,8 @@ import { Logo } from './Logo';
 
 export function BrandHeader({ children }: { children?: ReactNode }) {
   return (
-    <header className="border-b border-line bg-surface-pane">
-      <div className="page flex min-h-[calc(var(--spacing-site-header)-1px)] items-center">
+    <header className="site-header glass-chrome">
+      <div className="page">
         {children ?? <Logo alwaysShowWordmark />}
       </div>
     </header>

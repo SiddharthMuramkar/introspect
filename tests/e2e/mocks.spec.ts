@@ -98,7 +98,7 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
 
     const policy = page.getByTestId('mock-briefing-policy');
     await expect(policy).toHaveCSS('border-top-width', '1px');
-    await expect(policy).toHaveCSS('border-inline-start-width', '0px');
+    await expect(policy).toHaveCSS('border-inline-start-width', '1px');
     await expect(policy).toHaveCSS('border-bottom-width', '1px');
     await expect(policy).toHaveCSS('background-color', /^rgb\(/);
     await expect(policy).toHaveCSS('backdrop-filter', 'none');

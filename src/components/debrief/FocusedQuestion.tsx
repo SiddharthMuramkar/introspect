@@ -60,7 +60,7 @@ export function FocusedQuestion({
     <div
       data-testid="debrief-focused-item-card"
       data-focus-position={item.itemPosition}
-      className="min-w-0 rounded-md bg-surface-pane px-2.5"
+      className="min-w-0 rounded-2xl border border-line bg-surface px-3.5 py-1"
     >
       <div className="flex items-center justify-between gap-1.5">
         <p className="min-w-0 py-1 text-note font-medium text-ink-muted tabular-nums">
@@ -105,9 +105,9 @@ export function FocusedQuestion({
             tabIndex={0}
             role="region"
             aria-label={`Focused Question ${item.questionNumber}`}
-            className="max-h-[min(26dvh,15rem)] overflow-y-auto overscroll-contain border-y border-line [scrollbar-gutter:stable] [&_.prose-code]:border-0 [&_.prose-code]:bg-raised"
+            className="debrief-focused-details max-h-[min(26dvh,15rem)] overflow-y-auto overscroll-contain border-t border-line bg-surface [scrollbar-gutter:stable] [&_.prose-code]:border-0 [&_.prose-code]:bg-raised"
           >
-            <div ref={contentRef} className="space-y-2.5 py-2.5 pr-1">
+            <div ref={contentRef} className="space-y-2.5 pt-2.5 pb-10 pr-1">
               <PlainMarkdown text={item.stemMarkdown} className="space-y-1.5 text-ui text-ink" />
               <FocusedItemPicks item={item} />
 

@@ -22,7 +22,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <Heading title="Sign in" />
+      <Heading title="Sign in">Continue where you left off in your course.</Heading>
       <SignInForm returnTo={returnTo} notice={notice} />
       <GoogleButton returnTo={returnTo} />
       <FooterLink prompt="New here?" href={signUpHref(returnTo)}>

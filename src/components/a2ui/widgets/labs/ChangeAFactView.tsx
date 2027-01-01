@@ -16,6 +16,7 @@ import {
   AskAboutButton,
   GoalLine,
   LabFrame,
+  LabSectionHeader,
   NextQuestionButton,
   PlainLine,
   ResetButton,
@@ -202,14 +203,14 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
       </div>
 
       <div ref={caseRef} className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-note font-medium text-ink-muted">
-            {facts === null ? 'Case' : 'Facts'}
-          </p>
-          {facts !== null && factsDisabled && screen.phase === 'trick' && (
-            <p className="text-note text-ink-faint">Locked for this question</p>
-          )}
-        </div>
+        <LabSectionHeader
+          title={facts === null ? 'Case' : 'Facts'}
+          hint={
+            facts !== null && factsDisabled && screen.phase === 'trick'
+              ? 'Locked for this question'
+              : null
+          }
+        />
         {facts === null ? (
           <ActionCards
             label="Case sentences"
@@ -286,13 +287,8 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
           <ResultBox tone="neutral" line={screen.reply.text} boxRef={replyRef} />
         ))}
 
-      <div ref={answersRef} className="flex min-w-0 flex-col gap-2 border-t border-line pt-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-note font-medium text-ink-muted">Answers</p>
-          {answersDisabled && answersHint && (
-            <p className="text-note text-ink-faint">{answersHint}</p>
-          )}
-        </div>
+      <div ref={answersRef} className="flex min-w-0 flex-col gap-2 border-t border-line pt-2.5">
+        <LabSectionHeader title="Answers" hint={answersDisabled ? answersHint : null} />
         <ActionCards
           label="Answers"
           readOnly={screen.phase !== 'trick' || screen.solved}
@@ -320,11 +316,11 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
       </div>
 
       {screen.summary && screen.summary.length > 0 && (
-        <div className="space-y-2 border-t border-line pt-3">
-          <p className="text-note font-medium text-ink-muted">When each answer fits</p>
+        <div className="space-y-2 border-t border-line pt-2.5">
+          <LabSectionHeader title="When each answer fits" />
           <ul
             data-testid="lab-summary"
-            className="flex min-w-0 flex-col gap-1 text-ui break-words text-ink-muted"
+            className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-ui break-words text-ink-muted shadow-[var(--shadow-card)] forced-colors:border-[ButtonBorder]"
           >
             {screen.summary.map((item) => {
               const letter = answerLetterById.get(item.answerId);

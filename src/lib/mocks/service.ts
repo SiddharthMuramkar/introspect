@@ -1404,6 +1404,12 @@ export async function getMockResultMetadataForAttempt(
     isPractice: row.attempt_kind === 'practice',
     autoSubmittedOnExpiry: Boolean(row.auto_submitted_on_expiry),
     unscoredQuestions,
+    ...(contract ? { questionsPerMock: contract.mockShape.questionsPerMock } : {}),
+    ...(contract
+      ? { examDomainCount: contract.examDomains.length }
+      : isAf
+        ? { examDomainCount: 5 }
+        : {}),
     domainBreakdown: Array.isArray(row.domain_breakdown_json)
       ? row.domain_breakdown_json.map(hydrateDomainRow)
       : [],

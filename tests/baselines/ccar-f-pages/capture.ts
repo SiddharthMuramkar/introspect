@@ -266,7 +266,7 @@ async function captureOpenAccountMenu(page: Page): Promise<OpenAccountMenuSnapsh
       (p) => p.getAttribute('role') !== 'alert' && dom.isElementVisible(p)
     );
     const items = Array.from(menuEl.querySelectorAll('a, button'))
-      .filter((el) => dom.isElementVisible(el))
+      .filter((el) => !el.closest('[data-testid="appearance-control"]') && dom.isElementVisible(el))
       .map((el) => ({
         kind: (el.tagName.toLowerCase() === 'a' ? 'link' : 'button') as 'link' | 'button',
         label: dom.visibleText(el),
@@ -275,7 +275,7 @@ async function captureOpenAccountMenu(page: Page): Promise<OpenAccountMenuSnapsh
       }));
 
     const switcherControls = menuEl.querySelectorAll(
-      'select, [role="radiogroup"], [role="menuitemradio"], [data-testid*="exam-switch"], [data-testid*="course-switch"]'
+      'select, [role="radiogroup"]:not([data-testid="appearance-control"]), [role="menuitemradio"], [data-testid*="exam-switch"], [data-testid*="course-switch"]'
     ).length;
     const switcherTextMatches = items.filter((item) => multiExamRe.test(item.label)).length;
     const fullTextMatch = multiExamRe.test(dom.visibleText(menuEl)) ? 1 : 0;
@@ -359,7 +359,7 @@ async function captureHomePage(
 
     const hasPickerControls =
       document.querySelectorAll(
-        'select, [role="tablist"], [role="radiogroup"], [data-testid*="exam-picker"], [data-testid*="exam-switch"]'
+        'select, [role="tablist"], [role="radiogroup"]:not([data-testid="appearance-control"]), [data-testid*="exam-picker"], [data-testid*="exam-switch"]'
       ).length > 0;
     const fullVisibleText = dom.visibleText(document.body);
     const multiExamPickerAbsent = !hasPickerControls && !multiExamRe.test(fullVisibleText);

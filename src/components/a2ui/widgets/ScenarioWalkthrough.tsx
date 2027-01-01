@@ -44,6 +44,7 @@ import {
   TutorNote,
   useDataModelSlice,
   useWidgetCallbacks,
+  WIDGET_SHELL_CLASS,
   WidgetError,
 } from './shared';
 
@@ -1129,7 +1130,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
   const progressCluster = (
     <div className="flex flex-wrap items-center gap-2.5">
-      <div className="flex items-center gap-1.5" aria-hidden="true">
+      <div
+        className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-raised p-0.5"
+        aria-hidden="true"
+      >
         {Array.from({ length: totalDots }).map((_, dotIdx) => {
           const isDone = dotIdx < history.length;
           const isActive = !completed && dotIdx === history.length;
@@ -1140,14 +1144,21 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               : doneRisk === 'medium'
                 ? 'bg-warn'
                 : 'bg-ok'
-            : isActive
-              ? 'bg-ink'
-              : 'bg-line';
+            : null;
           return (
             <span
               key={dotIdx}
-              className={`size-1.5 rounded-full ${dotColor}`}
-            />
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-note tabular-nums ${
+                isActive
+                  ? 'bg-surface font-semibold text-ink'
+                  : isDone
+                    ? 'font-medium text-ink-muted'
+                    : 'font-medium text-ink-faint'
+              }`}
+            >
+              {dotColor && <span className={`size-1.5 rounded-full ${dotColor}`} />}
+              <span>{dotIdx + 1}</span>
+            </span>
           );
         })}
       </div>
@@ -1168,7 +1179,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       role="region"
       aria-label={hideHeader ? 'Scenario walkthrough' : undefined}
       aria-labelledby={!hideHeader ? headingId : undefined}
-      className="teaching-widget min-w-0 space-y-4 bg-surface-pane"
+      className={`${WIDGET_SHELL_CLASS} min-w-0 space-y-4`}
       data-testid="scenario-walkthrough-widget"
       data-surface-id={surfaceId}
       data-current-stage-id={currentStageId}
@@ -1218,7 +1229,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             tabIndex={-1}
             aria-label={featuredOutcomeLabel}
             data-testid="scenario-latest-outcome"
-            className="min-w-0 scroll-mt-4 space-y-2.5 border-t border-line bg-surface px-3 py-3 text-ui focus:outline-none sm:px-4"
+            className="min-w-0 scroll-mt-4 space-y-2.5 border-t border-line pt-3 text-ui focus:outline-none"
           >
             <div className="min-w-0 space-y-0.5">
               <p
@@ -1262,13 +1273,19 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             >
               <summary
                 data-testid="scenario-latest-other-options-toggle"
-                className="teaching-target flex w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded py-1.5 text-ui text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden"
+                className="teaching-target flex w-fit max-w-full cursor-pointer list-none flex-wrap items-center gap-2 rounded py-1.5 text-ui text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden"
               >
-                <span>What the other options lead to</span>
                 <ChevronDown
                   aria-hidden="true"
-                  className="order-first size-3.5 shrink-0 text-ink-faint group-open:rotate-180"
+                  className="size-3.5 shrink-0 text-ink-faint group-open:rotate-180"
                 />
+                <span>What the other options lead to</span>
+                {otherOutcomes.length > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-raised px-2 py-0.5 text-note font-medium text-ink-muted tabular-nums">
+                    See {otherOutcomes.length}{' '}
+                    {otherOutcomes.length === 1 ? 'other option' : 'other options'}
+                  </span>
+                )}
               </summary>
               <div className="mt-2.5 space-y-3">
                 {featuredOutcome.contextNote && (
@@ -1324,13 +1341,13 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           data-testid="scenario-active-stage"
           className="min-w-0 space-y-3 border-t border-line pt-3"
         >
-          <div className="space-y-2.5">
-            <p className="text-note font-semibold text-ink-muted">
+          <div className="space-y-2">
+            <p className="text-body font-semibold text-ink">
               <InlineText text={currentStage.title} />
             </p>
             {currentStage.contextNote && (
-              <div className="space-y-0.5">
-                <p className="text-note font-semibold text-ink">
+              <div className="space-y-0.5 border-s-2 border-line pl-3">
+                <p className="text-note font-medium text-ink-faint">
                   Situation
                 </p>
                 <p className="text-ui break-words text-ink-muted">
@@ -1343,7 +1360,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             </p>
           </div>
 
-          <fieldset disabled={submitting} className="grid min-w-0">
+          <fieldset disabled={submitting} className="grid min-w-0 gap-2">
             <legend className="sr-only">Choices for {currentStage.title}</legend>
             {currentStage.choices.map((choice, cIdx) => {
               const isSelected = selectedChoiceId === choice.choiceId;
@@ -1365,7 +1382,11 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   />
                   <span
                     aria-hidden="true"
-                    className="shrink-0 text-note font-semibold text-ink-muted"
+                    className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold ${
+                      isSelected
+                        ? 'border-accent bg-surface text-accent'
+                        : 'border-line bg-surface text-ink-muted'
+                    }`}
                   >
                     {letter}
                   </span>
@@ -1549,7 +1570,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       </span>
                     </summary>
 
-                    <div className="min-w-0 space-y-3 bg-surface px-3 py-3 text-ui sm:px-4">
+                    <div className="min-w-0 space-y-3 rounded-lg bg-raised px-3 py-3 text-ui sm:px-4">
                       {entry.contextNote && (
                         <p
                           data-testid={`scenario-history-context-${origIdx}`}
