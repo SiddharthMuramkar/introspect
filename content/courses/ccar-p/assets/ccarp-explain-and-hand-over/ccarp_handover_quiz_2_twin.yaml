@@ -13,32 +13,32 @@ source_refs:
     ref_value: "platform/api-keys"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact is flipped: this is Leo's personal key, so it stops when he leaves, long before
-  its last day. A new key before he leaves was the tempting wrong answer in the quiz. Here it is
-  right.
+  The deciding fact is flipped: the key belongs to a service account, so it doesn't stop when Leo
+  leaves. And the team has its own reminder, so it doesn't need Leo's email. A new key before he leaves
+  was right in the quiz. Here it's the tempting wrong answer.
 prompt_markdown: >-
-  In the first week of January, a driving school hands its booking assistant to a new team. The app
-  uses the personal key of Leo, one of the builders. The key ends on 30 April. Leo leaves the school
-  on 31 January. The new team has set its own reminder for 20 April. The app has to run without a
-  break. What should the team do?
+  In early January, a driving school hands its booking assistant to a new team. The app uses the key
+  of a service account. Leo, one of the admins, created the key and kept no copy. It ends on 30 April.
+  Leo leaves on 31 January. The new team has set its own reminder for 20 April. A new key means an
+  evening of work, so the team wants to wait as long as it safely can. What should the team do?
 options:
+  - option_id: opt_k2d6m8rj
+    label: "Replace the key this month, and set a reminder for the new key"
   - option_id: opt_x5g8w3tc
     label: "Wait for the reminder in April, and replace the key before its last day"
   - option_id: opt_h9n4q7vz
-    label: "Move the key into the team's password store, and keep the reminder"
-  - option_id: opt_k2d6m8rj
-    label: "Replace the key this month, and set a reminder for the new key"
+    label: "Move the app to a personal key of the new team lead, and set a reminder"
   - option_id: opt_b7y3f5xp
     label: "Give the key a later last day, and move the reminder to that month"
 server_only:
   correct_option_ids:
-    - opt_k2d6m8rj
+    - opt_x5g8w3tc
   per_option_rationales:
-    opt_x5g8w3tc: "A new key in April comes too late. Leo's key stops on 31 January, and the app stands still until 20 April."
-    opt_h9n4q7vz: "The key acts as Leo, wherever the team stores it. It stops on the day when he leaves, long before the reminder."
-    opt_k2d6m8rj: "A personal key stops when its owner leaves. With the key of a service account in January, the app never depends on Leo's last day."
-    opt_b7y3f5xp: "Nobody can change the last day of a key after it was created. And this key stops when Leo leaves, whatever day it shows."
-  explanation_summary: "Whose key is it? This one belongs to Leo, so it stops on his last day, and the reminder in April comes too late. In the quiz, the key belonged to a service account, so a reminder was enough."
+    opt_k2d6m8rj: "That would be right for Leo's personal key, which would stop when he leaves. He created this key, but it belongs to a service account. So the team would do the work about three months too early."
+    opt_x5g8w3tc: "The key of a service account doesn't stop when a person leaves, not even the one who created it. So it works until 30 April. The team's own reminder leaves ten days for the new key."
+    opt_h9n4q7vz: "Then the app depends on one person again: a personal key stops when its owner leaves. And the team does the work now, although it doesn't have to."
+    opt_b7y3f5xp: "Nobody can change the last day of a key after it was created. A later day needs a new key."
+  explanation_summary: "Whose key is it? This one belongs to a service account, so it works until its last day, also without Leo. And the team's own reminder comes in time. In the quiz, the key belonged to Ana, so it stopped when she left."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/api-keys"

@@ -16,39 +16,41 @@ source_refs:
     ref_value: "platform/glossary#temperature"
     scope_constraint: standard
 tutor_notes: >
-  Ask where the rule lives. A rule in the system prompt is read by Claude, and Claude decides. So the
-  record can say how often it held in a test.
+  Ask where the limit lives. The rule stands in the system prompt, and Claude didn't always keep to it.
+  But the booking code counts as well. What Claude asked for and what was booked are two things.
 prompt_markdown: >-
   A comedy club's assistant books seats. Its system prompt says: "Book six seats at most for one
-  person." Nothing else in the app checks the number. In 500 test chats, Claude booked more than six
-  seats 4 times. Which sentence belongs in the decision record?
+  person." The booking code in the app also counts the seats for each person and refuses a seventh one. In 500 test
+  chats, Claude asked for more than six seats 4 times, and the code refused each time. Which sentence
+  belongs in the decision record?
 options:
   - option_id: opt_v3x7p5k9
     label: "Nobody can book more than six seats, because the booking code refuses a seventh one."
   - option_id: opt_n8h2c6r4
-    label: "In 4 of 500 test chats, people asked for more than six seats, and the system prompt stopped them."
+    label: "In 4 of 500 test chats, Claude asked for too many seats, and the system prompt stopped it."
   - option_id: opt_w5t9m3d7
     label: "With `temperature` at 0, Claude will keep to six seats in the next 500 chats."
   - option_id: opt_b2j6q8s4
     label: "In 4 of 500 test chats, Claude booked more than six seats in spite of the rule."
 server_only:
   correct_option_ids:
-    - opt_b2j6q8s4
+    - opt_v3x7p5k9
   per_option_rationales:
     opt_v3x7p5k9: >
-      That would be the right sentence for an app with such a check. Here, nothing but the system prompt
-      names the number, and the test shows that Claude can book more.
+      Here the limit is in code. The code counts, whatever Claude asks for. So "nobody can" is right, and
+      the sentence names what stops the seventh seat.
     opt_n8h2c6r4: >
-      Nothing stopped them: Claude booked the seats all 4 times. A system prompt is a text that Claude
-      reads. It can't stop a booking.
+      The number is right, but the system prompt stopped nothing: Claude asked in spite of it. The
+      booking code refused.
     opt_w5t9m3d7: >
       `temperature` changes how much answers vary, not if Claude keeps to a rule. And even at 0, two
       answers can differ.
     opt_b2j6q8s4: >
-      It gives the number and the test behind it, and it promises nothing more.
+      Claude asked for more than six seats 4 times, but it never got them. The code refused each time. In
+      an app without this code, a sentence like this would be right.
   explanation_summary: >
-    Write "can't" only for what code stops. For a rule in the prompt, write how often it held, and in
-    which test. If 4 of 500 is too many, move the rule into the booking code.
+    Write "can't" only for what code stops, and name the code. Then you can say it firmly. For a rule
+    that stands only in the prompt, write how often it held, and in which test.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/best-practices#enforce-the-rules-that-cant-have-exceptions"
