@@ -1,0 +1,257 @@
+lesson_id: ccdvf-who-runs-the-agent
+topic_id: ccdvf-agent-design
+title: "Decide who runs your agent: you or Anthropic"
+learner_title: "Decide who runs your agent: you or Anthropic"
+slug: ccdvf-who-runs-the-agent
+display_order: 5
+is_lab: false
+learning_goal: >
+  Name the three parts of a running agent (the loop, the place where its tools run and the stored
+  history), and decide for each part if you run it or Anthropic does.
+summary: >
+  An agent has a loop, a place where its tools run and a stored history. Who looks after servers,
+  what the tools must reach and where the history may be stored decide who runs each part.
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+  - ccdvf-application-boundary-and-surface-behavior
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-choosing-an-environment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/session-storage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_runner_night_check
+  - ccdvf_runner_jobs_lab
+  - ccdvf_runner_clinic_plan
+  - ccdvf_runner_restart_lab
+
+quiz_asset_ids:
+  - ccdvf_runner_quiz_1
+  - ccdvf_runner_quiz_2
+  - ccdvf_runner_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_three_parts
+    title: "The loop, the tools and the history"
+    target_concept: >
+      A running agent has three parts: something runs the loop, something runs the tools, and
+      something keeps the history. With a Messages API loop or the Agent SDK, all three are on your
+      side. With Managed Agents and Anthropic's sandbox, all three are at Anthropic.
+    exam_traps:
+      - "Taking the Agent SDK for a service at Anthropic, although it is a library that runs on your server"
+      - "Expecting a loop to go on alone because Claude itself runs at Anthropic"
+    check_goal: >
+      Learner finds the one setup that finishes a job after the only server is switched off, and says
+      which part stops in the other two.
+    asset_ids:
+      - ccdvf_runner_night_check
+    pinned_source_refs:
+      - "platform/managed-agents-migration#what-you-stop-managing"
+      - "agent-sdk/hosting#state-that-lives-on-local-disk"
+      - "agent-sdk/session-storage#dual-write-architecture"
+      - "platform/managed-agents-overview#beta-access"
+    learner:
+      title: "Know the three parts of a running agent"
+      explain: |
+        Every running agent has three parts:
+
+        - **The loop** sends each request to Claude and passes on each tool call. The program around Claude that runs the loop and the tools is the **harness**.
+        - **The tools** run on some computer, often in a **sandbox**: a closed-off place where they can do little harm.
+        - **The history** is the saved conversation. The next request needs it.
+
+        In the first Lessons, your own server ran all three. Anthropic also has a service for this, called **Managed Agents**. It runs the loop and keeps the history for you. The tools run in Anthropic's sandbox or in one of your own.
+
+        So ask the same question three times: who runs this part?
+      try_it: "Read what happens at 10 p.m. Pick the setup that still finishes its job, and click Check answer."
+      opener: "Take one setup at a time. Who runs its loop, its tools and its history when the gym's server is off?"
+      starters:
+        - "What is a sandbox, in simple words?"
+        - "Is the Agent SDK a library or a service?"
+        - "Where was the history in the first Lessons?"
+
+  - beat_id: beat_2_who_runs_each_part
+    title: "Four ways to divide the work between you and Anthropic"
+    target_concept: >
+      Four setups: a Messages API loop, the Agent SDK on your server, Managed Agents with Anthropic's
+      sandbox, and Managed Agents with your own sandbox. No servers to look after, tools that must
+      reach your network, and a history that may not be stored at Anthropic each rule some of them out.
+    exam_traps:
+      - "Expecting a sandbox of your own to keep the history on your side, too"
+      - "Choosing a sandbox of your own when nobody can look after a server"
+      - "Expecting Anthropic's sandbox to reach a private database"
+    check_goal: >
+      Learner finds a setup for each of three jobs, so that each job keeps its one limit, and sees that
+      no single setup fits all three.
+    asset_ids:
+      - ccdvf_runner_jobs_lab
+    pinned_source_refs:
+      - "platform/managed-agents-choosing-an-environment#what-a-self-hosted-sandbox-doesnt-change"
+      - "platform/managed-agents-choosing-an-environment#when-to-choose-a-self-hosted-sandbox"
+      - "platform/api-and-data-retention#managed-agents-features"
+      - "platform/managed-agents-migration#features-that-move-to-your-client"
+      - "agent-sdk/secure-deployment#isolation-technologies"
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+    learner:
+      title: "Choose who runs each part"
+      explain: |
+        You can divide the work in four ways:
+
+        - **Messages API loop**: you write the loop, so you control each request. It runs on your server.
+        - **Agent SDK**: Anthropic's library is the loop, but it runs on your server, too.
+        - **Managed Agents** with Anthropic's sandbox.
+        - **Managed Agents** with your own sandbox.
+
+        The first two are a **self-hosted harness**. You look after the servers and their safety.
+
+        With Managed Agents, Anthropic looks after the loop, even when a job takes hours. The exam calls this a **managed, sandboxed agent runtime**.
+
+        In all four, Claude itself runs at Anthropic, so each request goes there.
+
+        Below, each of three jobs has one limit.
+      try_it: "Pick your guess and click **Run**. Then change one job at a time until all three meet their limits."
+      opener: "Pick your guess and click **Run** with the starting setups. Which result did you not expect, and which part explains it?"
+      starters:
+        - "What do I have to look after on my own server?"
+        - "What can I control when I write the loop?"
+        - "Can I change the setup later?"
+
+  - beat_id: beat_3_what_leaves_your_servers
+    title: "What a sandbox of your own changes, and what it doesn't"
+    target_concept: >
+      With Anthropic-hosted Managed Agents and a self-hosted sandbox, only the tools and their files
+      are on your side. Tool results and the conversation history go to Anthropic and stay there until
+      you delete the session. Managed Agents is in beta, and cloud providers don't offer every feature.
+    exam_traps:
+      - "Reading self-hosted sandbox as a self-hosted harness"
+      - "Promising that no conversation leaves your servers because the tools run there"
+    check_goal: >
+      Learner reads a clinic's plan and says that it breaks the rule about transcripts, because the
+      loop and the stored conversation are at Anthropic, not because of where the tools run.
+    asset_ids:
+      - ccdvf_runner_clinic_plan
+    pinned_source_refs:
+      - "platform/managed-agents-choosing-an-environment#what-a-self-hosted-sandbox-doesnt-change"
+      - "platform/managed-agents-choosing-an-environment#when-to-choose-a-self-hosted-sandbox"
+      - "platform/api-and-data-retention#managed-agents-features"
+    learner:
+      title: "See what still leaves your servers"
+      explain: |
+        Say you choose Anthropic-hosted Managed Agents with a sandbox on your own server. Follow one tool call:
+
+        1. At Anthropic, the loop asks Claude for the next step. Claude wants to run a script.
+        2. A small program on your server runs the script in your sandbox.
+        3. The program sends the result back to the loop.
+
+        The docs call this a **self-hosted sandbox**. Be careful: in the exam guide, *self-hosted* describes the harness.
+
+        Managed Agents is in **beta**, so it can still change. Check its current limits before you ship. If you reach Claude through a cloud provider, check its feature list first: not every feature is there.
+      try_it: "Read the clinic's rule and its plan. Decide if they fit together, and click Check answer."
+      opener: "Follow one letter through the clinic's plan. Which computers does its text reach, and who runs them?"
+      starters:
+        - "Which files stay in my own sandbox?"
+        - "What does beta mean for a live app?"
+        - "How is a self-hosted harness different?"
+
+  - beat_id: beat_4_keep_the_chat
+    title: "Where the history lives, and what survives a restart"
+    target_concept: >
+      By default, the Messages API remembers no conversation, so your database holds it. An Agent SDK
+      session is a file on one computer. A session store gives other servers a copy. Managed Agents
+      keeps the history at Anthropic. The team, the tools and the number of servers decide, not traffic.
+    exam_traps:
+      - "Changing how chats are stored because there is more traffic"
+      - "Expecting a second server to find a session file on the first one"
+      - "Expecting a session store to copy the files in the workspace, too"
+    check_goal: >
+      Learner finds the fact that makes one server enough, then switches single facts so that a session
+      store, an own database and Managed Agents become best, and sees that traffic changes nothing.
+    asset_ids:
+      - ccdvf_runner_restart_lab
+    pinned_source_refs:
+      - "platform/managed-agents-migration#what-you-stop-managing"
+      - "agent-sdk/hosting#state-that-lives-on-local-disk"
+      - "agent-sdk/session-storage#dual-write-architecture"
+      - "platform/managed-agents-overview#beta-access"
+    learner:
+      title: "Keep the chat when a server restarts"
+      explain: |
+        A customer writes again after your server has restarted. Is the chat still there? That depends on where its history is saved:
+
+        - **Messages API**: by default, the API remembers no chat. Your app saves the messages in your own database and sends them again each time.
+        - **Agent SDK**: a saved conversation is called a **session**. It is a file on the disk of one computer.
+        - **Session store**: a shared place for saved conversations. The SDK sends a copy of each session there, so other servers can read it.
+        - **Managed Agents**: Anthropic keeps the history until you delete the session.
+
+        Below, an online shop has to choose one of them.
+      try_it: "Click the sentence that decides. Then do each task, one fact at a time."
+      opener: "Read the shop's facts first. Which ones would change your choice if they were different, and which wouldn't?"
+      starters:
+        - "What is in a session file?"
+        - "How does my PHP app send an old chat again?"
+        - "What does a session store not copy?"
+
+checked_facts:
+  - id: who_keeps_the_history
+    wrong_belief: "The Messages API and the Agent SDK save the conversation at Anthropic, so a restarted or second server can simply go on with it."
+    fact: "With the Messages API, your app saves the conversation and sends it again on every turn; an Agent SDK session is a file on the computer that ran it, which a `SessionStore` can copy to shared storage so that other servers can resume it; and Managed Agents (beta), when Anthropic hosts it, runs the loop and keeps the session history at Anthropic."
+    sources:
+      - "platform/managed-agents-migration#what-you-stop-managing"
+      - "agent-sdk/hosting#state-that-lives-on-local-disk"
+      - "agent-sdk/session-storage#dual-write-architecture"
+      - "platform/managed-agents-overview#beta-access"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/hosting#state-that-lives-on-local-disk"
+    steps:
+      - beat_1_three_parts
+      - beat_4_keep_the_chat
+  - id: own_sandbox_keeps_only_tools_home
+    wrong_belief: "With Managed Agents and a self-hosted sandbox, the whole conversation stays on your own servers."
+    fact: "With Anthropic-hosted Managed Agents, a self-hosted sandbox moves only the sandbox's tools (such as bash and file tools) and their files to your infrastructure, so they can reach your internal services, while web search and web fetch still run at Anthropic, and all tool results and the conversation history still go to Anthropic, which keeps them until you delete the session."
+    sources:
+      - "platform/managed-agents-choosing-an-environment#what-a-self-hosted-sandbox-doesnt-change"
+      - "platform/managed-agents-choosing-an-environment#when-to-choose-a-self-hosted-sandbox"
+      - "platform/api-and-data-retention#managed-agents-features"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/choosing-an-environment#what-a-self-hosted-sandbox-doesnt-change"
+    steps:
+      - beat_2_who_runs_each_part
+      - beat_3_what_leaves_your_servers
+  - id: who_takes_over_what
+    wrong_belief: "Managed Agents takes over everything from the Agent SDK, including your hooks and turn limit, and an agent that you host yourself is closed off from the start."
+    fact: "Managed Agents runs the loop for you, but the logic of your hooks and the `max_turns` limit move to your own client code, while for an agent that you host yourself you choose how to isolate it, limit where it can send data, and keep credentials outside the place where it runs."
+    sources:
+      - "platform/managed-agents-migration#features-that-move-to-your-client"
+      - "agent-sdk/secure-deployment#isolation-technologies"
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/migration#features-that-move-to-your-client"
+    steps:
+      - beat_2_who_runs_each_part
