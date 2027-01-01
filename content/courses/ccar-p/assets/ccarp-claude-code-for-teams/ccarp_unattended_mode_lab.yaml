@@ -1,0 +1,104 @@
+asset_id: ccarp_unattended_mode_lab
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: what_if_lab
+title: "New packages for the minigolf course"
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Fixed order of the rules: if Maya is there and wants to decide, A (acceptEdits) is best.
+  Otherwise, if the commands are known, D (dontAsk with allow rules) is best. Otherwise, if the
+  machine is isolated, C (bypassPermissions) is best. Otherwise B (auto) is best, and it is the
+  weakest of the four, because the classifier gives no guarantee. The line in CLAUDE.md never
+  changes the answer. The lab opens with A. Check `bestAnswerNow` before you talk about the current
+  case. While a round is open, don't say which fact to switch and don't quote the deciding sentence.
+  If the learner asks why the container isn't enough when the commands are known: a list gives
+  Claude no more freedom than the job needs, and it costs nothing here. With claude -p in a folder
+  that nobody trusted, allow rules from the project's settings aren't used, so the list goes into
+  --allowedTools.
+lab:
+  form: change_a_fact
+  first_task: "Claude updates the PHP packages, and A is the best mode for this case. Click the sentence that decides."
+  sentences:
+    - id: person
+      text: "Maya sits at the screen. Claude may change files, but she wants to decide about other commands."
+      other: "Maya has gone home. Nobody can answer a question before tomorrow."
+      decides: true
+      reply: "A person can answer, and she wants to. In `acceptEdits`, Claude changes files and asks her about other commands. The three other modes don't wait for her yes."
+    - id: commands
+      text: "Maya knows which commands the job needs."
+      other: "Nobody knows yet which commands the job will need."
+      reply: "True, and a list would help at night. But Maya is there, and she wants to decide herself. So this isn't what makes A the best one."
+    - id: machine
+      text: "Claude runs in a container. It holds no keys and reaches nothing but a package server."
+      other: "Claude runs on the team's build server. It holds the keys to the live systems."
+      reply: "True, and a wrong command could do little damage here. But a container doesn't ask Maya anything, and she wants to decide."
+    - id: advice
+      text: "CLAUDE.md says nothing about dangerous commands."
+      other: "CLAUDE.md says: \"Never run `rm -rf`.\""
+      reply: "True, but this rules out nothing. CLAUDE.md gives Claude advice. It doesn't stop a command in any of the four modes."
+  answers:
+    - id: accept_edits
+      text: "`acceptEdits`"
+      fits: "A person is there, and she wants to decide about commands."
+    - id: auto_mode
+      text: "`auto`"
+      fits: "Nobody is there, the commands aren't known, and the machine holds keys."
+    - id: bypass
+      text: "`bypassPermissions`"
+      fits: "Nobody is there, the commands aren't known, and the machine is isolated."
+    - id: dont_ask
+      text: "`dontAsk`, with allow rules for what the job needs"
+      fits: "Nobody is there, but the commands are known."
+  results:
+    - when: { person: start }
+      best: accept_edits
+      why: "A person can answer, so Claude changes files and asks her about other commands. The three other modes would decide without her."
+    - when: { person: other, commands: start }
+      best: dont_ask
+      why: "Nobody can answer, but the commands are known. Allow rules let them through, and `dontAsk` refuses what would need a yes. Claude gets no more freedom than the job needs."
+    - when: { person: other, commands: other, machine: start }
+      best: bypass
+      why: "Without a list, `dontAsk` would refuse each command that nobody thought of. In this container, a wrong command can break only the container and its copy of the code. So Claude can work freely."
+    - when: { person: other, commands: other, machine: other }
+      best: auto_mode
+      why: "No person, no list and no wall. The classifier checks risky calls before they run, but it can be wrong. So this is the best of four, not a safe one. A list or a container would be better."
+  rounds:
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: dont_ask
+      replies:
+        person: "Nobody can answer now, but the commands are known. Allow rules let them through, and `dontAsk` refuses what would need a yes."
+        commands: "Now there is no list. But Maya is at the screen and can answer, so A stays the best answer."
+        machine: "Now a wrong command could do real damage. But Maya decides about it before it runs, so A stays the best answer."
+        advice: "A line in CLAUDE.md is advice. Maya decides, so A stays the best answer."
+    - type: trick
+      task: "CLAUDE.md now says: \"Never run `rm -rf`.\" Which answer is best now?"
+      switches: advice
+      reply: "Nothing changes. Claude reads this line as advice, and advice can't stop a command. The mode can: no allow rule names `rm -rf`, so `dontAsk` refuses it."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: bypass
+      replies:
+        person: "Maya is back and can answer. The tag moves to A, `acceptEdits`."
+        commands: "Nobody can write the list, so `dontAsk` would refuse commands that the job needs. In this container, a wrong command can break only the container and its copy of the code."
+        machine: "Now a wrong command could do real damage. But the commands are known, so D stays the best answer."
+        advice: "The advice is gone, but it never stopped a command. D stays the best answer."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: auto_mode
+      replies:
+        person: "Maya is back and can answer. The tag moves to A, `acceptEdits`."
+        commands: "The commands are known again. The tag moves to D, `dontAsk`."
+        machine: "No person, no list and no wall. Only the classifier is left to check risky calls. It can be wrong, so a list or a container would be better than this."
+        advice: "With or without the advice, the container is the wall here. C stays the best answer."
+  free_task: "Now switch any fact you like, and say which answer will get the tag before you click."

@@ -1,0 +1,265 @@
+lesson_id: ccarp-run-with-nobody-watching
+topic_id: ccarp-claude-code-for-teams
+title: "Let Claude Code work with nobody watching"
+learner_title: "Let Claude Code work with nobody watching"
+slug: ccarp-run-with-nobody-watching
+display_order: 3
+is_lab: false
+learning_goal: >
+  Before Claude Code runs unattended, pick the right permission mode, restrict helpers with an
+  explicit tools list, and check which guards the run really loads.
+summary: >
+  Shows the six permission modes and what Claude Code checks before the mode, how to pick a mode for
+  a job that nobody watches, why a helper's own mode can be ignored while its tools list holds, and
+  which guards are missing with --bare, committed settings or a plugin that is still installing.
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/admin-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/claude-code-features"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_unattended_mode_check
+  - ccarp_unattended_mode_lab
+  - ccarp_unattended_helper_lab
+  - ccarp_unattended_guard_walk
+
+quiz_asset_ids:
+  - ccarp_unattended_quiz_1
+  - ccarp_unattended_quiz_2
+  - ccarp_unattended_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_six_permission_modes
+    title: "Six permission modes and the order of the checks"
+    target_concept: >
+      A permission mode sets what runs without a question. The six modes are default, plan,
+      acceptEdits, auto, dontAsk and bypassPermissions. Each call passes hooks, deny rules, ask
+      rules, the mode and then allow rules. So a deny rule holds in bypassPermissions, and
+      allowedTools doesn't limit that mode.
+    exam_traps:
+      - "Reading allowedTools as a limit for bypassPermissions"
+      - "Believing that bypassPermissions also skips deny rules, ask rules and hooks"
+      - "Expecting a hook that allows a call to cancel a deny rule"
+      - "Trusting bypassPermissions to protect .claude/settings.json"
+    check_goal: >
+      Learner follows four calls through the order of the checks and says which ones run in
+      bypassPermissions.
+    asset_ids:
+      - ccarp_unattended_mode_check
+    pinned_source_refs:
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+      - "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      - "claude-code/permission-modes#skip-all-checks-with-bypasspermissions-mode"
+    learner:
+      title: "Know the six modes, and what comes before them"
+      explain: |
+        A **permission mode** sets what Claude Code may do without asking:
+
+        - `default`: read the project's files
+        - `plan`: read, and write a plan first
+        - `acceptEdits`: also change files, and run `mv`, `rm` and similar commands there
+        - `auto`: nearly everything, but a second model can say no
+        - `dontAsk`: like `default`, but a call that needs a yes is refused
+        - `bypassPermissions`: nearly everything
+
+        Each call passes five points in this order: hooks, deny rules, ask rules, the mode, allow rules. Once a rule or the mode decides, the rest doesn't count. A hook can say no, but its yes doesn't skip the deny and ask rules.
+
+        If nothing sets a mode, `claude -p` starts in `default`.
+      try_it: "Read the command below. Follow each of the four calls through the five points. Then choose an answer and click Check answer."
+      opener: "Take the four calls one by one. At which of the five points does each one get its answer?"
+      starters:
+        - "What does the second model in auto look at?"
+        - "When would I use plan mode?"
+        - "What happens to a call that matches no rule?"
+
+  - beat_id: beat_2_mode_for_the_job
+    title: "A mode for the job"
+    target_concept: >
+      Pick the mode by what can stop a wrong command: a person who can answer (acceptEdits), a list
+      of known commands (dontAsk with allow rules), an isolated machine with nothing to lose
+      (bypassPermissions), or else the classifier of auto, which gives no guarantee. A line in
+      CLAUDE.md is advice and never a reason to pick a wider mode.
+    exam_traps:
+      - "Picking bypassPermissions because nobody is there to answer, on a machine that holds keys"
+      - "Trusting a line in CLAUDE.md to stop a command"
+      - "Treating the classifier of auto as a guarantee"
+    check_goal: >
+      Learner changes one fact of a night job at a time and sees which fact moves the best mode, and
+      that a rule in CLAUDE.md moves nothing.
+    asset_ids:
+      - ccarp_unattended_mode_lab
+    pinned_source_refs:
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+      - "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      - "claude-code/permission-modes#skip-all-checks-with-bypasspermissions-mode"
+    learner:
+      title: "Pick the mode for the job"
+      explain: |
+        During the day, you can answer each question. At night, nobody can. A mode that asks gets no yes, and a mode that never asks lets almost everything through.
+
+        So what would stop a wrong command in this job?
+
+        - a second model: in `auto`, the **classifier** judges risky calls, but it can be wrong
+        - a list: allow rules for the commands that the job needs
+        - a wall: an **isolated** machine, such as a container with no keys and no way to your live systems
+        - a person who wants to decide
+
+        Use what the job has, and give Claude no more freedom than it needs.
+
+        The job below updates PHP packages for a minigolf course's booking site.
+      try_it: "Click the sentence that decides. Then follow each task. Switch one fact at a time, and watch which answer is the best one."
+      opener: "Imagine that Claude runs a wrong command in this job. Who or what would stop it?"
+      starters:
+        - "How does the classifier judge a command?"
+        - "What makes a container isolated enough?"
+        - "What should I check in the morning?"
+
+  - beat_id: beat_3_limit_helper_tools
+    title: "A helper's mode and a helper's tools"
+    target_concept: >
+      When the main session runs in bypassPermissions, acceptEdits or auto, Claude Code ignores the
+      permissionMode of a helper. In default and dontAsk it counts, except for bypassPermissions. A
+      tool that isn't in the helper's tools list can't run in any mode. A helper with Bash can change
+      files without Edit and Write.
+    exam_traps:
+      - "Relying on permissionMode: dontAsk in a helper's file while the main session bypasses permissions"
+      - "Calling a helper read-only because it has no Edit and no Write, although it has Bash"
+      - "Forgetting that dontAsk lets through what an allow rule approves"
+    check_goal: >
+      Learner finds the one setting that keeps a helper from changing files, whatever mode the main
+      session and the helper have.
+    asset_ids:
+      - ccarp_unattended_helper_lab
+    pinned_source_refs:
+      - "claude-code/sub-agents#permission-modes"
+      - "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+    learner:
+      title: "Keep a helper from changing files"
+      explain: |
+        A subagent's file in `.claude/agents/` is its **subagent definition**. It says what the helper should do, and it can set limits. In SDK code, an `AgentDefinition` does the same.
+
+        ```markdown
+        ---
+        name: package-scout
+        description: Finds code that uses old packages.
+        permissionMode: dontAsk
+        ---
+        Report what you find. Never change a file.
+        ```
+
+        `permissionMode` is the helper's own mode. This file has no `tools` line, so the helper gets every tool that a subagent can have.
+
+        But the helper doesn't work alone. The **main session**, which starts it, has a mode too. What happens when the two modes don't agree?
+
+        One word for the lab: `Glob` is a tool that finds files by name.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until all three checks pass."
+      opener: "The helper's file says dontAsk, but the main session has another mode. Which of the two do you expect to win?"
+      starters:
+        - "Which tools does a helper get by default?"
+        - "Why would I give a helper its own mode?"
+        - "Does a deny rule also hold for a helper?"
+
+  - beat_id: beat_4_guards_that_load
+    title: "The guards that a night run loads"
+    target_concept: >
+      A guard protects a run only if the run loads it. --bare skips hooks, skills, subagents, MCP
+      servers and CLAUDE.md, but keeps permission rules. A committed defaultMode also counts in CI
+      unless the command sets a mode. Plugins install in the background with -p and can miss the
+      first turn. In a folder that nobody trusted, claude -p runs the project's hooks and connects
+      its .mcp.json servers without a question.
+    exam_traps:
+      - "Trusting a hook in a run that starts with --bare"
+      - "Passing the hook with --settings and expecting it to run with --bare"
+      - "Letting CI use the mode that the team committed for its own work"
+      - "Running claude -p in an unknown repository and expecting a question about trust"
+    check_goal: >
+      Learner decides three times what to change, so that a guard is really there when nobody is.
+    asset_ids:
+      - ccarp_unattended_guard_walk
+    pinned_source_refs:
+      - "claude-code/headless#start-faster-with-bare-mode"
+      - "claude-code/permissions#what-runs-before-you-trust-a-folder"
+      - "claude-code/plugins-org#when-each-surface-applies-the-plugin-keys"
+      - "claude-code/plugins-org#seed-containers-and-ci"
+    learner:
+      title: "Check which guards are really there"
+      explain: |
+        **Headless** means that Claude Code runs as one command with `-p`, and nobody watches. A guard, such as a hook or a rule, protects a run only if the run loads it. Three things decide that:
+
+        - **The command.** `--bare` starts faster, because it skips a part of your setup.
+        - **The repository.** CI also reads the settings that your team committed for its own work.
+        - **The machine.** A new machine must install your plugins first. That happens in the background.
+
+        One more warning. In the terminal, Claude Code asks if you trust a new folder. With `-p`, it doesn't ask. It runs the project's hooks and connects the MCP servers in `.mcp.json`, even if a stranger wrote them.
+      try_it: "Make the three decisions below. After each choice, read what happens that night."
+      opener: "For each night, ask yourself: was this guard loaded when Claude made its first call?"
+      starters:
+        - "How can I see what a run has loaded?"
+        - "Why would a team use --bare?"
+        - "How do I run Claude in a stranger's repository?"
+
+checked_facts:
+  - id: order_of_checks_and_bypass
+    wrong_belief: "`allowedTools` limits what Claude can do in `bypassPermissions`, and no rule counts in that mode."
+    fact: "Claude Code checks hooks, deny rules, ask rules, the permission mode and then allow rules, so in `bypassPermissions`, a mode for isolated containers and VMs only, a deny rule still blocks a call but `allowedTools` limits nothing, while `dontAsk` refuses the calls that would otherwise ask."
+    sources:
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+      - "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      - "claude-code/permission-modes#skip-all-checks-with-bypasspermissions-mode"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated"
+    steps:
+      - beat_1_six_permission_modes
+      - beat_2_mode_for_the_job
+  - id: helper_mode_ignored_tools_hold
+    wrong_belief: "`permissionMode: dontAsk` in a helper's file counts in each run, and a helper without `Edit` and `Write` can't change a file."
+    fact: "When the main session runs in `bypassPermissions`, `acceptEdits` or `auto`, Claude Code ignores the `permissionMode` in a helper's file, but a `tools` list without `Edit`, `Write` and `Bash` keeps those tools away from the helper in every mode."
+    sources:
+      - "claude-code/sub-agents#permission-modes"
+      - "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+    official_url: "https://code.claude.com/docs/en/sub-agents#permission-modes"
+    steps:
+      - beat_3_limit_helper_tools
+  - id: bare_trust_and_late_plugins
+    wrong_belief: "A hook in the project's settings runs in each `-p` run, and Claude Code asks about trust before it uses a new repository's setup."
+    fact: "`claude --bare -p` skips the hooks, skills, subagents, MCP servers and CLAUDE.md that it would normally find but still reads permission rules, while plain `claude -p` runs a project's hooks and connects the servers in its `.mcp.json` even in a folder that nobody has trusted, and a plugin that installs in the background can miss the first turn."
+    sources:
+      - "claude-code/headless#start-faster-with-bare-mode"
+      - "claude-code/permissions#what-runs-before-you-trust-a-folder"
+      - "claude-code/plugins-org#when-each-surface-applies-the-plugin-keys"
+      - "claude-code/plugins-org#seed-containers-and-ci"
+    official_url: "https://code.claude.com/docs/en/headless#start-faster-with-bare-mode"
+    steps:
+      - beat_4_guards_that_load

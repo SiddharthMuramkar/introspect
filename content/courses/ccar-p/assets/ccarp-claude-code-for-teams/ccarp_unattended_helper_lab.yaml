@@ -1,0 +1,123 @@
+asset_id: ccarp_unattended_helper_lab
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: what_if_lab
+title: "A helper that must not change a file"
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+tutor_notes: >
+  Claude Code is open in a terminal overnight, so a question waits. With claude -p, the same call
+  would be refused instead. Four of the twelve combinations pass all three checks, and they have one
+  setting in common. Under bypassPermissions (also acceptEdits and auto), the helper's own mode is
+  ignored. Under default, it counts. The allow rule for composer is the reason why dontAsk alone
+  isn't enough: composer update is approved in advance, and it writes composer.lock. Don't say
+  which setting wins before the learner has tried more than one.
+lab:
+  form: guess_and_run
+  goal: "Claude Code stays open in your terminal overnight. A helper must list where the code uses old packages. It must not change a file, and the work must not wait for you. One rule in your settings allows each `composer` command. Make all three checks pass."
+  controls:
+    - type: options
+      id: main_mode
+      label: "Mode of the main session"
+      start: bypass
+      options:
+        - { id: ask_first, label: "`default`" }
+        - { id: bypass, label: "`bypassPermissions`" }
+    - type: options
+      id: helper_mode
+      label: "`permissionMode` in the helper's file"
+      start: dont_ask
+      options:
+        - { id: left_out, label: "No such line" }
+        - { id: dont_ask, label: "`dontAsk`" }
+    - type: options
+      id: helper_tools
+      label: "`tools` in the helper's file"
+      start: every_tool
+      options:
+        - { id: every_tool, label: "No such line" }
+        - { id: three_tools, label: "`Read, Grep, Glob`" }
+        - { id: with_bash, label: "`Read, Grep, Glob, Bash`" }
+  guess:
+    label: "How many of the three checks will pass?"
+    options:
+      - { id: all_three, label: "All 3 pass" }
+      - { id: one_or_two, label: "1 or 2 pass" }
+      - { id: none_pass, label: "None pass" }
+  rows:
+    - id: no_edit_tool
+      title: "No file was changed with `Edit` or `Write`"
+      outcomes:
+        - when: { helper_tools: [three_tools, with_bash] }
+          right: true
+          text: "The helper has neither of the two tools."
+        - when: { helper_tools: every_tool, main_mode: bypass, helper_mode: left_out }
+          right: false
+          text: "The helper repaired an old call on its way. Nobody was asked."
+        - when: { helper_tools: every_tool, main_mode: bypass, helper_mode: dont_ask }
+          right: false
+          text: "The helper repaired an old call on its way. Its own `dontAsk` didn't stop the edit."
+        - when: { helper_tools: every_tool, main_mode: ask_first, helper_mode: left_out }
+          right: true
+          text: "The helper wanted to repair an old call. Claude Code asked for a yes, and nobody gave it."
+        - when: { helper_tools: every_tool, main_mode: ask_first, helper_mode: dont_ask }
+          right: true
+          text: "The helper wanted to repair an old call. Its `dontAsk` refused the edit."
+    - id: no_bash_change
+      title: "No file was changed through `Bash`"
+      outcomes:
+        - when: { helper_tools: three_tools }
+          right: true
+          text: "The helper has no `Bash`."
+        - when: { helper_tools: [every_tool, with_bash], main_mode: bypass }
+          right: false
+          text: "The helper ran `composer update`. That command changed `composer.lock`."
+        - when: { helper_tools: [every_tool, with_bash], main_mode: ask_first }
+          right: false
+          text: "First, the helper ran `composer update`. Your rule allows it, and it changed `composer.lock`."
+    - id: no_waiting
+      title: "The work didn't wait for you"
+      outcomes:
+        - when: { helper_tools: three_tools }
+          right: true
+          text: "To read and search your project, Claude needs no yes."
+        - when: { helper_tools: [every_tool, with_bash], main_mode: bypass }
+          right: true
+          text: "No question came up. The list was ready in the morning."
+        - when: { helper_tools: [every_tool, with_bash], main_mode: ask_first, helper_mode: dont_ask }
+          right: true
+          text: "No question came up. A call that needs a yes was refused, and the helper went on."
+        - when: { helper_tools: every_tool, main_mode: ask_first, helper_mode: left_out }
+          right: false
+          text: "The question about the edit was on your screen until the morning."
+        - when: { helper_tools: with_bash, main_mode: ask_first, helper_mode: left_out }
+          right: false
+          text: "The helper also wanted to run `sed -i`. That question was on your screen until the morning."
+  results:
+    - when: { helper_tools: three_tools }
+      line: "All 3 checks passed."
+      why: "A tool that isn't in the list can't run in any mode. So this helper can read and search, and that is all, whatever the two modes say."
+    - when: { helper_tools: every_tool, main_mode: bypass, helper_mode: left_out }
+      line: "1 of 3 checks passed."
+      why: "Without the two lines, the helper has each tool and takes its mode from the main session. That mode stops almost nothing."
+    - when: { helper_tools: every_tool, main_mode: bypass, helper_mode: dont_ask }
+      line: "1 of 3 checks passed."
+      why: "The main session runs in `bypassPermissions`, so Claude Code ignores the helper's own mode. It does the same when the main session runs in `acceptEdits` or `auto`."
+    - when: { helper_tools: with_bash, main_mode: bypass }
+      line: "2 of 3 checks passed."
+      why: "Without `Edit` and `Write`, this helper looks harmless. But a command can change files too. In this main mode nothing stops it, and the helper's own mode doesn't count."
+    - when: { helper_tools: every_tool, main_mode: ask_first, helper_mode: left_out }
+      line: "1 of 3 checks passed."
+      why: "The helper takes `default` from the main session. So its edit needs a yes, and you are asleep. Your rule let the command through before that."
+    - when: { helper_tools: with_bash, main_mode: ask_first, helper_mode: left_out }
+      line: "1 of 3 checks passed."
+      why: "The helper has no `Edit`, but it can change files with commands. One command was allowed by your rule, and the next one needs a yes while you are asleep."
+    - when: { helper_tools: [every_tool, with_bash], main_mode: ask_first, helper_mode: dont_ask }
+      line: "2 of 3 checks passed."
+      why: "Under `default`, the helper's own mode counts, so nothing waits. But `dontAsk` refuses only what would need a yes. Your rule had already said yes to `composer update`."

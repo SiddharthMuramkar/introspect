@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -37,7 +37,7 @@ lessons: []
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
   # Position 3: ccarp-run-with-nobody-watching
-  #run-with-nobody-watching# - lessons/ccarp-claude-code-for-teams/ccarp-run-with-nobody-watching.yaml
+  - lessons/ccarp-claude-code-for-teams/ccarp-run-with-nobody-watching.yaml
   # Position 4: ccarp-package-and-lock-claude-code
   #package-and-lock-claude-code# - lessons/ccarp-claude-code-for-teams/ccarp-package-and-lock-claude-code.yaml
   # Position 5: ccarp-keep-code-owned
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -78,16 +78,16 @@ widget_assets: []
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
   # ccarp-run-with-nobody-watching
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_check.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_lab.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_helper_lab.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_guard_walk.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1_twin.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2_twin.yaml
-  #run-with-nobody-watching# - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_helper_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_guard_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3_twin.yaml
   # ccarp-package-and-lock-claude-code
   #package-and-lock-claude-code# - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_package_walk.yaml
   #package-and-lock-claude-code# - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_plugin_bug_check.yaml
