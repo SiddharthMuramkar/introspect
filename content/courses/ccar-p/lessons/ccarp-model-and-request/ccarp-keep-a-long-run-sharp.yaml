@@ -264,7 +264,7 @@ teaching_beats:
 checked_facts:
   - id: effort_changes_in_a_message
     wrong_belief: "To change the effort in the middle of a long chat, set a new `output_config.effort` at the top of the next request; the cached start of the chat stays usable."
-    fact: "On newer models such as Opus 5.6, a `role: \"system\"` message with empty `content` and its own `output_config.effort` (beta) changes the level from the next user turn with new input and leaves the cached start usable, while a new level at the top of the request can make all or part of the cache useless."
+    fact: "On newer models such as Opus 5.6, a `role: \"system\"` message with empty `content` and its own `output_config.effort` (beta), placed right before or right after a new user message, changes the level from that message on and leaves the cached start usable, while a new level at the top of the request can make all or part of the cache useless."
     sources:
       - "platform/effort-per-message#change-the-effort-level"
       - "platform/effort-per-message#when-the-new-level-starts"

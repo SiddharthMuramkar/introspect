@@ -23,7 +23,7 @@ prompt_markdown: >-
   An agent tests the web pages of a city library, one page every 30 seconds. At page 40, the
   app cleared 35 old tool results at once, and the next request wrote 80,000 tokens to the
   cache. Since then, each request reads the saved text from the cache and writes only about
-  2,000 tokens. A colleague sees the big write and wants to change something. What do you
+  10,000 tokens. A colleague sees the big write and wants to change something. What do you
   advise?
 options:
   - option_id: opt_q4t2y7x7
@@ -42,7 +42,7 @@ server_only:
     opt_z7f4f5t8: "The writes wouldn't be small. Each clearing breaks the cached text after that point, so most of the chat would be written again with every request."
     opt_g6n4p2m5: "That saves the next big write. But every request then carries all the old results, and at the limit the agent can't go on."
     opt_k5k4w3b4: "The cache works: each request reads the saved text from it. A summary costs one more request, a new write, and maybe a detail of the tests."
-  explanation_summary: "A clearing costs one big cache write, and after it the requests read the saved text again. That is a fair price when you clear rarely and a lot at once. With one result each time, you would pay the big write with every request."
+  explanation_summary: "A clearing costs one big cache write, and after it the requests read the saved text again. That is a fair price when you clear rarely and a lot at once. With one result each time, you would pay a big write with every request."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/context-editing"
