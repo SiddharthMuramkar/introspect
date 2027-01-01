@@ -118,7 +118,7 @@ stages:
         risk_level: high
         next_stage_id: null
       - choice_id: no_match
-        label: "None of the ten, and the message that it found no rule of this town about wood"
+        label: "None of the ten, and the message that no rule of this town was found"
         consequence_markdown: >
           Ben reads, "I found no rule of our town about wood. Please ask the permit office." He calls, hears
           that wood is forbidden, and orders bricks.

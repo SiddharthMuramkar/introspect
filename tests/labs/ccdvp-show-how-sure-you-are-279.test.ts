@@ -204,7 +204,7 @@ describe('the numbers around the lab', () => {
   });
 
   it.each([
-    ['ccdvp_trust_quiz_2', 'no citation'],
+    ['ccdvp_trust_quiz_2', 'three runs'],
     ['ccdvp_trust_quiz_2_twin', "Claude's own percentage"],
   ])('has one best check in the table of %s', (assetId, best) => {
     const quiz = check(assetId);
