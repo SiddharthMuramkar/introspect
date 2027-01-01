@@ -46,9 +46,9 @@ server_only:
       Each agent knows only its own plays, so it can't compare them with the others. This pays when
       the plays have nothing to do with each other and there are too many of them for one agent.
   explanation_summary: >
-    A team needs a reason: parts that can be done side by side, too much for one window, or too many
-    tools for one agent. Many texts alone aren't a reason. Here, one agent does the same work for
-    less.
+    A team needs a reason: parts that cover more or save time side by side, too much for one window,
+    or too many tools for one agent. Many texts alone aren't a reason. Here, one agent does the same
+    work for less.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"

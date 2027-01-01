@@ -51,8 +51,8 @@ server_only:
       steps can leave out a check or change the order.
   explanation_summary: >
     If the steps and their order are known and must be the same each time, a script holds the plan.
-    Agents still do the reading. A supervisor pays when the parts are clear, but the way through
-    them isn't.
+    Agents still do the reading. A supervisor pays when the parts are clear and nobody asks for a
+    fixed order.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/multi-agent-coordination-patterns"
