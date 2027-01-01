@@ -1,0 +1,52 @@
+asset_id: ccarp_breaks_quiz_2
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Quiz 2: The laundry before the holidays"
+check_id: chk_ccarp_breaks_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_first_to_overflow
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner multiply each load by four and ask which loads grow with customers. The disk is a
+  trap: it is the fullest part, but it doesn't grow with them.
+prompt_markdown: >-
+  A laundry's assistant answers customers and plans pick-ups. Before the holidays, four times as many
+  customers will write. In the busiest minute today, Claude gets 150 of 1,000 requests and 0.3 of 2
+  million input tokens, and the planning system gets 30 of 100 calls. The disk with photos of the
+  shops holds 700 of 1,000 GB. What does the design need before the holidays?
+options:
+  - option_id: opt_r5h8t3k6
+    label: "A cache for the fixed rules that Claude reads each time"
+  - option_id: opt_w2c7n9v4
+    label: "A second disk for the photos"
+  - option_id: opt_g9x4b6m2
+    label: "A queue for the planning calls that can wait"
+  - option_id: opt_p3z8j5d7
+    label: "A higher limit at Anthropic for the requests per minute"
+server_only:
+  correct_option_ids:
+    - opt_g9x4b6m2
+  per_option_rationales:
+    opt_r5h8t3k6: >
+      Four times 0.3 is 1.2 million, and the limit is 2 million. The cache would save money, but this
+      part holds without it.
+    opt_w2c7n9v4: >
+      The disk is the fullest part today. But photos of the shops don't grow with the number of
+      customers, so it stays at 700 GB.
+    opt_g9x4b6m2: >
+      Four times 30 is 120 calls, and the planning system takes 100. Calls that can wait go out after
+      the busy minutes.
+    opt_p3z8j5d7: >
+      Four times 150 is 600 requests, and the limit is 1,000. There is room.
+  explanation_summary: >
+    Multiply what grows with the customers, and compare it with each part's own limit. The part that
+    is fullest today isn't always the one that overflows.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard

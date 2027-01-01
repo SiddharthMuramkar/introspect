@@ -1,0 +1,55 @@
+asset_id: ccarp_breaks_quiz_3_twin
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Twin 3: The address of a stranger"
+check_id: chk_ccarp_breaks_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_trusts_too_much
+twin_of_asset_id: ccarp_breaks_quiz_3
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "agent-sdk/hosting#auth-and-secrets"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is different from the boatyard: here the search is safe and the sign-in proves
+  nothing, because anyone can type an address.
+prompt_markdown: >-
+  A mountain hut's guests open the chat by typing their email address. The app finds the guest with
+  this address and treats the person as signed in. For each search, the code takes the guest number
+  from this sign-in, and Claude can't change it. One day, somebody types a stranger's address and
+  reads that stranger's bookings. Which change closes the gap?
+options:
+  - option_id: opt_h7w3k9d5
+    label: "The search code takes the guest number from the sign-in"
+  - option_id: opt_r4t8c6n2
+    label: "The system prompt tells Claude to ask for the address twice"
+  - option_id: opt_z9m2x5b7
+    label: "The search code refuses guest numbers that don't exist"
+  - option_id: opt_j6v5q3p8
+    label: "The sign-in asks for a code, sent to the guest's email address"
+server_only:
+  correct_option_ids:
+    - opt_j6v5q3p8
+  per_option_rationales:
+    opt_h7w3k9d5: >
+      It already does. The code passes on the right number for the address, but the wrong person typed
+      the address.
+    opt_r4t8c6n2: >
+      The person types the stranger's address twice. Repeating it proves nothing.
+    opt_z9m2x5b7: >
+      The stranger is a real guest, so the number exists.
+    opt_j6v5q3p8: >
+      Only somebody who can open that mailbox gets the code. Then the sign-in proves who is calling,
+      and the search can rely on it.
+  explanation_summary: >
+    The parts behind the sign-in all trust it. If it proves nothing, each of them passes the mistake
+    on. Here the first part is the weak one.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/hosting#auth-and-secrets"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      scope_constraint: standard
