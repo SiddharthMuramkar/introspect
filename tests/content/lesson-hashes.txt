@@ -1,3 +1,6 @@
+619a9391695a77f1f0470a753c6378e1c329918ab48db1a4b20c7fa05889cd97  content/courses/ccar-p/lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml
+40abd9cf48db2da038ce3fd2a8290d3c78c1ea47a057e182fc2f73a795b6f3bb  content/courses/ccar-p/lessons/ccarp-test-before-launch/ccarp-compare-two-versions.yaml
+c26e4c1cd1f8da3663d43e83be893b66ff1facf4ad0fa3cdcb871281a259c7a3  content/courses/ccar-p/lessons/ccarp-test-before-launch/ccarp-test-what-matters.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
