@@ -1,0 +1,64 @@
+asset_id: ccdvp_alert_good_chat_check
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "One day of a hotel chat"
+check_id: chk_ccdvp_alert_good_chat
+check_kind: single_choice
+covers_beat_id: beat_1_good_chat
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are invented. Bad for the guest: 1 server error, 8 refusals and 12 cut-off answers, so
+  21 of 1,000, and 979 good chats are 97.9%. Without an HTTP error: 99.9%. The 40 true answers that
+  the hotel is full are good chats. Before the learner answers, ask about one line at a time: what
+  did this guest read? Don't say which lines are bad.
+prompt_markdown: >-
+  A hotel chain has a chat for its guests. Here are yesterday's 1,000 chats (example numbers). The
+  team wants one number that shows if the guests got what they came for. Which lines are bad, and
+  what is the share of good chats?
+code_language: text
+code_snippet: |
+  A      1   HTTP 500
+  B      8   HTTP 200, stop reason "refusal"
+  C     12   HTTP 200, stop reason "max_tokens"
+  D     40   HTTP 200, stop reason "end_turn": "We're full that night."
+  E    939   HTTP 200, stop reason "end_turn": all other answers
+options:
+  - option_id: opt_k4w8n2
+    label: "A is bad: 99.9%"
+  - option_id: opt_r7c3v9
+    label: "A to D are bad: 93.9%"
+  - option_id: opt_m2x6h5
+    label: "A to C are bad: 97.9%"
+  - option_id: opt_t9p5j3
+    label: "A and C are bad: 98.7%"
+server_only:
+  correct_option_ids:
+    - opt_m2x6h5
+  per_option_rationales:
+    opt_k4w8n2: "This is what the server sees. But 20 more guests got no answer or half an answer, and each time the status was 200."
+    opt_r7c3v9: "The guests in line D got a complete and true answer. A \"no\" is an answer too. If you count it as bad, your number falls whenever the hotel is full, and you look for a fault that isn't there."
+    opt_m2x6h5: "These 21 guests got no complete answer, so 979 of 1,000 chats were good. The server noticed just one of the 21."
+    opt_t9p5j3: "You found the cut-off answers. But a refusal leaves the guest without a complete answer too. There may be a good reason for it, but the guest doesn't have what they came for."
+  explanation_summary: >
+    The HTTP error rate says 99.9%, and the guests say 97.9%. This number doesn't show everything: a
+    complete answer can be late, wrong or too expensive. So watch three more numbers next to it: the
+    wait for the first words, the quality of some answers that you check, and the cost of a finished
+    chat.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#best-practices"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/handling-stop-reasons#quick-reference"
+      scope_constraint: standard

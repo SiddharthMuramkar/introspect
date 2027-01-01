@@ -1,0 +1,252 @@
+lesson_id: ccdvp-alert-on-what-users-feel
+topic_id: ccdvp-monitoring
+title: "Service goals and alerts: SLI, SLO, error budget, burn rate and unusual usage"
+learner_title: "Set an alert that rings for the right thing"
+slug: ccdvp-alert-on-what-users-feel
+display_order: 2
+is_lab: false
+learning_goal: >
+  Say what a good chat is for the user, set a goal and the misses it allows, choose which problems
+  wake somebody and which become a ticket, and split a bill until it shows who caused a rise.
+summary: >
+  A server can look healthy while users get no answer. Covers the share of good chats, a goal with
+  allowed misses, a fast and a slow alert, and a bill that is split by key and by kind of token.
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/spend-limits-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_alert_good_chat_check
+  - ccdvp_alert_goal_walk
+  - ccdvp_alert_page_or_ticket_lab
+  - ccdvp_alert_split_bill_lab
+
+quiz_asset_ids:
+  - ccdvp_alert_quiz_1
+  - ccdvp_alert_quiz_2
+  - ccdvp_alert_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_good_chat
+    title: "The SLI: the share of chats that gave the user a complete answer"
+    target_concept: >
+      A service level indicator (SLI) is the number that shows if users got what they came for:
+      good requests divided by all requests. The team writes down what good means from the user's
+      side. A refusal and an answer that is cut off at max_tokens both come back with HTTP status
+      200, so the HTTP error rate leaves them out, and the SLI has to count them as bad. A true
+      "no" is a good answer. Next to this number, watch the wait for the first words, with the
+      slowest 5% and not just the average, the quality of a sample of answers, and the cost of a
+      finished task.
+    exam_traps:
+      - "Using the HTTP error rate as the only health number of an app that calls Claude"
+      - "Leaving refusals out because the API call succeeded"
+      - "Counting a true answer as bad because the user hoped for another one"
+      - "Watching only the average wait, which hides the slowest users"
+    check_goal: >
+      Learner sorts five kinds of finished chats into good and bad for the guest and picks the
+      share that follows. Don't say which lines are bad before they answer.
+    asset_ids:
+      - ccdvp_alert_good_chat_check
+    pinned_source_refs:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#best-practices"
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/handling-stop-reasons#stop-reasons-versus-errors"
+    learner:
+      title: "Say what a good chat is"
+      explain: |
+        An alert needs a number. Your server has one already: it counts status codes. But a hotel guest never sees a status code. The guest asks a question and wants a complete answer soon.
+
+        So write down what a good chat is for the guest. Then divide the good chats by all chats. The exam calls this number an **SLI** (service level indicator): it shows if users got what they came for.
+
+        Waiting counts too, and an average hides the guests who wait longest. If 95 guests wait one second and 5 guests wait 30 seconds, the average is below three seconds. So look at the slowest 5% as well.
+      try_it: "Read yesterday's five lines. Decide which ones were bad for the guest. Then pick the share of good chats."
+      opener: "Yesterday's chats ended in five different ways. Which of these guests got what they came for?"
+      starters:
+        - "What is a good result when Claude does a job instead of answering?"
+        - "How do I measure the wait for the first words?"
+        - "Which other numbers should I watch next to this one?"
+
+  - beat_id: beat_2_goal_and_misses
+    title: "The SLO and the error budget: a goal, and the misses it allows"
+    target_concept: >
+      A service level objective (SLO) is the goal for the SLI. It names the traffic, the share and
+      the period. The misses that the goal allows are the error budget. Choose the goal from what
+      users need, not from today's level and not at 100%. Traffic with another need, such as a
+      report that is written at night, gets a goal of its own. When the error budget is almost used
+      up, fixes go out and new features wait. An SLA is a promise in a contract with a penalty, and
+      it's lower than the SLO.
+    exam_traps:
+      - "Choosing 100%, which leaves no room for any change"
+      - "Copying today's level as the goal, which also keeps today's faults"
+      - "One goal for live chats and for jobs that nobody waits for"
+      - "Changing the goal when the allowed misses run out"
+    check_goal: >
+      Learner chooses a goal for the live chat, decides how a nightly job is counted, and decides
+      what happens when 500 of 560 allowed misses are gone. Don't name a choice before they pick.
+    asset_ids:
+      - ccdvp_alert_goal_walk
+    pinned_source_refs:
+      - "platform/develop-tests#define-your-success-criteria"
+    learner:
+      title: "Set a goal and the misses you allow"
+      explain: |
+        A number alone doesn't tell you when to worry. You also need a goal. A full goal names three things: which requests count, the share that must be good, and the period.
+
+        A library's search page can have this goal: 95 of 100 searches show results within two seconds, over 30 days. The exam calls it an **SLO** (service level objective). With 10,000 searches in 30 days, 500 may be too slow. These allowed misses are the **error budget**.
+
+        A contract can hold a number too, with a penalty if you miss it. It's called an SLA. Promise less there than your own goal, so that your alert comes before the penalty.
+      try_it: "Make three decisions for the hotel. After each one, read what the team does next."
+      opener: "The hotel needs a goal for its chat. Which number would you ask for before you choose one?"
+      starters:
+        - "Who should set the goal, developers or managers?"
+        - "How long should the period be?"
+        - "How is an SLO different from an SLA?"
+
+  - beat_id: beat_3_page_or_ticket
+    title: "Burn rate: a fast rule wakes somebody, a slow rule writes a ticket"
+    target_concept: >
+      The burn rate says how fast the error budget is used up. At a burn rate of 1, it lasts
+      exactly for the period. A very high burn rate within one hour needs a person now, which the
+      exam calls a page. A burn rate a little above 1 over three days needs a ticket. One bad chat
+      needs neither. Both rules watch the same SLI over different times. An alert for each bad chat
+      makes people stop listening. The numbers in the lab follow the usual advice for alerts on
+      burn rates: about 14 within one hour for a page, 1 over three days for a ticket.
+    exam_traps:
+      - "An alert for each single failure, which people soon ignore"
+      - "Just a fast rule, which never sees a slow decline"
+      - "Just a ticket, which nobody reads while the chat is broken"
+      - "An alert on HTTP errors, which stays silent for cut-off answers and refusals"
+    check_goal: >
+      Learner finds the two rules that let people sleep through one refusal, wake somebody for a
+      broken evening and write a ticket for a slow decline. Don't name the rules before they run it.
+    asset_ids:
+      - ccdvp_alert_page_or_ticket_lab
+    pinned_source_refs:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#best-practices"
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/handling-stop-reasons#stop-reasons-versus-errors"
+    learner:
+      title: "Wake somebody, or write a ticket"
+      explain: |
+        Next, connect the goal to an alert. An alert can do two things. It can wake somebody right now: the exam says **page**. Or it can write a ticket that somebody reads on the next working day.
+
+        To choose, look at how fast the allowed misses are used up. This speed is the **burn rate**. The hotel has 1,000 chats a day and allows 560 bad ones in 28 days. That's 20 a day.
+
+        - **20 bad chats a day:** the burn rate is 1. The 560 last exactly 28 days.
+        - **40 a day:** the burn rate is 2. They last 14 days.
+
+        On a normal day, about 4 chats go bad.
+      try_it: "Make a guess and click Run. Then change the two rules until all three cases go right."
+      opener: "Three things happen in the hotel's chat. For which of them would you get up at night?"
+      starters:
+        - "How do I choose the numbers for my own app?"
+        - "What should the message of an alert say?"
+        - "What is the burn rate when nothing goes wrong?"
+
+  - beat_id: beat_4_split_the_bill
+    title: "Split a cost rise by key, requests and kinds of tokens"
+    target_concept: >
+      A total hides its causes. Split it by feature or by API key, show the number of requests by
+      hour next to the cost of one request, add the kinds of tokens, and compare each part with its
+      own past. More requests at the same cost mean more users. The same requests at a higher cost
+      with cache writes in place of cache reads mean a broken cache. Many requests at an odd hour on
+      one key can mean a leaked key (anomalous usage): disable or delete it first. The Usage and
+      Cost Analytics API (beta) can group by API key, model and hour, and its cost endpoint by
+      token type. It doesn't know an app's features unless each has its own key or workspace. An
+      alert warns. A spend limit in the Claude Console stops requests with HTTP 400. The separate
+      Spend Limits API is for members of a Claude Enterprise organization, not for API keys.
+    exam_traps:
+      - "Reading just the total, or the part that grew most"
+      - "Splitting by feature when a leaked key uses the same feature as everybody else"
+      - "Calling more expensive requests a broken cache without looking at the kinds of tokens"
+      - "Expecting an alert to stop the spending"
+    check_goal: >
+      Learner finds the chart that shows the cause of a campaign, a broken cache and a leaked key.
+      Don't name the split or the numbers before they run it.
+    asset_ids:
+      - ccdvp_alert_split_bill_lab
+    pinned_source_refs:
+      - "platform/rate-limits#setting-your-own-spend-limit"
+      - "platform/usage-cost-analytics-api#overview"
+      - "platform/usage-cost-analytics-api#data-freshness"
+      - "platform/api-keys#keep-a-key-safe"
+    learner:
+      title: "Split the bill to see who caused the rise"
+      explain: |
+        This month, the bill is twice as high. One total can hide very different causes: more visitors, more expensive requests, or a stranger with your key. When a key or a customer uses far more than usual, the exam says **anomalous usage**.
+
+        So split the bill and look at each part. Anthropic's usage report knows your API keys, but it doesn't know the features of your app. Your own log does, if each line names the feature.
+
+        An alert only warns you. A **spend limit** in the Claude Console stops new requests, also those of your customers. And if a key may have leaked, disable or delete it first.
+      try_it: "Make a guess and click Run. Then change the chart until it shows all three causes."
+      opener: "The bill is twice as high. Can you think of two very different reasons? How would you tell them apart?"
+      starters:
+        - "How fast does the usage report show new requests?"
+        - "How do I write the feature into my log?"
+        - "What does my app get back when a spend limit is reached?"
+
+checked_facts:
+  - id: bad_chats_come_with_200
+    wrong_belief: "If almost no request ends with an HTTP error, the users get good answers."
+    fact: "A refusal and an answer that is cut off at `max_tokens` both come back with HTTP status 200, so an HTTP error rate leaves them out, and you have to count them by their `stop_reason`."
+    sources:
+      - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      - "platform/refusals-and-fallback#best-practices"
+      - "platform/handling-stop-reasons#quick-reference"
+      - "platform/handling-stop-reasons#stop-reasons-versus-errors"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#best-practices"
+    steps:
+      - beat_1_good_chat
+      - beat_3_page_or_ticket
+  - id: goal_is_measurable_and_fits_users
+    wrong_belief: "\"The chat works well\" is a goal, and 100% is the best number for it."
+    fact: "Anthropic's guide asks for success criteria that are specific, measurable, achievable and relevant to what users need, so a goal names what is counted and a number that the app can really reach."
+    sources:
+      - "platform/develop-tests#define-your-success-criteria"
+    official_url: "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests#define-your-success-criteria"
+    steps:
+      - beat_2_goal_and_misses
+  - id: alert_warns_limit_stops
+    wrong_belief: "An alert on the bill stops the spending, and the usage report shows a leaked key within seconds."
+    fact: "An alert only warns, while a spend limit that you set in the Claude Console makes requests fail with HTTP 400 once it's reached; the usage report can show the API key behind a rise, usually within 4 hours, although it can take up to 24, and a key that may have leaked should be disabled or deleted."
+    sources:
+      - "platform/rate-limits#setting-your-own-spend-limit"
+      - "platform/usage-cost-analytics-api#overview"
+      - "platform/usage-cost-analytics-api#data-freshness"
+      - "platform/api-keys#keep-a-key-safe"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit"
+    steps:
+      - beat_4_split_the_bill

@@ -1,0 +1,53 @@
+asset_id: ccdvp_alert_quiz_1_twin
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "Twin 1: An appointment at the bike workshop"
+check_id: chk_ccdvp_alert_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_good_chat
+twin_of_asset_id: ccdvp_alert_quiz_1
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: the customer doesn't come for information but for a booking. So
+  the booking, the tempting wrong answer of the parent, is right here, and a complete text isn't
+  enough. Ask how the customers of last week could read a good answer and still have no appointment.
+prompt_markdown: >
+  A bike workshop has a chat that makes appointments. The customer picks a time, and Claude calls the
+  tool `book_repair`. Last week, 12 customers read, "Your appointment is on Monday at 9." But the tool
+  had failed, and the workshop knew nothing about them. Customers can give stars at the end of the
+  chat. The team wants to count the good chats. When is a chat good?
+options:
+  - option_id: opt_f8k3v6
+    label: "The appointment is in the workshop's calendar."
+  - option_id: opt_z5d9q4
+    label: "The customer reads a complete answer with a day and a time."
+  - option_id: opt_h2w7n5
+    label: "The answer ends with `end_turn` within five seconds."
+  - option_id: opt_c3m6x8
+    label: "The customer leaves four or five stars."
+server_only:
+  correct_option_ids:
+    - opt_f8k3v6
+  per_option_rationales:
+    opt_f8k3v6: "The customer came for an appointment, and this counts who has one. The 12 chats of last week are misses, as they should be."
+    opt_z5d9q4: "The 12 customers read exactly that, and nobody expected them on Monday. A nice text isn't the result here."
+    opt_h2w7n5: "The 12 wrong answers also ended with `end_turn`. It says that Claude finished its answer, not that the tool worked."
+    opt_c3m6x8: "The customers give stars right after the chat. At that moment, the 12 customers thought that everything was fine."
+  explanation_summary: >
+    The deciding fact is what the user came for. If it's information, a complete answer is the
+    result. If Claude should do something, look for the result in your own data, not in the text.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/develop-tests#define-your-success-criteria"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/handling-stop-reasons#quick-reference"
+      scope_constraint: standard

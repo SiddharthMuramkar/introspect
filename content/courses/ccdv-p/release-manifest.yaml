@@ -6,13 +6,13 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # Position 1: ccdvp-record-a-run
   #record-a-run# - lessons/ccdvp-monitoring/ccdvp-record-a-run.yaml
   # Position 2: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel# - lessons/ccdvp-monitoring/ccdvp-alert-on-what-users-feel.yaml
+  - lessons/ccdvp-monitoring/ccdvp-alert-on-what-users-feel.yaml
   # Position 3: ccdvp-find-the-pattern
   #find-the-pattern# - lessons/ccdvp-monitoring/ccdvp-find-the-pattern.yaml
   # END Topic 1: ccdvp-monitoring
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # Position 1: ccdvp-record-a-run
@@ -62,16 +62,16 @@ widget_assets: []
   #record-a-run# - assets/ccdvp-monitoring/ccdvp_record_quiz_2_twin.yaml
   #record-a-run# - assets/ccdvp-monitoring/ccdvp_record_quiz_3_twin.yaml
   # Position 2: ccdvp-alert-on-what-users-feel
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_good_chat_check.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_goal_walk.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_page_or_ticket_lab.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_split_bill_lab.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_quiz_1.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_quiz_2.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_quiz_3.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_quiz_1_twin.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_quiz_2_twin.yaml
-  #alert-on-what-users-feel# - assets/ccdvp-monitoring/ccdvp_alert_quiz_3_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_good_chat_check.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_goal_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_page_or_ticket_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_split_bill_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_1.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_2.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_3.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_1_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_2_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_alert_quiz_3_twin.yaml
   # Position 3: ccdvp-find-the-pattern
   #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_runs_to_keep_walk.yaml
   #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_failure_rate_lab.yaml

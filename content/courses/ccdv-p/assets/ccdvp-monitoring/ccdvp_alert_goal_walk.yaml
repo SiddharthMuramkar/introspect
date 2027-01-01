@@ -1,0 +1,125 @@
+asset_id: ccdvp_alert_goal_walk
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: scenario_walkthrough
+title: "Three decisions about the hotel's goal"
+subtitle: "The numbers are examples. Decide, and see what happens next."
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: 20 calls of 1,000 chats is 2%, so the need of the hotel gives the goal of 98%. Today's
+  97.9% means 21 calls a day. Over 28 days, 98% of 28,000 chats allows 560 misses. Decision 2: the
+  summaries have other users and another deadline, so they get a goal of their own. Decision 3: 500
+  of 560 in 14 days is about 36 a day, 60 are left, and at 4 a day the month ends at 556. Don't name
+  a choice before the learner picks. Ask what the front desk or the managers need.
+stages:
+  - stage_id: stage_live_goal
+    beat_id: beat_2_goal_and_misses
+    title: "Decision 1: The goal for the live chat"
+    prompt_markdown: >
+      The hotel chat has 1,000 chats a day. Just 0.1% of them end with an HTTP error. But with
+      refusals and cut-off answers, 97.9% are good. After a bad chat, the guest phones the front
+      desk. The front desk can take 20 more calls a day. Which goal does the team set?
+    choices:
+      - choice_id: all_chats
+        label: "100% of the guest chats are good, over 28 days"
+        consequence_markdown: >
+          On the first morning, one refusal breaks the goal. It stays broken all month, so soon
+          nobody looks at it. And nobody dares to change the prompt, because **each change can cause
+          a miss**.
+        tradeoff_note: "A goal without room for mistakes stops the work on the app too."
+        risk_level: high
+        next_stage_id: stage_night_job
+      - choice_id: front_desk
+        label: "98% of the guest chats are good, over 28 days"
+        consequence_markdown: >
+          Out of 1,000 chats a day, 20 may go wrong, and the front desk can take those calls. In 28
+          days, that makes **560 allowed misses**. Today's 97.9% is just below the goal, so next
+          month the team works on the cut-off answers.
+        tradeoff_note: "The goal comes from what the hotel can handle, not from a nice number."
+        risk_level: low
+        next_stage_id: stage_night_job
+      - choice_id: as_today
+        label: "97.9% of the guest chats are good, over 28 days"
+        consequence_markdown: >
+          Next month, 21 chats a day go wrong, and the dashboard is green. The front desk can't take
+          all those calls, so guests wait on the phone. **A goal that copies today's level also keeps
+          today's faults.**
+        tradeoff_note: "You reach this goal without any work, and it tells you nothing."
+        risk_level: medium
+        next_stage_id: stage_night_job
+
+  - stage_id: stage_night_job
+    beat_id: beat_2_goal_and_misses
+    title: "Decision 2: A job at night"
+    prompt_markdown: >
+      Each night at 2:00, Claude also writes 30 summaries of the day's chats, one for each hotel. The
+      managers read them at 8:00. If a summary fails, the program writes it once more at 3:00. How
+      does the team count the summaries?
+    choices:
+      - choice_id: no_goal
+        label: "They get no goal, because no guest ever sees them"
+        consequence_markdown: >
+          Next month, the summaries are missing for five days, and no number shows it. **The team
+          hears about it from an angry manager.** The managers are users too.
+        tradeoff_note: "Less to watch, but somebody else finds the fault first."
+        risk_level: high
+        next_stage_id: stage_room_gone
+      - choice_id: same_goal
+        label: "They count together with the guest chats, under the goal of 98%"
+        consequence_markdown: >
+          One night, 25 summaries fail at 2:00 and work at 3:00. At 8:00, every manager has one. But
+          the goal counts 25 misses, **more than the guest chat may have in a whole day**.
+        tradeoff_note: "One number for two kinds of users fits neither of them."
+        risk_level: medium
+        next_stage_id: stage_room_gone
+      - choice_id: own_goal
+        label: "They get their own goal: 98% are ready at 8:00, over 28 days"
+        consequence_markdown: >
+          One night, 25 summaries fail at 2:00 and work at 3:00. At 8:00, all 30 are there, so **no
+          miss is counted**. The goal asks what the managers need, and the other goal stays a number
+          about guests.
+        tradeoff_note: "Two goals are more work, but each one names its users and its deadline."
+        risk_level: low
+        next_stage_id: stage_room_gone
+
+  - stage_id: stage_room_gone
+    beat_id: beat_2_goal_and_misses
+    title: "Decision 3: 500 of 560 are gone"
+    prompt_markdown: >
+      Some months later, about 4 chats a day go bad. Then a new prompt goes live. It makes the
+      answers longer, and many of them are cut off. No HTTP error shows it. After two of the four
+      weeks, 500 of the 560 allowed misses are used up. Tomorrow, online check-in should go live in
+      the same chat. What does the team do?
+    choices:
+      - choice_id: hold_feature
+        label: "Hold the check-in, and bring the old prompt back first"
+        consequence_markdown: >
+          About 4 chats a day go bad, as before. **The month ends at 556 of 560, so the goal just
+          holds.** Check-in goes live next month, with new room for its own mistakes.
+        tradeoff_note: "The new feature is late. In return, the guests get complete answers today."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: ship_anyway
+        label: "Let the check-in go live, because two weeks are left"
+        consequence_markdown: >
+          The chat has lost about 36 chats a day, and just 60 misses are left. **Two days later, the
+          goal is broken.** And with two new things in the chat, it's harder to find the cause of a
+          bad answer.
+        tradeoff_note: "Time is left, but no room for mistakes."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: lower_goal
+        label: "Change the goal to 96%, so that the check-in has enough room"
+        consequence_markdown: >
+          The dashboard is green at once. But the front desk gets about 36 calls a day, and it can
+          take 20. **The number changed, and the guests still read half answers.**
+        tradeoff_note: "Change a goal when the users' needs change, not when you miss it."
+        risk_level: high
+        next_stage_id: null

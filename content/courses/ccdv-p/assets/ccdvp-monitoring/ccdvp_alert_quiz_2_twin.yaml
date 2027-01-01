@@ -1,0 +1,54 @@
+asset_id: ccdvp_alert_quiz_2_twin
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: concept_check
+title: "Twin 2: Bad recipes at 2:00 at night"
+check_id: chk_ccdvp_alert_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_page_or_ticket
+twin_of_asset_id: ccdvp_alert_quiz_2
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The same decision as in the parent quiz, but for a real night and without the rules. 1,400 in 28
+  days is 50 a day. At 100 a day, the burn rate is 2. After three days, 1,100 misses are left, and
+  they last 11 more days. So it's work for the day, not for the night. Waking somebody is the tempting
+  wrong answer. Ask how long the rest of the allowed misses lasts.
+prompt_markdown: >
+  A cooking website has a chat that answers 5,000 questions a day. Its goal allows 1,400 bad answers
+  in 28 days. This period began three days ago, and since then 100 answers a day have been bad, spread
+  evenly over day and night. It's 2:00 at night. The developers start at 8:00. What should the alert
+  do?
+options:
+  - option_id: opt_n9c4r7
+    label: "Wake a developer now"
+  - option_id: opt_j6x2t5
+    label: "Write a ticket for the morning"
+  - option_id: opt_w3g8b4
+    label: "Wait until the 28 days are over"
+  - option_id: opt_v7p5k9
+    label: "Allow 2,800 bad answers instead"
+server_only:
+  correct_option_ids:
+    - opt_j6x2t5
+  per_option_rationales:
+    opt_n9c4r7: "100 a day is twice the speed that the goal allows, so it's a real problem. But 1,100 misses are left for 11 days. Six more hours change little."
+    opt_j6x2t5: "The burn rate is 2: too high, but slow. The 1,100 misses that are left last 11 days, so a developer can look for the cause after 8:00."
+    opt_w3g8b4: "At this speed, all 1,400 misses are used up after 14 days. Somebody has to act long before the period ends."
+    opt_v7p5k9: "Then the dashboard is green, and 100 people a day get a bad answer. The goal should follow what users need."
+  explanation_summary: >
+    Work out how long the allowed misses last. If they last for days, a ticket is enough. If they are
+    gone within hours, somebody has to get up.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/develop-tests#define-your-success-criteria"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#best-practices"
+      scope_constraint: standard
