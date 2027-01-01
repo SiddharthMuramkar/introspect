@@ -21,8 +21,8 @@ tutor_notes: >-
   somebody found the switch. Let the Learner add up the minutes.
 prompt_markdown: >-
   A theater's assistant sold seats for a cancelled show. It gets the list of shows from another
-  company, and that list was wrong. The theater had released nothing that day. Which two of these
-  fixes would have helped most in this incident?
+  company, and that list was wrong. The theater had released nothing that day. Which two fixes
+  close the gaps in this timeline?
 code_language: text
 code_snippet: |
   14:00  The list of shows comes in with a mistake

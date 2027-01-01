@@ -22,7 +22,8 @@ tutor_notes: >-
 prompt_markdown: >-
   A theater's assistant sold seats for a cancelled show. A new line in the prompt was the cause, and
   the same line had already done this in March. Before the release, two people had gone through a
-  checklist and found nothing wrong. Which fix would have helped most?
+  checklist and found nothing wrong. Which fix closes the gap
+  that is still open?
 code_language: text
 code_snippet: |
   14:00  The release with the new line goes live
