@@ -20,12 +20,15 @@ tutor_notes: >
   wrong with the first check, $10 + $20 = $30 and 6 wrong with the second. Hard tickets through the
   cascade, tenth of the price: $10 + $47.50 = $57.50 and 475 + 14 = 489 wrong, or $10 + $95 = $105
   and about 29 wrong. At half the price, each group costs $40 more. Sorting by topic costs nothing
-  here, because customers pick the topic in a form. Before the first run, don't say how often the
-  small model fails, what the checks find or which way fits the hard tickets. The docs say: test
-  lower effort on one model before you add a second one.
+  here, because customers pick the topic in a form. Before the first run, don't say how many
+  hard tickets the small model gets wrong, what the checks find or which way fits the hard tickets.
+  In real life, the cheapest model often makes more mistakes than a more expensive one. The docs say:
+  test lower effort on one model before you add a second one. The numbers in the last note are for
+  Claude Opus 5.5 on a part of SWE-bench Pro: 95.3% of the tasks solved at high effort, 87.4% at low
+  effort.
 lab:
   form: guess_and_run
-  goal: "A telephone company gets 1,000 easy and 1,000 hard support tickets a night. The big model alone costs $100 and gets 30 wrong in each group. Reach all three goals for less money. The numbers are made up."
+  goal: "A telephone company gets 1,000 easy and 1,000 hard support tickets a night. Each answer fills in fields, such as the order number and the price. The big model alone costs $100 and gets 30 wrong in each group. Both small models get 200 easy tickets wrong, and far more of the hard ones. Reach all three goals for less money."
   controls:
     - type: options
       id: small_model
@@ -39,11 +42,11 @@ lab:
       label: "Check in code after the small model's try"
       start: fields_filled
       options:
-        - { id: fields_filled, label: "Is every field filled in?" }
-        - { id: order_data, label: "Does it match the order data?" }
+        - { id: fields_filled, label: "Are all fields filled in?" }
+        - { id: order_data, label: "Do all fields match the order data?" }
     - type: options
       id: hard_route
-      label: "Way of the hard tickets"
+      label: "Where the hard tickets go"
       start: cascade
       options:
         - { id: cascade, label: "Small model first, like the easy ones" }
@@ -110,7 +113,7 @@ lab:
     - when: { small_model: tenth, answer_check: order_data, hard_route: big_model }
       line: "3 of 3 goals. It costs $130 instead of $200, with 36 wrong answers instead of 60."
       why: "The easy tickets run through a cascade: few first tries fail, and the check finds them. The hard tickets are routed, because most first tries would fail."
-      note: "Before you build this, test the big model alone with less effort. In one of Anthropic's tests, low effort with failed tasks run again at high effort cost about $0.17 per task. High effort for all tasks cost $0.29."
+      note: "Before you build this, test the big model alone with less effort. In one of Anthropic's tests, high effort solved 95% of the tasks for $0.29 per task, and low effort solved 87% for $0.11."
     - when: { small_model: half, answer_check: fields_filled, hard_route: cascade }
       line: "0 of 3 goals. It costs $157.50 instead of $200, and 592 wrong answers went out."
       why: "At half the price, the first tries alone cost $50 per group. And a wrong price in a filled-in field passes this check."

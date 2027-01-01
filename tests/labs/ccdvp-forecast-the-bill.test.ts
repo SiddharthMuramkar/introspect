@@ -127,15 +127,24 @@ describe("Step 2: forecast next month (16 combinations)", () => {
 
   // Of the input that isn't read from the cache, 80% is written and 20% is normal input.
   const REST = 0.8 * PRICE.write5m + 0.2 * PRICE.input;
-  function bill(s: Settings): number {
+  function question(s: Settings): number {
     const share = SHARE[s.cache_share];
     const input = 30_000 * COUNT[s.token_count];
-    const question =
+    return (
       (input * (share * PRICE.read + (1 - share) * REST) +
         1_000 * PRICE.output) /
-      M;
-    return VOLUME[s.volume] * question * TRIES[s.second_tries];
+      M
+    );
   }
+  const bill = (s: Settings) =>
+    VOLUME[s.volume] * question(s) * TRIES[s.second_tries];
+  /** The sum as the learner reads it: tasks, second tries and the cost of one question. */
+  const shownSum = (s: Settings) =>
+    [
+      VOLUME[s.volume].toLocaleString("en-US"),
+      ...(s.second_tries === "included" ? ["1.1"] : []),
+      `$${Number(question(s).toFixed(6))}`,
+    ].join(" × ");
 
   const all: Settings[] = [];
   for (const volume of Object.keys(VOLUME) as Array<Settings["volume"]>)
@@ -177,7 +186,7 @@ describe("Step 2: forecast next month (16 combinations)", () => {
       const key = Object.values(settings).join("|");
       const result = run(BILL_LAB, settings, "fewer_reads");
       expect(result.line, key).toBe(
-        `Forecast: ${whole(bill(settings))}. Real bill: ${whole(bill(REAL))}.`,
+        `Forecast: ${shownSum(settings)} = ${whole(bill(settings))}. Real bill: ${whole(bill(REAL))}.`,
       );
       const gaps = KEYS.filter((k) => settings[k] !== REAL[k]);
       for (const k of KEYS) {
@@ -207,7 +216,15 @@ describe("Step 2: forecast next month (16 combinations)", () => {
     expect(goals).toEqual([REAL]);
   });
 
-  it("asks for a good case and a bad case next to the win", () => {
+  it("states the tokens of one question, so that each sum can be checked", () => {
+    const { goal } = open(BILL_LAB).screen;
+    expect(goal).toContain("30,000 input tokens");
+    expect(goal).toContain(
+      `1,000 output tokens for ${cents((1_000 * PRICE.output) / M)}`,
+    );
+  });
+
+  it("asks for a good case, a bad case and the biggest saving next to the win", () => {
     const win = run(BILL_LAB, REAL, "fewer_reads");
     const good = bill({
       ...REAL,
@@ -216,6 +233,7 @@ describe("Step 2: forecast next month (16 combinations)", () => {
     });
     expect(win.note).toContain(whole(good));
     expect(win.note).toContain(whole(bill(REAL)));
+    expect(win.why).toContain(whole(bill({ ...REAL, cache_share: "steady" })));
   });
 });
 
@@ -334,10 +352,10 @@ describe("Step 4: three decisions, each with its sum", () => {
     const write = (10_000 * PRICE.write5m) / M;
     const readCost = (10_000 * PRICE.read) / M;
     expect(choice(0, "workspace_each")).toContain(cents(30 * write));
-    expect(choice(0, "same_text_everywhere")).toContain(cents(30 * write));
-    expect(choice(0, "one_workspace")).toContain(
-      `about ${cents(write + 29 * readCost)}`,
-    );
+    for (const id of ["one_workspace", "key_each"])
+      expect(choice(0, id), id).toContain(
+        `about ${cents(write + 29 * readCost)}`,
+      );
   });
 
   it("a question every 20 minutes: five minutes, one hour or no cache", () => {
@@ -372,30 +390,83 @@ describe("Step 4: three decisions, each with its sum", () => {
     expect(batch(0.94)).toBeLessThan(today);
     expect(batch(0.925)).toBeGreaterThan(today);
     expect(choice(2, "trial_batch")).toContain("93%");
+    // With one-hour writes, the batch needs about 96%.
+    const longer = (share: number) =>
+      batch(share) +
+      (0.5 * 1_000 * 50_000 * (1 - share) * (PRICE.write1h - PRICE.write5m)) /
+        M;
+    expect(longer(0.955)).toBeGreaterThan(today);
+    expect(longer(0.96)).toBeLessThan(today);
   });
 });
 
 describe("Quiz and recall twins", () => {
+  const check = (assetId: string) => read(assetId) as Check;
   const correct = (assetId: string) => {
-    const check = read(assetId) as Check;
-    const ids = check.server_only!.correct_option_ids;
-    return check
-      .options!.filter((option) => ids.includes(option.option_id))
+    const { options, server_only } = check(assetId);
+    return options!
+      .filter((o) => server_only!.correct_option_ids.includes(o.option_id))
       .map((option) => option.label);
   };
 
-  it("turns each tempting wrong answer into the right one", () => {
-    // Quiz 1: more questions. Twin: the number of questions is what changes.
-    expect(correct("ccdvp_forecast_quiz_1")).toHaveLength(2);
-    expect(correct("ccdvp_forecast_quiz_1").join()).not.toMatch(/questions/);
-    expect(correct("ccdvp_forecast_quiz_1_twin")).toEqual([
-      "The number of questions that customers send in a month",
-    ]);
-    // Quiz 2: less effort was tested and failed. Twin: nobody has tested it, and no check exists.
-    expect(correct("ccdvp_forecast_quiz_2")[0]).toMatch(/small model/);
-    expect(correct("ccdvp_forecast_quiz_2_twin")[0]).toMatch(/less effort/);
-    // Quiz 3: two hours pass in each workspace. Twin: 25 minutes.
-    expect(correct("ccdvp_forecast_quiz_3")[0]).toMatch(/one workspace/);
-    expect(correct("ccdvp_forecast_quiz_3_twin")[0]).toMatch(/one hour/);
+  it("asks with the same kinds of choices in a quiz question and its twin", () => {
+    const sorted = (assetId: string) =>
+      check(assetId)
+        .options!.map((option) => option.label)
+        .sort();
+    expect(sorted("ccdvp_forecast_quiz_1_twin")).toEqual(
+      sorted("ccdvp_forecast_quiz_1"),
+    );
+    expect(
+      sorted("ccdvp_forecast_quiz_3_twin").map((label) =>
+        label.replace("office", "dentist"),
+      ),
+    ).toEqual(sorted("ccdvp_forecast_quiz_3"));
   });
+
+  it("turns the facts around, so that the answer of the quiz is wrong in the twin", () => {
+    // Quiz 1: a new first line and a new check. Twin: a new model.
+    expect(correct("ccdvp_forecast_quiz_1")).toEqual([
+      "How much of the input is read from the cache",
+      "How many answers need a second try",
+    ]);
+    expect(correct("ccdvp_forecast_quiz_1_twin")).toEqual([
+      "How many input tokens one question has",
+    ]);
+    // Quiz 2: the small model is good at one kind of notes. Twin: it's weak on all letters.
+    expect(correct("ccdvp_forecast_quiz_2")[0]).toMatch(/printed/);
+    expect(correct("ccdvp_forecast_quiz_2_twin")[0]).toMatch(/less effort/);
+  });
+
+  it.each([
+    { assetId: "ccdvp_forecast_quiz_3", alone: 120, together: 3, latest: 4 },
+    {
+      assetId: "ccdvp_forecast_quiz_3_twin",
+      alone: 300,
+      together: 20,
+      latest: 20,
+    },
+  ])(
+    "$assetId: the stored answer is the cheapest of the four",
+    ({ assetId, alone, together, latest }) => {
+      const customers = alone / together;
+      expect(check(assetId).prompt_markdown).toContain(
+        customers === 40 ? "40 dentists" : "15 tax offices",
+      );
+      // What 100 questions pay for the start, in units of the normal input price.
+      const cost = (label: string) => {
+        const shared = label.startsWith("One workspace");
+        const hour = label.endsWith("one hour");
+        const write = (hour ? PRICE.write1h : PRICE.write5m) / PRICE.input;
+        const alive = (shared ? latest : alone) < (hour ? 60 : 5);
+        return alive
+          ? write + (99 * PRICE.read) / PRICE.input
+          : 100 * write;
+      };
+      const labels = check(assetId).options!.map((option) => option.label);
+      const cheapest = [...labels].sort((a, b) => cost(a) - cost(b))[0];
+      expect(correct(assetId)).toEqual([cheapest]);
+      expect(new Set(labels).size).toBe(4);
+    },
+  );
 });

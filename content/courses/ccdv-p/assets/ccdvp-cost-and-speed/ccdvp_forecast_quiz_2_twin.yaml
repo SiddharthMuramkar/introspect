@@ -13,34 +13,36 @@ source_refs:
     ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
 tutor_notes: >
-  Flipped facts from the parent quiz: no check finds the mistakes, and nobody has tested a lower
-  effort yet. So lower effort on the big model, the tempting wrong answer of the parent, is right
-  here.
+  Flipped facts from the parent quiz: the small model is equally weak on all letters, so sorting
+  doesn't help, and nobody has tested a lower effort yet. So lower effort on the big model, a
+  wrong choice of the parent, is right here. The cascade is tempting again and wrong again,
+  because no check finds the gaps.
 prompt_markdown: >
-  A law firm lets a big model write summaries of court letters, at high effort. It wants to pay
-  less. A small model leaves out an important point in 1 of 10 summaries, in short and in long
-  letters. Code can't find these gaps, and a person would have to read the whole letter. Nobody
-  has tested other effort levels yet. What should the firm try first?
+  A law firm lets a big model write summaries of court letters, at high effort, and wants to pay
+  less. In a test, a small model left out an important point in 1 of 10 summaries, in short
+  letters as often as in long ones. No check in code can find these gaps. Nobody has tested the
+  big model with less effort yet. What should the firm try first?
 options:
   - option_id: opt_w4j7d3
-    label: "Give each letter to the small model, and send very short summaries to the big one."
-  - option_id: opt_f8s2n6
-    label: "Keep the big model for each letter, and test less effort on some old letters."
-  - option_id: opt_m1x9g5
-    label: "Give each letter to the small model, and let it check each summary a second time."
+    label: "The small model writes each summary, and the big one repeats those that fail a check."
   - option_id: opt_t6c3q8
-    label: "Give short letters to the small model, and keep the big one for the long letters."
+    label: "The small model writes about the short letters, and the big one about the long letters."
+  - option_id: opt_m1x9g5
+    label: "Both models write each summary, and a lawyer looks at the letters where they differ."
+  - option_id: opt_f8s2n6
+    label: "The big model writes each summary, with less effort than it uses today."
 server_only:
   correct_option_ids:
     - opt_f8s2n6
   per_option_rationales:
-    opt_w4j7d3: "A summary can have a good length and still miss a deadline. This check finds short texts, not missing points."
-    opt_f8s2n6: "That's one changed setting. With old letters, the firm can compare the new summaries with good ones before anything changes for its lawyers."
-    opt_m1x9g5: "The small model can miss the same point twice. And nobody would see that the second look found nothing."
-    opt_t6c3q8: "The small model also leaves out points in short letters. So sorting by length lets these mistakes through."
+    opt_w4j7d3: "This needs a check that finds the gaps, and there is none. So 1 in 10 summaries would miss an important point, and nobody would see it."
+    opt_t6c3q8: "Sorting helps when the small model is good at one kind. But it leaves out points in short letters just as often."
+    opt_m1x9g5: "The firm would pay for both models. And two summaries of one letter are never quite the same, so the lawyer would look at almost all of them."
+    opt_f8s2n6: "That's one changed setting. The firm can test it on old letters and compare the new summaries with good ones, before anything changes for its lawyers."
   explanation_summary: >
-    The deciding fact is that nothing finds the small model's mistakes. Without a good check, a
-    cascade sends them out. So keep the model that works, and test less effort on it first.
+    The deciding facts are that the small model is weak on all letters and that nothing finds its
+    mistakes. So neither sorting nor a second try helps. Keep the model that works, and test less
+    effort on it first.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/optimizing-for-cost-and-intelligence#tune-effort"

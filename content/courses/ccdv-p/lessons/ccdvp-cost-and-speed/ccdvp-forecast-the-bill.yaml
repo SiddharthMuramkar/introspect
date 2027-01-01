@@ -58,11 +58,11 @@ teaching_beats:
   - beat_id: beat_1_biggest_line
     title: "The biggest line across several apps, and the change to try first"
     target_concept: >
-      Split the bill by app, model and kind of token. The cost report of the Usage and Cost API
-      groups cost by workspace, model and token type, but it doesn't know the tasks, so each app
-      has to count them. The cost of one finished task, tries included, times the number of tasks
-      is the cost of the app. Shrink the biggest product first. Caching and batches leave the
-      answers as they are; a smaller model has to pass a test first.
+      Split the bill by app, model and kind of token. The cost report of the Usage and Cost
+      Analytics API groups cost by workspace, API key, model and token type, but it doesn't know the
+      tasks, so each app has to count them. The cost of one finished task, tries included, times
+      the number of tasks is the cost of the app. Shrink the biggest product first. Caching and
+      batches leave the answers as they are; a smaller model has to pass a test first.
     exam_traps:
       - "Starting with the most expensive single task, or with the app that runs most often, without multiplying"
       - "Changing to a smaller model before a test shows that the answers stay good"
@@ -74,7 +74,7 @@ teaching_beats:
       explain: |
         Your company runs several apps with Claude, and the bill is too high. Where do you start?
 
-        Split the bill by app, by model and by kind of token. Anthropic's cost report can show the model and the kind of token. But it doesn't know what a task is in your app, so count the tasks yourself. Then multiply:
+        Split the bill by app, by model and by kind of token. Anthropic's cost report can do that if each app has its own workspace or API key. But it doesn't know what a task is in your app, so count the tasks yourself. Then multiply:
 
         ```
         cost of one finished task × tasks per month
@@ -98,7 +98,8 @@ teaching_beats:
       cache, second tries and the token count of the model all multiply each other. With long
       inputs, a lower cache share can move the sum more than growth. Claude 4.7 and later count
       about 30% more tokens for the same text than earlier models, depending on the text, so
-      count again on the model you plan to use.
+      count again on the model you plan to use. A new model also has its own prices, and its answers
+      can need more tokens too.
     exam_traps:
       - "Multiplying this month's bill by the growth and leaving everything else as it is"
       - "Using token counts from an older model to forecast the cost of a newer one"
@@ -121,7 +122,7 @@ teaching_beats:
 
         Next month won't be like this month, so write down what you assume. How many tasks will come? How much input is read from the cache? How many tasks need a second try?
 
-        A new model changes the sum too. Claude models since 4.7 count about 30% more tokens for the same text than older ones. The exact number depends on your text.
+        A new model has its own prices. And Claude models since 4.7 count about 30% more tokens for the same text than older ones. The exact number depends on your text.
       try_it: "Make a guess and click Run. Then change one setting at a time, and watch how much each line adds."
       opener: "This month's bill is known, and next month will be different. What would you ask the shop before you write down a number?"
       starters:
@@ -133,9 +134,9 @@ teaching_beats:
     title: "Model cascades and model routing, and when they pay"
     target_concept: >
       In a cascade, a small model tries first, a check looks at the result, and only failures go
-      to a bigger model. It pays when few first tries fail and the check finds the failures: each
-      failure costs two tries and twice the time, and each failure that the check misses goes out
-      to the customer. Routing sends each request to one fitting model from the start. Before
+      to a bigger model. It pays when the small model is much cheaper, few first tries fail and the
+      check finds the failures: each failure costs two tries and twice the time, and each failure
+      that the check misses goes out to the customer. Routing sends each request to one fitting model from the start. Before
       adding a second model, sweep effort on the first one, and consider re-running failures of
       the same model at higher effort.
     exam_traps:
@@ -157,7 +158,7 @@ teaching_beats:
 
         With **model routing**, your code sorts the tasks first. Each task then goes straight to the model that fits it.
 
-        Two numbers decide if a cascade is worth it: how often the small model is wrong, and how many of its mistakes the check finds.
+        Three numbers decide if a cascade is worth it: how cheap the small model is, how often it's wrong, and how many of its mistakes the check finds.
 
         Before you build either of them, test a lower effort on the model you have. That's one setting, not a second model.
       try_it: "Make a guess and click Run. Then change one setting at a time until all three goals are reached."

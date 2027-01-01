@@ -1,7 +1,7 @@
 asset_id: ccdvp_forecast_quiz_1_twin
 lesson_id: ccdvp-forecast-the-bill
 widget_kind: concept_check
-title: "Twin 1: Higher prices at an energy supplier"
+title: "Twin 1: A new model at an energy supplier"
 check_id: chk_ccdvp_forecast_quiz_1_twin
 check_kind: single_choice
 covers_beat_id: beat_2_forecast_from_tasks
@@ -10,42 +10,41 @@ task_statement_ids:
   - ccdvp-cost-architecture-at-scale
 source_refs:
   - ref_type: doc_slug
-    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    ref_value: "platform/token-counting"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/prompt-caching-overview"
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
 tutor_notes: >
-  Flipped facts from the parent quiz: the model stays, the prompt changes just once, and far more
-  questions come. So the number of questions, the tempting wrong choice of the parent, is right
-  here. One change of the prompt means a few new cache writes, then reads go on.
+  Flipped facts from the parent quiz: the prompt stays, nothing checks the answers, and the model
+  changes. So the input tokens, a wrong choice of the parent, are right here. The number of
+  questions is tempting again and wrong again.
 prompt_markdown: >
-  An energy supplier forecasts the cost of its chat. Next month its prices go up, so it expects
-  many more customers with questions. The model stays the same. On the first day of the month,
-  the team changes one line of the prompt. A test showed that answers fail as rarely as before.
-  Which number will change the forecast most?
+  An energy supplier forecasts the cost of its chat for next month. It moves from Claude Sonnet
+  4.6 to Claude Sonnet 5.6, and its sum already has the new prices. It expects as many questions
+  as this month. The prompt and the lifetime of the cache stay the same. The app never asks again
+  for an answer. Which number must the supplier measure again before it can trust the forecast?
 options:
-  - option_id: opt_x7d3m6
-    label: "The share of the input that Claude can read from the cache"
-  - option_id: opt_n2k9s4
-    label: "The number of input tokens in one question"
   - option_id: opt_g8w5j7
-    label: "The number of questions that customers send in a month"
+    label: "How many questions customers send in a month"
   - option_id: opt_e5r1p8
-    label: "The share of answers that need a second try"
+    label: "How many answers need a second try"
+  - option_id: opt_x7d3m6
+    label: "How much of the input is read from the cache"
+  - option_id: opt_n2k9s4
+    label: "How many input tokens one question has"
 server_only:
   correct_option_ids:
-    - opt_g8w5j7
+    - opt_n2k9s4
   per_option_rationales:
-    opt_x7d3m6: "One change means that the prompt is written to the cache again once. After that, the next questions read it as before."
-    opt_n2k9s4: "The same model counts tokens in the same way, and one changed line adds next to nothing."
-    opt_g8w5j7: "Each question costs about the same as before, and many more of them come. If the number doubles, the bill doubles."
-    opt_e5r1p8: "The test showed the same share as before. More second tries will come, but just because there are more questions."
+    opt_g8w5j7: "The supplier expects the same number. It's an assumption, so write it down. But the new model doesn't change how many customers ask."
+    opt_e5r1p8: "The app never asks again, so there are no second tries in this sum, with the old model or the new one."
+    opt_x7d3m6: "The prompt, the pace and the lifetime stay the same. The new model writes its own copy once, and then the same share is read as before."
+    opt_n2k9s4: "Sonnet 5.6 splits text into tokens in a newer way. The same text gives about 30% more tokens than on Sonnet 4.6, and the exact number depends on the text."
   explanation_summary: >
-    The deciding fact is what really changes. Here the model and the prompt stay almost the same,
-    so the cost of one question does too. The number of questions moves the bill. If the prompt
-    changed all day, the cache share would matter more.
+    The deciding fact is the one change that is planned: a new model. It counts the same text in
+    another way. So the old count gives a forecast that is too low, even with the right prices.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/optimizing-for-cost-and-intelligence#measure-on-your-own-workload"
+      ref_value: "platform/token-counting#supported-models"
       scope_constraint: standard

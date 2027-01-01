@@ -15,50 +15,53 @@ source_refs:
     ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
 tutor_notes: >
-  The shop and all its numbers are made up, also the share from the cache and the 15% more input tokens (the docs say about 30%
-  for the same text, depending on the text). The prices are the list prices of Claude Sonnet 5.6 on
-  1 January 2027: $2.00 normal input, $2.50 five-minute cache write, $0.10 cache read and $10.00
-  output for a million tokens. Of the input that isn't read from the cache, 80% is written to the
-  cache and 20% is normal input, so it costs $2.40 on average. One question has 30,000 input tokens
-  and 1,000 output tokens. At 90% from the cache it costs $0.0199, at 60% $0.0406. With 15% more
-  input tokens it costs $0.021385 and $0.04519. The real bill is 300,000 x $0.04519 x 1.1 =
-  $14,912.70. "That alone adds" means: this one line put right, the other settings as they are. The
-  changes multiply each other, so together they add more than the sum of the lines. The stock numbers
-  stand near the start of the prompt and change every minute or so, while a question comes about every
-  9 seconds. One change a day would cost almost nothing. Before the first run, don't say which change
-  moves the bill most.
+  The shop and all its numbers are made up, also the share from the cache and the 15% more input
+  tokens (the docs say about 30% for the same text, depending on the text). The prices are the list
+  prices of Claude Sonnet 5.6 on 1 January 2027: $2.00 normal input, $2.50 five-minute cache write,
+  $0.10 cache read and $10.00 output for a million tokens. Of the input that isn't read from the
+  cache, 80% is written to the cache and 20% is normal input, so it costs $2.40 on average. One
+  question has 30,000 input tokens and 1,000 output tokens. At 90% from the cache it costs $0.0199,
+  at 60% $0.0406. With 15% more input tokens it costs $0.021385 and $0.04519. The real bill is
+  300,000 x 1.1 x $0.04519 = $14,912.70. "That alone adds" means: this one line put right, the other
+  settings as they are. The changes multiply each other, so together they add more than the sum of
+  the lines. The stock numbers stand near the start of the prompt and change every minute or so,
+  while a question comes about every 9 seconds. One change a day would cost almost nothing. Two
+  simplifications: the lab uses the prices of Sonnet 5.6 in all sums, and a token costs less there
+  than on Sonnet 4.6, so a move to it can lower a real bill. And the output stays at 1,000 tokens
+  here, but on a new model the answers can need more tokens too, so measure them as well. Before the
+  first run, don't say which change moves the bill most.
 lab:
   form: guess_and_run
-  goal: "Next month, a shoe shop starts a campaign, puts live stock numbers into its prompt and moves from Claude Sonnet 4.6 to Sonnet 5.6. Find the forecast that matches the real bill. All sums use the prices of Sonnet 5.6 on 1 January 2027."
+  goal: "Next month, a shoe shop starts a campaign, puts live stock numbers into its prompt and moves from Claude Sonnet 4.6 to Sonnet 5.6. Find the forecast that matches the real bill. One question has 30,000 input tokens, counted on the old model, and 1,000 output tokens for $0.01."
   controls:
     - type: options
       id: volume
-      label: "Questions next month"
+      label: "Your forecast, at the prices of Sonnet 5.6 on 1 January 2027"
       start: this_month
       options:
-        - { id: this_month, label: "200,000, as this month" }
-        - { id: planned, label: "300,000, as planned" }
+        - { id: this_month, label: "200,000 questions, as this month" }
+        - { id: planned, label: "300,000 questions, as planned" }
     - type: options
       id: cache_share
-      label: "Input read from the cache"
+      joined: true
       start: steady
       options:
-        - { id: steady, label: "90%, as this month" }
-        - { id: drop, label: "60%, as in a bad month" }
+        - { id: steady, label: "90% from the cache, as this month" }
+        - { id: drop, label: "60% from the cache, as in a bad month" }
     - type: options
       id: second_tries
-      label: "Answers that the app asks for again"
+      joined: true
       start: left_out
       options:
-        - { id: left_out, label: "Leave them out" }
-        - { id: included, label: "Add 10%" }
+        - { id: left_out, label: "No second tries" }
+        - { id: included, label: "10% more for second tries" }
     - type: options
       id: token_count
-      label: "Tokens of one question"
+      joined: true
       start: old_count
       options:
-        - { id: old_count, label: "Counted on the old model" }
-        - { id: new_count, label: "Counted on the new model" }
+        - { id: old_count, label: "Input tokens counted on Sonnet 4.6" }
+        - { id: new_count, label: "Input tokens counted on Sonnet 5.6" }
   guess:
     label: "Which change will move the bill most?"
     options:
@@ -98,35 +101,35 @@ lab:
           text: "Customers asked 300,000 questions, as you planned."
     - id: cache_row
       title: "Input read from the cache"
-      detail: "From the cache, a million tokens cost $0.10. The rest costs $2.40 on average: 80% is written to the cache for $2.50, and 20% is normal input for $2.00."
+      detail: "A million tokens cost $0.10 from the cache, and the rest costs $2.40 on average."
       outcomes:
         - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $4,140."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $4,140."
         - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: new_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $4,761."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $4,761."
         - when: { volume: this_month, cache_share: steady, second_tries: included, token_count: old_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $4,554."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $4,554."
         - when: { volume: this_month, cache_share: steady, second_tries: included, token_count: new_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $5,237."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $5,237."
         - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $6,210."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $6,210."
         - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: new_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $7,142."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $7,142."
         - when: { volume: planned, cache_share: steady, second_tries: included, token_count: old_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $6,831."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $6,831."
         - when: { volume: planned, cache_share: steady, second_tries: included, token_count: new_count }
           right: false
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%. That alone adds $7,856."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. That alone adds $7,856."
         - when: { cache_share: drop }
           right: true
-          text: "Each time the stock numbers changed, the prompt was written to the cache again. Reads fell to 60%, and your forecast covers it."
+          text: "New stock numbers meant new cache writes, and reads fell to 60%. Your forecast covers it."
     - id: tries_row
       title: "Second tries"
       outcomes:
@@ -158,82 +161,82 @@ lab:
           right: true
           text: "1 in 10 answers failed a check, and the app asked again. Your forecast covers it."
     - id: tokens_row
-      title: "Tokens of one question"
+      title: "Input tokens of one question"
       outcomes:
         - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $297."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $297."
         - when: { volume: this_month, cache_share: steady, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $327."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $327."
         - when: { volume: this_month, cache_share: drop, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $918."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $918."
         - when: { volume: this_month, cache_share: drop, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $1,010."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $1,010."
         - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $446."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $446."
         - when: { volume: planned, cache_share: steady, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $490."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $490."
         - when: { volume: planned, cache_share: drop, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $1,377."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $1,377."
         - when: { volume: planned, cache_share: drop, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $1,515."
+          text: "The new model counted 15% more here, not the usual 30%. That alone adds $1,515."
         - when: { token_count: new_count }
           right: true
-          text: "The new model counted 15% more tokens for this shop's texts. Your forecast covers it."
+          text: "The new model counted 15% more here, not the usual 30%. Your forecast covers it."
   results:
     - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: old_count }
-      line: "Forecast: $3,980. Real bill: $14,913."
+      line: "Forecast: 200,000 × $0.0199 = $3,980. Real bill: $14,913."
       why: "The biggest gap is the cache, not the 100,000 extra questions. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: new_count }
-      line: "Forecast: $4,277. Real bill: $14,913."
+      line: "Forecast: 200,000 × $0.021385 = $4,277. Real bill: $14,913."
       why: "The biggest gap is the cache, not the 100,000 extra questions. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: steady, second_tries: included, token_count: old_count }
-      line: "Forecast: $4,378. Real bill: $14,913."
+      line: "Forecast: 200,000 × 1.1 × $0.0199 = $4,378. Real bill: $14,913."
       why: "The biggest gap is the cache, not the 100,000 extra questions. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: steady, second_tries: included, token_count: new_count }
-      line: "Forecast: $4,705. Real bill: $14,913."
+      line: "Forecast: 200,000 × 1.1 × $0.021385 = $4,705. Real bill: $14,913."
       why: "The biggest gap is the cache, not the 100,000 extra questions. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: drop, second_tries: left_out, token_count: old_count }
-      line: "Forecast: $8,120. Real bill: $14,913."
+      line: "Forecast: 200,000 × $0.0406 = $8,120. Real bill: $14,913."
       why: "The biggest gap is the 100,000 extra questions. They make the bill 1.5 times as high. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: drop, second_tries: left_out, token_count: new_count }
-      line: "Forecast: $9,038. Real bill: $14,913."
+      line: "Forecast: 200,000 × $0.04519 = $9,038. Real bill: $14,913."
       why: "The biggest gap is the 100,000 extra questions. They make the bill 1.5 times as high. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: drop, second_tries: included, token_count: old_count }
-      line: "Forecast: $8,932. Real bill: $14,913."
+      line: "Forecast: 200,000 × 1.1 × $0.0406 = $8,932. Real bill: $14,913."
       why: "The biggest gap is the 100,000 extra questions. They make the bill 1.5 times as high. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: drop, second_tries: included, token_count: new_count }
-      line: "Forecast: $9,942. Real bill: $14,913."
+      line: "Forecast: 200,000 × 1.1 × $0.04519 = $9,942. Real bill: $14,913."
       why: "The biggest gap is the 100,000 extra questions. They make the bill 1.5 times as high."
     - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: old_count }
-      line: "Forecast: $5,970. Real bill: $14,913."
+      line: "Forecast: 300,000 × $0.0199 = $5,970. Real bill: $14,913."
       why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: new_count }
-      line: "Forecast: $6,416. Real bill: $14,913."
+      line: "Forecast: 300,000 × $0.021385 = $6,416. Real bill: $14,913."
       why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: planned, cache_share: steady, second_tries: included, token_count: old_count }
-      line: "Forecast: $6,567. Real bill: $14,913."
+      line: "Forecast: 300,000 × 1.1 × $0.0199 = $6,567. Real bill: $14,913."
       why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: planned, cache_share: steady, second_tries: included, token_count: new_count }
-      line: "Forecast: $7,057. Real bill: $14,913."
+      line: "Forecast: 300,000 × 1.1 × $0.021385 = $7,057. Real bill: $14,913."
       why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much."
     - when: { volume: planned, cache_share: drop, second_tries: left_out, token_count: old_count }
-      line: "Forecast: $12,180. Real bill: $14,913."
+      line: "Forecast: 300,000 × $0.0406 = $12,180. Real bill: $14,913."
       why: "Two gaps of about 10% each are open. With 300,000 questions, even a small gap costs more than $1,000. The gaps also make each other bigger."
     - when: { volume: planned, cache_share: drop, second_tries: left_out, token_count: new_count }
-      line: "Forecast: $13,557. Real bill: $14,913."
+      line: "Forecast: 300,000 × $0.04519 = $13,557. Real bill: $14,913."
       why: "One gap is open: the second tries. Each one costs as much as a first try, and 30,000 of them are missing."
     - when: { volume: planned, cache_share: drop, second_tries: included, token_count: old_count }
-      line: "Forecast: $13,398. Real bill: $14,913."
+      line: "Forecast: 300,000 × 1.1 × $0.0406 = $13,398. Real bill: $14,913."
       why: "One gap is open: the tokens. The new model splits text into tokens in its own way, so a count from the old model doesn't fit."
     - when: { volume: planned, cache_share: drop, second_tries: included, token_count: new_count }
-      line: "Forecast: $14,913. Real bill: $14,913."
-      why: "All four lines match. This forecast is almost four times as high as the simplest one, at the same prices."
-      note: "A real month never matches so exactly. So write down two sums: the good case, here $6,416 with 90% from the cache and no second tries, and the bad case, $14,913."
+      line: "Forecast: 300,000 × 1.1 × $0.04519 = $14,913. Real bill: $14,913."
+      why: "All four lines match. Now put a saving into the sum: with the stock numbers after the cache mark, reads could stay at 90%. Then the bill is $7,057."
+      note: "A real month never matches so exactly, and answers can get longer too. So write down a good case, such as $6,416 with 90% and no second tries, and a bad case, $14,913."

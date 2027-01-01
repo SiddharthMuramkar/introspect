@@ -86,7 +86,7 @@ entries:
     lesson_title: "Work out next month's bill before it comes"
     beat_id: beat_3_cheap_model_first
     step_number: 3
-    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task
 
   - id: ccdvp-word-model-routing
     word: "model routing"

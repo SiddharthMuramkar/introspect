@@ -11,36 +11,45 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
 tutor_notes: >
-  Lower effort is the tempting wrong answer, because it's normally the first thing to test. Here
-  the test has been done and failed. Let the learner work out the cost of 5,000 notes for each
-  choice: the cascade costs $20 + $20 = $40 a night, the big model alone $200.
+  The cascade is the tempting wrong answer, because it's the cheapest idea of the Step. But no
+  check finds the mistakes here. What the company does have is a mark that tells the two kinds of
+  notes apart, and a small model that is good at one kind. Ask which facts a cascade needs, and
+  which facts routing needs.
 prompt_markdown: >
-  A building company reads 5,000 delivery notes each night, and nobody waits. The big model costs
-  $0.04 per note. With less effort, it made too many mistakes. A small model costs $0.004 and
-  gets 1 in 10 notes wrong. Its mistakes are in the amounts, and a check in code finds them,
-  because the sum on the note is then wrong. Which setup costs least and keeps the quality?
+  A building company reads 5,000 delivery notes each night with a big model, and wants to pay
+  less. With less effort, this model made too many mistakes. In a test, a small model read printed
+  notes as well as the big one. But it got 1 in 3 handwritten notes wrong, and no check in code
+  can find these mistakes. The scanner marks each note as printed or handwritten. Which setup
+  costs less and keeps the quality?
 options:
-  - option_id: opt_y5t8c2
-    label: "Keep the big model for each note, and test less effort on the notes of last week."
   - option_id: opt_k9m4v7
-    label: "Give each note to both models, and use the big model when their results differ."
-  - option_id: opt_b3h6z1
-    label: "Give each note to the small model, and tell it to pass on the notes that are hard."
+    label: "Both models read each note, and a person looks at the notes where they differ."
+  - option_id: opt_y5t8c2
+    label: "The big model reads each note, with less effort than it uses today."
   - option_id: opt_r7p2f9
-    label: "Give each note to the small model, and send those with a wrong sum to the big one."
+    label: "The small model reads the printed notes, and the big one the handwritten notes."
+  - option_id: opt_b3h6z1
+    label: "The small model reads each note, and the big one repeats those that fail a check."
 server_only:
   correct_option_ids:
     - opt_r7p2f9
   per_option_rationales:
-    opt_y5t8c2: "Usually a good first test. But the company has done it, and the big model made too many mistakes. Each note would also cost far more than a try of the small model."
-    opt_k9m4v7: "The big model then works on all 5,000 notes. That costs more than $200 a night, so the small model saves nothing."
-    opt_b3h6z1: "The small model would have to know when it's wrong. It can be sure of a wrong amount, and then nothing stops the mistake."
-    opt_r7p2f9: "5,000 first tries cost $20, and 500 second tries cost $20. That's $40 a night instead of $200, and the check finds the mistakes."
+    opt_k9m4v7: "The big model then still reads all 5,000 notes. So the company pays more than today, and a person has work too."
+    opt_y5t8c2: "Usually a good first test. But the company has done it, and the big model made too many mistakes."
+    opt_r7p2f9: "The scanner's mark sorts the notes before any model reads them. Each kind then goes to the cheapest model that reads it well."
+    opt_b3h6z1: "This needs a check that finds the mistakes, and there is none for handwritten notes. So 1 in 3 of them would stay wrong, and nobody would see it."
   explanation_summary: >
-    Few first tries fail, and a check in code finds them. So the big model works on 1 note in 10.
-    The second try takes longer, but at night nobody waits for it.
+    Routing needs two things: code that can tell the tasks apart, and a small model that is good
+    at one kind. Both are true here. A cascade needs a check that finds mistakes, and that is
+    missing.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/building-effective-agents#workflow-routing"
+      scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort"
       scope_constraint: standard

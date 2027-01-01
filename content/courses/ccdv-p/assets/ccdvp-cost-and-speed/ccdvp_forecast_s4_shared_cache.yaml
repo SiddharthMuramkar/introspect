@@ -22,13 +22,17 @@ tutor_notes: >
   List prices of Claude Sonnet 5.6 for a million tokens: $2.00 input, $2.50 five-minute write, $4.00
   one-hour write, $0.10 read, $10.00 output, and half of each in a batch. Decision 1: 30 writes x
   $0.025 = $0.75, against one write and 29 reads x $0.001 = $0.054. Separate caches for each
-  workspace are the rule on the Claude API, Claude Platform on AWS and Microsoft Foundry. Decision
-  2, for 30 questions a day: 30 x $0.025 = $0.75 with five minutes, 30 x $0.02 = $0.60 without a
-  cache, $0.04 + 29 x $0.001 = $0.069 with one hour. Decision 3, for 1,000 texts: today about $8.
-  In a batch, one read of the guide costs $0.0025, one write $0.0625 and the rest of a text $0.0015.
-  With 98% reads: $2.45 + $1.25 + $1.50 = $5.20. With 30% reads: $0.75 + $43.75 + $1.50 = $46. The
-  batch wins above about 93% reads. Cache diagnostics work on the Claude API and on Google Cloud
-  (Anthropic managed). Don't name the cheapest choice before the learner picks one.
+  workspace are the rule on the Claude API, Claude Platform on AWS and Microsoft Foundry. Two of the
+  choices share the cache: the count in the app is there at once and fits any number of customers,
+  and the keys need no counting code. The cost report can group by workspace and by API key. Its
+  data is usually up to 4 hours old, and at most 24. Decision 2, for 30 questions a day: 30 x $0.025
+  = $0.75 with five minutes, 30 x $0.02 = $0.60 without a cache, $0.04 + 29 x $0.001 = $0.069 with
+  one hour. Decision 3, for 1,000 texts: today about $8. In a batch, one read of the guide costs
+  $0.0025, one write $0.0625 and the rest of a text $0.0015. With 98% reads: $2.45 + $1.25 + $1.50 =
+  $5.20. With 30% reads: $0.75 + $43.75 + $1.50 = $46. The batch wins above about 93% reads, or about
+  96% with one-hour writes. Cache diagnostics work on the Claude API and on Google Cloud (Anthropic
+  managed), and they can compare two requests only for a short time. Don't name the cheapest choice
+  before the learner picks one.
 stages:
   - stage_id: stage_one_or_thirty
     beat_id: beat_4_share_cache_and_batch
@@ -42,10 +46,10 @@ stages:
       - choice_id: workspace_each
         label: "Give each center its own workspace, so that the cost report shows 30 lines"
         consequence_markdown: >
-          Each workspace saves the plant rules for itself. When the centers open, that means 30
-          writes: 30 × $0.025 = **$0.75**. One shared copy would cost about $0.05. The difference
-          comes back each time the caches expire.
-        tradeoff_note: "The report is ready at once, but each center pays for its own copy."
+          Each workspace saves the plant rules for itself, although the text is the same. When the
+          centers open, that means 30 writes: 30 × $0.025 = **$0.75**. One shared copy would cost
+          about $0.05. The difference comes back each time the caches expire.
+        tradeoff_note: "Nobody has to build a count, but each center pays for its own copy. On Amazon Bedrock, one cache serves the whole organization."
         risk_level: medium
         next_stage_id: stage_nothing_read
       - choice_id: one_workspace
@@ -57,13 +61,13 @@ stages:
         tradeoff_note: "The team has to build the count, and all centers share the limits of one workspace."
         risk_level: low
         next_stage_id: stage_nothing_read
-      - choice_id: same_text_everywhere
-        label: "Give each center its own workspace, and send exactly the same rules from all of them"
+      - choice_id: key_each
+        label: "Keep one workspace, and give each center its own API key"
         consequence_markdown: >
-          The same text isn't enough here. On Claude's API, one workspace can't read what another one
-          saved. So the rules are written 30 times: **$0.75**.
-        tradeoff_note: "On Amazon Bedrock, one cache serves the whole organization. Check the rule of your platform."
-        risk_level: medium
+          A cache belongs to the workspace, not to the key. So all centers read the same copy for
+          **about $0.05**, and the cost report can show a line for each key.
+        tradeoff_note: "Nobody has to build a count. But the team has 30 keys to keep safe, and the report comes hours later."
+        risk_level: low
         next_stage_id: stage_nothing_read
 
   - stage_id: stage_nothing_read
@@ -72,8 +76,8 @@ stages:
     prompt_markdown: >
       The repair desk has a chat of its own, with its own 10,000-token start and a five-minute cache.
       It gets 30 questions a day, about 20 minutes apart. `cache_read_input_tokens` is 0 in each
-      reply. Cache diagnostics compare two requests and find no difference. What should the team
-      change?
+      reply. In a test with two questions close together, cache diagnostics found no difference. What
+      should the team change?
     context_note: "For these 10,000 tokens: normal input $0.02, a five-minute write $0.025, a one-hour write $0.04, a read $0.001."
     choices:
       - choice_id: search_the_prompt
@@ -133,7 +137,7 @@ stages:
         consequence_markdown: >
           `usage` shows how much of the guide was read. **Above about 93%, the batch is cheaper**
           here. Below that, today's way is. A one-hour cache, written before the batch starts, can
-          help.
+          help, but its writes cost more.
         tradeoff_note: "The saving starts a little later. Keep watching the number, because it can change from night to night."
         risk_level: low
         next_stage_id: null
