@@ -1,0 +1,68 @@
+asset_id: ccdvp_company_quiz_2
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: concept_check
+title: "Quiz 2: The Ferry Timetable"
+check_id: chk_ccdvp_company_quiz_2
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_2_close_the_holes
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  Two right answers, one for each of Ada's two tricks. Ask what the entry in the list compares, and
+  what the flag starts. Don't name the two before the answer, and don't say that the settings already
+  have one of the four.
+prompt_markdown: >-
+  A ferry company sends the managed settings below to all developers. Only its own MCP server should
+  load, and nobody should be able to switch off Claude's questions. Ada gets around both rules. She
+  gives a server from the internet the name `timetable`, and she starts
+  `claude --dangerously-skip-permissions`. Choose the **two** changes that the company needs.
+code_language: json
+code_snippet: |-
+  {
+    "allowedMcpServers": [
+      { "serverName": "timetable" }
+    ],
+    "allowManagedMcpServersOnly": true
+  }
+options:
+  - option_id: opt_q7c3w9kd
+    label: "Ignore the permission rules of developers (`allowManagedPermissionRulesOnly`)"
+  - option_id: opt_n2y6r4tb
+    label: "Describe the company's server by its address (`serverUrl`)"
+  - option_id: opt_g5m8x2jh
+    label: "Take away the mode that skips the questions (`disableBypassPermissionsMode`)"
+  - option_id: opt_v9k4p7zf
+    label: "Ignore the server lists of developers (`allowManagedMcpServersOnly`)"
+server_only:
+  correct_option_ids:
+    - opt_n2y6r4tb
+    - opt_g5m8x2jh
+  per_option_rationales:
+    opt_q7c3w9kd: >
+      This closes the list of permission rules. But Ada didn't write a rule. Her flag starts a mode in
+      which Claude hardly ever asks, and it needs no allow rule for that.
+    opt_n2y6r4tb: >
+      Ada can call her server `timetable`, and the name fits. She can't give it the address of the
+      company's server.
+    opt_g5m8x2jh: >
+      The mode is called `bypassPermissions`, and the flag starts it. With
+      `permissions.disableBypassPermissionsMode` set to `disable`, Claude Code ignores the flag and
+      starts in another mode.
+    opt_v9k4p7zf: >
+      This is set already, below the list. It keeps Ada from adding to the list. But she didn't add
+      anything. She used a name that is on it.
+  explanation_summary: >
+    Each lock closes only its own hole. So look at what the developer did, and find the setting that it
+    went through: here a name that anybody can use, and a mode that anybody can start.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/managed-mcp"
+      scope_constraint: standard

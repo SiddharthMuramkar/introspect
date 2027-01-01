@@ -271,7 +271,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 1
   'ccdvp-leave-a-run-alone',
   // Position 2
-  //#set-rules-for-the-company# 'ccdvp-set-rules-for-the-company',
+  'ccdvp-set-rules-for-the-company',
   // END Topic 11: ccdvp-unattended-and-company
 ];
 

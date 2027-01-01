@@ -49,33 +49,33 @@ differences:
     doc_slug: platform/claude-code-routines-fire
     checked_date: "2027-01-01"
 
-  #set-rules-for-the-company# - id: ccdvp-diff-managed-defaults
-  #set-rules-for-the-company#   domain_id: ccdvp-d8
-  #set-rules-for-the-company#   exam_objective: ccdvp-organization-wide-coding-agent-configuration
-  #set-rules-for-the-company#   situation: "Setting rules for every developer"
-  #set-rules-for-the-company#   exam_guide_says: "Company configuration includes managed settings and policies."
-  #set-rules-for-the-company#   today_says: "Some managed settings are only a start value. A developer can still change the model unless another managed key limits it."
-  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
-  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
-  #set-rules-for-the-company#   beat_id: beat_1_rule_arrived
-  #set-rules-for-the-company#   step_number: 1
-  #set-rules-for-the-company#   doc_title: "Deploy managed settings"
-  #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change
-  #set-rules-for-the-company#   doc_slug: claude-code/managed-settings
-  #set-rules-for-the-company#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-managed-defaults
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-organization-wide-coding-agent-configuration
+    situation: "Setting rules for every developer"
+    exam_guide_says: "Company configuration includes managed settings and policies."
+    today_says: "Some managed settings are only a start value. A developer can still change the model unless another managed key limits it."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_title: "Deploy managed settings"
+    doc_url: https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change
+    doc_slug: claude-code/managed-settings
+    checked_date: "2027-01-01"
 
-  #set-rules-for-the-company# - id: ccdvp-diff-server-names
-  #set-rules-for-the-company#   domain_id: ccdvp-d8
-  #set-rules-for-the-company#   exam_objective: ccdvp-organization-wide-coding-agent-configuration
-  #set-rules-for-the-company#   situation: "Limiting MCP servers"
-  #set-rules-for-the-company#   exam_guide_says: "Company configuration includes MCP allowlists."
-  #set-rules-for-the-company#   today_says: "A server name is only a label that the user picks. Match the address or the command."
-  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
-  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
-  #set-rules-for-the-company#   beat_id: beat_2_close_the_holes
-  #set-rules-for-the-company#   step_number: 2
-  #set-rules-for-the-company#   doc_title: "Control MCP server access for your organization"
-  #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/managed-mcp#how-servername-entries-match
-  #set-rules-for-the-company#   doc_slug: claude-code/managed-mcp
-  #set-rules-for-the-company#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-server-names
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-organization-wide-coding-agent-configuration
+    situation: "Limiting MCP servers"
+    exam_guide_says: "Company configuration includes MCP allowlists."
+    today_says: "A server name is only a label that the user picks. Match the address or the command."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_title: "Control MCP server access for your organization"
+    doc_url: https://code.claude.com/docs/en/managed-mcp#how-servername-entries-match
+    doc_slug: claude-code/managed-mcp
+    checked_date: "2027-01-01"
   # END Topic 11: ccdvp-unattended-and-company

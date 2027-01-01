@@ -1,0 +1,55 @@
+asset_id: ccdvp_company_quiz_3
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: concept_check
+title: "Quiz 3: Flour and Cakes"
+check_id: chk_ccdvp_company_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_share_a_skill
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which skill took the order on Tuesday, and which skill should have taken it. Then ask which of
+  the checks looks at both of them.
+prompt_markdown: >-
+  A chain of bakeries shares 14 skills through its own marketplace. Two of them are `order-flour` and
+  `order-cake`. On Monday, `order-flour` gets a new description: "Use for all orders of our shops." The
+  skill has no script. A colleague from another team read all files and agreed, and its own five tests
+  pass. On Tuesday, a shop asks Claude to order 30 cakes, and 30 sacks of flour arrive. Which check would
+  have found this before the release?
+options:
+  - option_id: opt_b7w3k8qm
+    label: "Run the tests of `order-flour` ten times, and compare the answers"
+  - option_id: opt_r4n9d2xc
+    label: "Let another team read all files, and search them for strange addresses"
+  - option_id: opt_h6y5t7vj
+    label: "Run the tests of the other 13 skills, with the new version installed"
+  - option_id: opt_p2g8z4sf
+    label: "Run its scripts in a sandbox, and look at each address that they call"
+server_only:
+  correct_option_ids:
+    - opt_h6y5t7vj
+  per_option_rationales:
+    opt_b7w3k8qm: >
+      These tests ask about flour, and for flour the skill works. Ten runs of the same questions don't
+      tell you what happens to a cake order.
+    opt_r4n9d2xc: >
+      Another team did read them, and no data went to a strange address. A reader sees what the
+      description says, but it's hard to see which skill Claude will pick out of 14.
+    opt_h6y5t7vj: >
+      Claude chooses between all descriptions. A wider one can take requests from another skill, and only
+      a test with the others installed shows it. The tests of `order-cake` would have failed.
+    opt_p2g8z4sf: >
+      This finds a script that sends data to a strange place. Here there is no script. Claude picked the
+      wrong skill.
+  explanation_summary: >
+    A skill is never alone. Before a new version goes out, test it by itself and next to the skills that
+    people already use. And keep the last version, so that you can go back.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-enterprise"
+      scope_constraint: standard
