@@ -26,13 +26,13 @@ prompt_markdown: >-
   read a stranger's invoice. What should the team change?
 options:
   - option_id: opt_ed4vd5xk
-    label: "Let the tool take the owner's number from the sign-in, not from the chat"
+    label: "Let the tool read the owner's number from sign-in, not the chat"
   - option_id: opt_yg4pv8bb
-    label: "Let the tool use an account that can read invoices, not change them"
+    label: "Let the tool use a read-only account for invoices, not write access"
   - option_id: opt_zp64b4ks
-    label: "Let the marina give out long random invoice numbers, not short ones"
+    label: "Let the tool check that the sign-in token hasn't expired yet"
   - option_id: opt_xq58mx9f
-    label: "Let the tool look up an invoice with both numbers, not with one alone"
+    label: "Let the tool filter the invoice lookup by both numbers, not one"
 server_only:
   correct_option_ids:
     - opt_xq58mx9f
@@ -44,8 +44,8 @@ server_only:
       Nobody changed an invoice here. The stranger's invoice came out because somebody read it, and
       such an account can read them all.
     opt_zp64b4ks: >-
-      This makes a mistake rarer. But a number isn't a right: whoever gets a stranger's long number
-      can still open the invoice.
+      The owner's sign-in is valid and current, so a fresh-token check passes while the tool still
+      fetches another owner's invoice.
     opt_xq58mx9f: >-
       The tool knows who is asking, but it never uses that. With the owner's number in the search,
       it finds an invoice only if it belongs to this owner, whatever number somebody types.

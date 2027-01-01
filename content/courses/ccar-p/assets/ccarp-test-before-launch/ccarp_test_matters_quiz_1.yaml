@@ -22,11 +22,11 @@ prompt_markdown: >-
   night. Which cases should also run right after this change?
 options:
   - option_id: opt_m3x7c5rd
-    label: "The chats in which the tool got the wrong city, and the core set"
+    label: "The past chats where this tool failed, and the core set"
   - option_id: opt_h8w4k2pj
-    label: "All 800 cases, up to the saved booking"
+    label: "All 800 cases in the full suite, up to the saved booking"
   - option_id: opt_b6n9f3tz
-    label: "A new random sample of 100 cases for each change, and the safety cases"
+    label: "The safety cases and a fresh random sample of 100 chats"
   - option_id: opt_y5q2g7vs
     label: "Each case that calls this tool, and the core set"
 server_only:

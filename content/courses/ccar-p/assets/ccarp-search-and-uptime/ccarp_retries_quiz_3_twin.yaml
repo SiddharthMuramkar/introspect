@@ -30,13 +30,13 @@ code_snippet: |
   GET  /pickups   Not available.
 options:
   - option_id: opt_e5n2w8k4
-    label: "Look up the first pickup, and order again only if it's missing"
+    label: "Query the pickup list first, and reorder if it is missing"
   - option_id: opt_u9c7j3f6
-    label: "Make a new key, and send the same order again with it"
+    label: "Generate a fresh `pickup_key`, and retry after a short wait"
   - option_id: opt_a4x6t2d9
-    label: "Send exactly the same request again, and change nothing in it"
+    label: "Retry the same request as sent, keeping the saved `pickup_key`"
   - option_id: opt_l8v3p5m7
-    label: "Stop here, and let a person ask the delivery company first"
+    label: "Pause automated retries, and let staff check with the courier"
 server_only:
   correct_option_ids:
     - opt_a4x6t2d9

@@ -23,20 +23,20 @@ prompt_markdown: >-
   caught this?
 options:
   - option_id: opt_h3c7t5vw
-    label: "If the page that Claude got supports everything in the reply"
+    label: "Whether the retrieved page supports every claim in the reply"
   - option_id: opt_k9f4x8rb
-    label: "If the search finds the right page for each question"
+    label: "Whether the search brings back the right page for a question"
   - option_id: opt_m6p2j7gz
-    label: "If five people who ask the same question get the same price"
+    label: "Whether repeated runs of the same question give one price"
   - option_id: opt_d8w5q3ny
-    label: "If people also find the replies clear"
+    label: "Whether human graders also score the replies as clear"
 server_only:
   correct_option_ids:
     - opt_k9f4x8rb
   per_option_rationales:
     opt_h3c7t5vw: "It does: the page says $49, and so does the reply. Groundedness compares the reply with the page, and it doesn't ask if the page is the right one."
     opt_k9f4x8rb: "The search brought last year's page, and Claude repeated it faithfully. So the fault is in the search, and only a look at the page shows it."
-    opt_m6p2j7gz: "They do. The search brings the same old page each time, so all five read $49. The replies agree with each other, and all of them are wrong."
+    opt_m6p2j7gz: "They do. The search brings the same old page each time, so repeated runs all read $49. The replies agree with each other, and all of them are wrong."
     opt_d8w5q3ny: "A clear and friendly reply can hold an old price. People who judge only the style don't notice it."
   explanation_summary: >-
     Claude did its part: the reply says what the page says. The page was the wrong one. So check

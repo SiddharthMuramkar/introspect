@@ -31,13 +31,13 @@ code_snippet: |
   GET  /orders   Lists your orders. Status: pending, done or refused.
 options:
   - option_id: opt_w4z8g3n6
-    label: "Send the order again with the same saved key"
+    label: "Send the same request again with the saved `order_key`"
   - option_id: opt_y2k6r9c5
-    label: "Tell the guest that the taxi order has failed"
+    label: "Stop retrying and tell the guest the taxi order failed"
   - option_id: opt_q7b5v4t8
-    label: "Look up what happened to the first order"
+    label: "Query `/orders` first to check the state of the first call"
   - option_id: opt_s3h9m2x7
-    label: "Make a new key and send the order again"
+    label: "Wait for backoff and retry the POST call once more"
 server_only:
   correct_option_ids:
     - opt_q7b5v4t8
@@ -53,8 +53,8 @@ server_only:
       done, use it. If it was refused, order again. If it's pending or isn't in the list, don't
       order a second taxi: stop and tell a person.
     opt_s3h9m2x7: >
-      The company ignores every key, old or new. And a new key would mean a new order even at a
-      company that stores keys.
+      Waiting doesn't prevent a duplicate: if the first POST succeeded before timing out, a
+      second POST creates a second taxi order.
   explanation_summary: >
     After a timeout, a call that orders something may have worked. A saved key helps only if the
     other system stores it. If it doesn't, find out what happened to the first call before you

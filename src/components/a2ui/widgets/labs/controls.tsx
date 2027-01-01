@@ -289,6 +289,7 @@ export function ActionCards({
             }`}
           >
             <input
+              key="input"
               type="radio"
               name={name}
               value={card.id}
@@ -297,7 +298,7 @@ export function ActionCards({
               className="sr-only"
               onChange={(e) => onChoose(card.id, e)}
             />
-            <span className="min-w-0 flex-1 break-words">
+            <span key="text" className="min-w-0 flex-1 break-words">
               <InlineText text={card.text} />
             </span>
           </label>
@@ -327,6 +328,7 @@ export function ActionCards({
             }`}
           >
             <input
+              key="input"
               type="radio"
               name={name}
               value={card.id}
@@ -335,10 +337,10 @@ export function ActionCards({
               className="sr-only"
               onChange={(e) => onChoose(card.id, e)}
             />
-            <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+            <span key="check" className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
               {card.checked && <Check className="size-4 text-accent" />}
             </span>
-            <span className="min-w-0 flex-1 break-words">
+            <span key="text" className="min-w-0 flex-1 break-words">
               <InlineText text={card.text} />
             </span>
           </label>

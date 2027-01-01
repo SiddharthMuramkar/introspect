@@ -26,13 +26,13 @@ prompt_markdown: >-
   tonight, and the server answers with a 403. What should the app do?
 options:
   - option_id: opt_kes64f2v
-    label: "Ask the sign-in service for a token made for this server"
+    label: "Ask the sign-in service for a token targeted at this server's `aud`"
   - option_id: opt_xhp4ff7s
-    label: "Ask the sign-in service for a token with more scope"
+    label: "Ask the sign-in service for a token that includes write `scope`"
   - option_id: opt_dsybx4vf
-    label: "Tell the gardener that he has no right to do it"
+    label: "Stop the action and tell the user that this role cannot edit it"
   - option_id: opt_q82dtvff
-    label: "Ask the server to use its own admin key for this call"
+    label: "Ask the sign-in service for a fresh token before trying again"
 server_only:
   correct_option_ids:
     - opt_xhp4ff7s
@@ -47,7 +47,8 @@ server_only:
       He has the right: all gardeners may change the plan. Only his token is too small. Without that
       right, this would be the answer.
     opt_q82dtvff: >-
-      Then nobody checks the scope any more, and this key would change the plan for everyone who asks.
+      The token hasn't expired: a 403 means the token is valid, not stale. Refreshing it with the same
+      read-only scope returns the same 403.
   explanation_summary: >-
     A 403 says that the token is good and its rights are too few. If this person may do it, the app asks
     for a token with more scope. If he has no right to do it, the app stops.

@@ -25,13 +25,13 @@ prompt_markdown: >-
   alert work the next time?
 options:
   - option_id: opt_e7w3t9kh
-    label: "Count the errors of each tool apart, and not in one total for all 40"
+    label: "Alert on each tool's error rate apart instead of one total"
   - option_id: opt_n4x6d2bv
-    label: "Let the tool return a lookup that failed as an error result"
+    label: "Return an error result when a lookup fails upstream"
   - option_id: opt_q5z9j7mc
-    label: "Let the tool try three times before it gives up on a lookup"
+    label: "Retry each failed lookup three times before giving up"
   - option_id: opt_u8f2r6gy
-    label: "Send the alert to the whole team, and not only to the person on duty"
+    label: "Lower the all-tools alert threshold from 5% to 2% overall"
 server_only:
   correct_option_ids:
     - opt_e7w3t9kh
@@ -39,7 +39,7 @@ server_only:
     opt_e7w3t9kh: "Counted apart, this tool had 100% failed calls. In the total of 40 tools, that was 1%, far below the limit of 5%."
     opt_n4x6d2bv: "The tool already did that: each of its spans had the status ERROR. The failure was visible, but too small in the total."
     opt_q5z9j7mc: "Each call failed for two days, so three tries fail as well. And the total stays far below 5%."
-    opt_u8f2r6gy: "No alert went out, because 1% is less than 5%. A longer list of people doesn't change that."
+    opt_u8f2r6gy: "Even at 2% overall, a tool that makes up 1% of traffic stays silent while failing 100% of its calls."
   explanation_summary: >-
     One fact decides: the spans said ERROR, so the failure was visible, but one small tool got lost in
     the total. Count each tool apart and compare it with its own normal week. If the spans had said
