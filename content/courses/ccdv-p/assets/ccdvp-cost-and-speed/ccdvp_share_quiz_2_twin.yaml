@@ -1,0 +1,54 @@
+asset_id: ccdvp_share_quiz_2_twin
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Twin 2: 9,000 students in one app"
+check_id: chk_ccdvp_share_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_where_share_is_kept
+twin_of_asset_id: ccdvp_share_quiz_2
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: nobody takes too much, because each student has a share
+  already. All of them together need more than the limits let through. So higher limits, a wrong
+  answer of the parent, are right here. Ask if one student is the problem or all of them together,
+  and which change adds room.
+prompt_markdown: >
+  A music school has one app for its 9,000 students. Each student has a fixed share, and the app
+  checks it before each call. This year, the school has twice as many students as last year. In the
+  evening, most of them practise at the same time. Nobody uses more than this share, but together
+  they use up the tokens of each minute, and many get a 429. What should the school do?
+options:
+  - option_id: opt_y3k8w5
+    label: "Keep the setup as it is, and ask Anthropic for higher limits."
+  - option_id: opt_c6b2r9
+    label: "Let the code count the tokens, and check before each call."
+  - option_id: opt_h4q7x3
+    label: "Use more than one workspace, and set the limits for each of them."
+  - option_id: opt_t9m5d4
+    label: "Keep one workspace, and give each part of the work its own API key."
+server_only:
+  correct_option_ids:
+    - opt_y3k8w5
+  per_option_rationales:
+    opt_y3k8w5: "Nobody takes too much here. There are just more students than the limits have room for. With higher limits, the same share works for all of them."
+    opt_c6b2r9: "The app does this already, and it works: nobody uses more than the share. A count divides the room, but it can't add any."
+    opt_h4q7x3: "A workspace limit can hold a part of the work below the limits of the organization. It can't add room, and room is what these students need."
+    opt_t9m5d4: "Keys in the same workspace bring no limits of their own. All the students together would use the same room as before."
+  explanation_summary: >
+    A share helps when one customer takes the room of the others. Here, each student has a fair
+    share, and all of them together need more than the limits let through. So the app needs more room.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workspaces#setting-workspace-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#requesting-higher-limits"
+      scope_constraint: standard

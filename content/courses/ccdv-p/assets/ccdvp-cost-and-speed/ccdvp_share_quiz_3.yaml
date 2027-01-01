@@ -1,0 +1,52 @@
+asset_id: ccdvp_share_quiz_3
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Quiz 3: $200 for each school"
+check_id: chk_ccdvp_share_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_stop_at_budget
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  If the total gets its costs after each answer and shows $199, all 30 calls of $0.50 start, and the
+  school ends at $214. Two of them would fit. The usage report is a tempting wrong answer: it shows
+  each key apart, but hours later. Ask what each number knows while 30 calls are running, and whom
+  a spend limit stops.
+prompt_markdown: >
+  All the schools that use a homework app share one workspace. Each school has its own API key and a
+  budget of $200 a month. When a lesson begins, 30 students press the button in the same second.
+  Last month, a school ended at $214. What should the app use to stop a school at $200?
+options:
+  - option_id: opt_k5w9t3
+    label: "Anthropic's cost report, with the real cost of each API key"
+  - option_id: opt_p8d2v6
+    label: "A total in the app, with the real cost added after each answer"
+  - option_id: opt_e3n7h4
+    label: "A total in the app, with the highest cost added before each call"
+  - option_id: opt_u6x4q8
+    label: "Anthropic's spend limit, with one amount for the whole workspace"
+server_only:
+  correct_option_ids:
+    - opt_e3n7h4
+  per_option_rationales:
+    opt_k5w9t3: "It shows what each key cost, but usually hours later: within 4 hours, and it can take up to 24. By then, the lesson is over and the money is spent."
+    opt_p8d2v6: "When 30 calls start in the same second, their costs aren't in this total yet. So all 30 start, also when there is money for just two of them."
+    opt_e3n7h4: "Each call adds its highest cost before it leaves. So the 30 calls see each other, and the app refuses those that don't fit. After the answer, the real cost takes the place of the highest one."
+    opt_u6x4q8: "All the schools share this workspace. At this amount, each call in it gets a 400, also the calls of schools that have money left."
+  explanation_summary: >
+    A stop needs a number that includes the calls on their way. So reserve before the call, and
+    correct after the answer. A report is for looking back.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#data-freshness"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#setting-your-own-spend-limit"
+      scope_constraint: standard

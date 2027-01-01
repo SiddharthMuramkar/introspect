@@ -1,0 +1,251 @@
+lesson_id: ccdvp-share-limits-fairly
+topic_id: ccdvp-cost-and-speed
+title: "Fair limits for many customers: queues, shares, budgets and the busiest minute"
+learner_title: "Keep one customer from using everyone's share"
+slug: ccdvp-share-limits-fairly
+display_order: 2
+is_lab: false
+learning_goal: >
+  Put a queue between an app and Claude so that a rush from one customer doesn't shut out the
+  others, decide where each customer's share is kept, stop a customer at its budget and not after
+  it, and check a launch plan against the limits per minute.
+summary: >
+  All customers of an app share the limits of one organization. So the app itself decides who goes
+  next, who waits, and who is told to slow down or stop.
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+  - ccdvp-cost-architecture-at-scale
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/token-counting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_share_s1_queue_lab
+  - ccdvp_share_s2_where_share_is_kept
+  - ccdvp_share_s3_budget_stop
+  - ccdvp_share_s4_busiest_minute
+
+quiz_asset_ids:
+  - ccdvp_share_quiz_1
+  - ccdvp_share_quiz_2
+  - ccdvp_share_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_queue_between
+    title: "A queue with an order, a share and a maximum"
+    target_concept: >
+      Rate limits belong to the organization, so all customers of an app share them. A queue sends
+      requests to Claude only as fast as the limits allow. Three settings do different jobs: the
+      order helps people who wait, a share for each customer helps small customers next to a big
+      one, and a maximum with a clear "full" makes the sender slow down (backpressure). Trying
+      again at once adds no room. A queue without a maximum hides the trouble. A queue moves a rush
+      to a later hour, but it can't carry a load that is always above the limits.
+    exam_traps:
+      - "Sending refused requests again at once, which adds no room"
+      - "A queue without a maximum, so that nobody hears how long the line is"
+      - "Putting chats first and expecting that this also helps a small customer's documents"
+    check_goal: >
+      Learner finds the three settings with which a chat, a small shop and a big publisher all get
+      their work in time on one evening. Don't name a winning setting before they find it.
+    asset_ids:
+      - ccdvp_share_s1_queue_lab
+    pinned_source_refs:
+      - "platform/rate-limits#about-rate-limits"
+      - "platform/workspaces#setting-workspace-limits"
+    learner:
+      title: "Put a queue between your app and Claude"
+      explain: |
+        All your customers share the limits of your organization. When one of them sends a lot, the others feel it.
+
+        So put a **queue** in between. Requests wait there, and workers send them to Claude only as fast as the limits allow. A queue smooths a rush. It can't carry a load that is always too big.
+
+        You decide three things:
+
+        - What happens to a request that doesn't fit?
+        - Who goes first?
+        - How much room can one customer use?
+
+        A queue can also have a maximum. When a full queue tells the sender to slow down, the exam calls it **backpressure**.
+      try_it: "Make a guess and click **Run**. Then change one setting at a time until all four results go right."
+      opener: "A publisher sends 4,000 documents, and a shoe shop waits in the chat. What do you think happens to each of them with the first settings?"
+      starters:
+        - "How do I build such a queue in Laravel?"
+        - "How many workers do I need?"
+        - "How do I know how much room my limits have right now?"
+
+  - beat_id: beat_2_where_share_is_kept
+    title: "The workspace or the app: where a customer's share is kept"
+    target_concept: >
+      A workspace limit can keep a workspace below the organization's limits, never above them. An
+      organization can have 1,000 workspaces by default, and on the Claude API each workspace has
+      its own cache. So workspaces fit a few big teams. For thousands of small customers, the app
+      counts each customer's use before each call. More API keys add no room, and a higher limit
+      also gives the greedy customer more room. Workspace rate limits can be set in the Console or
+      with the Rate Limits API, but not on Claude Platform on AWS.
+    exam_traps:
+      - "Creating an API key for each customer and expecting a separate limit for each key"
+      - "Planning one workspace for each of thousands of small customers"
+      - "Asking for a higher limit when one customer takes all that there is"
+    check_goal: >
+      Learner picks the change that stops one of 5,000 small customers from using up the minute for
+      all. Don't say how many workspaces an organization can have before they answer.
+    asset_ids:
+      - ccdvp_share_s2_where_share_is_kept
+    pinned_source_refs:
+      - "platform/rate-limits#about-rate-limits"
+      - "platform/workspaces#setting-workspace-limits"
+    learner:
+      title: "Decide where the share is kept"
+      explain: |
+        In the exam, a customer of your app is a **tenant**. Two more terms build on that:
+
+        - **Multi-tenant quota:** a fixed share for each customer.
+        - **Tenant isolation:** one customer's rush doesn't touch the others.
+
+        You can keep a share in two places. One is a **workspace**, a part of your organization. Say your organization can use 2,000,000 tokens in per minute, and you limit one workspace to 1,500,000. Then 500,000 stay free for the other workspaces. Such a limit can't give a workspace more than your organization has.
+
+        The other place is the code of your own app. Which one is better depends on your customers.
+      try_it: "Read what happens to the translation service at noon. Pick the change that stops it and click **Check answer**."
+      opener: "One small customer uses up the minute for all the others. What do you want to know about this service before you pick a change?"
+      starters:
+        - "How do I set a limit for a workspace?"
+        - "Where can my app store such a count?"
+        - "Can I see which workspace a request belongs to?"
+
+  - beat_id: beat_3_stop_at_budget
+    title: "A budget that holds while calls run at the same time"
+    target_concept: >
+      Anthropic's spend limits cover the organization or a workspace, and the usage report usually
+      arrives within 4 hours but can take up to 24. So a budget for one customer is kept in the
+      app. A total that is updated after each answer misses the calls that are still on their way.
+      So the app reserves the highest possible cost in one step before the call, and replaces it
+      with the real cost from `usage` right after the answer. A `max_tokens` that fits each plan
+      (or a high estimate taken from real calls) keeps a few reservations from blocking the whole
+      budget, also when Claude thinks a lot. Only this customer is stopped, after a warning and a
+      simpler mode. A spend limit that the company sets itself returns a 400 for everybody in it.
+    exam_traps:
+      - "Stopping a customer with a usage report that arrives hours later"
+      - "Counting the cost after each answer while many calls run at the same time"
+      - "Reserving the cost for a very high `max_tokens`, so that a few calls block the budget"
+      - "Setting a spend limit for the whole organization to stop one customer"
+    check_goal: >
+      Learner decides how one customer is stopped at $50, who is stopped, and what this customer
+      sees. Don't name the best choice or its amount before they pick one.
+    asset_ids:
+      - ccdvp_share_s3_budget_stop
+    pinned_source_refs:
+      - "platform/usage-cost-analytics-api#data-freshness"
+      - "platform/rate-limits#setting-your-own-spend-limit"
+    learner:
+      title: "Stop at the budget, not after it"
+      explain: |
+        A money limit for each customer that holds is called a **per-tenant budget** in the exam. Anthropic's spend limits work for an organization or a workspace. For a single customer, your own code has to do it.
+
+        Your code can learn the cost of a call at three moments:
+
+        - **Before the call:** the input and `max_tokens` show the most that it can cost.
+        - **After the answer:** `usage` shows the real tokens.
+        - **Later:** Anthropic's usage report shows the cost of each workspace or API key.
+
+        With one call at a time, this is easy. Below, a customer runs ten calls at the same time.
+      try_it: "Make the three decisions. After each one, read what it costs and who feels it."
+      opener: "A customer can spend $50, and its jobs run in circles tonight. What would you look at first to stop them in time?"
+      starters:
+        - "How do I work out the most that a call can cost?"
+        - "How do many workers write to one total without mistakes?"
+        - "What does the API answer when my own spend limit is reached?"
+
+  - beat_id: beat_4_busiest_minute
+    title: "A launch plan against the limits per minute"
+    target_concept: >
+      Capacity planning compares the busiest minute, not the average of the day, with the limits.
+      Tokens read from the cache don't count toward the limit for tokens in, and cache writes do.
+      Keep some room, and ask for higher limits before the launch, not after the first 429. Fast
+      growth can also return a 429 below the limits (`ramp_limit_exceeded`), so raise the traffic
+      by at most one step per minute. Batches have no ramp limit. A new key or a new country brings
+      no new limits.
+    exam_traps:
+      - "Dividing the tokens of a day by 1,440 minutes"
+      - "Counting tokens from the cache toward the limit for tokens in"
+      - "Asking for higher limits only after the first 429"
+      - "Creating a new API key to get a second limit"
+    check_goal: >
+      Learner picks the two changes that a launch plan needs. Don't say that the average hides the
+      first minute, or what to do before Monday, before they answer.
+    asset_ids:
+      - ccdvp_share_s4_busiest_minute
+    pinned_source_refs:
+      - "platform/rate-limits#ramp-limits"
+    learner:
+      title: "Check the plan before launch day"
+      explain: |
+        Before a launch, you compare your plan with your limits. The exam calls this **capacity planning**. These facts help:
+
+        - Your limits count **per minute**. Tokens that Claude reads from the cache don't count as tokens in.
+        - How much you get depends on your usage tier. On the Start tier, Claude Sonnet 5.6 can take 2,000,000 tokens in per minute.
+        - A **ramp limit** stops usage that grows too fast. Each minute, you can go one step above your highest minute of the recent past. How big a step is depends on the model. If you jump higher, you can get a 429, even below your other limits.
+        - You can ask for higher limits in the Claude Console.
+      try_it: "Read the launch plan and do the sums. Then choose the two changes that it needs and click **Check answer**."
+      opener: "The plan says that the launch needs just 10% of the limit. Would you go live with it on Monday?"
+      starters:
+        - "How do I ask for higher limits?"
+        - "How big is one step of a ramp limit?"
+        - "Where can I see my busiest minute?"
+
+checked_facts:
+  - id: keys_and_workspaces_add_no_room
+    wrong_belief: "Each API key or workspace brings its own rate limits, so more of them give you more room."
+    fact: "Rate limits belong to the organization, so more API keys add no room, and a workspace limit can keep a workspace below the organization's limits but can't raise them."
+    sources:
+      - "platform/rate-limits#about-rate-limits"
+      - "platform/workspaces#setting-workspace-limits"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/workspaces#setting-workspace-limits"
+    steps:
+      - beat_1_queue_between
+      - beat_2_where_share_is_kept
+  - id: report_and_spend_limit_miss_one_customer
+    wrong_belief: "Anthropic's usage report or a spend limit in the Console can stop one customer at its budget."
+    fact: "Anthropic's usage and cost data usually arrives within 4 hours and can take up to 24, and a spend limit that you set returns a 400 to everybody in that organization or workspace, so a budget for one customer has to be kept in your own code."
+    sources:
+      - "platform/usage-cost-analytics-api#data-freshness"
+      - "platform/rate-limits#setting-your-own-spend-limit"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api#data-freshness"
+    steps:
+      - beat_3_stop_at_budget
+  - id: fast_growth_fails_below_the_limits
+    wrong_belief: "A launch that stays below the limits per minute can't get a 429."
+    fact: "A sharp rise in usage can return a 429 with the code `ramp_limit_exceeded` while you are below your limits per minute, so raise the traffic by at most one step per minute; tokens read from the cache don't count toward this ramp limit, and batches have none."
+    sources:
+      - "platform/rate-limits#ramp-limits"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#ramp-limits"
+    steps:
+      - beat_4_busiest_minute

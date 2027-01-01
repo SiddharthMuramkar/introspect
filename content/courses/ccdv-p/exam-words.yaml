@@ -25,14 +25,14 @@ entries:
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
-  #share-limits-fairly# - id: ccdvp-word-backpressure
-  #share-limits-fairly#   word: "backpressure"
-  #share-limits-fairly#   plain_sentence: "A full queue tells the sender to slow down."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_1_queue_between
-  #share-limits-fairly#   step_number: 1
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+  - id: ccdvp-word-backpressure
+    word: "backpressure"
+    plain_sentence: "A full queue tells the sender to slow down."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_1_queue_between
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
   - id: ccdvp-word-batch-versus-realtime
     word: "batch versus realtime"
@@ -52,14 +52,14 @@ entries:
   #make-it-faster#   step_number: 3
   #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
-  #share-limits-fairly# - id: ccdvp-word-capacity-planning
-  #share-limits-fairly#   word: "capacity planning"
-  #share-limits-fairly#   plain_sentence: "Compare the busiest minute with the limits before launch."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_4_busiest_minute
-  #share-limits-fairly#   step_number: 4
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+  - id: ccdvp-word-capacity-planning
+    word: "capacity planning"
+    plain_sentence: "Compare the busiest minute with the limits before launch."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_4_busiest_minute
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
 
   - id: ccdvp-word-cost-modeling
     word: "cost modeling"
@@ -97,14 +97,14 @@ entries:
     step_number: 3
     doc_url: https://www.anthropic.com/research/building-effective-agents
 
-  #share-limits-fairly# - id: ccdvp-word-multi-tenant-quota
-  #share-limits-fairly#   word: "multi-tenant quota"
-  #share-limits-fairly#   plain_sentence: "A fixed share for each customer."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_2_where_share_is_kept
-  #share-limits-fairly#   step_number: 2
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+  - id: ccdvp-word-multi-tenant-quota
+    word: "multi-tenant quota"
+    plain_sentence: "A fixed share for each customer."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_2_where_share_is_kept
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
 
   #make-it-faster# - id: ccdvp-word-parallel-tool-execution
   #make-it-faster#   word: "parallel tool execution"
@@ -115,23 +115,23 @@ entries:
   #make-it-faster#   step_number: 2
   #make-it-faster#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
 
-  #share-limits-fairly# - id: ccdvp-word-per-tenant-budget
-  #share-limits-fairly#   word: "per-tenant budget"
-  #share-limits-fairly#   plain_sentence: "A money limit for each customer that holds."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_3_stop_at_budget
-  #share-limits-fairly#   step_number: 3
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+  - id: ccdvp-word-per-tenant-budget
+    word: "per-tenant budget"
+    plain_sentence: "A money limit for each customer that holds."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_3_stop_at_budget
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
 
-  #share-limits-fairly# - id: ccdvp-word-tenant-isolation
-  #share-limits-fairly#   word: "tenant isolation"
-  #share-limits-fairly#   plain_sentence: "One customer's rush doesn't touch the others."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_2_where_share_is_kept
-  #share-limits-fairly#   step_number: 2
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+  - id: ccdvp-word-tenant-isolation
+    word: "tenant isolation"
+    plain_sentence: "One customer's rush doesn't touch the others."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_2_where_share_is_kept
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
 
   #make-it-faster# - id: ccdvp-word-time-to-first-token
   #make-it-faster#   word: "time to first token"

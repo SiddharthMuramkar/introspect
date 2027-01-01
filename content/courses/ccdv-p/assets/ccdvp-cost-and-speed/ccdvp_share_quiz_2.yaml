@@ -1,0 +1,52 @@
+asset_id: ccdvp_share_quiz_2
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Quiz 2: Four apps of one bank"
+check_id: chk_ccdvp_share_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_where_share_is_kept
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Four big teams, and code that the bank can't change. That fits a workspace limit, because
+  Anthropic checks it. The count in the code is the tempting wrong answer, because it was right for
+  5,000 small customers. Ask how many teams there are and where a count could live.
+prompt_markdown: >
+  A bank has four departments, and each one has its own app on the Claude API. Four different
+  companies made these apps, and the bank can't change their code. All four apps use the same
+  workspace. Each evening, the marketing app sends as fast as it can, and the app for card payments
+  gets one 429 after the other. What should the bank do?
+options:
+  - option_id: opt_d5t9q2
+    label: "Let the code count the tokens, and check before each call."
+  - option_id: opt_x8h3m6
+    label: "Keep one workspace, and give each part of the work its own API key."
+  - option_id: opt_j7v4c8
+    label: "Use more than one workspace, and set the limits for each of them."
+  - option_id: opt_r2p6n5
+    label: "Keep the setup as it is, and ask Anthropic for higher limits."
+server_only:
+  correct_option_ids:
+    - opt_j7v4c8
+  per_option_rationales:
+    opt_d5t9q2: "The bank can't change the code of these apps. A count fits when one app of your own sends the requests of all your customers."
+    opt_x8h3m6: "Keys in the same workspace bring no limits of their own. The marketing app would use the same room as before. The keys only show who used how much."
+    opt_j7v4c8: "Each app gets a workspace, and the one for marketing gets a lower limit. Anthropic then holds the marketing app below this limit, whatever its code does. Each app just needs the key of its new workspace."
+    opt_r2p6n5: "The marketing app sends as fast as it can, so it fills the higher limits too. The payments wait as before."
+  explanation_summary: >
+    A few big teams with their own apps fit into workspaces, and a workspace can be held below the
+    limit of the organization. For thousands of customers of one app, the app keeps the count.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workspaces#setting-workspace-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#setting-lower-limits-for-workspaces"
+      scope_constraint: standard

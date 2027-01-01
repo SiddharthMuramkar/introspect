@@ -40,35 +40,35 @@ differences:
     doc_slug: platform/optimizing-for-cost-and-intelligence
     checked_date: "2027-01-01"
 
-  #share-limits-fairly# - id: ccdvp-diff-customer-budget-in-code
-  #share-limits-fairly#   domain_id: ccdvp-d6
-  #share-limits-fairly#   exam_objective: ccdvp-cost-architecture-at-scale
-  #share-limits-fairly#   situation: "Stopping one customer's spending"
-  #share-limits-fairly#   exam_guide_says: "Enforce a budget per tenant."
-  #share-limits-fairly#   today_says: "API spend limits cover an organization or workspace. Count each customer's spending in your own code."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_3_stop_at_budget
-  #share-limits-fairly#   step_number: 3
-  #share-limits-fairly#   doc_title: "Rate limits"
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit
-  #share-limits-fairly#   doc_slug: platform/rate-limits
-  #share-limits-fairly#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-customer-budget-in-code
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-cost-architecture-at-scale
+    situation: "Stopping one customer's spending"
+    exam_guide_says: "Enforce a budget per tenant."
+    today_says: "API spend limits cover an organization or workspace. Count each customer's spending in your own code."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_3_stop_at_budget
+    step_number: 3
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
 
-  #share-limits-fairly# - id: ccdvp-diff-ramp-limit
-  #share-limits-fairly#   domain_id: ccdvp-d2
-  #share-limits-fairly#   exam_objective: ccdvp-scale-and-throughput-management
-  #share-limits-fairly#   situation: "Planning for a rush"
-  #share-limits-fairly#   exam_guide_says: "Plan capacity against rate limits."
-  #share-limits-fairly#   today_says: "Fast growth can return 429 even under your limits. Raise traffic step by step."
-  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
-  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
-  #share-limits-fairly#   beat_id: beat_4_busiest_minute
-  #share-limits-fairly#   step_number: 4
-  #share-limits-fairly#   doc_title: "Rate limits"
-  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
-  #share-limits-fairly#   doc_slug: platform/rate-limits
-  #share-limits-fairly#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-ramp-limit
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-scale-and-throughput-management
+    situation: "Planning for a rush"
+    exam_guide_says: "Plan capacity against rate limits."
+    today_says: "Fast growth can return 429 even under your limits. Raise traffic step by step."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_4_busiest_minute
+    step_number: 4
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
 
   #make-it-faster# - id: ccdvp-diff-effort-keeps-cache
   #make-it-faster#   domain_id: ccdvp-d6
