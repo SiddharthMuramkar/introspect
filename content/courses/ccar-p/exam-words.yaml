@@ -7,23 +7,23 @@ entries:
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
-  #pause-where-it-counts# - id: ccarp-word-acceptable-risk-path
-  #pause-where-it-counts#   word: "acceptable-risk path"
-  #pause-where-it-counts#   plain_sentence: "Steps that may run without a person."
-  #pause-where-it-counts#   lesson_id: ccarp-pause-where-it-counts
-  #pause-where-it-counts#   lesson_title: "Pause only the step you can't take back"
-  #pause-where-it-counts#   beat_id: beat_3_lighter_than_a_pause
-  #pause-where-it-counts#   step_number: 3
-  #pause-where-it-counts#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+  - id: ccarp-word-acceptable-risk-path
+    word: "acceptable-risk path"
+    plain_sentence: "Steps that may run without a person."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_3_lighter_than_a_pause
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
-  #pause-where-it-counts# - id: ccarp-word-checkpoint
-  #pause-where-it-counts#   word: "checkpoint"
-  #pause-where-it-counts#   plain_sentence: "The place where the work stops until a person says yes."
-  #pause-where-it-counts#   lesson_id: ccarp-pause-where-it-counts
-  #pause-where-it-counts#   lesson_title: "Pause only the step you can't take back"
-  #pause-where-it-counts#   beat_id: beat_2_place_the_pause
-  #pause-where-it-counts#   step_number: 2
-  #pause-where-it-counts#   doc_url: https://platform.claude.com/docs/en/managed-agents/async-tools-safety
+  - id: ccarp-word-checkpoint
+    word: "checkpoint"
+    plain_sentence: "The place where the work stops until a person says yes."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_2_place_the_pause
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   - id: ccarp-word-false-positive
     word: "false positive"
@@ -43,23 +43,23 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
-  #pause-where-it-counts# - id: ccarp-word-human-in-the-loop
-  #pause-where-it-counts#   word: "human in the loop"
-  #pause-where-it-counts#   plain_sentence: "A person has to say yes before a step runs."
-  #pause-where-it-counts#   lesson_id: ccarp-pause-where-it-counts
-  #pause-where-it-counts#   lesson_title: "Pause only the step you can't take back"
-  #pause-where-it-counts#   beat_id: beat_1_check_on_the_tool
-  #pause-where-it-counts#   step_number: 1
-  #pause-where-it-counts#   doc_url: https://www.anthropic.com/research/how-we-contain-claude
+  - id: ccarp-word-human-in-the-loop
+    word: "human in the loop"
+    plain_sentence: "A person has to say yes before a step runs."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_1_check_on_the_tool
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
 
-  #pause-where-it-counts# - id: ccarp-word-irreversible
-  #pause-where-it-counts#   word: "irreversible"
-  #pause-where-it-counts#   plain_sentence: "It can't be undone."
-  #pause-where-it-counts#   lesson_id: ccarp-pause-where-it-counts
-  #pause-where-it-counts#   lesson_title: "Pause only the step you can't take back"
-  #pause-where-it-counts#   beat_id: beat_1_check_on_the_tool
-  #pause-where-it-counts#   step_number: 1
-  #pause-where-it-counts#   doc_url: https://www.anthropic.com/research/measuring-agent-autonomy
+  - id: ccarp-word-irreversible
+    word: "irreversible"
+    plain_sentence: "It can't be undone."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_1_check_on_the_tool
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/measuring-agent-autonomy
 
   - id: ccarp-word-misuse-path
     word: "misuse path"

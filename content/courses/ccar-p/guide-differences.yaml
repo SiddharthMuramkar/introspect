@@ -37,20 +37,20 @@ differences:
     doc_slug: help-center/api-safeguards-tools
     checked_date: "2027-01-01"
 
-  #pause-where-it-counts# - id: ccarp-diff-auto-is-no-checkpoint
-  #pause-where-it-counts#   domain_id: ccarp-d5
-  #pause-where-it-counts#   exam_objective: ccarp-human-in-the-loop-checkpoints
-  #pause-where-it-counts#   situation: "Pausing a tool in Managed Agents"
-  #pause-where-it-counts#   exam_guide_says: "Gates pause execution before irreversible actions."
-  #pause-where-it-counts#   today_says: "The auto policy can run a call without a person. To make a person decide, use always_ask."
-  #pause-where-it-counts#   lesson_id: ccarp-pause-where-it-counts
-  #pause-where-it-counts#   lesson_title: "Pause only the step you can't take back"
-  #pause-where-it-counts#   beat_id: beat_1_check_on_the_tool
-  #pause-where-it-counts#   step_number: 1
-  #pause-where-it-counts#   doc_title: "Secure your Managed Agents deployment"
-  #pause-where-it-counts#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
-  #pause-where-it-counts#   doc_slug: platform/managed-agents-secure-deployment
-  #pause-where-it-counts#   checked_date: "2027-01-01"
+  - id: ccarp-diff-auto-is-no-checkpoint
+    domain_id: ccarp-d5
+    exam_objective: ccarp-human-in-the-loop-checkpoints
+    situation: "Pausing a tool in Managed Agents"
+    exam_guide_says: "Gates pause execution before irreversible actions."
+    today_says: "The auto policy can run a call without a person. To make a person decide, use always_ask."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_1_check_on_the_tool
+    step_number: 1
+    doc_title: "Secure your Managed Agents deployment"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+    doc_slug: platform/managed-agents-secure-deployment
+    checked_date: "2027-01-01"
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)

@@ -16,7 +16,7 @@ lessons:
   # Position 3: ccarp-put-the-guard-in-the-way
   - lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
   # Position 4: ccarp-pause-where-it-counts
-  #pause-where-it-counts# - lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
+  - lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
@@ -64,16 +64,16 @@ widget_assets:
   - assets/ccarp-stop-misuse/ccarp_guard_quiz_2_twin.yaml
   - assets/ccarp-stop-misuse/ccarp_guard_quiz_3_twin.yaml
   # ccarp-pause-where-it-counts
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_tool_check.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_place_lab.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_lighter_walk.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_long_wait_lab.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_1.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_2.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_3.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_1_twin.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_2_twin.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_3_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_tool_check.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_place_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_lighter_walk.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_long_wait_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_1.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_2.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_3.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_1_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_2_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_3_twin.yaml
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
