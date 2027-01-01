@@ -1,0 +1,52 @@
+asset_id: ccarp_faster_quiz_1
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: concept_check
+title: "Quiz 1: The Slow Bus Plan"
+check_id: chk_ccarp_faster_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_4_fix_the_broken_limit
+task_statement_ids:
+  - ccarp-relieving-the-binding-performance-constraint
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  The parts: starts 3 x 1 = 3 seconds, lookups 4 x 3 = 12 seconds, writing 4 seconds, together 19.
+  Side by side, the lookups take 3 seconds, so the answer takes 10. Fast mode saves at most 2.4 of
+  the 4 writing seconds, and a cache can save only a part of the 3 seconds of starts.
+prompt_markdown: >-
+  A travel agency's assistant plans bus trips. The whole plan must be ready within 12 seconds, but
+  it takes 19. Claude needs three calls, and each one starts after 1 second. After the first call,
+  your code looks up four timetables, one after another, for 3 seconds each. No lookup needs a result
+  of the others. Claude's writing takes 4 seconds, thinking included. Which change keeps the limit?
+options:
+  - option_id: opt_p3k8w5nh
+    label: "Keep the instructions in the cache, so all three calls start sooner"
+  - option_id: opt_d9r2v7mc
+    label: "Switch on fast mode, so Claude thinks and writes up to 2.5 times as fast"
+  - option_id: opt_x6b4t1qj
+    label: "Run the lookups at the same time, so they share one wait"
+  - option_id: opt_g7z5f3ys
+    label: "Show the plan while Claude writes it, so the agency can start to read"
+server_only:
+  correct_option_ids:
+    - opt_x6b4t1qj
+  per_option_rationales:
+    opt_p3k8w5nh: "All three starts together take 3 seconds. Even without any start, the plan would take 16 seconds, and the limit is 12."
+    opt_d9r2v7mc: "The writing takes only 4 seconds. At 2.5 times the speed it takes 1.6, so the plan needs about 16.6 seconds, at a higher price."
+    opt_x6b4t1qj: "The lookups are the biggest part: 12 of 19 seconds. Side by side, they take about 3, so the plan is ready after about 10 seconds."
+    opt_g7z5f3ys: "The first words appear sooner, but the whole plan still takes 19 seconds. The limit is for the whole plan."
+  explanation_summary: >
+    Add up the parts: 3 seconds for the starts, 12 for the lookups and 4 for the writing. Only a fix
+    for the biggest part can bring 19 seconds under 12, and these lookups don't need each other.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-latency-optimization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/parallel-tool-use"
+      scope_constraint: standard

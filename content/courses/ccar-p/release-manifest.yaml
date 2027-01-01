@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -31,7 +31,7 @@ lessons: []
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
   # Position 1: ccarp-make-slow-answers-faster
-  #make-slow-answers-faster# - lessons/ccarp-fix-a-live-app/ccarp-make-slow-answers-faster.yaml
+  - lessons/ccarp-fix-a-live-app/ccarp-make-slow-answers-faster.yaml
   # Position 2: ccarp-find-the-real-cause
   #find-the-real-cause# - lessons/ccarp-fix-a-live-app/ccarp-find-the-real-cause.yaml
   # Position 3: ccarp-move-to-a-new-model
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -72,16 +72,16 @@ widget_assets: []
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
   # ccarp-make-slow-answers-faster
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s1_wait_parts.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s2_limit_lab.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s3_page_arrived.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s4_fix_lab.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1_twin.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2_twin.yaml
-  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s1_wait_parts.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s2_limit_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s3_page_arrived.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s4_fix_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3_twin.yaml
   # ccarp-find-the-real-cause
   #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_s1_first_wrong_step.yaml
   #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_s2_match_the_fix.yaml
