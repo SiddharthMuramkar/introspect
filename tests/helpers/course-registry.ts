@@ -171,7 +171,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 9: ccarp-rules-and-risks (#269)
   // Topic 9: ccarp-rules-and-risks, position 1
-  //#keep-each-data-rule# 'ccarp-keep-each-data-rule',
+  'ccarp-keep-each-data-rule',
   // Topic 9: ccarp-rules-and-risks, position 2
   //#rank-the-risks# 'ccarp-rank-the-risks',
   // Topic 9: ccarp-rules-and-risks, position 3

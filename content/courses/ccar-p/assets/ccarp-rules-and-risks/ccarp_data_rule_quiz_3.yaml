@@ -1,0 +1,59 @@
+asset_id: ccarp_data_rule_quiz_3
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Quiz 3: 900 song texts a night"
+check_id: chk_ccarp_data_rule_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_every_kept_copy
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The agreement is real, and the model is covered. The way of sending isn't: a batch needs storage.
+  An uploaded file has the same gap. Ask which way of sending needs no storage at Anthropic.
+prompt_markdown: >-
+  A music publisher has zero data retention, and it covers the model that the app uses. The contract
+  with its songwriters says that Anthropic stores no song text after a reply. To save money, the app
+  sends 900 songs each night as one Message Batch. Its own log holds only song numbers. What should
+  the team do?
+options:
+  - option_id: opt_s2g7k4p9
+    label: "Send each song in a normal request, with the full text inside"
+  - option_id: opt_y8c5x3m6
+    label: "Keep the batch, because the agreement covers its requests"
+  - option_id: opt_d9r6w2t4
+    label: "Upload each song as a file, and send only its ID in the request"
+  - option_id: opt_n4h3q8v5
+    label: "Keep the batch, and delete it each morning when the work is done"
+server_only:
+  correct_option_ids:
+    - opt_s2g7k4p9
+  per_option_rationales:
+    opt_s2g7k4p9: >
+      A normal request is covered by the agreement, so nothing is stored after the reply. The team
+      pays the normal price, and keeps its promise.
+    opt_y8c5x3m6: >
+      A batch has to be stored while it waits for its turn, and Anthropic stores it for up to 29
+      days. The agreement doesn't cover batches.
+    opt_d9r6w2t4: >
+      The ID holds no song text, but the uploaded file does. It is stored until the team deletes it
+      or it expires, and the agreement doesn't cover it.
+    opt_n4h3q8v5: >
+      You can delete a batch when it is done. But until the morning, the songs and the replies are
+      stored at Anthropic, and this contract allows nothing after a reply.
+  explanation_summary: >
+    An agreement about zero data retention doesn't cover each feature. Batches and uploaded files
+    need storage to work. When nothing may stay, send the text in a normal request.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#platform-features"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#data-handling"
+      scope_constraint: standard

@@ -1,0 +1,54 @@
+asset_id: ccarp_data_rule_quiz_1
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Quiz 1: The guest list"
+check_id: chk_ccarp_data_rule_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_follow_one_person
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+tutor_notes: >
+  The names reach Claude in a tool result, after the message was already swapped. Ask through which
+  point each text passes on its way to Claude. The log is a different place, and the rule here is
+  about what Claude sees.
+prompt_markdown: >-
+  A wedding planner promises her couples that Claude never sees a guest's name. Her app swaps the
+  names in the message that she types for placeholders such as `[NAME_1]`. Claude then calls the
+  app's seating tool, which returns the guest list. In last week's requests to Claude, she finds
+  the whole guest list, with real names. Which change keeps them out?
+options:
+  - option_id: opt_n3k7v5d2
+    label: "Add a second swap at the point where the app writes its own log"
+  - option_id: opt_w8f2q6m9
+    label: "Move the swap to the point where each request leaves the app"
+  - option_id: opt_c6t9h4x3
+    label: "Add zero data retention, so that Anthropic stores no guest's name"
+  - option_id: opt_p5z8b3r7
+    label: "Test the swap of typed messages with more and rarer names"
+server_only:
+  correct_option_ids:
+    - opt_w8f2q6m9
+  per_option_rationales:
+    opt_n3k7v5d2: >
+      That cleans the log. But the log is another place: the names are in the requests, and those
+      stay as they are.
+    opt_w8f2q6m9: >
+      The typed message and the tool's guest list both pass this point. So the swap also catches
+      names that nobody typed.
+    opt_c6t9h4x3: >
+      The agreement is about how long a name is stored after the reply. Claude still gets each name
+      to read.
+    opt_p5z8b3r7: >
+      This swap reads only what she types. The guest list comes from the tool, so it never passes
+      this point, however good the swap is.
+  explanation_summary: >
+    Names come in through more than one door. Put the swap at the one point that all text for Claude
+    passes: right before the request leaves.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/code-execution-with-mcp#privacy-preserving-operations"
+      scope_constraint: standard

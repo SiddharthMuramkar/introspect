@@ -575,6 +575,10 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
       },
       {
+        docSlug: 'platform/batch-processing',
+        taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
+      },
+      {
         docSlug: 'platform/data-residency',
         taskStatements: ['ccarp-architectural-controls-for-compliance-obligations'],
         page: {
