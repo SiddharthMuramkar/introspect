@@ -1,0 +1,53 @@
+asset_id: ccarp_where_quiz_3
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Quiz 3: The Chat That Starts Late"
+check_id: chk_ccarp_where_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_what_you_give_up
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  Let the Learner add up the times in the story. Which part is waiting, and for what? The seconds
+  are made up for this story.
+prompt_markdown: >-
+  A travel shop's chat runs on the Agent SDK with the Claude API. Each new chat starts its own
+  container, and that takes 6 seconds. After that, Claude's first word comes within 1 second. The
+  shop wants the first word within 2 seconds. What helps?
+options:
+  - option_id: opt_s6c9x4k2
+    label: "Containers that keep running, which cost money all day"
+  - option_id: opt_d8j2v5w7
+    label: "Fast mode, which costs more for each token of output"
+  - option_id: opt_r3t7b6n9
+    label: "A smaller model, which is quicker to begin its answer"
+  - option_id: opt_q4h5m8z2
+    label: "Streaming, which shows each word as Claude writes it"
+server_only:
+  correct_option_ids:
+    - opt_s6c9x4k2
+  per_option_rationales:
+    opt_s6c9x4k2: >
+      A new chat then finds a container that is ready, and only Claude's 1 second is left. The shop
+      pays for containers that sometimes wait for nothing.
+    opt_d8j2v5w7: >
+      Fast mode makes Claude write faster. But the 6 seconds pass before Claude gets the question.
+    opt_r3t7b6n9: >
+      It could save a part of the last second. The 6 seconds before that stay the same.
+    opt_q4h5m8z2: >
+      The first word can't appear before Claude writes it, and Claude gets the question only after 6
+      seconds.
+  explanation_summary: >
+    The cold start takes 6 of the 7 seconds, so only a container that is already running helps. The
+    price is money for containers that wait.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard

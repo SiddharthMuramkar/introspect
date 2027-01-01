@@ -1,0 +1,57 @@
+asset_id: ccarp_where_quiz_3_twin
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Twin 3: The Report That Takes Too Long"
+check_id: chk_ccarp_where_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_what_you_give_up
+twin_of_asset_id: ccarp_where_quiz_3
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the containers are running already, and the time goes into writing.
+  The report is used only when it's complete, and only one model is good enough. Fast mode is there
+  for some models and surfaces only, so the story says that this one has it.
+prompt_markdown: >-
+  A travel shop makes a travel plan as a PDF. Its containers are always running, and Claude's first
+  word comes within 1 second. But Claude needs 90 seconds to write the whole plan, and the PDF needs
+  all of it. In the shop's test, only this model was good enough, and the Claude API offers fast
+  mode for it. The shop wants the PDF sooner. What helps?
+options:
+  - option_id: opt_w9n3g7c5
+    label: "A smaller model, which is quicker to begin its answer"
+  - option_id: opt_k5x8r2h4
+    label: "Streaming, which shows each word as Claude writes it"
+  - option_id: opt_b2v6d9q7
+    label: "Containers that keep running, which cost money all day"
+  - option_id: opt_m7z4p3t8
+    label: "Fast mode, which costs more for each token of output"
+server_only:
+  correct_option_ids:
+    - opt_m7z4p3t8
+  per_option_rationales:
+    opt_w9n3g7c5: >
+      The start isn't the problem, and in the shop's test the other models weren't good enough.
+    opt_k5x8r2h4: >
+      This helps a reader who reads along. But the PDF needs the whole text, and that still takes 90
+      seconds.
+    opt_b2v6d9q7: >
+      The shop has them already, and the first word comes within 1 second. The time goes into
+      writing.
+    opt_m7z4p3t8: >
+      The same model writes the plan faster, and the PDF is ready sooner. The shop pays a higher
+      price for it.
+  explanation_summary: >
+    Here, the time goes into writing, and the shop can't change the model. Fast mode gives up money
+    for speed, and only some surfaces and models have it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/pricing"
+      scope_constraint: standard

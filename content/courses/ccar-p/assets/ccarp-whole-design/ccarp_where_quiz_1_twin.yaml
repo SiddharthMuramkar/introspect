@@ -1,0 +1,66 @@
+asset_id: ccarp_where_quiz_1_twin
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Twin 1: The Contract Names a Company"
+check_id: chk_ccarp_where_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_residency_rule_first
+twin_of_asset_id: ccarp_where_quiz_1
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the contract names the company that may process the data. The bank
+  also keeps its Skills as files on its own server, so it doesn't need them through the API.
+prompt_markdown: >-
+  A bank uses the Agent SDK, and its Skills are files on its own server. A new contract says that
+  only AWS may process the bank's data, and that the work must stay in the US. What should the bank
+  use?
+options:
+  - option_id: opt_y3h8d5k6
+    label: "Amazon Bedrock, with an endpoint in the US"
+  - option_id: opt_b7w2s9m4
+    label: "Claude Platform on AWS, with a workspace in the US"
+  - option_id: opt_v6q4g3x8
+    label: "Claude API, with zero data retention"
+  - option_id: opt_n9c5r7t2
+    label: "Claude API, with `inference_geo` set to `us`"
+server_only:
+  correct_option_ids:
+    - opt_y3h8d5k6
+  per_option_rationales:
+    opt_y3h8d5k6: >
+      AWS runs Claude in Bedrock, and the endpoint keeps the work in the US. The Agent SDK reads the
+      Skills from the bank's server, so nothing is lost there.
+    opt_b7w2s9m4: >
+      The bank would pay through AWS, but Anthropic runs Claude here and processes the data. The
+      region of the workspace doesn't decide where Claude works, either.
+    opt_v6q4g3x8: >
+      The agreement is about how long prompts and replies are kept. Anthropic would still be the
+      company that processes them.
+    opt_n9c5r7t2: >
+      The setting keeps the work in the US. But Anthropic runs the Claude API, and the contract
+      allows only AWS.
+  explanation_summary: >
+    A rule that names a company picks the surface that this company runs. The country is then a
+    question of the endpoint.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-platform-on-aws"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
+      scope_constraint: standard

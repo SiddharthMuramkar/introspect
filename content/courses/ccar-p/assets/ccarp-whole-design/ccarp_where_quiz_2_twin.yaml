@@ -1,0 +1,62 @@
+asset_id: ccarp_where_quiz_2_twin
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Twin 2: The Client Allows Two Companies"
+check_id: chk_ccarp_where_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_missing_features
+twin_of_asset_id: ccarp_where_quiz_2
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the client now allows Anthropic, too. What is left is the price of
+  a batch and the bill through AWS.
+prompt_markdown: >-
+  A law firm wants Claude to summarize 5,000 letters each night. Its client allows AWS and Anthropic
+  to process them. The firm pays all its suppliers through AWS and wants the lower price of
+  Anthropic's batches. Which plan works?
+options:
+  - option_id: opt_c5v8k3n6
+    label: "Amazon Bedrock, with the Message Batches API"
+  - option_id: opt_g9r4w7d2
+    label: "Claude Platform on AWS, with a queue in the firm's AWS account"
+  - option_id: opt_z3m6x2b8
+    label: "Claude Platform on AWS, with the Message Batches API"
+  - option_id: opt_h7q5j9p4
+    label: "Amazon Bedrock, with a queue in the firm's AWS account"
+server_only:
+  correct_option_ids:
+    - opt_z3m6x2b8
+  per_option_rationales:
+    opt_c5v8k3n6: >
+      The bill would come from AWS. But Bedrock doesn't have this API, so the job fails with its
+      first request.
+    opt_g9r4w7d2: >
+      The client allows it, and the bill comes through AWS. But the queue sends normal requests, and
+      the firm pays the normal price for them.
+    opt_z3m6x2b8: >
+      Anthropic runs Claude here, and the client allows that. This surface has the API with the
+      lower price, and the bill comes through AWS Marketplace.
+    opt_h7q5j9p4: >
+      The client allows it, and the bill comes from AWS. But the queue sends normal requests, so the
+      firm doesn't get the price of Anthropic's batches.
+  explanation_summary: >
+    When the rule allows both companies, the features decide. Claude Platform on AWS has the Message
+    Batches API and sends the bill through AWS.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-platform-on-aws"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

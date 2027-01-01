@@ -1,0 +1,61 @@
+asset_id: ccarp_where_quiz_2
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Quiz 2: Five Thousand Letters Each Night"
+check_id: chk_ccarp_where_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_missing_features
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions: who may process the letters, and does that surface have the API that the plan uses?
+  An option must pass both.
+prompt_markdown: >-
+  A law firm wants Claude to summarize 5,000 letters each night. The firm's client allows only AWS
+  to process them. A developer knows that batches are cheaper and has planned the job with
+  Anthropic's Message Batches API. Which plan works?
+options:
+  - option_id: opt_k2z6m8v5
+    label: "Claude Platform on AWS, with the Message Batches API"
+  - option_id: opt_x7d3q5j9
+    label: "Amazon Bedrock, with a queue in the firm's AWS account"
+  - option_id: opt_w4n9h6c3
+    label: "Amazon Bedrock, with the Message Batches API"
+  - option_id: opt_p8g2t4r7
+    label: "Claude Platform on AWS, with a queue in the firm's AWS account"
+server_only:
+  correct_option_ids:
+    - opt_x7d3q5j9
+  per_option_rationales:
+    opt_k2z6m8v5: >
+      This surface has the API, and the firm would pay through AWS. But Anthropic runs Claude here
+      and processes the letters, and the client doesn't allow that.
+    opt_x7d3q5j9: >
+      AWS runs Claude in Bedrock, so the client's rule is met. The queue sends the letters through
+      the night. The firm has to look after it, and it gives up Anthropic's lower price for batches.
+    opt_w4n9h6c3: >
+      AWS would process the letters, as the client wants. But Bedrock doesn't have this API, so the
+      job fails with its first request.
+    opt_p8g2t4r7: >
+      The queue is in AWS, but the model isn't run by AWS here. Anthropic processes the letters, and
+      the client doesn't allow that.
+  explanation_summary: >
+    The client's rule picks the surface. The surface lacks the API, so a part that the firm runs
+    itself has to do the work.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-platform-on-aws"
+      scope_constraint: standard
