@@ -59,8 +59,8 @@ shared_lessons:
         home_says: "in many ways (the exam says *data leakage*):"
         this_exam_says: "in many ways:"
       - step: beat_4_stack_the_limits
-        home_says: "the next one can hold (the exam says *guardrail layering*)."
-        this_exam_says: "the next one can hold."
+        home_says: "the next can hold (the exam says *guardrail layering*)."
+        this_exam_says: "the next can hold."
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
@@ -187,8 +187,8 @@ shared_lessons:
         this_exam_says: "**Rule file**: advice"
       # ccarp-run-with-nobody-watching, in this same Topic, covers them. --bare keeps permission rules.
       - step: beat_1_pick_mechanism
-        home_says: "skip your whole setup, hooks included. A later Topic covers them."
-        this_exam_says: "skip much of your setup, hooks included. A later Lesson covers them."
+        home_says: "hooks included. A later Topic covers them."
+        this_exam_says: "hooks included. A later Lesson covers them."
       # True here too: this guide also says "packaging".
       - step: beat_3_pack_plugin
         home_says: "The exam calls this **packaging**"
@@ -211,6 +211,9 @@ shared_lessons:
       - step: beat_2_stop_before_finish
         home_says: "(the exam says *deterministic*)"
         stays: true
+      - step: beat_3_clear_guard_answer
+        home_says: "in the system prompt (the exam says *hook as deterministic enforcement*)."
+        this_exam_says: "in the system prompt."
       - step: beat_4_guard_custom_loop
         home_says: "(the exam says *approval pattern*)"
         this_exam_says: "(the exam says *human-in-the-loop checkpoint*)"
