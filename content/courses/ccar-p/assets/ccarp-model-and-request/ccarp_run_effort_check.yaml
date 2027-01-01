@@ -1,0 +1,51 @@
+asset_id: ccarp_run_effort_check
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quick check: Three jobs in one run"
+check_id: chk_ccarp_run_effort_check
+check_kind: single_choice
+covers_beat_id: beat_1_effort_per_job
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort-per-message"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the learner say for each job how much thought it needs and in which chat it happens.
+  Then ask what each way of changing the level does to the 150,000 cached tokens, and who
+  waits for that. Don't name the place for the colleague's question first. After the answer,
+  ask which level counts for the next message in the main chat.
+prompt_markdown: >-
+  An agent for a parcel service runs on Claude Opus 5.6, and its main chat already has
+  150,000 cached tokens. It has three jobs. It plans the move of the customer database, where
+  a mistake could lose orders. Its helpers look up 400 customer records. And Mia, a colleague,
+  waits in the main chat for a quick yes or no. Which setup fits?
+options:
+  - option_id: opt_t9r7s2h8
+    label: "Send `high` for the plan and `low` for the helpers, then set `low` at the top of the request when Mia asks"
+  - option_id: opt_j2x5f4p9
+    label: "Send `max` for all three jobs, and give each step of the run the same care"
+  - option_id: opt_n9y8r2b9
+    label: "Send `high` for the plan and `low` for the helpers, then add a message with `low` for Mia"
+  - option_id: opt_r6t7q4k6
+    label: "Send `low` for all three jobs, and let Claude use the facts that the long chat already holds"
+server_only:
+  correct_option_ids:
+    - opt_n9y8r2b9
+  per_option_rationales:
+    opt_t9r7s2h8: "Plan and helpers are fine. But a new level at the top counts from the first word of the request, so the saved start may not match any more. Claude then reads the long chat again while Mia waits."
+    opt_j2x5f4p9: "The plan gets the thought it needs. But 400 simple lookups now take longer and cost more, and Mia waits for thinking that a yes or no doesn't need."
+    opt_n9y8r2b9: "Each job gets what it needs. The message stands at the end of the chat, next to Mia's question, so the saved start still matches and her answer comes fast. Add a message with `high` before the planning goes on."
+    opt_r6t7q4k6: "Facts in the chat don't replace thought. The lookups and Mia's answer are fine, but a risky plan made at `low` can miss an order table."
+  explanation_summary: "Match the effort to each job: high for a risky plan, low for lookups and quick answers. Helpers have their own requests. In a long cached chat, change the level with a message at the end, because a new level at the top can make the saved start useless."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort-per-message"
+      scope_constraint: standard

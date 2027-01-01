@@ -1,0 +1,51 @@
+asset_id: ccarp_run_quiz_3
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quiz 3: Going on next Monday"
+check_id: chk_ccarp_run_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_notes_outlive_chat
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask which chat needs the facts: today's or the one on Monday. Then ask for each answer where
+  its result stands afterwards, if the new chat can read it, and who decides which teacher
+  gets which file. Taking the folder from the login is our own advice; the official page only
+  says that each user can have a folder.
+prompt_markdown: >-
+  Many teachers build their timetables with Claude in the same app. One of them stops after
+  four hours, and her chat is far from full. On Monday she begins a new chat. Claude should
+  then know which classes are done and which wishes it couldn't meet. Other teachers must not
+  see any of this. What should the app do?
+options:
+  - option_id: opt_j2p8c5n7
+    label: "Have today's chat summarized, and keep the summary at the start of that chat"
+  - option_id: opt_x6q4s7g9
+    label: "Give Claude the memory tool, and connect `/memories` to a folder that belongs to her login"
+  - option_id: opt_m9x6j3p4
+    label: "Give Claude the memory tool, and tell it in the prompt to open only her files in the shared folder"
+  - option_id: opt_t4n4n6f2
+    label: "Clear the tool results, and leave Claude more free room for Monday"
+server_only:
+  correct_option_ids:
+    - opt_x6q4s7g9
+  per_option_rationales:
+    opt_j2p8c5n7: "The summary stands in today's chat, and Monday's chat is a new one. Nothing in this plan carries the facts over."
+    opt_x6q4s7g9: "Claude writes down what is done and what is open, and on Monday it reads that before it starts. The app takes the folder from the login, so another teacher's chat can't reach it."
+    opt_m9x6j3p4: "Notes are right, but a prompt is no lock. If Claude asks for another teacher's file, this app sends it. Your code has to decide who gets which file."
+    opt_t4n4n6f2: "A new chat is empty anyway. Clearing takes text away, and it carries nothing over to Monday."
+  explanation_summary: "Facts that a later chat needs must stand outside the chat. With the memory tool, Claude writes them into files, and your app stores them. Your app also decides whose files stand behind `/memories`."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard

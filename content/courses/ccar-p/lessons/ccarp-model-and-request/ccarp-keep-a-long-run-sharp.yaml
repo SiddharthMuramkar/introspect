@@ -1,0 +1,294 @@
+lesson_id: ccarp-keep-a-long-run-sharp
+topic_id: ccarp-model-and-request
+title: "Keep a long run fast and on track"
+learner_title: "Keep a long run fast and on track"
+slug: ccarp-keep-a-long-run-sharp
+display_order: 6
+is_lab: false
+learning_goal: >
+  Give each job in a long run a fitting effort level without losing the cached start of the
+  chat, choose between clearing, summarizing and writing notes from what fills the chat, and
+  name what each choice costs.
+summary: >
+  In a long run, give each job only as much effort as it needs, and clear, shorten or write
+  down according to what fills the chat. Covers effort changed by a message, context editing,
+  compaction on the Messages API, the memory tool, and the price of each one in cache writes,
+  waiting time and lost details.
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-p-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort-per-message"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-background"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-comparing-effort-levels"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_run_effort_check
+  - ccarp_run_chat_walk
+  - ccarp_run_clearing_check
+  - ccarp_run_notes_check
+
+quiz_asset_ids:
+  - ccarp_run_quiz_1
+  - ccarp_run_quiz_2
+  - ccarp_run_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_effort_per_job
+    title: "Effort for each job in a long run"
+    target_concept: >
+      A long run mixes jobs: planning and hard decisions need a high effort level, routine
+      lookups and most helpers need a low one. Helpers (subagents) send their own requests, so
+      each has its own output_config.effort. In the main chat, a new top-level
+      output_config.effort counts for the whole request and can make all or part of the cached
+      start useless. Newer models (Fable and Mythos 5.1 and 5.2, Opus 5, 5.5 and 5.6, Sonnet 5.5
+      and 5.6, Haiku 5.5) also take a system message with empty content and its own
+      output_config.effort. It leaves everything before it unchanged, so the cached start still
+      matches. Directly after a user turn with new input, the new level counts for the reply to that
+      turn. Anywhere else, it starts at the next user turn with new input (a turn with only tool
+      results doesn't count). It stays until a later message changes it. Per-message effort is in
+      beta and needs the header mid-conversation-output-config-2026-07-01; on other models, or
+      with thinking turned off, the request returns status 400.
+    exam_traps:
+      - "Using the top level for every job in the run, lookups included"
+      - "Changing the top-level effort in a long cached chat, which can make Claude read all of it again"
+      - "Forgetting that the new level stays until another message changes it"
+    check_goal: >
+      Learner sets the effort for a risky plan, for 400 lookups by helpers and for a colleague
+      who waits in the main chat. Don't say first which of the two places fits the colleague's
+      question.
+    asset_ids:
+      - ccarp_run_effort_check
+    pinned_source_refs:
+      - "platform/effort-per-message#change-the-effort-level"
+      - "platform/effort-per-message#when-the-new-level-starts"
+      - "platform/effort#top-level-effort-on-the-next-request"
+    learner:
+      title: "Choose the effort during a run"
+      explain: |
+        A long run mixes jobs. A risky plan needs much thought, and looking up one record needs little.
+
+        You know one place for the effort level: `output_config` at the top of a request. It counts for the whole request.
+
+        Newer models, such as Opus 5.6, know a second place (in beta, with a beta header). Your app adds this message at the end of the chat:
+
+        `{ role: "system", content: [], output_config: { effort: "low" } }`
+
+        Put it right before or right after a new question, and that answer gets the new level. It stays until another message changes it.
+
+        A helper (subagent) has a chat of its own, so its requests have their own level.
+      try_it: "An agent has three jobs in one run. Pick the setup that gets the plan right and the quick answer in time."
+      opener: "Take the three jobs one by one. How much thought does each one need, and in which chat does it happen?"
+      starters:
+        - "How long does a new effort level count?"
+        - "Which models can change the level in a message?"
+        - "How do I know that a lookup needs little effort?"
+
+  - beat_id: beat_2_what_fills_the_chat
+    title: "What fills the chat: clear, compact or write down"
+    target_concept: >
+      First look at what fills the context window. If there is plenty of room, change nothing.
+      Old tool results that Claude has already used can be cleared with context editing (beta;
+      on the Messages API it runs on the server, and the app keeps its full history), while the
+      conversation stays word for word. A long discussion can be compacted (beta). For most long
+      chats, server-side compaction is the first choice, and context editing gives finer control.
+      An on-demand compaction request summarizes every message that is sent in it. The system
+      prompt and the tool definitions aren't summarized. Recent turns stay word for word only if
+      the app leaves them out of that request and puts them after the summary. The API can also
+      compact at a size limit, inside an ordinary request; there, too, no recent turn stays by
+      itself. An earlier Lesson says that compaction keeps recent turns; on the API, that is the
+      app's job. Claude Code does this work itself with /compact. Facts and
+      progress for a later chat belong in notes: the memory tool is stable and client-side, so
+      Claude asks for a file action and the app runs it on its own storage.
+    exam_traps:
+      - "Believing that compaction on the Messages API keeps the newest turns by itself"
+      - "Clearing tool results when the chat is full of discussion"
+      - "Summarizing today's chat and expecting a new chat to know the result"
+      - "Clearing or compacting early, although the chat has plenty of room"
+    check_goal: >
+      Learner goes through four moments of one long run and picks what to do from what fills the
+      chat at that moment. Don't name the fitting tool before the choice.
+    asset_ids:
+      - ccarp_run_chat_walk
+    pinned_source_refs:
+      - "platform/context-editing#context-editing-and-prompt-caching"
+      - "platform/compaction-on-demand#request-a-summary"
+      - "platform/compaction-on-demand#continue-from-the-summary"
+    learner:
+      title: "Look at what fills the chat"
+      explain: |
+        With the **memory tool**, Claude saves and reads notes in files: Claude asks for each file action, and your app runs it and stores the files.
+
+        Two other features change what Claude reads:
+
+        - **Context editing** (beta) removes old tool results before Claude reads the chat again. You set how many of the newest results stay. All other text stays word for word.
+        - **Compaction** (beta) puts one summary in the place of many messages. In Claude Code, `/compact` does this for you. On the Messages API, your code asks for a summary or sets a size limit.
+
+        Before you choose, look at what fills the chat. Will Claude need it again, and does it need the exact words?
+      try_it: "An agent rebuilds an old web shop. Decide what to do with the chat at four moments of the run."
+      opener: "Start with the numbers of the first moment. How full is the chat, and what is in it?"
+      starters:
+        - "How do I see what fills a chat?"
+        - "What does a summary usually leave out?"
+        - "Can I use two of these in one run?"
+
+  - beat_id: beat_3_cost_of_clearing
+    title: "What clearing and compaction cost"
+    target_concept: >
+      Clearing old tool results changes the request at that point, so the cached text after it no
+      longer matches and is written to the cache again. Each clearing costs a new cache write, so
+      clear rarely and a lot at once; clear_at_least sets a minimum. Compaction on demand needs a
+      request of its own. If the app waits for it, the user waits too. In the background, the chat
+      goes on with its full history while the summary is written. Then the app removes exactly the
+      messages it sent and puts the summary in their place; newer turns stay after it. A summary
+      can lose exact values. The app can send its own instructions that say what the summary must
+      keep. It's safer to send exact values again in new user messages after the summary (the case
+      facts block of an earlier Lesson). Don't add them to the system prompt of a running chat:
+      that breaks the cache, and on models with preserved thinking, such as Opus 5.6, the request
+      can return status 400. An effort level that was set by a message in the summarized part is
+      gone afterwards, so the app has to set it again. One request can't compact on demand and
+      clear at the same time, so use separate requests. The PHP SDK sends requests one after
+      another, so it can't do this in the background by itself. A queue job can (our own advice, not
+      from the official page).
+    exam_traps:
+      - "Clearing one old result after every turn, which breaks the cached start each time"
+      - "Making the user wait for a summary before each reply"
+      - "Trusting a summary with an exact price, date or number"
+      - "Starting a background summary when the chat has no room left to go on"
+    check_goal: >
+      Learner compares four plans for a chat with a limit on waiting time and one number that must
+      stay exact. Ask what each plan does to the cache, to the waiting customer and to the
+      number, and don't say which plan passes all three.
+    asset_ids:
+      - ccarp_run_clearing_check
+    pinned_source_refs:
+      - "platform/context-editing#context-editing-and-prompt-caching"
+      - "platform/compaction-on-demand#request-a-summary"
+      - "platform/compaction-on-demand#continue-from-the-summary"
+    learner:
+      title: "Know the price of a shorter chat"
+      explain: |
+        A shorter chat isn't free.
+
+        **Clearing** changes the chat in the middle. The saved start matches only up to that point, and the rest is written to the cache again. You pay for this each time you clear, for one result or for fifty.
+
+        **Compaction** on demand needs a request of its own. If your code waits for the summary, your user waits too. It can also run in the background: the chat goes on, and your code puts the summary in later. That works only while the chat still has room.
+
+        A summary is also shorter than the messages it replaces, so an exact price or date can get lost. Messages after the summary stay word for word.
+      try_it: "A customer waits for each reply, and one price must stay right. Pick the plan that holds up all day."
+      opener: "Two things must hold: 5 seconds and 420 euros. Take the first plan. What does it do to each of them?"
+      starters:
+        - "Why does a cleared result break the cache?"
+        - "How does a background summary work in PHP?"
+        - "How much should I clear at one time?"
+
+  - beat_id: beat_4_notes_outlive_chat
+    title: "Notes that outlive the chat"
+    target_concept: >
+      A summary belongs to one chat. Notes in files can be read from any later chat. The memory
+      tool is client-side: Claude only asks for an action on a path under /memories, such as view
+      or create, and the app carries it out and returns the result. /memories is a prefix. The
+      app's code decides what it stands for, for example one folder per user or rows in a
+      database, and it must refuse paths that lead out of that place. Claude looks into /memories
+      before it starts a task and sees whatever the app returns. It can't tell whose notes they
+      are. So who may read a note is the app's job. Our own advice: take the user or the team from
+      the login and not from the path that Claude sends.
+    exam_traps:
+      - "Believing that Claude or the API stores the notes and keeps users apart"
+      - "Giving all users one shared folder behind /memories"
+      - "Passing Claude's path to the file system without checking it"
+    check_goal: >
+      Learner reads a log in which one client's details turned up in another client's chat, and
+      says who made the mistake. Don't name the cause; point to the lines that show what Claude
+      asked for and what the app did.
+    asset_ids:
+      - ccarp_run_notes_check
+    pinned_source_refs:
+      - "platform/memory-tool#how-it-works"
+      - "platform/memory-tool#path-traversal-protection"
+    learner:
+      title: "Notes that outlive the chat"
+      explain: |
+        A summary belongs to one chat. Notes are files, so a new chat can read them next week.
+
+        Claude can't open a file by itself. With the memory tool it asks for an action like this:
+
+        `{ command: "view", path: "/memories/open-orders.md" }`
+
+        Your code carries it out and sends back the text. `/memories` is only a name: your code decides if it means a folder on your server or rows in a database. Your code must also refuse a path such as `/memories/../.env`, which leads out of that place.
+
+        Before Claude starts a task, it looks into `/memories` and opens the notes that fit.
+      try_it: "A law firm's app showed one client's details in another client's chat. Read the log and find the fault."
+      opener: "Read the log line by line. What did Claude ask for each time, and what did the app do with it?"
+      starters:
+        - "What should Claude write in its notes?"
+        - "What is wrong with a path that contains `..`?"
+        - "When do I need notes and not a summary?"
+
+checked_facts:
+  - id: effort_changes_in_a_message
+    wrong_belief: "To change the effort in the middle of a long chat, set a new `output_config.effort` at the top of the next request; the cached start of the chat stays usable."
+    fact: "On newer models such as Opus 5.6, a `role: \"system\"` message with empty `content` and its own `output_config.effort` (beta), placed right before or right after a new user message, changes the level from that message on and leaves the cached start usable, while a new level at the top of the request can make all or part of the cache useless."
+    sources:
+      - "platform/effort-per-message#change-the-effort-level"
+      - "platform/effort-per-message#when-the-new-level-starts"
+      - "platform/effort#top-level-effort-on-the-next-request"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/effort-per-message#change-the-effort-level"
+    steps:
+      - beat_1_effort_per_job
+  - id: compaction_summarizes_every_message_sent
+    wrong_belief: "Compaction on the Messages API keeps the newest turns word for word by itself, and clearing one old tool result after every turn costs nothing."
+    fact: "An on-demand compaction request summarizes every message that is sent in it, so the newest turns stay word for word only if your code leaves them out of that request and puts them after the summary, and each clearing of old tool results breaks the cached text from that point on, so clear many at once."
+    sources:
+      - "platform/context-editing#context-editing-and-prompt-caching"
+      - "platform/compaction-on-demand#request-a-summary"
+      - "platform/compaction-on-demand#continue-from-the-summary"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand#request-a-summary"
+    steps:
+      - beat_2_what_fills_the_chat
+      - beat_3_cost_of_clearing
+  - id: memory_lives_in_your_app
+    wrong_belief: "Claude stores its memory on Anthropic's side and keeps the notes of different users apart."
+    fact: "With the memory tool, Claude only asks for file actions under `/memories`, and your app runs them on storage that you control, so your code has to connect that path to one user's own place and refuse every path that leads out of it."
+    sources:
+      - "platform/memory-tool#how-it-works"
+      - "platform/memory-tool#path-traversal-protection"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool#how-it-works"
+    steps:
+      - beat_4_notes_outlive_chat

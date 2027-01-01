@@ -1,0 +1,161 @@
+asset_id: ccarp_run_chat_walk
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: scenario_walkthrough
+title: "Four moments of one long run"
+subtitle: "Claude rebuilds the 12-year-old PHP web shop of a board game seller. Your app uses the Messages API."
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+tutor_notes: >
+  Before each choice, ask three questions: how full is the chat, what is it full of, and will
+  Claude need that text again, word for word? Don't name the fitting tool first. All token
+  numbers are invented examples. After the third moment, contrast Claude Code with the Messages
+  API: /compact replaces the conversation by itself, while on the API every message in the
+  compaction request is summarized and the app decides which turns stay out of it. An earlier
+  Lesson says that compaction keeps recent turns; on the API that is true only when the app holds
+  them back. Cleared results are still in the app's own history, and a summary request can't clear
+  at the same time, so the app leaves the old files out of it. If the learner asks about copying a summary into tomorrow's chat: the app can do
+  that, and then it has to store the summary itself. Context editing and compaction are in beta,
+  the memory tool isn't.
+stages:
+  - stage_id: stage_first_hour
+    beat_id: beat_2_what_fills_the_chat
+    title: "Moment 1: After one hour"
+    prompt_markdown: >
+      Claude has read 6 files and moved the shopping cart to new code. The chat has 40,000 tokens,
+      and your limit is 200,000. All tests pass. A teammate wants to shorten the chat now, to be
+      safe. What do you do?
+    choices:
+      - choice_id: first_hour_summarize
+        label: "Have the chat summarized while it's still small"
+        consequence_markdown: >
+          You pay for an extra request. The summary leaves out how the shop rounds its discounts,
+          and Claude has to read that file again.
+        tradeoff_note: "You gain room that nobody needed yet."
+        risk_level: medium
+        next_stage_id: stage_old_files
+      - choice_id: first_hour_nothing
+        label: "Leave the chat as it is"
+        consequence_markdown: >
+          Claude still sees each file and each decision, and the saved start stays usable.
+        tradeoff_note: "Keep an eye on the size. Later in the run this won't be enough."
+        risk_level: low
+        next_stage_id: stage_old_files
+      - choice_id: first_hour_clear
+        label: "Clear the tool results, and do so again after each new file"
+        consequence_markdown: >
+          Claude needs the cart file again and reads it a second time. Each clearing also breaks
+          the cached text after it.
+        tradeoff_note: "A small chat gets smaller, and the bill gets bigger."
+        risk_level: medium
+        next_stage_id: stage_old_files
+
+  - stage_id: stage_old_files
+    beat_id: beat_2_what_fills_the_chat
+    title: "Moment 2: After six hours"
+    prompt_markdown: >
+      The chat has 170,000 tokens. About 120,000 of them are old PHP files that Claude has read and
+      already rebuilt. The rest is your talk with Claude. It holds your coding rules, and they must
+      stay word for word. What do you do?
+    choices:
+      - choice_id: old_files_summarize
+        label: "Have the whole chat summarized, files and talk together"
+        consequence_markdown: >
+          The chat is short again. But your coding rules are now in the summary, in other words,
+          and the rule about dates is gone.
+        tradeoff_note: "A summary also rewrites the text that had to stay exact."
+        risk_level: medium
+        next_stage_id: stage_long_talk
+      - choice_id: old_files_short_replies
+        label: "Ask Claude for shorter replies from now on"
+        consequence_markdown: >
+          The old files are still sent with each request. One hour later the chat reaches your
+          limit, in the middle of a file.
+        tradeoff_note: "Claude's replies were a small part of the chat."
+        risk_level: high
+        next_stage_id: stage_long_talk
+      - choice_id: old_files_clear
+        label: "Clear the old tool results and keep the newest three"
+        consequence_markdown: >
+          About 110,000 tokens of old code are gone, and your talk stays word for word. If Claude
+          needs an old file, it can read it again.
+        tradeoff_note: "Most of the cache is written once more. For this much text, it pays off."
+        risk_level: low
+        next_stage_id: stage_long_talk
+
+  - stage_id: stage_long_talk
+    beat_id: beat_2_what_fills_the_chat
+    title: "Moment 3: After a long discussion"
+    prompt_markdown: >
+      Claude doesn't see the old files any more, but the chat is nearly full again: 90 messages with
+      ideas, doubts and decisions about the new checkout. In the last three turns you agreed on the
+      exact names of 14 database columns, and Claude will use them next. What do you do?
+    choices:
+      - choice_id: long_talk_hold_out
+        label: "Have older messages summarized, and send the last three turns as they are"
+        consequence_markdown: >
+          The discussion shrinks to its decisions. The API summarizes every message that it gets, so
+          your code kept those turns out of the request. The 14 names are still exact.
+        tradeoff_note: "Your code does the split, and the summary can lose an older detail."
+        risk_level: low
+        next_stage_id: stage_tomorrow
+      - choice_id: long_talk_all
+        label: "Have all messages summarized; compaction keeps the newest turns by itself"
+        consequence_markdown: >
+          It doesn't. The API summarizes every message in the request. The summary says "14 columns
+          agreed", and Claude makes up new names.
+        tradeoff_note: "An earlier Lesson said that compaction keeps recent turns. In Claude Code, `/compact` does the work for you. On the API, your code has to hold them back."
+        risk_level: high
+        next_stage_id: stage_tomorrow
+      - choice_id: long_talk_clear
+        label: "Clear the old tool results once more"
+        consequence_markdown: >
+          Almost nothing happens, because few results are left. The discussion stays, and the chat
+          reaches your limit soon.
+        tradeoff_note: "Clearing tool results doesn't touch a discussion."
+        risk_level: medium
+        next_stage_id: stage_tomorrow
+
+  - stage_id: stage_tomorrow
+    beat_id: beat_2_what_fills_the_chat
+    title: "Moment 4: The end of the day"
+    prompt_markdown: >
+      11 of 20 parts are finished, and two problems are open. Only today's chat says so. Tomorrow a
+      colleague starts a new, empty chat, and Claude has to go on with part 12. What do you do?
+    choices:
+      - choice_id: tomorrow_summarize
+        label: "Have today's chat summarized before you close it"
+        consequence_markdown: >
+          Today's chat is short now, but tomorrow's chat is a new one. Claude doesn't know what is
+          done and rebuilds part 1 again.
+        tradeoff_note: "The summary stands in today's chat. It helps tomorrow only if your app also stores it and sends it again."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: tomorrow_notes
+        label: "Let Claude write the state of the work into files with the memory tool"
+        consequence_markdown: >
+          Your app stores the notes. Tomorrow Claude reads them first, skips the 11 finished parts
+          and starts with part 12.
+        tradeoff_note: "Your app has to store the files and protect them."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: tomorrow_clear
+        label: "Clear all tool results for a clean start tomorrow"
+        consequence_markdown: >
+          Tomorrow's chat is empty anyway. Claude doesn't know what is done and rebuilds part 1
+          again.
+        tradeoff_note: "Clearing makes room in today's chat. It doesn't carry anything over."
+        risk_level: high
+        next_stage_id: null
