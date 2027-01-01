@@ -1,0 +1,90 @@
+asset_id: ccarp_hidden_missing_link
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: concept_check
+title: "Quick check: A Slow Wedding Plan"
+check_id: chk_ccarp_hidden_missing_link
+check_kind: spot_the_bug
+covers_beat_id: beat_1_missing_link
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+tutor_notes: >
+  Rows 8 and 9 have another trace ID, e19, and row 8 has no parent. They belong to the same run: the
+  tool call get_prices and the server's work on it both take 34 seconds. The other server, "halls",
+  got the trace ID, so its row hangs under the tool call. Let the Learner compare the two servers
+  before you point to a row. The first row of a run never has a parent, and that is no fault. The
+  archive was slow, but its link is fine. The Lesson keeps one thing simple: the header
+  `traceparent` carries the trace ID and the ID of the calling span, and the second one puts the
+  server's row under the tool call.
+prompt_markdown: >-
+  A wedding planner's app gives each job to an orchestrator and three workers. This plan took 41
+  seconds instead of 9, and its trace, `7c4`, doesn't show why. All rows are from the same minute,
+  and the Claude calls are left out. Where was the trace ID not passed on?
+code_language: text
+code_snippet: |
+  trace  span  parent  step                            took
+  7c4    1     -       orchestrator: plan a wedding    41 s
+  7c4    2     1         worker "rooms"                 6 s
+  7c4    3     2           tool call find_room          1 s
+  7c4    4     3             server "halls": find_room  1 s
+  7c4    5     1         worker "food"                 38 s
+  7c4    6     5           tool call get_prices        34 s
+  7c4    7     1         worker "music"                 4 s
+  e19    1     -       server "prices": get_prices     34 s
+  e19    2     1         open the old archive          33 s
+options:
+  - option_id: opt_h4v8k2md
+    label: "At the start, because the orchestrator's row has no parent"
+  - option_id: opt_t9c3w6xp
+    label: "Between the orchestrator and the worker \"food\""
+  - option_id: opt_n7g5b2qz
+    label: "Between the worker \"food\" and the server \"prices\""
+  - option_id: opt_d3y8r4jf
+    label: "Between the server \"prices\" and its old archive"
+server_only:
+  correct_option_ids:
+    - opt_n7g5b2qz
+  per_option_rationales:
+    opt_h4v8k2md: >
+      The first row of a run has no parent, because no other step started it. Its trace ID reached
+      all three workers.
+    opt_t9c3w6xp: >
+      This worker is slow, but the link works: it has the trace ID `7c4`, and its parent is span 1,
+      the orchestrator.
+    opt_n7g5b2qz: >
+      The worker waits 34 seconds for `get_prices`, and the server works on `get_prices` for 34
+      seconds. But the server's rows have a new trace ID and no parent, so trace `7c4` ends one step
+      too early. The server "halls" got the ID, and its row hangs under the tool call.
+    opt_d3y8r4jf: >
+      The archive is the slow part, but this link works. Both rows have the ID `e19`, and the second
+      one names the first as its parent.
+  explanation_summary: >
+    A trace ends where one part doesn't pass the trace ID on. Between servers, the ID often travels in
+    an HTTP header, `traceparent`. A good record also says which agent, which version and which
+    customer. Prompts and tool results stay out until you switch them on, so decide early if you may
+    store them.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry#overview"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/monitoring-usage#traces-beta"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#link-traces-to-your-application"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#tag-telemetry-from-your-agent"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#attribute-actions-to-your-end-users"
+      scope_constraint: standard

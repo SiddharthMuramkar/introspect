@@ -1,0 +1,52 @@
+asset_id: ccarp_hidden_quiz_1
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: concept_check
+title: "Quiz 1: Thirty Moves at Once"
+check_id: chk_ccarp_hidden_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_missing_link
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+tutor_notes: >-
+  Each part already writes down its calls. Ask how the team could know which of these lines belong
+  to one move, while 30 moves run at the same time.
+prompt_markdown: >-
+  A moving company's app plans about 30 moves at the same time. For each move, an orchestrator
+  starts three workers, and each worker calls several tools. Each part writes its own log: the name
+  of the call, the start and the length. One plan took six minutes instead of one. The team wants to
+  follow this one move through all parts, but it can't. What should it change?
+options:
+  - option_id: opt_w5n3k8tb
+    label: "Write the full prompts and tool results of each call into these logs"
+  - option_id: opt_c2j9v6mr
+    label: "Give each move its own ID, and pass it on to each worker and each tool"
+  - option_id: opt_x7f4q3hd
+    label: "Collect all the logs in one place, and sort their lines by start time"
+  - option_id: opt_g8p6z2yk
+    label: "Add a last line with the total time and the number of calls of a move"
+server_only:
+  correct_option_ids:
+    - opt_c2j9v6mr
+  per_option_rationales:
+    opt_w5n3k8tb: "More text helps you understand a call after you have found it. But a call such as `check_trucks` doesn't say for which of the 30 moves it runs."
+    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. With an ID that travels along, the calls of this move become one trace, and the slow one stands out."
+    opt_x7f4q3hd: "Thirty moves run at the same time, so their lines are mixed. The start time can't tell you which line belongs to which move."
+    opt_g8p6z2yk: "This says once more that the plan was slow. It doesn't say which worker or which tool took the time."
+  explanation_summary: >-
+    The steps are recorded, but they aren't joined. That decides. One trace ID, passed on from part to
+    part, joins them. If the steps were joined already and you wanted to know what they said, you
+    would need the text instead.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#read-agent-traces"
+      scope_constraint: standard
