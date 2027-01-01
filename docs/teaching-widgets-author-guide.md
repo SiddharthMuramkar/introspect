@@ -76,12 +76,15 @@ Keep using the five original kinds when the concept does not need a request/repl
 
 Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`), and the content schemas (`src/lib/content/schemas.ts`):
 
-- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` → `ccdv-f`; `CCAR-P` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
+- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
 - **Per-Exam scope gating & public-only validation:** Built-in CCAR-F §17 text exclusions (`SECTION_17_EXCLUSION_PATTERNS`) and the 8 exam-scoped URL-subtree rules apply **only** when `syllabus.yaml` normalizes to `ccar-f`. Non-`ccar-f` **Exams** (such as `ccdv-f`, `ccar-p`, and `ccdv-p`) may freely cover topics excluded from Architect Foundations—such as streaming/SSE (`text/event-stream`, `content_block_delta`), OAuth, or `CCAR-P`—and cite `source_refs` such as `exam-guide/ccar-p-v1.1` or `platform/messages-streaming`. Every **Exam** still enforces its own `syllabus.out_of_scope_rules` keywords and the site-wide `authored_content_forbidden` URL-subtree rule across both `source_refs` and URLs in text. Public-only subset validation (`pnpm content:cli validate --public-only --dir <dir>`) succeeds in a normal shell for any registered production **Exam** code from the registry and syllabus alone without requiring a registered contract entry yet (while direct contract lookups still throw on unregistered `(exam_code, guide_version)` pairs).
-- **Multi-domain folders and syllabus fields:**
-  - Asset folders (`content/assets/domain-1` through `content/assets/domain-<n>`) follow each **Exam**'s **Exam Domains** (5 to 8 **Exam Domains** per **Exam**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`).
+- **Course folders and syllabus fields:**
+  - Architect Foundations keeps its assets in `content/assets/domain-1` through `content/assets/domain-5`. **Exams** have 5 to 8 **Exam Domains**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`.
+  - **Per-Exam Course folders:** every non-`ccar-f` **Course** lives in `content/courses/<exam_code>/` and keeps its files in one folder per **Topic**: `lessons/<topic_id>/` and `assets/<topic_id>/`.
+  - **Cross-domain Topics:** on non-`ccar-f` **Exams**, a **Topic**'s `task_statement_ids` may include **Task Statements** of other **Exam Domains**, as long as each one is listed in `syllabus.yaml`. On `ccar-f`, every **Task Statement** must belong to the **Topic**'s own **Exam Domain**.
+  - **Earlier-Topic remediation:** on non-`ccar-f` **Exams** with `topic_study_order`, the `teaching_steps` of a graded question may link to a Step in the same **Topic** or in an earlier **Topic** of the study order, never a later one (`TEACHING_STEP_LATER_TOPIC`). On `ccar-f`, the linked Step must teach one of the question's **Task Statements**.
   - `topic_study_order` (optional on `syllabus.yaml`, never on the contract, with no default): when present, lists every `topic_id` in `topics` exactly once to define **Study Order** independently of **Exam Domain** order.
-  - `learner_label` (optional single-line plain description on syllabus `task_statements[]`, no default): optional/omitted for `ccar-f`; **required non-empty single-line string** for non-`ccar-f` **Exams**.
+  - `learner_label` (single-line plain description of a **Task Statement**): omitted for `ccar-f`; **required** for non-`ccar-f` **Exams**, from the Exam contract or from `task_statements[]` in `syllabus.yaml`. When the contract has it, as `ccdv-f` does, leave it out of `syllabus.yaml`. **Task Statements** that are not on a contract, such as the made-up ones in Option C below, need it in `syllabus.yaml`. Validation reports `MISSING_TASK_STATEMENT_LEARNER_LABEL` when neither has it.
   - `out_of_scope_rules`: non-empty required for `ccar-f`; **may be empty (`[]`) for non-`ccar-f` Exams** when the **Exam** declares no separate syllabus-level out-of-scope rules.
   - **Explicit Task Statement → Exam Domain lookup:** Quick-check `examDomain` labels and guide-difference domains resolve from explicit syllabus/contract lookup rather than leading digits (`D1`–`D5` for `ccar-f` bare IDs; verbatim `domain_id` such as `ccdvf-d1`–`ccdvf-d8` for non-`ccar-f`). Unknown or missing IDs throw with zero fallback.
 
@@ -113,7 +116,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 | Exam code | Live row | Short name | Full name | Entity prefix | Widget prefix | Accepted aliases | Registered contract(s) |
 |---|---:|---|---|---|---|---|---|
 | `ccar-f` | 1 | Architect – Foundations | Claude Certified Architect – Foundations | *(none)* | *(none)* | `CCA-F`, `CCAR-F`, `ccar-f-v1.2` | `CCAR-F v1.2` (`1.2`) |
-| `ccdv-f` | 2 | Developer – Foundations | Claude Certified Developer – Foundations | `ccdvf-` | `ccdvf_` | `CCDV-F` | *(pending later content spec)* |
+| `ccdv-f` | 2 | Developer – Foundations | Claude Certified Developer – Foundations | `ccdvf-` | `ccdvf_` | `CCDV-F`, `ccdv-f-v1.1` | `CCDV-F v1.1` (`1.1`) |
 | `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P` | *(pending later content spec)* |
 | `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P` | *(pending later content spec)* |
 
@@ -152,6 +155,81 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 **Exam word patterns (5):** `deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`
 
 **Allowed documentation slugs (47):** `exam-guide/ccar-f-v1.2`, `agent-sdk/hooks`, `claude-code/hooks`, `claude-code/hooks-guide`, `agent-sdk/agent-loop`, `agent-sdk/overview`, `agent-sdk/permissions`, `agent-sdk/user-input`, `agent-sdk/subagents`, `claude-code/sub-agents`, `agent-sdk/sessions`, `platform/handling-stop-reasons`, `platform/how-tool-use-works`, `platform/define-tools`, `platform/handle-tool-calls`, `platform/tool-search-tool`, `claude-code/mcp`, `agent-sdk/mcp`, `claude-code/tools-reference`, `mcp/spec-server-tools`, `mcp/spec-server-resources`, `mcp/architecture-overview`, `claude-code/memory`, `claude-code/settings`, `claude-code/permissions`, `claude-code/skills`, `claude-code/common-workflows`, `claude-code/best-practices`, `claude-code/headless`, `claude-code/code-review-customize`, `claude-code/github-actions`, `platform/prompt-engineering-be-clear`, `platform/prompt-engineering-xml-tags`, `platform/multishot-prompting`, `platform/structured-outputs`, `platform/structured-outputs-troubleshooting`, `platform/chain-prompts`, `platform/batch-processing`, `platform/reduce-hallucinations`, `platform/compaction`, `platform/preserved-thinking-prefix-checks`, `claude-code/context-window`, `platform/citations`, `platform/prompt-caching-overview`, `anthropic-research/building-effective-agents`, `anthropic-research/multi-agent-research-system`, `anthropic-articles/effective-context-engineering`
+
+##### `ccdv-f` — Claude Certified Developer – Foundations (`CCDV-F v1.1`, guide `1.1`)
+
+- **Identity & guide:** short name *Developer – Foundations*, live row `2`, prefixes `ccdvf-` (entities), `ccdvf_` (widgets), aliases `CCDV-F`, `ccdv-f-v1.1`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161303/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf) (doc slug `exam-guide/ccdv-f-v1.1`, checked `2026-12-27`), prerequisite **Course**: none, guest **Lesson**: `topic-1-1-lesson-1`.
+- **Course summary:** Interactive preparation course covering all eight exam areas.
+- **Inventory counts:** `8` **Exam Domains**, `24` **Task Statements**, `11` **Topics**, `50` **Lessons**, `11` **Topic Tests** (`98` items), mid/end split **Topics**: *(none)*.
+- **Mock Exam shape:** `2` **Mock Exams** × `70` questions (`60` scored, `120` min, pass mark `720/1000`), flat (140 total mock items; **Scenarios** disabled), **Multiple-Response Questions**: disabled, required **Task Statements** per mock: *(none)*, planned slots: *(published forms only)*, cold-baseline IDs: *(none)*.
+- **Authoring targets & fee:** exam fee `$125`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: single-answer `30%` rounded up per form and `30%` bank rate.
+- **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` optional (may be empty `[]`), `"Not on the exam"` disclosure hidden, `0` content-scanner rules, `0` exam-scoped URL-subtree rules, `0` **About the exam** exclusion items.
+- **Grounding & eval:** `24` allowed documentation slugs, `3` sample-question fingerprints (values remain in the private repo), `27` golden retrieval queries.
+- **Per-skill Mock Exam floor:** at least `3` active questions per **Task Statement** across all **Mock Exams** combined.
+- **Exam Domain bar labels:** `ccdvf-d1` Agents, `ccdvf-d2` Apps, `ccdvf-d3` Code, `ccdvf-d4` Testing, `ccdvf-d5` Models, `ccdvf-d6` Prompts, `ccdvf-d7` Security, `ccdvf-d8` Tools.
+
+| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |
+|---|---|---:|---|---|---:|---|---:|
+| `ccdvf-d1` | `D1` | 17% | Agents and Workflows | How to build agents that stay on course | 2 | — | `ccdvf-mock-1`: 12, `ccdvf-mock-2`: 12 |
+| `ccdvf-d2` | `D2` | 20% | Applications and Integration | Putting Claude into a real app | 2 | — | `ccdvf-mock-1`: 14, `ccdvf-mock-2`: 14 |
+| `ccdvf-d3` | `D3` | 8% | Claude Code | Setting up Claude Code for you and your team | 1 | — | `ccdvf-mock-1`: 6, `ccdvf-mock-2`: 5 |
+| `ccdvf-d4` | `D4` | 10% | Eval, Testing, and Debugging | Finding out what goes wrong, and proving a fix | 1 | — | `ccdvf-mock-1`: 7, `ccdvf-mock-2`: 7 |
+| `ccdvf-d5` | `D5` | 12% | Model Selection and Optimization | Choosing a model and keeping the bill small | 1 | — | `ccdvf-mock-1`: 8, `ccdvf-mock-2`: 9 |
+| `ccdvf-d6` | `D6` | 15% | Prompt and Context Engineering | Asking clearly and getting answers you can use | 2 | — | `ccdvf-mock-1`: 10, `ccdvf-mock-2`: 11 |
+| `ccdvf-d7` | `D7` | 8% | Security and Safety | Keeping attackers and leaks out | 1 | — | `ccdvf-mock-1`: 6, `ccdvf-mock-2`: 5 |
+| `ccdvf-d8` | `D8` | 10% | Tools and MCP | Giving Claude tools, skills and servers | 1 | — | `ccdvf-mock-1`: 7, `ccdvf-mock-2`: 7 |
+
+**Task Statements by Exam Domain:**
+
+- `ccdvf-d1` (3): `ccdvf-architecture-and-runtime-selection`, `ccdvf-agent-sdk-construction-and-hooks`, `ccdvf-agent-pattern-diagnosis`
+- `ccdvf-d2` (4): `ccdvf-messages-api-mechanics`, `ccdvf-application-boundary-and-surface-behavior`, `ccdvf-configuration-and-sdlc-integration`, `ccdvf-integration-resilience`
+- `ccdvf-d3` (2): `ccdvf-claude-code-operation`, `ccdvf-claude-code-customization-and-extension`
+- `ccdvf-d4` (2): `ccdvf-evaluation-design`, `ccdvf-failure-mode-diagnosis`
+- `ccdvf-d5` (3): `ccdvf-generation-mechanics-and-model-options`, `ccdvf-model-tier-selection-and-release-planning`, `ccdvf-cost-diagnosis-and-optimization`
+- `ccdvf-d6` (4): `ccdvf-context-management-for-long-running-sessions`, `ccdvf-prompt-revision`, `ccdvf-structured-output-and-defensive-parsing`, `ccdvf-grounding-and-source-citation`
+- `ccdvf-d7` (3): `ccdvf-prompt-injection-and-jailbreak-defense`, `ccdvf-deterministic-guardrails-and-least-privilege`, `ccdvf-api-key-and-credential-handling`
+- `ccdvf-d8` (3): `ccdvf-tool-design-and-response-shaping`, `ccdvf-mcp-server-development-and-integration`, `ccdvf-capability-mechanism-selection`
+
+| Task Statement ID | Exam Domain | Official guide name | Plain `learner_label` |
+|---|---|---|---|
+| `ccdvf-architecture-and-runtime-selection` | `ccdvf-d1` | Architecture and Runtime Selection | Choose between fixed steps and an agent, and decide who runs it |
+| `ccdvf-agent-sdk-construction-and-hooks` | `ccdvf-d1` | Agent SDK Construction and Hooks | Build an agent in code, with hooks for the rules that must hold |
+| `ccdvf-agent-pattern-diagnosis` | `ccdvf-d1` | Agent Pattern Diagnosis | Find out why an agent forgets, goes in circles or stops too early |
+| `ccdvf-messages-api-mechanics` | `ccdvf-d2` | Messages API Mechanics | Build requests to Claude and read its replies |
+| `ccdvf-application-boundary-and-surface-behavior` | `ccdvf-d2` | Application Boundary and Surface Behavior | Know what reaches Claude and which instructions it follows |
+| `ccdvf-configuration-and-sdlc-integration` | `ccdvf-d2` | Configuration and SDLC Integration | Set up versions, settings and CI so that a change brings no surprise |
+| `ccdvf-integration-resilience` | `ccdvf-d2` | Integration Resilience | Handle broken streams, API errors and file uploads |
+| `ccdvf-claude-code-operation` | `ccdvf-d3` | Claude Code Operation | Use Claude Code in the right place with the right permissions |
+| `ccdvf-claude-code-customization-and-extension` | `ccdvf-d3` | Claude Code Customization and Extension | Turn a team's routine into a rule file, skill, hook or plugin |
+| `ccdvf-evaluation-design` | `ccdvf-d4` | Evaluation Design | Measure if your app's answers are good |
+| `ccdvf-failure-mode-diagnosis` | `ccdvf-d4` | Failure-Mode Diagnosis | Find out what went wrong, and if it was your code or Claude |
+| `ccdvf-generation-mechanics-and-model-options` | `ccdvf-d5` | Generation Mechanics and Model Options | Give Claude the thinking and the room that a task needs |
+| `ccdvf-model-tier-selection-and-release-planning` | `ccdvf-d5` | Model Tier Selection and Release Planning | Choose a model and plan the move to the next one |
+| `ccdvf-cost-diagnosis-and-optimization` | `ccdvf-d5` | Cost Diagnosis and Optimization | Find what makes the bill big and cut it |
+| `ccdvf-context-management-for-long-running-sessions` | `ccdvf-d6` | Context Management for Long-Running Sessions | Keep a long chat from filling up |
+| `ccdvf-prompt-revision` | `ccdvf-d6` | Prompt Revision | Fix a prompt and prove that it stays fixed |
+| `ccdvf-structured-output-and-defensive-parsing` | `ccdvf-d6` | Structured Output and Defensive Parsing | Check Claude's data before your code uses it |
+| `ccdvf-grounding-and-source-citation` | `ccdvf-d6` | Grounding and Source Citation | Answer only from given documents, and name the source |
+| `ccdvf-prompt-injection-and-jailbreak-defense` | `ccdvf-d7` | Prompt Injection and Jailbreak Defense | Stop a stranger's text from giving Claude orders |
+| `ccdvf-deterministic-guardrails-and-least-privilege` | `ccdvf-d7` | Deterministic Guardrails and Least Privilege | Block dangerous actions in code, whatever Claude is told |
+| `ccdvf-api-key-and-credential-handling` | `ccdvf-d7` | API Key and Credential Handling | Keep API keys out of the wrong hands |
+| `ccdvf-tool-design-and-response-shaping` | `ccdvf-d8` | Tool Design and Response Shaping | Write tools that Claude picks and uses well |
+| `ccdvf-mcp-server-development-and-integration` | `ccdvf-d8` | MCP Server Development and Integration | Build an MCP server and connect it to Claude |
+| `ccdvf-capability-mechanism-selection` | `ccdvf-d8` | Capability Mechanism Selection | Choose between a built-in tool, your own tool, a skill and a server |
+
+**Authoring rules for `ccdv-f`:**
+
+- **Folder:** `content/courses/ccdv-f/`. Put a **Lesson** in `lessons/<topic_id>/<lesson_id>.yaml` and its widgets in `assets/<topic_id>/<asset_id>.yaml`, then list both files in `release-manifest.yaml` under the comment for that **Topic**.
+- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with `ccdvf-` and uses hyphens. Every widget `asset_id` starts with `ccdvf_` and uses underscores only. A `beat_id` has no prefix.
+- **60-character save keys:** `stage_<asset_id>` and `inline_<asset_id>` must each be 60 characters or fewer, so an `asset_id` has at most 53 characters. Example: `ccdvf_stream_lab` gives `stage_ccdvf_stream_lab` and `inline_ccdvf_stream_lab`.
+- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.
+- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.
+- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.
+- **Earlier-Topic remediation:** the `teaching_steps` of a graded question may point to a Step in the same **Topic** or in an earlier **Topic** of `topic_study_order`. A later **Topic**, an unknown ID, a repeated link or no link blocks the release.
+- **Check your work:** `pnpm content:cli validate --exam ccdv-f --public-only` must print `"ok": true`.
+- **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
+
+**Allowed documentation slugs (24):** `exam-guide/ccdv-f-v1.1`, `agent-sdk/agent-loop`, `agent-sdk/overview`, `platform/handling-stop-reasons`, `platform/handle-tool-calls`, `platform/how-tool-use-works`, `anthropic-research/building-effective-agents`, `platform/working-with-messages`, `platform/files`, `platform/messages-create`, `platform/server-tools`, `platform/vision`, `platform/pdf-support`, `platform/streaming`, `platform/strict-tool-use`, `platform/handle-streaming-refusals`, `platform/handle-errors`, `platform/errors`, `platform/rate-limits`, `platform/server-side-fallback`, `claude-code/model-config`, `platform/refusals-and-fallback`, `platform/refusals-and-fallback-troubleshooting`, `platform/troubleshooting-tool-use`
 <!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
 
 #### Architect Foundations
@@ -1014,7 +1092,7 @@ server_only:
 
 #### Option C: Compact standalone `ccdv-f` example (prefixed IDs, `learner_label`, empty `out_of_scope_rules`)
 
-Any registered production **Exam** code (`ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`) validates cleanly with `pnpm content:cli validate --public-only --dir <dir>` in a normal shell using the registry and `syllabus.yaml` alone—without requiring a registered contract entry. The standalone Developer – Foundations (`ccdv-f`) example below demonstrates prefixed entity IDs (`ccdvf-`), an **Exam Domain** beyond `d5` (`ccdvf-d6`), underscore widget asset IDs (`ccdvf_<slug>` with save keys `<= 60` chars), required single-line `learner_label` descriptions, cross-domain `topic_study_order`, empty `out_of_scope_rules: []`, and streaming/OAuth copy and `source_refs` (allowed on `ccdv-f`, blocked on `ccar-f`):
+Any registered production **Exam** code (`ccar-f`, `ccdv-f`, `ccar-p`, `ccdv-p`) validates cleanly with `pnpm content:cli validate --public-only --dir <dir>` in a normal shell using the registry and `syllabus.yaml` alone—without requiring a registered contract entry. The example's **Topics** and **Task Statements** are made up, so they carry their own `learner_label`; in the real **Course**, use the IDs from the generated contract reference (see Option D). The standalone Developer – Foundations (`ccdv-f`) example below demonstrates prefixed entity IDs (`ccdvf-`), an **Exam Domain** beyond `d5` (`ccdvf-d6`), underscore widget asset IDs (`ccdvf_<slug>` with save keys `<= 60` chars), single-line `learner_label` descriptions, `topic_study_order`, empty `out_of_scope_rules: []`, and streaming/OAuth copy and `source_refs` (allowed on `ccdv-f`, blocked on `ccar-f`):
 
 ```text
 /tmp/ccdv-f-check/
@@ -1295,9 +1373,34 @@ Run public-only validation in a normal shell:
 pnpm content:cli validate --public-only --dir /tmp/ccdv-f-check
 ```
 
+#### Option D: Adding a Lesson to the Developer – Foundations Course
+
+1. Pick a `topic_id` from `content/courses/ccdv-f/syllabus.yaml` and one or more of its `task_statement_ids`. Do not add new ones.
+2. Copy the Lesson, lab and three quiz files of Option C. Save the Lesson as `content/courses/ccdv-f/lessons/<topic_id>/<lesson_id>.yaml` and each widget as `content/courses/ccdv-f/assets/<topic_id>/<asset_id>.yaml`.
+3. Change `topic_id`, `task_statement_ids`, `lesson_id` (`ccdvf-…`), `slug` and every `asset_id` (`ccdvf_…`, at most 53 characters). Make the same change everywhere an ID is repeated: `lesson_id` in each widget file, `widget_asset_ids`, `quiz_asset_ids`, each Step's `asset_ids`, and `covers_beat_id`.
+4. Replace the source pages. Option C cites pages that this Course may not have. Use only slugs from the allowed list for `ccdv-f` above, in `source_refs`, `core_source_refs` and `grading_source_refs`.
+5. Add exactly three `checked_facts` to the Lesson. Each `fact` is one sentence, and `steps` names the `beat_id`s it belongs to. Each Step's `pinned_source_refs` must list exactly the `sources` of its own facts, so a Step without a fact has none:
+
+```yaml
+checked_facts:
+  - id: retry_after_is_seconds
+    wrong_belief: "A client can retry a 429 at once."
+    fact: "A 429 reply says in `retry-after` how many seconds to wait."
+    sources: ["platform/rate-limits#rate-limits"]
+    steps: ["beat_2_rate_limits"]
+```
+
+6. Balance the quiz options. `validate` blocks a set of Lesson quizzes when one simple habit, such as always picking the longest option, gets more than 30% right. With only three quizzes in an **Exam Domain**, a single such hit is 33% and fails.
+7. In `content/courses/ccdv-f/release-manifest.yaml`, replace `lessons: []` and `widget_assets: []` with block lists, and add each file under its **Topic** comment.
+8. Validate the whole **Course** and look for `"ok": true`:
+
+```bash
+pnpm content:cli validate --exam ccdv-f --public-only
+```
+
 #### What `pnpm content:cli validate` checks vs what you must run separately
 
-- **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, prefixed entity IDs & cross-exam clash guards, 60-character widget save-key limits & collision checks, `topic_study_order` & non-`ccar-f` `learner_label`, full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, per-Exam scope exclusions (built-in CCAR-F §17 text & 8 exam-scoped URL-subtree rules on `ccar-f`; `syllabus.out_of_scope_rules` and site-wide `authored_content_forbidden` on every **Exam**), and Lesson exam-word rules.
+- **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, prefixed entity IDs & cross-exam clash guards, 60-character widget save-key limits & collision checks, `topic_study_order` & non-`ccar-f` `learner_label` (contract or syllabus), full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, per-Exam scope exclusions (built-in CCAR-F §17 text & 8 exam-scoped URL-subtree rules on `ccar-f`; `syllabus.out_of_scope_rules` and site-wide `authored_content_forbidden` on every **Exam**), and Lesson exam-word rules.
 - **Not checked by `pnpm content:cli validate` (run separately for Course PRs):**
   - `pnpm test tests/a2ui/learner-copy-scanner.test.ts` — checks banned copy (`Request Lab`, `What-if Lab`, banned billing/quota `token` phrases under the split token rule, exam words inside assets).
   - Architect Foundations domain content tests (`tests/lesson/domain-1-content-open.test.ts`, `tests/content/domain-2-lessons-open.test.ts`, `tests/lesson/domain-5-content.test.ts`) — enforce the `60`–`120` word `explain` window and domain-specific bans.

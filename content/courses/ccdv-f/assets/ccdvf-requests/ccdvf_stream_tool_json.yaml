@@ -1,0 +1,67 @@
+asset_id: ccdvf_stream_tool_json
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Quick check: A Booking That Never Starts"
+check_id: chk_ccdvf_stream_tool_json
+check_kind: spot_the_bug
+covers_beat_id: beat_3_collect_tool_input
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/strict-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  The reply is one tool_use block and nothing else, so every delta has partial_json. Text or
+  thinking deltas have no partial_json, so real code checks the delta's type first. json.loads runs
+  on each piece and fails on the first one that isn't whole JSON. Don't say which line moves before
+  the Learner answers. The tool itself already runs in the right place: after message_stop with
+  stop_reason tool_use. If the Learner asks for PHP, show the same handler with json_decode.
+prompt_markdown: >-
+  A planetarium's site lets Claude book seats with the `book_seats` tool. The reply is one
+  `tool_use` block and nothing else. The Python code above stops with a JSON error on the piece
+  `{"show": "Ma`. Which line has to move?
+code_language: python
+code_snippet: |
+  pieces = ""
+  for event in stream:                          # foreach ($stream as $event)
+      if event.type == "content_block_delta":   # the indented lines belong to it
+          pieces += event.delta.partial_json    # += works like .= in PHP
+          data = json.loads(pieces)             # json_decode, throws on bad JSON
+      elif event.type == "content_block_stop":  # elif is elseif
+          print("The block is complete")        # print is echo
+      elif event.type == "message_delta":
+          reason = event.delta.stop_reason
+      elif event.type == "message_stop" and reason == "tool_use":
+          book_seats(data)
+options:
+  - option_id: opt_x8c9n3m2
+    label: "Line 1 has to move into the loop, so that the code starts each piece with an empty text"
+  - option_id: opt_x3r3s5h3
+    label: "Line 5 has to move below line 7, so that the code reads the JSON when the block closes"
+  - option_id: opt_x9k2s7m9
+    label: "Line 4 has to move below line 7, so that the code joins the pieces when the block closes"
+  - option_id: opt_s6f9n9k5
+    label: "Line 11 has to move below line 7, so that the seats are booked when the block closes"
+server_only:
+  correct_option_ids:
+    - opt_x3r3s5h3
+  per_option_rationales:
+    opt_x8c9n3m2: "Then each new piece throws the earlier ones away. One piece alone isn't valid JSON, so the error stays."
+    opt_x3r3s5h3: "At `content_block_stop` all pieces of this block are there, so `pieces` holds valid JSON. Then `json.loads` works, and `book_seats` gets its data."
+    opt_x9k2s7m9: "Each piece has to be added when it comes. At `content_block_stop` there is no piece in the event any more."
+    opt_s6f9n9k5: "The seats would be booked before the code knows the `stop_reason`. The stream can still fail after this block, so the tool waits for `message_stop`."
+  explanation_summary: >
+    Join every `partial_json` piece when it comes. Read the JSON once, when `content_block_stop`
+    closes the block. Run the tool after `message_stop`, and only if the `stop_reason` is
+    `tool_use`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/strict-tool-use"
+      scope_constraint: standard

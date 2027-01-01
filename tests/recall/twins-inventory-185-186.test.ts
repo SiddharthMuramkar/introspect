@@ -32,6 +32,7 @@ import {
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 import {
+  ownLessonsOf,
   resolveCourseSweepPaths,
   resolveSweepCourses,
   type CourseSweepEntry,
@@ -186,7 +187,8 @@ describe('Recall twins full inventory across all registered courses (#184 + #185
     expect(loadedByCourse.length).toBeGreaterThan(0);
 
     for (const { course, release: publicRelease } of loadedByCourse) {
-      expect(publicRelease.lessons, `${course.examCode} lesson count`).toHaveLength(
+      const lessons = ownLessonsOf(publicRelease);
+      expect(lessons, `${course.examCode} lesson count`).toHaveLength(
         course.expectedLessonCount
       );
 
@@ -206,7 +208,7 @@ describe('Recall twins full inventory across all registered courses (#184 + #185
       const seenOptionIds = new Set<string>();
       let totalTwins = 0;
 
-      for (const bundle of publicRelease.lessons) {
+      for (const bundle of lessons) {
         const { lesson, assets } = bundle;
         const domainId = topicDomainById.get(lesson.topic_id);
         expect(domainId, `${course.examCode} domain for ${lesson.lesson_id}`).toBeDefined();
@@ -323,7 +325,9 @@ describe('Recall twins full inventory across all registered courses (#184 + #185
       );
       expect(report.blockers, `${course.examCode} blockers`).toEqual([]);
       expect(report.warnings, `${course.examCode} warnings`).toEqual([]);
-      expect(report.summary.lessons, `${course.examCode} lessons`).toBe(course.expectedLessonCount);
+      expect(report.summary.lessons, `${course.examCode} lessons`).toBe(
+        course.expectedLessonCount + course.expectedSharedLessonCount
+      );
       expect(report.summary.widgetDryRunsExecuted, `${course.examCode} dry runs`).toBe(
         report.summary.widgetAssets
       );

@@ -1,0 +1,241 @@
+lesson_id: ccdvf-build-a-request
+topic_id: ccdvf-requests
+title: "Messages API requests, content blocks and stop reasons"
+learner_title: "Send Claude a question and a picture"
+slug: ccdvf-build-a-request
+display_order: 2
+is_lab: false
+learning_goal: >
+  Build a complete Messages API request, send a picture, a PDF, a Word file and a spreadsheet
+  each through the block that fits it, and read any reply by block type and stop reason.
+summary: >
+  Covers the fields of a request (model, max_tokens, system, messages) and the API key header,
+  image blocks with a base64, url or file source, the Files API with document and
+  container_upload blocks, and replies with thinking blocks, pause_turn and
+  model_context_window_exceeded.
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/messages-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/vision"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/files"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pdf-support"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-tools"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_request_fields
+  - ccdvf_request_photo_lab
+  - ccdvf_request_file_routes
+  - ccdvf_request_reply_walkthrough
+
+quiz_asset_ids:
+  - ccdvf_request_quiz_1
+  - ccdvf_request_quiz_2
+  - ccdvf_request_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_request_fields
+    title: "The fields of a Messages API request"
+    target_concept: >
+      A request names a `model`, sets `max_tokens`, lists the `messages`, and can hold standing
+      instructions in the top-level `system` field. `model`, `max_tokens` and `messages` are
+      required, `system` is optional. The API key goes in the `Authorization: Bearer` header
+      (`x-api-key` is an older way that still works) and stays on the server. Haiku, Sonnet and
+      Opus are three of the model families. Opus costs more than the other two, but it isn't the
+      most expensive Claude model.
+    exam_traps:
+      - "Putting the system prompt in the messages list as if it were a user message"
+      - "Sending the API key as a JSON field, or from code that runs in the browser"
+      - "Leaving out max_tokens because the answer will be short"
+    check_goal: >
+      Learner compares a short Laravel request that returns a 400 with the list of fields and
+      finds the required field that is missing. Don't name the field before they answer.
+    asset_ids:
+      - ccdvf_request_fields
+    learner:
+      title: "Fill in the fields of a request"
+      explain: |
+        You know the `messages` list. Now you fill in the whole request. Your code sends it as JSON to one web address, the **Messages API**. Its main fields:
+
+        - `model`: the Claude model that answers. **Haiku** is fast and cheap, **Sonnet** is in the middle, and **Opus** is strong but costs more.
+        - `max_tokens`: the most that Claude may write.
+        - `messages`: the conversation so far.
+        - `system`: your standing instructions, if you have any, such as "Answer in two sentences". This is the **system prompt**.
+
+        Your **API key** is the secret password of your account. It goes in a request header. Keep it on your server, because everyone can read the code that runs in a browser.
+      try_it: "Read the PHP code. Compare it with the list of fields. Pick the change that fixes the request and click **Check answer**."
+      opener: "Go through the bike shop's request line by line. Which part of the list above does each line fill in?"
+      starters:
+        - "What goes in system, and what goes in messages?"
+        - "How do I choose between Haiku, Sonnet and Opus?"
+        - "What happens if someone steals my API key?"
+
+  - beat_id: beat_2_image_block
+    title: "A picture is one more content block"
+    target_concept: >
+      A picture goes in an `image` block. Its `source` has the type `base64` (the data plus a
+      `media_type`), `url` (a web address) or `file` (the `file_id` of an uploaded file). Only the
+      `base64` source has a `media_type` field. The docs advise the picture before the text,
+      although the other order still works well. A bigger picture costs more tokens until the
+      model's size limit, where it is scaled down.
+    exam_traps:
+      - "Typing the picture's web address into a text block and expecting Claude to look at it"
+      - "Sending base64 data without its media_type"
+      - "Adding a media_type to a url or file source, which don't have that field"
+    check_goal: >
+      Learner builds the customer's next message from four pieces and tests what Claude can see.
+      Don't name the right photo piece or the best order before they have tried.
+    asset_ids:
+      - ccdvf_request_photo_lab
+    pinned_source_refs:
+      - "platform/vision#send-images-to-claude"
+      - "platform/messages-create#body-parameters"
+    learner:
+      title: "Send a picture with the question"
+      explain: |
+        In Step 1, `content` was plain text. It can also be a list of blocks, and a picture is one more block. Its type is `image`. Claude can read it: this is called **vision**.
+
+        The block's `source` says where the picture is:
+
+        - `base64`: inside the request, as one long text. A second field, `media_type`, names the kind of picture, such as `image/jpeg`.
+        - `url`: at a public web address.
+        - `file`: at Anthropic, because you uploaded it before. You send its ID, the `file_id`.
+
+        A bigger picture costs more tokens, up to a limit for each model.
+
+        Below, a garden shop's customer asks a question and adds a photo. Your code puts the photo inside the request.
+      try_it: "Tick pieces to build the next message. Use **Up** and **Down** to reorder them. Click **Send to Claude**. Read the answer, then try again until you reach the goal."
+      opener: "Build the customer's next message and send it. What could Claude see this time, and what was missing?"
+      starters:
+        - "Which kinds of pictures can I send?"
+        - "How many tokens does a photo cost?"
+        - "When is a file_id better than base64?"
+
+  - beat_id: beat_3_file_blocks
+    title: "Each kind of file has its own block"
+    target_concept: >
+      The Files API stores a file once and returns a `file_id`. A PDF or a plain text file goes in a
+      `document` block, a picture in an `image` block, and a dataset for code execution in a
+      `container_upload` block. `.docx` and `.xlsx` don't fit a `document` block: turn a Word file
+      into text first (or into a PDF if it holds pictures), and send a spreadsheet to calculate
+      with to code execution. The Files API needs no beta header.
+    exam_traps:
+      - "Putting a Word file or a spreadsheet in a document block"
+      - "Sending a container_upload block without the code execution tool"
+      - "Still requiring the old Files API beta header"
+    check_goal: >
+      Learner sends a PDF menu, a text-only Word letter and a spreadsheet each the right way. Keep
+      the error codes 400, 404 and 413 for after the answer.
+    asset_ids:
+      - ccdvf_request_file_routes
+    pinned_source_refs:
+      - "platform/files#file-types-and-content-blocks"
+      - "platform/files#working-with-other-file-formats"
+      - "platform/files#error-handling"
+    learner:
+      title: "Send a PDF, a Word file or a spreadsheet"
+      explain: |
+        Customers send files too. With the **Files API**, you upload a file once and get its `file_id`. Then your request points to that ID from a block. Each block takes its own kind of file:
+
+        - `image`: a picture.
+        - `document`: a PDF or a plain text file that Claude reads.
+        - `container_upload`: a file for **code execution**. With this tool, Claude writes code and runs it at Anthropic, for example to add up numbers.
+
+        You can also put text straight into a `text` block, without an upload.
+
+        Older examples send a beta header with the Files API (a header that switches on a test feature). You no longer need it.
+      try_it: "Read the catering firm's case. Follow each of the three files to its block. Pick the setup that works and click **Check answer**."
+      opener: "Take the catering firm's files one at a time. What kind of file is each one, and what must Claude do with it?"
+      starters:
+        - "Can I use one uploaded file in many requests?"
+        - "How long does Anthropic keep my files?"
+        - "What can code execution do?"
+
+  - beat_id: beat_4_read_reply_blocks
+    title: "Pick blocks by type, then follow the stop reason"
+    target_concept: >
+      Pick blocks by their `type`, never by their place, because a `thinking` block can come first
+      (by default its text is left out). Then `stop_reason` names the next move. After `pause_turn`,
+      add the reply unchanged as an `assistant` message and send the request again with the same
+      `tools` and no new `user` message. After `model_context_window_exceeded`, treat the reply as
+      cut off. The context window holds everything that Claude reads and writes in one request.
+    exam_traps:
+      - "Reading content[0] or content[1] as the answer"
+      - "Sending a tool_result or a new user message after pause_turn"
+      - "Showing a reply that stopped with model_context_window_exceeded as complete, or raising max_tokens to fix it"
+    check_goal: >
+      Learner makes three decisions about three replies and sees what the hiker gets each time.
+      Don't name the right move for a stop reason before they choose.
+    asset_ids:
+      - ccdvf_request_reply_walkthrough
+    pinned_source_refs:
+      - "platform/handling-stop-reasons#pauseturn"
+      - "platform/server-tools#the-server-side-loop-and-pauseturn"
+    learner:
+      title: "Read the reply, whatever comes back"
+      explain: |
+        Two parts of a reply tell your code what to do.
+
+        First, the blocks in `content`. Claude may think before it answers, and its thinking comes in its own `thinking` block. So the number of blocks can change from reply to reply.
+
+        Second, the **stop reason**: the `stop_reason` field says why Claude stopped. You know `tool_use` and `end_turn`. You have also seen the names of these two:
+
+        - `pause_turn`: Claude is using a tool that runs at Anthropic, such as web search, and isn't finished yet.
+        - `model_context_window_exceeded`: the **context window** is full. It is the room for everything that Claude reads and writes in one request.
+      try_it: "Make the three decisions below. Each time, pick what your code should do and click **Choose**. Then read what the hiker sees."
+      opener: "Three replies come back to the hiking club's code. For each one, what do the blocks and the stop reason tell you?"
+      starters:
+        - "Why does Claude think before it answers?"
+        - "What takes up room in the context window?"
+        - "How is a stop reason different from an error?"
+
+checked_facts:
+  - id: picture_needs_image_block
+    wrong_belief: "A picture's web address typed into the text is enough for Claude to look at the picture."
+    fact: "The API takes a picture in an `image` block whose `source` is `base64` data with a `media_type`, a `url`, or the `file_id` of an uploaded file, so a web address typed as text gives Claude no picture to look at."
+    sources:
+      - "platform/vision#send-images-to-claude"
+      - "platform/messages-create#body-parameters"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/vision#send-images-to-claude"
+    steps:
+      - beat_2_image_block
+  - id: file_block_must_fit
+    wrong_belief: "Every uploaded file, a Word file or a spreadsheet too, can go in a `document` block."
+    fact: "A `document` block takes only PDFs and plain text, so a Word file becomes text first, a spreadsheet to calculate with goes to code execution in a `container_upload` block, and a file that doesn't fit its block gets a 400 error."
+    sources:
+      - "platform/files#file-types-and-content-blocks"
+      - "platform/files#working-with-other-file-formats"
+      - "platform/files#error-handling"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/files#file-types-and-content-blocks"
+    steps:
+      - beat_3_file_blocks
+  - id: pause_turn_goes_back
+    wrong_belief: "After `pause_turn`, your code must run the tool and send a `tool_result`, or ask Claude to go on in a new `user` message."
+    fact: "After `pause_turn`, your code adds the reply's `content` unchanged as an `assistant` message and sends the request again with the same `tools` and no `user` message after it, because the tool runs at Anthropic and Claude is still in the middle of its answer."
+    sources:
+      - "platform/handling-stop-reasons#pauseturn"
+      - "platform/server-tools#the-server-side-loop-and-pauseturn"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#pause-turn"
+    steps:
+      - beat_4_read_reply_blocks

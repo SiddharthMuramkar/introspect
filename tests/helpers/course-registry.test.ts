@@ -1,6 +1,9 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   CCAR_F_COURSE_SWEEP_ENTRY,
+  CCDV_F_COURSE_SWEEP_ENTRY,
+  CCDV_F_OWN_LESSON_IDS,
   DEMO_F_COURSE_SWEEP_ENTRY,
   getSweepCourseByCode,
   isCourseRegistryTestAdapterEnabled,
@@ -24,6 +27,20 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
     expect(manifest.lessons).toHaveLength(38);
     const { lessonsDir } = resolveCourseSweepPaths(CCAR_F_COURSE_SWEEP_ENTRY);
     expect(walkCourseYamlFiles(lessonsDir)).toHaveLength(38);
+  });
+
+  it('lists ccdv-f everywhere as a hidden Course with its own Lessons in study order and no private files', () => {
+    expect(CCDV_F_COURSE_SWEEP_ENTRY).toMatchObject({
+      examCode: 'ccdv-f',
+      expectedSharedLessonCount: 2,
+      expectsRealPrivateFiles: false,
+      isHidden: true,
+      isTestOnly: false,
+    });
+    const lessonFiles = readCourseManifestFileList(CCDV_F_COURSE_SWEEP_ENTRY).lessons;
+    expect(lessonFiles.map((file) => path.basename(file, '.yaml'))).toEqual(CCDV_F_OWN_LESSON_IDS);
+    const { lessonsDir } = resolveCourseSweepPaths(CCDV_F_COURSE_SWEEP_ENTRY);
+    expect(walkCourseYamlFiles(lessonsDir)).toHaveLength(CCDV_F_OWN_LESSON_IDS.length);
   });
 
   it('registers demo-f only when test-adapter gate is enabled and never in production or preview', () => {
@@ -52,15 +69,15 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
 
     expect(
       listRegisteredSweepCourses({ env: { NODE_ENV: 'test' } }).map((c) => c.examCode)
-    ).toEqual(['ccar-f', 'demo-f']);
+    ).toEqual(['ccar-f', 'ccdv-f', 'demo-f']);
     expect(
       listRegisteredSweepCourses({ env: { NODE_ENV: 'development' } }).map((c) => c.examCode)
-    ).toEqual(['ccar-f']);
+    ).toEqual(['ccar-f', 'ccdv-f']);
     expect(
       listRegisteredSweepCourses({
         env: { NODE_ENV: 'development', INTROSPECT_TEST_ADAPTERS: '1' },
       }).map((c) => c.examCode)
-    ).toEqual(['ccar-f', 'demo-f']);
+    ).toEqual(['ccar-f', 'ccdv-f', 'demo-f']);
 
     expect(DEMO_F_COURSE_SWEEP_ENTRY.expectsRealPrivateFiles).toBe(false);
     expect(DEMO_F_COURSE_SWEEP_ENTRY.isHidden).toBe(true);
@@ -81,7 +98,7 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
       resolveSweepCourses({ env: { NODE_ENV: 'test' }, excludeTestOnly: true }).map(
         (c) => c.examCode
       )
-    ).toEqual(['ccar-f']);
+    ).toEqual(['ccar-f', 'ccdv-f']);
     expect(
       resolveSweepCourses({
         env: { NODE_ENV: 'test' },

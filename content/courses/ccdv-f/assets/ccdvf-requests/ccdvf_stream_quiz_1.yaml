@@ -1,0 +1,57 @@
+asset_id: ccdvf_stream_quiz_1
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Quiz 1: The Singer's Story Breaks Off"
+check_id: chk_ccdvf_stream_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_terminal_event
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  The log ends in the normal way, with message_delta and message_stop, so nothing was lost on the
+  way. The stop_reason max_tokens says why the text is short.
+prompt_markdown: >-
+  A jazz club's site streams texts about its singers. One text breaks off at "In 1998, she".
+  The log above shows its last four events. What happened?
+code_language: json
+code_snippet: |
+  {"type": "content_block_delta", "index": 0, "delta": {"text": " In 1998, she"}}
+  {"type": "content_block_stop", "index": 0}
+  {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}}
+  {"type": "message_stop"}
+options:
+  - option_id: opt_d3s7q8j6
+    label: "The connection was lost before the rest of the text came"
+  - option_id: opt_s7r5p4d8
+    label: "Claude wanted to end the text there, so it is complete"
+  - option_id: opt_p9g9p3p3
+    label: "Claude reached the output limit in the middle of the text"
+  - option_id: opt_j8h8q6f4
+    label: "The site stopped reading at the end of the first text block"
+server_only:
+  correct_option_ids:
+    - opt_p9g9p3p3
+  per_option_rationales:
+    opt_d3s7q8j6: "After a lost connection, the log would have no `message_stop`. Here the stream ended in the normal way."
+    opt_s7r5p4d8: "Then the `stop_reason` would be `end_turn`. `max_tokens` says that Claude had more to write."
+    opt_p9g9p3p3: "The `stop_reason` in `message_delta` is `max_tokens`, so the text was cut off at the output limit. `message_stop` comes after a cut-off answer too."
+    opt_j8h8q6f4: "The log goes on after `content_block_stop`, up to `message_stop`. So the site read the whole stream."
+  explanation_summary: >
+    `message_stop` says that the answer is over. The `stop_reason` before it says whether the
+    answer is whole. With `max_tokens`, tell the reader that the text was cut off, and offer the
+    rest.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

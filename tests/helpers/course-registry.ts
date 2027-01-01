@@ -10,6 +10,7 @@ import { computeChunkSha256 } from '@/lib/lesson/citations';
  * and content-sweep checks (#210).
  *
  * - Pins Architect Foundations (`ccar-f`) to exact 38 Lessons, 152 Steps, and 114 recall twins.
+ * - Registers hidden Developer Foundations (`ccdv-f`), whose expected counts grow with each Topic (#232).
  * - Registers test-only `demo-f` (`tests/fixtures/demo-f`, outside `content/`) ONLY when the
  *   non-production test-adapter gate (`NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`,
  *   always off in `NODE_ENV === 'production'` or `VERCEL_ENV` `'production'`/`'preview'`) is on.
@@ -28,9 +29,12 @@ export interface CourseSweepEntry {
   readonly syllabusRelPath: string;
   readonly lessonsDirRel: string;
   readonly assetsDirRel: string;
+  /** Lessons in this Course's own folder. A Shared Lesson is swept with its Home Course. */
   readonly expectedLessonCount: number;
   readonly expectedStepCount: number;
   readonly expectedTwinCount: number;
+  /** Lessons that `shared-lessons.yaml` adds to a loaded release of this Course. */
+  readonly expectedSharedLessonCount: number;
   readonly expectsRealPrivateFiles: boolean;
   readonly isHidden: boolean;
   readonly isTestOnly: boolean;
@@ -50,11 +54,42 @@ export const CCAR_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: 38,
   expectedStepCount: 152,
   expectedTwinCount: 114,
+  expectedSharedLessonCount: 0,
   expectsRealPrivateFiles: true,
   isHidden: false,
   isTestOnly: false,
   e2eReleasePrefix: 'rel-e2e-ccar-f',
   e2eNamespacePrefix: 'ns-e2e-ccar-f',
+} as const;
+
+/** Every own Lesson of `ccdv-f` in study order. Each one has 4 Steps and 3 recall twins. */
+export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
+  // Topic 1: ccdvf-requests, position 2
+  'ccdvf-build-a-request',
+  // Topic 1: ccdvf-requests, position 3
+  'ccdvf-read-a-stream',
+  // Topic 1: ccdvf-requests, position 4
+  'ccdvf-handle-api-errors',
+];
+
+export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
+  examCode: 'ccdv-f',
+  aliases: ['CCDV-F', 'ccdv-f-v1.1'],
+  label: 'Developer – Foundations',
+  contentDirRel: 'content/courses/ccdv-f',
+  manifestRelPath: 'content/courses/ccdv-f/release-manifest.yaml',
+  syllabusRelPath: 'content/courses/ccdv-f/syllabus.yaml',
+  lessonsDirRel: 'content/courses/ccdv-f/lessons',
+  assetsDirRel: 'content/courses/ccdv-f/assets',
+  expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
+  expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
+  expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
+  expectedSharedLessonCount: 2,
+  expectsRealPrivateFiles: false,
+  isHidden: true,
+  isTestOnly: false,
+  e2eReleasePrefix: 'rel-e2e-ccdv-f',
+  e2eNamespacePrefix: 'ns-e2e-ccdv-f',
 } as const;
 
 export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -69,6 +104,7 @@ export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: 1,
   expectedStepCount: 4,
   expectedTwinCount: 3,
+  expectedSharedLessonCount: 0,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: true,
@@ -78,6 +114,7 @@ export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
 
 const ALL_SWEEP_COURSE_ENTRIES: readonly CourseSweepEntry[] = [
   CCAR_F_COURSE_SWEEP_ENTRY,
+  CCDV_F_COURSE_SWEEP_ENTRY,
   DEMO_F_COURSE_SWEEP_ENTRY,
 ] as const;
 
@@ -108,7 +145,9 @@ export function listRegisteredSweepCourses(options?: {
 }): readonly CourseSweepEntry[] {
   const env = options?.env ?? process.env;
   const includeTestOnly = !options?.excludeTestOnly && isCourseRegistryTestAdapterEnabled(env);
-  return includeTestOnly ? ALL_SWEEP_COURSE_ENTRIES : [CCAR_F_COURSE_SWEEP_ENTRY];
+  return includeTestOnly
+    ? ALL_SWEEP_COURSE_ENTRIES
+    : ALL_SWEEP_COURSE_ENTRIES.filter((entry) => !entry.isTestOnly);
 }
 
 function matchRegisteredEntry(
@@ -216,6 +255,13 @@ export function readCourseManifestFileList(
   };
 }
 
+/** The Lessons of a loaded release that live in the Course's own folder. */
+export function ownLessonsOf<T extends { sharedCopy?: unknown }>(release: {
+  lessons: readonly T[];
+}): T[] {
+  return release.lessons.filter((bundle) => !bundle.sharedCopy);
+}
+
 export function walkCourseYamlFiles(dirAbs: string): string[] {
   if (!fs.existsSync(dirAbs)) return [];
   const results: string[] = [];
@@ -248,8 +294,7 @@ export function buildFixtureStepSourcesForLessons(
     };
   }>
 ): SelectedStepSources[] {
-  const guideDocSlug =
-    examCode === 'demo-f' ? 'exam-guide/demo-f-v1.0' : `exam-guide/${examCode}-v1.0`;
+  const guideDocSlug = `exam-guide/${examCode}-v${examCode === 'ccdv-f' ? '1.1' : '1.0'}`;
   const docsDocSlug = 'platform/streaming';
   const docsUrl = 'https://platform.claude.com/docs/en/build-with-claude/streaming';
   const guideUrl = 'https://platform.claude.com/docs/en/build-with-claude/overview';

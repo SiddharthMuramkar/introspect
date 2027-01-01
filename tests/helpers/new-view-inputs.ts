@@ -18,7 +18,7 @@ export interface LoadedPublicCourseInputs {
   assets: WidgetAssetDocument[];
 }
 
-/** Every public Lesson and Interactive Widget for one registered Course, as the authors wrote them. */
+/** Every public Lesson and Interactive Widget for one registered Course. A Shared Lesson is this Course's copy. */
 export async function loadPublicCourse(
   course: CourseSweepEntry = CCAR_F_COURSE_SWEEP_ENTRY
 ): Promise<{
@@ -32,7 +32,7 @@ export async function loadPublicCourse(
     requireApprovals: false,
   });
   return {
-    lessons: release.lessons.map((bundle) => bundle.lesson),
+    lessons: release.lessons.map((bundle) => bundle.sharedCopy?.effectiveLesson ?? bundle.lesson),
     assets: release.lessons.flatMap((bundle) => bundle.assets.map(({ asset }) => asset)),
   };
 }

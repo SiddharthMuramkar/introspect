@@ -45,6 +45,7 @@ import { loadContentRelease } from '@/lib/content/loader';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import { resolveQuickCheckExamDomain } from '@/lib/lesson/step-widgets';
 import {
+  ownLessonsOf,
   resolveCourseSweepPaths,
   resolveSweepCourses,
   type CourseSweepEntry,
@@ -125,7 +126,7 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
         release.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.domain_id] as const)
       );
       const byId = new Map<string, WidgetAssetDocument>();
-      for (const lessonBundle of release.lessons) {
+      for (const lessonBundle of ownLessonsOf(release)) {
         for (const loadedAsset of lessonBundle.assets) {
           byId.set(loadedAsset.asset.asset_id, loadedAsset.asset);
         }
@@ -143,7 +144,10 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
     expect(courseSets.length).toBeGreaterThan(0);
     for (const { course, paths, assets } of courseSets) {
       const onDiskCount = countYamlFiles(paths.assetsDir);
-      expect(onDiskCount, `${course.examCode} on-disk asset count`).toBeGreaterThan(0);
+      // A Course with no Lessons yet (ccdv-f before its first Topic) must have no assets either.
+      expect(onDiskCount > 0, `${course.examCode} has on-disk assets`).toBe(
+        course.expectedLessonCount > 0
+      );
       expect(assets, `${course.examCode} loaded asset count`).toHaveLength(onDiskCount);
     }
   });

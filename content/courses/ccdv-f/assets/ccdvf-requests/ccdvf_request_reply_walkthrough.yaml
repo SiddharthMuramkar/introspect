@@ -1,0 +1,127 @@
+asset_id: ccdvf_request_reply_walkthrough
+lesson_id: ccdvf-build-a-request
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A Hiking Club's Route Helper"
+subtitle: "Three replies come back. Decide what your code does with each one."
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions on three replies. 1: pick blocks by type, because a `thinking` block can come
+  first, and by default its text is left out. 2: `pause_turn` during web search means that the
+  reply goes back unchanged as an `assistant` message, with the same tools and no `user` message
+  after it. It can pause again, so the code needs a limit on repeats. If the reply
+  has a `container`, as with code execution, the code sends its ID back too. 3:
+  `model_context_window_exceeded` means a cut-off reply. A higher `max_tokens` doesn't make the
+  window bigger. Let the Learner choose before you explain a stop reason.
+stages:
+  - stage_id: stage_first_block
+    beat_id: beat_4_read_reply_blocks
+    title: "Decision 1: An empty page"
+    prompt_markdown: >
+      A hiker asks, "Which hut is closest to the lake?" The club's page always shows the text of the
+      first block, `content[0]`. That worked all week. Today the first block has the type
+      `thinking`, the second has the type `text`, and the page stays empty. What should the page show?
+    choices:
+      - choice_id: second_block
+        label: "The text of the second block, `content[1]`"
+        consequence_markdown: >
+          The hiker sees the answer today. Tomorrow Claude answers an easy question without
+          thinking first. Then there is no second block, and the page is empty again.
+        tradeoff_note: "The place of the answer can change from reply to reply."
+        risk_level: high
+        next_stage_id: stage_paused
+      - choice_id: every_block
+        label: "Every block in `content`, from first to last"
+        consequence_markdown: >
+          The hiker sees an empty box and then the answer. The empty box is the `thinking` block:
+          by default, its text is left out. When Claude uses a tool, that block shows up on the
+          page too.
+        tradeoff_note: "Some blocks are for your code, not for the hiker."
+        risk_level: medium
+        next_stage_id: stage_paused
+      - choice_id: text_blocks
+        label: "Each block that has the type `text`"
+        consequence_markdown: >
+          The hiker reads, "The Pine Hut is closest, about 20 minutes on foot." It works with a
+          `thinking` block, without one, and with more than one text block.
+        tradeoff_note: "The type says what a block is. Its place doesn't."
+        risk_level: low
+        next_stage_id: stage_paused
+
+  - stage_id: stage_paused
+    beat_id: beat_4_read_reply_blocks
+    title: "Decision 2: A search that takes long"
+    prompt_markdown: >
+      The next hiker asks, "Is the mountain path open today?" Claude uses web search, a tool
+      that runs at Anthropic. The reply holds a few search results and the text "I'll check one more
+      page." Its stop reason is `pause_turn`. What should your code do?
+    choices:
+      - choice_id: send_back
+        label: "Add the reply to `messages` unchanged, and send the request again with the same tools"
+        consequence_markdown: >
+          Claude goes on from where it stopped. The hiker reads, "Yes, the path is open, but there
+          is snow near the top." If the next reply says `pause_turn` too, your code does the same
+          again, up to a limit that you set.
+        tradeoff_note: "Don't add a `user` message after the reply. Claude is still in the middle of its answer."
+        risk_level: low
+        next_stage_id: stage_window_full
+      - choice_id: show_text
+        label: "Show the text to the hiker, because Claude has stopped"
+        consequence_markdown: >
+          The hiker reads, "I'll check one more page," and waits. No answer comes, because your code
+          never lets Claude go on.
+        tradeoff_note: "A pause is not the end of the answer."
+        risk_level: high
+        next_stage_id: stage_window_full
+      - choice_id: run_search
+        label: "Run the web search in your own code, and send the result in a `tool_result` block"
+        consequence_markdown: >
+          The hiker gets no answer. Web search runs at Anthropic, so Claude isn't waiting for a
+          result from you. When it does wait for one, the stop reason is `tool_use`.
+        tradeoff_note: "The stop reason tells you whose turn it is."
+        risk_level: high
+        next_stage_id: stage_window_full
+
+  - stage_id: stage_window_full
+    beat_id: beat_4_read_reply_blocks
+    title: "Decision 3: A route that ends too soon"
+    prompt_markdown: >
+      A hiker asks for a six-day route. Your code sends the question and every trail report that the
+      club has ever saved. The reply stops in the middle of day 4. Its stop reason is
+      `model_context_window_exceeded`. What should your code do?
+    choices:
+      - choice_id: raise_limit
+        label: "Send the same request again with a higher `max_tokens`, so that the route fits"
+        consequence_markdown: >
+          The hiker waits longer and still gets no full route. The trail reports take up almost the
+          whole context window, and a higher `max_tokens` doesn't make the window bigger.
+        tradeoff_note: "`max_tokens` is your own limit. The context window is the model's limit."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: mark_cut_off
+        label: "Show the route as cut off, and ask again with only the reports for this region"
+        consequence_markdown: >
+          The hiker sees, "This route isn't complete yet." The second request is much smaller, so
+          there is room for the answer, and all six days arrive.
+        tradeoff_note: "Less to read leaves more room to write."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: show_complete
+        label: "Show the route as it is, because the first days are complete and correct"
+        consequence_markdown: >
+          The hiker sees a route that ends on day 4 and doesn't know that two days are missing.
+          They book the wrong train home.
+        tradeoff_note: "Never show a cut-off reply as a complete one."
+        risk_level: high
+        next_stage_id: null

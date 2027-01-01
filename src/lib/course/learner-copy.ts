@@ -722,5 +722,6 @@ export function normalizeAttemptMasteryDelta(
     appliesToMastery: delta.appliesToMastery,
     topic: delta.topic ? normalizeDeltaEntry(delta.topic) : null,
     examDomain: delta.examDomain ? normalizeDeltaEntry(delta.examDomain) : null,
+    ...(delta.examDomains ? { examDomains: delta.examDomains.map(normalizeDeltaEntry) } : {}),
   };
 }

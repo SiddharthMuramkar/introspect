@@ -1,0 +1,707 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
+import { resolveVerifiedGradingSourceRefs } from '@/lib/assessments/grading';
+import { getExamContract } from '@/lib/content/exam-contracts';
+import { loadContentRelease, type LoadedContentRelease } from '@/lib/content/loader';
+import { computeGuessingCapForSet } from '@/lib/content/qa/guessing-check';
+import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
+import type { ReleaseProfile } from '@/lib/content/qa/types';
+import { validateContentRelease } from '@/lib/content/qa/validator';
+import { selectStepSources, summarizeStepSources } from '@/lib/content/step-sources';
+import { CCDV_F_EXAM_GUIDE_PDF_URL } from '@/lib/lesson/official-urls';
+import { createInMemoryPineconeAdapter } from '@/lib/testing/adapters';
+import { CCDV_F_NAMESPACE, buildCcdvFFixtureChunks } from '../helpers/ccdv-f-corpus-fixture';
+
+const COURSE_DIR = 'content/courses/ccdv-f';
+const contract = getExamContract('ccdv-f', '1.1');
+
+const DOMAINS = [
+  ['ccdvf-d1', 'Agents and Workflows', 17, 'Agents', 'How to build agents that stay on course'],
+  ['ccdvf-d2', 'Applications and Integration', 20, 'Apps', 'Putting Claude into a real app'],
+  ['ccdvf-d3', 'Claude Code', 8, 'Code', 'Setting up Claude Code for you and your team'],
+  ['ccdvf-d4', 'Eval, Testing, and Debugging', 10, 'Testing', 'Finding out what goes wrong, and proving a fix'],
+  ['ccdvf-d5', 'Model Selection and Optimization', 12, 'Models', 'Choosing a model and keeping the bill small'],
+  ['ccdvf-d6', 'Prompt and Context Engineering', 15, 'Prompts', 'Asking clearly and getting answers you can use'],
+  ['ccdvf-d7', 'Security and Safety', 8, 'Security', 'Keeping attackers and leaks out'],
+  ['ccdvf-d8', 'Tools and MCP', 10, 'Tools', 'Giving Claude tools, skills and servers'],
+] as const;
+
+const TASK_STATEMENTS = [
+  ['ccdvf-architecture-and-runtime-selection', 'ccdvf-d1', 'Architecture and Runtime Selection', 'Choose between fixed steps and an agent, and decide who runs it'],
+  ['ccdvf-agent-sdk-construction-and-hooks', 'ccdvf-d1', 'Agent SDK Construction and Hooks', 'Build an agent in code, with hooks for the rules that must hold'],
+  ['ccdvf-agent-pattern-diagnosis', 'ccdvf-d1', 'Agent Pattern Diagnosis', 'Find out why an agent forgets, goes in circles or stops too early'],
+  ['ccdvf-messages-api-mechanics', 'ccdvf-d2', 'Messages API Mechanics', 'Build requests to Claude and read its replies'],
+  ['ccdvf-application-boundary-and-surface-behavior', 'ccdvf-d2', 'Application Boundary and Surface Behavior', 'Know what reaches Claude and which instructions it follows'],
+  ['ccdvf-configuration-and-sdlc-integration', 'ccdvf-d2', 'Configuration and SDLC Integration', 'Set up versions, settings and CI so that a change brings no surprise'],
+  ['ccdvf-integration-resilience', 'ccdvf-d2', 'Integration Resilience', 'Handle broken streams, API errors and file uploads'],
+  ['ccdvf-claude-code-operation', 'ccdvf-d3', 'Claude Code Operation', 'Use Claude Code in the right place with the right permissions'],
+  ['ccdvf-claude-code-customization-and-extension', 'ccdvf-d3', 'Claude Code Customization and Extension', "Turn a team's routine into a rule file, skill, hook or plugin"],
+  ['ccdvf-evaluation-design', 'ccdvf-d4', 'Evaluation Design', "Measure if your app's answers are good"],
+  ['ccdvf-failure-mode-diagnosis', 'ccdvf-d4', 'Failure-Mode Diagnosis', 'Find out what went wrong, and if it was your code or Claude'],
+  ['ccdvf-generation-mechanics-and-model-options', 'ccdvf-d5', 'Generation Mechanics and Model Options', 'Give Claude the thinking and the room that a task needs'],
+  ['ccdvf-model-tier-selection-and-release-planning', 'ccdvf-d5', 'Model Tier Selection and Release Planning', 'Choose a model and plan the move to the next one'],
+  ['ccdvf-cost-diagnosis-and-optimization', 'ccdvf-d5', 'Cost Diagnosis and Optimization', 'Find what makes the bill big and cut it'],
+  ['ccdvf-context-management-for-long-running-sessions', 'ccdvf-d6', 'Context Management for Long-Running Sessions', 'Keep a long chat from filling up'],
+  ['ccdvf-prompt-revision', 'ccdvf-d6', 'Prompt Revision', 'Fix a prompt and prove that it stays fixed'],
+  ['ccdvf-structured-output-and-defensive-parsing', 'ccdvf-d6', 'Structured Output and Defensive Parsing', "Check Claude's data before your code uses it"],
+  ['ccdvf-grounding-and-source-citation', 'ccdvf-d6', 'Grounding and Source Citation', 'Answer only from given documents, and name the source'],
+  ['ccdvf-prompt-injection-and-jailbreak-defense', 'ccdvf-d7', 'Prompt Injection and Jailbreak Defense', "Stop a stranger's text from giving Claude orders"],
+  ['ccdvf-deterministic-guardrails-and-least-privilege', 'ccdvf-d7', 'Deterministic Guardrails and Least Privilege', 'Block dangerous actions in code, whatever Claude is told'],
+  ['ccdvf-api-key-and-credential-handling', 'ccdvf-d7', 'API Key and Credential Handling', 'Keep API keys out of the wrong hands'],
+  ['ccdvf-tool-design-and-response-shaping', 'ccdvf-d8', 'Tool Design and Response Shaping', 'Write tools that Claude picks and uses well'],
+  ['ccdvf-mcp-server-development-and-integration', 'ccdvf-d8', 'MCP Server Development and Integration', 'Build an MCP server and connect it to Claude'],
+  ['ccdvf-capability-mechanism-selection', 'ccdvf-d8', 'Capability Mechanism Selection', 'Choose between a built-in tool, your own tool, a skill and a server'],
+] as const;
+
+/** In study order: ID, owning Exam Domain, title, Task Statements, summary. */
+const TOPICS = [
+  [
+    'ccdvf-requests',
+    'ccdvf-d2',
+    'Talking to Claude from your code',
+    ['ccdvf-messages-api-mechanics', 'ccdvf-integration-resilience'],
+    'Send Claude text, pictures and files, show the answer while it is written, and handle cut-offs and API errors.',
+  ],
+  [
+    'ccdvf-claude-code',
+    'ccdvf-d3',
+    'Working with Claude Code',
+    ['ccdvf-claude-code-operation', 'ccdvf-claude-code-customization-and-extension'],
+    'Pick where Claude Code runs and what it may do alone, and give a team the same rules, skills, subagents and plugins.',
+  ],
+  [
+    'ccdvf-tools-and-mcp',
+    'ccdvf-d8',
+    'Tools and MCP servers',
+    ['ccdvf-tool-design-and-response-shaping', 'ccdvf-mcp-server-development-and-integration', 'ccdvf-capability-mechanism-selection'],
+    'Write a tool that Claude uses well, build and connect an MCP server, and choose between a tool, a skill and a server.',
+  ],
+  [
+    'ccdvf-prompts-and-data',
+    'ccdvf-d6',
+    'Clear prompts and data you can save',
+    ['ccdvf-prompt-revision', 'ccdvf-structured-output-and-defensive-parsing'],
+    'Write a prompt with clear rules and examples, and get data back that your code can check before saving it.',
+  ],
+  [
+    'ccdvf-documents-and-long-chats',
+    'ccdvf-d6',
+    'Your own documents and long chats',
+    ['ccdvf-context-management-for-long-running-sessions', 'ccdvf-grounding-and-source-citation'],
+    'Make Claude answer from given documents with sources, and keep a long chat from filling up.',
+  ],
+  [
+    'ccdvf-agent-design',
+    'ccdvf-d1',
+    'Planning an agent',
+    ['ccdvf-architecture-and-runtime-selection'],
+    'Choose between fixed steps and a free agent, split the work, and decide who runs the agent and where.',
+  ],
+  [
+    'ccdvf-agent-rules',
+    'ccdvf-d1',
+    'Keeping an agent on course',
+    ['ccdvf-agent-sdk-construction-and-hooks', 'ccdvf-agent-pattern-diagnosis', 'ccdvf-tool-design-and-response-shaping'],
+    'Build an agent whose rules always hold, pick a session up later, and find out why an agent went wrong.',
+  ],
+  [
+    'ccdvf-test-and-debug',
+    'ccdvf-d4',
+    'Testing and finding faults',
+    ['ccdvf-evaluation-design', 'ccdvf-failure-mode-diagnosis', 'ccdvf-prompt-revision'],
+    'Measure an app on real cases, find a fault in a trace, and prove that a prompt fix worked.',
+  ],
+  [
+    'ccdvf-production',
+    'ccdvf-d2',
+    'Going live and staying live',
+    ['ccdvf-messages-api-mechanics', 'ccdvf-application-boundary-and-surface-behavior', 'ccdvf-configuration-and-sdlc-integration', 'ccdvf-claude-code-operation', 'ccdvf-prompt-revision'],
+    'Cache what repeats, use a batch when the answer can wait, run Claude in CI, know what each surface loads, and update models, prompts and plugins without surprises.',
+  ],
+  [
+    'ccdvf-model-and-cost',
+    'ccdvf-d5',
+    'Choosing a model and paying less',
+    ['ccdvf-generation-mechanics-and-model-options', 'ccdvf-model-tier-selection-and-release-planning', 'ccdvf-cost-diagnosis-and-optimization', 'ccdvf-messages-api-mechanics'],
+    'Set effort and limits, defend a choice of model with your own numbers, and find the fix that lowers a bill.',
+  ],
+  [
+    'ccdvf-security',
+    'ccdvf-d7',
+    'Keeping an app safe',
+    ['ccdvf-prompt-injection-and-jailbreak-defense', 'ccdvf-deterministic-guardrails-and-least-privilege', 'ccdvf-api-key-and-credential-handling', 'ccdvf-application-boundary-and-surface-behavior', 'ccdvf-prompt-revision'],
+    'Treat outside text as data, limit what a fooled agent can do, and keep API keys safe.',
+  ],
+] as const;
+
+/** ID, query, expected pages, expected term. */
+const GOLDEN_QUERIES = [
+  [
+    'ccdvf_q01_blueprint_messages_api',
+    'What does the Developer Foundations exam cover under Messages API Mechanics including streaming, vision, caching, and stop reasons?',
+    ['exam-guide/ccdv-f-v1.1'],
+    'Messages API Mechanics',
+  ],
+  [
+    'ccdvf_q02_blueprint_resilience',
+    'What error classes, streaming events, and Files API defects are tested in Integration Resilience on CCDV-F?',
+    ['exam-guide/ccdv-f-v1.1'],
+    'Integration Resilience',
+  ],
+  [
+    'ccdvf_q03_blueprint_claude_code',
+    'Which Claude Code surfaces, settings, permission modes, and extension mechanisms does Developer Foundations test?',
+    ['exam-guide/ccdv-f-v1.1'],
+    'Claude Code Operation',
+  ],
+  [
+    'ccdvf_q04_blueprint_tools_mcp',
+    'How does Developer Foundations separate Tool Design, MCP Server Development, and Capability Mechanism Selection?',
+    ['exam-guide/ccdv-f-v1.1'],
+    'Capability Mechanism Selection',
+  ],
+  [
+    'ccdvf_q05_blueprint_security',
+    'What does Developer Foundations test for prompt injection defense, deterministic guardrails, and API key handling?',
+    ['exam-guide/ccdv-f-v1.1'],
+    'API Key and Credential Handling',
+  ],
+  [
+    'ccdvf_q06_blueprint_scoring',
+    'How many scored and unscored questions, minutes, and scaled passing score does Claude Certified Developer Foundations use?',
+    ['exam-guide/ccdv-f-v1.1'],
+    '720',
+  ],
+  [
+    'ccdvf_q07_stop_reason_values',
+    'Which stop_reason values can the Messages API return including tool_use, end_turn, max_tokens, pause_turn, and refusal?',
+    ['platform/handling-stop-reasons'],
+    'pause_turn',
+  ],
+  [
+    'ccdvf_q08_tool_use_loop',
+    'How does the client-executed tool loop match tool_result blocks to tool_use_id and preserve assistant tool_use blocks?',
+    ['platform/how-tool-use-works', 'agent-sdk/agent-loop'],
+    'tool_use_id',
+  ],
+  [
+    'ccdvf_q09_tool_is_error',
+    'How do you report a failed tool execution back to Claude using is_error true on a tool_result block?',
+    ['platform/handle-tool-calls'],
+    'is_error',
+  ],
+  [
+    'ccdvf_q10_effective_agents',
+    'When should a developer use a fixed workflow instead of an autonomous agent loop?',
+    ['anthropic-research/building-effective-agents', 'exam-guide/ccdv-f-v1.1'],
+    'workflow',
+  ],
+  [
+    'ccdvf_q11_request_fields',
+    'Where do the system prompt and the earlier conversation turns go in a Messages API request?',
+    ['platform/working-with-messages'],
+    'system',
+  ],
+  [
+    'ccdvf_q12_files_api_blocks',
+    'Which content block takes a file_id from the Files API for a PDF, an image, or a dataset for code execution?',
+    ['platform/files'],
+    'container_upload',
+  ],
+  [
+    'ccdvf_q13_max_tokens_field',
+    'What does the max_tokens body parameter of Create a Message limit?',
+    ['platform/messages-create'],
+    'max_tokens',
+  ],
+  [
+    'ccdvf_q14_pause_turn_continue',
+    'How do I continue a paused server tool turn such as web search after pause_turn?',
+    ['platform/server-tools', 'platform/handling-stop-reasons'],
+    'pause_turn',
+  ],
+  [
+    'ccdvf_q15_image_sources',
+    'Which image sources can a vision request use, and should the image come before the text?',
+    ['platform/vision'],
+    'base64',
+  ],
+  [
+    'ccdvf_q16_pdf_limits',
+    'What are the PDF support limits on pages, request size, and password-protected files?',
+    ['platform/pdf-support'],
+    'pages',
+  ],
+  [
+    'ccdvf_q17_stream_events',
+    'In what order do streaming events such as content_block_delta, message_delta, and message_stop arrive?',
+    ['platform/streaming'],
+    'message_stop',
+  ],
+  [
+    'ccdvf_q18_run_streamed_tool_calls',
+    'When is it safe to run strict tool calls from a stream that ends with message_stop?',
+    ['platform/strict-tool-use'],
+    'message_stop',
+  ],
+  [
+    'ccdvf_q19_streaming_refusal',
+    'How does a stream end when a safety classifier stops it with a streaming refusal?',
+    ['platform/handle-streaming-refusals'],
+    'refusal',
+  ],
+  [
+    'ccdvf_q20_sdk_stream_error',
+    'Does the SDK retry an error that arrives in a stream, and which error.type should I check?',
+    ['platform/handle-errors', 'platform/errors'],
+    'error.type',
+  ],
+  [
+    'ccdvf_q21_error_statuses',
+    'What do the HTTP error statuses 400, 429, 504, and 529 mean, and how many times does the SDK retry?',
+    ['platform/errors'],
+    'overloaded_error',
+  ],
+  [
+    'ccdvf_q22_retry_after_spend_cap',
+    'How do I tell a rate limit with retry-after from the monthly spend cap on a 429?',
+    ['platform/rate-limits', 'platform/errors'],
+    'retry-after',
+  ],
+  [
+    'ccdvf_q23_server_side_fallback',
+    'Does server-side fallback run after a rate limit or an overload, or only after a refusal?',
+    ['platform/server-side-fallback'],
+    'overload',
+  ],
+  [
+    'ccdvf_q24_fallback_model_chain',
+    'How does a fallback model chain in Claude Code react when the primary model is overloaded?',
+    ['claude-code/model-config'],
+    'fallback',
+  ],
+  [
+    'ccdvf_q25_refusal_response',
+    'What does a declined request with stop_reason refusal and status 200 look like, and how do I get an answer from another model?',
+    ['platform/refusals-and-fallback'],
+    'refusal',
+  ],
+  [
+    'ccdvf_q26_refusal_symptoms',
+    'How do I fix an empty response or a repeated refusal that no fallback retried?',
+    ['platform/refusals-and-fallback-troubleshooting'],
+    'refusal',
+  ],
+  [
+    'ccdvf_q27_tool_result_instructions',
+    'Why does Claude decline when my app puts its own instructions inside a tool_result?',
+    ['platform/troubleshooting-tool-use'],
+    'tool_result',
+  ],
+] as const;
+
+const MOCK_SPLITS = {
+  'ccdvf-mock-1': [12, 14, 6, 7, 8, 10, 6, 7],
+  'ccdvf-mock-2': [12, 14, 5, 7, 9, 11, 5, 7],
+} as const;
+
+const readYaml = <T>(file: string): T =>
+  parseYaml(fs.readFileSync(path.resolve(COURSE_DIR, file), 'utf8')) as T;
+
+describe('Developer Foundations contract (#232)', () => {
+  it('holds the identity and exam facts of the v1.1 guide', () => {
+    expect(contract).toMatchObject({
+      examCode: 'ccdv-f',
+      guideVersion: '1.1',
+      aliases: ['CCDV-F', 'ccdv-f-v1.1'],
+      idPrefix: 'ccdvf-',
+      widgetPrefix: 'ccdvf_',
+      liveRowId: 2,
+      shortName: 'Developer – Foundations',
+      fullName: 'Claude Certified Developer – Foundations',
+      blueprintLabel: 'CCDV-F v1.1',
+      homeDescription: 'Build apps and agents with the Claude API. Starts from zero.',
+      prerequisiteExamCode: null,
+      guestLessonId: 'topic-1-1-lesson-1',
+      guide: {
+        version: '1.1',
+        url: CCDV_F_EXAM_GUIDE_PDF_URL,
+        docSlug: 'exam-guide/ccdv-f-v1.1',
+        checkedDate: '2026-12-27',
+      },
+      feeUsd: 125,
+      // No official page confirms the languages yet, so About the exam leaves the sentence out.
+      verifiedLanguages: [],
+      unscoredQuestions: 10,
+      overviewExclusions: [],
+      coldBaselineFormIds: [],
+      examWordPatterns: [],
+      sampleFingerprintCount: 3,
+      testOnly: false,
+    });
+    expect(CCDV_F_EXAM_GUIDE_PDF_URL).toBe(
+      'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161303/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf'
+    );
+    expect(contract.offLimitsPolicy).toEqual({
+      requireNonEmptySyllabusOutOfScopeRules: false,
+      showsNotOnExamSection: false,
+      contentScannerPatterns: [],
+      excludedUrlSubtreeRules: [],
+      aboutExamExclusions: [],
+    });
+  });
+
+  it('holds all 8 Exam Domains and all 24 Task Statements with their plain labels', () => {
+    expect(
+      contract.examDomains.map((d) => [d.domainId, d.title, d.weightPercent, d.barLabel, d.plainLabel])
+    ).toEqual(DOMAINS);
+    // The area strip and "Scores by exam area" (#224) read the same two lines of the spec.
+    expect(contract.examDomains.map((d) => [d.shortLabel, d.plainLine])).toEqual(
+      DOMAINS.map(([, , , barLabel, plainLabel]) => [barLabel, plainLabel])
+    );
+    expect(contract.examDomains.reduce((sum, d) => sum + d.weightPercent, 0)).toBe(100);
+    expect(
+      contract.taskStatements.map((t) => [t.taskStatementId, t.domainId, t.title, t.learner_label])
+    ).toEqual(TASK_STATEMENTS);
+  });
+
+  it('holds the inventory, both Mock Exam splits, the per-skill floor and the guessing caps', () => {
+    expect(contract.inventory).toEqual({
+      examDomains: 8,
+      taskStatements: 24,
+      topics: 11,
+      lessons: 50,
+      topicTests: 11,
+      topicTestItems: 98,
+      requiredMidEndSplitTopicIds: [],
+    });
+    expect(contract.mockShape).toMatchObject({
+      mockExams: 2,
+      questionsPerMock: 70,
+      scoredQuestionsPerMock: 60,
+      timeLimitMinutes: 120,
+      passMark: 720,
+      maxScaledScore: 1000,
+      scenariosEnabled: false,
+      totalMockItems: 140,
+      minMockItemsPerTaskStatement: 3,
+      allowsMultipleResponse: false,
+    });
+    for (const [formId, counts] of Object.entries(MOCK_SPLITS)) {
+      const split = contract.mockShape.domainSplitByFormId?.[formId];
+      expect(split, formId).toEqual(
+        Object.fromEntries(DOMAINS.map(([domainId], i) => [domainId, counts[i]]))
+      );
+      expect(counts.reduce<number>((a, b) => a + b, 0)).toBe(70);
+    }
+
+    const questions = (n: number) =>
+      Array.from({ length: n }, () => ({
+        options: ['a', 'b', 'c', 'd'].map((id) => ({ optionId: id, text: id })),
+        correctOptionIds: ['a'],
+      }));
+    for (const [kind, size, cap] of [
+      ['topic_test', 8, 3],
+      ['topic_test', 10, 3],
+      ['mock_exam', 70, 21],
+    ] as const) {
+      expect(
+        computeGuessingCapForSet({
+          kind,
+          questions: questions(size),
+          guessingCap: contract.guessingCap,
+        }).limitCount
+      ).toBe(cap);
+    }
+    for (const kind of ['lesson_set', 'bank_total'] as const) {
+      expect(
+        computeGuessingCapForSet({
+          kind,
+          questions: questions(98),
+          guessingCap: contract.guessingCap,
+        })
+      ).toMatchObject({ limitKind: 'rate', limitRate: 0.3 });
+    }
+  });
+
+  it('seeds the server-only corpus manifest with 24 pages and 27 golden queries', () => {
+    expect(contract.corpusManifest.map((d) => [d.docSlug, d.canonicalUrl])).toEqual([
+      ['exam-guide/ccdv-f-v1.1', CCDV_F_EXAM_GUIDE_PDF_URL],
+      ['agent-sdk/agent-loop', 'https://code.claude.com/docs/en/agent-sdk/agent-loop'],
+      ['agent-sdk/overview', 'https://code.claude.com/docs/en/agent-sdk/overview'],
+      [
+        'platform/handling-stop-reasons',
+        'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+      ],
+      [
+        'platform/handle-tool-calls',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+      ],
+      [
+        'platform/how-tool-use-works',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works',
+      ],
+      [
+        'anthropic-research/building-effective-agents',
+        'https://www.anthropic.com/research/building-effective-agents',
+      ],
+      [
+        'platform/working-with-messages',
+        'https://platform.claude.com/docs/en/build-with-claude/working-with-messages',
+      ],
+      ['platform/files', 'https://platform.claude.com/docs/en/build-with-claude/files'],
+      ['platform/messages-create', 'https://platform.claude.com/docs/en/api/messages/create'],
+      ['platform/server-tools', 'https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools'],
+      ['platform/vision', 'https://platform.claude.com/docs/en/build-with-claude/vision'],
+      ['platform/pdf-support', 'https://platform.claude.com/docs/en/build-with-claude/pdf-support'],
+      ['platform/streaming', 'https://platform.claude.com/docs/en/build-with-claude/streaming'],
+      [
+        'platform/strict-tool-use',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use',
+      ],
+      [
+        'platform/handle-streaming-refusals',
+        'https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals',
+      ],
+      ['platform/handle-errors', 'https://platform.claude.com/docs/en/api/handle-errors'],
+      ['platform/errors', 'https://platform.claude.com/docs/en/api/errors'],
+      ['platform/rate-limits', 'https://platform.claude.com/docs/en/api/rate-limits'],
+      [
+        'platform/server-side-fallback',
+        'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback',
+      ],
+      ['claude-code/model-config', 'https://code.claude.com/docs/en/model-config'],
+      [
+        'platform/refusals-and-fallback',
+        'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback',
+      ],
+      [
+        'platform/refusals-and-fallback-troubleshooting',
+        'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting',
+      ],
+      [
+        'platform/troubleshooting-tool-use',
+        'https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use',
+      ],
+    ]);
+    expect(contract.allowedDocSlugs).toEqual(contract.corpusManifest.map((d) => d.docSlug));
+    expect(
+      contract.goldenRetrievalQueries.map((g) => [g.id, g.query, g.expectedDocSlugs, g.expectedTerm])
+    ).toEqual(GOLDEN_QUERIES);
+  });
+
+  it('links graded answers to its own pages when the caller passes only the exam code', () => {
+    const resolved = resolveVerifiedGradingSourceRefs(
+      [
+        { ref_type: 'section_key', ref_value: 'exam-guide/ccdv-f-v1.1#page=6' },
+        { ref_type: 'doc_slug', ref_value: 'platform/handle-tool-calls' },
+        { ref_type: 'section_key', ref_value: 'claude-code/hooks#outputs' },
+      ],
+      { examCode: 'ccdv-f' }
+    );
+    expect(resolved.map((r) => r.url)).toEqual([
+      `${CCDV_F_EXAM_GUIDE_PDF_URL}#page=6`,
+      'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls',
+    ]);
+  });
+});
+
+describe('Developer Foundations public Course folder (#232)', () => {
+  it('agrees with the contract, keeps guide order on screen and study order apart', () => {
+    const syllabus = readYaml<{
+      exam_domains: Array<{ domain_id: string; title: string; weight_percent: number }>;
+      task_statements: Array<Record<string, unknown>>;
+      topics: Array<{
+        topic_id: string;
+        domain_id: string;
+        title: string;
+        summary: string;
+        task_statement_ids: string[];
+      }>;
+      topic_study_order: string[];
+      out_of_scope_rules: unknown[];
+    }>('syllabus.yaml');
+    expect(syllabus.exam_domains.map((d) => [d.domain_id, d.title, d.weight_percent])).toEqual(
+      DOMAINS.map(([id, title, weight]) => [id, title, weight])
+    );
+    expect(syllabus.task_statements.map((t) => [t.task_statement_id, t.domain_id, t.title])).toEqual(
+      TASK_STATEMENTS.map(([id, domainId, title]) => [id, domainId, title])
+    );
+    expect(syllabus.task_statements.some((t) => 'learner_label' in t)).toBe(false);
+    expect(syllabus.out_of_scope_rules).toEqual([]);
+
+    expect(syllabus.topic_study_order).toEqual(TOPICS.map(([id]) => id));
+    const byId = new Map(syllabus.topics.map((t) => [t.topic_id, t]));
+    expect(
+      TOPICS.map(([id]) => {
+        const t = byId.get(id);
+        return [t?.topic_id, t?.domain_id, t?.title, t?.task_statement_ids, t?.summary];
+      })
+    ).toEqual(TOPICS);
+    const domainOrder = syllabus.topics.map((t) => t.domain_id);
+    expect(domainOrder).toEqual([...domainOrder].sort());
+  });
+
+  it('has one Lesson folder, one asset folder and one commented section per Topic', () => {
+    expect(readYaml('release-manifest.yaml')).toMatchObject({ pinecone_namespace: CCDV_F_NAMESPACE });
+    const topicIds = TOPICS.map(([id]) => id).sort();
+    for (const kind of ['lessons', 'assets']) {
+      expect(fs.readdirSync(path.resolve(COURSE_DIR, kind)).sort()).toEqual(topicIds);
+    }
+    // exam-words.yaml has no Topic sections, because the validator wants one alphabetical list.
+    for (const file of ['release-manifest.yaml', 'guide-differences.yaml']) {
+      const text = fs.readFileSync(path.resolve(COURSE_DIR, file), 'utf8');
+      TOPICS.forEach(([id], i) => expect(text, file).toContain(`# Topic ${i + 1}: ${id} `));
+    }
+  });
+
+  it('adapts the Shared Lessons 1.1.1 and 1.1.2 and leaves no unlisted mention of the exam (#233)', async () => {
+    const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
+    const shared = loaded.lessons.filter((l) => l.sharedCopy);
+    expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
+      ['topic-1-1-lesson-1', 1],
+      ['topic-1-1-lesson-2', 5],
+    ]);
+    for (const { lesson, sharedCopy } of shared) {
+      const { teaching_beats, checked_facts } = sharedCopy!.effectiveLesson;
+      const texts = [
+        ...teaching_beats.flatMap((b) => [
+          b.target_concept,
+          b.check_goal ?? '',
+          ...b.exam_traps,
+          b.learner.explain,
+          ...b.learner.starters,
+        ]),
+        ...(checked_facts ?? []).flatMap((f) => [f.wrong_belief, f.fact]),
+      ].map((text) => text.replace('(the exam says *deterministic*)', ''));
+      expect(texts.filter((text) => /\bexam\b/i.test(text)), lesson.lesson_id).toEqual([]);
+    }
+  });
+
+  it('passes public-only validation', async () => {
+    const report = await validateContentRelease({
+      publicDir: COURSE_DIR,
+      publicOnly: true,
+      exam: 'ccdv-f',
+    });
+    expect(report.blockers).toEqual([]);
+    expect(report.ok).toBe(true);
+  });
+});
+
+describe('Release gates on Developer Foundations (#232)', () => {
+  const load = () => loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
+
+  async function gateCodes(loaded: LoadedContentRelease, releaseProfile: ReleaseProfile) {
+    const { chunks } = await buildCcdvFFixtureChunks();
+    const report = await evaluateReleaseGates({
+      loaded,
+      namespace: CCDV_F_NAMESPACE,
+      releaseProfile,
+      pineconeAdapter: createInMemoryPineconeAdapter([], {
+        chunksByNamespace: { [CCDV_F_NAMESPACE]: chunks },
+      }),
+      enforceLatencyGate: false,
+      stepSources: async (index) =>
+        summarizeStepSources(
+          await selectStepSources(
+            loaded.lessons.map((l) => l.sharedCopy?.effectiveLesson ?? l.lesson),
+            CCDV_F_NAMESPACE,
+            index,
+            { examCode: 'ccdv-f', guideVersion: '1.1', contract }
+          )
+        ),
+    });
+    return report.blockers;
+  }
+
+  it('skips every inventory count while the Course is hidden and requires them all to open it', async () => {
+    const hidden = await gateCodes(await load(), 'hidden_course');
+    // Approvals live in the private repo, so every Lesson lacks one here. Nothing else may block.
+    expect(hidden.filter((b) => b.code !== 'GATE2_MISSING_APPROVAL')).toEqual([]);
+
+    const full = new Set((await gateCodes(await load(), 'full_course')).map((b) => b.code));
+    for (const code of [
+      'GATE1_LESSON_COUNT_MISMATCH',
+      'GATE1_TOPIC_MISSING_LESSON',
+      'GATE1_TOPIC_MISSING_END_TEST',
+      'GATE1_TOPIC_TEST_COUNT_MISMATCH',
+      'GATE1_MOCK_EXAM_COUNT_MISMATCH',
+      'GATE1_MOCK_TASK_STATEMENT_BELOW_FLOOR',
+    ]) {
+      expect(full, code).toContain(code);
+    }
+  });
+
+  it('checks each Mock Exam against its own split, and 3 questions per skill over both', async () => {
+    const loaded = await load();
+    const skillsOf = (domainId: string) =>
+      TASK_STATEMENTS.filter(([, owner]) => owner === domainId).map(([id]) => id);
+    // One running index per area over both forms spreads the questions evenly over its skills.
+    const used: Record<string, number> = {};
+    const buildMock = (formId: keyof typeof MOCK_SPLITS) => ({
+      form_id: formId,
+      time_limit_seconds: 7200,
+      items: DOMAINS.flatMap(([domainId], d) =>
+        Array.from({ length: MOCK_SPLITS[formId][d] }, () => {
+          const n = (used[domainId] = (used[domainId] ?? -1) + 1);
+          const skills = skillsOf(domainId);
+          const itemId = `ccdvf-q-${formId}-${domainId}-${n}`;
+          return {
+            item_id: itemId,
+            content_version: 1,
+            primary_task_statement_id: skills[n % skills.length],
+            secondary_task_statement_ids: [],
+            difficulty: 'applied',
+            stem_markdown: `Made-up stem ${itemId}`,
+            source_refs: [],
+            status: 'active',
+            options: [],
+            answer_key: {
+              correct_option_id: 'a',
+              per_option_rationales: {},
+              explanation_summary: '',
+              grading_source_refs: [],
+            },
+          };
+        })
+      ),
+    });
+    const withMocks = (mocks: unknown[]) =>
+      ({ ...loaded, mockExams: mocks }) as unknown as LoadedContentRelease;
+    const mockCodes = async (mocks: unknown[]) =>
+      (await gateCodes(withMocks(mocks), 'full_course')).filter((b) =>
+        ['GATE1_MOCK_DOMAIN_SPLIT_MISMATCH', 'GATE1_MOCK_TASK_STATEMENT_BELOW_FLOOR'].includes(b.code)
+      );
+
+    const mock1 = buildMock('ccdvf-mock-1');
+    const mock2 = buildMock('ccdvf-mock-2');
+    expect(await mockCodes([mock1, mock2])).toEqual([]);
+
+    // The two forms have different splits, so swapping their questions fails both.
+    const swapped = await mockCodes([
+      { ...mock1, items: mock2.items },
+      { ...mock2, items: mock1.items },
+    ]);
+    expect(swapped.map((b) => [b.code, b.targetId])).toEqual([
+      ['GATE1_MOCK_DOMAIN_SPLIT_MISMATCH', 'ccdvf-mock-1'],
+      ['GATE1_MOCK_DOMAIN_SPLIT_MISMATCH', 'ccdvf-mock-2'],
+    ]);
+
+    // Moving one skill's questions to its neighbour keeps the split but breaks the floor.
+    const [first, second] = skillsOf('ccdvf-d7');
+    const starved = [mock1, mock2].map((mock) => ({
+      ...mock,
+      items: mock.items.map((item) =>
+        item.primary_task_statement_id === first
+          ? { ...item, primary_task_statement_id: second }
+          : item
+      ),
+    }));
+    const floor = await mockCodes(starved);
+    expect(floor.map((b) => b.code)).toEqual(['GATE1_MOCK_TASK_STATEMENT_BELOW_FLOOR']);
+    expect(floor[0].message).toContain(`${first}=0`);
+  });
+});

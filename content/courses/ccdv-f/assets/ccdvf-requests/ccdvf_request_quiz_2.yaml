@@ -1,0 +1,47 @@
+asset_id: ccdvf_request_quiz_2
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Quiz 2: A Contract to Read"
+check_id: chk_ccdvf_request_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_file_blocks
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/files"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pdf-support"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what kind of file it is and what Claude must do with it: read it, or calculate with it?
+prompt_markdown: >-
+  A rental office's app has uploaded a flat's contract as a PDF and has its `file_id`. Claude must
+  read the contract and explain two of its rules to a customer. The request has no tools. Where
+  does the `file_id` go?
+options:
+  - option_id: opt_f7c3n8wz
+    label: "In a `container_upload` block"
+  - option_id: opt_x4h9k5pt
+    label: "In a `document` block"
+  - option_id: opt_q8b2m6rv
+    label: "In an `image` block"
+  - option_id: opt_t3y7d4js
+    label: "In a `text` block"
+server_only:
+  correct_option_ids:
+    - opt_x4h9k5pt
+  per_option_rationales:
+    opt_f7c3n8wz: "This block gives a file to code execution, and this request has no tools. Claude couldn't read the contract."
+    opt_x4h9k5pt: "A `document` block takes a PDF, and Claude reads what is in it."
+    opt_q8b2m6rv: "An `image` block takes pictures only. A PDF doesn't fit, so the API answers with status 400."
+    opt_t3y7d4js: "Claude gets the ID as plain text. That doesn't connect it to the file, so Claude has no contract to read."
+  explanation_summary: >-
+    An uploaded file reaches Claude only through the block that fits it. A PDF that Claude must read
+    goes in a `document` block. `container_upload` is for files that code execution works with.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/files"
+      scope_constraint: standard

@@ -105,13 +105,17 @@ jobs:
           retention-days: 7
 
   browser:
-    name: Playwright (${{ matrix.project }})
+    name: Playwright (${{ matrix.project }}, part ${{ matrix.shard }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop-chrome, mobile-390]
+        include:
+          # Desktop runs in two parts: one part took 30 of the job's 40 minutes.
+          - { project: desktop-chrome, shard: 1/2, artifact: desktop-chrome-1 }
+          - { project: desktop-chrome, shard: 2/2, artifact: desktop-chrome-2 }
+          - { project: mobile-390, shard: 1/1, artifact: mobile-390 }
     services:
       postgres: *postgres
     env:
@@ -127,9 +131,10 @@ jobs:
       - name: Run browser tests against the local app
         env:
           PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+          PLAYWRIGHT_SHARD: ${{ matrix.shard }}
           PLAYWRIGHT_JSON_OUTPUT: ${{ runner.temp }}/playwright-report.json
         run: >-
-          pnpm test:e2e --project "$PLAYWRIGHT_PROJECT" --retries=0
+          pnpm test:e2e --project "$PLAYWRIGHT_PROJECT" --shard "$PLAYWRIGHT_SHARD" --retries=0
           --trace off --output "$RUNNER_TEMP/playwright"
       - name: Require every browser test to pass
         env:
@@ -142,7 +147,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-${{ matrix.project }}-failure
+          name: playwright-${{ matrix.artifact }}-failure
           path: ${{ runner.temp }}/playwright-failure.json
           if-no-files-found: error
           retention-days: 7

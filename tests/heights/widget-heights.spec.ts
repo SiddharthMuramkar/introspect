@@ -387,7 +387,7 @@ async function performStepAction(params: {
 
 const coursesToMeasure = resolveSweepCourses({
   excludeTestOnly: process.env.WIDGET_HEIGHTS_EXCLUDE_TEST_ONLY === '1',
-});
+}).filter((course) => course.expectedLessonCount > 0); // a Course with no Lessons has no widgets
 
 for (const course of coursesToMeasure) {
   test.describe(`Widget opening height measurement (${course.examCode})`, () => {

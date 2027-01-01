@@ -1,0 +1,52 @@
+asset_id: ccdvf_stream_quiz_3
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Quiz 3: Half a Chess Lesson"
+check_id: chk_ccdvf_stream_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_recover_broken_stream
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The answer is plain text, so it can go on from the half that arrived. From Claude 4.6 on, the
+  half text goes in a user message, because a last assistant message returns a 400.
+prompt_markdown: >-
+  A chess school's site streams long explanations, written by a model newer than Claude 4.6. In
+  the middle of one, an `overloaded_error` event comes. The reader should keep the text on the page
+  and get the rest. What does the next request need, besides the same messages?
+options:
+  - option_id: opt_t9e6m3g5
+    label: "Nothing. The code throws the half away and gets a new answer."
+  - option_id: opt_m5b4k3n6
+    label: "A `user` message with the half text, asking Claude to go on."
+  - option_id: opt_c2y3g7w5
+    label: "A last `assistant` message with the half text, for Claude to finish."
+  - option_id: opt_y7h4t9w3
+    label: "A higher `max_tokens`, to give Claude room for the rest."
+server_only:
+  correct_option_ids:
+    - opt_m5b4k3n6
+  per_option_rationales:
+    opt_t9e6m3g5: "That gives a whole answer, but a new one. The text that the reader has on the page would be lost."
+    opt_m5b4k3n6: "Claude sees the half text again and writes the rest. The reader keeps what is on the page."
+    opt_c2y3g7w5: "Older models could do this. From Claude 4.6 on, the API returns a 400, because the last message has to be a `user` message."
+    opt_y7h4t9w3: "The answer didn't stop at the output limit. The API had too much work, and more room doesn't change that."
+  explanation_summary: >
+    Keep a half text and continue it. Send the same messages plus a `user` message with the text
+    so far, and ask Claude to go on from there. A last `assistant` message with the half text
+    returns a 400 from Claude 4.6 on.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

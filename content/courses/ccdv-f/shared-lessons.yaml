@@ -1,0 +1,63 @@
+# Shared Lessons in this Course. Add each Topic's entries under its own comment, in study order.
+# The Home files in Architect – Foundations stay untouched. A `step` item without `field` edits `learner.explain`.
+schema_version: 1
+exam: ccdv-f
+shared_lessons:
+  # Topic 1: ccdvf-requests (Talking to Claude from your code)
+  - lesson_id: topic-1-1-lesson-1
+    topic_id: ccdvf-requests
+    display_order: 1
+    skills:
+      - ccdvf-messages-api-mechanics
+      - ccdvf-integration-resilience
+    sentences:
+      # Tested later in ccdvf-tt-tools-and-mcp.
+      - step: beat_1_loop_structure
+        id: ea-1-1-1-s1-server-tools
+        exam_answer: true
+        home_says: "To act, you give it **tools** (functions your code runs)."
+        this_exam_says: "To act, you give it **tools**: functions that run outside Claude, mostly in your code. A few, such as web search and code execution, run at Anthropic."
+      # Tested later in ccdvf-tt-agent-design.
+      - step: beat_1_loop_structure
+        id: ea-1-1-1-s1-managed-harness
+        exam_answer: true
+        home_says: "your code is the **harness**."
+        this_exam_says: "the program around Claude, here your code, is the **harness**."
+      # Tested in ccdvf-tt-requests.
+      - step: beat_2_stop_reason_branching
+        id: ea-1-1-1-s2-max-tokens-thinking
+        exam_answer: true
+        home_says: "`max_tokens` caps reply length."
+        this_exam_says: "`max_tokens` caps how much Claude may write, its thinking included: Claude may think before it answers, and that text comes in its own block."
+      # Tested in ccdvf-tt-requests.
+      - step: beat_2_stop_reason_branching
+        id: ea-1-1-1-s2-stop-reasons
+        exam_answer: true
+        home_says: "The exam guide names two `stop_reason` values: `tool_use` (tools requested) and `end_turn` (reply finished)."
+        this_exam_says: "Two `stop_reason` values steer the loop: `tool_use` (tools requested) and `end_turn` (reply finished)."
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_2_stop_reason_branching
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+      - fact: nine_stop_reasons
+        this_exam_says: "`stop_reason` drives loop control (continue on `tool_use`, finish on `end_turn`), and today's docs list nine `stop_reason` values (one, `server_timeout`, is in beta), so besides `tool_use`, `end_turn`, and `max_tokens`, your loop also needs a plan for others such as `refusal`, `pause_turn`, and `stop_sequence`."
+  - lesson_id: topic-1-1-lesson-2
+    topic_id: ccdvf-requests
+    display_order: 5
+    skills:
+      - ccdvf-messages-api-mechanics
+      - ccdvf-integration-resilience
+    sentences:
+      - step: beat_1_dispatch_tool_use
+        home_says: "There is no fixed plan of what comes next (the exam calls that a *decision tree*)."
+        this_exam_says: "There is no fixed plan of what comes next."
+  # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  # Topic 6: ccdvf-agent-design (Planning an agent)
+  # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  # Topic 9: ccdvf-production (Going live and staying live)
+  # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  # Topic 11: ccdvf-security (Keeping an app safe)

@@ -442,6 +442,21 @@ describe('Exam-aware off-limits scope checks (#212)', () => {
   const walkthrough = () =>
     walkthroughAsTutorInput(assetById('scenario_walkthrough', 'asset_d1_t3_l1_handoff_walkthrough'));
 
+  it('never blocks streaming, vision, files, caching, batches, OAuth, remote MCP hosting or pricing on ccdv-f (#232)', () => {
+    const input = walkthrough();
+    input.stages[1].choices[0].consequenceMarkdown =
+      'The app streams with SSE, sends vision input and Files API uploads, caches its prompt, runs a batch, signs in with OAuth, uses a hosted remote MCP server, and compares pricing.';
+    expect(checkNewView({ kind: 'scenario_walkthrough', input }).map((p) => p.code)).toContain(
+      'out_of_scope'
+    );
+    expect(
+      checkNewView(
+        { kind: 'scenario_walkthrough', input },
+        { contract: getExamContract('ccdv-f', '1.1') }
+      )
+    ).toEqual([]);
+  });
+
   it('uses active exam contract off-limits rules (demo-f empty rules allow ccar-f §17 topics while still enforcing syllabus & authored-content rules)', () => {
     const demoContract = getExamContract('demo-f', '1.0');
     const input = walkthrough();

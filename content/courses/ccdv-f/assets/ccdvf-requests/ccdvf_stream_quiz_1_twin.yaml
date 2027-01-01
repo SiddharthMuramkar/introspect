@@ -1,0 +1,58 @@
+asset_id: ccdvf_stream_quiz_1_twin
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Twin 1: The Choir's Concert Plan Breaks Off"
+check_id: chk_ccdvf_stream_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_terminal_event
+twin_of_asset_id: ccdvf_stream_quiz_1
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The changed fact: this log has no message_delta and no message_stop. The lost connection, wrong
+  in the quiz question, is right here.
+prompt_markdown: >-
+  A choir's site streams the plan for a concert. The plan breaks off at "On Friday, we". The log
+  above shows the last three events that came. After them, the stream was over, and PHP reported
+  no error. What happened?
+code_language: json
+code_snippet: |
+  {"type": "content_block_delta", "index": 0, "delta": {"text": " at the hall."}}
+  {"type": "ping"}
+  {"type": "content_block_delta", "index": 0, "delta": {"text": " On Friday, we"}}
+options:
+  - option_id: opt_f7a4e9k6
+    label: "Claude wanted to end the plan there, so it is complete"
+  - option_id: opt_z2b5n7h4
+    label: "The connection was lost before the rest of the plan came"
+  - option_id: opt_d5r9u2z5
+    label: "Claude reached the output limit in the middle of the plan"
+  - option_id: opt_d4s9b7c5
+    label: "The site stopped reading when it met the `ping` event"
+server_only:
+  correct_option_ids:
+    - opt_z2b5n7h4
+  per_option_rationales:
+    opt_f7a4e9k6: "A complete answer ends with a `message_delta` that says `end_turn`, and then `message_stop`. Neither is in the log."
+    opt_z2b5n7h4: "There is no `message_stop`, so the answer never ended. In PHP, a lost connection can end the stream without any error, and the missing event is the only sign."
+    opt_d5r9u2z5: "Then a `message_delta` with `max_tokens` would come, and `message_stop` after it. The log has neither."
+    opt_d4s9b7c5: "A piece of text came after the `ping` and is in the log, so the site was still reading."
+  explanation_summary: >
+    An answer is over only when `message_stop` comes. If the stream ends without it, something was
+    lost on the way, even if no error came. At the output limit, the log would still end with
+    `max_tokens` and `message_stop`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

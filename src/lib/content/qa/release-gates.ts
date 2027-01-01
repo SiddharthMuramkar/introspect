@@ -679,8 +679,10 @@ function evaluateGate1FromExamContract(
     }
     allMockActiveItems.push(...mockItems);
 
+    const expectedSplit =
+      contract.mockShape.domainSplitByFormId?.[mock.form_id] ?? contract.mockShape.domainSplit;
     const domainCounts: Record<string, number> = {};
-    for (const domainId of Object.keys(contract.mockShape.domainSplit)) {
+    for (const domainId of Object.keys(expectedSplit)) {
       domainCounts[domainId] = 0;
     }
     const tsInMock = new Set<string>();
@@ -693,7 +695,7 @@ function evaluateGate1FromExamContract(
     }
 
     const splitMismatches: string[] = [];
-    for (const [d, expected] of Object.entries(contract.mockShape.domainSplit)) {
+    for (const [d, expected] of Object.entries(expectedSplit)) {
       if (domainCounts[d] !== expected) {
         splitMismatches.push(`${d}=${domainCounts[d]} (expected ${expected})`);
       }
@@ -706,7 +708,7 @@ function evaluateGate1FromExamContract(
         targetType: 'mock_exam',
         targetId: mock.form_id,
         message: `Mock Exam "${mock.form_id}" fails exact domain allocation: ${splitMismatches.join(', ')}`,
-        detail: { actual: domainCounts, expected: contract.mockShape.domainSplit },
+        detail: { actual: domainCounts, expected: expectedSplit },
       });
     }
 
@@ -771,6 +773,24 @@ function evaluateGate1FromExamContract(
       targetType: 'course',
       message: `Missing ${contract.blueprintLabel} Task Statement coverage across Mock Exams (${canonicalTsIds.length - missingFromMocks.length}/${canonicalTsIds.length}): [${missingFromMocks.join(', ')}]`,
       detail: { missingTaskStatements: missingFromMocks },
+    });
+  }
+
+  const minMockItems = contract.mockShape.minMockItemsPerTaskStatement ?? 0;
+  const belowMockFloor = canonicalTsIds
+    .map((ts) => ({
+      taskStatementId: ts,
+      count: allMockActiveItems.filter((i) => i.primary_task_statement_id === ts).length,
+    }))
+    .filter(({ count }) => count < minMockItems);
+  if (belowMockFloor.length > 0) {
+    blockers.push({
+      code: 'GATE1_MOCK_TASK_STATEMENT_BELOW_FLOOR',
+      severity: 'blocker',
+      category: 'release_inventory',
+      targetType: 'course',
+      message: `Every Task Statement needs at least ${minMockItems} active questions across all Mock Exams combined: ${belowMockFloor.map((t) => `${t.taskStatementId}=${t.count}`).join(', ')}`,
+      detail: { minimum: minMockItems, belowFloor: belowMockFloor },
     });
   }
 

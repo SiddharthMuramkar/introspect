@@ -1,0 +1,45 @@
+asset_id: ccdvf_stream_quiz_2
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Quiz 2: Two Requests in One Reply"
+check_id: chk_ccdvf_stream_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_collect_tool_input
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+tutor_notes: >
+  The code waits long enough, but it keeps one text for the whole reply. Two tool_use blocks give
+  two JSON objects in a row, which isn't valid JSON. Each block (by index) needs its own text.
+prompt_markdown: >-
+  A hostel's site streams tool requests. Its code joins all `partial_json` pieces of a reply into
+  one text and parses that text after `message_stop`. This works when Claude asks for one tool.
+  When Claude asks for two tools in the same reply, the parsing fails. Why?
+options:
+  - option_id: opt_r5n7x7v9
+    label: "The one text holds the JSON of both requests in a row"
+  - option_id: opt_q5k2j4s7
+    label: "Pieces of the second request are still on their way"
+  - option_id: opt_p3m2s6j6
+    label: "The pieces of the first request came in the wrong order"
+  - option_id: opt_r4w9m6e5
+    label: "The second request comes as a text block and not as JSON"
+server_only:
+  correct_option_ids:
+    - opt_r5n7x7v9
+  per_option_rationales:
+    opt_r5n7x7v9: "Each `tool_use` block has its own input. Joined together, they look like `{\"beds\": 2}{\"meal\": \"dinner\"}`, and that isn't valid JSON. Keep one text for each `index`."
+    opt_q5k2j4s7: "The code parses after `message_stop`, so all pieces of both requests have come."
+    opt_p3m2s6j6: "The pieces of a block come in order. That is why the same code works for one tool."
+    opt_r4w9m6e5: "Every tool request is a `tool_use` block, and its input comes in `partial_json` pieces."
+  explanation_summary: >
+    Keep one text for each block, by its `index`. Parse it when that block gets its
+    `content_block_stop`. Two inputs in one text are two JSON objects in a row, and that
+    isn't valid JSON.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard

@@ -1,0 +1,129 @@
+# One alphabetical list for the whole Course, ignoring case. The validator needs this order.
+course_id: ccdv-f-v1.1
+exam_guide_version: "1.1"
+entries:
+  - id: ccdvf-word-error-class
+    word: "error class"
+    plain_sentence: "The kind of error: rate limit, overloaded, invalid request, timeout."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_1_read_the_error
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/errors
+
+  - id: ccdvf-word-exponential-backoff
+    word: "exponential backoff"
+    plain_sentence: "Wait longer after each failed try."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_2_wait_then_stop
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/errors
+
+  - id: ccdvf-word-fallback
+    word: "fallback"
+    plain_sentence: "Another way to get the answer when the first one fails."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_3_match_the_way_out
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/model-config
+
+  - id: ccdvf-word-files-api
+    word: "Files API"
+    plain_sentence: "Upload a file once and point to it by its ID."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_3_file_blocks
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/files
+
+  - id: ccdvf-word-messages-api
+    word: "Messages API"
+    plain_sentence: "The address your code sends every request to."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_1_request_fields
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-word-rate-limit
+    word: "rate limit"
+    plain_sentence: "Too many requests or tokens per minute: status 429."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_2_wait_then_stop
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccdvf-word-refusal
+    word: "refusal"
+    plain_sentence: "Claude declined. The status is still 200."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_4_handle_a_refusal
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+
+  - id: ccdvf-word-stop-reason
+    word: "stop reason"
+    plain_sentence: "The field that says why Claude stopped."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_4_read_reply_blocks
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+
+  - id: ccdvf-word-stream-interruption
+    word: "stream interruption"
+    plain_sentence: "The connection breaks after a good start."
+    lesson_id: ccdvf-read-a-stream
+    lesson_title: "Show Claude's answer while it is being written"
+    beat_id: beat_4_recover_broken_stream
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+
+  - id: ccdvf-word-streaming
+    word: "streaming"
+    plain_sentence: "Showing the reply while Claude is still writing it."
+    lesson_id: ccdvf-read-a-stream
+    lesson_title: "Show Claude's answer while it is being written"
+    beat_id: beat_1_stream_events
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+
+  - id: ccdvf-word-system-prompt
+    word: "system prompt"
+    plain_sentence: "Your standing instructions, in the system field."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_1_request_fields
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-word-terminal-event
+    word: "terminal event"
+    plain_sentence: "The event that ends the message: message_stop."
+    lesson_id: ccdvf-read-a-stream
+    lesson_title: "Show Claude's answer while it is being written"
+    beat_id: beat_2_terminal_event
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+
+  - id: ccdvf-word-truncation
+    word: "truncation"
+    plain_sentence: "The answer was cut off at the output limit."
+    lesson_id: ccdvf-read-a-stream
+    lesson_title: "Show Claude's answer while it is being written"
+    beat_id: beat_2_terminal_event
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+
+  - id: ccdvf-word-vision
+    word: "vision"
+    plain_sentence: "Claude reads a picture that you send as a block."
+    lesson_id: ccdvf-build-a-request
+    lesson_title: "Send Claude a question and a picture"
+    beat_id: beat_2_image_block
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/vision

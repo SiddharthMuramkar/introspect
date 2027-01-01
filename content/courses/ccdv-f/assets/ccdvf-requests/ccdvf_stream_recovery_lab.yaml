@@ -1,0 +1,121 @@
+asset_id: ccdvf_stream_recovery_lab
+lesson_id: ccdvf-read-a-stream
+widget_kind: what_if_lab
+title: "Three broken streams at a sewing shop"
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-errors"
+    scope_constraint: standard
+tutor_notes: >
+  A sewing shop's PHP site explains repairs and books sewing machines. The lab opens with one fault
+  on purpose: only the lost connection fails, and it looks like a finished answer. Don't point at
+  the unticked box before the Learner has run the lab. In PHP, a connection that the server closes
+  can end the stream without an error, so a missing message_stop is the only sign. With the SDK, an
+  error event reaches the code as an exception (APIStatusException in PHP), and the SDK doesn't
+  send the request again. Starting again also gives a whole answer in the end, but it throws away
+  text that the visitor is reading. json_decode returns null for half a JSON text.
+lab:
+  form: guess_and_run
+  goal: "Finish every answer, keep the text that is already on the page, and run no half request."
+  controls:
+    - type: options
+      id: half_text
+      label: "If a text answer breaks off"
+      start: keep_continue
+      options:
+        - { id: show_complete, label: "Show the text as complete" }
+        - { id: start_over, label: "Empty the page and start again" }
+        - { id: keep_continue, label: "Keep the text and ask Claude to continue" }
+    - type: options
+      id: half_tool
+      label: "If a tool request breaks off"
+      start: drop
+      options:
+        - { id: run, label: "Run it" }
+        - { id: drop, label: "Drop it and ask again" }
+    - type: ticks
+      id: at_the_end
+      label: "When the stream ends"
+      ticks:
+        - { id: check_stop, label: "Check that `message_stop` came", start: false }
+  guess:
+    label: "How many of the three go right?"
+    options:
+      - { id: all_three, label: "All 3" }
+      - { id: two, label: "2" }
+      - { id: none_or_one, label: "0 or 1" }
+  rows:
+    - id: overloaded
+      title: "How to shorten trousers: an `overloaded_error` event comes after step 4 of 7"
+      outcomes:
+        - when: { half_text: show_complete }
+          right: false
+          text: "The page shows 4 of the 7 steps as the whole answer."
+        - when: { half_text: start_over }
+          right: false
+          text: "The 4 steps disappear. The visitor waits for all 7 again."
+        - when: { half_text: keep_continue }
+          right: true
+          text: "The 4 steps stay on the page, and Claude adds the other 3."
+    - id: lost_connection
+      title: "How to sew on a button: the connection is lost after step 2 of 5, without an error"
+      outcomes:
+        - when: { check_stop: false }
+          right: false
+          text: "Your code saw no error, so the page shows 2 of the 5 steps as the whole answer."
+        - when: { check_stop: true, half_text: show_complete }
+          right: false
+          text: "Your code saw that `message_stop` is missing, but it still shows 2 of the 5 steps as complete."
+        - when: { check_stop: true, half_text: start_over }
+          right: false
+          text: "Your code saw that `message_stop` is missing. The 2 steps disappear, and the visitor waits again."
+        - when: { check_stop: true, half_text: keep_continue }
+          right: true
+          text: "Your code saw that `message_stop` is missing. The 2 steps stay, and Claude adds the other 3."
+    - id: machine_booking
+      title: "Book a sewing machine: an `error` event comes in the middle of the `book_machine` input"
+      outcomes:
+        - when: { half_tool: run }
+          right: false
+          text: "`json_decode` returns `null` for half a JSON text, so `book_machine` runs without a day."
+        - when: { half_tool: drop }
+          right: true
+          text: "Nothing was booked. Your code sends the same messages again and gets a whole request."
+  results:
+    - when: { half_text: keep_continue, half_tool: drop, check_stop: false }
+      line: "2 of 3 went right."
+      why: "The lost connection looks like a finished answer. No error came, so your code didn't know that 3 steps are missing."
+    - when: { half_text: keep_continue, half_tool: drop, check_stop: true }
+      line: "All 3 went right."
+      why: "A stream without `message_stop` isn't finished, even if no error came. Now your code notices that and continues the text."
+      note: "Half a JSON reply works like half a tool request: throw it away and send the same messages again."
+    - when: { half_text: keep_continue, half_tool: run, check_stop: false }
+      line: "1 of 3 went right."
+      why: "The tool ran with half of its input. And the lost connection looks like a finished answer, because no error came."
+    - when: { half_text: keep_continue, half_tool: run, check_stop: true }
+      line: "2 of 3 went right."
+      why: "Both texts were finished. But half a request has no valid JSON, so the tool ran without the data that it needs."
+    - when: { half_text: show_complete, half_tool: drop }
+      line: "1 of 3 went right."
+      why: "Two visitors see half an answer, and the page tells them that it is the whole one."
+    - when: { half_text: start_over, half_tool: drop, check_stop: false }
+      line: "1 of 3 went right."
+      why: "Starting again takes away the text that the visitor is reading. And your code didn't notice the lost connection, because no error came."
+    - when: { half_text: start_over, half_tool: drop, check_stop: true }
+      line: "1 of 3 went right."
+      why: "The visitors get whole answers in the end. But first they lose the text that they are reading, and they wait longer."
+    - when: { half_text: show_complete, half_tool: run }
+      line: "0 of 3 went right."
+      why: "Two half answers look complete, and the tool ran with half of its input."
+    - when: { half_text: start_over, half_tool: run }
+      line: "0 of 3 went right."
+      why: "The tool ran with half of its input, and no visitor could keep reading and get the rest."

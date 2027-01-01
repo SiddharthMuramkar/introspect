@@ -218,7 +218,7 @@ describe('the checked facts of a Lesson in the Tutor', () => {
         requireApprovals: false,
       });
       expect(loaded.lessons, `${course.examCode} lesson count`).toHaveLength(
-        course.expectedLessonCount
+        course.expectedLessonCount + course.expectedSharedLessonCount
       );
 
       for (const { lesson } of loaded.lessons) {
